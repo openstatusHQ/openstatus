@@ -21,23 +21,12 @@ Sentry.init({
   // in development and sample at a lower rate in production
   replaysSessionSampleRate: 0.1,
 
-  integrations: [Sentry.captureConsoleIntegration({ levels: ["error"] })],
+  // You can remove this option if you're not planning to use the Sentry Session Replay feature:
+  integrations: [
+    Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true }),
+    Sentry.captureConsoleIntegration({ levels: ["error"] }),
+  ],
 });
-
-// Replay is ~170 KB gzipped; fetch it from Sentry's CDN once the page is idle
-// instead of shipping it in every page's critical bundle.
-if (typeof window !== "undefined") {
-  const loadReplay = () =>
-    Sentry.lazyLoadIntegration("replayIntegration")
-      .then((replay) =>
-        Sentry.addIntegration(
-          replay({ maskAllText: true, blockAllMedia: true }),
-        ),
-      )
-      .catch(() => {});
-  if ("requestIdleCallback" in window) requestIdleCallback(loadReplay);
-  else setTimeout(loadReplay, 2000);
-}
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
 
