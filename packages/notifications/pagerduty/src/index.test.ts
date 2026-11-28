@@ -80,6 +80,7 @@ describe("PagerDuty Notifications", () => {
     const callArgs = fetchMock.mock.calls[0];
     expect(callArgs[0]).toBe("https://events.pagerduty.com/v2/enqueue");
     expect(callArgs[1].method).toBe("POST");
+    expect(callArgs[1].signal).toBeInstanceOf(AbortSignal);
 
     const body = JSON.parse(callArgs[1].body);
     expect(body.routing_key).toBe("my_key");
