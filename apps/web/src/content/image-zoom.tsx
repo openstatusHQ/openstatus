@@ -10,6 +10,7 @@ import Zoom, {
 } from "react-medium-image-zoom";
 
 import { cn } from "../lib/utils";
+import { CONTENT_IMAGE_SIZES } from "./image-sizes";
 
 export type ImageZoomProps = UncontrolledProps & {
   isZoomed?: ControlledProps["isZoomed"];
@@ -102,7 +103,7 @@ export function ZoomableImage({
           alt={alt ?? ""}
           width={imageWidth}
           height={imageHeight}
-          sizes="100vw"
+          sizes={CONTENT_IMAGE_SIZES}
           style={{ width: "100%", height: "auto" }}
           className={className}
         />
@@ -122,7 +123,7 @@ export function ZoomableImage({
           alt={alt ?? ""}
           width={imageWidth}
           height={imageHeight}
-          sizes="100vw"
+          sizes={CONTENT_IMAGE_SIZES}
           style={{ width: "100%", height: "auto" }}
           className={className}
         />
