@@ -84,6 +84,38 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 - Children, not render props, for layout. Slot props (`renderMessage`,
   `asChild`) only where a block must stay free of app dependencies.
 
+### Data attributes
+
+A part publishes what it is as attributes, and CSS reads them. A ternary in
+`className` is the last choice, not the first.
+
+```tsx
+<Button
+  data-slot="button-limited"
+  data-limited={limited}
+  className={cn("data-[limited=true]:opacity-80", className)}
+/>
+```
+
+- `data-slot` names the part: `<kit>-<part>` in kebab case, the root is the
+  kit name alone (`timeline`, `timeline-item`). It is unique across kits and a
+  contract: parent-context styles and screenshot selectors read it, so a rename
+  is a search across the repo.
+- `data-variant` and `data-size` mirror the part's `cva` axes, with the same
+  values. `cva` styles the part itself; the attribute is for everything else:
+  a child (`group-data-[variant=completed]:bg-success`), a descendant
+  (`in-data-[size=lg]:min-h-96`), a parent (`has-data-[variant=…]:`).
+- A domain flag gets its own attribute, named for the state and not the look:
+  `data-limited`, `data-empty`, `data-locked`, `data-dragging`. Not
+  `data-faded`.
+- Match the value: `data-[limited=true]:`. React renders a `false` boolean as
+  `data-limited="false"`, which the bare `data-limited:` variant still matches.
+- An attribute the browser or Radix already sets wins over a custom one:
+  `aria-pressed`, `aria-invalid`, `disabled`, `data-state`, `data-disabled`.
+  Never duplicate one of those as `data-*`.
+- No new prop to pass a parent's state down to a part for styling. Set the
+  attribute on the parent and read it from the child.
+
 ### Variants
 
 - `cva` for the visual axes of a part, `VariantProps` for the type. Status
