@@ -27,20 +27,22 @@ function createError(
   return new ConnectError(message, code, headers);
 }
 
-export function playbookNotFoundError(ref: {
-  slug?: string;
-  id?: number;
-}): ConnectError {
-  return createError(
-    ref.id === undefined
-      ? `The workspace has no ${ref.slug} playbook`
-      : `The workspace has no playbook with id ${ref.id}`,
-    Code.NotFound,
-    ErrorReason.PLAYBOOK_NOT_FOUND,
-    ref.id === undefined
-      ? { "playbook-slug": ref.slug ?? "" }
-      : { "playbook-id": String(ref.id) },
-  );
+export function playbookNotFoundError(
+  ref: { slug: string } | { id: number },
+): ConnectError {
+  return "id" in ref
+    ? createError(
+        `The workspace has no playbook with id ${ref.id}`,
+        Code.NotFound,
+        ErrorReason.PLAYBOOK_NOT_FOUND,
+        { "playbook-id": String(ref.id) },
+      )
+    : createError(
+        `The workspace has no ${ref.slug} playbook`,
+        Code.NotFound,
+        ErrorReason.PLAYBOOK_NOT_FOUND,
+        { "playbook-slug": ref.slug },
+      );
 }
 
 export function playbookIdInvalidError(id: string): ConnectError {

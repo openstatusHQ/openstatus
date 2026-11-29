@@ -23,7 +23,6 @@ export async function getPlaybookBySlug(
     .get();
 }
 
-/** `id` wins when both are given; the input schemas allow only one. */
 export async function getPlaybookByRef(
   db: DB,
   workspaceId: number,
