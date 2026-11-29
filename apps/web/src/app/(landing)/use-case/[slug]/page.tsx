@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 
+import { CONTENT_IMAGE_SIZES } from "../../../../content/image-sizes";
 import { CustomMDX } from "../../../../content/mdx";
 import { sections } from "../../../../content/sections";
 import { getUseCasePages } from "../../../../content/utils";
@@ -87,6 +88,9 @@ export default async function UseCase({
             src={post.metadata.image}
             alt={post.metadata.title}
             fill
+            sizes={CONTENT_IMAGE_SIZES}
+            loading="eager"
+            fetchPriority="high"
             className="object-contain"
           />
         </div>

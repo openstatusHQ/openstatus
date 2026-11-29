@@ -104,6 +104,10 @@ PNG's size before committing. The one exception is an inline image that is
 wide or tall on purpose (a flow diagram, a terminal strip): give it
 `className="img-fit"` and its real `width`/`height`, and it shows whole.
 
+Run `pnpm --filter @openstatus/web images:compress` after adding images
+under `public/assets` or `public/docs`: it re-encodes them losslessly (JPEG at
+q85) and keeps colour profiles. `pnpm verify` fails on any it would shrink.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

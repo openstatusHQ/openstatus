@@ -6,6 +6,7 @@ import Image from "next/image";
 import { getImageDimensions } from "@/lib/image-dimensions";
 import { cn } from "@/lib/utils";
 
+import { CONTENT_IMAGE_SIZES } from "../image-sizes";
 import { ImageZoom, ZoomableImage } from "../image-zoom";
 
 type CustomImageProps = React.ComponentProps<typeof Image> & {
@@ -33,7 +34,7 @@ export function CustomImage({
             src={src}
             alt={alt ?? "image"}
             fill
-            sizes="100vw"
+            sizes={CONTENT_IMAGE_SIZES}
             style={{ objectFit: "contain" }}
             {...rest}
           />

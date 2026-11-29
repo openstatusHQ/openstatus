@@ -10,7 +10,9 @@
     "start": "next start",
     "lint": "next lint",
     "test": "NODE_ENV=test vitest run",
-    "tsc": "tsc --noEmit"
+    "tsc": "tsc --noEmit",
+    "images:compress": "node scripts/compress-images.mjs",
+    "images:check": "node scripts/compress-images.mjs --check"
   },
   "dependencies": {
     "@hookform/resolvers": "catalog:",
@@ -75,6 +77,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "postcss": "catalog:",
+    "sharp": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -7,7 +7,7 @@ this file never restates them.
 ## Verify your change
 
 ```sh
-pnpm verify        # oxfmt + oxlint + doc refs + lint-rule fixtures + scope tables + agent tool lists + RPC maps + blocks registry + ratchet + tsc. No database, seconds.
+pnpm verify        # oxfmt + oxlint + doc refs + lint-rule fixtures + scope tables + agent tool lists + RPC maps + blocks registry + ratchet + image compression + tsc. No database, seconds.
 pnpm verify:full   # verify, then the affected tests on a throwaway database it starts and removes.
 pnpm verify:test   # the affected tests against the database you already have running.
 ```
