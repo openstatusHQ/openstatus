@@ -9,7 +9,7 @@ import {
 import type { DB, ServiceContext } from "../../context";
 import { ConflictError, ForbiddenError } from "../../errors";
 import { SLACK_BOT_SCOPES } from "../../integration/slack-scopes";
-import { updatePlaybook } from "../../playbook/update";
+import { createPlaybook } from "../../playbook/create";
 import type { Workspace } from "../../types";
 import {
   bindIncidentSlackChannel,
@@ -327,10 +327,12 @@ describe("generatePostmortemDraft", () => {
     await withTestTransaction(async (tx) => {
       const ctx = { ...makeUserCtx(workspace, { userId }), db: tx };
       const row = await resolvedIncident(tx, ctx, false);
-      await updatePlaybook({
+      await createPlaybook({
         ctx,
         input: {
           slug: "postmortem",
+          title: "Postmortem",
+          description: "The sections of our postmortems.",
           content: "## What broke\n## Customer impact",
         },
       });

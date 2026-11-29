@@ -1,4 +1,4 @@
-// Slugs with a default title, description and template; any other slug is custom.
+// Slugs the dashboard offers with a suggested title, description and template; any other slug is custom.
 // Drafts and tool hints load these by their literal slug, so never rename one.
 export const builtinPlaybookSlugs = [
   "incident-response",
@@ -40,12 +40,12 @@ const defaultDescription: Record<BuiltinPlaybookSlug, string> = {
   postmortem: "The sections of your postmortems and what goes in each.",
 };
 
-/** Written to a built-in playbook created without a title; a custom slug stands in for itself. */
+/** Suggested title of a built-in slug; a custom slug stands in for itself. */
 export function playbookDefaultTitle(slug: string): string {
   return isBuiltinPlaybookSlug(slug) ? defaultTitle[slug] : slug;
 }
 
-/** Written to a built-in playbook created without a description; empty for a custom slug. */
+/** Suggested description of a built-in slug; empty for a custom slug. */
 export function playbookDefaultDescription(slug: string): string {
   return isBuiltinPlaybookSlug(slug) ? defaultDescription[slug] : "";
 }

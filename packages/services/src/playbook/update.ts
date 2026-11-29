@@ -1,10 +1,5 @@
 import { and, eq } from "@openstatus/db";
 import { type Playbook, playbook } from "@openstatus/db/src/schema";
-import {
-  isBuiltinPlaybookSlug,
-  playbookDefaultDescription,
-  playbookDefaultTitle,
-} from "@openstatus/db/src/schema/playbooks/constants";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
@@ -14,10 +9,10 @@ import {
   withTransaction,
 } from "../context";
 import { NotFoundError } from "../errors";
-import { getPlaybookBySlug, insertPlaybook, storedVariables } from "./internal";
+import { getPlaybookBySlug, storedVariables } from "./internal";
 import { UpdatePlaybookInput } from "./schemas";
 
-/** Replaces a playbook's text and variables. A built-in slug is created on its first write. */
+/** Replaces an existing playbook's text and variables. */
 export async function updatePlaybook(args: {
   ctx: ServiceContext;
   input: UpdatePlaybookInput;
@@ -29,27 +24,7 @@ export async function updatePlaybook(args: {
 
   return withTransaction(ctx, async (tx) => {
     const existing = await getPlaybookBySlug(tx, ctx.workspace.id, input.slug);
-    if (!existing) {
-      if (!isBuiltinPlaybookSlug(input.slug)) {
-        throw new NotFoundError("playbook", input.slug);
-      }
-      // the defaults are stored, so a later change to them never reaches the row
-      const created = await insertPlaybook(tx, ctx, {
-        slug: input.slug,
-        title: input.title ?? playbookDefaultTitle(input.slug),
-        description:
-          input.description ?? playbookDefaultDescription(input.slug),
-        content: input.content,
-        variables,
-      });
-      await emitAudit(tx, ctx, {
-        action: "playbook.create",
-        entityType: "playbook",
-        entityId: created.id,
-        after: created,
-      });
-      return created;
-    }
+    if (!existing) throw new NotFoundError("playbook", input.slug);
 
     const title = input.title ?? existing.title;
     const description = input.description ?? existing.description;

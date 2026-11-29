@@ -471,7 +471,7 @@ export const toolRenderers: ToolRendererRegistry = {
   update_playbook: {
     beforeIdField: "slug",
     renderDraft: updatePlaybookChanges,
-    summary: (o) => `${o.created ? "created" : "updated"} ${o.slug}`,
+    summary: (o) => `updated ${o.slug}`,
   },
   search_docs: {
     renderResult: ({ output }) => <ResultTable {...searchDocsTable(output)} />,

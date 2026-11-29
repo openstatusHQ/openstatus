@@ -114,14 +114,16 @@ export function Client({ slug }: { slug: string }) {
     toast.error(errorMessage(error));
   };
 
-  const save = useMutation(
-    trpc.playbook.update.mutationOptions({
-      onSuccess: (_data, saved) => {
-        toast.success("Playbook saved");
-        return refresh(saved.content);
-      },
-      onError,
-    }),
+  const onSaved = (_data: unknown, saved: { content: string }) => {
+    toast.success("Playbook saved");
+    return refresh(saved.content);
+  };
+  // the first save of a built-in slug creates the playbook; every later one updates it
+  const create = useMutation(
+    trpc.playbook.create.mutationOptions({ onSuccess: onSaved, onError }),
+  );
+  const update = useMutation(
+    trpc.playbook.update.mutationOptions({ onSuccess: onSaved, onError }),
   );
   // The heading and a value save on their own, like the properties of an incident; the text does not.
   const saveProperty = useMutation(
@@ -174,9 +176,12 @@ export function Client({ slug }: { slug: string }) {
         (playbookVariableValue(variables, name) ?? "").trim() !==
         (playbookVariableValue(serverValues, name) ?? "").trim(),
     );
-  const busy = save.isPending || saveProperty.isPending;
+  const busy = create.isPending || update.isPending || saveProperty.isPending;
   const canSave = !busy && (dirty || !playbook) && length > 0 && !tooLong;
-  const submit = () => save.mutate({ slug, content, variables, ...heading });
+  const submit = () =>
+    playbook
+      ? update.mutate({ slug, content, variables, ...heading })
+      : create.mutate({ slug, title, description, content, variables });
 
   const status = dirty
     ? { label: "Unsaved changes", variant: "warning" as const }

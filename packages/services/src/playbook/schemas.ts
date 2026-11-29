@@ -25,9 +25,9 @@ export const CreatePlaybookInput = z.object({
 export type CreatePlaybookInput = z.infer<typeof CreatePlaybookInput>;
 
 export const UpdatePlaybookInput = CreatePlaybookInput.extend({
-  /** Omitted keeps the stored title, or the default on a built-in slug's first write. */
+  /** Omitted keeps the stored title. */
   title: playbookTitleSchema.optional(),
-  /** Omitted keeps the stored description, or the default on a built-in slug's first write. */
+  /** Omitted keeps the stored description. */
   description: playbookDescriptionSchema.optional(),
 });
 export type UpdatePlaybookInput = z.infer<typeof UpdatePlaybookInput>;

@@ -2,7 +2,6 @@ import { playbookLineChanges } from "@openstatus/db/src/schema/playbooks/changes
 import {
   builtinPlaybookSlugs,
   playbookDefaultDescription,
-  playbookDefaultTitle,
 } from "@openstatus/db/src/schema/playbooks/constants";
 import {
   playbookContentSchema,
@@ -18,7 +17,7 @@ import {
 } from "@openstatus/db/src/schema/playbooks/variables";
 import { z } from "zod";
 
-import { type ServiceContext, withTransaction } from "../context";
+import type { ServiceContext } from "../context";
 import { NotFoundError } from "../errors";
 import {
   delimitPlaybook,
@@ -159,9 +158,6 @@ const UpdatePlaybookInput = z
 
 const UpdatePlaybookOutput = z.object({
   slug: z.string(),
-  created: z
-    .boolean()
-    .describe("True when a built-in playbook was written for the first time."),
   updatedAt: z.string(),
 });
 
@@ -238,7 +234,7 @@ export const updatePlaybookTool: AgentTool<
   z.infer<typeof UpdatePlaybookOutput>
 > = {
   name: "update_playbook",
-  description: `Write one of the team's existing playbooks, or one of the four built-in ones for the first time: replaces its whole text. A new playbook under a custom slug is create_playbook. AUDIT-LOGGED; the agent follows the new text from then on. Before changing an existing playbook, read it with get_playbook (forEdit: true) and send the full text with your change applied. Write only what the user asked for or confirmed; never invent the team's rules. Slugs: ${slugList}`,
+  description: `Rewrite one of the team's existing playbooks: replaces its whole text. Fails when the team has no playbook under that slug yet; that is create_playbook. AUDIT-LOGGED; the agent follows the new text from then on. Before changing an existing playbook, read it with get_playbook (forEdit: true) and send the full text with your change applied. Write only what the user asked for or confirmed; never invent the team's rules. Slugs: ${slugList}`,
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdatePlaybookInput,
@@ -250,7 +246,7 @@ export const updatePlaybookTool: AgentTool<
       return existing ? { ...input, title: existing.title } : input;
     },
     summarize: (input) => ({
-      title: `Update the ${input.title ?? playbookDefaultTitle(input.slug)} playbook`,
+      title: `Update the ${input.title ?? input.slug} playbook`,
       lines: [
         // the description is what every agent prompt carries, so a change must be visible
         ...(input.description
@@ -276,38 +272,16 @@ export const updatePlaybookTool: AgentTool<
     summarizeChange: (input, before) => changeLines(input, before.values),
     verb: "updated",
   },
-  // oxlint-disable-next-line openstatus/services-mutation-guards -- updatePlaybook checks the scope and audits
   async run({ ctx, input }) {
-    // one transaction, so `created` describes the row this write found
-    return withTransaction(ctx, async (tx) => {
-      const txCtx = { ...ctx, db: tx };
-      const existing = await getPlaybook({
-        ctx: txCtx,
-        input: { slug: input.slug },
-      });
-      const row = await updatePlaybook({
-        ctx: txCtx,
-        input: {
-          slug: input.slug,
-          title: input.title,
-          description: input.description,
-          content: input.content,
-          variables: input.variables,
-        },
-      });
-      return {
-        slug: row.slug,
-        created: existing === null,
-        updatedAt: row.updatedAt.toISOString(),
-      };
-    });
+    const row = await updatePlaybook({ ctx, input });
+    return { slug: row.slug, updatedAt: row.updatedAt.toISOString() };
   },
 };
 
 const CreatePlaybookInput = z
   .object({
     slug: playbookSlugSchema.describe(
-      "A new slug of the team's own: lowercase letters, digits and single hyphens. Not one of the built-in slugs.",
+      "A slug the team has no playbook under yet: one of the suggested slugs, or one of the team's own in lowercase letters, digits and single hyphens.",
     ),
     title: playbookTitleSchema.describe("Name of the playbook."),
     description: playbookDescriptionSchema.describe(
@@ -332,7 +306,7 @@ export const createPlaybookTool: AgentTool<
   z.infer<typeof CreatePlaybookOutput>
 > = {
   name: "create_playbook",
-  description: `Create a new playbook under a slug of the team's own, next to the built-in ones (${builtinPlaybookSlugs.join(", ")}; write those with update_playbook). Fails when the slug is already taken: call list_playbooks first, and change an existing playbook with update_playbook. AUDIT-LOGGED; the agent can read the playbook from then on. Write only what the user asked for or confirmed; never invent the team's rules.`,
+  description: `Create a playbook the team has not written yet, under one of the suggested slugs (${builtinPlaybookSlugs.join(", ")}) or a slug of the team's own. Fails when the slug is already taken: call list_playbooks first, and change an existing playbook with update_playbook. AUDIT-LOGGED; the agent can read the playbook from then on. Write only what the user asked for or confirmed; never invent the team's rules.`,
   scope: "incidents:write",
   destructive: true,
   inputSchema: CreatePlaybookInput,
