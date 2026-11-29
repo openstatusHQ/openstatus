@@ -98,6 +98,10 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    // Content images live in the max-w-5xl column, so 3840w is never needed;
+    // fewer widths means fewer billed transformations per source image.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
+    minimumCacheTTL: 604800, // 7 days; public/ images keep their URL on edit
     remotePatterns: [
       {
         protocol: "https",
@@ -467,11 +471,12 @@ const sentryConfig = {
   // Upload a larger set of source maps for improved stack trace accuracy (increases build time)
   widenClientFileUpload: true,
 
-  // Tree-shake Sentry logger statements to reduce bundle size
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
+  // `webpack.treeshake` is ignored by Turbopack builds; this applies to both.
+  // Replay blocks all media, so iframe and shadow DOM capture is dead weight.
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
   },
 };
 

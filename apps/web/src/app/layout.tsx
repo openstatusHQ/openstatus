@@ -115,7 +115,9 @@ export default function RootLayout({
           }}
           richColors
         />
-        <Script src="https://ui.sh/ui-picker.js" />
+        {process.env.NODE_ENV === "development" ? (
+          <Script src="https://ui.sh/ui-picker.js" />
+        ) : null}
       </body>
     </html>
   );

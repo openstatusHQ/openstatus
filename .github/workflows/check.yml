@@ -43,5 +43,9 @@ jobs:
       - name: 🔐 Scope tables
         run: pnpm check:scopes
 
+      # Shallow clone: no origin/main, so this checks every image in apps/web/public.
+      - name: 🖼️ Image compression
+        run: pnpm check:images
+
       - name: 🔍 Check
         run: pnpm check
