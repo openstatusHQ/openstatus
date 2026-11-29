@@ -26,6 +26,19 @@ export default {
           data: { name: node.name.name },
         });
       },
+      // `{...{ className: "w-full" }}` is the same prop under a spread.
+      JSXSpreadAttribute(node) {
+        if (node.argument.type !== "ObjectExpression") return;
+        for (const property of node.argument.properties) {
+          const name = property.key?.name ?? property.key?.value;
+          if (typeof name !== "string" || !STYLE_PROP.test(name)) continue;
+          context.report({
+            node: property.key,
+            messageId: "styled",
+            data: { name },
+          });
+        }
+      },
     };
   },
 };

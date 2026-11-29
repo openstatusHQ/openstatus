@@ -20,6 +20,17 @@ whether something should exist) still go to a human, with the screenshot
 attached. `pnpm verify` and the test suites remain the evidence for everything
 that is not visual.
 
+## Kit parts need a fixture
+
+A part added to `src/components/common` or `src/components/content` is
+rendered by a fixture in `src/fixtures/<name>.tsx` and listed in
+`src/fixtures/index.ts`; `/kit` lists them and `/kit/<name>` shows one
+(development only). A fixture is a locked file: it composes the part with fixed
+data, no query and no clock, so two shots of it are identical. `pnpm
+check:ratchet` counts the parts without one. After a change to a kit, run
+`node scripts/kit-shots.mjs` before and after and compare with
+`node scripts/screenshot-diff.mjs`; `DESIGN.md` has the commands.
+
 ## Runtimes
 
 The whole tRPC surface is served from

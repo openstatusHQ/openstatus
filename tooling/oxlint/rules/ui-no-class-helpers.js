@@ -13,7 +13,7 @@ export default {
     },
     messages: {
       helper:
-        "`{{name}}` builds class strings, which belong in a kit. Move the styled markup into a kit part and pass it a prop.",
+        "`{{name}}` builds class strings, which belong in a kit. Use a prop or variant an existing part has; only a visual no part has is a new kit part, with a fixture in `src/fixtures`.",
     },
   },
   create(context) {

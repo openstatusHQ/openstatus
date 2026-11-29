@@ -41,10 +41,17 @@ live there. Feature rows and routes are **locked**: they compose components and
 pass no `className` or `style`. Layout in a locked file comes from `Stack`,
 `Grid`, `Text` and `Icon` in `@openstatus/ui/components/custom`, whose props
 are enums from the token scale. The kit list is closed; adding a folder to it
-is a change to `tooling/ratchet/oxlint.json`.
+is a change to `oxlint.config.ts`.
 
 Inside an app, import from `src` as `@/...` (`@/components/...`, `@/lib/...`),
 never through `../`; lint holds it (`use-src-alias`). `./sibling` is fine.
+
+Reach for an existing part first. A new kit part is for a visual no part has,
+and in the dashboard it comes with a fixture: a file in
+`apps/dashboard/src/fixtures` that renders the part with fixed data, listed in
+`fixtures/index.ts` and served at `/kit/<name>` in development. `pnpm
+check:ratchet` fails on a new part without one, and on a new arbitrary Tailwind
+value in a kit.
 
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
@@ -305,3 +312,17 @@ from `packages/ui/src/components/blocks/` on the status page. Compare against th
 goes back the same way: a screenshot with the problem boxed and one sentence.
 Marketing and docs pages render every component on `/kitchen-sink` so drift
 is visible there first.
+
+A change inside a dashboard kit is compared, not only looked at: shoot the
+fixtures before and after and diff them.
+
+```sh
+node scripts/kit-shots.mjs --theme both --label before   # on the base
+node scripts/kit-shots.mjs --theme both --label after    # with the change
+node scripts/screenshot-diff.mjs .screenshots/<branch>/before .screenshots/<branch>/after
+```
+
+The diff lists every shot that changed and writes the changed pixels in
+magenta next to a `report.md`. CI runs the same comparison against the merge
+base (`.github/workflows/ui.yml`) and fails on a change until the pull request
+carries the `ui-change` label, which says a person looked at it.

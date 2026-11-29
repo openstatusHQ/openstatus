@@ -13,6 +13,7 @@ export function Page() {
       <Button style={{ width: 10 }}>Save</Button> {/* expect: ui-no-style-props */}
       <DataTable headerClassName="sticky" /> {/* expect: ui-no-style-props */}
       <motion.span /> {/* expect: ui-no-raw-html */}
+      <Button {...{ className: "w-full" }}>Save</Button> {/* expect: ui-no-style-props */}
     </div>
   );
 }

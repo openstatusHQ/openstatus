@@ -246,6 +246,35 @@ export default defineConfig({
       },
     },
     {
+      // Locked files compose kit parts (DESIGN.md "Where things live"). The
+      // kit folders and the files that cannot use them are excluded.
+      files: [
+        "apps/dashboard/src/**/*.tsx",
+        "apps/status-page/src/**/*.tsx",
+        "apps/web/src/**/*.tsx",
+      ],
+      excludeFiles: [
+        "apps/*/src/components/ui/**",
+        "apps/*/src/components/common/**",
+        "apps/*/src/components/content/**",
+        "apps/web/src/content/mdx-components/**",
+        // <html> and <body>, and the pages that render without the layout.
+        "apps/*/src/app/layout.tsx",
+        "apps/*/src/app/global-error.tsx",
+        // Rendered to an image or an SVG response, not to the DOM.
+        "apps/*/src/app/**/route.tsx",
+        "apps/*/src/app/**/opengraph-image.tsx",
+        "apps/web/src/app/api/og/**",
+        "**/*.test.tsx",
+        "apps/*/src/test/**",
+      ],
+      rules: {
+        "openstatus/ui-no-raw-html": "error",
+        "openstatus/ui-no-style-props": "error",
+        "openstatus/ui-no-class-helpers": "error",
+      },
+    },
+    {
       files: ["apps/dashboard/src/**/*.tsx", "apps/dashboard/src/**/*.ts"],
       rules: {
         "openstatus/no-db-barrel-in-client": "error",

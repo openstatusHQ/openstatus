@@ -12,7 +12,7 @@ export function Page() {
         <Button variant="outline" size="sm">
           Save
         </Button>
-        <Tabs.List />
+        <Tabs.List {...{ value: "a" }} />
       </Stack>
     </>
   );

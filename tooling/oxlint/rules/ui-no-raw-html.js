@@ -14,7 +14,7 @@ export default {
         "No raw HTML tag outside a kit; compose kit parts and layout primitives.",
     },
     messages: {
-      raw: "`<{{name}}>` is a raw tag outside a kit. Compose an existing part, or add one to the kit (`components/content`, `components/common`, @openstatus/ui) and use it here.",
+      raw: "`<{{name}}>` is a raw tag outside a kit. Compose the parts in `components/content`, `components/common` and @openstatus/ui; `Stack`, `Grid` and `Text` cover layout. Only a visual no part has is a new kit part, and that part needs a fixture in `src/fixtures` (`pnpm check:ratchet` holds it).",
     },
   },
   create(context) {
