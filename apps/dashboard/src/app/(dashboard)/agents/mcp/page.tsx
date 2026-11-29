@@ -210,6 +210,8 @@ const tools = [
       "add_status_report_update",
       "update_status_report",
       "resolve_status_report",
+      "update_status_report_update",
+      "delete_status_report_update",
     ],
   },
   {
@@ -219,6 +221,24 @@ const tools = [
       "get_maintenance",
       "create_maintenance",
       "update_maintenance",
+      "add_maintenance_update",
+      "update_maintenance_update",
+      "delete_maintenance_update",
+    ],
+  },
+  {
+    group: "Incidents",
+    items: [
+      "list_incidents",
+      "get_incident",
+      "declare_incident",
+      "update_incident",
+      "set_incident_status",
+      "resolve_incident",
+      "add_incident_note",
+      "get_postmortem",
+      "draft_postmortem",
+      "approve_postmortem",
     ],
   },
   {

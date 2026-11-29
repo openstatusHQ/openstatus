@@ -10,14 +10,12 @@ import type { Adapter } from "next-auth/adapters";
 
 export const adapter: Adapter = {
   ...DrizzleAdapter(db, {
-    // @ts-ignore
+    // @ts-expect-error the adapter types want text ids; ours are integers
     usersTable: viewer,
     // NOTE: only need accounts for external providers
-    // @ts-ignore
     accountsTable: viewerAccounts,
-    // @ts-ignore
+    // @ts-expect-error the adapter types want text ids; ours are integers
     sessionsTable: viewerSession,
-    // @ts-ignore
     verificationTokensTable: verificationToken,
   }),
 };

@@ -1,0 +1,297 @@
+/**
+ * Rules the codebase does not meet everywhere yet. This counts the violations
+ * per file and compares against `baseline.json`: a file may not exceed its
+ * count, a file that is not listed has a count of zero, and a file that
+ * improved must have its count lowered (`--update` does that, and never
+ * raises one). `--seed <metric>` records today's counts for a metric that has
+ * no baseline yet, which is how a new metric starts.
+ *
+ * Two sources: a text scan for escape hatches, which need a written reason,
+ * and the oxlint rules enabled in `oxlint.json`, which are too widely broken to
+ * turn on in `oxlint.config.ts`. Runs on node's native type stripping.
+ */
+
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "../..");
+const BASELINE = join(HERE, "baseline.json");
+const LINT_CONFIG = join(HERE, "oxlint.json");
+const LINT_PATHS = ["apps", "packages"];
+
+const CODE = /\.(?:tsx?|mts|mjs)$/;
+const CONTENT = /^apps\/web\/src\/content\/pages\/.*\.mdx$/;
+const IS_TEST = /\.test\.tsx?$|\/__tests__\/|\/test\//;
+const IGNORED = [
+  /^packages\/proto\/gen\//,
+  /_pb\.ts$/,
+  /\.d\.ts$/,
+  /^tooling\/oxlint\/fixtures\//,
+  /^tooling\/ratchet\//,
+  // Vendored from the data-table-filters shadcn registry.
+  /^packages\/ui\/src\/(components|lib)\/data-table-filters\//,
+];
+
+type Metric = {
+  fix: string;
+  /** Files the text scan covers; code by default. */
+  files?: RegExp;
+  skip?: (file: string) => boolean;
+  /** Whether line `i` is a violation. Absent for an oxlint rule. */
+  test?: (lines: string[], i: number) => boolean;
+};
+
+const CAST = /\bas (?:never|any|unknown as)\b/;
+const COMMENT_ONLY = /^\s*(?:\/\/|\*|\/\*)/;
+
+const COMPETITOR_LINK = new RegExp(
+  `https?://(?:[\\w-]+\\.)*(?:${[
+    "betterstack.com",
+    "betteruptime.com",
+    "uptimerobot.com",
+    "statuspage.io",
+    "instatus.com",
+    "pingdom.com",
+    "checklyhq.com",
+    "incident.io",
+    "status.io",
+    "hyperping.com",
+    "statuscake.com",
+    "datadoghq.com",
+  ]
+    .map((d) => d.replaceAll(".", "\\."))
+    .join("|")})\\b`,
+);
+
+const METRICS: Record<string, Metric> = {
+  "lint-disable-without-reason": {
+    fix: "End the directive with ` -- <why the rule does not apply here>`.",
+    test: (lines, i) =>
+      /(?:oxlint|eslint)-disable/.test(lines[i]) && !/ -- \S/.test(lines[i]),
+  },
+  "ts-expect-error-without-reason": {
+    fix: "Say why after the directive: `// @ts-expect-error <reason>`.",
+    test: (lines, i) => /@ts-expect-error\s*(?:\*\/\}?)?\s*$/.test(lines[i]),
+  },
+  "ts-ignore": {
+    fix: "Use `// @ts-expect-error <reason>`, which fails once the error is gone.",
+    test: (lines, i) => /@ts-ignore/.test(lines[i]),
+  },
+  "biome-ignore": {
+    fix: "Biome is gone and the comment does nothing. Delete it, or use an oxlint directive with a reason.",
+    test: (lines, i) => /biome-ignore/.test(lines[i]),
+  },
+  "cast-without-reason": {
+    fix: 'Put the cast in a named helper with a `// safe because …` comment above it (AGENTS.md "Type cast discipline").',
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      CAST.test(lines[i]) &&
+      !COMMENT_ONLY.test(lines[i]) &&
+      !lines
+        .slice(Math.max(0, i - 6), i + 1)
+        .some((l) => /safe because/i.test(l)),
+  },
+  "brand-casing": {
+    fix: 'Write "openstatus", or "Openstatus" at the start of a sentence.',
+    files: CONTENT,
+    test: (lines, i) => /\bOpenStatus\b/.test(lines[i]),
+  },
+  "nav-path-arrow": {
+    fix: "Write click paths with `>`: Settings > Integrations.",
+    files: CONTENT,
+    test: (lines, i) => /\bSettings →/.test(lines[i]),
+  },
+  "competitor-link": {
+    fix: "Name the competitor as plain text; do not link to it.",
+    files: CONTENT,
+    test: (lines, i) => COMPETITOR_LINK.test(lines[i]),
+  },
+  // oxlint rules; `oxlint.json` says which files each one covers.
+  "trpc-input-is-named-schema": {
+    fix: "Take the service input schema (`CreateXInput` from its `schemas.ts`).",
+  },
+  "trpc-procedure-verbs": {
+    fix: "Name it `create` or `update`; other verbs are for real state changes.",
+  },
+  "trpc-mutation-is-tracked": {
+    fix: "Add `.meta({ track: Events.X })`, or `.meta({ track: false })`.",
+  },
+  "no-process-env": {
+    fix: "Add the variable to the package's env file and read it from `env`.",
+  },
+  // In `src/hooks`: no wrapper hooks around a query.
+  "no-restricted-imports": {
+    fix: "Call `useQuery(trpc.x.queryOptions())` in the component instead of wrapping it in a hook.",
+  },
+};
+
+type Counts = Record<string, Record<string, number>>;
+type Found = { counts: Counts; lines: Record<string, string[]> };
+
+function record(found: Found, name: string, file: string, line: number) {
+  found.counts[name] ??= {};
+  found.counts[name][file] = (found.counts[name][file] ?? 0) + 1;
+  (found.lines[`${name} ${file}`] ??= []).push(`${file}:${line}`);
+}
+
+function lint(found: Found) {
+  let output: string;
+  try {
+    output = execFileSync(
+      join(REPO_ROOT, "node_modules/.bin/oxlint"),
+      ["-c", LINT_CONFIG, "-f", "json", ...LINT_PATHS],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    );
+  } catch (error) {
+    // oxlint exits non-zero when it reports anything.
+    output = (error as { stdout?: string }).stdout ?? "";
+  }
+  let diagnostics: {
+    code: string;
+    filename: string;
+    labels: { span: { line: number } }[];
+  }[];
+  try {
+    ({ diagnostics } = JSON.parse(output));
+  } catch {
+    throw new Error(`oxlint printed no JSON report:\n${output}`);
+  }
+  for (const d of diagnostics) {
+    const rule = /^\w+\((.+)\)$/.exec(d.code)?.[1];
+    if (!rule || !(rule in METRICS)) {
+      throw new Error(`oxlint.json enables "${d.code}", which has no metric.`);
+    }
+    const file = relative(REPO_ROOT, resolve(REPO_ROOT, d.filename));
+    record(
+      found,
+      rule,
+      file.replaceAll("\\", "/"),
+      d.labels[0]?.span.line ?? 0,
+    );
+  }
+}
+
+function scan(): Found {
+  const files = execFileSync(
+    "git",
+    [
+      "ls-files",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "apps",
+      "packages",
+      "scripts",
+      "tooling",
+    ],
+    { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  )
+    .split("\n")
+    .filter(
+      (f) =>
+        (CODE.test(f) || CONTENT.test(f)) && !IGNORED.some((p) => p.test(f)),
+    );
+
+  const found: Found = { counts: {}, lines: {} };
+  for (const file of files) {
+    let text: string;
+    try {
+      text = readFileSync(join(REPO_ROOT, file), "utf8");
+    } catch {
+      continue; // deleted in the working tree
+    }
+    const lines = text.split("\n");
+    for (const [name, metric] of Object.entries(METRICS)) {
+      if (!metric.test || metric.skip?.(file)) continue;
+      if (!(metric.files ?? CODE).test(file)) continue;
+      for (let i = 0; i < lines.length; i++) {
+        if (metric.test(lines, i)) record(found, name, file, i + 1);
+      }
+    }
+  }
+  lint(found);
+  return found;
+}
+
+function sorted(counts: Counts): Counts {
+  return Object.fromEntries(
+    Object.keys(METRICS)
+      .filter((name) => Object.keys(counts[name] ?? {}).length > 0)
+      .map((name) => [
+        name,
+        Object.fromEntries(
+          Object.entries(counts[name]).sort(([a], [b]) => a.localeCompare(b)),
+        ),
+      ]),
+  );
+}
+
+const baseline = JSON.parse(readFileSync(BASELINE, "utf8")) as Counts;
+const { counts, lines } = scan();
+
+if (process.argv.includes("--update")) {
+  const next: Counts = {};
+  for (const name of Object.keys(METRICS)) {
+    for (const [file, allowed] of Object.entries(baseline[name] ?? {})) {
+      const now = Math.min(counts[name]?.[file] ?? 0, allowed);
+      if (now > 0) (next[name] ??= {})[file] = now;
+    }
+  }
+  writeFileSync(BASELINE, `${JSON.stringify(sorted(next), null, 2)}\n`);
+  console.log("Lowered tooling/ratchet/baseline.json to the current counts.");
+}
+
+const seed = process.argv[process.argv.indexOf("--seed") + 1];
+if (process.argv.includes("--seed")) {
+  if (!(seed in METRICS)) throw new Error(`Unknown metric "${seed}".`);
+  if (baseline[seed]) throw new Error(`"${seed}" already has a baseline.`);
+  const next = { ...baseline, [seed]: counts[seed] ?? {} };
+  writeFileSync(BASELINE, `${JSON.stringify(sorted(next), null, 2)}\n`);
+  console.log(`Seeded "${seed}" in tooling/ratchet/baseline.json.`);
+}
+
+const allowed = JSON.parse(readFileSync(BASELINE, "utf8")) as Counts;
+const added: string[] = [];
+const improved: string[] = [];
+for (const [name, metric] of Object.entries(METRICS)) {
+  const files = new Set([
+    ...Object.keys(counts[name] ?? {}),
+    ...Object.keys(allowed[name] ?? {}),
+  ]);
+  for (const file of [...files].sort()) {
+    const now = counts[name]?.[file] ?? 0;
+    const max = allowed[name]?.[file] ?? 0;
+    if (now > max) {
+      added.push(
+        `${name}: ${file} has ${now}, baseline allows ${max}\n    ${(lines[`${name} ${file}`] ?? []).join(" ")}\n    ${metric.fix}`,
+      );
+    } else if (now < max) {
+      improved.push(`${name}: ${file} is down to ${now} from ${max}`);
+    }
+  }
+}
+
+if (added.length > 0) {
+  console.error("New violations of a ratcheted rule:");
+  for (const line of added) console.error(`  ${line}`);
+}
+if (improved.length > 0) {
+  console.error(
+    "Baseline is stale. Run `pnpm check:ratchet --update` to lower it:",
+  );
+  for (const line of improved) console.error(`  ${line}`);
+}
+if (added.length > 0 || improved.length > 0) process.exit(1);
+
+const total = Object.values(allowed)
+  .flatMap((files) => Object.values(files))
+  .reduce((sum, n) => sum + n, 0);
+console.log(`No new violations (${total} left in the baseline).`);

@@ -1100,7 +1100,6 @@ describe("streaming the agent's answer", () => {
     text = "All five monitors are healthy.",
   ) {
     slackTestState.runAgentOverride = async (options: unknown) => {
-      // biome-ignore lint/suspicious/noExplicitAny: test double plumbing
       await drive((options as any).events);
       return {
         text,

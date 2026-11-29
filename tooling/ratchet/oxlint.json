@@ -1,0 +1,53 @@
+{
+  "jsPlugins": ["../oxlint/plugin.js"],
+  "categories": {
+    "correctness": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/packages/api/src/**/*.ts"],
+      "excludeFiles": ["**/*.test.ts", "**/__tests__/**"],
+      "rules": {
+        "openstatus/trpc-input-is-named-schema": "error",
+        "openstatus/trpc-procedure-verbs": "error",
+        "openstatus/trpc-mutation-is-tracked": "error"
+      }
+    },
+    {
+      "files": ["**/apps/*/src/hooks/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": [
+                  "useQuery",
+                  "useSuspenseQuery",
+                  "useInfiniteQuery"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/apps/*/src/**", "**/packages/*/src/**"],
+      "excludeFiles": [
+        "**/env.ts",
+        "**/env.mjs",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/__tests__/**",
+        "**/test/**",
+        "**/scripts/**",
+        "**/seed/**"
+      ],
+      "rules": {
+        "openstatus/no-process-env": "error"
+      }
+    }
+  ]
+}

@@ -38,7 +38,6 @@ import { providerToFunction } from "../checker/utils";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { repairStatusDrift } from "./status-drift";
 
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 let workspaceId: number;

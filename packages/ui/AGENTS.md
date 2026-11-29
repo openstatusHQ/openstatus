@@ -38,9 +38,10 @@ codebases that are not this one.
 
 - **Register it.** A new file needs an entry in `registry.json` with its
   `registryDependencies`. Forget that and it works in the monorepo and 404s for
-  consumers — nothing in CI catches it.
+  consumers. `pnpm check:registry` fails on an unregistered file and on an
+  import the item does not declare.
 - **No app imports.** No `next/link`, no `next-intl`, no `@openstatus/db`, no
-  tRPC. Every direct dependency becomes a mandatory install for consumers, and
+  tRPC; lint bans them here. Every direct dependency becomes a mandatory install for consumers, and
   most of them aren't even on Next.js. Routing, markdown and translation come in
   through slot props (`renderEvent`, `renderMessage`, `asChild`) and the
   `StatusBlocksI18nProvider` context.

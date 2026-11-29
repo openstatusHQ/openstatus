@@ -272,7 +272,6 @@ export function StatusSkeleton({ rows = 3 }: { rows?: number }) {
       <div className="bg-muted h-8 w-48 animate-pulse motion-reduce:animate-none" />
       {Array.from({ length: rows }, (_, i) => (
         <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
           key={i}
           className="bg-muted/60 h-16 w-full animate-pulse motion-reduce:animate-none"
         />

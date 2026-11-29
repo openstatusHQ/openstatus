@@ -11,7 +11,6 @@ import {
 } from "@openstatus/ui/components/ui/table";
 import { cn } from "@openstatus/ui/lib/utils";
 import {
-  type ColumnDef,
   flexRender,
   getCoreRowModel,
   useReactTable,
@@ -26,7 +25,7 @@ import { DataTableSkeleton } from "@/components/ui/data-table/data-table-skeleto
 // The `get` shape, so the row also satisfies the Sheet's input.
 export type OnboardingChecksRow = ResponseLog;
 
-const COLUMNS: ColumnDef<OnboardingChecksRow>[] = getColumns([]);
+const COLUMNS = getColumns([]);
 
 export function OnboardingChecksTable({
   rows,

@@ -43,5 +43,17 @@ jobs:
       - name: 🔐 Scope tables
         run: pnpm check:scopes
 
+      - name: 🧰 Agent tool lists
+        run: pnpm check:agent-tools
+
+      - name: 📡 RPC maps
+        run: pnpm check:rpc
+
+      - name: 📦 Blocks registry
+        run: pnpm check:registry
+
+      - name: 🪤 Ratchet
+        run: pnpm check:ratchet
+
       - name: 🔍 Check
         run: pnpm check

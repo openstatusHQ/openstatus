@@ -38,7 +38,6 @@ import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
 import { providerToFunction } from "./utils";
 
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 
 // Dedicated fixtures, not seed monitor 1: other suites (api/server maintenance
