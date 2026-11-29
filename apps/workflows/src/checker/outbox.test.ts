@@ -30,7 +30,6 @@ import { providerToFunction } from "./utils";
 
 // Stub the singleton the drainer resolves at call time, as alerting.test.ts
 // does.
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 

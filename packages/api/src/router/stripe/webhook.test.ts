@@ -33,7 +33,6 @@ const TEAM_PRICE = PLANS.find((p) => p.plan === "team")?.price.monthly.priceIds
 const DAY = 86_400;
 const now = () => Math.floor(Date.now() / 1000);
 
-// biome-ignore lint/suspicious/noExplicitAny: stubs over the Stripe and Resend clients
 type AnyStub = MockInstance;
 
 // `current_period_end` lives on the items since API version 2025-03-31.
@@ -69,7 +68,6 @@ function event(
       id,
       created: now(),
       type,
-      // biome-ignore lint/suspicious/noExplicitAny: zod record input
       data: { object: object as any, previous_attributes },
     },
   };
@@ -88,7 +86,6 @@ describe("stripe webhook emails", () => {
 
   beforeEach(() => {
     live = [];
-    // biome-ignore lint/suspicious/noExplicitAny: Resend result double
     const ok = { data: { id: "email_reminder_1" }, error: null } as any;
     send = vi
       .spyOn(resend.emails, "send")
@@ -102,7 +99,6 @@ describe("stripe webhook emails", () => {
     updateSubscription = vi
       .spyOn(stripe.subscriptions, "update")
       .mockImplementation(() =>
-        // biome-ignore lint/suspicious/noExplicitAny: Stripe response double
         Promise.resolve({ cancel_at_period_end: true } as any),
       );
     stubs = [
@@ -111,15 +107,15 @@ describe("stripe webhook emails", () => {
       cancelEmail,
       updateSubscription,
       vi.spyOn(delivery, "enabled").mockImplementation(() => true),
-      vi.spyOn(stripe.subscriptions, "list").mockImplementation(
-        // biome-ignore lint/suspicious/noExplicitAny: auto-paging list double
-        () => ({ autoPagingToArray: () => Promise.resolve(live) }) as any,
-      ),
+      vi
+        .spyOn(stripe.subscriptions, "list")
+        .mockImplementation(
+          () => ({ autoPagingToArray: () => Promise.resolve(live) }) as any,
+        ),
       vi.spyOn(stripe.customers, "retrieve").mockImplementation(() =>
         Promise.resolve({
           deleted: false,
           email: "Billing-Contact@example.test",
-          // biome-ignore lint/suspicious/noExplicitAny: Stripe customer double
         } as any),
       ),
     ];
@@ -324,10 +320,11 @@ describe("stripe webhook emails", () => {
       send.mockRestore();
       stubs = stubs.filter((x) => x !== send);
       let n = 0;
-      send = vi.spyOn(resend.emails, "send").mockImplementation(() =>
-        // biome-ignore lint/suspicious/noExplicitAny: Resend result double
-        Promise.resolve({ data: { id: `email_${n++}` }, error: null } as any),
-      );
+      send = vi
+        .spyOn(resend.emails, "send")
+        .mockImplementation(() =>
+          Promise.resolve({ data: { id: `email_${n++}` }, error: null } as any),
+        );
       stubs.push(send);
 
       const evt = event("customer.subscription.updated", sub, {
@@ -451,7 +448,6 @@ describe("stripe webhook emails", () => {
       updateSubscription = vi
         .spyOn(stripe.subscriptions, "update")
         .mockImplementation(() =>
-          // biome-ignore lint/suspicious/noExplicitAny: Stripe response double
           Promise.resolve({ cancel_at_period_end: false } as any),
         );
       stubs.push(updateSubscription);
@@ -481,7 +477,6 @@ describe("stripe webhook emails", () => {
         Promise.resolve({
           data: null,
           error: { name: "application_error" },
-          // biome-ignore lint/suspicious/noExplicitAny: Resend error double
         } as any),
       );
       stubs.push(cancelEmail);
@@ -506,8 +501,7 @@ describe("stripe webhook emails", () => {
       send = vi.spyOn(resend.emails, "send").mockImplementation(() =>
         calls++ === 0
           ? Promise.reject(new Error("resend is down"))
-          : // biome-ignore lint/suspicious/noExplicitAny: Resend result double
-            Promise.resolve({
+          : Promise.resolve({
               data: { id: "email_reminder_1" },
               error: null,
             } as any),
@@ -745,7 +739,6 @@ describe("stripe webhook emails", () => {
         Promise.resolve({
           data: null,
           error: { name: "application_error", message: "boom" },
-          // biome-ignore lint/suspicious/noExplicitAny: Resend result double
         } as any),
       );
       stubs.push(send);

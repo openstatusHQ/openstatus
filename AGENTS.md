@@ -7,13 +7,16 @@ this file never restates them.
 ## Verify your change
 
 ```sh
-pnpm verify        # oxfmt + oxlint + doc refs + lint-rule fixtures + scope tables + image compression + tsc. No database, seconds.
-pnpm verify:test   # tests for packages affected by your diff. Needs a database.
+pnpm verify        # oxfmt + oxlint + doc refs + lint-rule fixtures + scope tables + agent tool lists + RPC maps + blocks registry + ratchet + image compression + tsc. No database, seconds.
+pnpm verify:full   # verify, then the affected tests on a throwaway database it starts and removes.
+pnpm verify:test   # the affected tests against the database you already have running.
 ```
 
 `pnpm verify` must be green before you hand work back — it is what CI's `Check`
-job runs. For `verify:test`, start the local libSQL and seed it first; the steps
-are in `apps/dashboard/README.md`.
+job runs. `verify:full` needs nothing running and touches nothing on `:8080`;
+pass a filter through `node scripts/verify-test.mjs --filter=@openstatus/services`.
+For `verify:test`, start the local libSQL and seed it first; the steps are in
+`apps/dashboard/README.md`.
 
 ## Toolchain
 
@@ -33,8 +36,9 @@ workflows pin the same node. Never float one back to `@latest` or
   are linked by id only: no cross-store transaction, no join across the boundary,
   no referential integrity.
 - **Go is confined to the probing tier** (`apps/checker`, `apps/private-location`).
-  Product logic stays in TypeScript. Anything duplicated across that boundary —
-  assertion evaluation, region codes — must be changed on both sides in one PR.
+  Product logic stays in TypeScript. Assertion evaluation is duplicated across
+  that boundary and must be changed on both sides in one PR; both suites run
+  the shared cases in `packages/assertions/parity-cases.json`.
 - **Shared UI comes from `@openstatus/ui`.** Do not fork a primitive into an app.
 
 ## One resource, one shape
@@ -58,18 +62,24 @@ or spec that names things differently is wrong, not the table.
   Other verbs are for real state changes (`resolve`, `acknowledge`, `notify`).
 - **Analytics are server-side**: tRPC `.meta({ track: Events.CreateX })`, RPC an
   entry per mutating method in `RPC_EVENT_MAP`
-  (`apps/server/src/routes/rpc/interceptors/tracking.ts`).
-- **A new RPC service** also needs its group in `RPC_SERVICE_GROUP`, and the
-  proto regenerated: `buf:ts` and `buf:openapi` in `packages/proto`, then
-  `openapi:json` in `apps/server`.
+  (`apps/server/src/routes/rpc/interceptors/tracking.ts`). A mutation with no
+  event says so: `.meta({ track: false })` in tRPC, `RPC_UNTRACKED_METHODS` in
+  RPC. `pnpm check:rpc` holds the RPC side against the protos.
+- **Lint holds the tRPC rows**: a named input schema, no `new` / `save` /
+  `upsert` / `set` / `clear` procedure, a `track` on every protected mutation.
+  The legacy routers are counted in `tooling/ratchet/baseline.json` and may
+  only shrink.
+- **A new RPC service** also needs its group in `RPC_SERVICE_GROUP` (checked by
+  `pnpm check:rpc`), and the proto regenerated: `buf:ts` and `buf:openapi` in
+  `packages/proto`, then `openapi:json` in `apps/server`.
 - **A new agent tool** also goes in the registry
   (`packages/services/src/agent-tools/index.ts`), the MCP registration
   (`apps/server/src/routes/mcp/tools/`), the `tools/list` test, the chat
-  `toolRenderers` and `SCOPES.md`. No check catches the rest: the tool tables
-  and counts in both `mcp-server.mdx` pages under `apps/web`, the tool list on
-  the dashboard MCP page, and for a write tool `INTERNAL_WRITE_TOOLS`
-  (`packages/services/src/agent-tools/prompt.ts`) and the approval list in
-  `apps/server/src/routes/slack/system-prompt.ts`.
+  `toolRenderers` and `SCOPES.md`. `pnpm check:agent-tools` names what is
+  left: the tool tables and counts in both `mcp-server.mdx` pages under
+  `apps/web`, the tool list on the dashboard MCP page, and for a write tool
+  the confirmation lists in `packages/services/src/agent-tools/prompt.ts` and
+  the approval list in `apps/server/src/routes/slack/system-prompt.ts`.
 - **A write tool with a long-text field** (a playbook's `content`) sets
   `approval.summarizeChange`, so Slack shows the changed lines instead of a
   truncated value, and gives the chat a `renderDraft` in `toolRenderers`.
@@ -117,6 +127,28 @@ boundaries with external SDKs or at registry-style dispatch. When you need one:
 - **Comment the runtime guarantee** above the helper, so a future reader can
   check whether it still holds.
 - A scattered `as never` is usually a missing helper.
+
+## Escape hatches
+
+A suppression says why, on the same line:
+
+- `// oxlint-disable-next-line <rule> -- <reason>`
+- `// @ts-expect-error <reason>`; never `@ts-ignore`
+- a `// safe because …` comment in the six lines above `as never`, `as any` or
+  `as unknown as` (tests are exempt)
+
+## The ratchet
+
+`pnpm check:ratchet` covers rules the codebase does not meet everywhere yet:
+escape hatches without a reason, and the lint rules in
+`tooling/ratchet/oxlint.json` (the tRPC rows above, a query wrapped in a hook under `src/hooks`). In `apps/web` content it also holds brand
+casing, `>` in click paths and links to competitors. `tooling/ratchet/baseline.json` holds the legacy
+count per file; a file that is not listed is at zero, so new code is held to the
+rule.
+
+The baseline only goes down. Fix a violation and run
+`pnpm check:ratchet --update`. Never raise a count or add a file by hand to get
+a change through.
 
 ## Package context
 

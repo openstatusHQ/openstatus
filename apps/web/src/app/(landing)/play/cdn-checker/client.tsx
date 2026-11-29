@@ -185,7 +185,6 @@ export function CdnCheckerProvider({
   }
 
   // ?url= present on mount: re-run the probe live (shareable result links)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount
   useEffect(() => {
     if (autoRan.current) return;
     autoRan.current = true;

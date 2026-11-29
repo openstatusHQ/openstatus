@@ -35,7 +35,7 @@ export function MonitorStatusDot({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so keyboard users can open the tooltip */}
+        {/* focusable so keyboard users can open the tooltip */}
         <span tabIndex={0} className={cn("relative inline-flex", className)}>
           {health === "active" ? (
             <span className="bg-success/80 absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" />

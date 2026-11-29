@@ -10,6 +10,9 @@
     "openstatus/no-db-barrel-in-client": "error",
     "openstatus/no-text-link-as-child": "error",
     "openstatus/services-scope-matches-folder": "error",
-    "openstatus/services-audit-on-tx": "error"
+    "openstatus/services-audit-on-tx": "error",
+    "openstatus/trpc-input-is-named-schema": "error",
+    "openstatus/trpc-procedure-verbs": "error",
+    "openstatus/trpc-mutation-is-tracked": "error"
   }
 }
