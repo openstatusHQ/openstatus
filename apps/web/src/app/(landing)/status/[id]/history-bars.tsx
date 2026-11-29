@@ -6,12 +6,11 @@ import type {
   StatusType,
 } from "@openstatus/ui/components/blocks/status.types";
 
-import { renderIncidentEvent } from "@/components/content/status/incident-event";
-
 import {
   type OverlayIncident,
   bucketIncidentsByUtcDay,
-} from "../incident-events";
+} from "@/app/(landing)/status/incident-events";
+import { renderIncidentEvent } from "@/components/content/status/incident-event";
 
 type DailyRow = {
   day: string;

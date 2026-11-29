@@ -2,7 +2,7 @@ import {
   type Timing,
   is32CharHex,
   regionCheckerSchemaResponse,
-} from "../../../../lib/checker/utils";
+} from "@/lib/checker/utils";
 
 export type CheckerSuccess = {
   region: string;

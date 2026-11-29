@@ -242,7 +242,7 @@ export default defineConfig({
       // tsc path wildcards skip dot-directories, so those keep relative imports.
       excludeFiles: ["**/.well-known/**"],
       rules: {
-        "openstatus/ui-components-use-alias": "error",
+        "openstatus/use-src-alias": "error",
       },
     },
     {

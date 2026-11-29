@@ -7,8 +7,8 @@ import LocalFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { TailwindIndicator } from "@/components/common/tailwind-indicator";
+import { TRPCReactProvider } from "@/lib/trpc/client";
 
-import { TRPCReactProvider } from "../lib/trpc/client";
 import { defaultMetadata } from "./metadata";
 
 const cal = LocalFont({

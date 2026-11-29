@@ -5,11 +5,10 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
 import { ContentPagination } from "@/components/content/listing/pagination";
 import { Prose } from "@/components/content/prose";
-
-import { CustomMDX } from "../../../../content/mdx";
-import { sections } from "../../../../content/sections";
-import { getComparePages } from "../../../../content/utils";
-import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { sections } from "@/content/sections";
+import { getComparePages } from "@/content/utils";
+import { getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBlogPosting,
@@ -18,7 +17,7 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 

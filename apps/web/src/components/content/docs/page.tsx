@@ -1,4 +1,4 @@
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 /** The row under the docs header: sidebar and main column. */
 export function DocsBody({ className, ...props }: React.ComponentProps<"div">) {

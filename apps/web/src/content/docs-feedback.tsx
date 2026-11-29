@@ -31,8 +31,7 @@ import {
   NavListHeading,
   NavListSection,
 } from "@/components/content/site/nav-list";
-
-import { toastAction } from "../lib/toast";
+import { toastAction } from "@/lib/toast";
 
 type Rating = "up" | "down";
 

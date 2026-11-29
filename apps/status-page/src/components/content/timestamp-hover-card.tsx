@@ -17,8 +17,7 @@ import { useExtracted } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { useStatusPage } from "@/components/status-page/floating-button";
-
-import { formatTimestamp } from "../../lib/formatter";
+import { formatTimestamp } from "@/lib/formatter";
 
 export function TimestampHoverCard({
   date,

@@ -5,6 +5,7 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import NextLink from "next/link";
 
+import { TERRAFORM_DOCS } from "@/app/(dashboard)/developers/constants";
 import { FormCardGroup } from "@/components/content/form/card";
 import {
   Section,
@@ -14,8 +15,6 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { FormApiKey } from "@/components/forms/settings/form-api-key";
-
-import { TERRAFORM_DOCS } from "../constants";
 
 export function Client() {
   return (

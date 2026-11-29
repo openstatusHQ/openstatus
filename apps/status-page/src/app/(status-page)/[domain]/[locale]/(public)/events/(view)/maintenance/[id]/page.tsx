@@ -19,8 +19,7 @@ import {
   StatusEventTimelineMaintenance,
   StatusEventTitle,
 } from "@/components/status-page/status-events";
-
-import { useTRPC } from "../../../../../../../../../lib/trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function MaintenancePage() {
   const t = useExtracted();

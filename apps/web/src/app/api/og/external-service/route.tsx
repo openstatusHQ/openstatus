@@ -2,17 +2,17 @@ import { readFile } from "node:fs/promises";
 
 import { ImageResponse } from "next/og";
 
-import { getComponentFullName, isStale } from "../../../(landing)/status/utils";
+import { getComponentFullName, isStale } from "@/app/(landing)/status/utils";
 import {
   getComponentEscalation,
   getServiceEscalation,
-} from "../../../../lib/external-report-escalation";
+} from "@/lib/external-report-escalation";
 import {
   cachedGetExternalComponentBySlug,
   cachedGetExternalServiceBySlug,
   cachedListExternalServices,
-} from "../../../../lib/external-service-cache";
-import { cn } from "../../../../lib/utils";
+} from "@/lib/external-service-cache";
+import { cn } from "@/lib/utils";
 
 // nodejs (not edge): this route pulls in the service reads + Effect retry, which
 // push the bundle past the 2 MB edge limit. Node has no such cap.

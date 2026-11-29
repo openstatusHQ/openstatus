@@ -6,11 +6,10 @@ import {
   ContentBoxTitle,
 } from "@/components/content/listing/box";
 import { Prose } from "@/components/content/prose";
-
-import { components } from "../../../../content/mdx";
-import { categoriesIndex, sections } from "../../../../content/sections";
-import { getGuides } from "../../../../content/utils";
-import { getListingMetadata } from "../../../../lib/metadata/shared-metadata";
+import { components } from "@/content/mdx";
+import { categoriesIndex, sections } from "@/content/sections";
+import { getGuides } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 
 export const metadata: Metadata = getListingMetadata(
   categoriesIndex(sections.guides),

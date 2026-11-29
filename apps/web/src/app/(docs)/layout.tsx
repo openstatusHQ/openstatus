@@ -1,9 +1,8 @@
 import { DocsBody, DocsMain } from "@/components/content/docs/page";
 import { SiteShell } from "@/components/content/site/shell";
-
-import { DocsFooter } from "../../content/docs-footer";
-import { DocsHeader } from "../../content/docs-header";
-import { DocsMobileNav, DocsSidebar } from "../../content/docs-sidebar";
+import { DocsFooter } from "@/content/docs-footer";
+import { DocsHeader } from "@/content/docs-header";
+import { DocsMobileNav, DocsSidebar } from "@/content/docs-sidebar";
 
 export default function DocsLayout({
   children,

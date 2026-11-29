@@ -2,22 +2,22 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import {
+  VERDICT_LABEL,
+  formatTimestamp,
+} from "@/app/(landing)/play/mcp-health/utils";
 import { JsonLd } from "@/components/common/json-ld";
 import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
-
-import { CustomMDX } from "../../../../../content/mdx";
-import { getToolsPage } from "../../../../../content/utils";
-import { getHealthReportById } from "../../../../../lib/mcp/health-check";
-import {
-  BASE_URL,
-  getPageMetadata,
-} from "../../../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { getToolsPage } from "@/content/utils";
+import { getHealthReportById } from "@/lib/mcp/health-check";
+import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDWebPage,
-} from "../../../../../lib/metadata/structured-data";
-import { VERDICT_LABEL, formatTimestamp } from "../utils";
+} from "@/lib/metadata/structured-data";
+
 import { Table } from "./client";
 
 export async function generateMetadata({

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
+
 import { resolvePasswordAction } from "./resolve-password-action";
 
 const pathnameRoute: ResolvedRoute = {

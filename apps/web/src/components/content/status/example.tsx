@@ -1,7 +1,7 @@
 import { Status } from "@openstatus/ui/components/blocks/status-layout";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 // No `data-slot` on these parts: `ComponentHighlighter` labels whatever slot is
 // nearest the pointer, and it should only ever name a status block.

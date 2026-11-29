@@ -4,6 +4,17 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import Link from "next/link";
 
+import { HistoryBars } from "@/app/(landing)/status/[id]/history-bars";
+import { IncidentRows } from "@/app/(landing)/status/[id]/incidents";
+import { ReportIssue } from "@/app/(landing)/status/[id]/report-issue";
+import {
+  getComponentFullName,
+  getStatusAnswer,
+  isFresh,
+  isStale,
+  problemRank,
+  summarizeHistory,
+} from "@/app/(landing)/status/utils";
 import { JsonLd } from "@/components/common/json-ld";
 import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
@@ -13,26 +24,14 @@ import {
   StatusTitle,
   StatusTitleGroup,
 } from "@/components/content/status/directory";
-
-import { BASE_URL } from "../../../../../lib/metadata/shared-metadata";
+import { BASE_URL } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDFAQPage,
   getJsonLDWebPage,
-} from "../../../../../lib/metadata/structured-data";
-import { api } from "../../../../../trpc/rq-client";
-import {
-  getComponentFullName,
-  getStatusAnswer,
-  isFresh,
-  isStale,
-  problemRank,
-  summarizeHistory,
-} from "../../utils";
-import { HistoryBars } from "../history-bars";
-import { IncidentRows } from "../incidents";
-import { ReportIssue } from "../report-issue";
+} from "@/lib/metadata/structured-data";
+import { api } from "@/trpc/rq-client";
 
 const SIBLINGS_SHOWN = 12;
 

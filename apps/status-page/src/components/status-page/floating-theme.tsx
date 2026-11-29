@@ -23,8 +23,8 @@ import {
   FloatingPopoverTrigger,
 } from "@/components/content/theme/floating-popover";
 import { ThemeCommunityCombobox } from "@/components/themes/theme-community-combobox";
+import { clearThemeDraft, readThemeDraft } from "@/lib/theme-draft";
 
-import { clearThemeDraft, readThemeDraft } from "../../lib/theme-draft";
 import { useStatusPage } from "./floating-button";
 
 export const COMMUNITY_THEME = THEME_KEYS;

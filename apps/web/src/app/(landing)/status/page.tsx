@@ -12,16 +12,16 @@ import {
   StatusPage,
   StatusBanner,
 } from "@/components/content/status/directory";
-
-import { ButtonLink } from "../../../content/mdx-components/button-link";
-import { sections } from "../../../content/sections";
+import { ButtonLink } from "@/content/mdx-components/button-link";
+import { sections } from "@/content/sections";
 import {
   APP_URL,
   BASE_URL,
   defaultMetadata,
   getListingMetadata,
-} from "../../../lib/metadata/shared-metadata";
-import { HydrateClient } from "../../../trpc/rq-server";
+} from "@/lib/metadata/shared-metadata";
+import { HydrateClient } from "@/trpc/rq-server";
+
 import { Client } from "./client";
 import { getPrefetchedGrid, prefetchPopularStatus } from "./prefetch";
 import { searchParamsCache } from "./search-params";

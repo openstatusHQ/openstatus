@@ -3,11 +3,10 @@ import type { Metadata } from "next";
 
 import { JsonLd } from "@/components/common/json-ld";
 import { Prose } from "@/components/content/prose";
-
-import { HomeAskAi } from "../../content/home-ask-ai";
-import { CustomMDX } from "../../content/mdx";
-import { getHomePage } from "../../content/utils";
-import { getHomeMetadata } from "../../lib/metadata/shared-metadata";
+import { HomeAskAi } from "@/content/home-ask-ai";
+import { CustomMDX } from "@/content/mdx";
+import { getHomePage } from "@/content/utils";
+import { getHomeMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDFAQPage,
@@ -16,7 +15,7 @@ import {
   getJsonLDProduct,
   getJsonLDSoftwareApplication,
   getJsonLDWebPage,
-} from "../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 // Demos derive "today" from `new Date()`; re-render so their dates keep moving.
 export const revalidate = 3600;

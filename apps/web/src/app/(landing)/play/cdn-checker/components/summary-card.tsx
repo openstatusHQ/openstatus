@@ -2,6 +2,7 @@
 
 import { CDN_LABELS } from "@openstatus/header-analysis";
 
+import { useCdnChecker } from "@/app/(landing)/play/cdn-checker/client";
 import {
   ToolNote,
   ToolStat,
@@ -9,8 +10,6 @@ import {
   ToolStats,
 } from "@/components/content/tool/page";
 import { regionFormatter } from "@/lib/checker/utils";
-
-import { useCdnChecker } from "../client";
 
 const UNCACHED_PREVIEW_COUNT = 6;
 

@@ -47,13 +47,10 @@ import {
   ToolTableHeader,
   ToolTableRow,
 } from "@/components/content/tool/table";
+import { latencyFormatter, regionFormatter } from "@/lib/checker/utils";
+import { APP_URL } from "@/lib/metadata/shared-metadata";
+import { toast } from "@/lib/toast";
 
-import {
-  latencyFormatter,
-  regionFormatter,
-} from "../../../../lib/checker/utils";
-import { APP_URL } from "../../../../lib/metadata/shared-metadata";
-import { toast } from "../../../../lib/toast";
 import {
   type CheckerFailure,
   type CheckerSuccess,

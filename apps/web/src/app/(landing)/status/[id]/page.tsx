@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { prefetchPopularStatus } from "@/app/(landing)/status/prefetch";
+import { PopularStatus } from "@/app/(landing)/status/sections";
 import {
   AgentHint,
   StatusCallout,
@@ -12,10 +14,9 @@ import {
   StatusPage,
   StatusPageLoading,
 } from "@/components/content/status/directory";
-
-import { ButtonLink } from "../../../../content/mdx-components/button-link";
-import { getServiceEscalation } from "../../../../lib/external-report-escalation";
-import { cachedGetExternalServiceBySlug } from "../../../../lib/external-service-cache";
+import { ButtonLink } from "@/content/mdx-components/button-link";
+import { getServiceEscalation } from "@/lib/external-report-escalation";
+import { cachedGetExternalServiceBySlug } from "@/lib/external-service-cache";
 import {
   APP_URL,
   BASE_URL,
@@ -23,10 +24,9 @@ import {
   markdownAlternate,
   ogMetadata,
   twitterMetadata,
-} from "../../../../lib/metadata/shared-metadata";
-import { HydrateClient, api } from "../../../../trpc/rq-server";
-import { prefetchPopularStatus } from "../prefetch";
-import { PopularStatus } from "../sections";
+} from "@/lib/metadata/shared-metadata";
+import { HydrateClient, api } from "@/trpc/rq-server";
+
 import { ServiceDetail } from "./client";
 
 export const revalidate = 60;

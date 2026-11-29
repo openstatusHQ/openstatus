@@ -9,6 +9,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { themeExplorerMetadata } from "@/app/metadata";
 import { Link } from "@/components/common/link";
 import {
   ThemeExplorerFooter,
@@ -20,12 +21,10 @@ import { ThemeStyles } from "@/components/content/theme/styles";
 import { ThemeBuilderProvider } from "@/components/themes/theme-builder-provider";
 import { ThemeProvider } from "@/components/themes/theme-provider";
 import { ThemeSidebar } from "@/components/themes/theme-sidebar";
-
 import {
   isCanonicalThemeExplorerHost,
   isThemeExplorerHost,
-} from "../../lib/theme-explorer-host";
-import { themeExplorerMetadata } from "../metadata";
+} from "@/lib/theme-explorer-host";
 
 async function requestHost() {
   const headerStore = await headers();

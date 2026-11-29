@@ -12,14 +12,13 @@ import {
 } from "@openstatus/ui/components/ui/select";
 import { useState } from "react";
 
+import { buildSections } from "@/app/(landing)/status/external-service-components";
 import {
   StatusReportActions,
   StatusReportBox,
   StatusReportSelectTrigger,
 } from "@/components/content/status/service";
-
-import { api } from "../../../../trpc/rq-client";
-import { buildSections } from "../external-service-components";
+import { api } from "@/trpc/rq-client";
 
 const WHOLE_SERVICE = "all";
 

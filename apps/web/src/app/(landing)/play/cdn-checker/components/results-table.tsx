@@ -13,6 +13,12 @@ import {
   DialogTrigger,
 } from "@openstatus/ui/components/ui/dialog";
 
+import { useCdnChecker } from "@/app/(landing)/play/cdn-checker/client";
+import {
+  CACHE_STATUS_TONE,
+  CACHE_STATUS_DESCRIPTION,
+  formatAge,
+} from "@/app/(landing)/play/cdn-checker/utils";
 import {
   ToolDialogBody,
   ToolDialogContent,
@@ -35,13 +41,6 @@ import {
 } from "@/components/content/tool/table";
 import type { CdnRegionResult } from "@/lib/cdn-checker/schema";
 import { regionFormatter } from "@/lib/checker/utils";
-
-import { useCdnChecker } from "../client";
-import {
-  CACHE_STATUS_TONE,
-  CACHE_STATUS_DESCRIPTION,
-  formatAge,
-} from "../utils";
 
 const CACHE_STATUSES = Object.keys(
   CACHE_STATUS_TONE,

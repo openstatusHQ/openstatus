@@ -3,7 +3,8 @@ import { cn } from "@openstatus/ui/lib/utils";
 import Link from "next/link";
 import type React from "react";
 
-import { formatRelative } from "../../../app/(landing)/status/utils";
+import { formatRelative } from "@/app/(landing)/status/utils";
+
 import { getPillStyle } from "./external-service-pill";
 
 export function AnswerBox({

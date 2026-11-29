@@ -9,7 +9,7 @@ import {
   runMcpHealthCheck,
   storeHealthReport,
   toPersistedReport,
-} from "../../../../../lib/mcp/health-check";
+} from "@/lib/mcp/health-check";
 import {
   PLAY_RATE_LIMIT_TIERS,
   getClientIP,
@@ -17,7 +17,7 @@ import {
   ratelimitTiers,
   retryAfterHeader,
   tieredRateLimitHeaders,
-} from "../../../../../lib/ratelimit";
+} from "@/lib/ratelimit";
 
 export const runtime = "edge";
 // Worst-case 16s of step time + metadata fetch + analytics; give some slack.

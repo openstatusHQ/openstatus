@@ -1,3 +1,4 @@
+import { Tabs } from "@/app/(dashboard)/settings/tabs";
 import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
@@ -6,7 +7,6 @@ import {
 } from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 
-import { Tabs } from "../tabs";
 import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
 

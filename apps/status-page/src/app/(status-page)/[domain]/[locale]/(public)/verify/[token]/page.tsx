@@ -12,8 +12,7 @@ import {
   StatusBlankLink,
 } from "@/components/content/status/blank";
 import { StatusBlankResultTitle } from "@/components/content/status/blocks";
-
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function VerifyPage() {
   const t = useExtracted();

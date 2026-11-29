@@ -20,8 +20,7 @@ import {
   ToolSeverityPanel,
   ToolSeverityTitle,
 } from "@/components/content/tool/page";
-
-import { Details } from "../../../../content/mdx-components/details";
+import { Details } from "@/content/mdx-components/details";
 
 type SeverityLevel = "SEV0" | "SEV1" | "SEV2" | "SEV3";
 

@@ -1,8 +1,8 @@
 import Image from "next/image";
 import type React from "react";
 
-import { CONTENT_IMAGE_SIZES } from "../../content/image-sizes";
-import { cn } from "../../lib/utils";
+import { CONTENT_IMAGE_SIZES } from "@/content/image-sizes";
+import { cn } from "@/lib/utils";
 
 /** The article column: every content route wraps its body in one. */
 export function Prose({

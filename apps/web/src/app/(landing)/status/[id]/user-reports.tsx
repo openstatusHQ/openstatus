@@ -17,8 +17,7 @@ import {
   StatusNotice,
   StatusReportsChart,
 } from "@/components/content/status/service";
-
-import { api } from "../../../../trpc/rq-client";
+import { api } from "@/trpc/rq-client";
 
 const chartConfig = {
   total: { label: "Reports", color: "var(--color-warning)" },

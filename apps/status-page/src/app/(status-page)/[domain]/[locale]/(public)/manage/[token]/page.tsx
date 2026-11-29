@@ -40,8 +40,7 @@ import {
   StatusBlankTitle,
 } from "@/components/content/status/blank";
 import { FormManageSubscription } from "@/components/forms/form-manage-subscription";
-
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function VerifyPage() {
   const t = useExtracted();

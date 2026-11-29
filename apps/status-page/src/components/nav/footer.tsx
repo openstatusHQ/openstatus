@@ -15,9 +15,8 @@ import {
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { useStatusPage } from "@/components/status-page/floating-button";
 import { ThemeSwitcher } from "@/components/themes/theme-switcher";
-
-import { useEmbed } from "../../hooks/use-embed";
-import { useTRPC } from "../../lib/trpc/client";
+import { useEmbed } from "@/hooks/use-embed";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function Footer(
   props: Omit<React.ComponentProps<"footer">, "className" | "style">,

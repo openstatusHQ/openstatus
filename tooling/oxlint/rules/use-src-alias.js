@@ -1,32 +1,37 @@
 import { dirname, resolve } from "node:path";
 
+const SRC = "/src/";
+
 /**
- * A component is imported as `@/components/...`, so the path reads the same
- * from every file and survives a move of the importer.
+ * Inside an app, a file under `src` is imported as `@/...`, so the path reads
+ * the same from every file and survives a move of the importer.
  */
 export default {
   meta: {
     type: "suggestion",
     docs: {
-      description: "Import components through `@/components/`, not `../`.",
+      description: "Import from `src` through `@/`, not `../`.",
     },
     messages: {
       relative:
-        'Import this as "@/components/{{path}}" instead of a parent-relative path.',
+        'Import this as "@/{{path}}" instead of a parent-relative path.',
     },
   },
   create(context) {
-    const dir = dirname(context.filename);
+    const filename = context.filename.replaceAll("\\", "/");
+    const at = filename.indexOf(SRC);
+    if (at === -1) return {};
+    const root = filename.slice(0, at + SRC.length);
+    const dir = dirname(filename);
     function check(node) {
       const source = node?.value;
       if (typeof source !== "string" || !source.startsWith("../")) return;
       const target = resolve(dir, source).replaceAll("\\", "/");
-      const at = target.indexOf("/src/components/");
-      if (at === -1) return;
+      if (!target.startsWith(root)) return;
       context.report({
         node,
         messageId: "relative",
-        data: { path: target.slice(at + "/src/components/".length) },
+        data: { path: target.slice(root.length) },
       });
     }
     return {

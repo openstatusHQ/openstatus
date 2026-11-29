@@ -15,13 +15,10 @@ import {
   StatusTitle,
   StatusTotals,
 } from "@/components/content/status/directory";
+import { NOTABLE_STATUS_SLUGS } from "@/data/notable-status";
+import { POPULAR_STATUS, type PopularStatusEntry } from "@/data/popular-status";
+import { api } from "@/trpc/rq-client";
 
-import { NOTABLE_STATUS_SLUGS } from "../../../data/notable-status";
-import {
-  POPULAR_STATUS,
-  type PopularStatusEntry,
-} from "../../../data/popular-status";
-import { api } from "../../../trpc/rq-client";
 import {
   POPULAR_COMPONENTS_INPUT,
   POPULAR_SERVICES_INPUT,

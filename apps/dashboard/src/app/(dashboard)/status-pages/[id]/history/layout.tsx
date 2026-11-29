@@ -1,3 +1,4 @@
+import { Sidebar } from "@/app/(dashboard)/status-pages/[id]/sidebar";
 import {
   AppPageSplit,
   AppPageSplitAside,
@@ -8,8 +9,6 @@ import {
   getSidebarDefaultOpen,
 } from "@/lib/sidebar-cookie";
 import { HydrateClient } from "@/lib/trpc/server";
-
-import { Sidebar } from "../sidebar";
 
 export default async function Layout({
   children,

@@ -2,6 +2,7 @@
 
 import { Text } from "@openstatus/ui/components/custom/text";
 
+import { formatDuration } from "@/app/(landing)/status/utils";
 import { AnswerLink } from "@/components/content/status/answer-box";
 import { StatusSection } from "@/components/content/status/directory";
 import {
@@ -9,9 +10,7 @@ import {
   StatusRowImpact,
   StatusRowList,
 } from "@/components/content/status/service";
-
-import { api } from "../../../../trpc/rq-client";
-import { formatDuration } from "../utils";
+import { api } from "@/trpc/rq-client";
 
 // Year included: recent incidents can span New Year.
 function shortDate(value: string): string {

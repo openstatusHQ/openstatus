@@ -9,17 +9,16 @@ import {
   ContentBoxUrl,
 } from "@/components/content/listing/box";
 import { Prose } from "@/components/content/prose";
-
-import { components } from "../../../content/mdx";
-import { sections } from "../../../content/sections";
-import { getToolingPages } from "../../../content/utils";
-import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
+import { components } from "@/content/mdx";
+import { sections } from "@/content/sections";
+import { getToolingPages } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDItemList,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
-} from "../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const metadata: Metadata = getListingMetadata(sections.tooling);
 

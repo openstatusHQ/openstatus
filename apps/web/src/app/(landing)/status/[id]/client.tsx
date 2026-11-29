@@ -3,6 +3,13 @@
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Suspense } from "react";
 
+import {
+  getCheckerHref,
+  getHost,
+  getStatusAnswer,
+  isStale,
+  summarizeHistory,
+} from "@/app/(landing)/status/utils";
 import { JsonLd } from "@/components/common/json-ld";
 import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
@@ -10,23 +17,16 @@ import {
   StatusSection,
   StatusTitle,
 } from "@/components/content/status/directory";
-
-import { BASE_URL } from "../../../../lib/metadata/shared-metadata";
+import { BASE_URL } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDFAQPage,
   getJsonLDService,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
-import { api } from "../../../../trpc/rq-client";
-import {
-  getCheckerHref,
-  getHost,
-  getStatusAnswer,
-  isStale,
-  summarizeHistory,
-} from "../utils";
+} from "@/lib/metadata/structured-data";
+import { api } from "@/trpc/rq-client";
+
 import { AffectedNow } from "./affected-now";
 import { HistoryBars } from "./history-bars";
 import { Incidents } from "./incidents";

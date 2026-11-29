@@ -9,8 +9,8 @@ import Zoom, {
   type UncontrolledProps,
 } from "react-medium-image-zoom";
 
-import { CONTENT_IMAGE_SIZES } from "../../content/image-sizes";
-import { cn } from "../../lib/utils";
+import { CONTENT_IMAGE_SIZES } from "@/content/image-sizes";
+import { cn } from "@/lib/utils";
 
 export type ImageZoomProps = UncontrolledProps & {
   isZoomed?: ControlledProps["isZoomed"];

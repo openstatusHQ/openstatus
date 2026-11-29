@@ -35,9 +35,8 @@ import {
   PageNavMobileTrigger,
 } from "@/components/content/layout/page-nav";
 import { StatusUpdates } from "@/components/status-page/status-updates";
-
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
-import { useTRPC } from "../../lib/trpc/client";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { useTRPC } from "@/lib/trpc/client";
 
 function useNav() {
   const t = useExtracted();

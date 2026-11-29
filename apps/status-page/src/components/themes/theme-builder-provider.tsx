@@ -4,7 +4,7 @@ import { THEMES, type Theme } from "@openstatus/theme-store";
 import { useQueryStates } from "nuqs";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { searchParamsParsers } from "../../app/(public)/search-params";
+import { searchParamsParsers } from "@/app/(public)/search-params";
 
 interface ThemeBuilderContextType {
   /** Theme in the builder: the selected theme plus the user's edits. */

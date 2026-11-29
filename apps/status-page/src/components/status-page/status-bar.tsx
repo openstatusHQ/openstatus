@@ -6,8 +6,7 @@ import {
 } from "@openstatus/ui/components/blocks/status-bar";
 
 import { Link } from "@/components/common/link";
-
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 
 export { StatusBarSkeleton } from "@openstatus/ui/components/blocks/status-bar";
 

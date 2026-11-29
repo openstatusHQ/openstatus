@@ -1,3 +1,4 @@
+import { Tabs } from "@/app/(dashboard)/settings/tabs";
 import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
@@ -7,7 +8,6 @@ import {
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
-import { Tabs } from "../tabs";
 import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
 

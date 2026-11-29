@@ -35,9 +35,8 @@ import {
   FormSubscribeEmail,
   type FormValues,
 } from "@/components/forms/form-subscribe-email";
-
-import { getBaseUrl } from "../../lib/base-url";
-import { createProtectedCookieKey } from "../../lib/protected";
+import { getBaseUrl } from "@/lib/base-url";
+import { createProtectedCookieKey } from "@/lib/protected";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 

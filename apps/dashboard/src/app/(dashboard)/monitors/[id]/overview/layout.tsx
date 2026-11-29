@@ -1,3 +1,4 @@
+import { Sidebar } from "@/app/(dashboard)/monitors/[id]/sidebar";
 import {
   AppPageSplit,
   AppPageSplitAside,
@@ -7,8 +8,6 @@ import {
   RIGHT_SIDEBAR_COOKIE,
   getSidebarDefaultOpen,
 } from "@/lib/sidebar-cookie";
-
-import { Sidebar } from "../sidebar";
 
 export default async function Layout({
   children,

@@ -4,21 +4,18 @@ import type { Metadata } from "next";
 
 import { JsonLd } from "@/components/common/json-ld";
 import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
-
-import { CustomMDX } from "../../../../content/mdx";
-import { getToolsPage } from "../../../../content/utils";
-import { getHealthReportById } from "../../../../lib/mcp/health-check";
-import {
-  BASE_URL,
-  getPageMetadata,
-} from "../../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { getToolsPage } from "@/content/utils";
+import { getHealthReportById } from "@/lib/mcp/health-check";
+import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDFAQPage,
   getJsonLDHowTo,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
+
 import {
   AuthChallengeCallout,
   DetailsButtonLink,

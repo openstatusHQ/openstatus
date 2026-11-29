@@ -14,9 +14,8 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { FormPassword } from "@/components/forms/form-password";
-
-import { createProtectedCookieKey } from "../../../../../../../lib/protected";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+import { createProtectedCookieKey } from "@/lib/protected";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function SectionPassword() {
   const t = useExtracted();

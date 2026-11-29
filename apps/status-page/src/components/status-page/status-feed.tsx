@@ -7,8 +7,7 @@ import { useExtracted } from "next-intl";
 import { Link } from "@/components/common/link";
 import { ProcessMessage } from "@/components/content/process-message";
 import { StatusBlankLink } from "@/components/content/status/blank";
-
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 
 const renderMarkdownMessage = (message: string) => (
   <ProcessMessage value={message} />

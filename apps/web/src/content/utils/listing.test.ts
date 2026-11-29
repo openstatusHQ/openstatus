@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 
-import { getDocsPage } from "../docs";
-import { DOCS_DESCRIPTION } from "../docs.config";
-import { sections } from "../sections";
+import { getDocsPage } from "@/content/docs";
+import { DOCS_DESCRIPTION } from "@/content/docs.config";
+import { sections } from "@/content/sections";
+
 import { generateListingForPath } from "./listing";
 import { resolveContent } from "./resolve";
 

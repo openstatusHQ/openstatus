@@ -5,18 +5,17 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/common/json-ld";
 import { ContentLogo } from "@/components/content/listing/box-image";
 import { Prose } from "@/components/content/prose";
-
-import { CustomMDX } from "../../../../content/mdx";
-import { sections } from "../../../../content/sections";
-import { getCustomerPages } from "../../../../content/utils";
-import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { sections } from "@/content/sections";
+import { getCustomerPages } from "@/content/utils";
+import { getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDFAQPage,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 

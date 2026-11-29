@@ -1,6 +1,6 @@
 import NextLink from "next/link";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export function SubNavBar({
   className,

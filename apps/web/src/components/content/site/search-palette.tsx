@@ -10,7 +10,7 @@ import {
 } from "@openstatus/ui/components/ui/dialog";
 import { Command as CommandPrimitive } from "cmdk";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 const PLACEMENT = {
   /** A header tile that only exists on the wide layout. */

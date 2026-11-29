@@ -60,15 +60,15 @@ import { ThemePromptButton } from "@/components/themes/theme-agent-actions";
 import { useThemeBuilder } from "@/components/themes/theme-builder-provider";
 import { ThemePalettePicker } from "@/components/themes/theme-palette-picker";
 import { ThemePasteDialog } from "@/components/themes/theme-paste-dialog";
-
-import { monitors } from "../../data/monitors";
-import { defaultLocale } from "../../i18n/config";
-import { clearThemeDraft, saveThemeDraft } from "../../lib/theme-draft";
+import { monitors } from "@/data/monitors";
+import { defaultLocale } from "@/i18n/config";
+import { clearThemeDraft, saveThemeDraft } from "@/lib/theme-draft";
 import {
   THEME_SKILL_INSTALL_COMMAND,
   THEME_SKILL_URL,
-} from "../../lib/theme-prompt";
-import { useTRPC } from "../../lib/trpc/client";
+} from "@/lib/theme-prompt";
+import { useTRPC } from "@/lib/trpc/client";
+
 import { searchParamsParsers } from "./search-params";
 
 const MAIN_COLORS = [

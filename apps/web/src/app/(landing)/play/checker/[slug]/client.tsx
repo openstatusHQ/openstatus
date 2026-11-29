@@ -13,6 +13,7 @@ import {
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { useState } from "react";
 
+import { handleExportCSV } from "@/app/(landing)/play/checker/utils";
 import { Code, CodeBlock } from "@/components/common/code";
 import {
   ToolDialogBody,
@@ -34,14 +35,13 @@ import {
   ToolTableRow,
   ToolTableSort,
 } from "@/components/content/tool/table";
-
 import {
   type CachedRegionChecker,
   getTimingPhases,
   regionFormatter,
   timestampFormatter,
-} from "../../../../../lib/checker/utils";
-import { handleExportCSV } from "../utils";
+} from "@/lib/checker/utils";
+
 import { Chart } from "./chart";
 
 const views = ["table", "chart"] as const;

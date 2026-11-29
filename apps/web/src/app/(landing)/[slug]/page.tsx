@@ -4,10 +4,9 @@ import { notFound } from "next/navigation";
 
 import { JsonLd } from "@/components/common/json-ld";
 import { Prose } from "@/components/content/prose";
-
-import { CustomMDX } from "../../../content/mdx";
-import { getMainPages } from "../../../content/utils";
-import { getPageMetadata } from "../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { getMainPages } from "@/content/utils";
+import { getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDFAQPage,
@@ -16,7 +15,7 @@ import {
   getJsonLDProduct,
   getJsonLDSoftwareApplication,
   getJsonLDWebPage,
-} from "../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 // Demos derive "today" from `new Date()`; re-render so their dates keep moving.

@@ -1,4 +1,4 @@
-import "../styles/globals.css";
+import "@/styles/globals.css";
 import { OpenPanelComponent } from "@openpanel/nextjs";
 import { Toaster } from "@openstatus/ui/components/ui/sonner";
 import type { Metadata } from "next";
@@ -12,14 +12,13 @@ import { Attribution } from "@/components/attribution";
 import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { ThemeProvider } from "@/components/theme-provider";
 import { WebMcpProvider } from "@/components/webmcp-provider";
-
-import { env } from "../env";
+import { env } from "@/env";
 import {
   defaultMetadata,
   ogMetadata,
   twitterMetadata,
-} from "../lib/metadata/shared-metadata";
-import { TRPCReactQueryProvider } from "../trpc/rq-client";
+} from "@/lib/metadata/shared-metadata";
+import { TRPCReactQueryProvider } from "@/trpc/rq-client";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 

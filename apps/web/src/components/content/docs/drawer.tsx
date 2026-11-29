@@ -5,7 +5,7 @@ import {
   DrawerTrigger,
 } from "@openstatus/ui/components/ui/drawer";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 /** The floating button that opens the docs drawer. */
 export function DocsDrawerTrigger({

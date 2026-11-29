@@ -60,13 +60,13 @@ import {
   ToolTableHeader,
   ToolTableRow,
 } from "@/components/content/tool/table";
-
 import type {
   HealthCheckReport,
   StepResult,
   ToolInfo,
-} from "../../../../lib/mcp/health-check";
-import { toast } from "../../../../lib/toast";
+} from "@/lib/mcp/health-check";
+import { toast } from "@/lib/toast";
+
 import { searchParamsParsers } from "./search-params";
 import {
   STEP_REQUEST_BODIES,

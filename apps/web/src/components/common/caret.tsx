@@ -1,4 +1,4 @@
-import { cn } from "../../lib/utils";
+import { cn } from "@/lib/utils";
 
 /** The ▲ of a menu trigger. Flips while the nearest `group` ancestor is open. */
 export function Caret({ className, ...props }: React.ComponentProps<"span">) {

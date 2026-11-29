@@ -61,12 +61,11 @@ import {
   StatusEventTimelineReportUpdate,
 } from "@/components/status-page/status-events";
 import { StatusFeed } from "@/components/status-page/status-feed";
-
-import { latencyByMonitorId } from "../../../../../data/metrics.client";
-import { useEmbed } from "../../../../../hooks/use-embed";
-import { usePathnamePrefix } from "../../../../../hooks/use-pathname-prefix";
-import { updatesWithImpactChanges } from "../../../../../lib/report-impacts";
-import { useTRPC } from "../../../../../lib/trpc/client";
+import { latencyByMonitorId } from "@/data/metrics.client";
+import { useEmbed } from "@/hooks/use-embed";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { updatesWithImpactChanges } from "@/lib/report-impacts";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function Client() {
   const prefix = usePathnamePrefix();

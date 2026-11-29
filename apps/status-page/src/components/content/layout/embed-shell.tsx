@@ -3,8 +3,8 @@
 import { cn } from "@openstatus/ui/lib/utils";
 import { cloneElement } from "react";
 
-import { ALL_EMBED_SECTIONS, useEmbed } from "../../../hooks/use-embed";
-import type { EmbedSection } from "../../../lib/embed-params";
+import { ALL_EMBED_SECTIONS, useEmbed } from "@/hooks/use-embed";
+import type { EmbedSection } from "@/lib/embed-params";
 
 export function EmbedShell({
   children,

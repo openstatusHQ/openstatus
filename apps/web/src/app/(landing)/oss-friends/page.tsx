@@ -8,11 +8,10 @@ import {
   ContentBoxUrl,
 } from "@/components/content/listing/box";
 import { Prose } from "@/components/content/prose";
-
-import { components } from "../../../content/mdx";
-import { getOssFriends } from "../../../content/oss-friends";
-import { sections } from "../../../content/sections";
-import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
+import { components } from "@/content/mdx";
+import { getOssFriends } from "@/content/oss-friends";
+import { sections } from "@/content/sections";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 
 export const metadata: Metadata = getListingMetadata(sections["oss-friends"]);
 

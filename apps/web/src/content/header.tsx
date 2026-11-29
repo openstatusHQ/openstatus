@@ -8,8 +8,8 @@ import {
   SiteHeaderMenuItem,
   SiteHeaderMenuTrigger,
 } from "@/components/content/site/header";
+import { headerLinks } from "@/data/content";
 
-import { headerLinks } from "../data/content";
 import { CmdK } from "./cmdk";
 import { LogoWithContextMenu } from "./logo-with-context-menu";
 

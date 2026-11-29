@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 
-import { cn } from "../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export function IconCloudProvider({
   provider,

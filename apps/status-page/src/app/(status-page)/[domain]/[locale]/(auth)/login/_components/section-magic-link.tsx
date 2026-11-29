@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 
+import { signInWithResendAction } from "@/app/(status-page)/[domain]/[locale]/(auth)/login/actions";
 import {
   EmptyStateContainer,
   EmptyStateDescription,
@@ -21,9 +22,7 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { FormEmail, type FormValues } from "@/components/forms/form-email";
-
-import { generateServerActionPromise } from "../../../../../../../lib/server-actions";
-import { signInWithResendAction } from "../actions";
+import { generateServerActionPromise } from "@/lib/server-actions";
 
 export function SectionMagicLink() {
   const t = useExtracted();

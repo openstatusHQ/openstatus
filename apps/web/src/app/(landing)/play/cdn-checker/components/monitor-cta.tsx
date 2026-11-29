@@ -2,6 +2,7 @@
 
 import type { CdnProvider } from "@openstatus/header-analysis";
 
+import { useCdnChecker } from "@/app/(landing)/play/cdn-checker/client";
 import { ToolButtonLink } from "@/components/content/tool/form";
 import {
   ToolCta,
@@ -11,8 +12,6 @@ import {
   ToolNote,
 } from "@/components/content/tool/page";
 import { APP_URL } from "@/lib/metadata/shared-metadata";
-
-import { useCdnChecker } from "../client";
 
 // keys in Go-canonical casing: the checker matches header assertions by
 // exact key (apps/checker/pkg/assertions), not case-insensitively

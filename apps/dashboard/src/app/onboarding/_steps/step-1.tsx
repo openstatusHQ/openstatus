@@ -6,6 +6,7 @@ import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMemo } from "react";
 
+import type { OnboardingMonitor } from "@/app/onboarding/client";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -30,8 +31,6 @@ import {
 import { checkResultToResponseLog } from "@/components/onboarding/checks-table-adapter";
 import type { useStreamChecks } from "@/components/onboarding/use-stream-checks";
 import { exampleChecks } from "@/data/onboarding-checks";
-
-import type { OnboardingMonitor } from "../client";
 
 const TOTAL_REGIONS = AVAILABLE_REGIONS.length;
 

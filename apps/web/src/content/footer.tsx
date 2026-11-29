@@ -7,8 +7,8 @@ import {
   SiteFooterColumnLink,
   SiteFooterColumns,
 } from "@/components/content/site/footer";
+import { footerLinks } from "@/data/content";
 
-import { footerLinks } from "../data/content";
 import { FooterStatus } from "./footer-status";
 import { ThemeToggle } from "./theme-toggle";
 

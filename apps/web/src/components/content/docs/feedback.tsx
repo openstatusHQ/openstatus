@@ -4,7 +4,7 @@ import { Kbd } from "@openstatus/ui/components/ui/kbd";
 import { PopoverContent } from "@openstatus/ui/components/ui/popover";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export function FeedbackBar({
   className,

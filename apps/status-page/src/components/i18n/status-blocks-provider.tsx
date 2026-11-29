@@ -13,14 +13,13 @@ import { useExtracted, useLocale } from "next-intl";
 import { useMemo } from "react";
 
 import { useStatusPage } from "@/components/status-page/floating-button";
-
 import {
   formatDate,
   formatDateRange,
   formatDateRangeParts,
   formatDateTime,
   formatTimestamp,
-} from "../../lib/formatter";
+} from "@/lib/formatter";
 
 /**
  * StatusBlocksProvider

@@ -2,7 +2,7 @@ import {
   listComponentEntries,
   sitemapIds,
   sitemapIndexXml,
-} from "../../../lib/sitemap";
+} from "@/lib/sitemap";
 
 export const revalidate = 3600;
 

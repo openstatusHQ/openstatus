@@ -18,7 +18,6 @@ import {
 } from "@/components/content/listing/box";
 import { ContentPagination } from "@/components/content/listing/pagination";
 import { Prose } from "@/components/content/prose";
-
 import {
   getDocs,
   getDocsNodeDescription,
@@ -26,11 +25,11 @@ import {
   getDocsPagination,
   gitLastModified,
   validateDocsNav,
-} from "../../../../content/docs";
-import { DocsAskAi } from "../../../../content/docs-ask-ai";
-import { DocsFeedback } from "../../../../content/docs-feedback";
-import { DocsSubNav } from "../../../../content/docs-sub-nav";
-import { TableOfContents } from "../../../../content/docs-toc";
+} from "@/content/docs";
+import { DocsAskAi } from "@/content/docs-ask-ai";
+import { DocsFeedback } from "@/content/docs-feedback";
+import { DocsSubNav } from "@/content/docs-sub-nav";
+import { TableOfContents } from "@/content/docs-toc";
 import {
   DOCS_DESCRIPTION,
   type DocsNavNode,
@@ -39,16 +38,16 @@ import {
   findDocsNode,
   findDocsTrail,
   getDocsContainerSlugs,
-} from "../../../../content/docs.config";
-import { CustomMDX } from "../../../../content/mdx";
-import { Grid } from "../../../../content/mdx-components/grid";
-import { extractHeadings } from "../../../../content/toc";
+} from "@/content/docs.config";
+import { CustomMDX } from "@/content/mdx";
+import { Grid } from "@/content/mdx-components/grid";
+import { extractHeadings } from "@/content/toc";
 import {
   BASE_URL,
   getPageMetadata,
   getSocialMetadata,
   markdownAlternate,
-} from "../../../../lib/metadata/shared-metadata";
+} from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
@@ -57,7 +56,7 @@ import {
   getJsonLDItemList,
   getJsonLDOrganization,
   getJsonLDTechArticle,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 

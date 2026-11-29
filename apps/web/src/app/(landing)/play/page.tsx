@@ -8,11 +8,10 @@ import {
   ContentBoxUrl,
 } from "@/components/content/listing/box";
 import { ToolPage } from "@/components/content/tool/page";
-
-import { components } from "../../../content/mdx";
-import { playTools } from "../../../content/play-tools";
-import { sections } from "../../../content/sections";
-import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
+import { components } from "@/content/mdx";
+import { playTools } from "@/content/play-tools";
+import { sections } from "@/content/sections";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 
 export const metadata: Metadata = getListingMetadata(sections.play);
 

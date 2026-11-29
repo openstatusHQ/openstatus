@@ -1,8 +1,7 @@
 import NextLink from "next/link";
 
 import { Link } from "@/components/common/link";
-
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 export function SiteFooter({
   className,

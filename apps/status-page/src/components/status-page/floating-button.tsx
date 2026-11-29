@@ -42,8 +42,7 @@ import {
   FloatingPopoverTrigger,
 } from "@/components/content/theme/floating-popover";
 import { ThemeCommunityCombobox } from "@/components/themes/theme-community-combobox";
-
-import { clearThemeDraft } from "../../lib/theme-draft";
+import { clearThemeDraft } from "@/lib/theme-draft";
 
 export const IS_DEV = process.env.NODE_ENV === "development";
 

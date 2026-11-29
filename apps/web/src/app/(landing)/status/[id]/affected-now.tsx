@@ -2,6 +2,12 @@
 
 import { Text } from "@openstatus/ui/components/custom/text";
 
+import {
+  formatRelative,
+  isFresh,
+  isProblem,
+  problemRank,
+} from "@/app/(landing)/status/utils";
 import { StatusSection } from "@/components/content/status/directory";
 import { ServiceStatusLabel } from "@/components/content/status/external-service-pill";
 import {
@@ -11,9 +17,7 @@ import {
   StatusRowGroup,
   StatusRowList,
 } from "@/components/content/status/service";
-
-import { api } from "../../../../trpc/rq-client";
-import { formatRelative, isFresh, isProblem, problemRank } from "../utils";
+import { api } from "@/trpc/rq-client";
 
 const AFFECTED_SHOWN = 8;
 

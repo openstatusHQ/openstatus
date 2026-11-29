@@ -6,11 +6,10 @@ import { JsonLd } from "@/components/common/json-ld";
 import { ContentMetadata } from "@/components/content/listing/metadata";
 import { ContentPagination } from "@/components/content/listing/pagination";
 import { Prose, ProseHeroImage } from "@/components/content/prose";
-
-import { CustomMDX } from "../../../../content/mdx";
-import { sections } from "../../../../content/sections";
-import { getUseCasePages } from "../../../../content/utils";
-import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
+import { CustomMDX } from "@/content/mdx";
+import { sections } from "@/content/sections";
+import { getUseCasePages } from "@/content/utils";
+import { getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBlogPosting,
@@ -19,7 +18,7 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 

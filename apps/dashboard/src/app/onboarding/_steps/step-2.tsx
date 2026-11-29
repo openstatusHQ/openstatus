@@ -6,6 +6,7 @@ import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
+import type { OnboardingPage } from "@/app/onboarding/client";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -24,8 +25,6 @@ import {
   type FormValues as CreatePageFormValues,
 } from "@/components/forms/onboarding/create-page";
 import { OnboardingStatusPagePreview } from "@/components/onboarding/status-page-preview";
-
-import type { OnboardingPage } from "../client";
 
 export function Step2({
   stepperSteps,

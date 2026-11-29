@@ -23,11 +23,7 @@ import {
   ToolChartTooltipValue,
 } from "@/components/content/tool/chart";
 import { ToolButton } from "@/components/content/tool/form";
-
-import {
-  type CachedRegionChecker,
-  getTimingPhases,
-} from "../../../../../lib/checker/utils";
+import { type CachedRegionChecker, getTimingPhases } from "@/lib/checker/utils";
 
 const chartConfig = {
   dns: { label: "DNS", color: "var(--chart-1)" },

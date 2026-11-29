@@ -5,16 +5,15 @@ import { JsonLd } from "@/components/common/json-ld";
 import { ContentCategory } from "@/components/content/listing/category";
 import { ContentList } from "@/components/content/listing/list";
 import { Prose } from "@/components/content/prose";
-
-import { sections } from "../../../content/sections";
-import { getGuides } from "../../../content/utils";
-import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
+import { sections } from "@/content/sections";
+import { getGuides } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDItemList,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
-} from "../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const metadata: Metadata = getListingMetadata(sections.guides);
 

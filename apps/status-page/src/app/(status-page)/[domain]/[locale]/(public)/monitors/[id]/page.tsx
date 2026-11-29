@@ -47,13 +47,13 @@ import {
   StatusMonitorTabsTriggerValueSkeleton,
 } from "@/components/content/status/monitor-tabs";
 import { useStatusPage } from "@/components/status-page/floating-button";
-
 import {
   formatMillisecondsRange,
   formatNumber,
   formatPercentage,
-} from "../../../../../../../lib/formatter";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+} from "@/lib/formatter";
+import { useTRPC } from "@/lib/trpc/client";
+
 import { searchParamsParsers } from "./search-params";
 
 export default function Page() {

@@ -1,6 +1,5 @@
 import { ComponentHighlighter } from "@/components/content/component-highlighter";
-
-import { StatusPageExample } from "../shadcn-registry-example";
+import { StatusPageExample } from "@/content/shadcn-registry-example";
 
 export function MDXStatusPageExample() {
   return (

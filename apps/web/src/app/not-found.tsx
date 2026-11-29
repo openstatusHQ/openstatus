@@ -1,10 +1,9 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 
 import { Prose } from "@/components/content/prose";
-
-import { ContentLayout } from "../content/layout";
-import { CustomMDX } from "../content/mdx";
-import { getUnrelatedPage } from "../content/utils";
+import { ContentLayout } from "@/content/layout";
+import { CustomMDX } from "@/content/mdx";
+import { getUnrelatedPage } from "@/content/utils";
 
 export default function NotFound() {
   const page = getUnrelatedPage("not-found");

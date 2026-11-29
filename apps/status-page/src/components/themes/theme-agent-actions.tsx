@@ -4,7 +4,8 @@ import { Agent } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 
-import { generateThemePrompt } from "../../lib/theme-prompt";
+import { generateThemePrompt } from "@/lib/theme-prompt";
+
 import { useThemeBuilder } from "./theme-builder-provider";
 
 /** Copies a prompt carrying the builder theme for the user's own agent. */

@@ -8,8 +8,7 @@ import { useExtracted } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 
 import { AuthNotice } from "@/components/content/layout/page-shell";
-
-import { useTRPC } from "../../../../../../lib/trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function RestrictedPage() {
   const { domain } = useParams<{ domain: string }>();

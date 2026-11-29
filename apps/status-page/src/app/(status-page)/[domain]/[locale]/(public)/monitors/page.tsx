@@ -25,8 +25,7 @@ import {
   StatusMonitorCard,
 } from "@/components/content/status/blocks";
 import { useStatusPage } from "@/components/status-page/floating-button";
-
-import { useTRPC } from "../../../../../../lib/trpc/client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function Page() {
   const { domain } = useParams<{ domain: string }>();

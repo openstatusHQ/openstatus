@@ -1,6 +1,6 @@
 import NextLink from "next/link";
 
-import { cn } from "../../../lib/utils";
+import { cn } from "@/lib/utils";
 
 // A group header and its direct pages share one indent level; descending into a
 // nested chapter steps in by one. Top sections and their pages stay flat at 0.

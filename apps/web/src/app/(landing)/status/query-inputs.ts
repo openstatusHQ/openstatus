@@ -1,4 +1,4 @@
-import { POPULAR_STATUS } from "../../../data/popular-status";
+import { POPULAR_STATUS } from "@/data/popular-status";
 
 // tRPC inputs shared by the server prefetch (./prefetch.ts) and the client
 // reads (./sections.tsx). They must be identical for hydration to hit, and

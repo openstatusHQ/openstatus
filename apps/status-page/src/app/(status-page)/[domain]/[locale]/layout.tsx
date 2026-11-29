@@ -4,8 +4,7 @@ import { notFound } from "next/navigation";
 
 import { DateFnsProvider } from "@/components/date-fns-provider";
 import { StatusBlocksProvider } from "@/components/i18n/status-blocks-provider";
-
-import { routing } from "../../../../i18n/routing";
+import { routing } from "@/i18n/routing";
 
 export default async function LocaleLayout({
   children,

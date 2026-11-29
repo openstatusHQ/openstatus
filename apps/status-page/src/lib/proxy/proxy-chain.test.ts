@@ -1,7 +1,8 @@
 import type { Page } from "@openstatus/db/src/schema";
 import { describe, expect, test } from "vitest";
 
-import { resolveRoute } from "../resolve-route";
+import { resolveRoute } from "@/lib/resolve-route";
+
 import { applyPageLocaleOverride } from "./apply-page-locale-override";
 import { applyPageSlugPrefix } from "./apply-page-slug-prefix";
 import { composePageAction } from "./compose-page-action";
