@@ -339,7 +339,7 @@ export function Client() {
               ) : null}
             </UptimeCalculation>
           </FormCardContent>
-          <FormCardFooter wrap align="start">
+          <FormCardFooter wrap justify="start">
             <FormCardFooterInfo>
               Also in{" "}
               <Link href={configurationHref}>

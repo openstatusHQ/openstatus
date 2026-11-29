@@ -79,7 +79,7 @@ export default function Page() {
               </GridItem>
             </FormRoot>
           </FormCardContent>
-          <FormCardFooter align="start">
+          <FormCardFooter justify="start">
             <FormCardFooterInfo>
               Please contact us if you want to change your email or name.
             </FormCardFooterInfo>

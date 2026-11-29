@@ -162,14 +162,12 @@ export function FormCardFooter({
   variant,
   justify,
   wrap,
-  align,
   ...props
 }: React.ComponentProps<"div"> &
   VariantProps<typeof formCardFooterVariants> & {
+    /** `start` keeps a lone child on the left instead of pushing it right. */
     justify?: "start" | "end";
     wrap?: boolean;
-    /** `start` keeps a lone child on the left instead of pushing it right. */
-    align?: "start";
   }) {
   return (
     <CardFooter
@@ -178,7 +176,6 @@ export function FormCardFooter({
         justify === "start" && "[&>:last-child]:ml-0",
         justify === "end" && "justify-end",
         wrap && "flex-wrap",
-        align === "start" && "[&>:last-child]:ml-0",
         className,
       )}
       {...props}

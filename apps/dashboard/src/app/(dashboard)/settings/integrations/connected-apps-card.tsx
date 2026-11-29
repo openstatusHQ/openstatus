@@ -84,7 +84,7 @@ export function ConnectedAppsCard() {
           />
         )}
       </FormCardContent>
-      <FormCardFooter align="start">
+      <FormCardFooter justify="start">
         <FormCardFooterInfo>
           Members can revoke their own connections; owners and admins can revoke
           any.{" "}
