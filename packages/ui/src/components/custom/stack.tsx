@@ -1,13 +1,12 @@
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import {
   type Breakpoint,
   type ElementProps,
   GAP,
-  type Gap,
-  type PlacementProps,
+  PLACEMENT,
   type Responsive,
-  placement,
   responsive,
 } from "./layout";
 
@@ -21,20 +20,28 @@ const DIRECTION: Record<Breakpoint, Record<Direction, string>> = {
   xl: { row: "xl:flex-row", column: "xl:flex-col" },
 };
 
-const ALIGN = {
-  start: "items-start",
-  center: "items-center",
-  end: "items-end",
-  baseline: "items-baseline",
-  stretch: "items-stretch",
-} as const;
-
-const JUSTIFY = {
-  start: "justify-start",
-  center: "justify-center",
-  end: "justify-end",
-  between: "justify-between",
-} as const;
+const stackVariants = cva("", {
+  variants: {
+    inline: { true: "inline-flex", false: "flex" },
+    gap: GAP,
+    align: {
+      start: "items-start",
+      center: "items-center",
+      end: "items-end",
+      baseline: "items-baseline",
+      stretch: "items-stretch",
+    },
+    justify: {
+      start: "justify-start",
+      center: "justify-center",
+      end: "justify-end",
+      between: "justify-between",
+    },
+    wrap: { true: "flex-wrap" },
+    ...PLACEMENT,
+  },
+  defaultVariants: { inline: false },
+});
 
 type StackElement =
   | "div"
@@ -51,14 +58,9 @@ type StackElement =
   | "article";
 
 export type StackProps = ElementProps &
-  PlacementProps & {
+  VariantProps<typeof stackVariants> & {
     as?: StackElement;
     direction?: Responsive<Direction>;
-    gap?: Gap;
-    align?: keyof typeof ALIGN;
-    justify?: keyof typeof JUSTIFY;
-    wrap?: boolean;
-    inline?: boolean;
   };
 
 /** A flex container. Column by default; `direction="row"` for a line of items. */
@@ -81,13 +83,18 @@ export function Stack({
       {...props}
       data-slot="stack"
       className={cn(
-        inline ? "inline-flex" : "flex",
+        stackVariants({
+          inline,
+          gap,
+          align,
+          justify,
+          wrap,
+          grow,
+          shrink,
+          fill,
+          push,
+        }),
         responsive(direction, DIRECTION),
-        gap && GAP[gap],
-        align && ALIGN[align],
-        justify && JUSTIFY[justify],
-        wrap && "flex-wrap",
-        placement({ grow, shrink, fill, push }),
       )}
     />
   );

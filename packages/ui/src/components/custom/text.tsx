@@ -1,56 +1,60 @@
-import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
-import {
-  type ElementProps,
-  type PlacementProps,
-  TONE,
-  placement,
-} from "./layout";
+import { type ElementProps, PLACEMENT, TONE } from "./layout";
 
-const SIZE = {
-  "2xs": "text-[10px]",
-  xs: "text-xs",
-  sm: "text-sm",
-  base: "text-base",
-  lg: "text-lg",
-  xl: "text-xl",
-  "2xl": "text-2xl",
-  "3xl": "text-3xl",
-  "4xl": "text-4xl",
-} as const;
-
-const WEIGHT = {
-  normal: "font-normal",
-  medium: "font-medium",
-  semibold: "font-semibold",
-  bold: "font-bold",
-} as const;
-
-const FONT = {
-  sans: "font-sans",
-  mono: "font-mono",
-  "commit-mono": "font-commit-mono",
-  cal: "font-cal",
-} as const;
-
-const ALIGN = {
-  left: "text-left",
-  center: "text-center",
-  right: "text-right",
-} as const;
-
-const WRAP = {
-  nowrap: "whitespace-nowrap",
-  pretty: "text-pretty",
-  balance: "text-balance",
-  break: "break-words",
-  pre: "whitespace-pre-wrap",
-} as const;
-
-const TRANSFORM = {
-  capitalize: "capitalize",
-  uppercase: "uppercase",
-} as const;
+const textVariants = cva("", {
+  variants: {
+    size: {
+      "2xs": "text-[10px]",
+      xs: "text-xs",
+      sm: "text-sm",
+      base: "text-base",
+      lg: "text-lg",
+      xl: "text-xl",
+      "2xl": "text-2xl",
+      "3xl": "text-3xl",
+      "4xl": "text-4xl",
+    },
+    tone: TONE,
+    weight: {
+      normal: "font-normal",
+      medium: "font-medium",
+      semibold: "font-semibold",
+      bold: "font-bold",
+    },
+    font: {
+      sans: "font-sans",
+      mono: "font-mono",
+      "commit-mono": "font-commit-mono",
+      cal: "font-cal",
+    },
+    align: {
+      left: "text-left",
+      center: "text-center",
+      right: "text-right",
+    },
+    wrap: {
+      nowrap: "whitespace-nowrap",
+      pretty: "text-pretty",
+      balance: "text-balance",
+      break: "break-words",
+      pre: "whitespace-pre-wrap",
+    },
+    transform: {
+      capitalize: "capitalize",
+      uppercase: "uppercase",
+    },
+    /** One line with an ellipsis. Needs a `grow` or `min-w-0` parent in a row. */
+    truncate: { true: "truncate" },
+    /** Fixed-width digits, for numbers that change or line up in a column. */
+    tabular: { true: "tabular-nums" },
+    /** Line height equal to the font size, for a title above a description. */
+    tight: { true: "leading-none" },
+    /** Screen readers only. */
+    srOnly: { true: "sr-only" },
+    ...PLACEMENT,
+  },
+});
 
 type TextElement =
   | "span"
@@ -69,23 +73,8 @@ type TextElement =
   | "label";
 
 export type TextProps = ElementProps &
-  PlacementProps & {
+  VariantProps<typeof textVariants> & {
     as?: TextElement;
-    size?: keyof typeof SIZE;
-    tone?: keyof typeof TONE;
-    weight?: keyof typeof WEIGHT;
-    font?: keyof typeof FONT;
-    align?: keyof typeof ALIGN;
-    wrap?: keyof typeof WRAP;
-    transform?: keyof typeof TRANSFORM;
-    /** One line with an ellipsis. Needs a `grow` or `min-w-0` parent in a row. */
-    truncate?: boolean;
-    /** Fixed-width digits, for numbers that change or line up in a column. */
-    tabular?: boolean;
-    /** Line height equal to the font size, for a title above a description. */
-    tight?: boolean;
-    /** Screen readers only. */
-    srOnly?: boolean;
     htmlFor?: string;
     dateTime?: string;
   };
@@ -114,20 +103,23 @@ export function Text({
     <Tag
       {...props}
       data-slot="text"
-      className={cn(
-        size && SIZE[size],
-        tone && TONE[tone],
-        weight && WEIGHT[weight],
-        font && FONT[font],
-        align && ALIGN[align],
-        wrap && WRAP[wrap],
-        transform && TRANSFORM[transform],
-        truncate && "truncate",
-        tabular && "tabular-nums",
-        tight && "leading-none",
-        srOnly && "sr-only",
-        placement({ grow, shrink, fill, push }),
-      )}
+      className={textVariants({
+        size,
+        tone,
+        weight,
+        font,
+        align,
+        wrap,
+        transform,
+        truncate,
+        tabular,
+        tight,
+        srOnly,
+        grow,
+        shrink,
+        fill,
+        push,
+      })}
     />
   );
 }

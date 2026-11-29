@@ -1,13 +1,12 @@
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import {
   type Breakpoint,
   type ElementProps,
   GAP,
-  type Gap,
-  type PlacementProps,
+  PLACEMENT,
   type Responsive,
-  placement,
   responsive,
 } from "./layout";
 
@@ -110,18 +109,22 @@ const SPAN: Record<Breakpoint, Record<Span, string>> = {
   },
 };
 
-const ALIGN = {
-  start: "items-start",
-  center: "items-center",
-  end: "items-end",
-} as const;
+const gridVariants = cva("grid", {
+  variants: {
+    gap: GAP,
+    align: {
+      start: "items-start",
+      center: "items-center",
+      end: "items-end",
+    },
+    ...PLACEMENT,
+  },
+});
 
 export type GridProps = ElementProps &
-  PlacementProps & {
+  VariantProps<typeof gridVariants> & {
     as?: "div" | "ul" | "ol" | "section" | "dl";
     cols?: Responsive<Cols>;
-    gap?: Gap;
-    align?: keyof typeof ALIGN;
   };
 
 export function Grid({
@@ -140,11 +143,8 @@ export function Grid({
       {...props}
       data-slot="grid"
       className={cn(
-        "grid",
+        gridVariants({ gap, align, grow, shrink, fill, push }),
         responsive(cols, COLS),
-        gap && GAP[gap],
-        align && ALIGN[align],
-        placement({ grow, shrink, fill, push }),
       )}
     />
   );

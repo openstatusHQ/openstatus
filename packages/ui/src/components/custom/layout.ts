@@ -7,18 +7,6 @@ export type Breakpoint = "base" | "sm" | "md" | "lg" | "xl";
 
 export type Gap = keyof typeof GAP;
 
-/** How a primitive sits in its parent flex or grid. */
-export type PlacementProps = {
-  /** Take the remaining space and allow shrinking below the content width. */
-  grow?: boolean;
-  /** Keep the intrinsic width in a row that would squeeze it. */
-  shrink?: false;
-  /** Span the parent's full width. */
-  fill?: boolean;
-  /** Push to the far end of a row. */
-  push?: boolean;
-};
-
 /** Shared HTML attributes without the styling escape hatches. */
 export type ElementProps = Omit<
   React.HTMLAttributes<HTMLElement>,
@@ -41,14 +29,17 @@ export const GAP = {
   "12": "gap-12",
 } as const;
 
-export function placement({ grow, shrink, fill, push }: PlacementProps) {
-  return [
-    grow && "min-w-0 flex-1",
-    shrink === false && "shrink-0",
-    fill && "w-full",
-    push && "ml-auto",
-  ];
-}
+/** How a primitive sits in its parent flex or grid. Spread into a `cva` config. */
+export const PLACEMENT = {
+  /** Take the remaining space and allow shrinking below the content width. */
+  grow: { true: "min-w-0 flex-1" },
+  /** `false` keeps the intrinsic width in a row that would squeeze it. */
+  shrink: { false: "shrink-0" },
+  /** Span the parent's full width. */
+  fill: { true: "w-full" },
+  /** Push to the far end of a row. */
+  push: { true: "ml-auto" },
+} as const;
 
 /** Looks a responsive value up in a `{ breakpoint: { value: class } }` table. */
 export function responsive<T extends string>(
