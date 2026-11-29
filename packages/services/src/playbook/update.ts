@@ -14,10 +14,10 @@ import {
   withTransaction,
 } from "../context";
 import { NotFoundError } from "../errors";
-import { getPlaybookBySlug, insertPlaybook, storedVariables } from "./internal";
+import { getPlaybookByRef, insertPlaybook, storedVariables } from "./internal";
 import { UpdatePlaybookInput } from "./schemas";
 
-/** Replaces a playbook's text and variables. A built-in slug is created on its first write. */
+/** Replaces a playbook's text and variables, addressed by slug or id. A built-in slug is created on its first write. */
 export async function updatePlaybook(args: {
   ctx: ServiceContext;
   input: UpdatePlaybookInput;
@@ -28,17 +28,17 @@ export async function updatePlaybook(args: {
   const variables = storedVariables(input.content, input.variables);
 
   return withTransaction(ctx, async (tx) => {
-    const existing = await getPlaybookBySlug(tx, ctx.workspace.id, input.slug);
+    const existing = await getPlaybookByRef(tx, ctx.workspace.id, input);
     if (!existing) {
-      if (!isBuiltinPlaybookSlug(input.slug)) {
-        throw new NotFoundError("playbook", input.slug);
+      const { slug } = input;
+      if (slug === undefined || !isBuiltinPlaybookSlug(slug)) {
+        throw new NotFoundError("playbook", input.id ?? slug);
       }
       // the defaults are stored, so a later change to them never reaches the row
       const created = await insertPlaybook(tx, ctx, {
-        slug: input.slug,
-        title: input.title ?? playbookDefaultTitle(input.slug),
-        description:
-          input.description ?? playbookDefaultDescription(input.slug),
+        slug,
+        title: input.title ?? playbookDefaultTitle(slug),
+        description: input.description ?? playbookDefaultDescription(slug),
         content: input.content,
         variables,
       });

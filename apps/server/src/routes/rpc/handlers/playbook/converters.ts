@@ -2,6 +2,7 @@ import type { PlaybookVariables } from "@openstatus/db/src/schema/playbooks/vari
 import type { Playbook, PlaybookSummary } from "@openstatus/proto/playbook/v1";
 
 type DBPlaybook = {
+  id: number;
   slug: string;
   title: string;
   description: string;
@@ -14,6 +15,7 @@ type DBPlaybook = {
 export function playbookSummaryToProto(row: DBPlaybook): PlaybookSummary {
   return {
     $typeName: "openstatus.playbook.v1.PlaybookSummary" as const,
+    id: String(row.id),
     slug: row.slug,
     title: row.title,
     description: row.description,
@@ -25,6 +27,7 @@ export function playbookSummaryToProto(row: DBPlaybook): PlaybookSummary {
 export function playbookToProto(row: DBPlaybook): Playbook {
   return {
     $typeName: "openstatus.playbook.v1.Playbook" as const,
+    id: String(row.id),
     slug: row.slug,
     title: row.title,
     description: row.description,

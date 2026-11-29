@@ -203,7 +203,7 @@ export function Client({ slug }: { slug: string }) {
               <PlaybookRowActions
                 slug={slug}
                 title={playbook.title}
-                written
+                id={playbook.id}
                 edit={false}
               />
             </DetailActions>

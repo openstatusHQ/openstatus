@@ -268,6 +268,86 @@ describe("PlaybookService", () => {
     ).toEqual({ status: 404, code: "not_found" });
   });
 
+  test("a playbook is read, written and deleted by id", async () => {
+    const created = await rpc(
+      CreatePlaybookResponseSchema,
+      "CreatePlaybook",
+      {
+        slug: "customer-escalation",
+        title: "Customer escalation",
+        description: "Read before escalating.",
+        content: "Call the account owner.",
+      },
+      key,
+    );
+    await trackIds();
+    const id = created.playbook?.id ?? "";
+    expect(id).toMatch(/^[1-9][0-9]*$/);
+
+    const listed = await rpc(
+      ListPlaybooksResponseSchema,
+      "ListPlaybooks",
+      {},
+      key,
+    );
+    expect(
+      listed.playbooks.find((p) => p.slug === "customer-escalation")?.id,
+    ).toBe(id);
+
+    const got = await rpc(
+      GetPlaybookResponseSchema,
+      "GetPlaybook",
+      { id },
+      key,
+    );
+    expect(got.playbook?.slug).toBe("customer-escalation");
+    expect(
+      (
+        await rpc(
+          GetPlaybookResponseSchema,
+          "GetPlaybook",
+          { slug: "customer-escalation" },
+          key,
+        )
+      ).playbook?.id,
+    ).toBe(id);
+
+    const updated = await rpc(
+      UpdatePlaybookResponseSchema,
+      "UpdatePlaybook",
+      { id, content: "Call the account owner first." },
+      key,
+    );
+    expect(updated.playbook?.id).toBe(id);
+    expect(updated.playbook?.content).toBe("Call the account owner first.");
+
+    // one or the other, never both; and never across workspaces
+    expect(
+      (await rpcError("GetPlaybook", { id, slug: "customer-escalation" }, key))
+        .code,
+    ).toBe("invalid_argument");
+    expect((await rpcError("GetPlaybook", { id: "abc" }, key)).code).toBe(
+      "invalid_argument",
+    );
+    expect(await rpcError("GetPlaybook", { id }, otherKey)).toEqual({
+      status: 404,
+      code: "not_found",
+    });
+    expect(
+      await rpcError("UpdatePlaybook", { id, content: "x" }, otherKey),
+    ).toEqual({ status: 404, code: "not_found" });
+    expect(await rpcError("DeletePlaybook", { id }, otherKey)).toEqual({
+      status: 404,
+      code: "not_found",
+    });
+
+    await rpc(DeletePlaybookResponseSchema, "DeletePlaybook", { id }, key);
+    expect(await rpcError("GetPlaybook", { id }, key)).toEqual({
+      status: 404,
+      code: "not_found",
+    });
+  });
+
   test("requires credentials", async () => {
     expect((await rpcError("ListPlaybooks", {}, {})).code).toBe(
       "unauthenticated",

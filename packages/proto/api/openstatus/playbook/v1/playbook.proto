@@ -20,6 +20,9 @@ message PlaybookSummary {
 
   // Timestamp when the playbook was last changed (RFC 3339 format).
   string updated_at = 5;
+
+  // Unique identifier of the playbook. Unlike the slug, it is never reused.
+  string id = 6;
 }
 
 // Playbook is the team's written rules for one slug.
@@ -44,4 +47,7 @@ message Playbook {
 
   // Timestamp when the playbook was last changed (RFC 3339 format).
   string updated_at = 7;
+
+  // Unique identifier of the playbook. Unlike the slug, it is never reused.
+  string id = 8;
 }

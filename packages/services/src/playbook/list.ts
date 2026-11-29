@@ -5,7 +5,7 @@ import { builtinPlaybookSlugs } from "@openstatus/db/src/schema/playbooks/consta
 import { type AttributedUserDetail, loadAttributedUsers } from "../attribution";
 import { requireScope } from "../auth";
 import { getReadDb, type ServiceContext } from "../context";
-import { getPlaybookBySlug } from "./internal";
+import { getPlaybookByRef } from "./internal";
 import { GetPlaybookInput } from "./schemas";
 
 export type PlaybookWithUser = Playbook & {
@@ -59,7 +59,7 @@ export async function listPlaybooks(args: {
   return rows.sort(comparePlaybooks).map((r) => withUsers(r, users));
 }
 
-/** `null` when the workspace has no playbook of that slug. */
+/** `null` when the workspace has no playbook of that slug or id. */
 export async function getPlaybook(args: {
   ctx: ServiceContext;
   input: GetPlaybookInput;
@@ -69,7 +69,7 @@ export async function getPlaybook(args: {
   const input = GetPlaybookInput.parse(args.input);
   const db = getReadDb(ctx);
 
-  const row = await getPlaybookBySlug(db, ctx.workspace.id, input.slug);
+  const row = await getPlaybookByRef(db, ctx.workspace.id, input);
   if (!row) return null;
   const users = await loadAttributedUsers(db, [row.createdBy, row.updatedBy]);
   return withUsers(row, users);

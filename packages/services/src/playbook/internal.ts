@@ -23,6 +23,24 @@ export async function getPlaybookBySlug(
     .get();
 }
 
+/** `id` wins when both are given; the input schemas allow only one. */
+export async function getPlaybookByRef(
+  db: DB,
+  workspaceId: number,
+  ref: { slug?: string; id?: number },
+): Promise<Playbook | undefined> {
+  if (ref.id === undefined) {
+    return ref.slug === undefined
+      ? undefined
+      : getPlaybookBySlug(db, workspaceId, ref.slug);
+  }
+  return db
+    .select()
+    .from(playbook)
+    .where(and(eq(playbook.workspaceId, workspaceId), eq(playbook.id, ref.id)))
+    .get();
+}
+
 /** Keeps the non-empty values of variables the text uses, in order of use; throws when the filled-in text is too long. */
 export function storedVariables(
   content: string,

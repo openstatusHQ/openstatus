@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file openstatus/playbook/v1/playbook.proto.
  */
 export const file_openstatus_playbook_v1_playbook: GenFile = /*@__PURE__*/
-  fileDesc("CiVvcGVuc3RhdHVzL3BsYXlib29rL3YxL3BsYXlib29rLnByb3RvEhZvcGVuc3RhdHVzLnBsYXlib29rLnYxImsKD1BsYXlib29rU3VtbWFyeRIMCgRzbHVnGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCmNyZWF0ZWRfYXQYBCABKAkSEgoKdXBkYXRlZF9hdBgFIAEoCSLrAQoIUGxheWJvb2sSDAoEc2x1ZxgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgdjb250ZW50GAQgASgJEkIKCXZhcmlhYmxlcxgFIAMoCzIvLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2suVmFyaWFibGVzRW50cnkSEgoKY3JlYXRlZF9hdBgGIAEoCRISCgp1cGRhdGVkX2F0GAcgASgJGjAKDlZhcmlhYmxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCVVpTZ2l0aHViLmNvbS9vcGVuc3RhdHVzaHEvb3BlbnN0YXR1cy9wYWNrYWdlcy9wcm90by9vcGVuc3RhdHVzL3BsYXlib29rL3YxO3BsYXlib29rdjFiBnByb3RvMw");
+  fileDesc("CiVvcGVuc3RhdHVzL3BsYXlib29rL3YxL3BsYXlib29rLnByb3RvEhZvcGVuc3RhdHVzLnBsYXlib29rLnYxIncKD1BsYXlib29rU3VtbWFyeRIMCgRzbHVnGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCmNyZWF0ZWRfYXQYBCABKAkSEgoKdXBkYXRlZF9hdBgFIAEoCRIKCgJpZBgGIAEoCSL3AQoIUGxheWJvb2sSDAoEc2x1ZxgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgdjb250ZW50GAQgASgJEkIKCXZhcmlhYmxlcxgFIAMoCzIvLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2suVmFyaWFibGVzRW50cnkSEgoKY3JlYXRlZF9hdBgGIAEoCRISCgp1cGRhdGVkX2F0GAcgASgJEgoKAmlkGAggASgJGjAKDlZhcmlhYmxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCVVpTZ2l0aHViLmNvbS9vcGVuc3RhdHVzaHEvb3BlbnN0YXR1cy9wYWNrYWdlcy9wcm90by9vcGVuc3RhdHVzL3BsYXlib29rL3YxO3BsYXlib29rdjFiBnByb3RvMw");
 
 /**
  * PlaybookSummary is a playbook without its text (used in list responses).
@@ -52,6 +52,13 @@ export type PlaybookSummary = Message<"openstatus.playbook.v1.PlaybookSummary"> 
    * @generated from field: string updated_at = 5;
    */
   updatedAt: string;
+
+  /**
+   * Unique identifier of the playbook. Unlike the slug, it is never reused.
+   *
+   * @generated from field: string id = 6;
+   */
+  id: string;
 };
 
 /**
@@ -115,6 +122,13 @@ export type Playbook = Message<"openstatus.playbook.v1.Playbook"> & {
    * @generated from field: string updated_at = 7;
    */
   updatedAt: string;
+
+  /**
+   * Unique identifier of the playbook. Unlike the slug, it is never reused.
+   *
+   * @generated from field: string id = 8;
+   */
+  id: string;
 };
 
 /**

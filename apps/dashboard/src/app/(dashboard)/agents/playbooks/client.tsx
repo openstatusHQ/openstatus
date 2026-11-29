@@ -120,7 +120,7 @@ export function Client() {
                   <PlaybookRowActions
                     slug={slug}
                     title={playbook?.title ?? playbookDefaultTitle(slug)}
-                    written={Boolean(playbook)}
+                    id={playbook?.id}
                   />
                 </EventRowMenu>
               </EventRow>

@@ -10,8 +10,16 @@ import {
 
 import { toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
+import { parseId } from "../../parse";
 import { playbookSummaryToProto, playbookToProto } from "./converters";
-import { playbookNotFoundError } from "./errors";
+import { playbookIdInvalidError, playbookNotFoundError } from "./errors";
+
+// proto3 strings have no presence: the one left out of slug / id arrives empty
+function toPlaybookRef(req: { slug: string; id: string }) {
+  return req.id
+    ? { id: parseId(req.id, () => playbookIdInvalidError(req.id)) }
+    : { slug: req.slug };
+}
 
 export const playbookServiceImpl: ServiceImpl<typeof PlaybookService> = {
   async listPlaybooks(_req, ctx) {
@@ -27,11 +35,12 @@ export const playbookServiceImpl: ServiceImpl<typeof PlaybookService> = {
 
   async getPlaybook(req, ctx) {
     try {
+      const ref = toPlaybookRef(req);
       const row = await getPlaybook({
         ctx: toServiceCtx(getRpcContext(ctx)),
-        input: { slug: req.slug },
+        input: ref,
       });
-      if (!row) throw playbookNotFoundError(req.slug);
+      if (!row) throw playbookNotFoundError(ref);
       return { playbook: playbookToProto(row) };
     } catch (err) {
       toConnectError(err);
@@ -61,7 +70,7 @@ export const playbookServiceImpl: ServiceImpl<typeof PlaybookService> = {
       const row = await updatePlaybook({
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
-          slug: req.slug,
+          ...toPlaybookRef(req),
           title: req.title,
           description: req.description,
           content: req.content,
@@ -78,7 +87,7 @@ export const playbookServiceImpl: ServiceImpl<typeof PlaybookService> = {
     try {
       await deletePlaybook({
         ctx: toServiceCtx(getRpcContext(ctx)),
-        input: { slug: req.slug },
+        input: toPlaybookRef(req),
       });
       return { success: true };
     } catch (err) {

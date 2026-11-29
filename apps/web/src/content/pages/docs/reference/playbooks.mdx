@@ -105,15 +105,15 @@ Without a `postmortem` playbook, drafts are unchanged.
 
 ## API
 
-`PlaybookService` is part of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.playbook.v1.PlaybookService/`. Playbooks are addressed by slug.
+`PlaybookService` is part of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.playbook.v1.PlaybookService/`. Every playbook is returned with its `slug` and its `id`. `GetPlaybook`, `UpdatePlaybook` and `DeletePlaybook` take either one, never both. The slug is the stable name; the id identifies one stored playbook and is not reused after a delete.
 
 | Method | What it does | Scope |
 |---|---|---|
 | `ListPlaybooks` | The playbooks the workspace has written, with title and description, without their text | `incidents:read` |
 | `GetPlaybook` | One playbook: title, description, the text as written, its variable values and timestamps | `incidents:read` |
 | `CreatePlaybook` | Creates a custom playbook: `slug`, `title`, `description` and `content` are required. Returns `failed_precondition` when the slug is taken, `invalid_argument` for a built-in slug and `resource_exhausted` at the limit of 20 custom playbooks | `incidents:write` |
-| `UpdatePlaybook` | Replaces the text and variables of a playbook; `title` and `description` are optional. A built-in slug is created on its first write, a custom slug that does not exist returns `not_found` | `incidents:write` |
-| `DeletePlaybook` | Removes the playbook of a slug | `incidents:write` |
+| `UpdatePlaybook` | Replaces the text and variables of a playbook; `title` and `description` are optional. A built-in slug is created on its first write; a custom slug or an `id` that does not exist returns `not_found` | `incidents:write` |
+| `DeletePlaybook` | Removes a playbook | `incidents:write` |
 
 ```bash
 curl https://api.openstatus.dev/rpc/openstatus.playbook.v1.PlaybookService/UpdatePlaybook \
@@ -126,7 +126,7 @@ curl https://api.openstatus.dev/rpc/openstatus.playbook.v1.PlaybookService/Updat
   }'
 ```
 
-`variables` replaces the stored values: a variable you leave out is unset, and names the text does not use are dropped. `title` and `description` are kept when you leave them out; an empty string is rejected. A built-in playbook stores the default title and description when it is first written, so they do not change afterwards unless you change them. `GetPlaybook` returns `not_found` when the workspace has no playbook for that slug.
+`variables` replaces the stored values: a variable you leave out is unset, and names the text does not use are dropped. `title` and `description` are kept when you leave them out; an empty string is rejected. A built-in playbook stores the default title and description when it is first written, so they do not change afterwards unless you change them. `GetPlaybook` returns `not_found` when the workspace has no playbook for that slug or id.
 
 ## Audit log
 

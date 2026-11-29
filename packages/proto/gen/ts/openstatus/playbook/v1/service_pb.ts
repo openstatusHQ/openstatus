@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file openstatus/playbook/v1/service.proto.
  */
 export const file_openstatus_playbook_v1_service: GenFile = /*@__PURE__*/
-  fileDesc("CiRvcGVuc3RhdHVzL3BsYXlib29rL3YxL3NlcnZpY2UucHJvdG8SFm9wZW5zdGF0dXMucGxheWJvb2sudjEiFgoUTGlzdFBsYXlib29rc1JlcXVlc3QiUwoVTGlzdFBsYXlib29rc1Jlc3BvbnNlEjoKCXBsYXlib29rcxgBIAMoCzInLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2tTdW1tYXJ5IlkKEkdldFBsYXlib29rUmVxdWVzdBJDCgRzbHVnGAEgASgJQjW6RxE6DxINInN0YXR1cy1wYWdlIrpIHnIcGEAyGF5bYS16MC05XSsoLVthLXowLTldKykqJCJJChNHZXRQbGF5Ym9va1Jlc3BvbnNlEjIKCHBsYXlib29rGAEgASgLMiAub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5QbGF5Ym9vayLpAwoVQ3JlYXRlUGxheWJvb2tSZXF1ZXN0EksKBHNsdWcYASABKAlCPbpHFzoVEhMiZGF0YWJhc2UtZmFpbG92ZXIiukggch4QARhAMhheW2EtejAtOV0rKC1bYS16MC05XSspKiQSMgoFdGl0bGUYAiABKAlCI7pHFzoVEhMiRGF0YWJhc2UgZmFpbG92ZXIiukgGcgQQARhkEk4KC2Rlc2NyaXB0aW9uGAMgASgJQjm6Ryw6KhIoIkhvdyB3ZSBmYWlsIG92ZXIgdGhlIHByaW1hcnkgZGF0YWJhc2UuIrpIB3IFEAEY9AMSVgoHY29udGVudBgEIAEoCUJFukc4OjYSNCJQYWdlIHt7ZGJhX29uX2NhbGx9fSBiZWZvcmUgcHJvbW90aW5nIHRoZSByZXBsaWNhLiK6SAdyBRABGJBOEnUKCXZhcmlhYmxlcxgFIAMoCzI8Lm9wZW5zdGF0dXMucGxheWJvb2sudjEuQ3JlYXRlUGxheWJvb2tSZXF1ZXN0LlZhcmlhYmxlc0VudHJ5QiS6SCGaAR4iFXITMhFeW2EtejAtOV9dezEsNjR9JCoFcgMY9AMaMAoOVmFyaWFibGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJMChZDcmVhdGVQbGF5Ym9va1Jlc3BvbnNlEjIKCHBsYXlib29rGAEgASgLMiAub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5QbGF5Ym9vayKzAwoVVXBkYXRlUGxheWJvb2tSZXF1ZXN0EkMKBHNsdWcYASABKAlCNbpHEToPEg0ic3RhdHVzLXBhZ2UiukgechwYQDIYXlthLXowLTldKygtW2EtejAtOV0rKSokEk0KB2NvbnRlbnQYAiABKAlCPLpHLzotEisiU2lnbiBvZmYgZXZlcnkgdXBkYXRlIHdpdGgge3t0ZWFtX25hbWV9fS4iukgHcgUQARiQThJ1Cgl2YXJpYWJsZXMYAyADKAsyPC5vcGVuc3RhdHVzLnBsYXlib29rLnYxLlVwZGF0ZVBsYXlib29rUmVxdWVzdC5WYXJpYWJsZXNFbnRyeUIkukghmgEeIhVyEzIRXlthLXowLTlfXXsxLDY0fSQqBXIDGPQDEh0KBXRpdGxlGAQgASgJQgm6SAZyBBABGGRIAIgBARIkCgtkZXNjcmlwdGlvbhgFIAEoCUIKukgHcgUQARj0A0gBiAEBGjAKDlZhcmlhYmxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCAoGX3RpdGxlQg4KDF9kZXNjcmlwdGlvbiJMChZVcGRhdGVQbGF5Ym9va1Jlc3BvbnNlEjIKCHBsYXlib29rGAEgASgLMiAub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5QbGF5Ym9vayJcChVEZWxldGVQbGF5Ym9va1JlcXVlc3QSQwoEc2x1ZxgBIAEoCUI1ukcROg8SDSJzdGF0dXMtcGFnZSK6SB5yHBhAMhheW2EtejAtOV0rKC1bYS16MC05XSspKiQiKQoWRGVsZXRlUGxheWJvb2tSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIMsQECg9QbGF5Ym9va1NlcnZpY2UScQoNTGlzdFBsYXlib29rcxIsLm9wZW5zdGF0dXMucGxheWJvb2sudjEuTGlzdFBsYXlib29rc1JlcXVlc3QaLS5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkxpc3RQbGF5Ym9va3NSZXNwb25zZSIDkAIBEmsKC0dldFBsYXlib29rEioub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5HZXRQbGF5Ym9va1JlcXVlc3QaKy5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkdldFBsYXlib29rUmVzcG9uc2UiA5ACARJvCg5DcmVhdGVQbGF5Ym9vaxItLm9wZW5zdGF0dXMucGxheWJvb2sudjEuQ3JlYXRlUGxheWJvb2tSZXF1ZXN0Gi4ub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5DcmVhdGVQbGF5Ym9va1Jlc3BvbnNlEm8KDlVwZGF0ZVBsYXlib29rEi0ub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5VcGRhdGVQbGF5Ym9va1JlcXVlc3QaLi5vcGVuc3RhdHVzLnBsYXlib29rLnYxLlVwZGF0ZVBsYXlib29rUmVzcG9uc2USbwoORGVsZXRlUGxheWJvb2sSLS5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkRlbGV0ZVBsYXlib29rUmVxdWVzdBouLm9wZW5zdGF0dXMucGxheWJvb2sudjEuRGVsZXRlUGxheWJvb2tSZXNwb25zZUJVWlNnaXRodWIuY29tL29wZW5zdGF0dXNocS9vcGVuc3RhdHVzL3BhY2thZ2VzL3Byb3RvL29wZW5zdGF0dXMvcGxheWJvb2svdjE7cGxheWJvb2t2MWIGcHJvdG8z", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_playbook_v1_playbook]);
+  fileDesc("CiRvcGVuc3RhdHVzL3BsYXlib29rL3YxL3NlcnZpY2UucHJvdG8SFm9wZW5zdGF0dXMucGxheWJvb2sudjEiFgoUTGlzdFBsYXlib29rc1JlcXVlc3QiUwoVTGlzdFBsYXlib29rc1Jlc3BvbnNlEjoKCXBsYXlib29rcxgBIAMoCzInLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2tTdW1tYXJ5Ip4BChJHZXRQbGF5Ym9va1JlcXVlc3QSQwoEc2x1ZxgBIAEoCUI1ukcROg8SDSJzdGF0dXMtcGFnZSK6SB5yHBhAMhheW2EtejAtOV0rKC1bYS16MC05XSspKiQSMAoCaWQYAiABKAlCJLpHCDoGEgQiNDIiukgWchQyEl5bMS05XVswLTldezAsMTR9JDoRukgOIgwKBHNsdWcKAmlkEAEiSQoTR2V0UGxheWJvb2tSZXNwb25zZRIyCghwbGF5Ym9vaxgBIAEoCzIgLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2si6QMKFUNyZWF0ZVBsYXlib29rUmVxdWVzdBJLCgRzbHVnGAEgASgJQj26Rxc6FRITImRhdGFiYXNlLWZhaWxvdmVyIrpIIHIeEAEYQDIYXlthLXowLTldKygtW2EtejAtOV0rKSokEjIKBXRpdGxlGAIgASgJQiO6Rxc6FRITIkRhdGFiYXNlIGZhaWxvdmVyIrpIBnIEEAEYZBJOCgtkZXNjcmlwdGlvbhgDIAEoCUI5ukcsOioSKCJIb3cgd2UgZmFpbCBvdmVyIHRoZSBwcmltYXJ5IGRhdGFiYXNlLiK6SAdyBRABGPQDElYKB2NvbnRlbnQYBCABKAlCRbpHODo2EjQiUGFnZSB7e2RiYV9vbl9jYWxsfX0gYmVmb3JlIHByb21vdGluZyB0aGUgcmVwbGljYS4iukgHcgUQARiQThJ1Cgl2YXJpYWJsZXMYBSADKAsyPC5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkNyZWF0ZVBsYXlib29rUmVxdWVzdC5WYXJpYWJsZXNFbnRyeUIkukghmgEeIhVyEzIRXlthLXowLTlfXXsxLDY0fSQqBXIDGPQDGjAKDlZhcmlhYmxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiTAoWQ3JlYXRlUGxheWJvb2tSZXNwb25zZRIyCghwbGF5Ym9vaxgBIAEoCzIgLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2si+AMKFVVwZGF0ZVBsYXlib29rUmVxdWVzdBJDCgRzbHVnGAEgASgJQjW6RxE6DxINInN0YXR1cy1wYWdlIrpIHnIcGEAyGF5bYS16MC05XSsoLVthLXowLTldKykqJBJNCgdjb250ZW50GAIgASgJQjy6Ry86LRIrIlNpZ24gb2ZmIGV2ZXJ5IHVwZGF0ZSB3aXRoIHt7dGVhbV9uYW1lfX0uIrpIB3IFEAEYkE4SdQoJdmFyaWFibGVzGAMgAygLMjwub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5VcGRhdGVQbGF5Ym9va1JlcXVlc3QuVmFyaWFibGVzRW50cnlCJLpIIZoBHiIVchMyEV5bYS16MC05X117MSw2NH0kKgVyAxj0AxIdCgV0aXRsZRgEIAEoCUIJukgGcgQQARhkSACIAQESJAoLZGVzY3JpcHRpb24YBSABKAlCCrpIB3IFEAEY9ANIAYgBARIwCgJpZBgGIAEoCUIkukcIOgYSBCI0MiK6SBZyFDISXlsxLTldWzAtOV17MCwxNH0kGjAKDlZhcmlhYmxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6EbpIDiIMCgRzbHVnCgJpZBABQggKBl90aXRsZUIOCgxfZGVzY3JpcHRpb24iTAoWVXBkYXRlUGxheWJvb2tSZXNwb25zZRIyCghwbGF5Ym9vaxgBIAEoCzIgLm9wZW5zdGF0dXMucGxheWJvb2sudjEuUGxheWJvb2sioQEKFURlbGV0ZVBsYXlib29rUmVxdWVzdBJDCgRzbHVnGAEgASgJQjW6RxE6DxINInN0YXR1cy1wYWdlIrpIHnIcGEAyGF5bYS16MC05XSsoLVthLXowLTldKykqJBIwCgJpZBgCIAEoCUIkukcIOgYSBCI0MiK6SBZyFDISXlsxLTldWzAtOV17MCwxNH0kOhG6SA4iDAoEc2x1ZwoCaWQQASIpChZEZWxldGVQbGF5Ym9va1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgyxAQKD1BsYXlib29rU2VydmljZRJxCg1MaXN0UGxheWJvb2tzEiwub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5MaXN0UGxheWJvb2tzUmVxdWVzdBotLm9wZW5zdGF0dXMucGxheWJvb2sudjEuTGlzdFBsYXlib29rc1Jlc3BvbnNlIgOQAgESawoLR2V0UGxheWJvb2sSKi5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkdldFBsYXlib29rUmVxdWVzdBorLm9wZW5zdGF0dXMucGxheWJvb2sudjEuR2V0UGxheWJvb2tSZXNwb25zZSIDkAIBEm8KDkNyZWF0ZVBsYXlib29rEi0ub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5DcmVhdGVQbGF5Ym9va1JlcXVlc3QaLi5vcGVuc3RhdHVzLnBsYXlib29rLnYxLkNyZWF0ZVBsYXlib29rUmVzcG9uc2USbwoOVXBkYXRlUGxheWJvb2sSLS5vcGVuc3RhdHVzLnBsYXlib29rLnYxLlVwZGF0ZVBsYXlib29rUmVxdWVzdBouLm9wZW5zdGF0dXMucGxheWJvb2sudjEuVXBkYXRlUGxheWJvb2tSZXNwb25zZRJvCg5EZWxldGVQbGF5Ym9vaxItLm9wZW5zdGF0dXMucGxheWJvb2sudjEuRGVsZXRlUGxheWJvb2tSZXF1ZXN0Gi4ub3BlbnN0YXR1cy5wbGF5Ym9vay52MS5EZWxldGVQbGF5Ym9va1Jlc3BvbnNlQlVaU2dpdGh1Yi5jb20vb3BlbnN0YXR1c2hxL29wZW5zdGF0dXMvcGFja2FnZXMvcHJvdG8vb3BlbnN0YXR1cy9wbGF5Ym9vay92MTtwbGF5Ym9va3YxYgZwcm90bzM", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_playbook_v1_playbook]);
 
 /**
  * ListPlaybooksRequest is the request to list playbooks.
@@ -53,13 +53,14 @@ export const ListPlaybooksResponseSchema: GenMessage<ListPlaybooksResponse> = /*
   messageDesc(file_openstatus_playbook_v1_service, 1);
 
 /**
- * GetPlaybookRequest is the request to get the playbook of a slug.
+ * GetPlaybookRequest is the request to get a playbook by its slug or its id.
+ * Exactly one of the two is set.
  *
  * @generated from message openstatus.playbook.v1.GetPlaybookRequest
  */
 export type GetPlaybookRequest = Message<"openstatus.playbook.v1.GetPlaybookRequest"> & {
   /**
-   * Slug of the playbook to retrieve (required): lowercase letters,
+   * Slug of the playbook to retrieve: lowercase letters,
    * digits and single hyphens, max 64 characters. Built-in slugs come with a
    * default title and description: incident-response, status-page,
    * maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -67,6 +68,13 @@ export type GetPlaybookRequest = Message<"openstatus.playbook.v1.GetPlaybookRequ
    * @generated from field: string slug = 1;
    */
   slug: string;
+
+  /**
+   * ID of the playbook to retrieve, in place of the slug.
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
 };
 
 /**
@@ -175,13 +183,14 @@ export const CreatePlaybookResponseSchema: GenMessage<CreatePlaybookResponse> = 
   messageDesc(file_openstatus_playbook_v1_service, 5);
 
 /**
- * UpdatePlaybookRequest is the request to write the playbook of a slug.
+ * UpdatePlaybookRequest is the request to write a playbook, addressed by its
+ * slug or its id. Exactly one of the two is set.
  *
  * @generated from message openstatus.playbook.v1.UpdatePlaybookRequest
  */
 export type UpdatePlaybookRequest = Message<"openstatus.playbook.v1.UpdatePlaybookRequest"> & {
   /**
-   * Slug of the playbook to write (required): lowercase letters,
+   * Slug of the playbook to write: lowercase letters,
    * digits and single hyphens, max 64 characters. Built-in slugs come with a
    * default title and description: incident-response, status-page,
    * maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -223,6 +232,13 @@ export type UpdatePlaybookRequest = Message<"openstatus.playbook.v1.UpdatePlaybo
    * @generated from field: optional string description = 5;
    */
   description?: string | undefined;
+
+  /**
+   * ID of the playbook to write, in place of the slug.
+   *
+   * @generated from field: string id = 6;
+   */
+  id: string;
 };
 
 /**
@@ -254,13 +270,14 @@ export const UpdatePlaybookResponseSchema: GenMessage<UpdatePlaybookResponse> = 
   messageDesc(file_openstatus_playbook_v1_service, 7);
 
 /**
- * DeletePlaybookRequest is the request to delete the playbook of a slug.
+ * DeletePlaybookRequest is the request to delete a playbook by its slug or its
+ * id. Exactly one of the two is set.
  *
  * @generated from message openstatus.playbook.v1.DeletePlaybookRequest
  */
 export type DeletePlaybookRequest = Message<"openstatus.playbook.v1.DeletePlaybookRequest"> & {
   /**
-   * Slug of the playbook to delete (required): lowercase letters,
+   * Slug of the playbook to delete: lowercase letters,
    * digits and single hyphens, max 64 characters. Built-in slugs come with a
    * default title and description: incident-response, status-page,
    * maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -268,6 +285,13 @@ export type DeletePlaybookRequest = Message<"openstatus.playbook.v1.DeletePlaybo
    * @generated from field: string slug = 1;
    */
   slug: string;
+
+  /**
+   * ID of the playbook to delete, in place of the slug.
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
 };
 
 /**
@@ -316,7 +340,7 @@ export const PlaybookService: GenService<{
     output: typeof ListPlaybooksResponseSchema;
   },
   /**
-   * GetPlaybook retrieves the playbook of a slug.
+   * GetPlaybook retrieves a playbook by its slug or its id.
    *
    * @generated from rpc openstatus.playbook.v1.PlaybookService.GetPlaybook
    */
@@ -338,7 +362,8 @@ export const PlaybookService: GenService<{
   },
   /**
    * UpdatePlaybook replaces the text and variables of a playbook. A built-in
-   * slug is created on its first write; an unknown custom slug is not found.
+   * slug is created on its first write; an unknown custom slug or id is not
+   * found.
    *
    * @generated from rpc openstatus.playbook.v1.PlaybookService.UpdatePlaybook
    */
@@ -348,7 +373,7 @@ export const PlaybookService: GenService<{
     output: typeof UpdatePlaybookResponseSchema;
   },
   /**
-   * DeletePlaybook removes the playbook of a slug.
+   * DeletePlaybook removes a playbook by its slug or its id.
    *
    * @generated from rpc openstatus.playbook.v1.PlaybookService.DeletePlaybook
    */

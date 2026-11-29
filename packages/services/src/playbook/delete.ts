@@ -5,7 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
-import { getPlaybookBySlug } from "./internal";
+import { getPlaybookByRef } from "./internal";
 import { DeletePlaybookInput } from "./schemas";
 
 /** The audit row keeps the removed content. */
@@ -18,8 +18,8 @@ export async function deletePlaybook(args: {
   const input = DeletePlaybookInput.parse(args.input);
 
   await withTransaction(ctx, async (tx) => {
-    const existing = await getPlaybookBySlug(tx, ctx.workspace.id, input.slug);
-    if (!existing) throw new NotFoundError("playbook", input.slug);
+    const existing = await getPlaybookByRef(tx, ctx.workspace.id, input);
+    if (!existing) throw new NotFoundError("playbook", input.id ?? input.slug);
     await tx
       .delete(playbook)
       .where(

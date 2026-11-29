@@ -4806,6 +4806,18 @@
       },
       "openstatus.playbook.v1.DeletePlaybookRequest": {
         "type": "object",
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "required": ["slug"]
+              },
+              {
+                "required": ["id"]
+              }
+            ]
+          }
+        ],
         "properties": {
           "slug": {
             "type": "string",
@@ -4813,12 +4825,19 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to delete (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to delete: lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+          },
+          "id": {
+            "type": "string",
+            "examples": ["42"],
+            "title": "id",
+            "pattern": "^[1-9][0-9]{0,14}$",
+            "description": "ID of the playbook to delete, in place of the slug."
           }
         },
         "title": "DeletePlaybookRequest",
         "additionalProperties": false,
-        "description": "DeletePlaybookRequest is the request to delete the playbook of a slug."
+        "description": "DeletePlaybookRequest is the request to delete a playbook by its slug or its\n id. Exactly one of the two is set."
       },
       "openstatus.playbook.v1.DeletePlaybookResponse": {
         "type": "object",
@@ -4835,6 +4854,18 @@
       },
       "openstatus.playbook.v1.GetPlaybookRequest": {
         "type": "object",
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "required": ["slug"]
+              },
+              {
+                "required": ["id"]
+              }
+            ]
+          }
+        ],
         "properties": {
           "slug": {
             "type": "string",
@@ -4842,12 +4873,19 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to retrieve (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to retrieve: lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+          },
+          "id": {
+            "type": "string",
+            "examples": ["42"],
+            "title": "id",
+            "pattern": "^[1-9][0-9]{0,14}$",
+            "description": "ID of the playbook to retrieve, in place of the slug."
           }
         },
         "title": "GetPlaybookRequest",
         "additionalProperties": false,
-        "description": "GetPlaybookRequest is the request to get the playbook of a slug."
+        "description": "GetPlaybookRequest is the request to get a playbook by its slug or its id.\n Exactly one of the two is set."
       },
       "openstatus.playbook.v1.GetPlaybookResponse": {
         "type": "object",
@@ -4925,6 +4963,11 @@
             "type": "string",
             "title": "updated_at",
             "description": "Timestamp when the playbook was last changed (RFC 3339 format)."
+          },
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier of the playbook. Unlike the slug, it is never reused."
           }
         },
         "title": "Playbook",
@@ -4973,6 +5016,11 @@
             "type": "string",
             "title": "updated_at",
             "description": "Timestamp when the playbook was last changed (RFC 3339 format)."
+          },
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier of the playbook. Unlike the slug, it is never reused."
           }
         },
         "title": "PlaybookSummary",
@@ -4981,6 +5029,18 @@
       },
       "openstatus.playbook.v1.UpdatePlaybookRequest": {
         "type": "object",
+        "allOf": [
+          {
+            "oneOf": [
+              {
+                "required": ["slug"]
+              },
+              {
+                "required": ["id"]
+              }
+            ]
+          }
+        ],
         "properties": {
           "slug": {
             "type": "string",
@@ -4988,7 +5048,7 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to write (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to write: lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
           },
           "content": {
             "type": "string",
@@ -5021,11 +5081,18 @@
             "maxLength": 500,
             "minLength": 1,
             "description": "What the playbook covers (1 to 500 characters). Left out, the stored\n description is kept, or the default of a built-in slug on its first write."
+          },
+          "id": {
+            "type": "string",
+            "examples": ["42"],
+            "title": "id",
+            "pattern": "^[1-9][0-9]{0,14}$",
+            "description": "ID of the playbook to write, in place of the slug."
           }
         },
         "title": "UpdatePlaybookRequest",
         "additionalProperties": false,
-        "description": "UpdatePlaybookRequest is the request to write the playbook of a slug."
+        "description": "UpdatePlaybookRequest is the request to write a playbook, addressed by its\n slug or its id. Exactly one of the two is set."
       },
       "openstatus.playbook.v1.UpdatePlaybookRequest.VariablesEntry": {
         "type": "object",
@@ -11028,7 +11095,7 @@
       "post": {
         "tags": ["PlaybookService"],
         "summary": "DeletePlaybook",
-        "description": "DeletePlaybook removes the playbook of a slug.",
+        "description": "DeletePlaybook removes a playbook by its slug or its id.",
         "operationId": "PlaybookService_DeletePlaybook",
         "requestBody": {
           "content": {
@@ -11071,7 +11138,7 @@
       "get": {
         "tags": ["PlaybookService"],
         "summary": "GetPlaybook",
-        "description": "GetPlaybook retrieves the playbook of a slug.",
+        "description": "GetPlaybook retrieves a playbook by its slug or its id.",
         "operationId": "PlaybookService_GetPlaybook.get",
         "parameters": [
           {
@@ -11115,7 +11182,7 @@
       "post": {
         "tags": ["PlaybookService"],
         "summary": "GetPlaybook",
-        "description": "GetPlaybook retrieves the playbook of a slug.",
+        "description": "GetPlaybook retrieves a playbook by its slug or its id.",
         "operationId": "PlaybookService_GetPlaybook",
         "requestBody": {
           "content": {
@@ -11245,7 +11312,7 @@
       "post": {
         "tags": ["PlaybookService"],
         "summary": "UpdatePlaybook",
-        "description": "UpdatePlaybook replaces the text and variables of a playbook. A built-in\n slug is created on its first write; an unknown custom slug is not found.",
+        "description": "UpdatePlaybook replaces the text and variables of a playbook. A built-in\n slug is created on its first write; an unknown custom slug or id is not\n found.",
         "operationId": "PlaybookService_UpdatePlaybook",
         "requestBody": {
           "content": {

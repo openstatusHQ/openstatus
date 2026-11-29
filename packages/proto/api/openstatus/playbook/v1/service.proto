@@ -16,7 +16,7 @@ service PlaybookService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetPlaybook retrieves the playbook of a slug.
+  // GetPlaybook retrieves a playbook by its slug or its id.
   rpc GetPlaybook(GetPlaybookRequest) returns (GetPlaybookResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -26,10 +26,11 @@ service PlaybookService {
   rpc CreatePlaybook(CreatePlaybookRequest) returns (CreatePlaybookResponse);
 
   // UpdatePlaybook replaces the text and variables of a playbook. A built-in
-  // slug is created on its first write; an unknown custom slug is not found.
+  // slug is created on its first write; an unknown custom slug or id is not
+  // found.
   rpc UpdatePlaybook(UpdatePlaybookRequest) returns (UpdatePlaybookResponse);
 
-  // DeletePlaybook removes the playbook of a slug.
+  // DeletePlaybook removes a playbook by its slug or its id.
   rpc DeletePlaybook(DeletePlaybookRequest) returns (DeletePlaybookResponse);
 }
 
@@ -42,9 +43,18 @@ message ListPlaybooksResponse {
   repeated PlaybookSummary playbooks = 1;
 }
 
-// GetPlaybookRequest is the request to get the playbook of a slug.
+// GetPlaybookRequest is the request to get a playbook by its slug or its id.
+// Exactly one of the two is set.
 message GetPlaybookRequest {
-  // Slug of the playbook to retrieve (required): lowercase letters,
+  option (buf.validate.message).oneof = {
+    fields: [
+      "slug",
+      "id"
+    ]
+    required: true
+  };
+
+  // Slug of the playbook to retrieve: lowercase letters,
   // digits and single hyphens, max 64 characters. Built-in slugs come with a
   // default title and description: incident-response, status-page,
   // maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -54,6 +64,11 @@ message GetPlaybookRequest {
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     (gnostic.openapi.v3.property) = {example: {yaml: "\"status-page\""}}
+  ];
+  // ID of the playbook to retrieve, in place of the slug.
+  string id = 2 [
+    (buf.validate.field).string.pattern = "^[1-9][0-9]{0,14}$",
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"42\""}}
   ];
 }
 
@@ -126,9 +141,18 @@ message CreatePlaybookResponse {
   Playbook playbook = 1;
 }
 
-// UpdatePlaybookRequest is the request to write the playbook of a slug.
+// UpdatePlaybookRequest is the request to write a playbook, addressed by its
+// slug or its id. Exactly one of the two is set.
 message UpdatePlaybookRequest {
-  // Slug of the playbook to write (required): lowercase letters,
+  option (buf.validate.message).oneof = {
+    fields: [
+      "slug",
+      "id"
+    ]
+    required: true
+  };
+
+  // Slug of the playbook to write: lowercase letters,
   // digits and single hyphens, max 64 characters. Built-in slugs come with a
   // default title and description: incident-response, status-page,
   // maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -176,6 +200,11 @@ message UpdatePlaybookRequest {
     min_len: 1
     max_len: 500
   }];
+  // ID of the playbook to write, in place of the slug.
+  string id = 6 [
+    (buf.validate.field).string.pattern = "^[1-9][0-9]{0,14}$",
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"42\""}}
+  ];
 }
 
 // UpdatePlaybookResponse is the response after writing a playbook.
@@ -184,9 +213,18 @@ message UpdatePlaybookResponse {
   Playbook playbook = 1;
 }
 
-// DeletePlaybookRequest is the request to delete the playbook of a slug.
+// DeletePlaybookRequest is the request to delete a playbook by its slug or its
+// id. Exactly one of the two is set.
 message DeletePlaybookRequest {
-  // Slug of the playbook to delete (required): lowercase letters,
+  option (buf.validate.message).oneof = {
+    fields: [
+      "slug",
+      "id"
+    ]
+    required: true
+  };
+
+  // Slug of the playbook to delete: lowercase letters,
   // digits and single hyphens, max 64 characters. Built-in slugs come with a
   // default title and description: incident-response, status-page,
   // maintenance-windows, postmortem. Any other slug is a custom playbook.
@@ -196,6 +234,11 @@ message DeletePlaybookRequest {
       pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     (gnostic.openapi.v3.property) = {example: {yaml: "\"status-page\""}}
+  ];
+  // ID of the playbook to delete, in place of the slug.
+  string id = 2 [
+    (buf.validate.field).string.pattern = "^[1-9][0-9]{0,14}$",
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"42\""}}
   ];
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
 import { isBuiltinPlaybookSlug } from "@openstatus/db/src/schema/playbooks/constants";
-import { Edit } from "@openstatus/icons";
+import { Copy, Edit } from "@openstatus/icons";
+import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { useTRPC } from "@/lib/trpc/client";
@@ -11,18 +13,20 @@ import { useTRPC } from "@/lib/trpc/client";
 export function PlaybookRowActions({
   slug,
   title,
-  written,
+  id,
   edit = true,
 }: {
   slug: string;
   title: string;
-  written: boolean;
+  /** Left out for a built-in playbook nobody has written yet. */
+  id?: number;
   /** Off on the playbook's own page. */
   edit?: boolean;
 }) {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { copy } = useCopyToClipboard();
   const builtin = isBuiltinPlaybookSlug(slug);
   const deleteMutation = useMutation(
     trpc.playbook.delete.mutationOptions({
@@ -36,23 +40,39 @@ export function PlaybookRowActions({
     }),
   );
 
+  const copyAction = (label: string, value: string) => ({
+    id: `copy-${label.toLowerCase()}`,
+    label: `Copy ${label}`,
+    icon: Copy,
+    variant: "default" as const,
+    onClick: async () => {
+      const copied = await copy(value, {
+        withToast: `Playbook ${label} copied to clipboard`,
+      });
+      if (!copied) toast.error(`Failed to copy playbook ${label}`);
+    },
+  });
+
   return (
     <QuickActions
-      actions={
-        edit
+      actions={[
+        ...(edit
           ? [
               {
                 id: "edit",
                 label: "Edit",
                 icon: Edit,
-                variant: "default",
+                variant: "default" as const,
                 onClick: () => router.push(`/agents/playbooks/${slug}`),
               },
             ]
-          : undefined
-      }
+          : []),
+        ...(id !== undefined
+          ? [copyAction("ID", String(id)), copyAction("slug", slug)]
+          : []),
+      ]}
       deleteAction={
-        written
+        id !== undefined
           ? {
               confirmationValue: title,
               description: builtin
