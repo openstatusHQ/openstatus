@@ -2,9 +2,9 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { JsonLd } from "@/components/common/json-ld";
 import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
 
-import { JsonLd } from "../../../../components/common/json-ld";
 import { CustomMDX } from "../../../../content/mdx";
 import { getToolsPage } from "../../../../content/utils";
 import { getHealthReportById } from "../../../../lib/mcp/health-check";

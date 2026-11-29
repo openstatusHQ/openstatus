@@ -13,8 +13,7 @@ import type { UseFormReturn } from "react-hook-form";
 
 import { Link } from "@/components/common/link/link";
 import { FormSuccessMessage } from "@/components/content/form/parts";
-
-import type { FormValues } from "../notifications/form-telegram";
+import type { FormValues } from "@/components/forms/notifications/form-telegram";
 
 interface TelegramManualInputProps {
   form: UseFormReturn<FormValues>;

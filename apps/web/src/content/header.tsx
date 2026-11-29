@@ -7,7 +7,8 @@ import {
   SiteHeaderMenuContent,
   SiteHeaderMenuItem,
   SiteHeaderMenuTrigger,
-} from "../components/content/site/header";
+} from "@/components/content/site/header";
+
 import { headerLinks } from "../data/content";
 import { CmdK } from "./cmdk";
 import { LogoWithContextMenu } from "./logo-with-context-menu";

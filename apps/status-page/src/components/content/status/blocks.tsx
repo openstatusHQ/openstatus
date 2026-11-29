@@ -7,7 +7,7 @@ import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
 import NextLink from "next/link";
 
-import { Link } from "../../common/link";
+import { Link } from "@/components/common/link";
 
 const CONTENT_GAP = { "5": "gap-5", "6": "gap-6" } as const;
 

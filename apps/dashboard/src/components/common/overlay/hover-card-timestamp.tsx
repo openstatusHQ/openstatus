@@ -9,7 +9,7 @@ import {
 import { format, formatDistanceToNowStrict } from "date-fns";
 import type { ComponentPropsWithoutRef } from "react";
 
-import { CopyRow } from "../copy-row";
+import { CopyRow } from "@/components/common/copy-row";
 
 // TODO: move to TableCellDate?
 

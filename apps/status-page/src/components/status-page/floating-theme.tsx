@@ -8,9 +8,8 @@ import { Popover } from "@openstatus/ui/components/ui/popover";
 import { useEffect } from "react";
 import { useState } from "react";
 
-import { clearThemeDraft, readThemeDraft } from "../../lib/theme-draft";
-import { IconButton } from "../common/button/icon-button";
-import { ThemeSelect } from "../common/theme-select";
+import { IconButton } from "@/components/common/button/icon-button";
+import { ThemeSelect } from "@/components/common/theme-select";
 import {
   FloatingPopover,
   FloatingPopoverBody,
@@ -22,8 +21,10 @@ import {
   FloatingPopoverHeader,
   FloatingPopoverTitle,
   FloatingPopoverTrigger,
-} from "../content/theme/floating-popover";
-import { ThemeCommunityCombobox } from "../themes/theme-community-combobox";
+} from "@/components/content/theme/floating-popover";
+import { ThemeCommunityCombobox } from "@/components/themes/theme-community-combobox";
+
+import { clearThemeDraft, readThemeDraft } from "../../lib/theme-draft";
 import { useStatusPage } from "./floating-button";
 
 export const COMMUNITY_THEME = THEME_KEYS;

@@ -24,11 +24,10 @@ import {
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { TelegramConnectionFlow } from "@/components/forms/components/telegram-connection-flow";
+import { TelegramFormActions } from "@/components/forms/components/telegram-form-actions";
+import { TelegramManualInput } from "@/components/forms/components/telegram-manual-input";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
-
-import { TelegramConnectionFlow } from "../components/telegram-connection-flow";
-import { TelegramFormActions } from "../components/telegram-form-actions";
-import { TelegramManualInput } from "../components/telegram-manual-input";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),

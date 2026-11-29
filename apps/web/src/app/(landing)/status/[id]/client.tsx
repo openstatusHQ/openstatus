@@ -3,16 +3,14 @@
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Suspense } from "react";
 
-import { JsonLd } from "../../../../components/common/json-ld";
-import {
-  AnswerBox,
-  AnswerLink,
-} from "../../../../components/content/status/answer-box";
+import { JsonLd } from "@/components/common/json-ld";
+import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
   StatusLead,
   StatusSection,
   StatusTitle,
-} from "../../../../components/content/status/directory";
+} from "@/components/content/status/directory";
+
 import { BASE_URL } from "../../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,

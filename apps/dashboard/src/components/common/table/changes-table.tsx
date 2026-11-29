@@ -1,6 +1,11 @@
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 
 import {
+  EntityRef,
+  EntityRefList,
+} from "@/components/common/entity-ref/entity-ref";
+import { StatusBadge } from "@/components/common/status/status-badge";
+import {
   fieldRefKind,
   toEntityId,
   toEntityIds,
@@ -11,9 +16,6 @@ import {
   isComponentImpactList,
 } from "@/data/status-report-updates.client";
 import { cn } from "@/lib/utils";
-
-import { EntityRef, EntityRefList } from "../entity-ref/entity-ref";
-import { StatusBadge } from "../status/status-badge";
 
 /**
  * Field-level diff row used by the audit-log "CHANGES" view and the

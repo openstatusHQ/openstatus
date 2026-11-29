@@ -12,10 +12,10 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellText } from "@/components/common/table-cell/text";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../common/table-cell/empty";
-import { TableCellText } from "../../common/table-cell/text";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Subscriber = RouterOutputs["pageSubscriber"]["list"][number];

@@ -1,6 +1,6 @@
+import { Prose } from "@/components/content/prose";
 import { cn } from "@/lib/utils";
 
-import { Prose } from "../prose";
 import type { ToolTone } from "./status";
 
 // `space-y` on purpose in this file: the children carry prose margins, which

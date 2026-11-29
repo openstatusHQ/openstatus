@@ -24,19 +24,20 @@ import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
-import { getBaseUrl } from "../../lib/base-url";
-import { createProtectedCookieKey } from "../../lib/protected";
 import {
   StatusUpdatesFormContent,
   StatusUpdatesFormSection,
   StatusUpdatesSubmit,
   StatusUpdatesSuccess,
   StatusUpdatesTabsList,
-} from "../content/status/updates";
+} from "@/components/content/status/updates";
 import {
   FormSubscribeEmail,
   type FormValues,
-} from "../forms/form-subscribe-email";
+} from "@/components/forms/form-subscribe-email";
+
+import { getBaseUrl } from "../../lib/base-url";
+import { createProtectedCookieKey } from "../../lib/protected";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 

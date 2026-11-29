@@ -30,18 +30,18 @@ import { useExtracted } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 import { useMemo } from "react";
 
-import { Link } from "../../../../../components/common/link";
-import { EmbedHidden } from "../../../../../components/content/layout/embed-shell";
+import { Link } from "@/components/common/link";
+import { EmbedHidden } from "@/components/content/layout/embed-shell";
 import {
   StatusBannerTabsEdgeTrigger,
   StatusContentStack,
   StatusLatencyLabel,
   StatusLatencyLink,
   StatusLatencySkeleton,
-} from "../../../../../components/content/status/blocks";
-import { StatusComponentGroup } from "../../../../../components/content/status/component-group";
-import { StatusBlocksProvider } from "../../../../../components/i18n/status-blocks-provider";
-import { useStatusPage } from "../../../../../components/status-page/floating-button";
+} from "@/components/content/status/blocks";
+import { StatusComponentGroup } from "@/components/content/status/component-group";
+import { StatusBlocksProvider } from "@/components/i18n/status-blocks-provider";
+import { useStatusPage } from "@/components/status-page/floating-button";
 import {
   StatusBanner,
   StatusBannerContainer,
@@ -49,18 +49,19 @@ import {
   StatusBannerTabs,
   StatusBannerTabsContent,
   StatusBannerTabsList,
-} from "../../../../../components/status-page/status-banner";
+} from "@/components/status-page/status-banner";
 import {
   StatusBar,
   StatusBarSkeleton,
-} from "../../../../../components/status-page/status-bar";
+} from "@/components/status-page/status-bar";
 import {
   StatusEventAffected,
   StatusEventAffectedBadge,
   StatusEventTimelineMaintenance,
   StatusEventTimelineReportUpdate,
-} from "../../../../../components/status-page/status-events";
-import { StatusFeed } from "../../../../../components/status-page/status-feed";
+} from "@/components/status-page/status-events";
+import { StatusFeed } from "@/components/status-page/status-feed";
+
 import { latencyByMonitorId } from "../../../../../data/metrics.client";
 import { useEmbed } from "../../../../../hooks/use-embed";
 import { usePathnamePrefix } from "../../../../../hooks/use-pathname-prefix";

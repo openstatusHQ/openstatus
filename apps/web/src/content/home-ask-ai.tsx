@@ -8,14 +8,14 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 
-import { api } from "@/trpc/rq-client";
-
 import {
   AskAiBar,
   AskAiBarButton,
   AskAiBarLabel,
   AskAiBarLink,
-} from "../components/content/docs/ask-ai";
+} from "@/components/content/docs/ask-ai";
+import { api } from "@/trpc/rq-client";
+
 import { buildAskAiPrompt, type HandoffAgentId, handoffAgents } from "./ask-ai";
 
 const PATH = "/";

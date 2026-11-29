@@ -2,7 +2,8 @@ import { MDXRemote, type MDXRemoteProps } from "next-mdx-remote/rsc";
 import React from "react";
 import remarkGfm from "remark-gfm";
 
-import { HighlightText } from "../components/common/highlight-text";
+import { HighlightText } from "@/components/common/highlight-text";
+
 import { components } from "./mdx-components";
 
 export { components, slugify } from "./mdx-components";

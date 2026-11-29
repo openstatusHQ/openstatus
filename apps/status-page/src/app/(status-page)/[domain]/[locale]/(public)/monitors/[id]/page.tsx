@@ -13,29 +13,29 @@ import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 
-import { ButtonBack } from "../../../../../../../components/common/button/back";
-import { ButtonCopyLink } from "../../../../../../../components/common/button/copy-link";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "../../../../../../../components/content/chart/chart-area-percentiles";
+} from "@/components/content/chart/chart-area-percentiles";
 import {
   ChartBarUptime,
   ChartBarUptimeSkeleton,
-} from "../../../../../../../components/content/chart/chart-bar-uptime";
+} from "@/components/content/chart/chart-bar-uptime";
 import {
   ChartLineRegions,
   ChartLineRegionsSkeleton,
-} from "../../../../../../../components/content/chart/chart-line-regions";
-import { PageToolbar } from "../../../../../../../components/content/layout/page-shell";
-import { StatusBlankMonitors } from "../../../../../../../components/content/status/blank";
-import { StatusContentStack } from "../../../../../../../components/content/status/blocks";
+} from "@/components/content/chart/chart-line-regions";
+import { PageToolbar } from "@/components/content/layout/page-shell";
+import { StatusBlankMonitors } from "@/components/content/status/blank";
+import { StatusContentStack } from "@/components/content/status/blocks";
 import {
   StatusChartContent,
   StatusChartDescription,
   StatusChartHeader,
   StatusChartTitle,
-} from "../../../../../../../components/content/status/charts";
+} from "@/components/content/status/charts";
 import {
   StatusMonitorTabs,
   StatusMonitorTabsContent,
@@ -45,8 +45,9 @@ import {
   StatusMonitorTabsTriggerLabel,
   StatusMonitorTabsTriggerValue,
   StatusMonitorTabsTriggerValueSkeleton,
-} from "../../../../../../../components/content/status/monitor-tabs";
-import { useStatusPage } from "../../../../../../../components/status-page/floating-button";
+} from "@/components/content/status/monitor-tabs";
+import { useStatusPage } from "@/components/status-page/floating-button";
+
 import {
   formatMillisecondsRange,
   formatNumber,

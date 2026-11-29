@@ -5,7 +5,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useSidebar } from "@openstatus/ui/components/ui/sidebar";
 import { Tooltip, TooltipTrigger } from "@openstatus/ui/components/ui/tooltip";
 
-import { TooltipContentShortcut } from "../common/tooltip-shortcut";
+import { TooltipContentShortcut } from "@/components/common/tooltip-shortcut";
 
 export function ThemePalettePicker() {
   const { toggleSidebar } = useSidebar();

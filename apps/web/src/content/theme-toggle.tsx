@@ -8,7 +8,7 @@ import {
   ThemeToggleButton,
   ThemeToggleGroup,
   ThemeTogglePlaceholder,
-} from "../components/content/site/theme-toggle";
+} from "@/components/content/site/theme-toggle";
 
 export function ThemeToggle() {
   const { setTheme, theme } = useTheme();

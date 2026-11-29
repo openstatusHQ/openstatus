@@ -24,12 +24,12 @@ import {
   FormLabelHidden,
   FormOptionsBox,
   FormRoot,
-} from "../content/form/fields";
+} from "@/components/content/form/fields";
 import {
   StatusBlankContainer,
   StatusBlankDescription,
   StatusBlankTitle,
-} from "../content/status/blank";
+} from "@/components/content/status/blank";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 

@@ -2,10 +2,10 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentPagination } from "@/components/content/listing/pagination";
 import { Prose } from "@/components/content/prose";
 
-import { JsonLd } from "../../../../components/common/json-ld";
-import { ContentPagination } from "../../../../components/content/listing/pagination";
 import { CustomMDX } from "../../../../content/mdx";
 import { sections } from "../../../../content/sections";
 import { getComparePages } from "../../../../content/utils";

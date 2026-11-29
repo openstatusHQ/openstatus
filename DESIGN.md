@@ -43,6 +43,9 @@ pass no `className` or `style`. Layout in a locked file comes from `Stack`,
 are enums from the token scale. The kit list is closed; adding a folder to it
 is a change to `tooling/ratchet/oxlint.json`.
 
+Import a component as `@/components/...`, never through `../`; lint holds it
+(`ui-components-use-alias`).
+
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
 folder and imports the kit; it does not add exports to the kit.

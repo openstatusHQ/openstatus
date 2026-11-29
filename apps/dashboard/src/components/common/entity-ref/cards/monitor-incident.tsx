@@ -5,6 +5,12 @@ import {
   EntityCardContent,
   EntityCardRow,
 } from "@/components/common/entity-ref/entity-card";
+import {
+  EntityRefFallback,
+  EntityRefHeader,
+  RelativeTime,
+  lookupOptions,
+} from "@/components/common/entity-ref/parts";
 import { entityKinds } from "@/data/entity-refs.client";
 import { resolutionLabel } from "@/data/monitor-report.client";
 import {
@@ -13,13 +19,6 @@ import {
 } from "@/data/overview-events.client";
 import { formatDurationShort } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
-
-import {
-  EntityRefFallback,
-  EntityRefHeader,
-  RelativeTime,
-  lookupOptions,
-} from "../parts";
 
 export function MonitorIncidentCard({ id }: { id: number }) {
   const trpc = useTRPC();

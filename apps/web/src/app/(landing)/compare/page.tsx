@@ -1,15 +1,15 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { Prose } from "@/components/content/prose";
-
-import { JsonLd } from "../../../components/common/json-ld";
+import { JsonLd } from "@/components/common/json-ld";
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
   ContentBoxUrl,
-} from "../../../components/content/listing/box";
+} from "@/components/content/listing/box";
+import { Prose } from "@/components/content/prose";
+
 import { components } from "../../../content/mdx";
 import { sections } from "../../../content/sections";
 import { getComparePages } from "../../../content/utils";

@@ -4,9 +4,9 @@ import type { RouterOutputs } from "@openstatus/api";
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Invitation = RouterOutputs["invitation"]["list"][number];

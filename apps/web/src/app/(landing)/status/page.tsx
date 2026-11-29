@@ -11,7 +11,8 @@ import {
   StatusCalloutTitle,
   StatusPage,
   StatusBanner,
-} from "../../../components/content/status/directory";
+} from "@/components/content/status/directory";
+
 import { ButtonLink } from "../../../content/mdx-components/button-link";
 import { sections } from "../../../content/sections";
 import {

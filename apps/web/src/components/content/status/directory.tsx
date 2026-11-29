@@ -6,14 +6,15 @@ import { cn } from "@openstatus/ui/lib/utils";
 import Link from "next/link";
 import type React from "react";
 
-import { statusHref } from "../../../app/(landing)/status/status-href";
-import { STATUS_LETTERS } from "../../../app/(landing)/status/status-index";
-import { CustomLink } from "../../../content/mdx-components/custom-link";
 import {
   ContentBoxContainer,
   ContentBoxDescription,
   ContentBoxTitle,
-} from "../listing/box";
+} from "@/components/content/listing/box";
+
+import { statusHref } from "../../../app/(landing)/status/status-href";
+import { STATUS_LETTERS } from "../../../app/(landing)/status/status-index";
+import { CustomLink } from "../../../content/mdx-components/custom-link";
 import { ServiceStatusLabel } from "./external-service-pill";
 
 export type ServiceItem = {

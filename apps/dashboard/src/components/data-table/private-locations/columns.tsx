@@ -5,13 +5,13 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 
+import { TableCellBadge } from "@/components/common/table-cell/badge";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellMetadata } from "@/components/common/table-cell/metadata";
+import { TableCellText } from "@/components/common/table-cell/text";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
 
-import { TableCellBadge } from "../../common/table-cell/badge";
-import { TableCellDate } from "../../common/table-cell/date";
-import { TableCellEmpty } from "../../common/table-cell/empty";
-import { TableCellMetadata } from "../../common/table-cell/metadata";
-import { TableCellText } from "../../common/table-cell/text";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type PrivateLocation = RouterOutputs["privateLocation"]["list"][number];

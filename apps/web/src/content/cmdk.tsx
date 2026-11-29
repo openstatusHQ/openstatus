@@ -16,7 +16,7 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
-import { Kbd } from "../components/common/kbd";
+import { Kbd } from "@/components/common/kbd";
 import {
   SearchCommand,
   SearchDialogContent,
@@ -27,7 +27,8 @@ import {
   SearchList,
   SearchScope,
   SearchTrigger,
-} from "../components/content/site/search-palette";
+} from "@/components/content/site/search-palette";
+
 import { CORPUS_LABELS, type Corpus, type SearchResult } from "./search-meta";
 import { buildHighlightRegex } from "./utils/search-match";
 

@@ -3,10 +3,10 @@ import { join } from "node:path";
 
 import Image from "next/image";
 
+import { ImageZoom, ZoomableImage } from "@/components/content/image-zoom";
 import { getImageDimensions } from "@/lib/image-dimensions";
 import { cn } from "@/lib/utils";
 
-import { ImageZoom, ZoomableImage } from "../../components/content/image-zoom";
 import { CONTENT_IMAGE_SIZES } from "../image-sizes";
 
 type CustomImageProps = React.ComponentProps<typeof Image> & {

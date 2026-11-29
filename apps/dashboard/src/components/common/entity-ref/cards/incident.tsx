@@ -5,16 +5,15 @@ import {
   EntityCardContent,
   EntityCardRow,
 } from "@/components/common/entity-ref/entity-card";
-import { entityKinds } from "@/data/entity-refs.client";
-import { severityConfig, statusConfig } from "@/data/managed-incidents.client";
-import { useTRPC } from "@/lib/trpc/client";
-
 import {
   EntityRefFallback,
   EntityRefHeader,
   RelativeTime,
   lookupOptions,
-} from "../parts";
+} from "@/components/common/entity-ref/parts";
+import { entityKinds } from "@/data/entity-refs.client";
+import { severityConfig, statusConfig } from "@/data/managed-incidents.client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function IncidentCard({ id }: { id: number }) {
   const trpc = useTRPC();

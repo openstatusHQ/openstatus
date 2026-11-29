@@ -32,8 +32,8 @@ import { Tabs, TabsList } from "@openstatus/ui/components/ui/tabs";
 import { Tooltip, TooltipTrigger } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
 
-import { IconButton } from "../../common/button/icon-button";
-import { TooltipContentShortcut } from "../../common/tooltip-shortcut";
+import { IconButton } from "@/components/common/button/icon-button";
+import { TooltipContentShortcut } from "@/components/common/tooltip-shortcut";
 
 export function SidebarPanelHeader({
   className,

@@ -2,6 +2,8 @@
 
 import { Text } from "@openstatus/ui/components/custom/text";
 
+import { StatusSection } from "@/components/content/status/directory";
+import { ServiceStatusLabel } from "@/components/content/status/external-service-pill";
 import {
   StatusMoreLink,
   StatusRow,
@@ -10,8 +12,6 @@ import {
   StatusRowList,
 } from "@/components/content/status/service";
 
-import { StatusSection } from "../../../../components/content/status/directory";
-import { ServiceStatusLabel } from "../../../../components/content/status/external-service-pill";
 import { api } from "../../../../trpc/rq-client";
 import { formatRelative, isFresh, isProblem, problemRank } from "../utils";
 

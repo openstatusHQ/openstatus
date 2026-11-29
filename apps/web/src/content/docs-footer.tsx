@@ -3,7 +3,8 @@ import {
   SiteFooterBar,
   SiteFooterBarCell,
   SiteFooterBarLink,
-} from "../components/content/site/footer";
+} from "@/components/content/site/footer";
+
 import { FooterStatus } from "./footer-status";
 import { ThemeToggle } from "./theme-toggle";
 

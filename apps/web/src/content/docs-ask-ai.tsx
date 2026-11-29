@@ -3,17 +3,17 @@
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { usePathname } from "next/navigation";
 
-import { api } from "@/trpc/rq-client";
-
 import {
   AskAiAvatar,
   AskAiAvatars,
   AskAiCopyButton,
-} from "../components/content/docs/ask-ai";
+} from "@/components/content/docs/ask-ai";
 import {
   NavListHeading,
   NavListSection,
-} from "../components/content/site/nav-list";
+} from "@/components/content/site/nav-list";
+import { api } from "@/trpc/rq-client";
+
 import { askAiAgents, buildAskAiPrompt } from "./ask-ai";
 
 export function DocsAskAi({ title }: { title?: string }) {

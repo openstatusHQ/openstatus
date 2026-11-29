@@ -16,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { FormRoot } from "../content/form/fields";
+import { FormRoot } from "@/components/content/form/fields";
 
 const schema = z.object({
   password: z.string().min(1),

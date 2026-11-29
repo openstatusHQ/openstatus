@@ -13,17 +13,15 @@ import {
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateTitle,
-} from "../../../../../../../components/content/layout/empty-state";
-import { AuthCard } from "../../../../../../../components/content/layout/page-shell";
+} from "@/components/content/layout/empty-state";
+import { AuthCard } from "@/components/content/layout/page-shell";
 import {
   SectionDescription,
   SectionHeader,
   SectionTitle,
-} from "../../../../../../../components/content/layout/section";
-import {
-  FormEmail,
-  type FormValues,
-} from "../../../../../../../components/forms/form-email";
+} from "@/components/content/layout/section";
+import { FormEmail, type FormValues } from "@/components/forms/form-email";
+
 import { generateServerActionPromise } from "../../../../../../../lib/server-actions";
 import { signInWithResendAction } from "../actions";
 

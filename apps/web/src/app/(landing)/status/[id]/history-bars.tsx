@@ -6,7 +6,8 @@ import type {
   StatusType,
 } from "@openstatus/ui/components/blocks/status.types";
 
-import { renderIncidentEvent } from "../../../../components/content/status/incident-event";
+import { renderIncidentEvent } from "@/components/content/status/incident-event";
+
 import {
   type OverlayIncident,
   bucketIncidentsByUtcDay,

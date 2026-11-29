@@ -12,6 +12,8 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
 
+import { ExternalServicePill } from "@/components/content/status/external-service-pill";
+import { renderIncidentEvent } from "@/components/content/status/incident-event";
 import {
   ComponentGroup,
   ComponentGroupContent,
@@ -23,8 +25,6 @@ import {
   ComponentItemName,
 } from "@/components/content/status/service";
 
-import { ExternalServicePill } from "../../../components/content/status/external-service-pill";
-import { renderIncidentEvent } from "../../../components/content/status/incident-event";
 import {
   type OverlayIncident,
   bucketIncidentsByUtcDay,

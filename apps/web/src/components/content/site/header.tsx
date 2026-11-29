@@ -10,8 +10,9 @@ import {
 import Image from "next/image";
 import NextLink from "next/link";
 
+import { Caret } from "@/components/common/caret";
+
 import { cn } from "../../../lib/utils";
-import { Caret } from "../../common/caret";
 
 const COLUMNS = {
   "5": "lg:grid-cols-5",

@@ -10,6 +10,7 @@ import {
 } from "@openstatus/ui/components/ui/chart";
 import { Bar, BarChart, XAxis } from "recharts";
 
+import { StatusSection } from "@/components/content/status/directory";
 import {
   StatusChip,
   StatusChipList,
@@ -17,7 +18,6 @@ import {
   StatusReportsChart,
 } from "@/components/content/status/service";
 
-import { StatusSection } from "../../../../components/content/status/directory";
 import { api } from "../../../../trpc/rq-client";
 
 const chartConfig = {

@@ -2,9 +2,9 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "@/components/common/json-ld";
 import { Prose } from "@/components/content/prose";
 
-import { JsonLd } from "../../../components/common/json-ld";
 import { CustomMDX } from "../../../content/mdx";
 import { getMainPages } from "../../../content/utils";
 import { getPageMetadata } from "../../../lib/metadata/shared-metadata";

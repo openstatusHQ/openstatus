@@ -9,17 +9,18 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Link } from "../../components/common/link";
+import { Link } from "@/components/common/link";
 import {
   ThemeExplorerFooter,
   ThemeExplorerMain,
   ThemeExplorerProvider,
-} from "../../components/content/theme/explorer";
-import { SidebarPanelTrigger } from "../../components/content/theme/sidebar-panel";
-import { ThemeStyles } from "../../components/content/theme/styles";
-import { ThemeBuilderProvider } from "../../components/themes/theme-builder-provider";
-import { ThemeProvider } from "../../components/themes/theme-provider";
-import { ThemeSidebar } from "../../components/themes/theme-sidebar";
+} from "@/components/content/theme/explorer";
+import { SidebarPanelTrigger } from "@/components/content/theme/sidebar-panel";
+import { ThemeStyles } from "@/components/content/theme/styles";
+import { ThemeBuilderProvider } from "@/components/themes/theme-builder-provider";
+import { ThemeProvider } from "@/components/themes/theme-provider";
+import { ThemeSidebar } from "@/components/themes/theme-sidebar";
+
 import {
   isCanonicalThemeExplorerHost,
   isThemeExplorerHost,

@@ -4,18 +4,16 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import Link from "next/link";
 
-import { JsonLd } from "../../../../../components/common/json-ld";
-import {
-  AnswerBox,
-  AnswerLink,
-} from "../../../../../components/content/status/answer-box";
+import { JsonLd } from "@/components/common/json-ld";
+import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
   ServiceList,
   StatusLead,
   StatusSection,
   StatusTitle,
   StatusTitleGroup,
-} from "../../../../../components/content/status/directory";
+} from "@/components/content/status/directory";
+
 import { BASE_URL } from "../../../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,

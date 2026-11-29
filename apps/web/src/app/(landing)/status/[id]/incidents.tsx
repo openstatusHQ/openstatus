@@ -3,13 +3,13 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 
 import { AnswerLink } from "@/components/content/status/answer-box";
+import { StatusSection } from "@/components/content/status/directory";
 import {
   StatusRow,
   StatusRowImpact,
   StatusRowList,
 } from "@/components/content/status/service";
 
-import { StatusSection } from "../../../../components/content/status/directory";
 import { api } from "../../../../trpc/rq-client";
 import { formatDuration } from "../utils";
 

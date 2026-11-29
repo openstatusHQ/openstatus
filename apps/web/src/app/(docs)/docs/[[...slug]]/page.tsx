@@ -3,24 +3,22 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { JsonLd } from "../../../../components/common/json-ld";
+import { JsonLd } from "@/components/common/json-ld";
 import {
   DocsColumn,
   DocsEditLink,
   DocsPageFooter,
   DocsPageMeta,
-} from "../../../../components/content/docs/page";
-import {
-  DocsRail,
-  DocsRailSticky,
-} from "../../../../components/content/docs/shell";
+} from "@/components/content/docs/page";
+import { DocsRail, DocsRailSticky } from "@/components/content/docs/shell";
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
-} from "../../../../components/content/listing/box";
-import { ContentPagination } from "../../../../components/content/listing/pagination";
-import { Prose } from "../../../../components/content/prose";
+} from "@/components/content/listing/box";
+import { ContentPagination } from "@/components/content/listing/pagination";
+import { Prose } from "@/components/content/prose";
+
 import {
   getDocs,
   getDocsNodeDescription,

@@ -8,12 +8,12 @@ import { useEffect, useState } from "react";
 import {
   DocsDrawerContent,
   DocsDrawerTrigger,
-} from "../components/content/docs/drawer";
+} from "@/components/content/docs/drawer";
 import {
   DocsMobileOnly,
   DocsRail,
   DocsRailSticky,
-} from "../components/content/docs/shell";
+} from "@/components/content/docs/shell";
 import {
   NavList,
   NavListExternalLink,
@@ -23,7 +23,8 @@ import {
   NavListItem,
   NavListLink,
   NavListRoot,
-} from "../components/content/site/nav-list";
+} from "@/components/content/site/nav-list";
+
 import {
   type DocsNavGroup,
   type DocsNavItem,

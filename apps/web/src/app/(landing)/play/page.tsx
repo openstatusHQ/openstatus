@@ -1,14 +1,14 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { ToolPage } from "@/components/content/tool/page";
-
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
   ContentBoxUrl,
-} from "../../../components/content/listing/box";
+} from "@/components/content/listing/box";
+import { ToolPage } from "@/components/content/tool/page";
+
 import { components } from "../../../content/mdx";
 import { playTools } from "../../../content/play-tools";
 import { sections } from "../../../content/sections";

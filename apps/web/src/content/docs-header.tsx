@@ -1,4 +1,5 @@
-import { SiteHeader, SiteHeaderLink } from "../components/content/site/header";
+import { SiteHeader, SiteHeaderLink } from "@/components/content/site/header";
+
 import { CmdK } from "./cmdk";
 import { LogoWithContextMenu } from "./logo-with-context-menu";
 

@@ -5,7 +5,12 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellIndicator } from "@/components/common/table-cell/indicator";
 import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellSkeleton } from "@/components/common/table-cell/skeleton";
 import {
   TableCellTag,
   TableCellTags,
@@ -14,11 +19,6 @@ import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-col
 import { getMonitorHealth } from "@/data/monitors.client";
 import { formatDistanceToNowShort } from "@/lib/formatter";
 
-import { TableCellDate } from "../../common/table-cell/date";
-import { TableCellEmpty } from "../../common/table-cell/empty";
-import { TableCellIndicator } from "../../common/table-cell/indicator";
-import { TableCellNumber } from "../../common/table-cell/number";
-import { TableCellSkeleton } from "../../common/table-cell/skeleton";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Monitor = RouterOutputs["monitor"]["list"][number] & {

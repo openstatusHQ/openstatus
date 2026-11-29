@@ -6,7 +6,8 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { StatusPageProvider } from "../../../../../components/status-page/floating-button";
+import { StatusPageProvider } from "@/components/status-page/floating-button";
+
 import { TRPCProvider } from "../../../../../lib/trpc/client";
 import { navigationState } from "../../../../../test/next-navigation.mock";
 import { Client } from "./client";

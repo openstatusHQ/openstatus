@@ -15,6 +15,7 @@ import servicesVerbsRequireScope from "./rules/services-verbs-require-scope.js";
 import trpcInputIsNamedSchema from "./rules/trpc-input-is-named-schema.js";
 import trpcMutationIsTracked from "./rules/trpc-mutation-is-tracked.js";
 import trpcProcedureVerbs from "./rules/trpc-procedure-verbs.js";
+import uiComponentsUseAlias from "./rules/ui-components-use-alias.js";
 import uiNoClassHelpers from "./rules/ui-no-class-helpers.js";
 import uiNoRawHtml from "./rules/ui-no-raw-html.js";
 import uiNoStyleProps from "./rules/ui-no-style-props.js";
@@ -29,6 +30,7 @@ export default {
     "services-scope-matches-folder": servicesScopeMatchesFolder,
     "services-audit-on-tx": servicesAuditOnTx,
     "no-text-link-as-child": noTextLinkAsChild,
+    "ui-components-use-alias": uiComponentsUseAlias,
     "ui-no-class-helpers": uiNoClassHelpers,
     "ui-no-raw-html": uiNoRawHtml,
     "ui-no-style-props": uiNoStyleProps,

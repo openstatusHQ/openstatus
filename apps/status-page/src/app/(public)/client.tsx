@@ -28,13 +28,9 @@ import { useTheme } from "next-themes";
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 
-import { Link } from "../../components/common/link";
-import { ThemeSelect } from "../../components/common/theme-select";
-import {
-  Prose,
-  ProseCode,
-  ProseList,
-} from "../../components/content/layout/prose";
+import { Link } from "@/components/common/link";
+import { ThemeSelect } from "@/components/common/theme-select";
+import { Prose, ProseCode, ProseList } from "@/components/content/layout/prose";
 import {
   Section,
   SectionDescription,
@@ -42,7 +38,7 @@ import {
   SectionGroupHeader,
   SectionHeader,
   SectionTitle,
-} from "../../components/content/layout/section";
+} from "@/components/content/layout/section";
 import {
   ThemeCard,
   ThemeCardCanvas,
@@ -57,13 +53,14 @@ import {
   ThemePreviewLabel,
   ThemeSwatch,
   ThemeSwatchSkeleton,
-} from "../../components/content/theme/explorer";
-import { recomputeStyles } from "../../components/status-page/floating-button";
-import { StatusComponentStatic } from "../../components/status-page/static/status-component-static";
-import { ThemePromptButton } from "../../components/themes/theme-agent-actions";
-import { useThemeBuilder } from "../../components/themes/theme-builder-provider";
-import { ThemePalettePicker } from "../../components/themes/theme-palette-picker";
-import { ThemePasteDialog } from "../../components/themes/theme-paste-dialog";
+} from "@/components/content/theme/explorer";
+import { recomputeStyles } from "@/components/status-page/floating-button";
+import { StatusComponentStatic } from "@/components/status-page/static/status-component-static";
+import { ThemePromptButton } from "@/components/themes/theme-agent-actions";
+import { useThemeBuilder } from "@/components/themes/theme-builder-provider";
+import { ThemePalettePicker } from "@/components/themes/theme-palette-picker";
+import { ThemePasteDialog } from "@/components/themes/theme-paste-dialog";
+
 import { monitors } from "../../data/monitors";
 import { defaultLocale } from "../../i18n/config";
 import { clearThemeDraft, saveThemeDraft } from "../../lib/theme-draft";

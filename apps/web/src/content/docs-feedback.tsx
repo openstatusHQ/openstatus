@@ -26,11 +26,12 @@ import {
   FeedbackSubmit,
   FeedbackTextarea,
   FeedbackThanks,
-} from "../components/content/docs/feedback";
+} from "@/components/content/docs/feedback";
 import {
   NavListHeading,
   NavListSection,
-} from "../components/content/site/nav-list";
+} from "@/components/content/site/nav-list";
+
 import { toastAction } from "../lib/toast";
 
 type Rating = "up" | "down";

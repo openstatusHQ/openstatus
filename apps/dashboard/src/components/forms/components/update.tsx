@@ -5,11 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { FormCardGroup } from "@/components/content/form/card";
 import { FormComponents } from "@/components/forms/components/form-components";
+import { FormConfiguration } from "@/components/forms/status-page/form-configuration";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { FormCardGroup } from "../../content/form/card";
-import { FormConfiguration } from "../status-page/form-configuration";
 import { FormImport, type ImportFormValues } from "./form-import";
 
 export function FormComponentsUpdate() {

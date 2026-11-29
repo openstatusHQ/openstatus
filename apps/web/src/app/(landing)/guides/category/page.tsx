@@ -1,12 +1,12 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { Prose } from "@/components/content/prose";
-
 import {
   ContentBoxLink,
   ContentBoxTitle,
-} from "../../../../components/content/listing/box";
+} from "@/components/content/listing/box";
+import { Prose } from "@/components/content/prose";
+
 import { components } from "../../../../content/mdx";
 import { categoriesIndex, sections } from "../../../../content/sections";
 import { getGuides } from "../../../../content/utils";

@@ -16,11 +16,11 @@ import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-times
 import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
 import { StatusSquare } from "@/components/common/status/status-square";
 import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellNumber } from "@/components/common/table-cell/number";
 import { TableCellRegion } from "@/components/common/table-cell/region";
 import { getStatusCodeVariant } from "@/data/status-codes";
 
-import { TableCellEmpty } from "../../common/table-cell/empty";
 import type { ResponseLog } from "./data-table-basics";
 
 // export const columns: ColumnDef<ResponseLog>[] =

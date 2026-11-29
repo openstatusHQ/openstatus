@@ -7,13 +7,13 @@ import { useRouter } from "next/navigation";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 
-import { Link } from "../components/common/link";
+import { Link } from "@/components/common/link";
 import {
   ErrorPanel,
   ErrorPanelButton,
   ErrorPanelDescription,
-} from "../components/content/layout/error-panel";
-import { ThemeProvider } from "../components/themes/theme-provider";
+} from "@/components/content/layout/error-panel";
+import { ThemeProvider } from "@/components/themes/theme-provider";
 
 export default function NotFound() {
   return (

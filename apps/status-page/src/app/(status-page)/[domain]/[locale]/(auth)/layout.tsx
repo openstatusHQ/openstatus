@@ -1,10 +1,8 @@
 import { Suspense } from "react";
 
-import {
-  AuthMain,
-  AuthShell,
-} from "../../../../../components/content/layout/page-shell";
-import { Footer } from "../../../../../components/nav/footer";
+import { AuthMain, AuthShell } from "@/components/content/layout/page-shell";
+import { Footer } from "@/components/nav/footer";
+
 import { getQueryClient, trpc } from "../../../../../lib/trpc/server";
 
 export default async function Layout({

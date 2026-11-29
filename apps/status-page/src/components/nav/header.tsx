@@ -23,10 +23,8 @@ import NextLink from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useState } from "react";
 
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
-import { useTRPC } from "../../lib/trpc/client";
-import { ExternalLink } from "../common/external-link";
-import { Link } from "../common/link";
+import { ExternalLink } from "@/components/common/external-link";
+import { Link } from "@/components/common/link";
 import {
   PageHeader,
   PageHeaderBrandImage,
@@ -35,8 +33,11 @@ import {
   PageNavMobileItem,
   PageNavMobileList,
   PageNavMobileTrigger,
-} from "../content/layout/page-nav";
-import { StatusUpdates } from "../status-page/status-updates";
+} from "@/components/content/layout/page-nav";
+import { StatusUpdates } from "@/components/status-page/status-updates";
+
+import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
+import { useTRPC } from "../../lib/trpc/client";
 
 function useNav() {
   const t = useExtracted();

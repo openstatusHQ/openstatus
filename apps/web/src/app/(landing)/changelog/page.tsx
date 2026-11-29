@@ -2,11 +2,11 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentCategory } from "@/components/content/listing/category";
+import { ContentList } from "@/components/content/listing/list";
 import { Prose } from "@/components/content/prose";
 
-import { JsonLd } from "../../../components/common/json-ld";
-import { ContentCategory } from "../../../components/content/listing/category";
-import { ContentList } from "../../../components/content/listing/list";
 import { sections } from "../../../content/sections";
 import { getChangelogPosts } from "../../../content/utils";
 import { getListingMetadata } from "../../../lib/metadata/shared-metadata";

@@ -6,8 +6,7 @@ import {
   SidebarBannerButton,
   SidebarBannerItem,
 } from "@/components/content/nav/sidebar-nav";
-
-import { UpgradeDialog } from "../dialogs/upgrade";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
 
 export function NavBannerUpgradeAction({
   trialEligible,

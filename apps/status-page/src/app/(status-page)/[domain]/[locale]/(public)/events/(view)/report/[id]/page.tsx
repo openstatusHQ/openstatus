@@ -5,11 +5,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { ButtonBack } from "../../../../../../../../../components/common/button/back";
-import { ButtonCopyLink } from "../../../../../../../../../components/common/button/copy-link";
-import { PageToolbar } from "../../../../../../../../../components/content/layout/page-shell";
-import { StatusBlankEvents } from "../../../../../../../../../components/content/status/blank";
-import { StatusEventTitleInline } from "../../../../../../../../../components/content/status/blocks";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonCopyLink } from "@/components/common/button/copy-link";
+import { PageToolbar } from "@/components/content/layout/page-shell";
+import { StatusBlankEvents } from "@/components/content/status/blank";
+import { StatusEventTitleInline } from "@/components/content/status/blocks";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -19,7 +19,8 @@ import {
   StatusEventDate,
   StatusEventTimelineReport,
   StatusEventTitleCheck,
-} from "../../../../../../../../../components/status-page/status-events";
+} from "@/components/status-page/status-events";
+
 import { updatesWithImpactChanges } from "../../../../../../../../../lib/report-impacts";
 import { useTRPC } from "../../../../../../../../../lib/trpc/client";
 

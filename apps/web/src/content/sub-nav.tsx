@@ -4,12 +4,12 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 
-import { CopyDropdownButton } from "../components/common/copy-button";
+import { CopyDropdownButton } from "@/components/common/copy-button";
 import {
   SubNavBar,
   SubNavLink,
   SubNavTrail,
-} from "../components/content/site/sub-nav";
+} from "@/components/content/site/sub-nav";
 
 export function SubNav() {
   const pathname = usePathname();

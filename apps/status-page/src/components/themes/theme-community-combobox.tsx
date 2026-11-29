@@ -16,7 +16,7 @@ import {
   ComboboxInput,
   ComboboxItemCheck,
   ComboboxTrigger,
-} from "../content/theme/combobox";
+} from "@/components/content/theme/combobox";
 
 type CommunityTheme = (typeof THEME_KEYS)[number];
 

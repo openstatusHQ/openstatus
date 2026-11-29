@@ -1,14 +1,14 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { Prose } from "@/components/content/prose";
-
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
   ContentBoxUrl,
-} from "../../../components/content/listing/box";
+} from "@/components/content/listing/box";
+import { Prose } from "@/components/content/prose";
+
 import { components } from "../../../content/mdx";
 import { getOssFriends } from "../../../content/oss-friends";
 import { sections } from "../../../content/sections";

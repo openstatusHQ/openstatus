@@ -5,9 +5,9 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { ScopeBadge } from "@/components/common/badge/scope-badge";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Grant = RouterOutputs["oauth"]["listGrants"][number];

@@ -6,8 +6,8 @@ import type { UseFormReturn } from "react-hook-form";
 
 import { FormSuccessMessage } from "@/components/content/form/parts";
 import { ReadOnlyInput } from "@/components/content/form/telegram-connect";
+import type { FormValues } from "@/components/forms/notifications/form-telegram";
 
-import type { FormValues } from "../notifications/form-telegram";
 import { TelegramManualInput } from "./telegram-manual-input";
 import TelegramQRCode from "./telegram-qrcode";
 

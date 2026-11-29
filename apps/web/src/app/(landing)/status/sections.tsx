@@ -14,7 +14,8 @@ import {
   StatusSection,
   StatusTitle,
   StatusTotals,
-} from "../../../components/content/status/directory";
+} from "@/components/content/status/directory";
+
 import { NOTABLE_STATUS_SLUGS } from "../../../data/notable-status";
 import {
   POPULAR_STATUS,

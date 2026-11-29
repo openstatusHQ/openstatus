@@ -5,10 +5,12 @@ import {
   EntityCardContent,
   EntityCardRow,
 } from "@/components/common/entity-ref/entity-card";
+import {
+  EntityRefFallback,
+  EntityRefHeader,
+} from "@/components/common/entity-ref/parts";
 import { entityKinds, findById } from "@/data/entity-refs.client";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { EntityRefFallback, EntityRefHeader } from "../parts";
 
 export function NotificationCard({ id }: { id: number }) {
   const trpc = useTRPC();

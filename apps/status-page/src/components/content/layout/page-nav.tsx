@@ -14,7 +14,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { SheetHeader, SheetTrigger } from "@openstatus/ui/components/ui/sheet";
 import { cn } from "@openstatus/ui/lib/utils";
 
-import { TimestampHoverCard } from "../timestamp-hover-card";
+import { TimestampHoverCard } from "@/components/content/timestamp-hover-card";
 
 export function PageHeader({
   className,

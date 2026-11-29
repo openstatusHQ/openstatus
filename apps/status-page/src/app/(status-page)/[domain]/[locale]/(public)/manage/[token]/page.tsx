@@ -20,8 +20,8 @@ import { useExtracted, useLocale } from "next-intl";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 
-import { ButtonBack } from "../../../../../../../components/common/button/back";
-import { ButtonDestructiveGhost } from "../../../../../../../components/common/button/destructive-ghost";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonDestructiveGhost } from "@/components/common/button/destructive-ghost";
 import {
   FormCard,
   FormCardContent,
@@ -30,16 +30,17 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "../../../../../../../components/content/form/card";
-import { PageToolbar } from "../../../../../../../components/content/layout/page-shell";
+} from "@/components/content/form/card";
+import { PageToolbar } from "@/components/content/layout/page-shell";
 import {
   StatusBlankContainer,
   StatusBlankContent,
   StatusBlankDescription,
   StatusBlankLink,
   StatusBlankTitle,
-} from "../../../../../../../components/content/status/blank";
-import { FormManageSubscription } from "../../../../../../../components/forms/form-manage-subscription";
+} from "@/components/content/status/blank";
+import { FormManageSubscription } from "@/components/forms/form-manage-subscription";
+
 import { useTRPC } from "../../../../../../../lib/trpc/client";
 
 export default function VerifyPage() {

@@ -7,10 +7,10 @@ import { Badge } from "@openstatus/ui/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Member = RouterOutputs["member"]["list"][number];

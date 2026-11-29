@@ -21,8 +21,9 @@ import { useTheme } from "next-themes";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { CodeTextarea } from "../common/code-textarea";
-import { ProseCode } from "../content/layout/prose";
+import { CodeTextarea } from "@/components/common/code-textarea";
+import { ProseCode } from "@/components/content/layout/prose";
+
 import { useThemeBuilder } from "./theme-builder-provider";
 
 function applyParsedTheme(theme: Theme, parsed: ParsedThemeInput): Theme {

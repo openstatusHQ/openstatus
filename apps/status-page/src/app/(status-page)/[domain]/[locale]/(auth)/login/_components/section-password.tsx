@@ -7,13 +7,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 
-import { AuthCard } from "../../../../../../../components/content/layout/page-shell";
+import { AuthCard } from "@/components/content/layout/page-shell";
 import {
   SectionDescription,
   SectionHeader,
   SectionTitle,
-} from "../../../../../../../components/content/layout/section";
-import { FormPassword } from "../../../../../../../components/forms/form-password";
+} from "@/components/content/layout/section";
+import { FormPassword } from "@/components/forms/form-password";
+
 import { createProtectedCookieKey } from "../../../../../../../lib/protected";
 import { useTRPC } from "../../../../../../../lib/trpc/client";
 

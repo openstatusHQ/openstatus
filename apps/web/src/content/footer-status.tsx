@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   SiteFooterStatusLink,
   type SiteFooterStatusTone,
-} from "../components/content/site/footer";
+} from "@/components/content/site/footer";
 
 export function FooterStatus() {
   const { data } = useQuery({

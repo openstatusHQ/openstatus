@@ -16,7 +16,8 @@
     "openstatus/trpc-mutation-is-tracked": "error",
     "openstatus/ui-no-raw-html": "error",
     "openstatus/ui-no-style-props": "error",
-    "openstatus/ui-no-class-helpers": "error"
+    "openstatus/ui-no-class-helpers": "error",
+    "openstatus/ui-components-use-alias": "error"
   },
   "overrides": [
     {

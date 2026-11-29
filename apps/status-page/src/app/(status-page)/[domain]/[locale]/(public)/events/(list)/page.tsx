@@ -10,12 +10,12 @@ import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 
-import { StatusBlankEvents } from "../../../../../../../components/content/status/blank";
+import { StatusBlankEvents } from "@/components/content/status/blank";
 import {
   StatusCardLink,
   StatusEventTabs,
   StatusEventTitleInline,
-} from "../../../../../../../components/content/status/blocks";
+} from "@/components/content/status/blocks";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -28,7 +28,8 @@ import {
   StatusEventTimelineReport,
   StatusEventTitle,
   StatusEventTitleCheck,
-} from "../../../../../../../components/status-page/status-events";
+} from "@/components/status-page/status-events";
+
 import { updatesWithImpactChanges } from "../../../../../../../lib/report-impacts";
 import { useTRPC } from "../../../../../../../lib/trpc/client";
 import { searchParamsParsers } from "./search-params";

@@ -33,11 +33,13 @@ import {
   FormCardUpgrade,
 } from "@/components/content/form/card";
 import { FormCard } from "@/components/content/form/card";
+import {
+  FormCardFooter,
+  FormCardFooterInfo,
+} from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { DataTable as InvitationsDataTable } from "@/components/data-table/settings/invitations/data-table";
 import { DataTable as MembersDataTable } from "@/components/data-table/settings/members/data-table";
-
-import { FormCardFooter, FormCardFooterInfo } from "../../content/form/card";
 
 const schema = z.object({
   email: z.email(),

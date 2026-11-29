@@ -3,11 +3,11 @@
 import type { RouterOutputs } from "@openstatus/api";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellFavicon } from "@/components/common/table-cell/favicon";
 import { TableCellLink } from "@/components/common/table-cell/link";
 import { TableCellText } from "@/components/common/table-cell/text";
 
-import { TableCellEmpty } from "../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type StatusPage = RouterOutputs["page"]["list"][number];

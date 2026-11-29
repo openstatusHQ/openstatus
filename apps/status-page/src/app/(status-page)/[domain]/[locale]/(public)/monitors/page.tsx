@@ -17,14 +17,15 @@ import { useParams } from "next/navigation";
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "../../../../../../components/content/chart/chart-area-percentiles";
-import { StatusBlankMonitors } from "../../../../../../components/content/status/blank";
+} from "@/components/content/chart/chart-area-percentiles";
+import { StatusBlankMonitors } from "@/components/content/status/blank";
 import {
   StatusCardLink,
   StatusContentStack,
   StatusMonitorCard,
-} from "../../../../../../components/content/status/blocks";
-import { useStatusPage } from "../../../../../../components/status-page/floating-button";
+} from "@/components/content/status/blocks";
+import { useStatusPage } from "@/components/status-page/floating-button";
+
 import { useTRPC } from "../../../../../../lib/trpc/client";
 
 export default function Page() {

@@ -6,9 +6,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 
 import { ScopeBadge } from "@/components/common/badge/scope-badge";
 import { InlineCode } from "@/components/common/inline/inline-code";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type ApiKey = RouterOutputs["apiKey"]["list"][number];

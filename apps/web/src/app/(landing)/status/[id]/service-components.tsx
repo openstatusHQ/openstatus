@@ -1,6 +1,7 @@
 "use client";
 
-import { StatusSection } from "../../../../components/content/status/directory";
+import { StatusSection } from "@/components/content/status/directory";
+
 import { api } from "../../../../trpc/rq-client";
 import { ExternalServiceComponents } from "../external-service-components";
 

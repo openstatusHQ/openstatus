@@ -234,6 +234,18 @@ export default defineConfig({
       },
     },
     {
+      files: [
+        "apps/dashboard/src/**/*.{ts,tsx}",
+        "apps/status-page/src/**/*.{ts,tsx}",
+        "apps/web/src/**/*.{ts,tsx}",
+      ],
+      // tsc path wildcards skip dot-directories, so those keep relative imports.
+      excludeFiles: ["**/.well-known/**"],
+      rules: {
+        "openstatus/ui-components-use-alias": "error",
+      },
+    },
+    {
       files: ["apps/dashboard/src/**/*.tsx", "apps/dashboard/src/**/*.ts"],
       rules: {
         "openstatus/no-db-barrel-in-client": "error",

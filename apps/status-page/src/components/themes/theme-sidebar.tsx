@@ -35,9 +35,8 @@ import { useTheme } from "next-themes";
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 
-import { searchParamsParsers } from "../../app/(public)/search-params";
-import { IconButton } from "../common/button/icon-button";
-import { MenuChevron } from "../common/menu-chevron";
+import { IconButton } from "@/components/common/button/icon-button";
+import { MenuChevron } from "@/components/common/menu-chevron";
 import {
   SidebarPanelCheckbox,
   SidebarPanelColorInput,
@@ -51,8 +50,10 @@ import {
   SidebarPanelTabsList,
   SidebarPanelTabsSkeleton,
   SidebarPanelValueSkeleton,
-} from "../content/theme/sidebar-panel";
-import { recomputeStyles } from "../status-page/floating-button";
+} from "@/components/content/theme/sidebar-panel";
+import { recomputeStyles } from "@/components/status-page/floating-button";
+
+import { searchParamsParsers } from "../../app/(public)/search-params";
 import { ThemePromptButton } from "./theme-agent-actions";
 import { useThemeBuilder } from "./theme-builder-provider";
 import { ThemePasteDialog } from "./theme-paste-dialog";

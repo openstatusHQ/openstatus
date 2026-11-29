@@ -5,12 +5,12 @@ import {
   ContextMenuTrigger,
 } from "@openstatus/ui/components/ui/context-menu";
 
-import { Anchor } from "../components/common/link";
+import { Anchor } from "@/components/common/link";
 import {
   SiteHeaderLogo,
   SiteHeaderLogoMenu,
   SiteHeaderLogoMenuItem,
-} from "../components/content/site/header";
+} from "@/components/content/site/header";
 
 export function LogoWithContextMenu() {
   return (

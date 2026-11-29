@@ -7,9 +7,9 @@ import {
   TabsListFull,
   TabsTriggerFill,
 } from "@/components/content/form/telegram-connect";
+import type { FormValues } from "@/components/forms/notifications/form-telegram";
 import { useTelegramConnection } from "@/hooks/use-telegram-connection";
 
-import type { FormValues } from "../notifications/form-telegram";
 import { TelegramManualInput } from "./telegram-manual-input";
 import { TelegramQRConnection } from "./telegram-qr-connection";
 

@@ -2,11 +2,11 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentMetadata } from "@/components/content/listing/metadata";
+import { ContentPagination } from "@/components/content/listing/pagination";
 import { Prose, ProseHeroImage } from "@/components/content/prose";
 
-import { JsonLd } from "../../../../components/common/json-ld";
-import { ContentMetadata } from "../../../../components/content/listing/metadata";
-import { ContentPagination } from "../../../../components/content/listing/pagination";
 import { CustomMDX } from "../../../../content/mdx";
 import { sections } from "../../../../content/sections";
 import { getGuides } from "../../../../content/utils";

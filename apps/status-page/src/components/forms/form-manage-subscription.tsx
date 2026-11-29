@@ -22,11 +22,11 @@ import {
   FormCheckboxItem,
   FormRoot,
   FormSeparator,
-} from "../content/form/fields";
+} from "@/components/content/form/fields";
 import {
   StatusBlankDescription,
   StatusBlankTitle,
-} from "../content/status/blank";
+} from "@/components/content/status/blank";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 

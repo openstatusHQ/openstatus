@@ -46,7 +46,7 @@ import {
   StatusExampleFrame,
   StatusExampleSection,
   StatusExampleSeparator,
-} from "../components/content/status/example";
+} from "@/components/content/status/example";
 
 /**
  * Generates realistic mock uptime data for the last 45 days

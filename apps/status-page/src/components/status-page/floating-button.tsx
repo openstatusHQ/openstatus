@@ -27,10 +27,9 @@ import { parseAsString, useQueryState } from "nuqs";
 import type React from "react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import { clearThemeDraft } from "../../lib/theme-draft";
-import { ExternalLink } from "../common/external-link";
-import { SelectTriggerFull } from "../common/select-trigger-full";
-import { ThemeSelect } from "../common/theme-select";
+import { ExternalLink } from "@/components/common/external-link";
+import { SelectTriggerFull } from "@/components/common/select-trigger-full";
+import { ThemeSelect } from "@/components/common/theme-select";
 import {
   FloatingPopover,
   FloatingPopoverBody,
@@ -41,8 +40,10 @@ import {
   FloatingPopoverHeader,
   FloatingPopoverTitle,
   FloatingPopoverTrigger,
-} from "../content/theme/floating-popover";
-import { ThemeCommunityCombobox } from "../themes/theme-community-combobox";
+} from "@/components/content/theme/floating-popover";
+import { ThemeCommunityCombobox } from "@/components/themes/theme-community-combobox";
+
+import { clearThemeDraft } from "../../lib/theme-draft";
 
 export const IS_DEV = process.env.NODE_ENV === "development";
 

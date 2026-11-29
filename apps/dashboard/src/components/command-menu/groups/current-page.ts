@@ -1,9 +1,14 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { ChevronRight } from "lucide-react";
 
-import type { RouteContext } from "../route-context";
-import type { CommandMenuGroup, CommandMenuItem, CommandPage } from "../types";
-import { pageLabel } from "../types";
+import type { RouteContext } from "@/components/command-menu/route-context";
+import type {
+  CommandMenuGroup,
+  CommandMenuItem,
+  CommandPage,
+} from "@/components/command-menu/types";
+import { pageLabel } from "@/components/command-menu/types";
+
 import { incidentScopeGroups } from "./incident-scope";
 import { monitorScopeGroups } from "./monitor-scope";
 import { statusPageScopeGroups } from "./status-page-scope";

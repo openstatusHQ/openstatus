@@ -5,12 +5,12 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 
+import { TableCellBadge } from "@/components/common/table-cell/badge";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellIconBadge } from "@/components/common/table-cell/icon-badge";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
 import { type NotifierProvider, config } from "@/data/notifications.client";
 
-import { TableCellBadge } from "../../common/table-cell/badge";
-import { TableCellEmpty } from "../../common/table-cell/empty";
-import { TableCellIconBadge } from "../../common/table-cell/icon-badge";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Notifier = RouterOutputs["notification"]["list"][number];

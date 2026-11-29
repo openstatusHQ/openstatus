@@ -8,7 +8,8 @@ import {
   NavListHeading,
   NavListItem,
   NavListSection,
-} from "../components/content/site/nav-list";
+} from "@/components/content/site/nav-list";
+
 import type { TocItem } from "./toc";
 
 function useActiveHeading(items: TocItem[]) {

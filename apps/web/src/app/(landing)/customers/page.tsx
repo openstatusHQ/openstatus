@@ -1,16 +1,16 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { Prose } from "@/components/content/prose";
-
-import { JsonLd } from "../../../components/common/json-ld";
+import { JsonLd } from "@/components/common/json-ld";
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
   ContentBoxUrl,
-} from "../../../components/content/listing/box";
-import { ContentBoxImage } from "../../../components/content/listing/box-image";
+} from "@/components/content/listing/box";
+import { ContentBoxImage } from "@/components/content/listing/box-image";
+import { Prose } from "@/components/content/prose";
+
 import { components } from "../../../content/mdx";
 import { sections } from "../../../content/sections";
 import { getCustomerPages } from "../../../content/utils";

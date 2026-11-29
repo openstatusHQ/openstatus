@@ -1,9 +1,9 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { JsonLd } from "@/components/common/json-ld";
 import { Prose } from "@/components/content/prose";
 
-import { JsonLd } from "../../components/common/json-ld";
 import { HomeAskAi } from "../../content/home-ask-ai";
 import { CustomMDX } from "../../content/mdx";
 import { getHomePage } from "../../content/utils";

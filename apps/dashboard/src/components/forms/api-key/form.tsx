@@ -30,8 +30,10 @@ import {
   DatePickerContent,
 } from "@/components/common/picker/date-picker";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
-
-import { type ScopePresetOption, ScopePicker } from "../api-scopes/picker";
+import {
+  type ScopePresetOption,
+  ScopePicker,
+} from "@/components/forms/api-scopes/picker";
 
 const presets: ScopePresetOption[] = [
   {

@@ -1,4 +1,5 @@
-import { SiteMain, SiteShell } from "../components/content/site/shell";
+import { SiteMain, SiteShell } from "@/components/content/site/shell";
+
 import { Footer } from "./footer";
 import { Header } from "./header";
 import { SubNav } from "./sub-nav";

@@ -47,9 +47,8 @@ import {
   FormComboboxContent,
   FormComboboxTrigger,
 } from "@/components/content/form/parts";
+import { FormSheetMonitorTag } from "@/components/forms/monitor-tag/sheet";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { FormSheetMonitorTag } from "../monitor-tag/sheet";
 
 const schema = z.object({
   tags: z.array(

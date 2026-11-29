@@ -2,7 +2,8 @@ import fs from "node:fs";
 
 import { type Region, regionDict } from "@openstatus/regions";
 
-import { SimpleChart } from "../../components/content/simple-chart-lazy";
+import { SimpleChart } from "@/components/content/simple-chart-lazy";
+
 import type { RegionMetricsChartTable } from "../../data/content";
 
 export interface LatencyChartTableProps {

@@ -10,7 +10,8 @@ import {
   StatusCalloutTitle,
   StatusPage,
   StatusPageLoading,
-} from "../../../../../components/content/status/directory";
+} from "@/components/content/status/directory";
+
 import { ButtonLink } from "../../../../../content/mdx-components/button-link";
 import { cachedGetExternalComponentBySlug } from "../../../../../lib/external-service-cache";
 import {
