@@ -24,7 +24,7 @@ import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { FormDialogContent } from "@/components/content/form/fields";
 import { useTRPC } from "@/lib/trpc/client";
 

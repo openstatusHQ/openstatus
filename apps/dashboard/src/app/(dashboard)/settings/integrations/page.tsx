@@ -1,8 +1,8 @@
 import { KeyRound } from "lucide-react";
 import Link from "next/link";
 
+import { NoteDismissible } from "@/components/common/note/dismissible";
 import { NoteButton } from "@/components/common/note/note";
-import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import { FormCardGroup } from "@/components/content/form/card";
 import {
   Section,

@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { Link } from "@/components/common/link/link";
 import { LoadingIcon } from "@/components/common/loading-icon";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Composer,
   ComposerActions,

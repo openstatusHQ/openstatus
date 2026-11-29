@@ -9,7 +9,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
 
 import { Link } from "@/components/common/link/link";
-import { LinkUnderline } from "@/components/common/link/link-underline";
+import { LinkUnderline } from "@/components/common/link/underline";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { FormAlertDialog } from "@/components/content/form/alert-dialog";
 import {

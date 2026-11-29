@@ -1,7 +1,7 @@
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
-import type { StatusVariant } from "./status-dot";
+import type { StatusVariant } from "./dot";
 
 const statusBarsVariants = cva(
   "inline-flex shrink-0 items-end gap-px *:w-[3px] *:rounded-[1px] *:bg-current",

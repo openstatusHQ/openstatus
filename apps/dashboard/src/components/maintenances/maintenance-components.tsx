@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@openstatus/api";
 import { Close } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   ComponentList,
   ComponentListActions,

@@ -5,7 +5,7 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { ScopeBadge } from "@/components/common/badge/scope-badge";
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 

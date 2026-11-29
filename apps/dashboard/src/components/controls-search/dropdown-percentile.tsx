@@ -13,7 +13,7 @@ import { parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   InlineControlButton,
   InlineSelectItem,
-} from "@/components/common/inline/inline-control";
+} from "@/components/common/inline/control";
 import { PERCENTILES } from "@/data/metrics.client";
 
 const parsePercentile = parseAsStringLiteral(PERCENTILES).withDefault("p50");

@@ -10,7 +10,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { MonitorStatusDot } from "@/components/common/status/monitor-status-dot";
+import { MonitorStatusDot } from "@/components/common/monitor/status-dot";
 import {
   AppPageAction,
   AppPageActions,

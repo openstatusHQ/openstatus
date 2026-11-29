@@ -31,6 +31,9 @@ locked (`DESIGN.md`, "Where things live") and take a prop or a wrapper.
 `custom/` holds the layout primitives locked files compose with: `Stack`,
 `Grid` + `GridItem`, `Text`, `Icon`. Their props are enums and they take no
 `className`; a new value is a change to the primitive, not a call-site class.
+The lint reads literal JSX attributes only: a spread (`{...rest}`) or an
+options object (`toast(..., { className })`) can still carry a class past it.
+Do not use that as a way around the rule.
 
 Editing a `ui/` file is a last resort, and only for a defect stock shadcn has
 too. `input-group.tsx` is the precedent — `FormControl`'s Slot injected a

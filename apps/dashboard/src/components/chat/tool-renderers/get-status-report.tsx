@@ -2,7 +2,7 @@ import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { StatusReportStatus } from "@/components/common/status/status-report-status";
+import { StatusReportStatus } from "@/components/common/status/report-status";
 import { TableCellDate } from "@/components/common/table-cell/date";
 import { TableCellLink } from "@/components/common/table-cell/link";
 import { TableCellNumber } from "@/components/common/table-cell/number";

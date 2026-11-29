@@ -8,8 +8,8 @@ import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 
+import { NoteDismissible } from "@/components/common/note/dismissible";
 import { Note, NoteButton } from "@/components/common/note/note";
-import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import {
   BillingOverlay,
   BillingOverlayButton,

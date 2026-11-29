@@ -10,8 +10,8 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Link } from "@/components/common/link/link";
+import { NoteDismissible } from "@/components/common/note/dismissible";
 import { NoteButton } from "@/components/common/note/note";
-import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import {
   Activity,
   ActivityEmpty,

@@ -10,7 +10,7 @@ import {
 } from "ai";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import {
   ChangesTable,
   ChangesTableSkeleton,

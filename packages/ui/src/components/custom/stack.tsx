@@ -78,6 +78,7 @@ export function Stack({
 }: StackProps) {
   return (
     <Tag
+      {...props}
       data-slot="stack"
       className={cn(
         inline ? "inline-flex" : "flex",
@@ -88,7 +89,6 @@ export function Stack({
         wrap && "flex-wrap",
         placement({ grow, shrink, fill, push }),
       )}
-      {...props}
     />
   );
 }

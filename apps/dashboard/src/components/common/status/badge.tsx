@@ -2,7 +2,7 @@ import { Badge } from "@openstatus/ui/components/ui/badge";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
-import { StatusDot, type StatusVariant } from "./status-dot";
+import { StatusDot, type StatusVariant } from "./dot";
 
 const statusBadgeVariants = cva("", {
   variants: {

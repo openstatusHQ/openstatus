@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { StatusBadge } from "./status-badge";
+import { StatusBadge } from "./badge";
 
 describe("StatusBadge", () => {
   it("tints the badge by variant", () => {

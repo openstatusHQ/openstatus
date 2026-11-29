@@ -16,7 +16,7 @@ import {
 } from "nuqs";
 import { useEffect } from "react";
 
-import { InlineControlButton } from "@/components/common/inline/inline-control";
+import { InlineControlButton } from "@/components/common/inline/control";
 import {
   INTERVALS,
   PERIODS,

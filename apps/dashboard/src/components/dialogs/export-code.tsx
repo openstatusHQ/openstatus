@@ -17,7 +17,7 @@ import {
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import type { DialogProps } from "@radix-ui/react-dialog";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import {
   DialogCodeBlock,

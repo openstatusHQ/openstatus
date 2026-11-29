@@ -16,17 +16,7 @@ import {
 } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
 
-/**
- * A two-column table of labels and mono values, for the details of one record:
- *
- *   <KeyValueTable>
- *     <KeyValueTableSection>Request</KeyValueTableSection>
- *     <KeyValueTableRow label="URL">{url}</KeyValueTableRow>
- *     <KeyValueTableBlock>
- *       <KeyValueTablePre>{body}</KeyValueTablePre>
- *     </KeyValueTableBlock>
- *   </KeyValueTable>
- */
+/** A two-column table of labels and mono values, for the details of one record. */
 export function KeyValueTable({ children }: { children: React.ReactNode }) {
   return (
     <Table className="table-fixed">

@@ -3,6 +3,8 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { PopoverContent } from "@openstatus/ui/components/ui/popover";
 import { SelectItem } from "@openstatus/ui/components/ui/select";
 import { cn } from "@openstatus/ui/lib/utils";
+// the bare primitive: the styled trigger would add its own chrome and chevron
+import { SelectTrigger } from "@radix-ui/react-select";
 
 /** A control that reads as an underlined word of the sentence around it. */
 export function InlineControlButton({
@@ -21,6 +23,16 @@ export function InlineControlButton({
       )}
       {...props}
     />
+  );
+}
+
+export function InlineSelectTrigger(
+  props: React.ComponentProps<typeof InlineControlButton>,
+) {
+  return (
+    <SelectTrigger asChild>
+      <InlineControlButton {...props} />
+    </SelectTrigger>
   );
 }
 

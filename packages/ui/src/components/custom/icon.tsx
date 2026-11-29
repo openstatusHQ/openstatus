@@ -1,6 +1,8 @@
 import { cn } from "@openstatus/ui/lib/utils";
 import type * as React from "react";
 
+import { TONE } from "./layout";
+
 const SIZE = {
   "3": "size-3",
   "3.5": "size-3.5",
@@ -9,15 +11,6 @@ const SIZE = {
   "6": "size-6",
   "8": "size-8",
   "12": "size-12",
-} as const;
-
-const TONE = {
-  foreground: "text-foreground",
-  muted: "text-muted-foreground",
-  destructive: "text-destructive",
-  success: "text-success",
-  warning: "text-warning",
-  info: "text-info",
 } as const;
 
 export type IconProps = {

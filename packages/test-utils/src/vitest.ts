@@ -47,14 +47,16 @@ export function importMap(file: string): Plugin {
         (importer && (source.startsWith("./") || source.startsWith("../"))
           ? paths.get(resolve(dirname(importer), source))
           : undefined) ??
-        // `@/x` arrives root-relative (`/src/x.ts`): tsconfig paths resolve first.
+        // On some Node versions `@/x` arrives root-relative (`/src/x.ts`).
         (source.startsWith("/") ? paths.get(join(base, source)) : undefined);
       if (swapped) {
         return this.resolve(swapped, importer, { ...options, skipSelf: true });
       }
       for (const [prefix, target] of prefixes) {
         if (source.startsWith(prefix)) {
-          return this.resolve(target + source.slice(prefix.length), importer, {
+          const mapped = target + source.slice(prefix.length);
+          // A path-keyed swap still applies when the file is reached by prefix.
+          return this.resolve(paths.get(mapped) ?? mapped, importer, {
             ...options,
             skipSelf: true,
           });

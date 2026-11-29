@@ -22,7 +22,7 @@ import {
   InlineCommandCheck,
   InlineCommandContent,
   InlineControlButton,
-} from "@/components/common/inline/inline-control";
+} from "@/components/common/inline/control";
 import { IconCloudProvider } from "@/components/common/monitor/icon-cloud-provider";
 import {
   TableCellMetadata,

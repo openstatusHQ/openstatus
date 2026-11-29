@@ -3,8 +3,8 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { Text } from "@openstatus/ui/components/custom/text";
 
-import { StatusBars } from "@/components/common/status/status-bars";
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import { StatusBars } from "@/components/common/status/bars";
+import type { StatusVariant } from "@/components/common/status/dot";
 import {
   EventRow,
   EventRowActions,

@@ -1,6 +1,11 @@
 import { cn } from "@openstatus/ui/lib/utils";
 
-import { type ElementProps, type PlacementProps, placement } from "./layout";
+import {
+  type ElementProps,
+  type PlacementProps,
+  TONE,
+  placement,
+} from "./layout";
 
 const SIZE = {
   "2xs": "text-[10px]",
@@ -12,15 +17,6 @@ const SIZE = {
   "2xl": "text-2xl",
   "3xl": "text-3xl",
   "4xl": "text-4xl",
-} as const;
-
-const TONE = {
-  foreground: "text-foreground",
-  muted: "text-muted-foreground",
-  destructive: "text-destructive",
-  success: "text-success",
-  warning: "text-warning",
-  info: "text-info",
 } as const;
 
 const WEIGHT = {
@@ -116,6 +112,7 @@ export function Text({
 }: TextProps) {
   return (
     <Tag
+      {...props}
       data-slot="text"
       className={cn(
         size && SIZE[size],
@@ -131,7 +128,6 @@ export function Text({
         srOnly && "sr-only",
         placement({ grow, shrink, fill, push }),
       )}
-      {...props}
     />
   );
 }

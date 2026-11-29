@@ -9,7 +9,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { Code } from "@/components/common/code";
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import {
   FormCard,

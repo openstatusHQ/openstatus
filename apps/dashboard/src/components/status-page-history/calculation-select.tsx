@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
-import { InlineSelectTrigger } from "@/components/common/inline/inline-select";
+import { InlineSelectTrigger } from "@/components/common/inline/control";
 import {
   UPTIME_MODES,
   type UptimeMode,

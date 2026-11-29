@@ -55,8 +55,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
+import { MonitorStatusDot } from "@/components/common/monitor/status-dot";
 import { Note } from "@/components/common/note/note";
-import { MonitorStatusDot } from "@/components/common/status/monitor-status-dot";
 import {
   FormCard,
   FormCardContent,

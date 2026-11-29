@@ -15,9 +15,9 @@ import type { AxisDomain } from "recharts/types/util/types";
 
 import { formatMilliseconds } from "@/lib/formatter";
 
-import { CHART_HEIGHT, type ChartHeight } from "./chart-height";
-import { ChartLegendBadge } from "./chart-legend-badge";
-import { ChartTooltipNumber } from "./chart-tooltip-number";
+import { CHART_HEIGHT, type ChartHeight } from "./height";
+import { ChartLegendBadge } from "./legend-badge";
+import { ChartTooltipNumber } from "./tooltip-number";
 
 const chartConfig = {
   p50Latency: {

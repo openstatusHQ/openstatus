@@ -7,7 +7,7 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 
 import { IconCloudProvider } from "@/components/common/monitor/icon-cloud-provider";
-import { StatusSquare } from "@/components/common/status/status-square";
+import { StatusSquare } from "@/components/common/status/square";
 import { TableCellDate } from "@/components/common/table-cell/date";
 import { TableCellNumber } from "@/components/common/table-cell/number";
 import { BlockWrapper } from "@/components/content/layout/block-wrapper";

@@ -12,7 +12,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   EventList,
   EventRow,

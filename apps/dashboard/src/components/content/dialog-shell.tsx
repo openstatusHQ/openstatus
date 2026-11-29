@@ -7,14 +7,6 @@ import {
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
 
-/** A narrow dialog for a single question. */
-export function DialogContentCompact({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogContent>) {
-  return <DialogContent className={cn("sm:max-w-md", className)} {...props} />;
-}
-
 /** A dialog's free-text answer, a few lines tall. */
 export function DialogTextarea({
   className,

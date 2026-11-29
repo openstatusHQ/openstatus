@@ -11,10 +11,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useId } from "react";
 
-import {
-  StatusDot,
-  type StatusVariant,
-} from "@/components/common/status/status-dot";
+import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
 import {
   SidebarNavBadge,
   SidebarNavGroup,

@@ -17,7 +17,7 @@ import { useParams } from "next/navigation";
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "@/components/content/chart/chart-area-percentiles";
+} from "@/components/content/chart/area-percentiles";
 import { StatusBlankMonitors } from "@/components/content/status/blank";
 import {
   StatusCardLink,

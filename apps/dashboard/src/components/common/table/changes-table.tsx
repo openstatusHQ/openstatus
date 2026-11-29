@@ -4,7 +4,7 @@ import {
   EntityRef,
   EntityRefList,
 } from "@/components/common/entity-ref/entity-ref";
-import { StatusBadge } from "@/components/common/status/status-badge";
+import { StatusBadge } from "@/components/common/status/badge";
 import {
   fieldRefKind,
   toEntityId,

@@ -3,8 +3,8 @@
 import { Text } from "@openstatus/ui/components/custom/text";
 import { useParams } from "next/navigation";
 
-import { StatusBars } from "@/components/common/status/status-bars";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusBars } from "@/components/common/status/bars";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   EventRow,
   EventRowActions,

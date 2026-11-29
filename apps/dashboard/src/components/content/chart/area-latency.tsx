@@ -24,66 +24,47 @@ import {
   type INTERVALS,
   type PERCENTILES,
   type PERIODS,
-  mapTimingPhases,
-  periodToFromDate,
+  mapLatency,
 } from "@/data/metrics.client";
+import { periodToFromDate } from "@/data/metrics.client";
 import { formatAxisTick, formatDateTime } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { computeLatencyYAxisDomain } from "./chart-latency-domain";
-import {
-  ChartTooltipNumber,
-  ChartTooltipNumberRaw,
-} from "./chart-tooltip-number";
+import { computeLatencyYAxisDomain } from "./latency-domain";
+import { ChartTooltipNumber } from "./tooltip-number";
 
 const chartConfig = {
-  dns: {
-    label: "DNS",
-    color: "var(--chart-1)",
-  },
-  connect: {
-    label: "Connect",
-    color: "var(--chart-2)",
-  },
-  tls: {
-    label: "TLS",
-    color: "var(--chart-3)",
-  },
-  ttfb: {
-    label: "TTFB",
-    color: "var(--chart-4)",
-  },
-  transfer: {
-    label: "Transfer",
-    color: "var(--chart-5)",
+  latency: {
+    label: "Latency",
+    color: "var(--success)",
   },
 } satisfies ChartConfig;
 
 // TODO: create new pipes for timing phase metrics
 
-export function ChartAreaTimingPhases({
+export function ChartAreaLatency({
   monitorId,
   degradedAfter,
   period,
+  type,
   percentile,
   interval,
-  type,
   regions,
 }: {
   monitorId: string;
   degradedAfter: number | null;
-  period: (typeof PERIODS)[number];
   percentile: (typeof PERCENTILES)[number];
+  period: (typeof PERIODS)[number];
   interval: (typeof INTERVALS)[number];
+  type: "http" | "tcp" | "dns" | "icmp" | "grpc";
   regions: string[] | undefined;
-  type: "http";
 }) {
   const trpc = useTRPC();
   const fromDate = periodToFromDate(period);
   const toDate = endOfDay(new Date());
 
-  const { data: timingPhases } = useQuery(
-    trpc.tinybird.metricsTimingPhases.queryOptions({
+  const { data: latency } = useQuery(
+    trpc.tinybird.metricsLatency.queryOptions({
       monitorId,
       period,
       type,
@@ -94,13 +75,11 @@ export function ChartAreaTimingPhases({
     }),
   );
 
-  const refinedTimingPhases = timingPhases
-    ? mapTimingPhases(timingPhases, percentile)
-    : [];
+  const refinedLatency = latency ? mapLatency(latency, percentile) : [];
 
   return (
     <ChartContainer config={chartConfig} className="h-[250px] w-full">
-      <AreaChart accessibilityLayer data={refinedTimingPhases}>
+      <AreaChart accessibilityLayer data={refinedLatency}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="timestamp"
@@ -119,80 +98,22 @@ export function ChartAreaTimingPhases({
               labelFormatter={(_, payload) =>
                 formatDateTime(new Date(payload[0]?.payload.timestamp))
               }
-              formatter={(value, name, item, index) => {
-                if (index !== 4) {
-                  return (
-                    <ChartTooltipNumber
-                      chartConfig={chartConfig}
-                      value={value}
-                      name={name}
-                    />
-                  );
-                }
-
-                const total =
-                  item.payload?.dns +
-                  item.payload?.connect +
-                  item.payload?.tls +
-                  item.payload?.ttfb +
-                  item.payload?.transfer;
-
-                return (
-                  <>
-                    <ChartTooltipNumber
-                      chartConfig={chartConfig}
-                      value={value}
-                      name={name}
-                    />
-                    <ChartTooltipNumberRaw
-                      value={total}
-                      label="Total"
-                      className="text-foreground flex h-0 basis-full items-center border-t text-xs font-medium"
-                    />
-                  </>
-                );
-              }}
+              formatter={(value, name) => (
+                <ChartTooltipNumber
+                  chartConfig={chartConfig}
+                  value={value}
+                  name={name}
+                />
+              )}
             />
           }
         />
         <Area
-          dataKey="dns"
+          dataKey="latency"
           type="monotone"
-          fill="var(--color-dns)"
+          fill="var(--color-latency)"
           fillOpacity={0.4}
-          stroke="var(--color-dns)"
-          stackId="a"
-        />
-        <Area
-          dataKey="connect"
-          type="monotone"
-          fill="var(--color-connect)"
-          fillOpacity={0.4}
-          stroke="var(--color-connect)"
-          stackId="a"
-        />
-        <Area
-          dataKey="tls"
-          type="monotone"
-          fill="var(--color-tls)"
-          fillOpacity={0.4}
-          stroke="var(--color-tls)"
-          stackId="a"
-        />
-        <Area
-          dataKey="ttfb"
-          type="monotone"
-          fill="var(--color-ttfb)"
-          fillOpacity={0.4}
-          stroke="var(--color-ttfb)"
-          stackId="a"
-        />
-        <Area
-          dataKey="transfer"
-          type="monotone"
-          fill="var(--color-transfer)"
-          fillOpacity={0.4}
-          stroke="var(--color-transfer)"
+          stroke="var(--color-latency)"
           stackId="a"
         />
         {degradedAfter ? (

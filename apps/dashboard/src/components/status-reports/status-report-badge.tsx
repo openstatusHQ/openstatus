@@ -2,7 +2,7 @@ import type { StatusReportStatus } from "@openstatus/db/src/schema";
 import type { PageComponentImpact } from "@openstatus/db/src/schema/page_components/constants";
 import { Text } from "@openstatus/ui/components/custom/text";
 
-import { StatusBadge } from "@/components/common/status/status-badge";
+import { StatusBadge } from "@/components/common/status/badge";
 import {
   impactDisplay,
   statusVariants,

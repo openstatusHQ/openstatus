@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeLatencyYAxisDomain } from "./chart-latency-domain";
+import { computeLatencyYAxisDomain } from "./latency-domain";
 
 describe("computeLatencyYAxisDomain", () => {
   it("returns dataMax when degradedAfter is null or undefined", () => {

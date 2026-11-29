@@ -23,9 +23,9 @@ import {
 import { regions } from "@/data/regions";
 import { formatMilliseconds } from "@/lib/formatter";
 
-import { CHART_HEIGHT, type ChartHeight } from "./chart-height";
-import { ChartLegendBadge } from "./chart-legend-badge";
-import { ChartTooltipNumber } from "./chart-tooltip-number";
+import { CHART_HEIGHT, type ChartHeight } from "./height";
+import { ChartLegendBadge } from "./legend-badge";
+import { ChartTooltipNumber } from "./tooltip-number";
 
 function avg(values: (number | null | string)[]) {
   const n = values.filter((val): val is number => typeof val === "number");

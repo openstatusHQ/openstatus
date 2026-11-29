@@ -16,7 +16,7 @@ import {
   InlineControlButton,
   InlineSelectItem,
   InlineSelectItemLock,
-} from "@/components/common/inline/inline-control";
+} from "@/components/common/inline/control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { PERIODS, isPaidPeriod } from "@/data/metrics.client";
 import { useTRPC } from "@/lib/trpc/client";

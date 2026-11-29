@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 
 import { CommandMenu } from "@/components/command-menu/command-menu";
 import { CommandMenuProvider } from "@/components/command-menu/provider";
-import { DismissedNotesProvider } from "@/components/common/note/note-dismissible";
+import { DismissedNotesProvider } from "@/components/common/note/dismissible";
 import { AppSidebar } from "@/components/nav/app-sidebar";
 import {
   LEFT_SIDEBAR_COOKIE,

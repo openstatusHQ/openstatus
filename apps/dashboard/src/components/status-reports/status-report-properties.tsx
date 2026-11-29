@@ -5,7 +5,7 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 
 import { Link } from "@/components/common/link/link";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Property,
   PropertyLabel,

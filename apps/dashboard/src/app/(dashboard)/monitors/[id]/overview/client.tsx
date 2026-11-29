@@ -14,11 +14,11 @@ import { useQueryStates } from "nuqs";
 import React, { useEffect } from "react";
 import { toast } from "sonner";
 
-import { ChartAreaLatency } from "@/components/content/chart/chart-area-latency";
-import { ChartAreaTimingPhases } from "@/components/content/chart/chart-area-timing-phases";
-import { ChartBarPings } from "@/components/content/chart/chart-bar-pings";
-import { ChartBarUptime } from "@/components/content/chart/chart-bar-uptime";
-import { ChartEmpty } from "@/components/content/chart/chart-empty";
+import { ChartAreaLatency } from "@/components/content/chart/area-latency";
+import { ChartAreaTimingPhases } from "@/components/content/chart/area-timing-phases";
+import { ChartBarPings } from "@/components/content/chart/bar-pings";
+import { ChartBarUptime } from "@/components/content/chart/bar-uptime";
+import { ChartEmpty } from "@/components/content/chart/empty";
 import {
   EmptyStateActions,
   EmptyStateContainer,

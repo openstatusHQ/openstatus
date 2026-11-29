@@ -26,8 +26,8 @@ import { toast } from "sonner";
 
 import { InlineButton } from "@/components/common/button/inline-button";
 import { Link } from "@/components/common/link/link";
+import { NoteDismissible } from "@/components/common/note/dismissible";
 import { Note, NoteButton } from "@/components/common/note/note";
-import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import {
   BillingOverlay,
   BillingOverlayButton,

@@ -14,8 +14,8 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { formatNumber } from "@/lib/formatter";
 
-import { CHART_HEIGHT, type ChartHeight } from "./chart-height";
-import { ChartLegendBadge } from "./chart-legend-badge";
+import { CHART_HEIGHT, type ChartHeight } from "./height";
+import { ChartLegendBadge } from "./legend-badge";
 
 const chartConfig = {
   success: {

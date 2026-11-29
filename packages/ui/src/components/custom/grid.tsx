@@ -137,6 +137,7 @@ export function Grid({
 }: GridProps) {
   return (
     <Tag
+      {...props}
       data-slot="grid"
       className={cn(
         "grid",
@@ -145,7 +146,6 @@ export function Grid({
         align && ALIGN[align],
         placement({ grow, shrink, fill, push }),
       )}
-      {...props}
     />
   );
 }

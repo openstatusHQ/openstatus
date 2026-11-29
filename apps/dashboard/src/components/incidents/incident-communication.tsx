@@ -34,7 +34,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Link } from "@/components/common/link/link";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Property,
   PropertyLabel,

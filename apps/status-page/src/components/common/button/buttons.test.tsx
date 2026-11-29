@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ChartTooltipNumber } from "@/components/content/chart/chart-tooltip-number";
+import { ChartTooltipNumber } from "@/components/content/chart/tooltip-number";
 
 import { ButtonBack } from "./back";
 import { ButtonCopyLink } from "./copy-link";

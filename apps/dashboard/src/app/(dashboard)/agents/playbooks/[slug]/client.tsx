@@ -33,9 +33,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Composer,
   ComposerCount,

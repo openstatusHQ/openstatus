@@ -14,7 +14,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
 import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
-import { StatusSquare } from "@/components/common/status/status-square";
+import { StatusSquare } from "@/components/common/status/square";
 import { TableCellDate } from "@/components/common/table-cell/date";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellNumber } from "@/components/common/table-cell/number";

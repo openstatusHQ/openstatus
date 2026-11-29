@@ -3,7 +3,7 @@ import type {
   IncidentStatus,
 } from "@openstatus/db/src/schema/incidents/constants";
 
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import type { ActivityMark } from "@/components/content/detail/activity";
 
 export const severityConfig = {

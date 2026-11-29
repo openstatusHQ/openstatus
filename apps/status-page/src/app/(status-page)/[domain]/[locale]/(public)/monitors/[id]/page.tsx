@@ -18,15 +18,15 @@ import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "@/components/content/chart/chart-area-percentiles";
+} from "@/components/content/chart/area-percentiles";
 import {
   ChartBarUptime,
   ChartBarUptimeSkeleton,
-} from "@/components/content/chart/chart-bar-uptime";
+} from "@/components/content/chart/bar-uptime";
 import {
   ChartLineRegions,
   ChartLineRegionsSkeleton,
-} from "@/components/content/chart/chart-line-regions";
+} from "@/components/content/chart/line-regions";
 import { PageToolbar } from "@/components/content/layout/page-shell";
 import { StatusBlankMonitors } from "@/components/content/status/blank";
 import { StatusContentStack } from "@/components/content/status/blocks";

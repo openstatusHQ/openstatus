@@ -3,7 +3,7 @@ import type {
   IncidentStatus,
 } from "@openstatus/db/src/schema/incidents/constants";
 
-import { StatusBadge } from "@/components/common/status/status-badge";
+import { StatusBadge } from "@/components/common/status/badge";
 import { severityConfig, statusConfig } from "@/data/managed-incidents.client";
 
 type StatusBadgeProps = Omit<

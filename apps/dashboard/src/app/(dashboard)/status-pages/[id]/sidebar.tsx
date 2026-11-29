@@ -8,7 +8,7 @@ import { useParams } from "next/navigation";
 import {
   BadgePreview,
   FaviconPreview,
-} from "@/components/common/badge/badge-preview";
+} from "@/components/common/badge/preview";
 import { Link } from "@/components/common/link/link";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellLink } from "@/components/common/table-cell/link";

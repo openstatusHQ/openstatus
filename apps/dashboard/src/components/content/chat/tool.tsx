@@ -9,7 +9,7 @@ import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
 
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 
 export function ChatToolCard({
   className,

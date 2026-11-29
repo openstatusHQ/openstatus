@@ -14,7 +14,7 @@ import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
 import {

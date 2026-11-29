@@ -28,7 +28,7 @@ import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
 import {
   StatusSwatch,
   hasStatusSwatch,
-} from "@/components/common/status/status-swatch";
+} from "@/components/common/status/swatch";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellNumber } from "@/components/common/table-cell/number";
 import { TableCellRegion } from "@/components/common/table-cell/region";

@@ -62,3 +62,12 @@ export function responsive<T extends string>(
     return v === undefined ? undefined : table[bp][v];
   });
 }
+
+export const TONE = {
+  foreground: "text-foreground",
+  muted: "text-muted-foreground",
+  destructive: "text-destructive",
+  success: "text-success",
+  warning: "text-warning",
+  info: "text-info",
+} as const;

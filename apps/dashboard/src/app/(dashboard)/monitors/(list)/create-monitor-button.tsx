@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
-import { ButtonLimited } from "@/components/common/button/button-limited";
+import { ButtonLimited } from "@/components/common/button/limited";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 

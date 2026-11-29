@@ -8,7 +8,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useState } from "react";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import {
   OnboardingChecksError,
   OnboardingChecksScroller,

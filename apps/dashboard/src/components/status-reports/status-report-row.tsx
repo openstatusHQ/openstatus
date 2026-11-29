@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@openstatus/api";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
 
-import { StatusBars } from "@/components/common/status/status-bars";
+import { StatusBars } from "@/components/common/status/bars";
 import {
   EventRow,
   EventRowActions,

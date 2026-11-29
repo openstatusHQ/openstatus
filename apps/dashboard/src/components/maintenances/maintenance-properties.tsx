@@ -6,7 +6,7 @@ import { formatDistanceStrict } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Property,

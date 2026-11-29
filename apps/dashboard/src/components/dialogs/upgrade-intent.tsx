@@ -16,10 +16,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  DialogContentCompact,
-  DialogTextarea,
-} from "@/components/content/dialog-shell";
+import { DialogContentCompact } from "@/components/common/overlay/dialog-content";
+import { DialogTextarea } from "@/components/content/dialog-shell";
 import { useTRPC } from "@/lib/trpc/client";
 
 /** Asked after an upgrade or trial start; stored as `upgrade-intent` feedback. */

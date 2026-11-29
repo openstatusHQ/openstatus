@@ -23,7 +23,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Property,

@@ -11,8 +11,9 @@ import { useState } from "react";
 
 import {
   InlineSelectItem,
+  InlineSelectItemLock,
   InlineSelectTrigger,
-} from "@/components/common/inline/inline-select";
+} from "@/components/common/inline/control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import {
   defaultHistoryPeriod,
@@ -64,6 +65,7 @@ export function PeriodSelect({
                   locked={period > limit}
                 >
                   Last {period} months
+                  {period > limit ? <InlineSelectItemLock /> : null}
                 </InlineSelectItem>
               );
             })}

@@ -25,7 +25,7 @@ import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { DateTimePicker } from "@/components/common/picker/date-time-picker";
 import { ProcessMessage } from "@/components/content/detail/process-message";
 import {

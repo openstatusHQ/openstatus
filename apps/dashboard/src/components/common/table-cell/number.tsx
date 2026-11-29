@@ -1,6 +1,6 @@
 import { type VariantProps, cva } from "class-variance-authority";
 
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import { cn } from "@/lib/utils";
 
 import { TableCellEmpty } from "./empty";

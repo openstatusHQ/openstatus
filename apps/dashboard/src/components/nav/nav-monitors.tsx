@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@openstatus/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type { StatusVariant } from "@/components/common/status/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import {
   NavPeek,
   NavPeekContent,

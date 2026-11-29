@@ -8,7 +8,7 @@ import { heartbeatExpectation } from "@openstatus/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { MonitorTypeLabel } from "@/components/common/monitor/monitor-type-label";
+import { MonitorTypeLabel } from "@/components/common/monitor/type-label";
 import { TableCellLink } from "@/components/common/table-cell/link";
 import { TagBadge, TagStack } from "@/components/content/form/monitor";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";

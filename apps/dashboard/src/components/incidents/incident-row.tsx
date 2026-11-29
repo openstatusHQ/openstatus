@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { StatusBars } from "@/components/common/status/status-bars";
+import { StatusBars } from "@/components/common/status/bars";
 import {
   EventRow,
   EventRowActions,

@@ -22,7 +22,7 @@ import { useQueryStates } from "nuqs";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { SelectTriggerFull } from "@/components/content/form/layout";
 import {
   AuthPanel,

@@ -8,8 +8,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
+import { NoteDismissible } from "@/components/common/note/dismissible";
 import { NoteButton } from "@/components/common/note/note";
-import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import {
   Activity,
   ActivityHeader,

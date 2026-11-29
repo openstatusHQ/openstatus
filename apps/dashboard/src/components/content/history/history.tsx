@@ -1,6 +1,6 @@
 import { cn } from "@openstatus/ui/lib/utils";
 
-import { StatusDot } from "@/components/common/status/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   MetricStripButton,
   MetricStripRow,

@@ -6,7 +6,7 @@ import NextLink from "next/link";
 
 import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
 import { Code } from "@/components/common/code";
-import { InlineCode } from "@/components/common/inline/inline-code";
+import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { Note, NoteButton } from "@/components/common/note/note";
 import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";

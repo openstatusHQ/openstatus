@@ -12,10 +12,7 @@ import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import {
-  StatusDot,
-  type StatusVariant,
-} from "@/components/common/status/status-dot";
+import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
 import { cn } from "@/lib/utils";
 
 type NavPeekState = {
