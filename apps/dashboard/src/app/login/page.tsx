@@ -1,9 +1,18 @@
 import { GitHubIcon } from "@openstatus/icons/brand";
 import { GoogleIcon } from "@openstatus/icons/brand";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { SearchParams } from "nuqs/server";
 
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  AuthPanel,
+  AuthPanelContent,
+  AuthPanelDescription,
+  AuthPanelHeader,
+  AuthPanelNote,
+  AuthPanelNoteLink,
+  AuthPanelTitle,
+} from "@/components/content/layout/auth-panel";
 import { signIn } from "@/lib/auth";
 
 import { EmailForm } from "./_components/email-form";
@@ -46,21 +55,22 @@ export default async function Page(props: {
   const { redirectTo, error } = searchParamsCache.parse(searchParams);
 
   return (
-    <div className="my-16 grid w-full max-w-lg gap-6">
-      <div className="flex flex-col gap-1 text-center">
-        <h1 className="font-cal text-3xl tracking-tight">Sign In</h1>
-        <p className="font-commit-mono text-muted-foreground text-sm text-pretty">
+    <AuthPanel>
+      <AuthPanelHeader>
+        <AuthPanelTitle>Sign In</AuthPanelTitle>
+        <AuthPanelDescription>
           Get started now. No credit card required.
-        </p>
-      </div>
+        </AuthPanelDescription>
+      </AuthPanelHeader>
       {error && Object.hasOwn(ERROR_MESSAGES, error) ? (
-        <p className="text-destructive mx-auto max-w-md px-8 text-center text-sm text-pretty">
+        <AuthPanelNote tone="destructive">
           {ERROR_MESSAGES[error]}
-        </p>
+        </AuthPanelNote>
       ) : null}
-      <div className="grid gap-3 p-4">
+      <AuthPanelContent gap="3">
         <EmailForm redirectTo={redirectTo ?? undefined} sso={hasWorkOS}>
-          <form
+          <FormRoot
+            layout="none"
             action={async (formData: FormData) => {
               "use server";
               await signIn("github", {
@@ -70,10 +80,11 @@ export default async function Page(props: {
           >
             <RedirectToInput redirectTo={redirectTo ?? undefined} />
             <LoginButton type="submit" provider="github" variant="default">
-              <GitHubIcon className="h-4 w-4" /> Continue with GitHub
+              <GitHubIcon /> Continue with GitHub
             </LoginButton>
-          </form>
-          <form
+          </FormRoot>
+          <FormRoot
+            layout="none"
             action={async (formData: FormData) => {
               "use server";
               await signIn("google", {
@@ -83,11 +94,12 @@ export default async function Page(props: {
           >
             <RedirectToInput redirectTo={redirectTo ?? undefined} />
             <LoginButton type="submit" provider="google" variant="default">
-              <GoogleIcon className="h-4 w-4" /> Continue with Google
+              <GoogleIcon /> Continue with Google
             </LoginButton>
-          </form>
+          </FormRoot>
           {process.env.AUTH_OIDC_ISSUER ? (
-            <form
+            <FormRoot
+              layout="none"
               action={async (formData: FormData) => {
                 "use server";
                 await signIn("oidc", {
@@ -99,27 +111,21 @@ export default async function Page(props: {
               <LoginButton type="submit" provider="oidc">
                 Continue with {process.env.AUTH_OIDC_NAME ?? "SSO"}
               </LoginButton>
-            </form>
+            </FormRoot>
           ) : null}
         </EmailForm>
-      </div>
-      <p className="text-muted-foreground mx-auto max-w-md px-8 text-center text-xs text-pretty">
+      </AuthPanelContent>
+      <AuthPanelNote>
         By clicking continue, you agree to our{" "}
-        <Link
-          href="https://openstatus.dev/legal/terms"
-          className="hover:text-primary underline underline-offset-4 hover:no-underline"
-        >
+        <AuthPanelNoteLink href="https://openstatus.dev/legal/terms">
           Terms of Service
-        </Link>{" "}
+        </AuthPanelNoteLink>{" "}
         and{" "}
-        <Link
-          href="https://openstatus.dev/legal/privacy"
-          className="hover:text-primary underline underline-offset-4 hover:no-underline"
-        >
+        <AuthPanelNoteLink href="https://openstatus.dev/legal/privacy">
           Privacy Policy
-        </Link>
+        </AuthPanelNoteLink>
         .
-      </p>
-    </div>
+      </AuthPanelNote>
+    </AuthPanel>
   );
 }

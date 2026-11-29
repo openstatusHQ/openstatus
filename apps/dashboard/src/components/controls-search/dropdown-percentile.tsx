@@ -1,17 +1,19 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
   SelectGroup,
-  SelectItem,
   SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { SelectTrigger } from "@radix-ui/react-select";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
+import {
+  InlineControlButton,
+  InlineSelectItem,
+} from "@/components/common/inline/inline-control";
 import { PERCENTILES } from "@/data/metrics.client";
 
 const parsePercentile = parseAsStringLiteral(PERCENTILES).withDefault("p50");
@@ -30,21 +32,17 @@ export function DropdownPercentile() {
       }
     >
       <SelectTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium capitalize underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-        >
+        <InlineControlButton capitalize>
           <SelectValue />
-        </Button>
+        </InlineControlButton>
       </SelectTrigger>
       <SelectContent position="item-aligned">
         <SelectGroup>
           <SelectLabel>Percentile</SelectLabel>
           {PERCENTILES.map((item) => (
-            <SelectItem key={item} value={item} className="capitalize">
+            <InlineSelectItem key={item} value={item} capitalize>
               {item}
-            </SelectItem>
+            </InlineSelectItem>
           ))}
         </SelectGroup>
       </SelectContent>

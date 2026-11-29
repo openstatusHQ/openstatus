@@ -1,11 +1,10 @@
 "use client";
 
-import { Badge } from "@openstatus/ui/components/ui/badge";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useParams } from "next/navigation";
 
-import { StatusBars } from "@/components/common/status-bars";
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusBars } from "@/components/common/status/status-bars";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   EventRow,
   EventRowActions,
@@ -14,8 +13,15 @@ import {
   EventRowDuration,
   EventRowMeta,
   EventRowStatus,
+  EventRowTag,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
+import {
+  HistoryDot,
+  HistoryLegend,
+  HistoryLegendGroup,
+  HistoryLegendItem,
+} from "@/components/content/history/history";
 import { entityKinds } from "@/data/entity-refs.client";
 import { downtimeActivity } from "@/data/incidents.client";
 import type { HistoryItem, HistoryItemKind } from "@/data/status-page-history";
@@ -25,18 +31,6 @@ import {
 } from "@/data/uptime-calculation.client";
 import { formatDurationShort, formatWindow } from "@/lib/formatter";
 
-// a hollow dot: the monitor's own window, apart from the page's solid maintenance
-const WINDOW_DOT = "border-info border-[1.5px] bg-transparent";
-
-/** One look per kind, shared by the row status, month dots and legend. */
-export const historyItemDot: Record<HistoryItemKind, string> = {
-  incident: "bg-destructive",
-  report: "bg-warning",
-  maintenance: "bg-info",
-  window: WINDOW_DOT,
-  excused: "bg-muted-foreground/50",
-};
-
 const durationOf = (item: HistoryItem) =>
   (item.to ?? new Date()).getTime() - item.from.getTime();
 
@@ -45,8 +39,8 @@ function HistoryItemStatus({ item }: { item: HistoryItem }) {
   if (item.kind === "window") {
     return (
       <EventRowStatus>
-        <StatusDot className={WINDOW_DOT} />
-        <span>Window</span>
+        <HistoryDot kind="window" />
+        <Text>Window</Text>
       </EventRowStatus>
     );
   }
@@ -56,7 +50,7 @@ function HistoryItemStatus({ item }: { item: HistoryItem }) {
     return (
       <EventRowStatus>
         <StatusBars level={level} variant="default" />
-        <span>Excused</span>
+        <Text>Excused</Text>
       </EventRowStatus>
     );
   }
@@ -65,7 +59,7 @@ function HistoryItemStatus({ item }: { item: HistoryItem }) {
     return (
       <EventRowStatus>
         <StatusDot variant="info" />
-        <span>Maintenance</span>
+        <Text>Maintenance</Text>
       </EventRowStatus>
     );
   }
@@ -76,7 +70,7 @@ function HistoryItemStatus({ item }: { item: HistoryItem }) {
           level={event.status === "error" ? 3 : 2}
           variant={event.status === "error" ? "destructive" : "warning"}
         />
-        <span>Report</span>
+        <Text>Report</Text>
       </EventRowStatus>
     );
   }
@@ -86,7 +80,7 @@ function HistoryItemStatus({ item }: { item: HistoryItem }) {
         level={level}
         variant={level === 3 ? "destructive" : "warning"}
       />
-      <span>Outage</span>
+      <Text>Outage</Text>
     </EventRowStatus>
   );
 }
@@ -142,19 +136,15 @@ export function HistoryItemRow({
         <EventRowTitle href={href(item, pageId)}>{title(item)}</EventRowTitle>
         <EventRowMeta>
           {meta.map((m) => (
-            <span key={m}>{m}</span>
+            <Text key={m}>{m}</Text>
           ))}
         </EventRowMeta>
       </EventRowContent>
       {item.kind !== "event" ? (
         <EventRowActions>
-          <Badge
-            variant="outline"
-            className="text-muted-foreground font-mono text-[10px] uppercase"
-            title="Not shown on the public status page"
-          >
+          <EventRowTag title="Not shown on the public status page">
             Dashboard only
-          </Badge>
+          </EventRowTag>
         </EventRowActions>
       ) : null}
       <EventRowDuration>
@@ -182,31 +172,23 @@ const LEGEND: { label: string; kinds: [HistoryItemKind, string][] }[] = [
   },
 ];
 
-export function HistoryItemLegend({ className }: { className?: string }) {
+export function HistoryItemLegend() {
   return (
-    <div
-      className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs",
-        className,
-      )}
-    >
+    <HistoryLegend>
       {LEGEND.map((group, i) => (
-        <span
+        <HistoryLegendGroup
           key={group.label}
-          className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          label={group.label}
+          divided={i > 0}
         >
-          {i > 0 ? <span aria-hidden className="bg-border h-3 w-px" /> : null}
-          <span className="font-mono text-[11px] uppercase">{group.label}</span>
           {group.kinds.map(([kind, label]) => (
-            <span key={kind} className="flex items-center gap-1.5">
-              <span
-                className={cn("size-2 rounded-full", historyItemDot[kind])}
-              />
+            <HistoryLegendItem key={kind}>
+              <HistoryDot kind={kind} />
               {label}
-            </span>
+            </HistoryLegendItem>
           ))}
-        </span>
+        </HistoryLegendGroup>
       ))}
-    </div>
+    </HistoryLegend>
   );
 }

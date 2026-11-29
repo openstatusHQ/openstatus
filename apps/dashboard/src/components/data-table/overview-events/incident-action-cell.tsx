@@ -1,9 +1,9 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
+import { TableCellButton } from "@/components/common/table-cell/button";
 import {
   DialogConfirmIncident,
   type IncidentConfirmType,
@@ -20,17 +20,14 @@ export function IncidentActionCell({ incident }: { incident: Incident }) {
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-7"
+      <TableCellButton
         onClick={(e) => {
           e.stopPropagation();
           setType(nextAction);
         }}
       >
         {nextAction === "acknowledge" ? "Acknowledge" : "Resolve"}
-      </Button>
+      </TableCellButton>
       <DialogConfirmIncident
         incident={incident}
         type={type}

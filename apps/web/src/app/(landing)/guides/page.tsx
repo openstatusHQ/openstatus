@@ -1,8 +1,13 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../../components/common/json-ld";
+import { ContentCategory } from "../../../components/content/listing/category";
+import { ContentList } from "../../../components/content/listing/list";
 import { sections } from "../../../content/sections";
 import { getGuides } from "../../../content/utils";
-import { JsonLd } from "../../../lib/metadata/json-ld";
 import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -10,8 +15,6 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
 } from "../../../lib/metadata/structured-data";
-import { ContentCategory } from "../content-category";
-import { ContentList } from "../content-list";
 
 export const metadata: Metadata = getListingMetadata(sections.guides);
 
@@ -23,11 +26,11 @@ export default function GuidesListPage() {
     getJsonLDItemList(allGuides, "/guides"),
   ]);
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
-      <h1>Guides</h1>
+      <Text as="h1">Guides</Text>
       <ContentCategory data={allGuides} prefix="/guides" />
       <ContentList data={allGuides} prefix="/guides" withCategory />
-    </div>
+    </Prose>
   );
 }

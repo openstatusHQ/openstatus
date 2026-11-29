@@ -1,10 +1,14 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../../../components/common/json-ld";
+import { ContentPagination } from "../../../../components/content/listing/pagination";
 import { CustomMDX } from "../../../../content/mdx";
 import { sections } from "../../../../content/sections";
 import { getComparePages } from "../../../../content/utils";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
 import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -15,7 +19,6 @@ import {
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
 } from "../../../../lib/metadata/structured-data";
-import { ContentPagination } from "../../content-pagination";
 
 export const dynamicParams = false;
 
@@ -76,12 +79,14 @@ export default async function Blog({
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <Prose>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{post.metadata.hero ?? post.metadata.title}</h1>
-      <p className="text-lg">{post.metadata.description}</p>
+      <Text as="h1">{post.metadata.hero ?? post.metadata.title}</Text>
+      <Text as="p" size="lg">
+        {post.metadata.description}
+      </Text>
       <CustomMDX source={post.content} />
       <ContentPagination prev={previousPost} next={nextPost} />
-    </section>
+    </Prose>
   );
 }

@@ -1,17 +1,18 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
 import { useMutation } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 
+import { AuthCard } from "../../../../../../../components/content/layout/page-shell";
 import {
-  Section,
   SectionDescription,
   SectionHeader,
   SectionTitle,
-} from "../../../../../../../components/content/section";
+} from "../../../../../../../components/content/layout/section";
 import { FormPassword } from "../../../../../../../components/forms/form-password";
 import { createProtectedCookieKey } from "../../../../../../../lib/protected";
 import { useTRPC } from "../../../../../../../lib/trpc/client";
@@ -28,14 +29,14 @@ export function SectionPassword() {
   );
 
   return (
-    <Section className="bg-card m-auto w-full max-w-lg rounded-lg border p-4">
+    <AuthCard>
       <SectionHeader>
         <SectionTitle>{t("Protected Page")}</SectionTitle>
         <SectionDescription>
           {t("Enter the password to access the status page.")}
         </SectionDescription>
       </SectionHeader>
-      <div className="flex flex-col gap-2">
+      <Stack gap="2">
         <FormPassword
           id="password-form"
           onSubmit={async (values) => {
@@ -58,7 +59,7 @@ export function SectionPassword() {
         <Button type="submit" form="password-form">
           {t("Submit")}
         </Button>
-      </div>
-    </Section>
+      </Stack>
+    </AuthCard>
   );
 }

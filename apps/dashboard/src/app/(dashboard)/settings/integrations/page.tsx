@@ -1,16 +1,16 @@
 import { KeyRound } from "lucide-react";
 import Link from "next/link";
 
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { NoteButton } from "@/components/common/note/note";
+import { NoteDismissible } from "@/components/common/note/note-dismissible";
+import { FormCardGroup } from "@/components/content/form/card";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
-import { FormCardGroup } from "@/components/forms/form-card";
+} from "@/components/content/layout/section";
 import { FormCardPointer } from "@/components/forms/form-card-pointer";
 
 import { ConnectedAppsCard } from "./connected-apps-card";

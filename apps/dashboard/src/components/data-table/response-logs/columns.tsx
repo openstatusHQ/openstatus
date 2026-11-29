@@ -2,6 +2,8 @@
 
 import type { PrivateLocation } from "@openstatus/db/src/schema";
 import { Clock, ApiTrigger } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Tooltip,
   TooltipContent,
@@ -10,14 +12,15 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { HoverCardTimestamp } from "@/components/common/hover-card-timestamp";
-import { HoverCardTiming } from "@/components/common/hover-card-timing";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellRegion } from "@/components/data-table/table-cell-region";
-import { getStatusCodeVariant, textColors } from "@/data/status-codes";
+import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
+import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
+import { StatusSquare } from "@/components/common/status/status-square";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellRegion } from "@/components/common/table-cell/region";
+import { getStatusCodeVariant } from "@/data/status-codes";
 
-import { TableCellEmpty } from "../table-cell-empty";
+import { TableCellEmpty } from "../../common/table-cell/empty";
 import type { ResponseLog } from "./data-table-basics";
 
 // export const columns: ColumnDef<ResponseLog>[] =
@@ -32,14 +35,8 @@ export function getColumns(
       enableHiding: false,
       cell: ({ row }) => {
         const value = row.getValue("requestStatus");
-        if (value === "error") {
-          return <div className="bg-destructive h-2.5 w-2.5 rounded-xs" />;
-        }
-        if (value === "degraded") {
-          return <div className="bg-warning h-2.5 w-2.5 rounded-xs" />;
-        }
-        if (value === "success") {
-          return <div className="bg-success h-2.5 w-2.5 rounded-xs" />;
+        if (value === "error" || value === "degraded" || value === "success") {
+          return <StatusSquare status={value} />;
         }
         return <TableCellEmpty>Unknown</TableCellEmpty>;
       },
@@ -53,10 +50,7 @@ export function getColumns(
         const value = new Date(row.getValue("timestamp"));
         return (
           <HoverCardTimestamp date={value}>
-            <TableCellDate
-              value={value}
-              className="text-foreground font-mono"
-            />
+            <TableCellDate value={value} tone="foreground" mono />
           </HoverCardTimestamp>
         );
       },
@@ -70,9 +64,11 @@ export function getColumns(
         const log = row.original;
         if (log.type === "http") {
           const value = log.statusCode;
-          const variant = getStatusCodeVariant(value);
           return (
-            <TableCellNumber value={value} className={textColors[variant]} />
+            <TableCellNumber
+              value={value}
+              variant={getStatusCodeVariant(value)}
+            />
           );
         }
         return <TableCellEmpty>No status</TableCellEmpty>;
@@ -122,16 +118,16 @@ export function getColumns(
       cell: ({ row }) => {
         const value = row.getValue("trigger");
         if (value === "cron" || value === "api") {
-          const Icon = value === "cron" ? Clock : ApiTrigger;
+          const Glyph = value === "cron" ? Clock : ApiTrigger;
           const label = value === "cron" ? "Scheduled" : "API";
           return (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
-                  <Icon className="text-muted-foreground size-3" />
+                  <Icon icon={Glyph} size="3" tone="muted" />
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  <p>{label}</p>
+                  <Text as="p">{label}</Text>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

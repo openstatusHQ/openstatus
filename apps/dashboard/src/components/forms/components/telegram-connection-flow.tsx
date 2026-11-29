@@ -1,13 +1,12 @@
 "use client";
 
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
+import { Tabs, TabsContent } from "@openstatus/ui/components/ui/tabs";
 import type { UseFormReturn } from "react-hook-form";
 
+import {
+  TabsListFull,
+  TabsTriggerFill,
+} from "@/components/content/form/telegram-connect";
 import { useTelegramConnection } from "@/hooks/use-telegram-connection";
 
 import type { FormValues } from "../notifications/form-telegram";
@@ -57,14 +56,10 @@ export function TelegramConnectionFlow({
       value={mode ?? "qr"}
       onValueChange={(v) => onModeChange(v as "qr" | "manual")}
     >
-      <TabsList className="w-full">
-        <TabsTrigger value="qr" className="flex-1">
-          Connect with QR
-        </TabsTrigger>
-        <TabsTrigger value="manual" className="flex-1">
-          Enter ChatID manually
-        </TabsTrigger>
-      </TabsList>
+      <TabsListFull>
+        <TabsTriggerFill value="qr">Connect with QR</TabsTriggerFill>
+        <TabsTriggerFill value="manual">Enter ChatID manually</TabsTriggerFill>
+      </TabsListFull>
       <TabsContent value="qr">
         <TelegramQRConnection
           form={form}

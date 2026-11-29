@@ -1,26 +1,36 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Inbox, Loading } from "@openstatus/icons";
+import { Inbox } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
 } from "@openstatus/ui/components/ui/form";
-import { Kbd } from "@openstatus/ui/components/ui/kbd";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import {
+  FeedbackBar,
+  FeedbackBarButton,
+  FeedbackForm,
+  FeedbackKbd,
+  FeedbackLabel,
+  FeedbackPopoverContent,
+  FeedbackSubmit,
+  FeedbackTextarea,
+  FeedbackThanks,
+} from "../components/content/docs/feedback";
+import {
+  NavListHeading,
+  NavListSection,
+} from "../components/content/site/nav-list";
 import { toastAction } from "../lib/toast";
 
 type Rating = "up" | "down";
@@ -100,72 +110,59 @@ function DocsFeedbackBar({ path }: { path: string }) {
   }
 
   return (
-    <div className="text-sm">
-      <p className="text-foreground py-2 font-mono font-medium">
-        Was this helpful?
-      </p>
+    <NavListSection>
+      <NavListHeading>Was this helpful?</NavListHeading>
       <Popover open={open} onOpenChange={setOpen}>
-        <div className="bg-border text-muted-foreground [&>*]:bg-background [&>*]:hover:bg-muted flex items-stretch gap-px border bg-clip-padding font-mono [&>*]:flex [&>*]:items-center [&>*]:justify-center [&>*]:py-2 [&>*]:transition-colors [&>*]:disabled:pointer-events-none">
-          <button
-            type="button"
+        <FeedbackBar>
+          <FeedbackBarButton
             aria-label="Yes, this page was helpful"
-            data-active={rating === "up"}
+            tone="success"
+            active={rating === "up"}
             onClick={() => rate("up")}
-            className="hover:text-success data-[active=true]:bg-muted data-[active=true]:text-success w-10"
           >
-            <span className="leading-none" aria-hidden="true">
+            <Text tight aria-hidden="true">
               ▲
-            </span>
-          </button>
-          <button
-            type="button"
+            </Text>
+          </FeedbackBarButton>
+          <FeedbackBarButton
             aria-label="No, this page was not helpful"
-            data-active={rating === "down"}
+            tone="destructive"
+            active={rating === "down"}
             onClick={() => rate("down")}
-            className="hover:text-destructive data-[active=true]:bg-muted data-[active=true]:text-destructive w-10"
           >
-            <span className="leading-none" aria-hidden="true">
+            <Text tight aria-hidden="true">
               ▼
-            </span>
-          </button>
+            </Text>
+          </FeedbackBarButton>
           <PopoverTrigger asChild>
-            <button
-              type="button"
-              data-active={open}
-              className="hover:text-foreground data-[active=true]:bg-muted data-[active=true]:text-foreground flex-1"
-            >
+            <FeedbackBarButton tone="foreground" active={open} wide>
               Send feedback
-            </button>
+            </FeedbackBarButton>
           </PopoverTrigger>
-        </div>
-        <PopoverContent
-          align="end"
-          side="bottom"
-          className="w-64 rounded-none p-0"
-        >
+        </FeedbackBar>
+        <FeedbackPopoverContent>
           {sent ? (
-            <div className="flex flex-col items-center justify-center gap-1 p-3">
-              <Inbox className="size-4 shrink-0" />
-              <p className="text-center text-sm font-medium">
+            <FeedbackThanks>
+              <Icon icon={Inbox} />
+              <Text as="p" size="sm" weight="medium" align="center">
                 Thanks for sharing!
-              </p>
-              <p className="text-muted-foreground text-center text-xs">
+              </Text>
+              <Text as="p" size="xs" tone="muted" align="center">
                 We read every note.
-              </p>
-            </div>
+              </Text>
+            </FeedbackThanks>
           ) : (
             <Form {...form}>
-              <form className="relative" onSubmit={form.handleSubmit(onSubmit)}>
+              <FeedbackForm onSubmit={form.handleSubmit(onSubmit)}>
                 <FormField
                   control={form.control}
                   name="message"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="sr-only">Feedback</FormLabel>
+                      <FeedbackLabel>Feedback</FeedbackLabel>
                       <FormControl>
-                        <Textarea
+                        <FeedbackTextarea
                           placeholder="Ideas, corrections, or anything missing..."
-                          className="field-sizing-fixed h-[110px] resize-none rounded-none px-3 py-2"
                           rows={4}
                           onKeyDown={(e) => {
                             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -179,27 +176,17 @@ function DocsFeedbackBar({ path }: { path: string }) {
                     </FormItem>
                   )}
                 />
-                <button
-                  type="submit"
-                  className="text-muted-foreground hover:text-foreground absolute right-2 bottom-2 flex items-center font-mono text-sm disabled:opacity-50"
-                  disabled={form.formState.isSubmitting}
-                >
-                  {form.formState.isSubmitting ? (
-                    <Loading className="size-4 animate-spin" />
-                  ) : (
-                    <>
-                      Send
-                      <Kbd className="ml-1 font-mono">⌘</Kbd>
-                      <Kbd className="ml-1 font-mono">↵</Kbd>
-                    </>
-                  )}
-                </button>
-              </form>
+                <FeedbackSubmit loading={form.formState.isSubmitting}>
+                  Send
+                  <FeedbackKbd>⌘</FeedbackKbd>
+                  <FeedbackKbd>↵</FeedbackKbd>
+                </FeedbackSubmit>
+              </FeedbackForm>
             </Form>
           )}
-        </PopoverContent>
+        </FeedbackPopoverContent>
       </Popover>
-    </div>
+    </NavListSection>
   );
 }
 

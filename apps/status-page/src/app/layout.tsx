@@ -6,7 +6,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import LocalFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
-import { TailwindIndicator } from "../components/tailwind-indicator";
+import { TailwindIndicator } from "../components/common/tailwind-indicator";
 import { TRPCReactProvider } from "../lib/trpc/client";
 import { defaultMetadata } from "./metadata";
 

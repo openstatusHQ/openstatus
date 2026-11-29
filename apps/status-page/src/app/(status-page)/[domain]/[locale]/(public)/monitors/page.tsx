@@ -6,21 +6,25 @@ import {
 } from "@openstatus/ui/components/blocks/status-component";
 import {
   Status,
-  StatusContent,
   StatusDescription,
   StatusHeader,
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "../../../../../../components/chart/chart-area-percentiles";
+} from "../../../../../../components/content/chart/chart-area-percentiles";
+import { StatusBlankMonitors } from "../../../../../../components/content/status/blank";
+import {
+  StatusCardLink,
+  StatusContentStack,
+  StatusMonitorCard,
+} from "../../../../../../components/content/status/blocks";
 import { useStatusPage } from "../../../../../../components/status-page/floating-button";
-import { StatusBlankMonitors } from "../../../../../../components/status-page/status-blank";
 import { useTRPC } from "../../../../../../lib/trpc/client";
 
 export default function Page() {
@@ -45,7 +49,7 @@ export default function Page() {
         <StatusTitle>{page.title}</StatusTitle>
         <StatusDescription>{page.description}</StatusDescription>
       </StatusHeader>
-      <StatusContent className="flex flex-col gap-6">
+      <StatusContentStack gap="6">
         {publicMonitors.length > 0 ? (
           publicMonitors.map((monitor) => {
             const data =
@@ -68,36 +72,34 @@ export default function Page() {
                 })) ?? [];
 
             return (
-              <Link
+              <StatusCardLink
                 key={monitor.id}
                 href={`./monitors/${monitor.id}`}
-                className="rounded-lg"
               >
-                <div className="group hover:border-border/50 hover:bg-muted/50 -mx-3 -my-2 flex flex-col gap-2 rounded-lg border border-transparent px-3 py-2">
-                  <div className="flex flex-row items-center justify-start gap-2">
+                <StatusMonitorCard>
+                  <Stack direction="row" align="center" justify="start" gap="2">
                     <StatusComponentTitle>{monitor.name}</StatusComponentTitle>
                     <StatusComponentDescription>
                       {monitor.description}
                     </StatusComponentDescription>
-                  </div>
+                  </Stack>
                   {isLoading ? (
-                    <ChartAreaPercentilesSkeleton className="h-[80px]" />
+                    <ChartAreaPercentilesSkeleton height="sm" />
                   ) : (
                     <ChartAreaPercentiles
-                      className="h-[80px]"
-                      legendClassName="pb-1 justify-start"
+                      height="sm"
                       data={data}
                       singleSeries
                     />
                   )}
-                </div>
-              </Link>
+                </StatusMonitorCard>
+              </StatusCardLink>
             );
           })
         ) : (
           <StatusBlankMonitors />
         )}
-      </StatusContent>
+      </StatusContentStack>
     </Status>
   );
 }

@@ -4,7 +4,7 @@ import {
   EntityCard,
   EntityCardContent,
   EntityCardRow,
-} from "@/components/common/entity-card";
+} from "@/components/common/entity-ref/entity-card";
 import { entityKinds } from "@/data/entity-refs.client";
 import { severityConfig, statusConfig } from "@/data/managed-incidents.client";
 import { useTRPC } from "@/lib/trpc/client";

@@ -1,18 +1,21 @@
 "use client";
 
 import {
-  Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 
-import { StatusBlankEvents } from "../../../../../../../components/status-page/status-blank";
+import { StatusBlankEvents } from "../../../../../../../components/content/status/blank";
+import {
+  StatusCardLink,
+  StatusEventTabs,
+  StatusEventTitleInline,
+} from "../../../../../../../components/content/status/blocks";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -44,12 +47,11 @@ export default function Page() {
   const { statusReports, maintenances } = page;
 
   return (
-    <Tabs
+    <StatusEventTabs
       defaultValue={tab}
       onValueChange={(value) =>
         setSearchParams({ tab: value as "reports" | "maintenances" })
       }
-      className="gap-4"
     >
       <TabsList>
         <TabsTrigger value="reports">{t("Reports")}</TabsTrigger>
@@ -76,17 +78,14 @@ export default function Page() {
                   <StatusEventAside>
                     <StatusEventDate date={startedAt} />
                   </StatusEventAside>
-                  <Link
-                    href={`./events/report/${report.id}`}
-                    className="rounded-lg"
-                  >
+                  <StatusCardLink href={`./events/report/${report.id}`}>
                     <StatusEventContent>
-                      <StatusEventTitle className="inline-flex gap-1">
+                      <StatusEventTitleInline>
                         {report.title}
                         {isReportResolvedOnly ? (
                           <StatusEventTitleCheck />
                         ) : null}
-                      </StatusEventTitle>
+                      </StatusEventTitleInline>
                       {report.statusReportsToPageComponents.length > 0 ? (
                         <StatusEventAffected>
                           {report.statusReportsToPageComponents.map(
@@ -104,7 +103,7 @@ export default function Page() {
                         updates={updatesWithImpactChanges(report)}
                       />
                     </StatusEventContent>
-                  </Link>
+                  </StatusCardLink>
                 </StatusEvent>
               );
             })
@@ -122,9 +121,8 @@ export default function Page() {
                   <StatusEventAside>
                     <StatusEventDate date={maintenance.from} />
                   </StatusEventAside>
-                  <Link
+                  <StatusCardLink
                     href={`./events/maintenance/${maintenance.id}`}
-                    className="rounded-lg"
                   >
                     <StatusEventContent>
                       <StatusEventTitle>{maintenance.title}</StatusEventTitle>
@@ -145,7 +143,7 @@ export default function Page() {
                         maintenance={maintenance}
                       />
                     </StatusEventContent>
-                  </Link>
+                  </StatusCardLink>
                 </StatusEvent>
               );
             })
@@ -157,6 +155,6 @@ export default function Page() {
           )}
         </StatusEventGroup>
       </TabsContent>
-    </Tabs>
+    </StatusEventTabs>
   );
 }

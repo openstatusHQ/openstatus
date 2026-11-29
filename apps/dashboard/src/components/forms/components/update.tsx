@@ -8,7 +8,7 @@ import { useState } from "react";
 import { FormComponents } from "@/components/forms/components/form-components";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { FormCardGroup } from "../form-card";
+import { FormCardGroup } from "../../content/form/card";
 import { FormConfiguration } from "../status-page/form-configuration";
 import { FormImport, type ImportFormValues } from "./form-import";
 

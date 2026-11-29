@@ -8,7 +8,6 @@ import { NAV } from "@/config/nav";
 import { compareStatusPages } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { NavGroupButton, NavGroupItem, NavGroupStatus } from "./nav-group";
 import {
   NavPeek,
   NavPeekContent,
@@ -20,7 +19,8 @@ import {
   NavPeekList,
   NavPeekSearch,
   NavPeekTrigger,
-} from "./nav-peek";
+} from "../content/nav/peek";
+import { NavGroupButton, NavGroupItem, NavGroupStatus } from "./nav-group";
 
 /** Sidebar item for status pages: pages with an open report first. */
 export function NavStatusPagesItem() {

@@ -1,6 +1,8 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -8,7 +10,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { TableCellEmpty } from "../../table-cell-empty";
+import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Member = RouterOutputs["member"]["list"][number];
@@ -28,11 +30,8 @@ export const columns: ColumnDef<Member>[] = [
     accessorKey: "role",
     header: "Role",
     cell: ({ row }) => (
-      <Badge
-        variant={row.original.role === "owner" ? "default" : "outline"}
-        className="capitalize"
-      >
-        {row.original.role}
+      <Badge variant={row.original.role === "owner" ? "default" : "outline"}>
+        <Text transform="capitalize">{row.original.role}</Text>
       </Badge>
     ),
   },
@@ -44,7 +43,7 @@ export const columns: ColumnDef<Member>[] = [
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <Text srOnly>Actions</Text>,
     meta: { ghost: false },
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },
@@ -56,9 +55,9 @@ function MemberName({ member }: { member: Member }) {
   const isMe = Boolean(user?.id && member.user.id === user.id);
 
   return (
-    <div className="flex items-center gap-2">
+    <Stack direction="row" align="center" gap="2">
       {member.user.name || <TableCellEmpty>No name</TableCellEmpty>}
       {isMe ? <Badge variant="secondary">You</Badge> : null}
-    </div>
+    </Stack>
   );
 }

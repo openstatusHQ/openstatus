@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -17,6 +16,7 @@ import {
 } from "nuqs";
 import { useEffect } from "react";
 
+import { InlineControlButton } from "@/components/common/inline/inline-control";
 import {
   INTERVALS,
   PERIODS,
@@ -64,13 +64,9 @@ export function DropdownInterval() {
       }
     >
       <SelectTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-        >
+        <InlineControlButton>
           <SelectValue />
-        </Button>
+        </InlineControlButton>
       </SelectTrigger>
       <SelectContent position="item-aligned">
         <SelectGroup>

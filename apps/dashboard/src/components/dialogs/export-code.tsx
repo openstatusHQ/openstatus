@@ -1,5 +1,6 @@
 import { Check, Copy } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +17,12 @@ import {
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import type { DialogProps } from "@radix-ui/react-dialog";
 
-import { Link } from "@/components/common/link";
+import { InlineCode } from "@/components/common/inline/inline-code";
+import { Link } from "@/components/common/link/link";
+import {
+  DialogCodeBlock,
+  DialogCodeBlockAction,
+} from "@/components/content/dialog-shell";
 
 // TODL: make it dynamic
 const YML = `openstatus-marketing:
@@ -48,39 +54,33 @@ export function ExportCodeDialog(props: DialogProps) {
             <TabsTrigger value="yml">YAML</TabsTrigger>
             <TabsTrigger value="terraform">Terraform</TabsTrigger>
           </TabsList>
-          <TabsContent value="yml" className="space-y-2">
-            <pre className="bg-muted relative rounded border p-2 text-xs">
-              {YML}
-              <Button
-                variant="outline"
-                size="icon"
-                className="absolute top-2 right-2 size-7 p-1"
-                onClick={() => copy(YML, { withToast: false, timeout: 1000 })}
-              >
-                {isCopied ? (
-                  <Check className="size-3" />
-                ) : (
-                  <Copy className="size-3" />
-                )}
-              </Button>
-            </pre>
-            <p className="text-muted-foreground text-xs">
-              Use a <code>monitor.openstatus.yml</code> file to configure your
-              monitors. <Link href="#">Read more.</Link>
-            </p>
+          <TabsContent value="yml">
+            <Stack gap="2">
+              <DialogCodeBlock>
+                {YML}
+                <DialogCodeBlockAction
+                  icon={isCopied ? Check : Copy}
+                  onClick={() => copy(YML, { withToast: false, timeout: 1000 })}
+                />
+              </DialogCodeBlock>
+              <Text as="p" tone="muted" size="xs">
+                Use a <InlineCode>monitor.openstatus.yml</InlineCode> file to
+                configure your monitors. <Link href="#">Read more.</Link>
+              </Text>
+            </Stack>
           </TabsContent>
-          <TabsContent value="terraform" className="space-y-2">
-            <pre className="bg-muted relative rounded border p-2 text-xs">
-              TODO:
-            </pre>
-            {/* TODO: only showcase if there are any assertions */}
-            <p className="text-destructive text-xs">
-              The Terraform provider does not support assertions yet.
-            </p>
-            <p className="text-muted-foreground text-xs">
-              Use a Terraform provider to manage your monitors.{" "}
-              <Link href="#">Read more.</Link>
-            </p>
+          <TabsContent value="terraform">
+            <Stack gap="2">
+              <DialogCodeBlock>TODO:</DialogCodeBlock>
+              {/* TODO: only showcase if there are any assertions */}
+              <Text as="p" tone="destructive" size="xs">
+                The Terraform provider does not support assertions yet.
+              </Text>
+              <Text as="p" tone="muted" size="xs">
+                Use a Terraform provider to manage your monitors.{" "}
+                <Link href="#">Read more.</Link>
+              </Text>
+            </Stack>
           </TabsContent>
         </Tabs>
       </DialogContent>

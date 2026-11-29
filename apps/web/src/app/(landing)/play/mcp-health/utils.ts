@@ -1,3 +1,5 @@
+import type { ToolTone } from "@/components/content/tool/status";
+
 import type {
   HealthCheckReport,
   StepResult,
@@ -15,23 +17,23 @@ export const VERDICT_LABEL: Record<HealthCheckReport["verdict"], string> = {
   unreachable: "DOWN",
 };
 
-export const VERDICT_DOT: Record<HealthCheckReport["verdict"], string> = {
-  healthy: "bg-success",
-  partial: "bg-warning",
-  "auth-required": "bg-info",
-  unreachable: "bg-destructive",
+export const VERDICT_TONE: Record<HealthCheckReport["verdict"], ToolTone> = {
+  healthy: "success",
+  partial: "warning",
+  "auth-required": "info",
+  unreachable: "destructive",
 };
 
-export function statusDotClass(input: boolean | null | StepResult): string {
-  if (input === null) return "bg-muted-foreground/30";
+export function statusDotTone(input: boolean | null | StepResult): ToolTone {
+  if (input === null) return "faint";
   if (typeof input === "boolean") {
-    return input ? "bg-success" : "bg-destructive";
+    return input ? "success" : "destructive";
   }
-  if (input.ok) return "bg-success";
+  if (input.ok) return "success";
   // 401 routes the verdict to AUTH (blue); the failing steps that produced it
   // should match so the row colors line up with the verdict chip.
-  if (input.error?.code === "UNAUTHORIZED") return "bg-info";
-  return "bg-destructive";
+  if (input.error?.code === "UNAUTHORIZED") return "info";
+  return "destructive";
 }
 
 export function originOf(url: string): string {

@@ -3,7 +3,7 @@ import type {
   IncidentStatus,
 } from "@openstatus/db/src/schema/incidents/constants";
 
-import { StatusBadge } from "@/components/common/status-badge";
+import { StatusBadge } from "@/components/common/status/status-badge";
 import { severityConfig, statusConfig } from "@/data/managed-incidents.client";
 
 type StatusBadgeProps = Omit<
@@ -31,9 +31,9 @@ export function IncidentSeverityBadge({
 }: StatusBadgeProps & { severity: IncidentSeverity }) {
   const config = severityConfig[severity];
   // plain rows: square dot = severity, round dot = status (properties sidebar);
-  // elsewhere it stays a tinted pill, so dotClassName only applies with plain
+  // elsewhere it stays a tinted pill, so dotShape only applies with plain
   return (
-    <StatusBadge variant={config.variant} dotClassName="rounded-xs" {...props}>
+    <StatusBadge variant={config.variant} dotShape="square" {...props}>
       {config.label}
     </StatusBadge>
   );

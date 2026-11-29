@@ -1,11 +1,13 @@
 "use client";
 
+import { ToolSections } from "@/components/content/tool/page";
+
 import type { HealthCheckReport } from "../../../../../lib/mcp/health-check";
 import { ResultTableStatic, ToolsTableView, VerdictBarStatic } from "../client";
 
 export function Table({ data }: { data: HealthCheckReport }) {
   return (
-    <div className="space-y-4">
+    <ToolSections>
       <VerdictBarStatic report={data} />
       <ResultTableStatic report={data} />
       {data.toolsList.tools && data.toolsList.tools.length > 0 && (
@@ -15,6 +17,6 @@ export function Table({ data }: { data: HealthCheckReport }) {
           truncated={data.toolsList.truncated}
         />
       )}
-    </div>
+    </ToolSections>
   );
 }

@@ -1,9 +1,19 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../../components/common/json-ld";
+import {
+  ContentBoxDescription,
+  ContentBoxLink,
+  ContentBoxTitle,
+  ContentBoxUrl,
+} from "../../../components/content/listing/box";
+import { ContentBoxImage } from "../../../components/content/listing/box-image";
 import { components } from "../../../content/mdx";
 import { sections } from "../../../content/sections";
 import { getCustomerPages } from "../../../content/utils";
-import { JsonLd } from "../../../lib/metadata/json-ld";
 import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -11,13 +21,6 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
 } from "../../../lib/metadata/structured-data";
-import {
-  ContentBoxDescription,
-  ContentBoxLink,
-  ContentBoxTitle,
-  ContentBoxUrl,
-} from "../content-box";
-import { ContentBoxImage } from "../content-box-image";
 
 export const metadata: Metadata = getListingMetadata(sections.customers);
 
@@ -29,10 +32,12 @@ export default function CustomersListPage() {
     getJsonLDItemList(pages, "/customers"),
   ]);
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <Prose>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{sections.customers.label}</h1>
-      <p className="text-lg">{sections.customers.description}</p>
+      <Text as="h1">{sections.customers.label}</Text>
+      <Text as="p" size="lg">
+        {sections.customers.description}
+      </Text>
       <components.Grid cols={2}>
         {pages.map((page) => (
           <ContentBoxLink key={page.slug} href={`/customers/${page.slug}`}>
@@ -50,6 +55,6 @@ export default function CustomersListPage() {
           </ContentBoxLink>
         ))}
       </components.Grid>
-    </section>
+    </Prose>
   );
 }

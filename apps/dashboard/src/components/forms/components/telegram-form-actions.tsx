@@ -1,5 +1,6 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -67,7 +68,7 @@ export function TelegramFormActions({
   }
 
   return (
-    <div>
+    <Stack direction="row">
       <Button
         variant="outline"
         size="sm"
@@ -77,6 +78,6 @@ export function TelegramFormActions({
       >
         Send Test
       </Button>
-    </div>
+    </Stack>
   );
 }

@@ -2,13 +2,10 @@
 
 import { Next } from "@openstatus/icons";
 import type { ThemeKey } from "@openstatus/theme-store";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
-import {
-  CreatePageForm,
-  type FormValues as CreatePageFormValues,
-} from "@/components/forms/onboarding/create-page";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -20,7 +17,12 @@ import {
   OnboardingStepHeader,
   OnboardingStepTitle,
   OnboardingStepper,
-} from "@/components/layout/onboarding-layout";
+  OnboardingPreviewFrame,
+} from "@/components/content/onboarding/layout";
+import {
+  CreatePageForm,
+  type FormValues as CreatePageFormValues,
+} from "@/components/forms/onboarding/create-page";
 import { OnboardingStatusPagePreview } from "@/components/onboarding/status-page-preview";
 
 import type { OnboardingPage } from "../client";
@@ -97,7 +99,7 @@ export function Step2({
         <OnboardingActions>
           {isLocked ? (
             <Button onClick={onContinue}>
-              Continue <Next className="size-3" />
+              Continue <Icon icon={Next} size="3" />
             </Button>
           ) : (
             <>
@@ -117,7 +119,7 @@ export function Step2({
       </OnboardingFormColumn>
       <OnboardingResultColumn>
         <OnboardingResultHeading>Status Page Preview</OnboardingResultHeading>
-        <div className="flex h-[calc(100dvh-13rem)] flex-1 overflow-hidden md:h-auto md:min-h-0">
+        <OnboardingPreviewFrame>
           <OnboardingStatusPagePreview
             slug={
               isLocked
@@ -131,9 +133,8 @@ export function Step2({
             components={lockedPreviewValues.components ?? []}
             monitorName={monitorName}
             themeKey={lockedPreviewValues.theme as ThemeKey}
-            className="h-full w-full"
           />
-        </div>
+        </OnboardingPreviewFrame>
       </OnboardingResultColumn>
     </>
   );

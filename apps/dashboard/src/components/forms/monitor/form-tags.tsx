@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Expand } from "@openstatus/icons";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Command,
@@ -10,29 +10,22 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
-  CommandList,
 } from "@openstatus/ui/components/ui/command";
 import {
   Form,
   FormControl,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -41,7 +34,19 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import {
+  TagBadge,
+  TagCommandList,
+  TagDot,
+  TagStack,
+} from "@/components/content/form/monitor";
+import {
+  FormComboboxCheck,
+  FormComboboxContent,
+  FormComboboxTrigger,
+} from "@/components/content/form/parts";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormSheetMonitorTag } from "../monitor-tag/sheet";
@@ -123,7 +128,8 @@ export function FormTags({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
+        layout="none"
         onSubmit={form.handleSubmit(submitAction)}
         id="monitor-tags-form"
         {...props}
@@ -135,53 +141,35 @@ export function FormTags({
               Add tags to categorize and organize your monitor.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="tags"
               render={({ field }) => (
-                <FormItem className="flex flex-col sm:col-span-2">
+                <FormCardItem layout="column" span="sm:2">
                   <FormLabel>Tags</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          className={cn(
-                            "w-full justify-between",
-                            !field.value?.length && "text-muted-foreground",
-                          )}
-                        >
-                          <div className="group/badges flex flex-wrap -space-x-2">
+                        <FormComboboxTrigger empty={!field.value?.length}>
+                          <TagStack>
                             {field.value.length ? (
                               field.value.map((tag) => (
-                                <Badge
-                                  key={tag.id}
-                                  variant="outline"
-                                  className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-                                >
-                                  <div
-                                    className={cn("size-2.5 rounded-full")}
-                                    style={{ backgroundColor: tag.color }}
-                                  />
+                                <TagBadge key={tag.id} color={tag.color}>
                                   {tag.name}
-                                </Badge>
+                                </TagBadge>
                               ))
                             ) : (
-                              <span className="text-muted-foreground">
-                                No tags selected
-                              </span>
+                              <Text tone="muted">No tags selected</Text>
                             )}
-                          </div>
-                          <Expand className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
+                          </TagStack>
+                        </FormComboboxTrigger>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                    <FormComboboxContent>
                       <Command>
                         <CommandInput placeholder="Search tags..." />
-                        <CommandList className="w-full">
+                        <TagCommandList>
                           <CommandEmpty>No tag found.</CommandEmpty>
                           <CommandGroup>
                             {tags?.map((tag) => (
@@ -212,33 +200,25 @@ export function FormTags({
                                   }
                                 }}
                               >
-                                <div
-                                  className={cn("mr-2 h-4 w-4 rounded-full")}
-                                  style={{ backgroundColor: tag.color }}
-                                />
+                                <TagDot color={tag.color} size="md" />
                                 {tag.name}
-                                <Check
-                                  className={cn(
-                                    "ml-auto h-4 w-4",
-                                    field.value
-                                      ?.map((tag) => tag.id)
-                                      ?.includes(tag.id)
-                                      ? "opacity-100"
-                                      : "opacity-0",
-                                  )}
+                                <FormComboboxCheck
+                                  selected={field.value
+                                    ?.map((tag) => tag.id)
+                                    ?.includes(tag.id)}
                                 />
                               </CommandItem>
                             ))}
                           </CommandGroup>
-                        </CommandList>
+                        </TagCommandList>
                       </Command>
-                    </PopoverContent>
+                    </FormComboboxContent>
                   </Popover>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
-            <div className="flex items-end">
+            <Stack direction="row" align="end">
               <FormSheetMonitorTag
                 onSubmit={async (values) => {
                   await syncTagsMutation.mutateAsync(values.tags);
@@ -253,7 +233,7 @@ export function FormTags({
               >
                 <Button variant="outline">Edit Tags</Button>
               </FormSheetMonitorTag>
-            </div>
+            </Stack>
           </FormCardContent>
           <FormCardFooter>
             <FormCardFooterInfo>
@@ -272,7 +252,7 @@ export function FormTags({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

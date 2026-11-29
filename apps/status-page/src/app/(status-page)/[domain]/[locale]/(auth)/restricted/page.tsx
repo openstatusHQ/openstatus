@@ -1,10 +1,13 @@
 "use client";
 
 import { Restricted } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 
+import { AuthNotice } from "../../../../../../components/content/layout/page-shell";
 import { useTRPC } from "../../../../../../lib/trpc/client";
 
 export default function RestrictedPage() {
@@ -20,14 +23,16 @@ export default function RestrictedPage() {
   }
 
   return (
-    <div className="m-auto flex flex-col items-center justify-center gap-4 p-4 text-center">
-      <Restricted className="text-muted-foreground h-12 w-12" />
-      <h1 className="text-2xl font-semibold">{t("Access Restricted")}</h1>
-      <p className="text-muted-foreground">
+    <AuthNotice>
+      <Icon icon={Restricted} size="12" tone="muted" />
+      <Text as="h1" size="2xl" weight="semibold">
+        {t("Access Restricted")}
+      </Text>
+      <Text as="p" tone="muted">
         {t(
           "This status page is only accessible from specific IPv4 networks. Reach out to your network administrator to get access.",
         )}
-      </p>
-    </div>
+      </Text>
+    </AuthNotice>
   );
 }

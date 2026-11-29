@@ -1,6 +1,10 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
+
+import { JsonLd } from "../../../../../components/common/json-ld";
 import { CustomMDX } from "../../../../../content/mdx";
 import { getToolsPage } from "../../../../../content/utils";
 import { mockCheckAllRegions } from "../../../../../lib/checker/mock";
@@ -9,7 +13,6 @@ import {
   latencyFormatter,
   regionFormatter,
 } from "../../../../../lib/checker/utils";
-import { JsonLd } from "../../../../../lib/metadata/json-ld";
 import {
   BASE_URL,
   getPageMetadata,
@@ -118,12 +121,12 @@ export default async function Page({
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <ToolPage>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{data.url}</h1>
-      <p className="text-lg">{formatDate(new Date(data.timestamp))}</p>
+      <Text as="h1">{data.url}</Text>
+      <ToolPageLead>{formatDate(new Date(data.timestamp))}</ToolPageLead>
       <Results data={data} />
       <CustomMDX source={page.content} />
-    </section>
+    </ToolPage>
   );
 }

@@ -1,14 +1,6 @@
-import { Api, ChevronDown, Table } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
-import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
+import { KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import { useQuery } from "@tanstack/react-query";
 import {
   type DynamicToolUIPart,
@@ -18,7 +10,29 @@ import {
 } from "ai";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { ChangesTable } from "@/components/common/changes-table";
+import type { StatusVariant } from "@/components/common/status/status-dot";
+import {
+  ChangesTable,
+  ChangesTableSkeleton,
+} from "@/components/common/table/changes-table";
+import {
+  ChatToolCard,
+  ChatToolCardBody,
+  ChatToolCardFooter,
+  ChatToolCardHeader,
+  ChatToolChevron,
+  ChatToolDisclosure,
+  ChatToolDisclosureContent,
+  ChatToolDisclosureTrigger,
+  ChatToolJson,
+  ChatToolKbd,
+  ChatToolNote,
+  ChatToolPanel,
+  ChatToolStateDot,
+  ChatToolSummarySkeleton,
+  type ChatToolView,
+  ChatToolViewToggle,
+} from "@/components/content/chat/tool";
 import { useModifierKey } from "@/lib/keyboard";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -123,48 +137,43 @@ function ApprovalCard({
     ?.filter((row) => row.field !== idField)
     .map((row) => row.field);
   return (
-    <div
-      ref={cardRef}
-      tabIndex={-1}
-      onKeyDown={onKeyDown}
-      className="not-prose bg-background w-full overflow-hidden rounded-xl border outline-none"
-    >
-      <div className="flex items-center gap-2 p-3 text-sm">
+    <ChatToolCard ref={cardRef} tabIndex={-1} onKeyDown={onKeyDown}>
+      <ChatToolCardHeader>
         <ToolStateDot state="approval-requested" />
-        <span className="font-commit-mono font-medium">{toolName}</span>
+        <Text font="commit-mono" weight="medium">
+          {toolName}
+        </Text>
         {loading ? (
-          <Skeleton className="h-4 w-48" />
+          <ChatToolSummarySkeleton />
         ) : before ? (
-          <span className="text-muted-foreground flex-1 truncate">
+          <Text tone="muted" grow truncate>
             · {before.label}
-          </span>
+          </Text>
         ) : null}
-      </div>
-      <div className="border-t p-3">
+      </ChatToolCardHeader>
+      <ChatToolCardBody>
         {loading ? (
           <ChangesTableSkeleton
             fields={skeletonFields?.length ? skeletonFields : [undefined]}
           />
         ) : draft && draft.length === 0 && before ? (
-          <p className="text-muted-foreground text-sm">
+          <Text as="p" size="sm" tone="muted">
             No changes: these values are already set.
-          </p>
+          </Text>
         ) : draft ? (
           <ChangesTable changes={draft} />
         ) : (
-          <pre className="bg-muted/50 max-h-64 overflow-auto rounded p-2 text-xs">
-            {JSON.stringify(input, null, 2)}
-          </pre>
+          <ChatToolJson capped>{JSON.stringify(input, null, 2)}</ChatToolJson>
         )}
-      </div>
-      <div className="bg-muted/30 flex items-center justify-end gap-2 border-t p-3">
+      </ChatToolCardBody>
+      <ChatToolCardFooter>
         <Button
           size="sm"
           variant="outline"
           onClick={() => cancelTool(approvalId)}
         >
           Cancel
-          <Kbd className="font-mono">Esc</Kbd>
+          <ChatToolKbd>Esc</ChatToolKbd>
         </Button>
         <Button
           size="sm"
@@ -173,45 +182,12 @@ function ApprovalCard({
         >
           Apply
           <KbdGroup>
-            <Kbd className="bg-primary-foreground/20 text-primary-foreground font-mono">
-              {modifier}
-            </Kbd>
-            <Kbd className="bg-primary-foreground/20 text-primary-foreground font-mono">
-              ↵
-            </Kbd>
+            <ChatToolKbd onPrimary>{modifier}</ChatToolKbd>
+            <ChatToolKbd onPrimary>↵</ChatToolKbd>
           </KbdGroup>
         </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Mirrors `ChangesTable`'s grid so the card doesn't jump once values land. */
-function ChangesTableSkeleton({ fields }: { fields: (string | undefined)[] }) {
-  return (
-    <div
-      aria-busy
-      aria-label="Loading current values"
-      className="bg-background overflow-hidden rounded-md border text-sm"
-    >
-      {fields.map((field, idx) => (
-        <div
-          key={field ?? idx}
-          className={cn(
-            "grid grid-cols-1 md:grid-cols-4",
-            idx > 0 && "border-t",
-          )}
-        >
-          <div className="bg-muted/40 text-muted-foreground truncate border-r px-3 py-2 font-mono md:col-span-1">
-            {field ?? <Skeleton className="my-0.5 h-4 w-16" />}
-          </div>
-          <div className="grid gap-2 px-3 py-2 md:col-span-3">
-            <Skeleton className="my-0.5 h-4 w-32" />
-            <Skeleton className="my-0.5 h-4 w-40" />
-          </div>
-        </div>
-      ))}
-    </div>
+      </ChatToolCardFooter>
+    </ChatToolCard>
   );
 }
 
@@ -252,148 +228,74 @@ function ToolDisclosure({
   useEffect(() => {
     setMounted(true);
   }, []);
-  const [view, setView] = useState<"rich" | "raw">("rich");
+  const [view, setView] = useState<ChatToolView>("rich");
   const showRich = rich !== undefined && view === "rich";
 
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      className="not-prose group w-full rounded-xl border"
-    >
-      <CollapsibleTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              setOpen((o) => !o);
-            }
-          }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm"
-        >
-          <ToolStateDot state={state} />
-          <span className="font-commit-mono font-medium">{toolName}</span>
-          <span className="text-muted-foreground flex-1 truncate">
-            {summary ? `· ${summary}` : null}
-          </span>
-          {rich !== undefined ? (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-              className={cn(!open && "invisible")}
-              aria-hidden={!open}
-            >
-              <Tabs
-                value={view}
-                onValueChange={(v) => setView(v as "rich" | "raw")}
-              >
-                <TabsList className="h-6 p-[2px]">
-                  <TabsTrigger
-                    value="rich"
-                    aria-label="Rich view"
-                    tabIndex={open ? 0 : -1}
-                    className="h-[18px] px-1 [&_svg:not([class*='size-'])]:size-3"
-                  >
-                    <Table />
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="raw"
-                    aria-label="Raw view"
-                    tabIndex={open ? 0 : -1}
-                    className="h-[18px] px-1 [&_svg:not([class*='size-'])]:size-3"
-                  >
-                    <Api />
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-          ) : null}
-          <ChevronDown
-            className={cn(
-              "text-muted-foreground size-4 shrink-0 transition-transform",
-              open && "rotate-180",
-            )}
-          />
-        </div>
-      </CollapsibleTrigger>
-      <CollapsibleContent
-        data-animate={mounted}
-        className={cn(
-          "overflow-hidden",
-          "data-[animate=true]:data-[state=closed]:animate-collapsible-up data-[animate=true]:data-[state=open]:animate-collapsible-down",
-        )}
+    <ChatToolDisclosure open={open} onOpenChange={setOpen}>
+      <ChatToolDisclosureTrigger
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((o) => !o);
+          }
+        }}
       >
-        <div className="space-y-3 p-3 pt-0">
-          {showRich ? (
-            rich
-          ) : (
-            <>
-              {part.input !== undefined ? (
-                <ToolPanel label="Parameters" body={part.input} />
-              ) : null}
-              {part.output !== undefined ? (
-                <ToolPanel label="Result" body={part.output} />
-              ) : null}
-            </>
-          )}
-          {part.state === "output-error" && part.errorText ? (
-            <div className="bg-destructive/10 text-destructive rounded-md p-2 text-xs">
-              {part.errorText}
-            </div>
-          ) : null}
-          {state === "output-denied" && part.approval?.reason ? (
-            <div className="bg-muted/50 text-muted-foreground rounded-md p-2 text-xs">
-              {part.approval.reason}
-            </div>
-          ) : null}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+        <ToolStateDot state={state} />
+        <Text font="commit-mono" weight="medium">
+          {toolName}
+        </Text>
+        <Text tone="muted" grow truncate>
+          {summary ? `· ${summary}` : null}
+        </Text>
+        {rich !== undefined ? (
+          <ChatToolViewToggle view={view} onViewChange={setView} open={open} />
+        ) : null}
+        <ChatToolChevron open={open} />
+      </ChatToolDisclosureTrigger>
+      <ChatToolDisclosureContent animate={mounted}>
+        {showRich ? (
+          rich
+        ) : (
+          <>
+            {part.input !== undefined ? (
+              <ChatToolPanel label="Parameters">
+                {formatBody(part.input)}
+              </ChatToolPanel>
+            ) : null}
+            {part.output !== undefined ? (
+              <ChatToolPanel label="Result">
+                {formatBody(part.output)}
+              </ChatToolPanel>
+            ) : null}
+          </>
+        )}
+        {part.state === "output-error" && part.errorText ? (
+          <ChatToolNote tone="destructive">{part.errorText}</ChatToolNote>
+        ) : null}
+        {state === "output-denied" && part.approval?.reason ? (
+          <ChatToolNote tone="muted">{part.approval.reason}</ChatToolNote>
+        ) : null}
+      </ChatToolDisclosureContent>
+    </ChatToolDisclosure>
   );
 }
 
-function ToolPanel({ label, body }: { label: string; body: unknown }) {
-  return (
-    <div className="space-y-1">
-      <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-        {label}
-      </h4>
-      <pre className="bg-muted/50 overflow-x-auto rounded-md p-2 text-xs">
-        {typeof body === "string" ? body : JSON.stringify(body, null, 2)}
-      </pre>
-    </div>
-  );
+function formatBody(body: unknown) {
+  return typeof body === "string" ? body : JSON.stringify(body, null, 2);
 }
+
+const STATE_VARIANT: Partial<Record<ToolState, StatusVariant>> = {
+  "output-error": "destructive",
+  "output-available": "success",
+  "approval-requested": "warning",
+};
 
 function ToolStateDot({ state }: { state: ToolState }) {
   const isLoading =
     state === "input-streaming" ||
     state === "input-available" ||
     state === "approval-responded";
-  const color =
-    state === "output-error"
-      ? "bg-destructive"
-      : state === "output-denied"
-        ? "bg-muted-foreground"
-        : state === "output-available"
-          ? "bg-success"
-          : state === "approval-requested"
-            ? "bg-warning"
-            : "bg-muted-foreground";
-  return (
-    <span className="relative inline-flex size-2 shrink-0">
-      {isLoading ? (
-        <span
-          className={cn(
-            "absolute inline-flex size-full animate-ping rounded-full opacity-75",
-            color,
-          )}
-        />
-      ) : null}
-      <span className={cn("relative inline-flex size-2 rounded-full", color)} />
-    </span>
-  );
+  return <ChatToolStateDot variant={STATE_VARIANT[state]} pulse={isLoading} />;
 }

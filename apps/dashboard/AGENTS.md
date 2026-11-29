@@ -38,7 +38,7 @@ part into a sibling file. `import type` from the barrel is fine; types erase.
 
 ## Links
 
-`@/components/common/link` is the inline text link: dashed hover underline,
+`@/components/common/link/link` is the inline text link: dashed hover underline,
 and a new tab for `http` hrefs. A link styled as a control (`<Button asChild>`,
 `<DropdownMenuItem asChild>`, ...) uses `next/link` instead, because `asChild`
 merges the text link's classes into the control. Alias it as `NextLink` when the

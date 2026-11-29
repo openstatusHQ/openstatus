@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { NotificationProvider } from "@openstatus/db/src/schema";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
@@ -10,10 +10,8 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -21,17 +19,27 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
   FormCard,
   FormCardContent,
   FormCardDescription,
   FormCardFooter,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  FormLabelLarge,
+  ProviderBadge,
+} from "@/components/content/form/monitor";
+import {
+  FormCheckboxItem,
+  FormOptionLabel,
+  FormSelectAll,
+} from "@/components/content/form/parts";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import { config } from "@/data/notifications.client";
 
 const schema = z.object({
@@ -84,7 +92,11 @@ export function FormNotifiers({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="notifications">
           <FormCardHeader>
             <FormCardTitle>Notifications</FormCardTitle>
@@ -99,18 +111,10 @@ export function FormNotifiers({
                 name="notifiers"
                 render={() => (
                   <FormItem>
-                    <div className="flex items-center justify-between">
-                      <FormLabel className="text-base">
-                        List of Notifications
-                      </FormLabel>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        className={cn(
-                          watchNotifiers.length === notifiers.length &&
-                            "text-muted-foreground",
-                        )}
+                    <Stack direction="row" align="center" justify="between">
+                      <FormLabelLarge>List of Notifications</FormLabelLarge>
+                      <FormSelectAll
+                        allSelected={watchNotifiers.length === notifiers.length}
                         onClick={() => {
                           const allSelected = notifiers.every((item) =>
                             watchNotifiers.includes(item.id),
@@ -125,23 +129,17 @@ export function FormNotifiers({
                             form.setValue("notifiers", []);
                           }
                         }}
-                      >
-                        Select all
-                      </Button>
-                    </div>
+                      />
+                    </Stack>
                     {notifiers.map((item) => (
                       <FormField
                         key={item.id}
                         control={form.control}
                         name="notifiers"
                         render={({ field }) => {
-                          const Icon = config[item.provider].icon;
-                          const label = config[item.provider].label;
+                          const provider = config[item.provider];
                           return (
-                            <FormItem
-                              key={item.id}
-                              className="flex items-center"
-                            >
+                            <FormCheckboxItem key={item.id}>
                               <FormControl>
                                 <Checkbox
                                   checked={
@@ -161,17 +159,13 @@ export function FormNotifiers({
                                   }}
                                 />
                               </FormControl>
-                              <FormLabel className="text-sm font-normal">
+                              <FormOptionLabel>
                                 {item.name}{" "}
-                                <Badge
-                                  variant="secondary"
-                                  className="px-1.5 py-px font-mono text-[10px]"
-                                >
-                                  <Icon className="size-2.5" />
-                                  {label}
-                                </Badge>
-                              </FormLabel>
-                            </FormItem>
+                                <ProviderBadge icon={provider.icon}>
+                                  {provider.label}
+                                </ProviderBadge>
+                              </FormOptionLabel>
+                            </FormCheckboxItem>
                           );
                         }}
                       />
@@ -192,7 +186,7 @@ export function FormNotifiers({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

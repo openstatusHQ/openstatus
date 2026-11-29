@@ -1,18 +1,29 @@
 "use client";
 
 import { Menu } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@openstatus/ui/components/ui/drawer";
-import Link from "next/link";
+import { Drawer } from "@openstatus/ui/components/ui/drawer";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { cn } from "../lib/utils";
+import {
+  DocsDrawerContent,
+  DocsDrawerTrigger,
+} from "../components/content/docs/drawer";
+import {
+  DocsMobileOnly,
+  DocsRail,
+  DocsRailSticky,
+} from "../components/content/docs/shell";
+import {
+  NavList,
+  NavListExternalLink,
+  NavListGroup,
+  NavListGroupContent,
+  NavListGroupTrigger,
+  NavListItem,
+  NavListLink,
+  NavListRoot,
+} from "../components/content/site/nav-list";
 import {
   type DocsNavGroup,
   type DocsNavItem,
@@ -21,39 +32,12 @@ import {
   isGroupItem,
 } from "./docs.config";
 
-// A group header and its direct pages share one indent level; descending into a
-// nested chapter steps in by one. Top sections and their pages stay flat at 0.
-const rowIndent = (depth: number) => ({
-  paddingLeft: `${0.5 + depth * 0.75}rem`,
-});
-
 function groupContainsActive(group: DocsNavGroup, pathname: string): boolean {
   return group.items.some((item) => {
     if (isExternalItem(item)) return false;
     if (isGroupItem(item)) return groupContainsActive(item, pathname);
     return pathname === `/docs/${item.slug}`;
   });
-}
-
-function CollapsibleList({
-  open,
-  children,
-  className,
-}: {
-  open: boolean;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-      )}
-    >
-      <div className={cn("overflow-hidden", className)}>{children}</div>
-    </div>
-  );
 }
 
 // A collapsible group — used identically for top-level sections and nested
@@ -77,33 +61,23 @@ function NavGroup({
   }, [containsActive]);
 
   return (
-    <div>
-      <button
-        type="button"
+    <NavListGroup>
+      <NavListGroupTrigger
+        open={open}
+        depth={depth}
         onClick={() => setOpen((v) => !v)}
-        className="group ease text-foreground hover:bg-muted flex w-full items-center justify-between py-2 pr-2 transition-colors duration-150 motion-reduce:transition-none"
-        style={rowIndent(depth)}
       >
-        <span className="font-mono font-medium">{group.label}</span>
-        <span
-          className={cn(
-            "text-muted-foreground group-hover:text-foreground relative top-[1px] shrink-0 origin-center text-[10px] transition duration-300 motion-reduce:transition-none",
-            open && "text-foreground rotate-180",
-          )}
-          aria-hidden="true"
-        >
-          ▲
-        </span>
-      </button>
-      <CollapsibleList open={open}>
+        {group.label}
+      </NavListGroupTrigger>
+      <NavListGroupContent open={open}>
         <NavItems
           items={group.items}
           pathname={pathname}
           onNavigate={onNavigate}
           depth={depth}
         />
-      </CollapsibleList>
-    </div>
+      </NavListGroupContent>
+    </NavListGroup>
   );
 }
 
@@ -119,54 +93,44 @@ function NavItems({
   depth: number;
 }) {
   return (
-    <ul>
+    <NavList>
       {items.map((item) => {
         if (isExternalItem(item)) {
           return (
-            <li key={item.link}>
-              <a
-                href={item.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ease text-muted-foreground hover:bg-muted hover:text-foreground block py-2 pr-2 transition-colors duration-150 motion-reduce:transition-none"
-                style={rowIndent(depth)}
-              >
+            <NavListItem key={item.link}>
+              <NavListExternalLink href={item.link} depth={depth}>
                 {item.label}
-              </a>
-            </li>
+              </NavListExternalLink>
+            </NavListItem>
           );
         }
         if (isGroupItem(item)) {
           return (
-            <li key={item.label}>
+            <NavListItem key={item.label}>
               <NavGroup
                 group={item}
                 pathname={pathname}
                 onNavigate={onNavigate}
                 depth={depth + 1}
               />
-            </li>
+            </NavListItem>
           );
         }
         const href = `/docs/${item.slug}`;
-        const active = pathname === href;
         return (
-          <li key={item.slug}>
-            <Link
+          <NavListItem key={item.slug}>
+            <NavListLink
               href={href}
               onClick={onNavigate}
-              className={cn(
-                "ease text-muted-foreground hover:bg-muted hover:text-foreground block py-2 pr-2 transition-colors duration-150 motion-reduce:transition-none",
-                active && "bg-muted text-foreground",
-              )}
-              style={rowIndent(depth)}
+              active={pathname === href}
+              depth={depth}
             >
               {item.label}
-            </Link>
-          </li>
+            </NavListLink>
+          </NavListItem>
         );
       })}
-    </ul>
+    </NavList>
   );
 }
 
@@ -178,7 +142,7 @@ function NavTree({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Docs" className="flex flex-col gap-1 text-sm">
+    <NavListRoot aria-label="Docs">
       {docsNav.map((section) => (
         <NavGroup
           key={section.label}
@@ -188,46 +152,35 @@ function NavTree({
           depth={0}
         />
       ))}
-    </nav>
+    </NavListRoot>
   );
 }
 
-export function DocsSidebar({ className }: { className?: string }) {
+export function DocsSidebar() {
   const pathname = usePathname();
   return (
-    <aside className={className}>
-      <div className="sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
+    <DocsRail from="lg">
+      <DocsRailSticky>
         <NavTree pathname={pathname} />
-      </div>
-    </aside>
+      </DocsRailSticky>
+    </DocsRail>
   );
 }
 
-export function DocsMobileNav({ className }: { className?: string }) {
+export function DocsMobileNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   return (
-    <div className={className}>
+    <DocsMobileOnly>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger
-          aria-label="Open docs menu"
-          className="fixed right-4 bottom-4 z-40"
-          asChild
-        >
-          <Button className="h-auto rounded-none px-3 py-2 font-mono">
-            <Menu className="size-4" />
-            Menu
-          </Button>
-        </DrawerTrigger>
-        <DrawerContent className="rounded-none! font-sans">
-          <DrawerTitle className="border-border border-b p-3 font-medium">
-            Documentation
-          </DrawerTitle>
-          <div className="min-h-0 overflow-y-auto p-3">
-            <NavTree pathname={pathname} onNavigate={() => setOpen(false)} />
-          </div>
-        </DrawerContent>
+        <DocsDrawerTrigger aria-label="Open docs menu">
+          <Menu />
+          Menu
+        </DocsDrawerTrigger>
+        <DocsDrawerContent title="Documentation">
+          <NavTree pathname={pathname} onNavigate={() => setOpen(false)} />
+        </DocsDrawerContent>
       </Drawer>
-    </div>
+    </DocsMobileOnly>
   );
 }

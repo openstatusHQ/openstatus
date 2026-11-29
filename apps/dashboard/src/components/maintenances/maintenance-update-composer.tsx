@@ -1,24 +1,24 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
 import {
   Composer,
   ComposerActions,
+  ComposerDateTimePicker,
   ComposerFooter,
-  composerControlClassName,
+  ComposerLabel,
   ComposerNotifyToggle,
   ComposerPreview,
   ComposerPreviewToggle,
   ComposerSubmit,
   ComposerTextarea,
   useComposerDraft,
-} from "@/components/content/composer";
-import { TimelineItem } from "@/components/content/timeline";
+} from "@/components/content/detail/composer";
+import { TimelineItem } from "@/components/content/detail/timeline";
 import { errorMessage } from "@/lib/trpc/error";
 
 import { usePublishMaintenanceUpdate } from "./use-publish-maintenance-update";
@@ -71,7 +71,7 @@ export function MaintenanceUpdateComposer({
 
   return (
     <TimelineItem>
-      <Composer className="col-span-full">
+      <Composer>
         <ComposerTextarea
           placeholder="What changed? Customers will read this on the status page."
           value={message}
@@ -81,17 +81,16 @@ export function MaintenanceUpdateComposer({
         />
         <ComposerPreview value={message} />
         <ComposerFooter>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="pl-2">Posted</span>
-            <DateTimePicker
+          <Stack direction="row" align="center" gap="2" wrap>
+            <ComposerLabel>Posted</ComposerLabel>
+            <ComposerDateTimePicker
               key={now.getTime()}
               aria-label="Date"
               value={date ?? now}
               onChange={setDate}
               max={new Date()}
-              className={cn(composerControlClassName, "h-8 w-fit")}
             />
-          </div>
+          </Stack>
           <ComposerActions>
             <ComposerPreviewToggle />
             <ComposerNotifyToggle

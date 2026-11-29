@@ -1,28 +1,16 @@
 "use client";
 
-import {
-  ChevronDown,
-  Copy,
-  Sidebar as SidebarIcon,
-  Reset,
-} from "@openstatus/icons";
+import { Copy, Reset } from "@openstatus/icons";
 import {
   type Theme,
   type ThemeExportFormat,
   type ThemeVarName,
   serializeTheme,
 } from "@openstatus/theme-store";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  ButtonGroup,
-  ButtonGroupText,
-} from "@openstatus/ui/components/ui/button-group";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,26 +18,11 @@ import {
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import {
-  InputGroup,
-  InputGroupInput,
-} from "@openstatus/ui/components/ui/input-group";
-import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
-import { Label } from "@openstatus/ui/components/ui/label";
-import {
   Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -58,12 +31,27 @@ import {
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useDebounce } from "@openstatus/ui/hooks/use-debounce";
 import { useDebounceCallback } from "@openstatus/ui/hooks/use-debounce-callback";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useTheme } from "next-themes";
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 
 import { searchParamsParsers } from "../../app/(public)/search-params";
+import { IconButton } from "../common/button/icon-button";
+import { MenuChevron } from "../common/menu-chevron";
+import {
+  SidebarPanelCheckbox,
+  SidebarPanelColorInput,
+  SidebarPanelContent,
+  SidebarPanelFooter,
+  SidebarPanelHeader,
+  SidebarPanelInput,
+  SidebarPanelRow,
+  SidebarPanelSection,
+  SidebarPanelTabs,
+  SidebarPanelTabsList,
+  SidebarPanelTabsSkeleton,
+  SidebarPanelValueSkeleton,
+} from "../content/theme/sidebar-panel";
 import { recomputeStyles } from "../status-page/floating-button";
 import { ThemePromptButton } from "./theme-agent-actions";
 import { useThemeBuilder } from "./theme-builder-provider";
@@ -202,163 +190,94 @@ export function ThemeSidebar(props: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar side="right" {...props}>
-      <SidebarHeader className="border-border border-b px-3 font-medium">
-        <div className="flex items-center justify-between gap-2">
-          <div>Theme Builder</div>
+      <SidebarPanelHeader>
+        <Stack direction="row" align="center" justify="between" gap="2">
+          <Text as="div">Theme Builder</Text>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7"
-                onClick={reset}
-              >
-                <span className="sr-only">Reset</span>
+              <IconButton label="Reset" onClick={reset}>
                 <Reset />
-              </Button>
+              </IconButton>
             </TooltipTrigger>
             <TooltipContent side="left">
-              <p>Reset theme</p>
+              <Text as="p">Reset theme</Text>
             </TooltipContent>
           </Tooltip>
-        </div>
-      </SidebarHeader>
-      <SidebarContent className="pb-2">
-        <Collapsible key="agent" defaultOpen className="group/collapsible">
-          <SidebarGroup className="pt-2 pb-0">
-            <SidebarGroupLabel asChild>
-              <CollapsibleTrigger>
-                Agent
-                <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
-              </CollapsibleTrigger>
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent className="space-y-2 px-2">
-                <p className="text-muted-foreground text-xs">
-                  Let your agent design the theme. The prompt carries the
-                  current configuration and the output format you can paste back
-                  here.
-                </p>
-                <ThemePromptButton size="sm" className="w-full" />
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-        </Collapsible>
-        <Collapsible key="info" defaultOpen className="group/collapsible">
-          <SidebarGroup className="py-0">
-            <SidebarGroupLabel asChild>
-              <CollapsibleTrigger>
-                Information
-                <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
-              </CollapsibleTrigger>
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {THEME_BUILDER_INFO.map((config) => (
-                    <SidebarMenuItem key={config.id}>
-                      <SidebarMenuButton asChild>
-                        <div>
-                          <ButtonGroup className="w-full">
-                            <ButtonGroupText className="w-24">
-                              <Label htmlFor={config.id}>{config.label}</Label>
-                            </ButtonGroupText>
-                            <InputGroup className="h-7">
-                              <InputGroupInput
-                                id={config.id}
-                                value={getInfo(newTheme, config.id)}
-                                onChange={(e) =>
-                                  setNewTheme((prev) =>
-                                    setInfo(prev, config.id, e.target.value),
-                                  )
-                                }
-                              />
-                            </InputGroup>
-                          </ButtonGroup>
-                        </div>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-        </Collapsible>
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Theme Mode</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <div>
-                    {!isMounted ? (
-                      <Skeleton className="h-8 w-full" />
-                    ) : (
-                      <Tabs
-                        value={resolvedTheme}
-                        onValueChange={(value) =>
-                          setTheme(value as "light" | "dark")
-                        }
-                        className="w-full"
-                      >
-                        <TabsList className="h-8 w-full">
-                          <TabsTrigger value="light">Light</TabsTrigger>
-                          <TabsTrigger value="dark">Dark</TabsTrigger>
-                        </TabsList>
-                      </Tabs>
-                    )}
-                  </div>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        </Stack>
+      </SidebarPanelHeader>
+      <SidebarPanelContent>
+        <SidebarPanelSection label="Agent" collapsible padding="top" inset>
+          <Text as="p" tone="muted" size="xs">
+            Let your agent design the theme. The prompt carries the current
+            configuration and the output format you can paste back here.
+          </Text>
+          <ThemePromptButton size="sm" />
+        </SidebarPanelSection>
+        <SidebarPanelSection label="Information" collapsible>
+          <SidebarMenu>
+            {THEME_BUILDER_INFO.map((config) => (
+              <SidebarPanelRow key={config.id}>
+                <SidebarPanelInput
+                  id={config.id}
+                  label={config.label}
+                  value={getInfo(newTheme, config.id)}
+                  onChange={(e) =>
+                    setNewTheme((prev) =>
+                      setInfo(prev, config.id, e.target.value),
+                    )
+                  }
+                />
+              </SidebarPanelRow>
+            ))}
+          </SidebarMenu>
+        </SidebarPanelSection>
+        <SidebarPanelSection label="Theme Mode">
+          <SidebarMenu>
+            <SidebarPanelRow>
+              {!isMounted ? (
+                <SidebarPanelTabsSkeleton />
+              ) : (
+                <SidebarPanelTabs
+                  value={resolvedTheme}
+                  onValueChange={(value) => setTheme(value as "light" | "dark")}
+                >
+                  <SidebarPanelTabsList>
+                    <TabsTrigger value="light">Light</TabsTrigger>
+                    <TabsTrigger value="dark">Dark</TabsTrigger>
+                  </SidebarPanelTabsList>
+                </SidebarPanelTabs>
+              )}
+            </SidebarPanelRow>
+          </SidebarMenu>
+        </SidebarPanelSection>
         {Object.entries(THEME_STYLE_BUILDER).map(([key, config]) => (
-          <Collapsible key={key} defaultOpen className="group/collapsible">
-            <SidebarGroup className="py-0">
-              <SidebarGroupLabel asChild>
-                <CollapsibleTrigger>
-                  {config.label}
-                  <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                </CollapsibleTrigger>
-              </SidebarGroupLabel>
-              <CollapsibleContent>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {config.values.map((value) => {
-                      return (
-                        <SidebarMenuItem key={value.id}>
-                          <SidebarMenuButton asChild>
-                            <div>
-                              <span className="truncate">{value.label}</span>
-                              <ThemeValueSelector
-                                config={config}
-                                id={value.id}
-                                theme={newTheme}
-                                setTheme={setNewTheme}
-                                isMounted={isMounted}
-                              />
-                            </div>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      );
-                    })}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </CollapsibleContent>
-            </SidebarGroup>
-          </Collapsible>
+          <SidebarPanelSection key={key} label={config.label} collapsible>
+            <SidebarMenu>
+              {config.values.map((value) => (
+                <SidebarPanelRow key={value.id}>
+                  <Text truncate>{value.label}</Text>
+                  <ThemeValueSelector
+                    config={config}
+                    id={value.id}
+                    theme={newTheme}
+                    setTheme={setNewTheme}
+                    isMounted={isMounted}
+                  />
+                </SidebarPanelRow>
+              ))}
+            </SidebarMenu>
+          </SidebarPanelSection>
         ))}
-      </SidebarContent>
-      <SidebarFooter className="border-border border-t">
-        <div className="grid grid-cols-2 gap-2">
+      </SidebarPanelContent>
+      <SidebarPanelFooter>
+        <Grid cols="2" gap="2">
           <ThemePasteDialog variant="outline" size="sm" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm">
-                <Copy className="size-4" />
+                <Copy />
                 Copy
-                <ChevronDown className="size-3.5 opacity-70" />
+                <MenuChevron />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -372,8 +291,8 @@ export function ThemeSidebar(props: React.ComponentProps<typeof Sidebar>) {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </SidebarFooter>
+        </Grid>
+      </SidebarPanelFooter>
     </Sidebar>
   );
 }
@@ -398,27 +317,18 @@ function ThemeValueSelector(props: {
     });
   }, 100);
 
-  if (!props.isMounted || !resolvedTheme)
-    return <Skeleton className="border-foreground/70 ml-auto size-4 border" />;
+  if (!props.isMounted || !resolvedTheme) return <SidebarPanelValueSkeleton />;
 
-  const value = props.theme[resolvedTheme as "light" | "dark"][props.id];
+  const mode = resolvedTheme as "light" | "dark";
+  const value = props.theme[mode][props.id];
 
   if (props.config.type === "color") {
     return (
-      <label
-        className="border-foreground/70 ml-auto size-4 rounded-full border"
-        style={{ backgroundColor: value }}
-        htmlFor={props.id}
-      >
-        <input
-          type="color"
-          id={props.id}
-          name={props.id}
-          value={value}
-          className="sr-only"
-          onChange={(e) => handleChange(e.target.value)}
-        />
-      </label>
+      <SidebarPanelColorInput
+        id={props.id}
+        value={value}
+        onValueChange={handleChange}
+      />
     );
   }
 
@@ -427,75 +337,30 @@ function ThemeValueSelector(props: {
     const checked =
       options.find((option) => option.value === value)?.label ?? false;
     return (
-      <label htmlFor={props.id} className="ml-auto flex items-center gap-2">
-        <span className="text-muted-foreground font-mono text-xs">
-          {value ??
-            options.find((option) => option.label === false)?.value ??
-            ""}
-        </span>
-        <Checkbox
-          id={props.id}
-          name={props.id}
-          checked={checked}
-          className="bg-background size-4"
-          onCheckedChange={(checked) =>
-            props.setTheme({
-              ...props.theme,
-              [resolvedTheme as "light" | "dark"]: {
-                ...props.theme[resolvedTheme as "light" | "dark"],
-                [props.id]: checked
-                  ? (options.find((option) => option.label === true)?.value ??
-                    "")
-                  : (options.find((option) => option.label === false)?.value ??
-                    ""),
-              },
-            })
-          }
-        />
-      </label>
+      <SidebarPanelCheckbox
+        id={props.id}
+        checked={checked}
+        onCheckedChange={(checked) =>
+          props.setTheme({
+            ...props.theme,
+            [mode]: {
+              ...props.theme[mode],
+              [props.id]: checked
+                ? (options.find((option) => option.label === true)?.value ?? "")
+                : (options.find((option) => option.label === false)?.value ??
+                  ""),
+            },
+          })
+        }
+      >
+        {value ?? options.find((option) => option.label === false)?.value ?? ""}
+      </SidebarPanelCheckbox>
     );
   }
 
   return (
-    <span className="text-muted-foreground ml-auto font-mono text-xs">
+    <Text tone="muted" font="mono" size="xs" push>
       {value}
-    </span>
-  );
-}
-
-export function SidebarTrigger({
-  className,
-  onClick,
-  ...props
-}: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          data-sidebar="trigger"
-          data-slot="sidebar-trigger"
-          variant="ghost"
-          size="icon"
-          className={cn("size-7", className)}
-          onClick={(event) => {
-            onClick?.(event);
-            toggleSidebar();
-          }}
-          {...props}
-        >
-          <SidebarIcon />
-          <span className="sr-only">Toggle Sidebar</span>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="flex items-center gap-2">
-        Toggle Sidebar
-        <KbdGroup>
-          <Kbd>⌘</Kbd>
-          <Kbd>B</Kbd>
-        </KbdGroup>
-      </TooltipContent>
-    </Tooltip>
+    </Text>
   );
 }

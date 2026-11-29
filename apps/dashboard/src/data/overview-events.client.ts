@@ -6,7 +6,7 @@ import {
   Maintenance as MaintenanceIcon,
 } from "@openstatus/icons";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/status-dot";
 import { incidentEndedAt } from "@/data/managed-incidents.client";
 import {
   reportResolvedAt,

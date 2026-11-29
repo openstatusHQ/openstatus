@@ -1,6 +1,10 @@
-import { SidebarProvider } from "@openstatus/ui/components/ui/sidebar";
 import { notFound } from "next/navigation";
 
+import {
+  AppPageSplit,
+  AppPageSplitAside,
+  AppPageSplitContent,
+} from "@/components/content/layout/app-page";
 import {
   RIGHT_SIDEBAR_COOKIE,
   getSidebarDefaultOpen,
@@ -27,16 +31,12 @@ export default async function Layout({
 
   return (
     <HydrateClient>
-      <SidebarProvider
-        defaultOpen={defaultOpen}
-        cookieName={RIGHT_SIDEBAR_COOKIE}
-        className="min-h-0 flex-1 [--sidebar-width:18rem] 2xl:[--sidebar-width:24rem]"
-      >
-        <div className="w-full flex-1">{children}</div>
-        <div className="hidden lg:block">
+      <AppPageSplit defaultOpen={defaultOpen} cookieName={RIGHT_SIDEBAR_COOKIE}>
+        <AppPageSplitContent>{children}</AppPageSplitContent>
+        <AppPageSplitAside>
           <Sidebar />
-        </div>
-      </SidebarProvider>
+        </AppPageSplitAside>
+      </AppPageSplit>
     </HydrateClient>
   );
 }

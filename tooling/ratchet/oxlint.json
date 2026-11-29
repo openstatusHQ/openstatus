@@ -32,6 +32,32 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "**/apps/dashboard/src/**/*.tsx",
+        "**/apps/status-page/src/**/*.tsx",
+        "**/apps/web/src/**/*.tsx"
+      ],
+      "excludeFiles": [
+        "**/src/components/ui/**",
+        "**/src/components/common/**",
+        "**/src/components/content/**",
+        "**/apps/web/src/content/mdx-components/**",
+        "**/src/app/layout.tsx",
+        "**/global-error.tsx",
+        "**/route.tsx",
+        "**/opengraph-image.tsx",
+        "**/app/api/og/**",
+        "**/*.test.tsx",
+        "**/__tests__/**",
+        "**/src/test/**"
+      ],
+      "rules": {
+        "openstatus/ui-no-raw-html": "error",
+        "openstatus/ui-no-style-props": "error",
+        "openstatus/ui-no-class-helpers": "error"
+      }
     }
   ]
 }

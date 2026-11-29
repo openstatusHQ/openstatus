@@ -7,11 +7,12 @@ import {
   playbookDefaultDescription,
   playbookDefaultTitle,
 } from "@openstatus/db/src/schema/playbooks/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   EventList,
   EventRow,
@@ -22,15 +23,16 @@ import {
   EventRowMeta,
   EventRowStatus,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { PlaybookRowActions } from "@/components/data-table/playbooks/data-table-row-actions";
 import { FormSheetPlaybook } from "@/components/forms/playbook/sheet";
 import { useTRPC } from "@/lib/trpc/client";
@@ -69,7 +71,7 @@ export function Client() {
               default.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <FormSheetPlaybook
               takenSlugs={custom}
               onSubmit={async (values) => {
@@ -88,7 +90,7 @@ export function Client() {
                 Create playbook
               </Button>
             </FormSheetPlaybook>
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <EventList>
           {slugs.map((slug) => {
@@ -98,17 +100,17 @@ export function Client() {
                 <EventRowDate date={playbook?.updatedAt} />
                 <EventRowStatus>
                   <StatusDot variant={playbook ? "success" : "default"} />
-                  <span>{playbook ? "Written" : "Empty"}</span>
+                  <Text>{playbook ? "Written" : "Empty"}</Text>
                 </EventRowStatus>
                 <EventRowContent>
                   <EventRowTitle href={`/agents/playbooks/${slug}`}>
                     {playbook?.title ?? playbookDefaultTitle(slug)}
                   </EventRowTitle>
                   <EventRowMeta>
-                    <span>
+                    <Text>
                       {playbook?.description ??
                         playbookDefaultDescription(slug)}
-                    </span>
+                    </Text>
                   </EventRowMeta>
                 </EventRowContent>
                 <EventRowActor

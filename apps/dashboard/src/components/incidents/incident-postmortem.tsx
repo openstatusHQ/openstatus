@@ -1,29 +1,33 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { AI, Check, Copy, Loading } from "@openstatus/icons";
+import { AI, Check, Copy } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Link } from "@/components/common/link";
-import { StatusDot } from "@/components/common/status-dot";
+import { Link } from "@/components/common/link/link";
+import { LoadingIcon } from "@/components/common/loading-icon";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   Composer,
   ComposerActions,
   ComposerFooter,
   ComposerIconButton,
+  ComposerNote,
   ComposerPreview,
   ComposerPreviewToggle,
   ComposerTextarea,
-} from "@/components/content/composer";
+} from "@/components/content/detail/composer";
 import {
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -155,27 +159,28 @@ export function IncidentPostmortem({
       />
       <ComposerPreview value={content} />
       <ComposerFooter>
-        {/* px-2 like a ghost control so the dot sits on the text column */}
-        <div className="flex flex-wrap items-center gap-x-2 px-2 whitespace-nowrap">
+        <ComposerNote>
           {postmortem ? (
-            <span className="text-foreground flex items-center gap-2 font-mono">
+            <Stack as="span" direction="row" align="center" gap="2">
               <StatusDot variant={approved ? "success" : "default"} />
-              {approved ? "Approved" : "Draft"}
-            </span>
+              <Text tone="foreground" font="mono">
+                {approved ? "Approved" : "Draft"}
+              </Text>
+            </Stack>
           ) : null}
-          {hint ? <span>{hint}</span> : null}
+          {hint ? <Text>{hint}</Text> : null}
           {showAgent && playbook !== undefined ? (
-            <span>
+            <Text>
               {playbook ? "Agent follows your " : null}
               <Link href="/agents/playbooks/postmortem">
                 {playbook ? "playbook" : "Write a playbook"}
               </Link>
               {playbook ? null : " for the agent"}
-            </span>
+            </Text>
           ) : null}
-        </div>
+        </ComposerNote>
         <ComposerActions>
-          <div className="flex items-center gap-1">
+          <Stack direction="row" align="center" gap="1">
             <ComposerPreviewToggle />
             {postmortem ? (
               <ComposerIconButton
@@ -193,16 +198,12 @@ export function IncidentPostmortem({
                 disabled={busy}
                 onClick={() => draftWithAgent.mutate({ id: incident.id })}
               >
-                {draftWithAgent.isPending ? (
-                  <Loading className="animate-spin" />
-                ) : (
-                  <AI />
-                )}
+                {draftWithAgent.isPending ? <LoadingIcon /> : <AI />}
               </ComposerIconButton>
             ) : null}
-          </div>
+          </Stack>
           {/* Three verbs that differ in consequence; icons alone would not tell them apart. */}
-          <div className="flex items-center gap-2">
+          <Stack direction="row" align="center" gap="2">
             <Button
               size="sm"
               variant={canApprove ? "outline" : "default"}
@@ -239,7 +240,7 @@ export function IncidentPostmortem({
                 />
               </>
             ) : null}
-          </div>
+          </Stack>
         </ComposerActions>
       </ComposerFooter>
     </Composer>

@@ -32,8 +32,16 @@ rule, and the exception is in review.
 | shadcn primitives | `packages/ui/src/components/ui/` | Stock. Edited only as a documented last resort, see `packages/ui/AGENTS.md`. |
 | Public blocks | `packages/ui/src/components/blocks/` | Published registry. Imports nothing from an app; apps import them freely. |
 | Shared custom | `packages/ui/src/components/custom/` | Ours, used by more than one app. |
-| App kits | `apps/*/src/components/content/`, `common/` | Compound kits a whole app composes from. |
+| App kits | `apps/*/src/components/content/`, `common/`, `ui/`; `apps/web/src/content/mdx-components/` | Compound kits a whole app composes from. |
 | Feature rows | `apps/*/src/components/<feature>/` | What a feature renders with the kits. |
+| Routes | `apps/*/src/app/` | Pages and layouts, composed from the kits. |
+
+The first four rows are **kits**: raw HTML tags, `className` and `cn` / `cva`
+live there. Feature rows and routes are **locked**: they compose components and
+pass no `className` or `style`. Layout in a locked file comes from `Stack`,
+`Grid`, `Text` and `Icon` in `@openstatus/ui/components/custom`, whose props
+are enums from the token scale. The kit list is closed; adding a folder to it
+is a change to `tooling/ratchet/oxlint.json`.
 
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
@@ -71,8 +79,9 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 - `cva` for the visual axes of a part, `VariantProps` for the type. Status
   variants are `default | success | warning | destructive | info`, pinned with
   `satisfies Record<StatusVariant, string>` so a missing one fails typecheck.
-- `className` is for layout (margin, width, grid placement). It is not for
-  restyling a part's colors or type; add a variant instead.
+- Inside a kit, `className` is for layout (margin, width, grid placement). It
+  is not for restyling a part's colors or type; add a variant instead. A
+  locked file passes no `className` at all.
 - Prefer a boolean switch (`dot`, `plain`) over a new variant when it only
   removes chrome.
 - `gap-*` on flex and grid, never `space-x-*` / `space-y-*`. `size-*` when
@@ -80,8 +89,9 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 
 ### Primitives
 
-When a shadcn primitive is not enough, in order: pass `className`, wrap it in
-a kit part, add a variant to the wrapper. Editing `ui/` is a last resort with a
+When a shadcn primitive is not enough, in a kit, in order: pass `className`,
+wrap it in a kit part, add a variant to the wrapper. A locked file skips the
+first step: it gets a prop, a part or a layout primitive. Editing `ui/` is a last resort with a
 comment saying why. Shared UI comes from `@openstatus/ui`; an app never forks a
 primitive (`docs/adr/0003`).
 

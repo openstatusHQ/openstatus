@@ -11,7 +11,7 @@ import { useThemeBuilder } from "./theme-builder-provider";
 export function ThemePromptButton({
   onClick,
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof Button>, "className" | "style">) {
   const { theme } = useThemeBuilder();
   const { copy } = useCopyToClipboard();
   return (
@@ -25,7 +25,7 @@ export function ThemePromptButton({
         onClick?.(e);
       }}
     >
-      <Agent className="size-4" />
+      <Agent />
       Copy prompt
     </Button>
   );

@@ -29,7 +29,7 @@ const INDEX_TITLE = "External Status";
 const INDEX_DESCRIPTION =
   "Check if your external providers are working properly";
 
-// Mirrors getPillStyle in (landing)/status/external-service-pill so the OG label
+// Mirrors getPillStyle in components/content/external-service-pill so the OG label
 // matches the on-page pill.
 function getStatus(args: { indicator: string; status: string }): {
   label: string;

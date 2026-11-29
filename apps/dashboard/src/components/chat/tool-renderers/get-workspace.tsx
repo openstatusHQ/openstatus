@@ -1,10 +1,9 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-
-import type { DetailsTableData } from "./details-table";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { DetailsTableData } from "@/components/common/table/details-table";
 
 type Output = AgentToolOutput<"get_workspace">;
 

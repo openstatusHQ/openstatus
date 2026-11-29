@@ -119,6 +119,16 @@ const METRICS: Record<string, Metric> = {
   "trpc-mutation-is-tracked": {
     fix: "Add `.meta({ track: Events.X })`, or `.meta({ track: false })`.",
   },
+  // Outside a kit (`oxlint.json` lists the kit folders and the exemptions).
+  "ui-no-raw-html": {
+    fix: "Compose kit parts and the layout primitives (`Stack`, `Grid`, `Text`, `Icon` in @openstatus/ui/components/custom); a repeated visual is a new part in a kit.",
+  },
+  "ui-no-style-props": {
+    fix: "Use a prop or variant the component has, wrap it in a layout primitive, or add the variant to the kit part.",
+  },
+  "ui-no-class-helpers": {
+    fix: "Move the styled markup into a kit part; a locked file has no class string to build.",
+  },
   // In `src/hooks`: no wrapper hooks around a query.
   "no-restricted-imports": {
     fix: "Call `useQuery(trpc.x.queryOptions())` in the component instead of wrapping it in a hook.",

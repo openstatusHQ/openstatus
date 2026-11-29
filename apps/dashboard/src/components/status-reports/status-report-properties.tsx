@@ -1,17 +1,18 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 
-import { Link } from "@/components/common/link";
-import { StatusDot } from "@/components/common/status-dot";
+import { Link } from "@/components/common/link/link";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   Property,
   PropertyLabel,
   PropertyLink,
   PropertyList,
   PropertyValue,
-} from "@/components/content/property-list";
+} from "@/components/content/detail/property-list";
 import { statusVariants } from "@/data/status-report-updates.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -38,7 +39,7 @@ export function StatusReportProperties({
         <PropertyLabel>Status</PropertyLabel>
         <PropertyValue>
           <StatusDot variant={statusVariants[report.status]} />
-          <span className="capitalize">{report.status}</span>
+          <Text transform="capitalize">{report.status}</Text>
         </PropertyValue>
       </Property>
       <Property>
@@ -51,23 +52,20 @@ export function StatusReportProperties({
         <PropertyLabel>Incident</PropertyLabel>
         <PropertyValue>
           {incident ? (
-            <Link
-              href={`/incidents/${incident.id}`}
-              className="truncate font-normal"
-            >
+            <Link href={`/incidents/${incident.id}`} weight="normal" truncate>
               {incident.title}
             </Link>
           ) : (
-            <span className="text-muted-foreground">None</span>
+            <Text tone="muted">None</Text>
           )}
         </PropertyValue>
       </Property>
       <Property>
         <PropertyLabel>Timezone</PropertyLabel>
         <PropertyValue>
-          <span className="truncate" suppressHydrationWarning>
+          <Text truncate suppressHydrationWarning>
             {timezone}
-          </span>
+          </Text>
         </PropertyValue>
       </Property>
     </PropertyList>

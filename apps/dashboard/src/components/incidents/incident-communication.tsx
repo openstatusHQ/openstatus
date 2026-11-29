@@ -2,6 +2,7 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Add, Linked, Report as ReportIcon, Unlinked } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,31 +23,28 @@ import {
 } from "@openstatus/ui/components/ui/command";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Link } from "@/components/common/link";
-import { StatusDot } from "@/components/common/status-dot";
+import { Link } from "@/components/common/link/link";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   Property,
   PropertyLabel,
   PropertyList,
+  PropertyMenuContent,
+  PropertyMenuNote,
   PropertyMenuTrigger,
   PropertyValue,
-} from "@/components/content/property-list";
+} from "@/components/content/detail/property-list";
+import { FormComboboxContent } from "@/components/content/form/parts";
 import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
 import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
 import { statusVariants } from "@/data/status-report-updates.client";
@@ -82,7 +80,7 @@ export function IncidentCommunication({ incident }: { incident: Incident }) {
               Open channel
             </Link>
           ) : (
-            <span className="text-muted-foreground">No channel</span>
+            <Text tone="muted">No channel</Text>
           )}
         </PropertyValue>
       </Property>
@@ -133,13 +131,10 @@ function LinkedReport({
           <DropdownMenuTrigger asChild>
             <PropertyMenuTrigger>
               <StatusDot variant={statusVariants[report.status]} />
-              <span className="truncate">{report.title}</span>
+              <Text truncate>{report.title}</Text>
             </PropertyMenuTrigger>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-[var(--radix-dropdown-menu-trigger-width)]"
-          >
+          <PropertyMenuContent>
             <DropdownMenuItem onSelect={() => setComposing(true)}>
               <Add />
               Post public update
@@ -166,7 +161,7 @@ function LinkedReport({
                 </DropdownMenuItem>
               </>
             )}
-          </DropdownMenuContent>
+          </PropertyMenuContent>
         </DropdownMenu>
       </PropertyValue>
       {composing && fullReport ? (
@@ -253,18 +248,15 @@ function UnlinkedReport({ incident }: { incident: Incident }) {
       <PropertyLabel>Status report</PropertyLabel>
       <PropertyValue>
         {closed ? (
-          <span className="text-muted-foreground">Not published</span>
+          <Text tone="muted">Not published</Text>
         ) : linking ? (
           <Popover open onOpenChange={(open) => !open && setLinking(false)}>
             <PopoverTrigger asChild>
-              <PropertyMenuTrigger className="text-muted-foreground">
+              <PropertyMenuTrigger placeholder>
                 Search status reports...
               </PropertyMenuTrigger>
             </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-[var(--radix-popover-trigger-width)] p-0"
-            >
+            <FormComboboxContent align="start">
               <Command>
                 <CommandInput placeholder="Search status reports..." />
                 <CommandList>
@@ -278,32 +270,29 @@ function UnlinkedReport({ incident }: { incident: Incident }) {
                         onSelect={() => linkReport(r.id)}
                       >
                         <StatusDot variant={statusVariants[r.status]} />
-                        <span className="truncate">{r.title}</span>
-                        <span className="text-muted-foreground ml-auto truncate text-xs">
+                        <Text truncate>{r.title}</Text>
+                        <Text tone="muted" size="xs" truncate push>
                           {r.page.title}
-                        </span>
+                        </Text>
                       </CommandItem>
                     ))}
                   </CommandGroup>
                 </CommandList>
               </Command>
-            </PopoverContent>
+            </FormComboboxContent>
           </Popover>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <PropertyMenuTrigger className="text-muted-foreground">
+              <PropertyMenuTrigger placeholder>
                 Not published
               </PropertyMenuTrigger>
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-[var(--radix-dropdown-menu-trigger-width)]"
-            >
-              <DropdownMenuLabel className="text-muted-foreground font-normal whitespace-normal">
+            <PropertyMenuContent>
+              <PropertyMenuNote>
                 Nothing here is public. Customers only see what you publish on
                 your status page.
-              </DropdownMenuLabel>
+              </PropertyMenuNote>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setCreateOpen(true)}>
                 <Add />
@@ -315,7 +304,7 @@ function UnlinkedReport({ incident }: { incident: Incident }) {
                   Link existing
                 </DropdownMenuItem>
               ) : null}
-            </DropdownMenuContent>
+            </PropertyMenuContent>
           </DropdownMenu>
         )}
       </PropertyValue>

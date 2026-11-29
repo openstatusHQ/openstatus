@@ -1,12 +1,15 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 
-import { CONTENT_IMAGE_SIZES } from "../../../../content/image-sizes";
+import { Prose, ProseHeroImage } from "@/components/content/prose";
+
+import { JsonLd } from "../../../../components/common/json-ld";
+import { ContentMetadata } from "../../../../components/content/listing/metadata";
+import { ContentPagination } from "../../../../components/content/listing/pagination";
 import { CustomMDX } from "../../../../content/mdx";
 import { sections } from "../../../../content/sections";
 import { getUseCasePages } from "../../../../content/utils";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
 import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -17,8 +20,6 @@ import {
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
 } from "../../../../lib/metadata/structured-data";
-import { ContentMetadata } from "../../content-metadata";
-import { ContentPagination } from "../../content-pagination";
 
 export const dynamicParams = false;
 
@@ -78,25 +79,15 @@ export default async function UseCase({
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <Prose>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{post.metadata.hero ?? post.metadata.title}</h1>
+      <Text as="h1">{post.metadata.hero ?? post.metadata.title}</Text>
       <ContentMetadata data={post} />
       {post.metadata.image ? (
-        <div className="border-border relative aspect-video w-full overflow-hidden border">
-          <Image
-            src={post.metadata.image}
-            alt={post.metadata.title}
-            fill
-            sizes={CONTENT_IMAGE_SIZES}
-            loading="eager"
-            fetchPriority="high"
-            className="object-contain"
-          />
-        </div>
+        <ProseHeroImage src={post.metadata.image} alt={post.metadata.title} />
       ) : null}
       <CustomMDX source={post.content} />
       <ContentPagination prev={previousPost} next={nextPost} />
-    </section>
+    </Prose>
   );
 }

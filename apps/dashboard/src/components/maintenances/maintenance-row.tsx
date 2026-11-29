@@ -1,14 +1,15 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/status-dot";
 import {
   EventRow,
   EventRowActions,
   EventRowActor,
+  EventRowButton,
   EventRowContent,
   EventRowDate,
   EventRowDuration,
@@ -16,7 +17,7 @@ import {
   EventRowMeta,
   EventRowStatus,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { MaintenanceRowActions } from "@/components/data-table/maintenances/data-table-row-actions";
 import { maintenanceStatusConfig } from "@/data/overview-events.client";
 import {
@@ -63,9 +64,9 @@ export function MaintenanceRow({
         <StatusDot
           variant={kind ? "info" : maintenanceStatusConfig[status].variant}
         />
-        <span>
+        <Text>
           {kind ? "Maintenance" : maintenanceStatusConfig[status].label}
-        </span>
+        </Text>
       </EventRowStatus>
       <EventRowContent>
         <EventRowTitle
@@ -81,20 +82,15 @@ export function MaintenanceRow({
           {meta
             .filter((item) => item !== null)
             .map((item) => (
-              <span key={item}>{item}</span>
+              <Text key={item}>{item}</Text>
             ))}
         </EventRowMeta>
       </EventRowContent>
       <EventRowActions>
         {status === "completed" ? null : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7"
-            onClick={() => setEditOpen(true)}
-          >
+          <EventRowButton variant="outline" onClick={() => setEditOpen(true)}>
             Edit
-          </Button>
+          </EventRowButton>
         )}
       </EventRowActions>
       <EventRowActor

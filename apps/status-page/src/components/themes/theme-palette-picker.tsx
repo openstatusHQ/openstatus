@@ -2,13 +2,10 @@
 
 import { Theme } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import { useSidebar } from "@openstatus/ui/components/ui/sidebar";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
+import { Tooltip, TooltipTrigger } from "@openstatus/ui/components/ui/tooltip";
+
+import { TooltipContentShortcut } from "../common/tooltip-shortcut";
 
 export function ThemePalettePicker() {
   const { toggleSidebar } = useSidebar();
@@ -16,16 +13,12 @@ export function ThemePalettePicker() {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button size="icon" variant="outline" onClick={toggleSidebar}>
-          <Theme className="size-4" />
+          <Theme />
         </Button>
       </TooltipTrigger>
-      <TooltipContent className="flex items-center gap-2">
+      <TooltipContentShortcut keys={["⌘", "B"]}>
         Toggle Sidebar
-        <KbdGroup>
-          <Kbd>⌘</Kbd>
-          <Kbd>B</Kbd>
-        </KbdGroup>
-      </TooltipContent>
+      </TooltipContentShortcut>
     </Tooltip>
   );
 }

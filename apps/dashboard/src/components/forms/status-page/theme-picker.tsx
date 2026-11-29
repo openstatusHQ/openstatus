@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Expand } from "@openstatus/icons";
 import { THEMES, THEME_KEYS, type ThemeKey } from "@openstatus/theme-store";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Command,
   CommandEmpty,
@@ -12,16 +12,20 @@ import {
   CommandList,
 } from "@openstatus/ui/components/ui/command";
 import { FormControl } from "@openstatus/ui/components/ui/form";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
+import {
+  ColorSwatch,
+  ColorSwatches,
+} from "@/components/common/picker/color-swatches";
+import {
+  FormComboboxCheck,
+  FormComboboxContent,
+  FormComboboxTrigger,
+} from "@/components/content/form/parts";
 
 // Color swatches shown next to each theme option. Mirrors the playground
 // convention at `apps/status-page/.../public/client.tsx`.
@@ -45,16 +49,11 @@ export function ThemeSwatches({ themeKey }: { themeKey: ThemeKey }) {
   const palette =
     mounted && resolvedTheme === "dark" ? theme.dark : theme.light;
   return (
-    <div className="flex shrink-0 items-center -space-x-1">
+    <ColorSwatches>
       {SWATCH_VARS.map((cssVar) => (
-        <span
-          key={cssVar}
-          aria-hidden
-          className="border-border ring-background size-3 rounded-full border ring-1"
-          style={{ background: palette[cssVar] }}
-        />
+        <ColorSwatch key={cssVar} color={palette[cssVar]} />
       ))}
-    </div>
+    </ColorSwatches>
   );
 }
 
@@ -70,27 +69,17 @@ export function ThemePickerPopover({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <FormControl>
-          <Button
-            variant="outline"
-            role="combobox"
-            className={cn(
-              "w-full min-w-0 justify-between",
-              !value && "text-muted-foreground",
-            )}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+          <FormComboboxTrigger width="shrink" empty={!value}>
+            <Stack direction="row" align="center" gap="2" grow>
               <ThemeSwatches themeKey={value} />
-              <span className="truncate">
-                {THEMES[value]?.name ?? "Select a theme"}
-              </span>
-            </div>
-            <Expand className="shrink-0 opacity-50" />
-          </Button>
+              <Text truncate>{THEMES[value]?.name ?? "Select a theme"}</Text>
+            </Stack>
+          </FormComboboxTrigger>
         </FormControl>
       </PopoverTrigger>
-      <PopoverContent className="p-0" align="start">
+      <FormComboboxContent width="default" align="start">
         <Command>
-          <CommandInput placeholder="Search themes..." className="h-9" />
+          <CommandInput placeholder="Search themes..." />
           <CommandList>
             <CommandEmpty>
               No themes found. Browse{" "}
@@ -112,20 +101,15 @@ export function ThemePickerPopover({
                     }}
                   >
                     <ThemeSwatches themeKey={key} />
-                    <span className="truncate">{name}</span>
-                    <Check
-                      className={cn(
-                        "ml-auto",
-                        key === value ? "opacity-100" : "opacity-0",
-                      )}
-                    />
+                    <Text truncate>{name}</Text>
+                    <FormComboboxCheck selected={key === value} />
                   </CommandItem>
                 );
               })}
             </CommandGroup>
           </CommandList>
         </Command>
-      </PopoverContent>
+      </FormComboboxContent>
     </Popover>
   );
 }

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ButtonLimited } from "@/components/common/button/button-limited";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -22,17 +23,16 @@ export function CreateMonitorButton() {
   return (
     <>
       {limitReached ? (
-        <Button
+        <ButtonLimited
           data-section="action"
           data-track="paywall_viewed"
           data-limit="monitors"
           size="sm"
-          data-limited={limitReached}
-          className="data-[limited=true]:opacity-80"
+          limited={limitReached}
           onClick={() => setOpenDialog(true)}
         >
           Create monitor
-        </Button>
+        </ButtonLimited>
       ) : (
         <Button data-section="action" size="sm" asChild>
           <Link href="/monitors/create">Create monitor</Link>

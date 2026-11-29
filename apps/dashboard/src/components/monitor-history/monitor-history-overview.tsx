@@ -4,21 +4,20 @@ import { Calendar } from "@openstatus/icons";
 import { StatusBarEvent } from "@openstatus/ui/components/blocks/status-bar";
 import { StatusCalendar } from "@openstatus/ui/components/blocks/status-calendar";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
 import { format } from "date-fns";
 import { useMemo } from "react";
 
+import {
+  MetricStrip,
+  MetricStripAside,
+  MetricStripLabel,
+} from "@/components/content/chart/metric-strip";
 import {
   Activity,
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
-import {
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity";
 import {
   EventGroup,
   EventGroupCount,
@@ -26,16 +25,27 @@ import {
   EventGroupHeader,
   EventGroupHint,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
 import {
-  MetricStrip,
-  MetricStripAside,
-  MetricStripButton,
-  MetricStripLabel,
-  MetricStripRow,
-  MetricStripValue,
-} from "@/components/metric/metric-strip";
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  DayBreakdown,
+  DayBreakdownRow,
+  HistoryDot,
+  MonthStripBar,
+  MonthStripButton,
+  MonthStripDots,
+  MonthStripRow,
+  MonthStripValue,
+  MonthStripYear,
+} from "@/components/content/history/history";
+import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incident-row";
 import { dayKey } from "@/data/activity.client";
 import {
@@ -99,22 +109,17 @@ function DayCard({
   ];
   if (showRuns) rows.push(["runs", checksLine(day.runs, "runs")]);
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+    <DayBreakdown>
       {rows.map(([key, value]) => (
-        <div
+        <DayBreakdownRow
           key={key}
-          className={cn(
-            "col-span-2 grid grid-cols-subgrid",
-            key !== source && "text-muted-foreground",
-          )}
+          label={historySourceLabel[key]}
+          active={key === source}
         >
-          <dt className={cn(key === source && "font-medium")}>
-            {historySourceLabel[key]}
-          </dt>
-          <dd className="text-right font-mono tabular-nums">{value}</dd>
-        </div>
+          {value}
+        </DayBreakdownRow>
       ))}
-    </dl>
+    </DayBreakdown>
   );
 }
 
@@ -229,11 +234,7 @@ export function MonitorHistoryOverview({
           </Tabs>
         </ActivityHeader>
         <MetricStrip>
-          <MetricStripRow
-            className={cn(
-              months.length > 12 && "@3xl:grid-flow-row @3xl:grid-cols-12",
-            )}
-          >
+          <MonthStripRow count={months.length}>
             {months.map((m, i) => {
               const year = m.key.slice(0, 4);
               // only where the strip crosses into an older year
@@ -248,65 +249,43 @@ export function MonitorHistoryOverview({
                   ? formatDowntime(m.downtimeMs)
                   : formatAvailability(checkSuccess(c));
               return (
-                <MetricStripButton
+                <MonthStripButton
                   key={m.key}
                   aria-pressed={m === selected}
                   aria-label={`${monthKeyToFullLabel(m.key)}: ${value}`}
                   onClick={() => setSelected(m.key)}
-                  className="flex-wrap"
                 >
                   <MetricStripLabel>
                     {format(monthKeyToDate(m.key), "MMM")}
-                    {showYear ? (
-                      <span className="ml-1 text-xs">{year}</span>
-                    ) : null}
+                    {showYear ? <MonthStripYear>{year}</MonthStripYear> : null}
                   </MetricStripLabel>
-                  <span
-                    aria-hidden
-                    className="hidden h-8 w-full items-end border-b @3xl:flex"
-                  >
-                    {ratio > 0 ? (
-                      <span
-                        className={cn(
-                          "w-full rounded-t-xs",
-                          m === selected
-                            ? "bg-foreground/70"
-                            : "bg-foreground/15",
-                        )}
-                        style={{ height: `${Math.max(6, ratio * 100)}%` }}
-                      />
-                    ) : null}
-                  </span>
-                  <MetricStripValue className="text-sm">
+                  <MonthStripBar
+                    ratio={ratio > 0 ? ratio : null}
+                    selected={m === selected}
+                  />
+                  <MonthStripValue>
                     {value}
                     {c && c.error > 0 ? (
-                      <MetricStripAside className="hidden @3xl:inline">
+                      <MetricStripAside wide>
                         {formatNumber(c.error)}
                       </MetricStripAside>
                     ) : null}
-                  </MetricStripValue>
+                  </MonthStripValue>
                   {source === "outages" ? (
-                    <span
-                      aria-hidden
-                      className="order-last flex h-1.5 basis-full flex-wrap gap-0.5 overflow-hidden @3xl:basis-auto"
-                    >
+                    <MonthStripDots>
                       {m.incidents.map((incident) => (
-                        <span
+                        <HistoryDot
                           key={incident.id}
-                          className={cn(
-                            "size-1.5 rounded-lg",
-                            incident.excusedAt
-                              ? "bg-muted-foreground/50"
-                              : "bg-destructive",
-                          )}
+                          kind={incident.excusedAt ? "excused" : "incident"}
+                          size="sm"
                         />
                       ))}
-                    </span>
+                    </MonthStripDots>
                   ) : null}
-                </MetricStripButton>
+                </MonthStripButton>
               );
             })}
-          </MetricStripRow>
+          </MonthStripRow>
         </MetricStrip>
       </Activity>
 

@@ -1,12 +1,26 @@
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { JsonLd } from "../../../../components/common/json-ld";
+import {
+  DocsColumn,
+  DocsEditLink,
+  DocsPageFooter,
+  DocsPageMeta,
+} from "../../../../components/content/docs/page";
+import {
+  DocsRail,
+  DocsRailSticky,
+} from "../../../../components/content/docs/shell";
 import {
   ContentBoxDescription,
   ContentBoxLink,
   ContentBoxTitle,
-} from "../../../(landing)/content-box";
-import { ContentPagination } from "../../../(landing)/content-pagination";
+} from "../../../../components/content/listing/box";
+import { ContentPagination } from "../../../../components/content/listing/pagination";
+import { Prose } from "../../../../components/content/prose";
 import {
   getDocs,
   getDocsNodeDescription,
@@ -31,7 +45,6 @@ import {
 import { CustomMDX } from "../../../../content/mdx";
 import { Grid } from "../../../../content/mdx-components/grid";
 import { extractHeadings } from "../../../../content/toc";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
 import {
   BASE_URL,
   getPageMetadata,
@@ -128,12 +141,12 @@ function DocsContainerLanding({ node }: { node: DocsNavNode }) {
   ]);
 
   return (
-    <div className="min-w-0 flex-1 space-y-8">
+    <DocsColumn>
       <JsonLd graph={jsonLDGraph} />
       <DocsSubNav />
-      <section className="prose dark:prose-invert max-w-none">
-        <h1>{node.label}</h1>
-        {description ? <p>{description}</p> : null}
+      <Prose>
+        <Text as="h1">{node.label}</Text>
+        {description ? <Text as="p">{description}</Text> : null}
         <Grid cols={2}>
           {node.children?.map((card) => {
             const description = getDocsNodeDescription(card);
@@ -147,8 +160,8 @@ function DocsContainerLanding({ node }: { node: DocsNavNode }) {
             );
           })}
         </Grid>
-      </section>
-    </div>
+      </Prose>
+    </DocsColumn>
   );
 }
 
@@ -197,47 +210,42 @@ export default async function DocsPage({
   ]);
 
   return (
-    <div className="flex gap-8">
+    <Stack direction="row" gap="8">
       <JsonLd graph={jsonLDGraph} />
-      <div className="min-w-0 flex-1 space-y-8">
+      <DocsColumn>
         <DocsSubNav />
-        <article className="prose dark:prose-invert max-w-none">
-          <h1>{doc.metadata.hero ?? doc.metadata.title}</h1>
+        <Prose as="article">
+          <Text as="h1">{doc.metadata.hero ?? doc.metadata.title}</Text>
           <CustomMDX source={doc.content} />
-        </article>
-        <div className="space-y-4">
-          <div className="text-muted-foreground flex flex-row flex-wrap justify-between gap-x-4 gap-y-2 text-sm">
-            <a
-              href={`${EDIT_BASE}/${joined}.mdx`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ease hover:text-foreground transition-colors duration-150 motion-reduce:transition-none"
-            >
+        </Prose>
+        <DocsPageFooter>
+          <DocsPageMeta>
+            <DocsEditLink href={`${EDIT_BASE}/${joined}.mdx`}>
               Edit this page on GitHub
-            </a>
+            </DocsEditLink>
             {lastUpdated ? (
-              <span>
+              <Text>
                 Last updated{" "}
                 {lastUpdated.toLocaleDateString("en-us", {
                   month: "short",
                   day: "2-digit",
                   year: "numeric",
                 })}
-              </span>
+              </Text>
             ) : null}
-          </div>
+          </DocsPageMeta>
 
           <ContentPagination prev={prev} next={next} />
-        </div>
-      </div>
+        </DocsPageFooter>
+      </DocsColumn>
 
-      <aside className="hidden w-56 shrink-0 xl:block">
-        <div className="sticky top-4 max-h-[calc(100vh-2rem)] space-y-2 overflow-y-auto">
+      <DocsRail from="xl">
+        <DocsRailSticky stacked>
           <TableOfContents items={toc} />
           <DocsFeedback />
           <DocsAskAi title={doc.metadata.title} />
-        </div>
-      </aside>
-    </div>
+        </DocsRailSticky>
+      </DocsRail>
+    </Stack>
   );
 }

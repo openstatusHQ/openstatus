@@ -17,11 +17,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@openstatus/ui/components/ui/dialog";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useTheme } from "next-themes";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CodeTextarea } from "../common/code-textarea";
+import { ProseCode } from "../content/layout/prose";
 import { useThemeBuilder } from "./theme-builder-provider";
 
 function applyParsedTheme(theme: Theme, parsed: ParsedThemeInput): Theme {
@@ -37,7 +38,9 @@ function applyParsedTheme(theme: Theme, parsed: ParsedThemeInput): Theme {
 }
 
 /** Applies a pasted theme (JSON, `.ts` file, CSS or bare declarations) to the builder. */
-export function ThemePasteDialog(props: React.ComponentProps<typeof Button>) {
+export function ThemePasteDialog(
+  props: Omit<React.ComponentProps<typeof Button>, "className" | "style">,
+) {
   const { setTheme } = useThemeBuilder();
   const { resolvedTheme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -73,26 +76,25 @@ export function ThemePasteDialog(props: React.ComponentProps<typeof Button>) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button {...props}>
-          <Code className="size-4" />
+          <Code />
           Paste
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Paste a theme</DialogTitle>
           <DialogDescription>
             JSON or the TypeScript theme file, as your agent or the copy button
-            produced it. <code>:root</code> / <code>.dark</code> CSS blocks work
-            too, and bare <code>--name: value;</code> lines apply to the {mode}{" "}
+            produced it. <ProseCode>:root</ProseCode> /{" "}
+            <ProseCode>.dark</ProseCode> CSS blocks work too, and bare{" "}
+            <ProseCode>--name: value;</ProseCode> lines apply to the {mode}{" "}
             mode.
           </DialogDescription>
         </DialogHeader>
-        <Textarea
+        <CodeTextarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={`{\n  "id": "my-theme",\n  "name": "My Theme",\n  "light": { "--primary": "oklch(0.6 0.1 250)" },\n  "dark": { "--primary": "oklch(0.8 0.1 250)" }\n}`}
-          // no ligatures — Geist Mono merges "--" into a single long-dash glyph
-          className="field-sizing-fixed h-64 font-mono text-xs [font-variant-ligatures:none]"
           autoFocus
         />
         <DialogFooter>
@@ -100,7 +102,7 @@ export function ThemePasteDialog(props: React.ComponentProps<typeof Button>) {
             Cancel
           </Button>
           <Button onClick={apply} disabled={text.trim().length === 0}>
-            <Check className="size-4" />
+            <Check />
             Apply
           </Button>
         </DialogFooter>

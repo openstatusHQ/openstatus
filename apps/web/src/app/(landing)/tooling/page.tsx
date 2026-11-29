@@ -1,9 +1,18 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../../components/common/json-ld";
+import {
+  ContentBoxDescription,
+  ContentBoxLink,
+  ContentBoxTitle,
+  ContentBoxUrl,
+} from "../../../components/content/listing/box";
 import { components } from "../../../content/mdx";
 import { sections } from "../../../content/sections";
 import { getToolingPages } from "../../../content/utils";
-import { JsonLd } from "../../../lib/metadata/json-ld";
 import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -11,12 +20,6 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
 } from "../../../lib/metadata/structured-data";
-import {
-  ContentBoxDescription,
-  ContentBoxLink,
-  ContentBoxTitle,
-  ContentBoxUrl,
-} from "../content-box";
 
 export const metadata: Metadata = getListingMetadata(sections.tooling);
 
@@ -28,9 +31,9 @@ export default function ToolingListPage() {
     getJsonLDItemList(pages, "/tooling"),
   ]);
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <Prose>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{sections.tooling.label}</h1>
+      <Text as="h1">{sections.tooling.label}</Text>
       <components.Grid cols={2}>
         {pages.map((page) => (
           <ContentBoxLink key={page.slug} href={`/tooling/${page.slug}`}>
@@ -42,6 +45,6 @@ export default function ToolingListPage() {
           </ContentBoxLink>
         ))}
       </components.Grid>
-    </section>
+    </Prose>
   );
 }

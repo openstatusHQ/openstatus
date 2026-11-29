@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-import { cn } from "../lib/utils";
+import {
+  NavList,
+  NavListAnchor,
+  NavListHeading,
+  NavListItem,
+  NavListSection,
+} from "../components/content/site/nav-list";
 import type { TocItem } from "./toc";
 
 function useActiveHeading(items: TocItem[]) {
@@ -52,24 +58,21 @@ export function TableOfContents({ items }: { items: TocItem[] }) {
   if (items.length === 0) return null;
 
   return (
-    <nav aria-label="Table of contents" className="text-sm">
-      <p className="text-foreground py-2 font-mono font-medium">On this page</p>
-      <ul>
+    <NavListSection as="nav" aria-label="Table of contents">
+      <NavListHeading>On this page</NavListHeading>
+      <NavList>
         {items.map((item) => (
-          <li key={item.slug}>
-            <a
+          <NavListItem key={item.slug}>
+            <NavListAnchor
               href={`#${item.slug}`}
-              className={cn(
-                "ease text-muted-foreground hover:bg-muted hover:text-foreground block py-2 break-words transition-colors duration-150 motion-reduce:transition-none",
-                item.depth === 2 ? "pl-2" : "pl-4",
-                active === item.slug && "bg-muted text-foreground",
-              )}
+              level={item.depth}
+              active={active === item.slug}
             >
               {item.text}
-            </a>
-          </li>
+            </NavListAnchor>
+          </NavListItem>
         ))}
-      </ul>
-    </nav>
+      </NavList>
+    </NavListSection>
   );
 }

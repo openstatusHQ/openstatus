@@ -4,12 +4,14 @@ import type {
   ApprovalBefore,
 } from "@openstatus/services/agent-tools";
 
-import type { ChangeRow } from "@/components/common/changes-table";
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ChangeRow } from "@/components/common/table/changes-table";
+import type { DetailsTableData } from "@/components/common/table/details-table";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import {
   IncidentSeverityBadge,
   IncidentStatusBadge,
@@ -17,8 +19,6 @@ import {
 import { entityKinds } from "@/data/entity-refs.client";
 
 import { fieldChanges, idRow } from "./before-diff";
-import type { DetailsTableData } from "./details-table";
-import type { ResultTableData } from "./result-table";
 
 export function listIncidentsTable(
   output: AgentToolOutput<"list_incidents">,

@@ -1,24 +1,24 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import type { ColumnDef } from "@tanstack/react-table";
 import Link from "next/link";
 
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
-import { cn } from "@/lib/utils";
 
-import { TableCellBadge } from "../table-cell-badge";
-import { TableCellDate } from "../table-cell-date";
-import { TableCellEmpty } from "../table-cell-empty";
-import { TableCellMetadata } from "../table-cell-metadata";
-import { TableCellText } from "../table-cell-text";
+import { TableCellBadge } from "../../common/table-cell/badge";
+import { TableCellDate } from "../../common/table-cell/date";
+import { TableCellEmpty } from "../../common/table-cell/empty";
+import { TableCellMetadata } from "../../common/table-cell/metadata";
+import { TableCellText } from "../../common/table-cell/text";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type PrivateLocation = RouterOutputs["privateLocation"]["list"][number];
 
-const statusClassName: Record<string, string> = {
-  active: "text-success",
-  error: "text-destructive",
+const statusTone: Record<string, "success" | "destructive"> = {
+  active: "success",
+  error: "destructive",
 };
 
 export const columns: ColumnDef<PrivateLocation>[] = [
@@ -37,12 +37,7 @@ export const columns: ColumnDef<PrivateLocation>[] = [
     enableHiding: false,
     cell: ({ row }) => {
       const value = String(row.getValue("status"));
-      return (
-        <TableCellText
-          value={value}
-          className={cn("font-mono", statusClassName[value])}
-        />
-      );
+      return <TableCellText value={value} mono tone={statusTone[value]} />;
     },
   },
   {
@@ -75,13 +70,13 @@ export const columns: ColumnDef<PrivateLocation>[] = [
       const value = row.getValue("monitors");
       if (Array.isArray(value) && value.length > 0 && "name" in value[0]) {
         return (
-          <div className="flex flex-wrap gap-1">
+          <Stack direction="row" wrap gap="1">
             {value.map((m) => (
               <Link href={`/monitors/${m.id}`} key={m.id}>
                 <TableCellBadge value={m.name} />
               </Link>
             ))}
-          </div>
+          </Stack>
         );
       }
       return <TableCellEmpty>No monitors</TableCellEmpty>;

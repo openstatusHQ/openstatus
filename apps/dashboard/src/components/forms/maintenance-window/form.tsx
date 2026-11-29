@@ -2,6 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { monitorMaintenanceWindowModes } from "@openstatus/db/src/schema/monitor_maintenance_windows/constants";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
@@ -13,12 +15,7 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { Label } from "@openstatus/ui/components/ui/label";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
-import { cn } from "@openstatus/ui/lib/utils";
+import { RadioGroupItem } from "@openstatus/ui/components/ui/radio-group";
 import { isTRPCClientError } from "@trpc/client";
 import { addHours } from "date-fns";
 import React, { useTransition } from "react";
@@ -26,16 +23,24 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
-import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+import { InlineCode } from "@/components/common/inline/inline-code";
+import { DateTimePicker } from "@/components/common/picker/date-time-picker";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { FormCardItem } from "@/components/content/form/layout";
+import {
+  OptionCard,
+  OptionCardRadioGroup,
+  OptionCardText,
+} from "@/components/content/form/option-card";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   maintenanceWindowModeDescriptions,
   maintenanceWindowModeLabels,
@@ -56,27 +61,10 @@ const schema = z
 
 export type FormValues = z.infer<typeof schema>;
 
-// radio items and checkboxes both set data-state="checked"
-function OptionLabel({
-  className,
-  ...props
-}: React.ComponentProps<typeof Label>) {
-  return (
-    <Label
-      className={cn(
-        "hover:bg-muted/50 has-data-[state=checked]:bg-muted/50 flex min-w-0 items-start gap-3 rounded-lg border p-3 font-normal",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export function FormMaintenanceWindow({
   defaultValues,
   monitors,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit" | "defaultValue"> & {
   defaultValues?: Partial<FormValues>;
@@ -125,17 +113,13 @@ export function FormMaintenanceWindow({
   const zoneNote = (
     <>
       Shown in your timezone (
-      <code className="font-commit-mono text-foreground/70">{timezone}</code>).
+      <InlineCode variant="muted">{timezone}</InlineCode>).
     </>
   );
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormCardContent>
           <FormField
             control={form.control}
@@ -160,12 +144,12 @@ export function FormMaintenanceWindow({
             control={form.control}
             name="from"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>Start</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
-                    className="w-[240px]"
+                    width="field"
                     onChange={(date) => {
                       // a start moved past the end drags the end along, keeping the duration
                       if (watchTo && date > watchTo) {
@@ -182,7 +166,7 @@ export function FormMaintenanceWindow({
                 </FormControl>
                 <FormDescription>{zoneNote}</FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         </FormCardContent>
@@ -192,18 +176,18 @@ export function FormMaintenanceWindow({
             control={form.control}
             name="to"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>End</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
                     onChange={field.onChange}
-                    className="w-[240px]"
+                    width="field"
                   />
                 </FormControl>
                 <FormDescription>{zoneNote}</FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         </FormCardContent>
@@ -216,28 +200,27 @@ export function FormMaintenanceWindow({
               <FormItem>
                 <FormLabel>Checks</FormLabel>
                 <FormControl>
-                  <RadioGroup
+                  <OptionCardRadioGroup
                     value={field.value}
                     onValueChange={field.onChange}
-                    className="grid gap-2"
                   >
                     {monitorMaintenanceWindowModes.map((mode) => (
-                      <OptionLabel key={mode} htmlFor={`window-mode-${mode}`}>
+                      <OptionCard key={mode} htmlFor={`window-mode-${mode}`}>
                         <RadioGroupItem
                           value={mode}
                           id={`window-mode-${mode}`}
                         />
-                        <span className="flex flex-col gap-1">
-                          <span className="font-medium">
+                        <OptionCardText>
+                          <Text weight="medium">
                             {maintenanceWindowModeLabels[mode]}
-                          </span>
-                          <span className="text-muted-foreground text-xs">
+                          </Text>
+                          <Text size="xs" tone="muted">
                             {maintenanceWindowModeDescriptions[mode]}
-                          </span>
-                        </span>
-                      </OptionLabel>
+                          </Text>
+                        </OptionCardText>
+                      </OptionCard>
                     ))}
-                  </RadioGroup>
+                  </OptionCardRadioGroup>
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -256,11 +239,11 @@ export function FormMaintenanceWindow({
                   Every selected monitor is in maintenance for the whole window.
                 </FormDescription>
                 {monitors.length ? (
-                  <div className="grid gap-2">
+                  <Grid gap="2">
                     {monitors.map((monitor) => {
                       const id = `window-monitor-${monitor.id}`;
                       return (
-                        <OptionLabel key={monitor.id} htmlFor={id}>
+                        <OptionCard key={monitor.id} htmlFor={id}>
                           <Checkbox
                             id={id}
                             checked={field.value.includes(monitor.id)}
@@ -272,16 +255,16 @@ export function FormMaintenanceWindow({
                               )
                             }
                           />
-                          <span className="flex min-w-0 flex-col gap-1">
-                            <span className="font-medium">{monitor.name}</span>
-                            <span className="text-muted-foreground truncate font-mono text-xs">
+                          <OptionCardText>
+                            <Text weight="medium">{monitor.name}</Text>
+                            <Text size="xs" tone="muted" font="mono" truncate>
                               {monitor.url}
-                            </span>
-                          </span>
-                        </OptionLabel>
+                            </Text>
+                          </OptionCardText>
+                        </OptionCard>
                       );
                     })}
-                  </div>
+                  </Grid>
                 ) : (
                   <EmptyStateContainer>
                     <EmptyStateTitle>No monitors found</EmptyStateTitle>
@@ -292,7 +275,7 @@ export function FormMaintenanceWindow({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

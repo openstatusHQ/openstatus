@@ -1,22 +1,16 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@openstatus/ui/components/ui/dialog";
-import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
-import Link from "next/link";
+import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import {
@@ -28,27 +22,63 @@ import {
   useTransition,
 } from "react";
 
+import { Code, CodeBlock } from "@/components/common/code";
+import { Anchor } from "@/components/common/link";
+import {
+  ToolDialogBody,
+  ToolDialogContent,
+  ToolTabsContent,
+  ToolTabsList,
+  ToolTabsTrigger,
+} from "@/components/content/tool/dialog";
+import {
+  ToolButton,
+  ToolButtonLink,
+  ToolForm,
+  type ToolHeader,
+  ToolHeadersEditor,
+  ToolInput,
+  ToolTextButton,
+} from "@/components/content/tool/form";
+import {
+  ToolCallout,
+  ToolDisclosure,
+  ToolDisclosureSummary,
+  ToolList,
+  ToolNote,
+} from "@/components/content/tool/page";
+import {
+  ToolLegendChip,
+  ToolStatusSquare,
+} from "@/components/content/tool/status";
+import {
+  ToolTable,
+  ToolTableBody,
+  ToolTableCaption,
+  ToolTableCell,
+  ToolTableHead,
+  ToolTableHeader,
+  ToolTableRow,
+} from "@/components/content/tool/table";
+
 import type {
   HealthCheckReport,
   StepResult,
   ToolInfo,
 } from "../../../../lib/mcp/health-check";
 import { toast } from "../../../../lib/toast";
-import { cn } from "../../../../lib/utils";
 import { searchParamsParsers } from "./search-params";
 import {
   STEP_REQUEST_BODIES,
   type StepKey,
-  VERDICT_DOT,
   VERDICT_LABEL,
+  VERDICT_TONE,
   formatResponseBody,
   originOf,
-  statusDotClass,
+  statusDotTone,
 } from "./utils";
 
 const SAMPLE_URLS = ["https://hf.co/mcp", "https://mcp.context7.com/mcp"];
-
-type HeaderRow = { key: string; value: string };
 
 type ApiResponse =
   | { id: string; report: HealthCheckReport }
@@ -102,7 +132,7 @@ function useMcpHealthContext() {
 
 export function Form({ defaultUrl = "" }: { defaultUrl?: string }) {
   const { setReport, setId } = useMcpHealthContext();
-  const [headers, setHeaders] = useState<HeaderRow[]>([]);
+  const [headers, setHeaders] = useState<ToolHeader[]>([]);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -164,136 +194,67 @@ export function Form({ defaultUrl = "" }: { defaultUrl?: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-        <div className="col-span-3 md:col-span-4">
-          <Input
+    <ToolForm onSubmit={handleSubmit}>
+      <Grid cols={{ base: "3", sm: "4", md: "5" }} gap="2">
+        <GridItem span={{ base: "3", md: "4" }}>
+          <ToolInput
             name="url"
             placeholder="https://example.com/mcp"
-            className="h-auto! rounded-none px-3 py-2 text-base md:text-base"
             defaultValue={defaultUrl}
             autoComplete="off"
             spellCheck={false}
             inputMode="url"
             required
           />
-        </div>
-        <div className="col-span-3 sm:col-span-1">
-          <Button
+        </GridItem>
+        <GridItem span={{ base: "3", sm: "1" }}>
+          <ToolButton
             type="submit"
             variant="default"
-            className="h-full w-full rounded-none px-3 py-2 text-base"
+            stretch
+            fill
             disabled={isPending}
           >
             {isPending ? "Submitting..." : "Submit"}
-          </Button>
-        </div>
-      </div>
+          </ToolButton>
+        </GridItem>
+      </Grid>
       <SampleHint />
-      <HeadersEditor
-        headers={headers}
-        setHeaders={setHeaders}
+      <ToolNote>
+        <Code>Content-Type: application/json</Code> and{" "}
+        <Code>Accept: application/json, text/event-stream</Code> are sent on
+        every request.
+      </ToolNote>
+      <ToolHeadersEditor
+        value={headers}
+        onValueChange={setHeaders}
+        keyPlaceholder="Key (e.g. Authorization)"
         disabled={isPending}
       />
-    </form>
-  );
-}
-
-function HeadersEditor({
-  headers,
-  setHeaders,
-  disabled,
-}: {
-  headers: HeaderRow[];
-  setHeaders: React.Dispatch<React.SetStateAction<HeaderRow[]>>;
-  disabled?: boolean;
-}) {
-  return (
-    <div>
-      <p className="text-muted-foreground text-sm">
-        <code>Content-Type: application/json</code> and{" "}
-        <code>Accept: application/json, text/event-stream</code> are sent on
-        every request.
-      </p>
-      <div className="grid grid-cols-5 gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="col-span-2 h-auto! rounded-none px-3 py-2 text-base"
-          onClick={() => setHeaders((h) => [...h, { key: "", value: "" }])}
-          disabled={disabled}
-        >
-          Add header
-        </Button>
-        <div className="col-span-3" />
-        {headers.map((header, index) => (
-          <Fragment key={index}>
-            <Input
-              placeholder="Key (e.g. Authorization)"
-              className="col-span-2 h-auto! rounded-none px-3 py-2 text-base md:text-base"
-              value={header.key}
-              onChange={(e) =>
-                setHeaders((rows) =>
-                  rows.map((h, i) =>
-                    i === index ? { ...h, key: e.target.value } : h,
-                  ),
-                )
-              }
-              disabled={disabled}
-            />
-            <Input
-              placeholder="Value"
-              className="col-span-2 h-auto! rounded-none px-3 py-2 text-base md:text-base"
-              value={header.value}
-              onChange={(e) =>
-                setHeaders((rows) =>
-                  rows.map((h, i) =>
-                    i === index ? { ...h, value: e.target.value } : h,
-                  ),
-                )
-              }
-              disabled={disabled}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-full w-full rounded-none px-3 py-2 text-base"
-              onClick={() =>
-                setHeaders((rows) => rows.filter((_, i) => i !== index))
-              }
-              disabled={disabled}
-            >
-              Remove
-            </Button>
-          </Fragment>
-        ))}
-      </div>
-    </div>
+    </ToolForm>
   );
 }
 
 export function SampleHint() {
   return (
-    <p className="text-muted-foreground text-sm">
+    <ToolNote>
       No idea where to start? Try{" "}
       {SAMPLE_URLS.map((url, i) => (
         <Fragment key={url}>
           {i > 0 && (i === SAMPLE_URLS.length - 1 ? " or " : ", ")}
-          <button
-            type="button"
-            className="underline underline-offset-2"
+          <ToolTextButton
             onClick={() => {
               const input =
                 document.querySelector<HTMLInputElement>("input[name='url']");
               if (input) input.value = url;
             }}
           >
-            <code>{url}</code>
-          </button>
+            <Code>{url}</Code>
+          </ToolTextButton>
         </Fragment>
       ))}
       .
-    </p>
+    </ToolNote>
   );
 }
 
@@ -311,59 +272,58 @@ export function ResultTableStatic({
   const okCount = steps.filter((s) => s.step.ok).length;
 
   return (
-    <div className="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th className="w-12" />
-            <th>Step</th>
-            <th>Latency</th>
-            <th>Notes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {steps.map(({ key, label, step, note }) => {
-            const row = (
-              <tr
-                key={key}
-                className={report ? "hover:bg-muted/50 cursor-pointer" : ""}
-              >
-                <td>
-                  <StatusDot input={report ? step : null} />
-                </td>
-                <td>{label}</td>
-                <td>
-                  {report && step.latencyMs > 0 ? `${step.latencyMs}ms` : "—"}
-                </td>
-                <td>{note ?? "—"}</td>
-              </tr>
-            );
-            return report ? (
-              <StepDialog
-                key={key}
-                stepKey={key}
-                label={label}
-                step={step}
-                report={report}
-              >
-                {row}
-              </StepDialog>
-            ) : (
-              <Fragment key={key}>{row}</Fragment>
-            );
-          })}
-        </tbody>
-        <caption>
-          {report
-            ? `${VERDICT_LABEL[report.verdict]} — ${okCount} / ${steps.length} steps OK${
-                report.initialize.serverInfo
-                  ? ` · ${report.initialize.serverInfo.name}@${report.initialize.serverInfo.version}`
-                  : ""
-              } · click a row for the JSON-RPC request and response`
-            : "Run a check to see results."}
-        </caption>
-      </table>
-    </div>
+    <ToolTable>
+      <ToolTableHeader>
+        <ToolTableRow>
+          <ToolTableHead width="icon" />
+          <ToolTableHead>Step</ToolTableHead>
+          <ToolTableHead>Latency</ToolTableHead>
+          <ToolTableHead>Notes</ToolTableHead>
+        </ToolTableRow>
+      </ToolTableHeader>
+      <ToolTableBody>
+        {steps.map(({ key, label, step, note }) => {
+          const row = (
+            <ToolTableRow
+              key={key}
+              interactive={Boolean(report)}
+              pointer={Boolean(report)}
+            >
+              <ToolTableCell>
+                <StatusDot input={report ? step : null} />
+              </ToolTableCell>
+              <ToolTableCell>{label}</ToolTableCell>
+              <ToolTableCell>
+                {report && step.latencyMs > 0 ? `${step.latencyMs}ms` : "—"}
+              </ToolTableCell>
+              <ToolTableCell>{note ?? "—"}</ToolTableCell>
+            </ToolTableRow>
+          );
+          return report ? (
+            <StepDialog
+              key={key}
+              stepKey={key}
+              label={label}
+              step={step}
+              report={report}
+            >
+              {row}
+            </StepDialog>
+          ) : (
+            <Fragment key={key}>{row}</Fragment>
+          );
+        })}
+      </ToolTableBody>
+      <ToolTableCaption>
+        {report
+          ? `${VERDICT_LABEL[report.verdict]} — ${okCount} / ${steps.length} steps OK${
+              report.initialize.serverInfo
+                ? ` · ${report.initialize.serverInfo.name}@${report.initialize.serverInfo.version}`
+                : ""
+            } · click a row for the JSON-RPC request and response`
+          : "Run a check to see results."}
+      </ToolTableCaption>
+    </ToolTable>
   );
 }
 
@@ -385,72 +345,64 @@ function StepDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-none! font-mono sm:max-w-5xl">
+      <ToolDialogContent>
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>
           <DialogDescription>
             JSON-RPC request and the response captured during the handshake.
           </DialogDescription>
         </DialogHeader>
-        <div className="prose dark:prose-invert max-w-none min-w-0">
-          <table>
-            <tbody>
-              <tr>
-                <td>Status</td>
-                <td>{step.ok ? "OK" : (step.error?.code ?? "failed")}</td>
-              </tr>
-              <tr>
-                <td>Latency</td>
-                <td>{step.latencyMs > 0 ? `${step.latencyMs}ms` : "—"}</td>
-              </tr>
+        <ToolDialogBody>
+          <ToolTable variant="bare">
+            <ToolTableBody>
+              <ToolTableRow>
+                <ToolTableCell>Status</ToolTableCell>
+                <ToolTableCell>
+                  {step.ok ? "OK" : (step.error?.code ?? "failed")}
+                </ToolTableCell>
+              </ToolTableRow>
+              <ToolTableRow>
+                <ToolTableCell>Latency</ToolTableCell>
+                <ToolTableCell>
+                  {step.latencyMs > 0 ? `${step.latencyMs}ms` : "—"}
+                </ToolTableCell>
+              </ToolTableRow>
               {extras.map(([k, v]) => (
-                <tr key={k}>
-                  <td>{k}</td>
-                  <td className="break-words">{v}</td>
-                </tr>
+                <ToolTableRow key={k}>
+                  <ToolTableCell>{k}</ToolTableCell>
+                  <ToolTableCell wrap="break">{v}</ToolTableCell>
+                </ToolTableRow>
               ))}
               {step.error && (
-                <tr>
-                  <td>Error</td>
-                  <td className="break-words">
+                <ToolTableRow>
+                  <ToolTableCell>Error</ToolTableCell>
+                  <ToolTableCell wrap="break">
                     {step.error.code}: {step.error.message}
-                  </td>
-                </tr>
+                  </ToolTableCell>
+                </ToolTableRow>
               )}
-            </tbody>
-          </table>
+            </ToolTableBody>
+          </ToolTable>
           <Tabs defaultValue="response">
-            <TabsList className="h-auto w-full rounded-none">
-              <TabsTrigger
-                value="response"
-                className="h-auto w-full truncate rounded-none px-3 py-2"
-              >
-                Response
-              </TabsTrigger>
-              <TabsTrigger
-                value="request"
-                className="h-auto w-full truncate rounded-none px-3 py-2"
-              >
-                Request
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="response" className="min-w-0 overflow-x-auto">
-              <pre className="my-0! break-words whitespace-pre-wrap">
-                <code className="block break-words">
+            <ToolTabsList>
+              <ToolTabsTrigger value="response">Response</ToolTabsTrigger>
+              <ToolTabsTrigger value="request">Request</ToolTabsTrigger>
+            </ToolTabsList>
+            <ToolTabsContent value="response" variant="scroll">
+              <CodeBlock>
+                <Code block>
                   {formatResponseBody(step.rawBody) || "(no body captured)"}
-                </code>
-              </pre>
-            </TabsContent>
-            <TabsContent value="request" className="min-w-0 overflow-x-auto">
-              <pre className="my-0! break-words whitespace-pre-wrap">
-                <code className="block break-words">
-                  {JSON.stringify(requestBody, null, 2)}
-                </code>
-              </pre>
-            </TabsContent>
+                </Code>
+              </CodeBlock>
+            </ToolTabsContent>
+            <ToolTabsContent value="request" variant="scroll">
+              <CodeBlock>
+                <Code block>{JSON.stringify(requestBody, null, 2)}</Code>
+              </CodeBlock>
+            </ToolTabsContent>
           </Tabs>
-        </div>
-      </DialogContent>
+        </ToolDialogBody>
+      </ToolDialogContent>
     </Dialog>
   );
 }
@@ -463,29 +415,29 @@ export function AuthChallengeCallout() {
   const challenge = report.authChallenge;
   const as = challenge.authorizationServer;
   return (
-    <blockquote>
-      <p>
-        <strong>Authentication required.</strong>{" "}
+    <ToolCallout>
+      <Text as="p">
+        <Text as="strong">Authentication required.</Text>{" "}
         {challenge.mechanism === "oauth"
           ? "This server uses OAuth-based MCP authentication."
           : challenge.mechanism === "bearer-static"
             ? "This server expects a static Bearer token in the Authorization header."
             : "This server returned 401 without a parseable challenge — try adding an Authorization header."}
-      </p>
+      </Text>
       {as && (
-        <p>
-          Authorization server: <code>{as}</code>{" "}
-          <a href={originOf(as)} target="_blank" rel="noreferrer noopener">
+        <Text as="p">
+          Authorization server: <Code>{as}</Code>{" "}
+          <Anchor href={originOf(as)} target="_blank" rel="noreferrer noopener">
             (open ↗)
-          </a>
-        </p>
+          </Anchor>
+        </Text>
       )}
       {challenge.scopes && challenge.scopes.length > 0 && (
-        <p>
-          Scopes: <code>{challenge.scopes.join(" ")}</code>
-        </p>
+        <Text as="p">
+          Scopes: <Code>{challenge.scopes.join(" ")}</Code>
+        </Text>
       )}
-    </blockquote>
+    </ToolCallout>
   );
 }
 
@@ -493,18 +445,9 @@ export function DetailsButtonLink() {
   const { report, id } = useMcpHealthContext();
   if (!report || !id) return null;
   return (
-    <Button
-      variant="default"
-      className="h-auto! flex-1 rounded-none px-3 py-2 text-base"
-      asChild
-    >
-      <Link
-        href={`/play/mcp-health/${id}`}
-        className="text-background! w-full no-underline!"
-      >
-        Share this report
-      </Link>
-    </Button>
+    <ToolButtonLink href={`/play/mcp-health/${id}`} grow>
+      Share this report
+    </ToolButtonLink>
   );
 }
 
@@ -533,34 +476,34 @@ export function ToolsTableView({
 }) {
   if (tools.length === 0) return null;
   return (
-    <div>
+    <>
       {tools.map((t) => {
         const hints = annotationHints(t.annotations);
         return (
-          <details key={t.name}>
-            <summary>
+          <ToolDisclosure key={t.name}>
+            <ToolDisclosureSummary>
               {t.name}
-              {t.title ? (
-                <span className="text-muted-foreground"> — {t.title}</span>
-              ) : null}
-            </summary>
-            <p>{t.description ?? "—"}</p>
+              {t.title ? <Text tone="muted"> — {t.title}</Text> : null}
+            </ToolDisclosureSummary>
+            <Text as="p">{t.description ?? "—"}</Text>
             {hints.length > 0 && (
-              <ul className="text-muted-foreground text-sm">
+              <ToolList muted>
                 {hints.map((h: string) => (
-                  <li key={h}>{h}</li>
+                  <Text as="li" key={h}>
+                    {h}
+                  </Text>
                 ))}
-              </ul>
+              </ToolList>
             )}
-          </details>
+          </ToolDisclosure>
         );
       })}
-      <p className="text-muted-foreground text-sm">
+      <ToolNote>
         {truncated
           ? `Showing first ${tools.length} of ${total ?? tools.length} tools`
           : `${tools.length} ${tools.length === 1 ? "tool" : "tools"}`}
-      </p>
-    </div>
+      </ToolNote>
+    </>
   );
 }
 
@@ -685,11 +628,11 @@ function statusDotLabel(input: boolean | null | StepResult): string {
 function StatusDot({ input }: { input: boolean | null | StepResult }) {
   const label = statusDotLabel(input);
   return (
-    <div
+    <ToolStatusSquare
       role="img"
       aria-label={label}
       title={label}
-      className={cn("mx-auto size-4", statusDotClass(input))}
+      tone={statusDotTone(input)}
     />
   );
 }
@@ -702,26 +645,24 @@ export function VerdictBar() {
 
 export function VerdictBarStatic({ report }: { report: HealthCheckReport }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <Stack direction="row" gap="2" wrap>
       <VerdictLegend />
       {report.initialize.serverInfo && (
-        <span className="text-muted-foreground">
+        <Text tone="muted">
           · {report.initialize.serverInfo.name}@
           {report.initialize.serverInfo.version}
-        </span>
+        </Text>
       )}
       {report.initialize.protocolVersion && (
-        <span className="text-muted-foreground">
-          · protocol {report.initialize.protocolVersion}
-        </span>
+        <Text tone="muted">· protocol {report.initialize.protocolVersion}</Text>
       )}
       {typeof report.toolsList.toolCount === "number" && (
-        <span className="text-muted-foreground">
+        <Text tone="muted">
           · {report.toolsList.toolCount}{" "}
           {report.toolsList.toolCount === 1 ? "tool" : "tools"}
-        </span>
+        </Text>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -733,15 +674,12 @@ export function VerdictLegend() {
     "unreachable",
   ];
   return (
-    <div className="flex flex-wrap gap-2">
+    <Stack direction="row" gap="2" wrap>
       {verdicts.map((v) => (
-        <div
-          key={v}
-          className={cn("text-background text-base", VERDICT_DOT[v])}
-        >
+        <ToolLegendChip key={v} tone={VERDICT_TONE[v]}>
           {VERDICT_LABEL[v]}
-        </div>
+        </ToolLegendChip>
       ))}
-    </div>
+    </Stack>
   );
 }

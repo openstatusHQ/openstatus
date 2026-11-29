@@ -2,19 +2,24 @@
 
 import { CDN_LABELS } from "@openstatus/header-analysis";
 
+import {
+  ToolNote,
+  ToolStat,
+  ToolStatValue,
+  ToolStats,
+} from "@/components/content/tool/page";
 import { regionFormatter } from "@/lib/checker/utils";
-import { cn } from "@/lib/utils";
 
 import { useCdnChecker } from "../client";
 
 const UNCACHED_PREVIEW_COUNT = 6;
 
-function ratioColor(cached: number, responded: number) {
-  if (responded === 0) return "text-muted-foreground";
+function ratioTone(cached: number, responded: number) {
+  if (responded === 0) return "muted";
   const ratio = cached / responded;
-  if (ratio >= 0.9) return "text-success";
-  if (ratio >= 0.5) return "text-warning";
-  return "text-destructive";
+  if (ratio >= 0.9) return "success";
+  if (ratio >= 0.5) return "warning";
+  return "destructive";
 }
 
 export function SummaryCard() {
@@ -34,47 +39,41 @@ export function SummaryCard() {
   } = summary;
 
   return (
-    <div className="border-border grid gap-4 border p-3 sm:grid-cols-3">
-      <div className="sm:col-span-1">
-        <p className="text-muted-foreground my-0! text-sm">Cache hit ratio</p>
-        <p
-          className={cn(
-            "my-0! text-3xl font-semibold tabular-nums",
-            ratioColor(cachedRegions, respondedRegions),
-          )}
+    <ToolStats>
+      <ToolStat>
+        <ToolNote flush>Cache hit ratio</ToolNote>
+        <ToolStatValue
+          tabular
+          tone={ratioTone(cachedRegions, respondedRegions)}
         >
           {cachedRegions} / {respondedRegions}
-        </p>
-        <p className="text-muted-foreground my-0! text-sm">
+        </ToolStatValue>
+        <ToolNote flush>
           regions served from cache
           {unreachableRegions.length > 0
             ? ` (${unreachableRegions.length} unreachable)`
             : null}
-        </p>
-      </div>
-      <div className="sm:col-span-1">
-        <p className="text-muted-foreground my-0! text-sm">CDN</p>
-        <p className="my-0! text-3xl font-semibold">
-          {cdn ? CDN_LABELS[cdn] : "Not detected"}
-        </p>
-        <p className="text-muted-foreground my-0! text-sm">
+        </ToolNote>
+      </ToolStat>
+      <ToolStat>
+        <ToolNote flush>CDN</ToolNote>
+        <ToolStatValue>{cdn ? CDN_LABELS[cdn] : "Not detected"}</ToolStatValue>
+        <ToolNote flush>
           {mixedCdn
             ? "multiple providers detected"
             : topology !== "unknown"
               ? `${topology}${topologyBasis === "provider" ? " (inferred)" : ""}`
               : "topology unknown"}
-        </p>
-      </div>
-      <div className="sm:col-span-1">
-        <p className="text-muted-foreground my-0! text-sm">Uncached regions</p>
+        </ToolNote>
+      </ToolStat>
+      <ToolStat>
+        <ToolNote flush>Uncached regions</ToolNote>
         {uncachedRegions.length === 0 ? (
-          <p className="text-success my-0! text-3xl font-semibold">None</p>
+          <ToolStatValue tone="success">None</ToolStatValue>
         ) : (
           <>
-            <p className="my-0! text-3xl font-semibold tabular-nums">
-              {uncachedRegions.length}
-            </p>
-            <p className="text-muted-foreground my-0! text-sm leading-6">
+            <ToolStatValue tabular>{uncachedRegions.length}</ToolStatValue>
+            <ToolNote flush relaxed>
               {uncachedRegions
                 .slice(0, UNCACHED_PREVIEW_COUNT)
                 .map((region) => regionFormatter(region, "short"))
@@ -82,15 +81,15 @@ export function SummaryCard() {
               {uncachedRegions.length > UNCACHED_PREVIEW_COUNT
                 ? ` +${uncachedRegions.length - UNCACHED_PREVIEW_COUNT} more`
                 : ""}
-            </p>
+            </ToolNote>
           </>
         )}
-        <p className="text-muted-foreground my-0! text-sm">
+        <ToolNote flush>
           {uncachedRegions.length > 0
             ? "MISS can mean first request — run again to confirm"
             : "caching looks healthy"}
-        </p>
-      </div>
-    </div>
+        </ToolNote>
+      </ToolStat>
+    </ToolStats>
   );
 }

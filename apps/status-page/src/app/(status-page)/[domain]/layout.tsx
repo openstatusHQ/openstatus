@@ -4,6 +4,7 @@ import { Toaster } from "@openstatus/ui/components/ui/sonner";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ThemeStyles } from "../../../components/content/theme/styles";
 import { PasswordWrapper } from "../../../components/password-wrapper";
 import {
   FloatingButton,
@@ -37,17 +38,13 @@ export default async function Layout({
 
   return (
     <HydrateClient>
-      <style
-        id="theme-styles"
+      <ThemeStyles
         // custom theme vars (already plan-gated + validated server-side) are
         // merged over the selected theme: custom-theme > theme
-        // oxlint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{
-          __html: generatePageStyles({
-            themeKey: cfg.theme,
-            customTheme: page.customTheme,
-          }),
-        }}
+        css={generatePageStyles({
+          themeKey: cfg.theme,
+          customTheme: page.customTheme,
+        })}
       />
       <ThemeProvider
         attribute="class"

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from "react";
 import {
   OnboardingLayout,
   OnboardingShell,
-} from "@/components/layout/onboarding-layout";
+} from "@/components/content/onboarding/layout";
 import { useStreamChecks } from "@/components/onboarding/use-stream-checks";
 import { getCompanyDomainFromEmail } from "@/lib/onboarding/email-domain";
 import { useTRPC } from "@/lib/trpc/client";

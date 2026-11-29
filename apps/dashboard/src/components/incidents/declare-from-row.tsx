@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 
+import { EventRowButton } from "@/components/content/detail/event-list";
 import { useTRPC } from "@/lib/trpc/client";
 
 import {
@@ -41,14 +41,9 @@ export function DeclareFromRow({
         ...(statusReportId ? { statusReportId: String(statusReportId) } : {}),
       }}
     >
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-7"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <EventRowButton variant="outline" onClick={(e) => e.stopPropagation()}>
         Declare
-      </Button>
+      </EventRowButton>
     </DeclareIncidentButton>
   );
 }

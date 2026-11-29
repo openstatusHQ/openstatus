@@ -1,11 +1,25 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import { Input } from "@openstatus/ui/components/ui/input";
-import { Label } from "@openstatus/ui/components/ui/label";
-import { Slider } from "@openstatus/ui/components/ui/slider";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
+
+import {
+  ToolCheckboxField,
+  ToolChip,
+  ToolField,
+  ToolInput,
+  ToolLabel,
+  ToolSlider,
+} from "@/components/content/tool/form";
+import {
+  ToolFact,
+  ToolFacts,
+  ToolIsland,
+  ToolSeverityPanel,
+  ToolSeverityTitle,
+} from "@/components/content/tool/page";
 
 import { Details } from "../../../../content/mdx-components/details";
 
@@ -67,13 +81,6 @@ const SEVERITY_META = {
     postmortem: string;
   }
 >;
-
-const SEVERITY_BORDER: Record<SeverityLevel, string> = {
-  SEV0: "border-red-500",
-  SEV1: "border-orange-500",
-  SEV2: "border-yellow-500",
-  SEV3: "border-green-500",
-};
 
 const TEST_SCENARIOS = [
   {
@@ -205,132 +212,81 @@ export function SeverityMatrixBuilder() {
     value.thresholdHigh < value.thresholdCritical;
 
   return (
-    <div className="not-prose space-y-8">
-      {/* Calculator */}
-      <div className="space-y-4">
-        {/* Result */}
-        <div className={`space-y-3 border-2 p-3 ${SEVERITY_BORDER[severity]}`}>
-          <div className="space-y-1">
-            <p className="mt-0! font-mono text-2xl font-medium">
+    <ToolIsland>
+      <Stack gap="4">
+        <ToolSeverityPanel level={severity}>
+          <Stack gap="1">
+            <ToolSeverityTitle>
               {meta.emoji} {severity} – {meta.label}
-            </p>
-            <p className="text-muted-foreground text-sm">{reason}</p>
-          </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-muted-foreground">Response time</dt>
-              <dd className="text-foreground font-medium">
-                {meta.responseTime}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Update cadence</dt>
-              <dd className="text-foreground font-medium">
-                {meta.updateCadence}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Postmortem</dt>
-              <dd className="text-foreground font-medium">{meta.postmortem}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Status page</dt>
-              <dd className="text-foreground font-medium">
-                {meta.statusPageLabel}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Escalation</dt>
-              <dd className="text-foreground font-medium">{meta.escalation}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Communication</dt>
-              <dd className="text-foreground font-medium">
-                {meta.communication}
-              </dd>
-            </div>
-          </dl>
-        </div>
+            </ToolSeverityTitle>
+            <Text as="p" tone="muted" size="sm">
+              {reason}
+            </Text>
+          </Stack>
+          <ToolFacts>
+            <ToolFact label="Response time">{meta.responseTime}</ToolFact>
+            <ToolFact label="Update cadence">{meta.updateCadence}</ToolFact>
+            <ToolFact label="Postmortem">{meta.postmortem}</ToolFact>
+            <ToolFact label="Status page">{meta.statusPageLabel}</ToolFact>
+            <ToolFact label="Escalation">{meta.escalation}</ToolFact>
+            <ToolFact label="Communication">{meta.communication}</ToolFact>
+          </ToolFacts>
+        </ToolSeverityPanel>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label className="text-base" htmlFor="users-affected">
-              Users affected
-            </Label>
-            <span className="text-foreground font-mono text-base font-medium">
+        <Stack gap="3">
+          <Stack direction="row" align="center" justify="between">
+            <ToolLabel htmlFor="users-affected">Users affected</ToolLabel>
+            <Text tone="foreground" font="mono" size="base" weight="medium">
               {value.usersAffected}%
-            </span>
-          </div>
-          <Slider
+            </Text>
+          </Stack>
+          <ToolSlider
             id="users-affected"
             value={[value.usersAffected]}
             onValueChange={(values) =>
               setValue((v) => ({ ...v, usersAffected: values[0] }))
             }
-            className="[&_[data-slot=slider-thumb]]:size-5 [&_[data-slot=slider-thumb]]:rounded-none [&_[data-slot=slider-track]]:rounded-none"
             min={0}
             max={100}
             step={5}
           />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex items-start space-x-3">
-            <Checkbox
-              id="security-impact"
-              checked={value.securityImpact}
-              onCheckedChange={(checked) =>
-                setValue((v) => ({ ...v, securityImpact: checked === true }))
-              }
-              className="size-5 rounded-none [&_svg]:size-4"
-            />
-            <Label
-              htmlFor="security-impact"
-              className="flex flex-col items-start gap-0 text-base"
-            >
-              <span>Security impact</span>
-              <span className="text-muted-foreground">
-                Confirmed security or data breach
-              </span>
-            </Label>
-          </div>
-          <div className="flex items-start space-x-3">
-            <Checkbox
-              id="sla-breach"
-              checked={value.slaBreach}
-              onCheckedChange={(checked) =>
-                setValue((v) => ({ ...v, slaBreach: checked === true }))
-              }
-              className="size-5 rounded-none [&_svg]:size-4"
-            />
-            <Label
-              htmlFor="sla-breach"
-              className="flex flex-col items-start gap-0 text-base"
-            >
-              <span>SLA breach</span>
-              <span className="text-muted-foreground">
-                Active contractual SLA at risk
-              </span>
-            </Label>
-          </div>
-        </div>
-      </div>
+        </Stack>
+        <Grid cols={{ sm: "2" }} gap="4">
+          <ToolCheckboxField
+            id="security-impact"
+            variant="roomy"
+            label="Security impact"
+            description="Confirmed security or data breach"
+            checked={value.securityImpact}
+            onCheckedChange={(checked) =>
+              setValue((v) => ({ ...v, securityImpact: checked === true }))
+            }
+          />
+          <ToolCheckboxField
+            id="sla-breach"
+            variant="roomy"
+            label="SLA breach"
+            description="Active contractual SLA at risk"
+            checked={value.slaBreach}
+            onCheckedChange={(checked) =>
+              setValue((v) => ({ ...v, slaBreach: checked === true }))
+            }
+          />
+        </Grid>
+      </Stack>
 
-      {/* Test Scenarios */}
-      <div className="space-y-2">
-        <Label className="text-base">Test scenarios</Label>
-        <div className="flex flex-wrap gap-2">
+      <Stack gap="2">
+        <ToolLabel>Test scenarios</ToolLabel>
+        <Stack direction="row" gap="2" wrap>
           {TEST_SCENARIOS.map((scenario) => {
             const isActive =
               scenario.usersAffected === value.usersAffected &&
               scenario.securityImpact === value.securityImpact &&
               scenario.slaBreach === value.slaBreach;
             return (
-              <Button
+              <ToolChip
                 key={scenario.label}
-                type="button"
-                size="sm"
-                variant={isActive ? "default" : "outline"}
-                className="rounded-none"
+                active={isActive}
                 onClick={() =>
                   setValue((v) => ({
                     ...v,
@@ -341,106 +297,76 @@ export function SeverityMatrixBuilder() {
                 }
               >
                 {scenario.label}
-              </Button>
+              </ToolChip>
             );
           })}
-        </div>
-      </div>
+        </Stack>
+      </Stack>
 
-      {/* Customize Thresholds */}
       <Details summary="Customize thresholds">
-        <div className="grid grid-cols-3 gap-4">
-          <div className="space-y-1">
-            <Label
-              htmlFor="threshold-critical"
-              className="text-muted-foreground text-sm"
-            >
-              SEV0 ≥
-            </Label>
-            <div className="relative">
-              <Input
-                id="threshold-critical"
-                type="number"
-                min={0}
-                step={5}
-                max={100}
-                value={value.thresholdCritical}
-                onChange={(e) =>
-                  setValue((v) => ({
-                    ...v,
-                    thresholdCritical: Number(e.target.value),
-                  }))
-                }
-                className="h-auto! rounded-none px-3 py-2 pr-8 text-base md:text-base"
-              />
-              <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-                %
-              </span>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <Label
-              htmlFor="threshold-high"
-              className="text-muted-foreground text-sm"
-            >
-              SEV1 ≥
-            </Label>
-            <div className="relative">
-              <Input
-                id="threshold-high"
-                type="number"
-                min={0}
-                step={5}
-                max={100}
-                value={value.thresholdHigh}
-                onChange={(e) =>
-                  setValue((v) => ({
-                    ...v,
-                    thresholdHigh: Number(e.target.value),
-                  }))
-                }
-                className="h-auto! rounded-none px-3 py-2 pr-8 text-base md:text-base"
-              />
-              <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-                %
-              </span>
-            </div>
-          </div>
-          <div className="space-y-1">
-            <Label
-              htmlFor="threshold-medium"
-              className="text-muted-foreground text-sm"
-            >
-              SEV2 ≥
-            </Label>
-            <div className="relative">
-              <Input
-                id="threshold-medium"
-                type="number"
-                min={0}
-                step={5}
-                max={100}
-                value={value.thresholdMedium}
-                onChange={(e) =>
-                  setValue((v) => ({
-                    ...v,
-                    thresholdMedium: Number(e.target.value),
-                  }))
-                }
-                className="h-auto! rounded-none px-3 py-2 pr-8 text-base md:text-base"
-              />
-              <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">
-                %
-              </span>
-            </div>
-          </div>
-        </div>
+        <Grid cols="3" gap="4">
+          <ToolField
+            label="SEV0 ≥"
+            htmlFor="threshold-critical"
+            variant="muted"
+          >
+            <ToolInput
+              id="threshold-critical"
+              type="number"
+              min={0}
+              step={5}
+              max={100}
+              value={value.thresholdCritical}
+              onChange={(e) =>
+                setValue((v) => ({
+                  ...v,
+                  thresholdCritical: Number(e.target.value),
+                }))
+              }
+              unit="%"
+            />
+          </ToolField>
+          <ToolField label="SEV1 ≥" htmlFor="threshold-high" variant="muted">
+            <ToolInput
+              id="threshold-high"
+              type="number"
+              min={0}
+              step={5}
+              max={100}
+              value={value.thresholdHigh}
+              onChange={(e) =>
+                setValue((v) => ({
+                  ...v,
+                  thresholdHigh: Number(e.target.value),
+                }))
+              }
+              unit="%"
+            />
+          </ToolField>
+          <ToolField label="SEV2 ≥" htmlFor="threshold-medium" variant="muted">
+            <ToolInput
+              id="threshold-medium"
+              type="number"
+              min={0}
+              step={5}
+              max={100}
+              value={value.thresholdMedium}
+              onChange={(e) =>
+                setValue((v) => ({
+                  ...v,
+                  thresholdMedium: Number(e.target.value),
+                }))
+              }
+              unit="%"
+            />
+          </ToolField>
+        </Grid>
         {!thresholdsOrdered && (
-          <p className="text-destructive text-sm">
+          <Text as="p" tone="destructive" size="sm">
             Thresholds must be in ascending order: SEV2 &lt; SEV1 &lt; SEV0.
-          </p>
+          </Text>
         )}
       </Details>
-    </div>
+    </ToolIsland>
   );
 }

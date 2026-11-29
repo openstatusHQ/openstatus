@@ -1,24 +1,17 @@
 "use client";
 
-import { cn } from "@openstatus/ui/lib/utils";
+import { Text } from "@openstatus/ui/components/custom/text";
 
+import { AnswerLink } from "@/components/content/status/answer-box";
+import {
+  StatusRow,
+  StatusRowImpact,
+  StatusRowList,
+} from "@/components/content/status/service";
+
+import { StatusSection } from "../../../../components/content/status/directory";
 import { api } from "../../../../trpc/rq-client";
-import { StatusSection } from "../service-blocks";
 import { formatDuration } from "../utils";
-
-function impactText(impact: string | undefined): string {
-  switch (impact) {
-    case "critical":
-    case "major":
-      return "text-destructive";
-    case "minor":
-      return "text-warning";
-    case "maintenance":
-      return "text-info";
-    default:
-      return "text-muted-foreground";
-  }
-}
 
 // Year included: recent incidents can span New Year.
 function shortDate(value: string): string {
@@ -48,41 +41,38 @@ export function IncidentRows({
   statusPageUrl: string;
 }) {
   return (
-    <div className="border-border bg-border [&>*]:bg-background grid grid-cols-1 gap-px border bg-clip-padding">
+    <StatusRowList>
       {incidents.map((inc) => {
         const started = inc.startedAt ?? inc.createdAt;
         const duration = inc.resolvedAt
           ? formatDuration(Date.parse(inc.resolvedAt) - Date.parse(started))
           : "ongoing";
         return (
-          <a
+          <StatusRow
             key={inc.id}
             href={inc.shortlink ?? `${statusPageUrl}/incidents/${inc.id}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:bg-muted! grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-4 px-3 py-2 no-underline! transition-colors duration-150 motion-reduce:transition-none sm:grid-cols-[4.5rem_minmax(0,1fr)_6rem_5rem]"
+            external
+            layout="incident"
           >
-            <span className="text-muted-foreground text-sm tabular-nums">
+            <Text tone="muted" size="sm" tabular>
               {shortDate(started)}
-            </span>
-            <span className="text-foreground truncate">{inc.name}</span>
-            <span
-              className={cn("hidden text-xs sm:inline", impactText(inc.impact))}
-            >
-              {inc.impact && inc.impact !== "none" ? inc.impact : "incident"}
-            </span>
-            <span
-              className={cn(
-                "text-right text-xs tabular-nums",
-                inc.resolvedAt ? "text-muted-foreground" : "text-warning",
-              )}
+            </Text>
+            <Text tone="foreground" truncate>
+              {inc.name}
+            </Text>
+            <StatusRowImpact impact={inc.impact} />
+            <Text
+              tone={inc.resolvedAt ? "muted" : "warning"}
+              size="xs"
+              align="right"
+              tabular
             >
               {duration}
-            </span>
-          </a>
+            </Text>
+          </StatusRow>
         );
       })}
-    </div>
+    </StatusRowList>
   );
 }
 
@@ -104,25 +94,20 @@ export function Incidents({
       id="incidents"
       title="Recent incidents"
       aside={
-        <a
-          className="text-foreground underline underline-offset-4"
-          href={statusPageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <AnswerLink href={statusPageUrl} external>
           Full history
-        </a>
+        </AnswerLink>
       }
     >
       {!data.supported ? (
-        <p className="text-muted-foreground m-0">
+        <Text as="p" tone="muted">
           {serviceName}&apos;s incident history isn&apos;t available here. Check
           the official status page for past incidents.
-        </p>
+        </Text>
       ) : data.incidents.length === 0 ? (
-        <p className="text-muted-foreground m-0">
+        <Text as="p" tone="muted">
           No {serviceName} incidents reported recently.
-        </p>
+        </Text>
       ) : (
         <IncidentRows
           incidents={data.incidents}

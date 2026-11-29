@@ -5,14 +5,14 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { NoteButton } from "@/components/common/note/note";
+import { NoteDismissible } from "@/components/common/note/note-dismissible";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -20,7 +20,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/status-pages/columns";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
@@ -55,9 +56,9 @@ export function Client() {
               Create and manage your status pages.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <CreateStatusPageButton />
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <DataTable
           columns={columns}

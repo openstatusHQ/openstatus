@@ -1,12 +1,9 @@
 "use client";
 
-import { Lock } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
   SelectGroup,
-  SelectItem,
   SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
@@ -15,6 +12,11 @@ import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 
+import {
+  InlineControlButton,
+  InlineSelectItem,
+  InlineSelectItemLock,
+} from "@/components/common/inline/inline-control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { PERIODS, isPaidPeriod } from "@/data/metrics.client";
 import { useTRPC } from "@/lib/trpc/client";
@@ -63,13 +65,9 @@ export function DropdownPeriod() {
         }}
       >
         <SelectTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-          >
+          <InlineControlButton>
             <SelectValue />
-          </Button>
+          </InlineControlButton>
         </SelectTrigger>
         <SelectContent position="item-aligned">
           <SelectGroup>
@@ -77,18 +75,10 @@ export function DropdownPeriod() {
             {PERIOD_VALUES.map(({ value, label }) => {
               const locked = isFree && isPaidPeriod(value);
               return (
-                <SelectItem
-                  key={value}
-                  value={value}
-                  data-locked={locked}
-                  className="data-[locked=true]:opacity-70"
-                >
+                <InlineSelectItem key={value} value={value} locked={locked}>
                   {label}
-                  {/* children sit inside ItemText, so take the indicator's slot instead of ml-auto */}
-                  {locked && period !== value ? (
-                    <Lock className="absolute right-2" />
-                  ) : null}
-                </SelectItem>
+                  {locked && period !== value ? <InlineSelectItemLock /> : null}
+                </InlineSelectItem>
               );
             })}
           </SelectGroup>

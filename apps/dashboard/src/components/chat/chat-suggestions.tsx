@@ -1,17 +1,22 @@
 import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
-import { Badge } from "@openstatus/ui/components/ui/badge";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 
-import { Note, NoteButton } from "@/components/common/note";
+import { NoteButton } from "@/components/common/note/note";
 import {
-  Section,
+  ChatIntro,
+  ChatIntroAside,
+  ChatIntroBadge,
+  ChatIntroHeader,
+  ChatIntroNote,
+  ChatIntroSection,
+  ChatSuggestionButton,
+} from "@/components/content/chat/chat";
+import {
   SectionDescription,
-  SectionGroup,
-  SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { useTRPC } from "@/lib/trpc/client";
 
 const SUGGESTIONS = [
@@ -34,45 +39,37 @@ export function ChatSuggestions({ onSelect }: Props) {
       : SUGGESTIONS;
 
   return (
-    <SectionGroup className="mx-auto max-w-3xl">
-      <Section id="suggestions" className="flex w-full flex-col items-center">
-        <SectionHeader className="max-w-2xl text-center">
+    <ChatIntro>
+      <ChatIntroSection id="suggestions">
+        <ChatIntroHeader>
           <SectionTitle>openstatus assistant</SectionTitle>
           <SectionDescription>
             Ask about your workspace, draft status reports, or debug your
             failing monitors.{" "}
-            <span className="text-muted-foreground/80">
+            <ChatIntroAside>
               Test it out and share your feedback.
-            </span>{" "}
-            <Badge variant="secondary" className="bg-info/10 text-info">
-              BETA
-            </Badge>
+            </ChatIntroAside>{" "}
+            <ChatIntroBadge>BETA</ChatIntroBadge>
           </SectionDescription>
-        </SectionHeader>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        </ChatIntroHeader>
+        <Stack direction="row" wrap align="center" justify="center" gap="2">
           {suggestions.map((s) => (
-            <Button
-              key={s}
-              variant="outline"
-              size="sm"
-              className="rounded-full px-4"
-              onClick={() => onSelect(s)}
-            >
+            <ChatSuggestionButton key={s} onClick={() => onSelect(s)}>
               {s}
-            </Button>
+            </ChatSuggestionButton>
           ))}
-        </div>
-      </Section>
-      <Section id="connect-mcp" className="flex w-full flex-col items-center">
-        <Note size="sm" className="text-muted-foreground w-full max-w-2xl">
+        </Stack>
+      </ChatIntroSection>
+      <ChatIntroSection id="connect-mcp">
+        <ChatIntroNote>
           <ModelContextProtocolIcon />
           Prefer your own tools? Connect Claude Code, Cursor or ChatGPT to this
           workspace through the openstatus MCP server.
           <NoteButton variant="outline" size="sm" asChild>
             <NextLink href="/agents/mcp">Set up MCP</NextLink>
           </NoteButton>
-        </Note>
-      </Section>
-    </SectionGroup>
+        </ChatIntroNote>
+      </ChatIntroSection>
+    </ChatIntro>
   );
 }

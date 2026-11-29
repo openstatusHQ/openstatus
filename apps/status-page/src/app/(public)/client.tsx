@@ -10,24 +10,31 @@ import {
   StatusHeader,
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import { useSidebar } from "@openstatus/ui/components/ui/sidebar";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { useQueryStates } from "nuqs";
 import { useEffect, useState } from "react";
 
 import { Link } from "../../components/common/link";
+import { ThemeSelect } from "../../components/common/theme-select";
+import {
+  Prose,
+  ProseCode,
+  ProseList,
+} from "../../components/content/layout/prose";
 import {
   Section,
   SectionDescription,
@@ -35,14 +42,28 @@ import {
   SectionGroupHeader,
   SectionHeader,
   SectionTitle,
-} from "../../components/content/section";
+} from "../../components/content/layout/section";
+import {
+  ThemeCard,
+  ThemeCardCanvas,
+  ThemeCardMeta,
+  ThemeCardPreview,
+  ThemeCardSkeleton,
+  ThemeExplorerSubtitle,
+  ThemeExplorerTitle,
+  ThemePlayground,
+  ThemePreview,
+  ThemePreviewBody,
+  ThemePreviewLabel,
+  ThemeSwatch,
+  ThemeSwatchSkeleton,
+} from "../../components/content/theme/explorer";
 import { recomputeStyles } from "../../components/status-page/floating-button";
 import { StatusComponentStatic } from "../../components/status-page/static/status-component-static";
 import { ThemePromptButton } from "../../components/themes/theme-agent-actions";
 import { useThemeBuilder } from "../../components/themes/theme-builder-provider";
 import { ThemePalettePicker } from "../../components/themes/theme-palette-picker";
 import { ThemePasteDialog } from "../../components/themes/theme-paste-dialog";
-import { ThemeSelect } from "../../components/themes/theme-select";
 import { monitors } from "../../data/monitors";
 import { defaultLocale } from "../../i18n/config";
 import { clearThemeDraft, saveThemeDraft } from "../../lib/theme-draft";
@@ -84,13 +105,11 @@ export function Client() {
   return (
     <SectionGroup>
       <SectionGroupHeader>
-        <h1 className="text-2xl font-bold md:text-4xl">
-          Status Page Theme Explorer
-        </h1>
-        <h2 className="text-muted-foreground font-medium md:text-lg">
+        <ThemeExplorerTitle>Status Page Theme Explorer</ThemeExplorerTitle>
+        <ThemeExplorerSubtitle>
           View all the openstatus themes for your status page and learn how to
           create your own theme.
-        </h2>
+        </ThemeExplorerSubtitle>
       </SectionGroupHeader>
       <Section>
         <SectionHeader>
@@ -100,18 +119,14 @@ export function Client() {
             <Link href="#contribute-theme">Contribute your own?</Link>
           </SectionDescription>
         </SectionHeader>
-        <div className="border-border bg-background outline-background sticky top-0 z-10 overflow-hidden rounded-lg border outline-[3px] sm:relative">
-          <div className="relative">
-            <div className="border-border bg-muted/50 absolute top-0 right-0 rounded-bl-lg border-b border-l px-2 py-0.5 text-[10px]">
-              {theme?.name}
-            </div>
-            <div className="sm:p-8">
-              <ThemePlaygroundStatus className="scale-80 sm:scale-100" />
-            </div>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <ThemeSelect className="max-w-[125px] min-w-[125px]" />
+        <ThemePreview>
+          <ThemePreviewLabel>{theme?.name}</ThemePreviewLabel>
+          <ThemePreviewBody>
+            <ThemePlaygroundStatus size="preview" />
+          </ThemePreviewBody>
+        </ThemePreview>
+        <Stack direction="row" gap="3">
+          <ThemeSelect width="compact" />
           <Input
             placeholder={`Search from ${THEME_KEYS.length} themes`}
             value={q ?? ""}
@@ -123,8 +138,8 @@ export function Client() {
             }}
           />
           <ThemePalettePicker />
-        </div>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        </Stack>
+        <Grid as="ul" cols={{ base: "1", sm: "2", lg: "3" }} gap="3">
           {THEME_KEYS.filter((k) => {
             const theme = THEMES[k];
             return (
@@ -140,83 +155,69 @@ export function Client() {
               : undefined;
 
             return (
-              <li key={k} className="group/theme-card space-y-1.5">
-                <div
-                  data-active={k === t}
-                  data-slot="theme-card"
+              <ThemeCard key={k}>
+                <ThemeCardPreview
+                  active={k === t}
                   data-theme={k}
-                  className="border-border focus:outline-ring/50 focus:ring-ring/50 data-[active=true]:border-ring data-[active=true]:outline-ring/50 relative h-40 cursor-pointer overflow-hidden rounded-md border transition-all outline-none focus:ring-2 data-[active=true]:outline-[3px]"
-                  onClick={() => setSearchParams({ t: k })}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      setSearchParams({ t: k });
-                    }
-                  }}
+                  onSelect={() => setSearchParams({ t: k })}
                 >
                   {isMounted ? (
-                    <div
-                      className="bg-background text-foreground absolute h-full w-full"
-                      style={style as React.CSSProperties}
-                      inert
-                    >
-                      <ThemePlaygroundStatus className="pointer-events-none scale-80" />
-                    </div>
+                    <ThemeCardCanvas vars={style}>
+                      <ThemePlaygroundStatus size="card" />
+                    </ThemeCardCanvas>
                   ) : (
-                    <Skeleton className="absolute h-full w-full" />
+                    <ThemeCardSkeleton />
                   )}
-                </div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5 truncate">
-                    <div className="text-foreground truncate text-sm leading-none font-medium">
+                </ThemeCardPreview>
+                <Stack direction="row" align="start" justify="between" gap="2">
+                  <ThemeCardMeta>
+                    <Text
+                      as="div"
+                      size="sm"
+                      weight="medium"
+                      tone="foreground"
+                      truncate
+                      tight
+                    >
                       {theme.name}
-                    </div>
-                    <div className="font-mono text-xs">
+                    </Text>
+                    <Text as="div" font="mono" size="xs">
                       <Link
                         href={theme.author.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-muted-foreground"
+                        tone="muted"
                       >
                         by {theme.author.name}
                       </Link>
-                    </div>
-                  </div>
-                  <div className="flex gap-0.5">
+                    </Text>
+                  </ThemeCardMeta>
+                  <Stack direction="row" gap="0.5">
                     {MAIN_COLORS.map((color) => {
                       const backgroundColor = style
                         ? style[color.key]
                         : undefined;
 
                       if (!isMounted) {
-                        return (
-                          <Skeleton
-                            key={color.key}
-                            className="size-3.5 rounded-sm"
-                          />
-                        );
+                        return <ThemeSwatchSkeleton key={color.key} />;
                       }
                       return (
                         <TooltipProvider key={color.key}>
                           <Tooltip>
                             <TooltipTrigger>
-                              <div
-                                className="bg-muted-foreground size-3.5 rounded-sm border"
-                                style={{ backgroundColor }}
-                              />
+                              <ThemeSwatch color={backgroundColor} />
                             </TooltipTrigger>
                             <TooltipContent>{color.label}</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       );
                     })}
-                  </div>
-                </div>
-              </li>
+                  </Stack>
+                </Stack>
+              </ThemeCard>
             );
           })}
-        </ul>
+        </Grid>
       </Section>
       <Separator />
       <Section>
@@ -226,47 +227,47 @@ export function Client() {
             Contribute your own theme to the community.
           </SectionDescription>
         </SectionHeader>
-        <div className="prose dark:prose-invert prose-sm max-w-none">
-          <p>
+        <Prose>
+          <Text as="p">
             A theme is a set of CSS variable overrides for light and dark mode
-            in the <code>@openstatus/theme-store</code> package. If you are
-            familiar with shadcn, you know the trick (it also lets you override{" "}
-            <code>--radius</code>). Three ways to get one:
-          </p>
-          <ul>
-            <li>
-              <strong>Build it</strong> in the theme builder and copy it as a
-              TypeScript file, JSON or CSS.
-            </li>
-            <li>
-              <strong>Let your agent design it.</strong> Copy the prompt from
-              the builder, or install the{" "}
+            in the <ProseCode>@openstatus/theme-store</ProseCode> package. If
+            you are familiar with shadcn, you know the trick (it also lets you
+            override <ProseCode>--radius</ProseCode>). Three ways to get one:
+          </Text>
+          <ProseList>
+            <Text as="li">
+              <Text as="strong">Build it</Text> in the theme builder and copy it
+              as a TypeScript file, JSON or CSS.
+            </Text>
+            <Text as="li">
+              <Text as="strong">Let your agent design it.</Text> Copy the prompt
+              from the builder, or install the{" "}
               <Link href={THEME_SKILL_URL}>openstatus-theme skill</Link> with{" "}
-              <code>{THEME_SKILL_INSTALL_COMMAND}</code>. Paste the reply into
-              the builder to preview it.
-            </li>
-            <li>
-              <strong>Write it by hand</strong> following the existing themes in
-              the{" "}
+              <ProseCode>{THEME_SKILL_INSTALL_COMMAND}</ProseCode>. Paste the
+              reply into the builder to preview it.
+            </Text>
+            <Text as="li">
+              <Text as="strong">Write it by hand</Text> following the existing
+              themes in the{" "}
               <Link href="https://github.com/openstatusHQ/openstatus/tree/main/packages/theme-store">
                 GitHub directory
               </Link>
               .
-            </li>
-          </ul>
-          <div className="flex flex-wrap gap-2">
+            </Text>
+          </ProseList>
+          <Stack direction="row" wrap gap="2">
             <ThemePromptButton variant="default" />
             <ThemePasteDialog variant="outline" />
             <Button variant="outline" onClick={toggleSidebar}>
-              <SidebarIcon className="size-4" />
+              <SidebarIcon />
               Toggle Sidebar
             </Button>
-          </div>
-          <p>
+          </Stack>
+          <Text as="p">
             Preview the theme from the builder on a full status page (the{" "}
-            <code>status</code> slug). Unchanged themes open the community theme
-            switcher instead:
-          </p>
+            <ProseCode>status</ProseCode> slug). Unchanged themes open the
+            community theme switcher instead:
+          </Text>
           <Button
             onClick={() => {
               // NOTE: we use it to display the 'floating-theme' component
@@ -278,49 +279,47 @@ export function Client() {
           >
             Test it
           </Button>
-          <p>
+          <Text as="p">
             Once you are happy, copy the TypeScript file into{" "}
-            <code>packages/theme-store/src</code>, register it in{" "}
-            <code>index.ts</code> and open a pull request. Or paste the CSS
-            variables into your own status page&apos;s custom theme in the
-            dashboard, no pull request needed.
-          </p>
-        </div>
+            <ProseCode>packages/theme-store/src</ProseCode>, register it in{" "}
+            <ProseCode>index.ts</ProseCode> and open a pull request. Or paste
+            the CSS variables into your own status page&apos;s custom theme in
+            the dashboard, no pull request needed.
+          </Text>
+        </Prose>
       </Section>
       <Separator />
       <Section>
-        <div className="prose dark:prose-invert prose-sm max-w-none">
-          <p>
+        <Prose>
+          <Text as="p">
             Why don't we allow custom css styles to be overridden and only
             support themes?
-          </p>
-          <ul>
-            <li>Keep it simple for the user</li>
-            <li>Don't end up with a xmas tree</li>
-            <li>Keep the theme consistent</li>
-            <li>Avoid conflicts with other styles</li>
-            <li>
+          </Text>
+          <ProseList>
+            <Text as="li">Keep it simple for the user</Text>
+            <Text as="li">Don't end up with a xmas tree</Text>
+            <Text as="li">Keep the theme consistent</Text>
+            <Text as="li">Avoid conflicts with other styles</Text>
+            <Text as="li">
               Keep the theme maintainable (but this will also mean, a change
               will affect all users)
-            </li>
-          </ul>
-        </div>
+            </Text>
+          </ProseList>
+        </Prose>
       </Section>
     </SectionGroup>
   );
 }
 
 function ThemePlaygroundStatus({
-  className,
-  ...props
-}: React.ComponentProps<"div"> & {}) {
+  size,
+}: Pick<React.ComponentProps<typeof ThemePlayground>, "size">) {
   const trpc = useTRPC();
   const { data: uptimeData, isLoading } = useQuery(
     trpc.statusPage.getNoopUptime.queryOptions(),
   );
   return (
-    // NOTE: we use pointer-events-none to prevent the hover card or tooltip from being interactive - the Portal container is document body and we loose the styles
-    <div className={cn("h-full w-full", className)} {...props}>
+    <ThemePlayground size={size}>
       <Status variant="success">
         <StatusHeader>
           <StatusTitle>Acme Inc.</StatusTitle>
@@ -341,6 +340,6 @@ function ThemePlaygroundStatus({
           />
         </StatusContent>
       </Status>
-    </div>
+    </ThemePlayground>
   );
 }

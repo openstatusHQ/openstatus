@@ -3,10 +3,11 @@
 import type { RouterOutputs } from "@openstatus/api";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellFavicon } from "@/components/common/table-cell/favicon";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellText } from "@/components/common/table-cell/text";
 
-import { TableCellEmpty } from "../table-cell-empty";
+import { TableCellEmpty } from "../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type StatusPage = RouterOutputs["page"]["list"][number];
@@ -37,10 +38,9 @@ export const columns: ColumnDef<StatusPage>[] = [
       if (!value || typeof value !== "string")
         return <TableCellEmpty>No favicon</TableCellEmpty>;
       return (
-        <img
+        <TableCellFavicon
           src={`${value}`}
           alt={`Favicon for ${row.getValue("title")}`}
-          className="bg-muted h-4 w-4 rounded border"
         />
       );
     },
@@ -74,7 +74,7 @@ export const columns: ColumnDef<StatusPage>[] = [
       const value = row.getValue("domain");
       if (typeof value !== "string")
         return <TableCellEmpty>No domain</TableCellEmpty>;
-      return <TableCellText value={value} className="font-mono" />;
+      return <TableCellText value={value} mono />;
     },
     enableSorting: false,
     enableHiding: false,

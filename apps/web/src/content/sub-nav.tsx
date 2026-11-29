@@ -1,37 +1,35 @@
 "use client";
 
-import Link from "next/link";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
 
-import { cn } from "../lib/utils";
-import { CopyDropdownButton } from "./copy-button";
+import { CopyDropdownButton } from "../components/common/copy-button";
+import {
+  SubNavBar,
+  SubNavLink,
+  SubNavTrail,
+} from "../components/content/site/sub-nav";
 
-export function SubNav({ className, ...props }: React.ComponentProps<"div">) {
+export function SubNav() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean).slice(0, -1);
 
   return (
-    <div
-      className={cn("flex items-center justify-between gap-2", className)}
-      {...props}
-    >
-      <div className="text-muted-foreground min-w-0 truncate px-3">
+    <SubNavBar>
+      <SubNavTrail inset>
         {segments.map((segment, index) => (
           <Fragment key={segment}>
-            <Link
-              href={`/${segments.slice(0, index + 1).join("/")}`}
-              className="ease hover:text-foreground transition-colors duration-150 motion-reduce:transition-none"
-            >
+            <SubNavLink href={`/${segments.slice(0, index + 1).join("/")}`}>
               {segment.split("-").join(" ")}
-            </Link>
+            </SubNavLink>
             {index < segments.length - 1 ? (
-              <span className="text-muted-foreground">{" | "}</span>
+              <Text tone="muted">{" | "}</Text>
             ) : null}
           </Fragment>
         ))}
-      </div>
+      </SubNavTrail>
       <CopyDropdownButton />
-    </div>
+    </SubNavBar>
   );
 }

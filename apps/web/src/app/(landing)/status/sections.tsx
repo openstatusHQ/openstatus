@@ -1,7 +1,20 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQueryStates } from "nuqs";
 
+import {
+  IssueList,
+  LetterNav,
+  PopularGrid,
+  ServiceList,
+  StatusPagination,
+  StatusLead,
+  StatusSection,
+  StatusTitle,
+  StatusTotals,
+} from "../../../components/content/status/directory";
 import { NOTABLE_STATUS_SLUGS } from "../../../data/notable-status";
 import {
   POPULAR_STATUS,
@@ -13,14 +26,6 @@ import {
   POPULAR_SERVICES_INPUT,
 } from "./query-inputs";
 import { letterParser, pageParser, qParser } from "./search-params";
-import {
-  IssueList,
-  LetterNav,
-  PopularGrid,
-  ServiceList,
-  StatusPagination,
-  StatusSection,
-} from "./service-blocks";
 import { ServiceSearch } from "./service-search";
 import { buildStatusIndex, isNotableIssue } from "./status-index";
 import { getComponentFullName } from "./utils";
@@ -43,19 +48,19 @@ export function StatusHeader() {
     popularSlugs: [],
   });
   return (
-    <div className="flex flex-col gap-3">
-      <h1 className="m-0!">Is it down?</h1>
-      <p className="m-0!">
+    <Stack gap="3">
+      <StatusTitle>Is it down?</StatusTitle>
+      <StatusLead>
         Live status for {formatCount(total)} services. We read their official
         status pages every few minutes and add what users report. Open a service
         to see what is broken and since when.
-      </p>
+      </StatusLead>
       <ServiceSearch />
-      <p className="not-prose text-muted-foreground m-0 text-sm tabular-nums">
+      <StatusTotals>
         {formatCount(total)} services · {formatCount(issues.length)} with issues
         right now
-      </p>
-    </div>
+      </StatusTotals>
+    </Stack>
   );
 }
 
@@ -83,9 +88,9 @@ export function IssuesNow({ limit = 10 }: { limit?: number }) {
     >
       <IssueList services={notable.slice(0, limit)} />
       {more > 0 ? (
-        <p className="text-muted-foreground m-0 text-sm">
+        <Text as="p" tone="muted" size="sm">
           and {formatCount(more)} more
-        </p>
+        </Text>
       ) : null}
     </StatusSection>
   );
@@ -202,9 +207,9 @@ export function ServiceDirectory() {
           count={formatCount(index.matches)}
         >
           {index.matches === 0 ? (
-            <p className="text-muted-foreground m-0">
+            <Text as="p" tone="muted">
               No service matches “{query}”. Try a shorter name.
-            </p>
+            </Text>
           ) : (
             <ServiceList services={index.items} />
           )}
@@ -221,10 +226,10 @@ export function ServiceDirectory() {
         >
           <LetterNav active={letter} />
           {index.matches === 0 ? (
-            <p className="text-muted-foreground m-0">
+            <Text as="p" tone="muted">
               No tracked service starts with{" "}
               {letter === "0" ? "a digit or symbol" : letter?.toUpperCase()}.
-            </p>
+            </Text>
           ) : (
             <ServiceList services={index.items} />
           )}

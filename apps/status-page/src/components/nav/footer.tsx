@@ -1,28 +1,26 @@
 "use client";
 
-import { Clock } from "@openstatus/icons";
-import {
-  StatusPageFooter,
-  StatusPageFooterActions,
-  StatusPageFooterContent,
-  StatusPagePoweredBy,
-} from "@openstatus/ui/components/blocks/status-page-footer";
-import { cn } from "@openstatus/ui/lib/utils";
+import { StatusPagePoweredBy } from "@openstatus/ui/components/blocks/status-page-footer";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
 import { useEmbed } from "../../hooks/use-embed";
 import { useTRPC } from "../../lib/trpc/client";
 import { Link } from "../common/link";
-import { TimestampHoverCard } from "../content/timestamp-hover-card";
+import {
+  PageFooter,
+  PageFooterActions,
+  PageFooterContent,
+  PageFooterTimezone,
+} from "../content/layout/page-nav";
 import { LocaleSwitcher } from "../locale-switcher";
 import { useStatusPage } from "../status-page/floating-button";
 import { ThemeSwitcher } from "../themes/theme-switcher";
 
-export function Footer({
-  className,
-  ...props
-}: React.ComponentProps<"footer">) {
+export function Footer(
+  props: Omit<React.ComponentProps<"footer">, "className" | "style">,
+) {
   const { domain } = useParams<{ domain: string }>();
   const trpc = useTRPC();
   const { data: page, dataUpdatedAt } = useQuery({
@@ -39,12 +37,9 @@ export function Footer({
   if (embed.mode && page.whiteLabel) return null;
 
   return (
-    <StatusPageFooter
-      className={cn("group-data-[embed=true]/embed:border-t-0", className)}
-      {...props}
-    >
-      <StatusPageFooterContent className="group-data-[embed=true]/embed:justify-center">
-        <div>
+    <PageFooter {...props}>
+      <PageFooterContent>
+        <Stack>
           {!page.whiteLabel ? (
             <StatusPagePoweredBy>
               <Link
@@ -56,24 +51,19 @@ export function Footer({
               </Link>
             </StatusPagePoweredBy>
           ) : null}
-        </div>
-        <StatusPageFooterActions className="group-data-[embed=true]/embed:hidden">
-          <TimestampHoverCard
+        </Stack>
+        <PageFooterActions>
+          <PageFooterTimezone
             date={new Date(dataUpdatedAt)}
-            side="top"
-            align="end"
-            className="text-muted-foreground/70 mr-2 flex items-center gap-1.5"
-          >
-            <Clock className="size-3" />
-            <span className="font-mono text-xs">{timezone}</span>
-          </TimestampHoverCard>
+            timezone={timezone}
+          />
           <LocaleSwitcher
             pageLocales={page.locales}
             pageDefaultLocale={page.defaultLocale}
           />
           <ThemeSwitcher />
-        </StatusPageFooterActions>
-      </StatusPageFooterContent>
-    </StatusPageFooter>
+        </PageFooterActions>
+      </PageFooterContent>
+    </PageFooter>
   );
 }

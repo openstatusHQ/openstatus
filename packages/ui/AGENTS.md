@@ -25,6 +25,12 @@ skips the upgrade.
 
 When a primitive isn't enough, in order of preference: pass `className`, compose
 a wrapper in `blocks/` or `custom/`, or add a variant to the block that needs it.
+Passing `className` is for kits only; feature and route files in the apps are
+locked (`DESIGN.md`, "Where things live") and take a prop or a wrapper.
+
+`custom/` holds the layout primitives locked files compose with: `Stack`,
+`Grid` + `GridItem`, `Text`, `Icon`. Their props are enums and they take no
+`className`; a new value is a change to the primitive, not a call-site class.
 
 Editing a `ui/` file is a last resort, and only for a defect stock shadcn has
 too. `input-group.tsx` is the precedent — `FormControl`'s Slot injected a

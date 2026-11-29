@@ -3,8 +3,8 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,7 +12,7 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormStatusReportUpdate,
   type FormValues,
@@ -49,28 +49,25 @@ export function FormSheetStatusReportUpdate({
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Status Report Update</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-scroll">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormStatusReportUpdate
-              id="status-report-update-form"
-              className="my-4"
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              components={components}
-              allowUnsetImpacts={allowUnsetImpacts}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody scroll="always">
+          <FormStatusReportUpdate
+            id="status-report-update-form"
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            components={components}
+            allowUnsetImpacts={allowUnsetImpacts}
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="status-report-update-form">
             Submit

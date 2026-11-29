@@ -4,7 +4,7 @@ import {
 } from "@openstatus/db/src/schema/page_components/constants";
 import { Add, Check, Show, Delete } from "@openstatus/icons";
 
-import type { ActivityMark } from "@/components/content/activity";
+import type { ActivityMark } from "@/components/content/detail/activity";
 import { impactConfig } from "@/data/status-report-updates.client";
 
 type StatusReportWithUpdates = {

@@ -1,22 +1,22 @@
 "use client";
 
-import { Close, Search } from "@openstatus/icons";
 import {
   Command,
   CommandEmpty,
-  CommandList,
   CommandLoading,
 } from "@openstatus/ui/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@openstatus/ui/components/ui/dialog";
-import { Command as CommandPrimitive } from "cmdk";
+import { Dialog } from "@openstatus/ui/components/ui/dialog";
 import { useTheme } from "next-themes";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 
+import {
+  CommandPaletteContent,
+  CommandPaletteInput,
+  CommandPaletteInputRow,
+  CommandPaletteList,
+  CommandPaletteScope,
+} from "@/components/content/nav/command-palette";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
 import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
 import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
@@ -191,14 +191,13 @@ export function CommandMenu() {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
+        <CommandPaletteContent
+          title="Command Menu"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="top-[15%] translate-y-0 overflow-hidden p-0 lg:max-w-xl"
         >
-          <DialogTitle className="sr-only">Command Menu</DialogTitle>
           <Command
             onKeyDown={(e) => {
               if (e.key === "Backspace" && !search && pages.length > 0) {
@@ -207,38 +206,22 @@ export function CommandMenu() {
               }
             }}
           >
-            <div
-              className="flex items-center gap-2 border-b px-3"
-              cmdk-input-wrapper=""
-            >
-              <Search className="size-4 shrink-0 opacity-50" />
+            <CommandPaletteInputRow>
               {page ? (
-                <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs">
+                <CommandPaletteScope onClear={pop}>
                   {pageLabel(page)}
-                  <button
-                    type="button"
-                    aria-label="Clear scope"
-                    className="opacity-60 hover:opacity-100"
-                    onClick={pop}
-                  >
-                    <Close className="size-3" />
-                  </button>
-                </span>
+                </CommandPaletteScope>
               ) : null}
-              <CommandPrimitive.Input
+              <CommandPaletteInput
                 ref={inputRef}
                 value={search}
                 onValueChange={setSearch}
                 placeholder={
                   page ? "Search actions…" : "Type a command or search…"
                 }
-                className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
               />
-            </div>
-            {/* inline style: twMerge drops the ui default max-h when a class
-                overrides it, and a missed JIT class would leave the list
-                unbounded — the style prop can't silently fail */}
-            <CommandList style={{ maxHeight: "min(400px, 65vh)" }}>
+            </CommandPaletteInputRow>
+            <CommandPaletteList>
               <CommandEmpty>No results found.</CommandEmpty>
               {!page && data.monitors === undefined ? (
                 <CommandLoading>Loading…</CommandLoading>
@@ -251,9 +234,9 @@ export function CommandMenu() {
                   onAction={dispatch}
                 />
               ))}
-            </CommandList>
+            </CommandPaletteList>
           </Command>
-        </DialogContent>
+        </CommandPaletteContent>
       </Dialog>
 
       <FormSheetStatusReportCreate

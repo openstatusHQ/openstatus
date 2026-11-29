@@ -1,16 +1,18 @@
 "use client";
 
 import { AuditLog } from "@openstatus/icons";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { BlockWrapper } from "@/components/content/block-wrapper";
+import {
+  BlockWrapper,
+  BlockWrapperSkeleton,
+} from "@/components/content/layout/block-wrapper";
 import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
@@ -41,11 +43,7 @@ export function AuditLogsWrapper({
   );
 
   if (isLoading) {
-    return (
-      <div className="flex h-full max-h-48 min-h-48 flex-col">
-        <Skeleton className="h-full w-full flex-1" />
-      </div>
-    );
+    return <BlockWrapperSkeleton />;
   }
 
   const rows = auditLogs?.data ?? [];

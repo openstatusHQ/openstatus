@@ -1,11 +1,12 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../table-cell-empty";
+import { TableCellEmpty } from "../../../common/table-cell/empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Invitation = RouterOutputs["invitation"]["list"][number];
@@ -30,7 +31,7 @@ export const columns: ColumnDef<Invitation>[] = [
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <Text srOnly>Actions</Text>,
     meta: { ghost: false },
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },

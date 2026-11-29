@@ -1,0 +1,357 @@
+import { Close, type IconType } from "@openstatus/icons";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@openstatus/ui/components/ui/avatar";
+import { Button } from "@openstatus/ui/components/ui/button";
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+} from "@openstatus/ui/components/ui/sidebar";
+import { cn } from "@openstatus/ui/lib/utils";
+import NextLink from "next/link";
+
+/** The 56px bar above or below the sidebar's scroller, as tall as the app header. */
+export function SidebarBar({
+  edge,
+  className,
+  ...props
+}: React.ComponentProps<"div"> & { edge: "top" | "bottom" }) {
+  return edge === "top" ? (
+    <SidebarHeader
+      className={cn("flex h-14 justify-center gap-0 border-b p-0", className)}
+      {...props}
+    />
+  ) : (
+    <SidebarFooter
+      className={cn(
+        "flex h-14 flex-col justify-center gap-0 border-t p-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** No gap: the groups' own padding keeps rows on the 36px grid. */
+export function SidebarContentFlush({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarContent>) {
+  return <SidebarContent className={cn("gap-0", className)} {...props} />;
+}
+
+export function SidebarSeparatorFlush({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarSeparator>) {
+  return <SidebarSeparator className={cn("mx-0", className)} {...props} />;
+}
+
+const GROUP_INSET = {
+  default: "py-1",
+  top: "py-1 pt-2",
+  block: "py-2",
+} as const;
+
+/** `inset` widens the padding to 8px where the group meets a border. */
+export function SidebarNavGroup({
+  className,
+  inset = "default",
+  ...props
+}: React.ComponentProps<typeof SidebarGroup> & {
+  inset?: keyof typeof GROUP_INSET;
+}) {
+  return (
+    <SidebarGroup className={cn(GROUP_INSET[inset], className)} {...props} />
+  );
+}
+
+/** Collapsed, the label is pulled up over the previous item; the pointer passes through. */
+export function SidebarNavGroupLabel({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarGroupLabel>) {
+  return (
+    <SidebarGroupLabel
+      className={cn(
+        "group-data-[collapsible=icon]:pointer-events-none",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+const BUTTON_LOOK = {
+  mono: "font-commit-mono tracking-tight",
+  bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 rounded-none px-4 ring-inset group-data-[collapsible=icon]:mx-2! group-data-[collapsible=icon]:rounded-lg! group-data-[collapsible=icon]:px-0!",
+  search: "group/search",
+  cta: "justify-center border",
+} as const;
+
+/** `bar` fills a `SidebarBar`, `search` is the outlined ⌘K row, `cta` a centered bordered action. */
+export function SidebarNavButton({
+  className,
+  look,
+  framed,
+  ...props
+}: Omit<React.ComponentProps<typeof SidebarMenuButton>, "size" | "variant"> & {
+  look: keyof typeof BUTTON_LOOK;
+  /** Bordered on the page background, for a button outside the sidebar. */
+  framed?: boolean;
+}) {
+  return (
+    <SidebarMenuButton
+      size={look === "bar" ? "lg" : "default"}
+      variant={look === "search" ? "outline" : "default"}
+      className={cn(
+        BUTTON_LOOK[look],
+        framed && "border-border bg-background rounded-md border",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The link inside a `SidebarMenuButton asChild`, in the nav typeface. */
+export function SidebarNavLink({
+  className,
+  ...props
+}: React.ComponentProps<typeof NextLink>) {
+  return (
+    <NextLink
+      className={cn("font-commit-mono tracking-tight", className)}
+      {...props}
+    />
+  );
+}
+
+export function SidebarNavBadge({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarMenuBadge>) {
+  return (
+    <SidebarMenuBadge
+      className={cn(
+        "font-commit-mono text-muted-foreground gap-1.5",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Trailing key hint of the `search` button; hidden when the sidebar is collapsed. */
+export function SidebarNavShortcut({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-nav-shortcut"
+      className={cn(
+        "group-hover/search:text-foreground ms-auto space-x-1 font-mono group-data-[collapsible=icon]:hidden",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SidebarToggleButton({
+  className,
+  ...props
+}: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
+      variant="ghost"
+      size="icon"
+      className={cn("size-7", className)}
+      {...props}
+    />
+  );
+}
+
+/** Title over a subtitle next to an avatar. */
+export function SidebarIdentity({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-identity"
+      className={cn("grid flex-1 text-left text-sm leading-tight", className)}
+      {...props}
+    />
+  );
+}
+
+const MONO_SIZE = { xs: "text-xs" } as const;
+
+/** Text in the nav typeface: commit-mono with tight tracking. */
+export function NavMono({
+  as: Tag = "span",
+  size,
+  muted,
+  truncate,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLElement> & {
+  as?: "span" | "div";
+  size?: keyof typeof MONO_SIZE;
+  muted?: boolean;
+  truncate?: boolean;
+}) {
+  return (
+    <Tag
+      data-slot="nav-mono"
+      className={cn(
+        "font-commit-mono tracking-tight",
+        size && MONO_SIZE[size],
+        muted && "text-muted-foreground",
+        truncate && "truncate",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SidebarUserAvatar({
+  src,
+  name,
+  uppercase,
+}: {
+  src?: string | null;
+  name: string;
+  uppercase?: boolean;
+}) {
+  return (
+    <Avatar className="h-8 w-8 rounded-lg">
+      <AvatarImage src={src ?? undefined} alt={name} />
+      <AvatarFallback className={cn("rounded-lg", uppercase && "uppercase")}>
+        {name.slice(0, 2)}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function SidebarWorkspaceAvatar({ src }: { src: string }) {
+  return (
+    <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg">
+      <div className="size-8 overflow-hidden rounded-lg">
+        <img src={src} alt="avatar" />
+      </div>
+    </div>
+  );
+}
+
+/** Pinned above the bottom group; pads itself only while it holds a banner. */
+export function SidebarBannerSlot({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sidebar-banner-slot"
+      className={cn(
+        "mt-auto px-2 pb-1 group-data-[collapsible=icon]:pt-0! group-data-[collapsible=icon]:pb-1! has-[>*]:pt-1 has-[>*]:pb-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SidebarBanner({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarGroup>) {
+  return (
+    <SidebarGroup
+      className={cn(
+        "bg-background rounded-lg border px-2 py-1.5 group-data-[collapsible=icon]:hidden",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function SidebarBannerHeader({
+  children,
+  onClose,
+  closeLabel,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  closeLabel?: string;
+}) {
+  return (
+    <SidebarGroupLabel className="flex h-7 items-center justify-between pr-0 pl-0">
+      <span>{children}</span>
+      <SidebarMenuAction
+        onClick={onClose}
+        className="relative top-0 right-0"
+        aria-label={closeLabel}
+      >
+        <Close className="text-muted-foreground" size={16} />
+      </SidebarMenuAction>
+    </SidebarGroupLabel>
+  );
+}
+
+const BANNER_ITEM = {
+  row: "flex items-center gap-2 text-sm",
+  text: "text-muted-foreground text-sm",
+  action: "pt-1",
+  footnote: "text-muted-foreground text-center text-[10px]",
+} as const;
+
+export function SidebarBannerItem({
+  className,
+  look = "row",
+  ...props
+}: React.ComponentProps<typeof SidebarMenuItem> & {
+  look?: keyof typeof BANNER_ITEM;
+}) {
+  return (
+    <SidebarMenuItem className={cn(BANNER_ITEM[look], className)} {...props} />
+  );
+}
+
+/** Leading glyph of a row that is not done yet, fainter than a muted icon. */
+export function SidebarBannerBullet({ icon: Glyph }: { icon: IconType }) {
+  return (
+    <Glyph aria-hidden className="text-muted-foreground/50 size-3 shrink-0" />
+  );
+}
+
+/** Unstyled link or button of a banner row; inherits the row's text. */
+export function SidebarBannerLink(props: React.ComponentProps<"a">) {
+  return <a data-slot="sidebar-banner-link" {...props} />;
+}
+
+export function SidebarBannerAction(props: React.ComponentProps<"button">) {
+  return <button type="button" data-slot="sidebar-banner-action" {...props} />;
+}
+
+export function SidebarBannerButton({
+  className,
+  ...props
+}: React.ComponentProps<typeof Button>) {
+  return <Button size="sm" className={cn("w-full", className)} {...props} />;
+}

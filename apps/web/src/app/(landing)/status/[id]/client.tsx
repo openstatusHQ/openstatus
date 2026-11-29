@@ -1,8 +1,18 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Suspense } from "react";
 
-import { JsonLd } from "../../../../lib/metadata/json-ld";
+import { JsonLd } from "../../../../components/common/json-ld";
+import {
+  AnswerBox,
+  AnswerLink,
+} from "../../../../components/content/status/answer-box";
+import {
+  StatusLead,
+  StatusSection,
+  StatusTitle,
+} from "../../../../components/content/status/directory";
 import { BASE_URL } from "../../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -12,7 +22,6 @@ import {
   getJsonLDWebPage,
 } from "../../../../lib/metadata/structured-data";
 import { api } from "../../../../trpc/rq-client";
-import { StatusSection } from "../service-blocks";
 import {
   getCheckerHref,
   getHost,
@@ -21,7 +30,6 @@ import {
   summarizeHistory,
 } from "../utils";
 import { AffectedNow } from "./affected-now";
-import { AnswerBox, AnswerLink } from "./answer-box";
 import { HistoryBars } from "./history-bars";
 import { Incidents } from "./incidents";
 import { ReportIssue } from "./report-issue";
@@ -84,11 +92,11 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
   });
 
   return (
-    <div className="flex flex-col gap-10">
+    <Stack gap="10">
       <JsonLd graph={ld} />
 
-      <div className="flex flex-col gap-3">
-        <h1 className="m-0!">Is {service.name} down?</h1>
+      <Stack gap="3">
+        <StatusTitle>Is {service.name} down?</StatusTitle>
         <AnswerBox
           answer={answer}
           indicator={hasLiveData ? effective.indicator : ""}
@@ -116,7 +124,7 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
           days={days}
           allowComponentSelect
         />
-      </div>
+      </Stack>
 
       <Suspense fallback={null}>
         <AffectedNow
@@ -157,9 +165,9 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
 
       <Suspense
         fallback={
-          <p className="text-muted-foreground m-0!">
+          <StatusLead tone="muted">
             Loading recent {service.name} incidents…
-          </p>
+          </StatusLead>
         }
       >
         <Incidents
@@ -168,6 +176,6 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
           statusPageUrl={service.statusPageUrl}
         />
       </Suspense>
-    </div>
+    </Stack>
   );
 }

@@ -1,7 +1,8 @@
 import type { StatusReportStatus } from "@openstatus/db/src/schema";
 import type { PageComponentImpact } from "@openstatus/db/src/schema/page_components/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 
-import { StatusBadge } from "@/components/common/status-badge";
+import { StatusBadge } from "@/components/common/status/status-badge";
 import {
   impactDisplay,
   statusVariants,
@@ -18,7 +19,7 @@ export function StatusReportStatusBadge({
 }: BadgeProps & { status: StatusReportStatus }) {
   return (
     <StatusBadge variant={statusVariants[status]} dot {...props}>
-      <span className="capitalize">{status}</span>
+      <Text transform="capitalize">{status}</Text>
     </StatusBadge>
   );
 }

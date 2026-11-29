@@ -2,8 +2,16 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 
+import {
+  AgentHint,
+  StatusCallout,
+  StatusCalloutDescription,
+  StatusCalloutLink,
+  StatusCalloutTitle,
+  StatusPage,
+  StatusPageLoading,
+} from "../../../../../components/content/status/directory";
 import { ButtonLink } from "../../../../../content/mdx-components/button-link";
-import { CustomLink } from "../../../../../content/mdx-components/custom-link";
 import { cachedGetExternalComponentBySlug } from "../../../../../lib/external-service-cache";
 import {
   APP_URL,
@@ -14,14 +22,8 @@ import {
   twitterMetadata,
 } from "../../../../../lib/metadata/shared-metadata";
 import { HydrateClient, api } from "../../../../../trpc/rq-server";
-import {
-  ContentBoxContainer,
-  ContentBoxDescription,
-  ContentBoxTitle,
-} from "../../../content-box";
 import { prefetchPopularStatus } from "../../prefetch";
 import { PopularStatus } from "../../sections";
-import { AgentHint } from "../../service-blocks";
 import { getCheckerHref, getComponentFullName, getHost } from "../../utils";
 import { ComponentDetail } from "./client";
 
@@ -104,15 +106,11 @@ export default async function Page(args: { params: Promise<RouteParams> }) {
     : null;
 
   return (
-    <section className="prose dark:prose-invert mb-12 flex max-w-none flex-col gap-10">
+    <StatusPage>
       <HydrateClient>
         <Suspense
           fallback={
-            <section className="prose dark:prose-invert mb-12 max-w-none">
-              <p className="text-muted-foreground">
-                Loading {fullName} status…
-              </p>
-            </section>
+            <StatusPageLoading>Loading {fullName} status…</StatusPageLoading>
           }
         >
           <ComponentDetail
@@ -137,22 +135,20 @@ export default async function Page(args: { params: Promise<RouteParams> }) {
         markdownPath={`/status/${service.slug}/${component.slug}.md`}
       />
 
-      <ContentBoxContainer className="not-prose bg-muted/30 flex flex-col items-start gap-3">
-        <ContentBoxTitle className="m-0! text-lg">
-          Looking for a status page?
-        </ContentBoxTitle>
-        <ContentBoxDescription className="m-0! text-sm">
+      <StatusCallout>
+        <StatusCalloutTitle>Looking for a status page?</StatusCalloutTitle>
+        <StatusCalloutDescription>
           Every service needs a status page. Run yours with openstatus — see
           what a{" "}
-          <CustomLink href="/status-page" className="underline-offset-4">
+          <StatusCalloutLink href="/status-page">
             hosted status page
-          </CustomLink>{" "}
+          </StatusCalloutLink>{" "}
           includes.
-        </ContentBoxDescription>
+        </StatusCalloutDescription>
         <ButtonLink href={`${APP_URL}?ref=status-component-bottom`}>
           Create your status page
         </ButtonLink>
-      </ContentBoxContainer>
-    </section>
+      </StatusCallout>
+    </StatusPage>
   );
 }

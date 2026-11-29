@@ -13,12 +13,7 @@
 // canonical composition reshuffles, update this file by hand against the
 // reference above.
 
-import {
-  THEMES,
-  type ThemeKey,
-  type ThemeMode,
-  type ThemeVars,
-} from "@openstatus/theme-store";
+import type { ThemeKey, ThemeMode } from "@openstatus/theme-store";
 import { StatusBanner } from "@openstatus/ui/components/blocks/status-banner";
 import { StatusBar } from "@openstatus/ui/components/blocks/status-bar";
 import {
@@ -33,30 +28,20 @@ import {
 } from "@openstatus/ui/components/blocks/status-component";
 import { StatusFeed } from "@openstatus/ui/components/blocks/status-feed";
 import {
-  Status,
   StatusContent,
   StatusDescription,
   StatusHeader,
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
-import {
-  StatusPageHeader,
-  StatusPageHeaderActions,
-  StatusPageHeaderBrand,
-  StatusPageHeaderBrandFallback,
-  StatusPageHeaderContent,
-} from "@openstatus/ui/components/blocks/status-page-header";
-import {
-  StatusPageMain,
-  StatusPageShell,
-} from "@openstatus/ui/components/blocks/status-page-shell";
 import type { StatusBarData } from "@openstatus/ui/components/blocks/status.types";
 import { Separator } from "@openstatus/ui/components/ui/separator";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { cn } from "@/lib/utils";
+import {
+  StatusPagePreviewFrame,
+  StatusPagePreviewSkeleton,
+} from "@/components/content/onboarding/panels";
 
 // 45 days of all-green placeholder data so the bars render solid instead of
 // loading-skeleton on first paint. The user has no real history yet — this is
@@ -84,7 +69,6 @@ export type OnboardingStatusPagePreviewProps = {
   components: { name: string }[];
   monitorName?: string | null;
   themeKey: ThemeKey;
-  className?: string;
 };
 
 export function OnboardingStatusPagePreview({
@@ -94,13 +78,12 @@ export function OnboardingStatusPagePreview({
   components,
   monitorName,
   themeKey,
-  className,
 }: OnboardingStatusPagePreviewProps) {
   const { resolvedTheme } = useTheme();
   const mode: ThemeMode = resolvedTheme === "dark" ? "dark" : "light";
 
   // Single mount flag drives:
-  //   1. `useThemeVars` mode resolution (next-themes only resolves `system`
+  //   1. theme mode resolution (next-themes only resolves `system`
   //      client-side, so SSR uses light and we settle on mount).
   //   2. `<StatusBar container>` — `previewRef.current` is null on the first
   //      render, so we wait until after mount before handing the ref to the
@@ -110,7 +93,6 @@ export function OnboardingStatusPagePreview({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const themeStyle = useThemeVars(themeKey, mode, mounted);
   const [placeholderBarData] = useState(buildPlaceholderBarData);
 
   const displayTitle = title?.trim() || slug || "My Status Page";
@@ -121,92 +103,47 @@ export function OnboardingStatusPagePreview({
       .map((c, i) => ({ key: `c-${i}`, name: c.name })),
   ];
 
-  if (!mounted) {
-    return (
-      <Skeleton className={cn("border-border rounded-md border", className)} />
-    );
-  }
+  if (!mounted) return <StatusPagePreviewSkeleton />;
 
   return (
-    <div
+    <StatusPagePreviewFrame
       ref={previewRef}
-      data-status-preview
-      style={themeStyle}
-      className={cn(
-        "border-border bg-background text-foreground flex flex-col overflow-y-auto rounded-md border",
-        className,
-      )}
+      themeKey={themeKey}
+      mode={mode}
+      title={displayTitle}
     >
-      <StatusPageShell className="min-h-0 shrink-0">
-        <StatusPageHeader className="border-border w-full border-b">
-          <StatusPageHeaderContent>
-            <StatusPageHeaderBrand>
-              <div className="border-border bg-background flex size-8 items-center justify-center overflow-hidden rounded-md border">
-                <StatusPageHeaderBrandFallback title={displayTitle} />
-              </div>
-            </StatusPageHeaderBrand>
-            <StatusPageHeaderActions />
-          </StatusPageHeaderContent>
-        </StatusPageHeader>
-        <StatusPageMain>
-          <Status variant="success" className="gap-6">
-            <StatusHeader>
-              <StatusTitle>{displayTitle}</StatusTitle>
-              {description ? (
-                <StatusDescription>{description}</StatusDescription>
-              ) : null}
-            </StatusHeader>
-            <StatusBanner status="success" />
-            <StatusContent>
-              {allComponents.map((c) => (
-                <StatusComponent key={c.key} variant="success">
-                  <StatusComponentHeader>
-                    <StatusComponentHeaderLeft>
-                      <StatusComponentTitle>{c.name}</StatusComponentTitle>
-                    </StatusComponentHeaderLeft>
-                    <StatusComponentHeaderRight>
-                      <StatusComponentUptime>100%</StatusComponentUptime>
-                      <StatusComponentIcon />
-                    </StatusComponentHeaderRight>
-                  </StatusComponentHeader>
-                  <StatusComponentBody>
-                    <StatusBar
-                      data={placeholderBarData}
-                      container={mounted ? previewRef.current : null}
-                    />
-                  </StatusComponentBody>
-                </StatusComponent>
-              ))}
-            </StatusContent>
-            <Separator />
-            <StatusContent>
-              <StatusFeed statusReports={[]} maintenances={[]} />
-            </StatusContent>
-          </Status>
-        </StatusPageMain>
-      </StatusPageShell>
-    </div>
+      <StatusHeader>
+        <StatusTitle>{displayTitle}</StatusTitle>
+        {description ? (
+          <StatusDescription>{description}</StatusDescription>
+        ) : null}
+      </StatusHeader>
+      <StatusBanner status="success" />
+      <StatusContent>
+        {allComponents.map((c) => (
+          <StatusComponent key={c.key} variant="success">
+            <StatusComponentHeader>
+              <StatusComponentHeaderLeft>
+                <StatusComponentTitle>{c.name}</StatusComponentTitle>
+              </StatusComponentHeaderLeft>
+              <StatusComponentHeaderRight>
+                <StatusComponentUptime>100%</StatusComponentUptime>
+                <StatusComponentIcon />
+              </StatusComponentHeaderRight>
+            </StatusComponentHeader>
+            <StatusComponentBody>
+              <StatusBar
+                data={placeholderBarData}
+                container={mounted ? previewRef.current : null}
+              />
+            </StatusComponentBody>
+          </StatusComponent>
+        ))}
+      </StatusContent>
+      <Separator />
+      <StatusContent>
+        <StatusFeed statusReports={[]} maintenances={[]} />
+      </StatusContent>
+    </StatusPagePreviewFrame>
   );
-}
-
-// Inline `style` (not a `<style>` tag with `:root`) keeps the palette
-// contained to this subtree — the surrounding dashboard keeps its own theme.
-// `next-themes` resolves `system` only on the client, so SSR uses light and
-// the caller settles to the resolved mode after mount via the `mounted` flag.
-//
-// `--radius: 0rem` mirrors `apps/status-page/src/app/globals.css:21` — the
-// status-page app forces a flat baseline so square corners are the default
-// and only `OPENSTATUS_ROUNDED_THEME` (which sets its own `--radius`) goes
-// curved. Without this baseline, the preview inherits the dashboard's
-// `--radius: 0.625rem` and every theme renders rounded.
-function useThemeVars(themeKey: ThemeKey, mode: ThemeMode, mounted: boolean) {
-  return useMemo<React.CSSProperties>(() => {
-    const theme = THEMES[themeKey] ?? THEMES.default;
-    const vars: ThemeVars =
-      mounted && mode === "dark" ? theme.dark : theme.light;
-    return {
-      "--radius": "0rem",
-      ...vars,
-    } as React.CSSProperties;
-  }, [themeKey, mode, mounted]);
 }

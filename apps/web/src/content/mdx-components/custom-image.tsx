@@ -6,8 +6,8 @@ import Image from "next/image";
 import { getImageDimensions } from "@/lib/image-dimensions";
 import { cn } from "@/lib/utils";
 
+import { ImageZoom, ZoomableImage } from "../../components/content/image-zoom";
 import { CONTENT_IMAGE_SIZES } from "../image-sizes";
-import { ImageZoom, ZoomableImage } from "../image-zoom";
 
 type CustomImageProps = React.ComponentProps<typeof Image> & {
   disableZoom?: boolean;

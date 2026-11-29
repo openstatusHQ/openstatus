@@ -16,6 +16,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FormRoot } from "../content/form/fields";
+
 const schema = z.object({
   email: z.string().email(),
 });
@@ -25,7 +27,7 @@ export type FormValues = z.infer<typeof schema>;
 export function FormEmail({
   onSubmit,
   ...props
-}: Omit<React.ComponentProps<"form">, "onSubmit"> & {
+}: Omit<React.ComponentProps<"form">, "onSubmit" | "className" | "style"> & {
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const t = useExtracted();
@@ -68,7 +70,7 @@ export function FormEmail({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormField
           control={form.control}
           name="email"
@@ -82,7 +84,7 @@ export function FormEmail({
             </FormItem>
           )}
         />
-      </form>
+      </FormRoot>
     </Form>
   );
 }

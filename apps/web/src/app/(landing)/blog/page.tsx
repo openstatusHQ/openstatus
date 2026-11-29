@@ -1,9 +1,14 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../../components/common/json-ld";
+import { ContentCategory } from "../../../components/content/listing/category";
+import { ContentList } from "../../../components/content/listing/list";
 import { sections } from "../../../content/sections";
 import { getBlogPosts } from "../../../content/utils";
-import { JsonLd } from "../../../lib/metadata/json-ld";
 import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -11,8 +16,6 @@ import {
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
 } from "../../../lib/metadata/structured-data";
-import { ContentCategory } from "../content-category";
-import { ContentList } from "../content-list";
 
 export const metadata: Metadata = getListingMetadata(sections.blog);
 
@@ -24,17 +27,17 @@ export default function BlogListPage() {
     getJsonLDItemList(allBlogs, "/blog"),
   ]);
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
-      <h1>Blog</h1>
+      <Text as="h1">Blog</Text>
       <ContentCategory data={allBlogs} prefix="/blog" />
-      <p>
+      <Text as="p">
         Get the{" "}
         <Link href="https://www.openstatus.dev/blog/feed.xml" target="_blank">
           RSS feed
         </Link>
-      </p>
+      </Text>
       <ContentList data={allBlogs} prefix="/blog" withCategory />
-    </div>
+    </Prose>
   );
 }

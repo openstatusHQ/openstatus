@@ -1,9 +1,12 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
+import { Prose } from "@/components/content/prose";
+
+import { JsonLd } from "../../components/common/json-ld";
 import { HomeAskAi } from "../../content/home-ask-ai";
 import { CustomMDX } from "../../content/mdx";
 import { getHomePage } from "../../content/utils";
-import { JsonLd } from "../../lib/metadata/json-ld";
 import { getHomeMetadata } from "../../lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -34,12 +37,12 @@ export default function Page() {
   ]);
 
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
       <HomeAskAi title={homePage.metadata.title} />
-      <h1>{homePage.metadata.hero ?? homePage.metadata.title}</h1>
-      <p>{homePage.metadata.description}</p>
+      <Text as="h1">{homePage.metadata.hero ?? homePage.metadata.title}</Text>
+      <Text as="p">{homePage.metadata.description}</Text>
       <CustomMDX source={homePage.content} />
-    </div>
+    </Prose>
   );
 }

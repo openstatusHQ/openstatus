@@ -3,20 +3,12 @@
 import type { UniqueIdentifier } from "@dnd-kit/core";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { RouterOutputs } from "@openstatus/api";
-import {
-  Check,
-  Show,
-  Hide,
-  DragHandle,
-  Linked,
-  Unlinked,
-  Plug,
-  Delete,
-  Info,
-} from "@openstatus/icons";
+import { Show, Hide, Linked, Unlinked, Plug, Info } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -26,12 +18,10 @@ import {
   AlertDialogTrigger,
 } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@openstatus/ui/components/ui/command";
@@ -41,8 +31,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import {
@@ -53,7 +41,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import { Input } from "@openstatus/ui/components/ui/input";
 import { Toggle } from "@openstatus/ui/components/ui/toggle";
 import {
   Tooltip,
@@ -67,14 +54,9 @@ import { type UseFormReturn, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
-import { MonitorStatusDot } from "@/components/common/monitor-status-dot";
-import { Note } from "@/components/common/note";
-import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { UpgradeDialog } from "@/components/dialogs/upgrade";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
+import { MonitorStatusDot } from "@/components/common/status/monitor-status-dot";
 import {
   FormCard,
   FormCardContent,
@@ -84,15 +66,41 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay,
-} from "@/components/ui/sortable";
-import { cn } from "@/lib/utils";
+  FormComboboxCheck,
+  FormLabelHidden,
+} from "@/components/content/form/parts";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
+  ComponentEditorAddButton,
+  ComponentEditorAttachments,
+  ComponentEditorCell,
+  ComponentEditorCellStart,
+  ComponentEditorCheckbox,
+  ComponentEditorCheckboxLabel,
+  ComponentEditorDeleteButton,
+  ComponentEditorField,
+  ComponentEditorGroup,
+  ComponentEditorGroupBody,
+  ComponentEditorGroupHeader,
+  ComponentEditorHandle,
+  ComponentEditorInput,
+  ComponentEditorItem,
+  ComponentEditorList,
+  ComponentEditorRemoveAction,
+  ComponentEditorSearch,
+  ComponentEditorSource,
+  ComponentEditorSubContent,
+  ComponentEditorSubTrigger,
+  ComponentEditorValue,
+} from "@/components/content/status-page/component-editor";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
+import { Sortable, SortableOverlay } from "@/components/ui/sortable";
 
 type PageComponent = RouterOutputs["pageComponent"]["list"][number];
 type Monitor = RouterOutputs["monitor"]["list"][number];
@@ -451,7 +459,7 @@ export function FormComponents({
           <ComponentRow
             component={item}
             form={form}
-            className="border-x border-transparent px-2"
+            inset
             onDelete={handleDeleteComponent}
             // FIXME: this is used to show an input instead of the name when dragging a component
             // fieldNamePrefix={`components.${index}`}
@@ -510,7 +518,11 @@ export function FormComponents({
   return (
     <>
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormRoot
+          layout="none"
+          onSubmit={form.handleSubmit(submitAction)}
+          {...props}
+        >
           <FormCard id="components">
             <FormCardHeader>
               <FormCardTitle>Components</FormCardTitle>
@@ -518,133 +530,134 @@ export function FormComponents({
                 Manage your page components
               </FormCardDescription>
             </FormCardHeader>
-            <FormCardContent className="flex flex-col gap-2 sm:flex-row">
-              <Button variant="outline" type="button" onClick={handleAddGroup}>
-                Add Component Group
-              </Button>
-              <FormField
-                control={form.control}
-                name="components"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel className="sr-only">Components</FormLabel>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="w-full">
-                          Add Component
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuGroup>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              if (!validateLimit()) return;
-                              form.setValue("components", [
-                                ...form.getValues("components"),
-                                {
-                                  id: Date.now(),
-                                  monitorId: null,
-                                  order: watchComponents.length,
-                                  name: "",
-                                  description: "",
-                                  type: "static" as const,
-                                  public: false,
-                                },
-                              ]);
-                            }}
-                          >
-                            <Unlinked className="text-muted-foreground" />
-                            Add Static Component
-                          </DropdownMenuItem>
-                          <DropdownMenuSub>
-                            <DropdownMenuSubTrigger className="[&_svg:not([class*='text-'])]:text-muted-foreground gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
-                              <Linked className="text-muted-foreground" />
-                              Add Monitor Component
-                            </DropdownMenuSubTrigger>
-                            <DropdownMenuSubContent className="p-0">
-                              <Command>
-                                <CommandInput
-                                  placeholder="Search monitors..."
-                                  className="h-9"
-                                />
-                                <CommandList>
-                                  <CommandEmpty>
-                                    No monitors found.
-                                  </CommandEmpty>
-                                  <CommandGroup>
-                                    {monitors.map((monitor) => {
-                                      const isUsed = usedMonitorIds.has(
-                                        monitor.id,
-                                      );
-                                      const isSelected = field.value.some(
-                                        (c) => c.monitorId === monitor.id,
-                                      );
-                                      return (
-                                        <CommandItem
-                                          value={monitor.name}
-                                          key={monitor.id}
-                                          disabled={isUsed}
-                                          onSelect={() => {
-                                            if (isSelected) {
-                                              form.setValue(
-                                                "components",
-                                                form
-                                                  .getValues("components")
-                                                  .filter(
-                                                    (c) =>
-                                                      c.monitorId !==
-                                                      monitor.id,
+            <FormCardContent>
+              <Stack direction={{ base: "column", sm: "row" }} gap="2">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={handleAddGroup}
+                >
+                  Add Component Group
+                </Button>
+                <FormField
+                  control={form.control}
+                  name="components"
+                  render={({ field }) => (
+                    <FormCardItem layout="column">
+                      <FormLabelHidden>Components</FormLabelHidden>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <ComponentEditorAddButton>
+                            Add Component
+                          </ComponentEditorAddButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem
+                              onClick={() => {
+                                if (!validateLimit()) return;
+                                form.setValue("components", [
+                                  ...form.getValues("components"),
+                                  {
+                                    id: Date.now(),
+                                    monitorId: null,
+                                    order: watchComponents.length,
+                                    name: "",
+                                    description: "",
+                                    type: "static" as const,
+                                    public: false,
+                                  },
+                                ]);
+                              }}
+                            >
+                              <Icon icon={Unlinked} tone="muted" />
+                              Add Static Component
+                            </DropdownMenuItem>
+                            <DropdownMenuSub>
+                              <ComponentEditorSubTrigger>
+                                <Icon icon={Linked} tone="muted" />
+                                Add Monitor Component
+                              </ComponentEditorSubTrigger>
+                              <ComponentEditorSubContent>
+                                <Command>
+                                  <ComponentEditorSearch placeholder="Search monitors..." />
+                                  <CommandList>
+                                    <CommandEmpty>
+                                      No monitors found.
+                                    </CommandEmpty>
+                                    <CommandGroup>
+                                      {monitors.map((monitor) => {
+                                        const isUsed = usedMonitorIds.has(
+                                          monitor.id,
+                                        );
+                                        const isSelected = field.value.some(
+                                          (c) => c.monitorId === monitor.id,
+                                        );
+                                        return (
+                                          <CommandItem
+                                            value={monitor.name}
+                                            key={monitor.id}
+                                            disabled={isUsed}
+                                            onSelect={() => {
+                                              if (isSelected) {
+                                                form.setValue(
+                                                  "components",
+                                                  form
+                                                    .getValues("components")
+                                                    .filter(
+                                                      (c) =>
+                                                        c.monitorId !==
+                                                        monitor.id,
+                                                    ),
+                                                );
+                                              } else {
+                                                if (!validateLimit()) return;
+                                                form.setValue("components", [
+                                                  ...form.getValues(
+                                                    "components",
                                                   ),
-                                              );
-                                            } else {
-                                              if (!validateLimit()) return;
-                                              form.setValue("components", [
-                                                ...form.getValues("components"),
-                                                {
-                                                  id: Date.now(),
-                                                  monitorId: monitor.id,
-                                                  order: watchComponents.length,
-                                                  name: monitor.name,
-                                                  description:
-                                                    monitor.description,
-                                                  type: "monitor" as const,
-                                                  public: false,
-                                                },
-                                              ]);
-                                            }
-                                          }}
-                                        >
-                                          {monitor.name}
-                                          <Check
-                                            className={cn(
-                                              "ml-auto",
-                                              isSelected
-                                                ? "opacity-100"
-                                                : "opacity-0",
-                                            )}
-                                          />
-                                        </CommandItem>
-                                      );
-                                    })}
-                                  </CommandGroup>
-                                </CommandList>
-                              </Command>
-                            </DropdownMenuSubContent>
-                          </DropdownMenuSub>
-                          <DropdownMenuItem disabled>
-                            <Plug className="text-muted-foreground" />
-                            Add Third-Party Component
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                                                  {
+                                                    id: Date.now(),
+                                                    monitorId: monitor.id,
+                                                    order:
+                                                      watchComponents.length,
+                                                    name: monitor.name,
+                                                    description:
+                                                      monitor.description,
+                                                    type: "monitor" as const,
+                                                    public: false,
+                                                  },
+                                                ]);
+                                              }
+                                            }}
+                                          >
+                                            {monitor.name}
+                                            <FormComboboxCheck
+                                              selected={isSelected}
+                                            />
+                                          </CommandItem>
+                                        );
+                                      })}
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </ComponentEditorSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuItem disabled>
+                              <Icon icon={Plug} tone="muted" />
+                              Add Third-Party Component
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <FormMessage />
+                    </FormCardItem>
+                  )}
+                />
+              </Stack>
             </FormCardContent>
             <FormCardSeparator />
-            <FormCardContent className="grid gap-4">
+            <FormCardContent grid="1">
               {hasInactiveMonitors ? (
                 <Note color="warning">
                   <Info />
@@ -660,7 +673,7 @@ export function FormComponents({
                 orientation="vertical"
               >
                 {data.length ? (
-                  <SortableContent className="grid gap-2">
+                  <ComponentEditorList>
                     {data.map((item) => {
                       if ("type" in item) {
                         const components = form.getValues("components") ?? [];
@@ -670,7 +683,7 @@ export function FormComponents({
                         return (
                           <ComponentRow
                             key={`${item.id}-component`}
-                            className="border-x border-transparent px-2"
+                            inset
                             component={item}
                             form={form}
                             onDelete={handleDeleteComponent}
@@ -700,7 +713,7 @@ export function FormComponents({
                       );
                     })}
                     <SortableOverlay>{renderOverlay}</SortableOverlay>
-                  </SortableContent>
+                  </ComponentEditorList>
                 ) : (
                   <EmptyStateContainer>
                     <EmptyStateTitle>No components selected</EmptyStateTitle>
@@ -721,7 +734,7 @@ export function FormComponents({
               </Button>
             </FormCardFooter>
           </FormCard>
-        </form>
+        </FormRoot>
       </Form>
       <UpgradeDialog
         limit="page-components"
@@ -732,11 +745,9 @@ export function FormComponents({
   );
 }
 
-interface ComponentRowProps extends Omit<
-  React.ComponentPropsWithoutRef<typeof SortableItem>,
-  "value"
-> {
+interface ComponentRowProps {
   component: PageComponent;
+  inset?: boolean;
   form: UseFormReturn<FormValues>;
   onDelete: (componentId: number) => void;
   /** The form field name prefix, e.g. "components.0" or "groups.0.components.1" */
@@ -758,7 +769,7 @@ function ComponentVisibility({
       <Tooltip>
         <TooltipTrigger asChild>
           {/* wrapper keeps the tooltip reachable while the toggle is disabled */}
-          <span tabIndex={isHeartbeat ? 0 : -1}>
+          <Text tabIndex={isHeartbeat ? 0 : -1}>
             <Toggle
               size="sm"
               aria-label="Public"
@@ -768,7 +779,7 @@ function ComponentVisibility({
             >
               {pressed ? <Show /> : <Hide />}
             </Toggle>
-          </span>
+          </Text>
         </TooltipTrigger>
         <TooltipContent>
           {isHeartbeat
@@ -789,7 +800,7 @@ function ComponentVisibility({
       name={`${fieldNamePrefix}.public` as "components.0.public"}
       render={({ field }) => (
         <FormItem>
-          <FormLabel className="sr-only">Public</FormLabel>
+          <FormLabelHidden>Public</FormLabelHidden>
           <FormControl>
             {renderToggle(field.value ?? false, field.onChange)}
           </FormControl>
@@ -801,162 +812,115 @@ function ComponentVisibility({
 
 function ComponentRow({
   component,
-  className,
   onDelete,
   form,
   fieldNamePrefix,
-  ...props
+  inset,
 }: ComponentRowProps) {
   return (
-    <SortableItem
-      value={component.id}
-      asChild
-      className={cn("rounded-md", className)}
-      {...props}
-    >
-      <div className="grid min-h-9 grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
-        <SortableItemHandle className="row-span-2 self-center sm:row-span-1">
-          <DragHandle
-            size={16}
-            aria-hidden="true"
-            className="text-muted-foreground"
+    <ComponentEditorItem value={component.id} inset={inset}>
+      <ComponentEditorHandle />
+      <ComponentEditorCell>
+        {fieldNamePrefix ? (
+          <FormField
+            key={`${component.id}-name-${fieldNamePrefix}`}
+            control={form.control}
+            name={`${fieldNamePrefix}.name` as "components.0.name"}
+            render={({ field }) => (
+              <ComponentEditorField>
+                <FormLabelHidden>Component name</FormLabelHidden>
+                <FormControl>
+                  <ComponentEditorInput placeholder="Name" {...field} />
+                </FormControl>
+                <FormMessage />
+              </ComponentEditorField>
+            )}
           />
-        </SortableItemHandle>
-        <div className="flex items-center self-center">
-          {fieldNamePrefix ? (
-            <FormField
-              key={`${component.id}-name-${fieldNamePrefix}`}
-              control={form.control}
-              name={`${fieldNamePrefix}.name` as "components.0.name"}
-              render={({ field }) => (
-                <FormItem className="w-full">
-                  <FormLabel className="sr-only">Component name</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Name"
-                      className="bg-background w-full"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          ) : (
-            <span className="truncate rounded-md border border-transparent px-3 py-1 text-sm">
-              {component.name}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-row items-center gap-1 self-center">
-          {fieldNamePrefix ? (
-            <FormField
-              key={`${component.id}-description-${fieldNamePrefix}`}
-              control={form.control}
-              name={
-                `${fieldNamePrefix}.description` as "components.0.description"
-              }
-              render={({ field }) => (
-                <FormItem className="w-full">
-                  <FormLabel className="sr-only">
-                    Component description
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Description"
-                      className="bg-background w-full"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          ) : (
-            <span className="truncate rounded-md border border-transparent px-3 py-1 text-sm">
-              {component.description}
-            </span>
-          )}
-        </div>
-        <div className="text-muted-foreground flex items-center gap-2 self-center text-sm">
+        ) : (
+          <ComponentEditorValue>{component.name}</ComponentEditorValue>
+        )}
+      </ComponentEditorCell>
+      <ComponentEditorCell>
+        {fieldNamePrefix ? (
+          <FormField
+            key={`${component.id}-description-${fieldNamePrefix}`}
+            control={form.control}
+            name={
+              `${fieldNamePrefix}.description` as "components.0.description"
+            }
+            render={({ field }) => (
+              <ComponentEditorField>
+                <FormLabelHidden>Component description</FormLabelHidden>
+                <FormControl>
+                  <ComponentEditorInput placeholder="Description" {...field} />
+                </FormControl>
+                <FormMessage />
+              </ComponentEditorField>
+            )}
+          />
+        ) : (
+          <ComponentEditorValue>{component.description}</ComponentEditorValue>
+        )}
+      </ComponentEditorCell>
+      <ComponentEditorCell kind="source">
+        {component.monitor && component.type === "monitor" ? (
+          <ComponentEditorSource
+            href={`/monitors/${component.monitorId}/overview`}
+          >
+            {component.monitor.name}
+          </ComponentEditorSource>
+        ) : (
+          <ComponentEditorSource>Static Component</ComponentEditorSource>
+        )}
+      </ComponentEditorCell>
+      <ComponentEditorCell kind="actions">
+        <ComponentEditorCellStart>
           {component.monitor && component.type === "monitor" ? (
-            <Link
-              href={`/monitors/${component.monitorId}/overview`}
-              onClick={(e) => e.stopPropagation()}
-              className="flex w-full min-w-0 items-center gap-2 py-1.5 text-sm"
-            >
-              <Linked className="size-4 shrink-0" />{" "}
-              <span className="truncate">{component.monitor.name}</span>
-            </Link>
-          ) : (
-            <span className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
-              <Unlinked className="size-4 shrink-0" />{" "}
-              <span className="truncate">Static Component</span>
-            </span>
-          )}
-        </div>
-        <div className="flex justify-between">
-          <div className="flex flex-1 items-center gap-2.5">
-            {component.monitor && component.type === "monitor" ? (
-              <ComponentVisibility
-                component={component}
-                form={form}
-                fieldNamePrefix={fieldNamePrefix}
+            <ComponentVisibility
+              component={component}
+              form={form}
+              fieldNamePrefix={fieldNamePrefix}
+            />
+          ) : null}
+          {component.monitor && component.type === "monitor" ? (
+            <TooltipProvider delayDuration={0}>
+              <MonitorStatusDot
+                monitor={component.monitor}
+                label={component.monitor.active ? "Active" : "Inactive"}
               />
-            ) : null}
-            {component.monitor && component.type === "monitor" ? (
-              <TooltipProvider delayDuration={0}>
-                <MonitorStatusDot
-                  monitor={component.monitor}
-                  label={component.monitor.active ? "Active" : "Inactive"}
-                />
-              </TooltipProvider>
-            ) : null}
-          </div>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 [&_svg]:text-destructive [&_svg]:size-4"
-              >
-                <Delete />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Once saved, this will unlink the component from attached
-                  status reports and maintenances.
-                </AlertDialogDescription>
-                <ComponentAttachments
-                  statusReports={component.statusReports ?? []}
-                  maintenances={component.maintenances ?? []}
-                />
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  className="bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white shadow-xs"
-                  onClick={() => onDelete(component.id)}
-                >
-                  Remove
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </div>
-      </div>
-    </SortableItem>
+            </TooltipProvider>
+          ) : null}
+        </ComponentEditorCellStart>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <ComponentEditorDeleteButton />
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Once saved, this will unlink the component from attached status
+                reports and maintenances.
+              </AlertDialogDescription>
+              <ComponentAttachments
+                statusReports={component.statusReports ?? []}
+                maintenances={component.maintenances ?? []}
+              />
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <ComponentEditorRemoveAction
+                onClick={() => onDelete(component.id)}
+              />
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </ComponentEditorCell>
+    </ComponentEditorItem>
   );
 }
 
-interface ComponentGroupRowProps extends Omit<
-  React.ComponentPropsWithoutRef<typeof SortableItem>,
-  "value"
-> {
+interface ComponentGroupRowProps {
   group: ComponentGroup;
   groupIndex: number;
   onDeleteGroup: (groupId: number) => void;
@@ -1056,47 +1020,37 @@ function ComponentGroupRow({
   );
 
   return (
-    <SortableItem value={group.id} className="bg-muted rounded-md border">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] gap-2 px-2 pt-2 sm:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
-        <SortableItemHandle className="row-span-2 self-center sm:row-span-1">
-          <DragHandle
-            size={16}
-            aria-hidden="true"
-            className="text-muted-foreground"
-          />
-        </SortableItemHandle>
-        <div className="flex items-center self-center">
+    <ComponentEditorGroup value={group.id}>
+      <ComponentEditorGroupHeader>
+        <ComponentEditorHandle />
+        <ComponentEditorCell>
           <FormField
             key={`${group.id}-name-${groupIndex}`}
             control={form.control}
             name={`groups.${groupIndex}.name` as const}
             render={({ field }) => (
-              <FormItem className="w-full">
-                <FormLabel className="sr-only">Group name</FormLabel>
+              <ComponentEditorField>
+                <FormLabelHidden>Group name</FormLabelHidden>
                 <FormControl>
-                  <Input
-                    placeholder="Group Name"
-                    className="bg-background w-full"
-                    {...field}
-                  />
+                  <ComponentEditorInput placeholder="Group Name" {...field} />
                 </FormControl>
                 <FormMessage />
-              </FormItem>
+              </ComponentEditorField>
             )}
           />
-        </div>
+        </ComponentEditorCell>
         <FormField
           key={`${group.id}-components-${groupIndex}`}
           control={form.control}
           name={`groups.${groupIndex}.components` as const}
           render={({ field }) => (
-            <FormItem className="flex min-w-0 flex-col">
-              <FormLabel className="sr-only">Components</FormLabel>
+            <ComponentEditorField layout="column">
+              <FormLabelHidden>Components</FormLabelHidden>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="w-full min-w-0">
-                    <span className="truncate">Add Component</span>
-                  </Button>
+                  <ComponentEditorAddButton>
+                    Add Component
+                  </ComponentEditorAddButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                   <DropdownMenuGroup>
@@ -1120,20 +1074,17 @@ function ComponentGroupRow({
                         ]);
                       }}
                     >
-                      <Unlinked className="text-muted-foreground" />
+                      <Icon icon={Unlinked} tone="muted" />
                       Add Static Component
                     </DropdownMenuItem>
                     <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="[&_svg:not([class*='text-'])]:text-muted-foreground gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
-                        <Linked className="text-muted-foreground" />
+                      <ComponentEditorSubTrigger>
+                        <Icon icon={Linked} tone="muted" />
                         Add Monitor Component
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="p-0">
+                      </ComponentEditorSubTrigger>
+                      <ComponentEditorSubContent>
                         <Command>
-                          <CommandInput
-                            placeholder="Search monitors..."
-                            className="h-9"
-                          />
+                          <ComponentEditorSearch placeholder="Search monitors..." />
                           <CommandList>
                             <CommandEmpty>No monitors found.</CommandEmpty>
                             <CommandGroup>
@@ -1181,31 +1132,24 @@ function ComponentGroupRow({
                                     }}
                                   >
                                     {monitor.name}
-                                    <Check
-                                      className={cn(
-                                        "ml-auto",
-                                        isSelected
-                                          ? "opacity-100"
-                                          : "opacity-0",
-                                      )}
-                                    />
+                                    <FormComboboxCheck selected={isSelected} />
                                   </CommandItem>
                                 );
                               })}
                             </CommandGroup>
                           </CommandList>
                         </Command>
-                      </DropdownMenuSubContent>
+                      </ComponentEditorSubContent>
                     </DropdownMenuSub>
                     <DropdownMenuItem disabled>
-                      <Plug className="text-muted-foreground" />
+                      <Icon icon={Plug} tone="muted" />
                       Add Third-Party Component
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
               <FormMessage />
-            </FormItem>
+            </ComponentEditorField>
           )}
         />
         <FormField
@@ -1213,35 +1157,28 @@ function ComponentGroupRow({
           control={form.control}
           name={`groups.${groupIndex}.defaultOpen` as const}
           render={({ field }) => (
-            <FormItem className="flex min-w-0 items-center gap-2 self-center">
+            <ComponentEditorField layout="inline">
               <FormControl>
-                <Checkbox
-                  className="bg-background"
+                <ComponentEditorCheckbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
                 />
               </FormControl>
-              <FormLabel className="text-muted-foreground !mt-0 min-w-0 text-sm font-normal">
-                <span className="truncate">Open by default</span>
-              </FormLabel>
-            </FormItem>
+              <ComponentEditorCheckboxLabel>
+                Open by default
+              </ComponentEditorCheckboxLabel>
+            </ComponentEditorField>
           )}
         />
-        <div className="flex justify-end">
+        <ComponentEditorCell kind="actions-end">
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 [&_svg]:text-destructive [&_svg]:size-4"
+              <ComponentEditorDeleteButton
                 // NOTE: delete directly if no components are in the group
                 {...(data.length === 0
                   ? { onClick: () => onDeleteGroup(group.id) }
                   : {})}
-              >
-                <Delete />
-              </Button>
+              />
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
@@ -1269,18 +1206,15 @@ function ComponentGroupRow({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  className="bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white shadow-xs"
+                <ComponentEditorRemoveAction
                   onClick={() => onDeleteGroup(group.id)}
-                >
-                  Remove
-                </AlertDialogAction>
+                />
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </div>
-      </div>
-      <div className="mt-2 border-t px-2 pt-2 pb-2">
+        </ComponentEditorCell>
+      </ComponentEditorGroupHeader>
+      <ComponentEditorGroupBody>
         <Sortable
           value={data}
           onValueChange={onValueChange}
@@ -1288,7 +1222,7 @@ function ComponentGroupRow({
           orientation="vertical"
         >
           {data.length ? (
-            <SortableContent className="grid gap-2">
+            <ComponentEditorList>
               {data.map((item, _index) => {
                 const groupComponents =
                   form.getValues(`groups.${groupIndex}.components`) ?? [];
@@ -1310,15 +1244,15 @@ function ComponentGroupRow({
                 );
               })}
               <SortableOverlay>{renderOverlay}</SortableOverlay>
-            </SortableContent>
+            </ComponentEditorList>
           ) : (
             <EmptyStateContainer>
               <EmptyStateTitle>No components selected</EmptyStateTitle>
             </EmptyStateContainer>
           )}
         </Sortable>
-      </div>
-    </SortableItem>
+      </ComponentEditorGroupBody>
+    </ComponentEditorGroup>
   );
 }
 
@@ -1351,16 +1285,17 @@ function ComponentAttachments({
   const remainingCount = allItems.length - displayLimit;
 
   return (
-    <ul className="text-foreground list-inside list-disc space-y-1 text-sm">
+    <ComponentEditorAttachments>
       {displayedItems.map((item) => (
-        <li key={item.id}>
-          {item.title}{" "}
-          <span className="text-muted-foreground">({item.type})</span>
-        </li>
+        <Text as="li" key={item.id}>
+          {item.title} <Text tone="muted">({item.type})</Text>
+        </Text>
       ))}
       {remainingCount > 0 && (
-        <li className="text-muted-foreground">+ {remainingCount} more</li>
+        <Text as="li" tone="muted">
+          + {remainingCount} more
+        </Text>
       )}
-    </ul>
+    </ComponentEditorAttachments>
   );
 }

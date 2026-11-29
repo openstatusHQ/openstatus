@@ -1,11 +1,18 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useRouter } from "next/navigation";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Suspense } from "react";
 
 import { Link } from "../components/common/link";
+import {
+  ErrorPanel,
+  ErrorPanelButton,
+  ErrorPanelDescription,
+} from "../components/content/layout/error-panel";
 import { ThemeProvider } from "../components/themes/theme-provider";
 
 export default function NotFound() {
@@ -23,38 +30,34 @@ function NotFoundContent() {
 
   return (
     <ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
-      <main className="bg-background flex min-h-screen w-full flex-col space-y-6 p-4 md:p-8">
-        <div className="flex flex-1 flex-col items-center justify-center gap-8">
-          <div className="bg-card mx-auto max-w-xl border text-center">
-            <div className="flex flex-col gap-4 p-6 sm:p-12">
-              <div className="flex flex-col gap-1">
-                <p className="text-foreground font-mono">404 Page not found</p>
-                <h2 className="font-cal text-foreground text-2xl">
-                  Oops, something went wrong.
-                </h2>
-                <p className="text-muted-foreground text-sm sm:text-base">
-                  The page you are looking for doesn&apos;t exist.
-                </p>
-              </div>
-              <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={router.back}
-                  className="cursor-pointer"
-                >
-                  Go Back
-                </Button>
-                <Button size="lg" asChild>
-                  <Link variant="unstyled" href="/">
-                    Home
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
+      <ErrorPanel>
+        <Stack gap="1">
+          <Text as="p" tone="foreground" font="mono">
+            404 Page not found
+          </Text>
+          <Text as="h2" font="cal" tone="foreground" size="2xl">
+            Oops, something went wrong.
+          </Text>
+          <ErrorPanelDescription>
+            The page you are looking for doesn&apos;t exist.
+          </ErrorPanelDescription>
+        </Stack>
+        <Stack
+          direction={{ base: "column", sm: "row" }}
+          align="center"
+          justify="center"
+          gap="4"
+        >
+          <ErrorPanelButton variant="outline" onClick={router.back}>
+            Go Back
+          </ErrorPanelButton>
+          <Button size="lg" asChild>
+            <Link variant="unstyled" href="/">
+              Home
+            </Link>
+          </Button>
+        </Stack>
+      </ErrorPanel>
     </ThemeProvider>
   );
 }

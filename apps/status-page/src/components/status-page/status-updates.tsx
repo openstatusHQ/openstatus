@@ -7,26 +7,32 @@ import {
   StatusUpdatesContent,
   StatusUpdatesJson,
   StatusUpdatesRss,
-  StatusUpdatesSection,
   StatusUpdatesSlack,
   StatusUpdatesTrigger,
 } from "@openstatus/ui/components/blocks/status-updates";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
+import type { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import {
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { getBaseUrl } from "../../lib/base-url";
 import { createProtectedCookieKey } from "../../lib/protected";
+import {
+  StatusUpdatesFormContent,
+  StatusUpdatesFormSection,
+  StatusUpdatesSubmit,
+  StatusUpdatesSuccess,
+  StatusUpdatesTabsList,
+} from "../content/status/updates";
 import {
   FormSubscribeEmail,
   type FormValues,
@@ -51,13 +57,15 @@ function getUpdateLink(
   }`;
 }
 
-interface StatusUpdatesProps extends React.ComponentProps<typeof Button> {
+interface StatusUpdatesProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "className" | "style"
+> {
   page?: Page | null;
   onSubscribe?: (values: FormValues) => Promise<void> | void;
 }
 
 export function StatusUpdates({
-  className,
   page,
   onSubscribe,
   ...props
@@ -79,10 +87,10 @@ export function StatusUpdates({
 
   return (
     <BlockStatusUpdates>
-      <StatusUpdatesTrigger className={cn(className)} {...props} />
+      <StatusUpdatesTrigger {...props} />
       <StatusUpdatesContent>
         <Tabs defaultValue={types[0]}>
-          <TabsList className="w-full rounded-none border-b">
+          <StatusUpdatesTabsList>
             {types.includes("email") ? (
               <TabsTrigger value="email">{t("Email")}</TabsTrigger>
             ) : null}
@@ -95,17 +103,16 @@ export function StatusUpdates({
             {types.includes("json") ? (
               <TabsTrigger value="json">{t("JSON")}</TabsTrigger>
             ) : null}
-          </TabsList>
-          <TabsContent value="email" className="flex flex-col gap-2">
+          </StatusUpdatesTabsList>
+          <StatusUpdatesFormContent value="email">
             {success ? (
               <SuccessMessage />
             ) : (
               <>
-                <StatusUpdatesSection
+                <StatusUpdatesFormSection
                   description={t(
                     "Get email notifications whenever a report has been created or resolved",
                   )}
-                  className="py-0 pt-2"
                 >
                   <FormSubscribeEmail
                     id="email-form"
@@ -115,16 +122,14 @@ export function StatusUpdates({
                       setSuccess(true);
                     }}
                   />
-                </StatusUpdatesSection>
+                </StatusUpdatesFormSection>
                 <Separator />
-                <div className="px-2 pb-2">
-                  <Button className="w-full" type="submit" form="email-form">
-                    {t("Subscribe")}
-                  </Button>
-                </div>
+                <StatusUpdatesSubmit form="email-form">
+                  {t("Subscribe")}
+                </StatusUpdatesSubmit>
               </>
             )}
-          </TabsContent>
+          </StatusUpdatesFormContent>
           <TabsContent value="rss">
             <StatusUpdatesRss rssUrl={rssUrl} atomUrl={atomUrl} />
           </TabsContent>
@@ -143,12 +148,14 @@ export function StatusUpdates({
 function SuccessMessage() {
   const t = useExtracted();
   return (
-    <div className="flex flex-col items-center justify-center gap-1 p-3">
-      <Inbox className="size-4 shrink-0" />
-      <p className="text-center font-medium">{t("Check your inbox!")}</p>
-      <p className="text-muted-foreground text-center text-sm">
+    <StatusUpdatesSuccess>
+      <Icon icon={Inbox} />
+      <Text as="p" align="center" weight="medium">
+        {t("Check your inbox!")}
+      </Text>
+      <Text as="p" tone="muted" align="center" size="sm">
         {t("Validate your email to receive updates and you are all set.")}
-      </p>
-    </div>
+      </Text>
+    </StatusUpdatesSuccess>
   );
 }

@@ -5,14 +5,14 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { PlaceholderPicker } from "@/components/common/placeholder-picker";
+import { PlaceholderPicker } from "@/components/common/picker/placeholder-picker";
 import {
   EmptyStateActions,
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Client() {

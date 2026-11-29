@@ -7,16 +7,24 @@ import type {
   StatusType,
 } from "@openstatus/ui/components/blocks/status.types";
 import { systemStatusLabels } from "@openstatus/ui/components/blocks/status.utils";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
 
-import { ExternalServicePill } from "./external-service-pill";
-import { renderIncidentEvent } from "./incident-event";
+import {
+  ComponentGroup,
+  ComponentGroupContent,
+  ComponentGroupLabel,
+  ComponentGroupSummary,
+  ComponentGroupTrigger,
+  ComponentItem,
+  ComponentItemBars,
+  ComponentItemName,
+} from "@/components/content/status/service";
+
+import { ExternalServicePill } from "../../../components/content/status/external-service-pill";
+import { renderIncidentEvent } from "../../../components/content/status/incident-event";
 import {
   type OverlayIncident,
   bucketIncidentsByUtcDay,
@@ -188,28 +196,23 @@ function ComponentRow({
 }) {
   const series = buildSeries(component.history, days, component.incidents);
   return (
-    <div className="border-border/50 flex flex-col gap-1 border-b py-2 last:border-b-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {hrefBase ? (
-          <a
-            className="text-sm font-medium hover:underline"
-            href={`${hrefBase}/${component.slug}`}
-          >
-            {component.name}
-          </a>
-        ) : (
-          <span className="text-sm font-medium">{component.name}</span>
-        )}
+    <ComponentItem>
+      <Stack direction="row" wrap align="center" justify="between" gap="2">
+        <ComponentItemName
+          href={hrefBase ? `${hrefBase}/${component.slug}` : undefined}
+        >
+          {component.name}
+        </ComponentItemName>
         <ExternalServicePill
           indicator={component.indicator}
           status={component.status}
           statusMessage={component.description ?? undefined}
         />
-      </div>
-      <div className="[&_[data-slot=status-bar-item]]:rounded-none [&_[data-slot=status-bar-item]>div]:rounded-none [&_[data-slot=status-bar-item]>div>div]:rounded-none">
+      </Stack>
+      <ComponentItemBars>
         <StatusBar data={series} renderEvent={renderIncidentEvent} />
-      </div>
-    </div>
+      </ComponentItemBars>
+    </ComponentItem>
   );
 }
 
@@ -232,41 +235,24 @@ function SectionBlock({
   const label = sectionLabel(section, soleSection);
 
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={setOpen}
-      className="border-border border"
-    >
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          {open ? (
-            <ChevronDown className="size-4 shrink-0" />
-          ) : (
-            <ChevronRight className="size-4 shrink-0" />
-          )}
+    <ComponentGroup open={open} onOpenChange={setOpen}>
+      <ComponentGroupTrigger>
+        <ComponentGroupLabel>
+          <Icon icon={open ? ChevronDown : ChevronRight} size="4" />
           {label}
-          <span className="text-muted-foreground">
-            ({section.components.length})
-          </span>
-        </span>
-        <span
-          className={cn(
-            "shrink-0 text-xs",
-            issues > 0
-              ? "text-destructive"
-              : maintenance > 0
-                ? "text-info"
-                : "text-muted-foreground",
-          )}
+          <Text tone="muted">({section.components.length})</Text>
+        </ComponentGroupLabel>
+        <ComponentGroupSummary
+          tone={issues > 0 ? "destructive" : maintenance > 0 ? "info" : "muted"}
         >
           {issues > 0
             ? `${issues} issue${issues === 1 ? "" : "s"}`
             : maintenance > 0
               ? `${maintenance} under maintenance`
               : "All operational"}
-        </span>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="px-3 pb-2">
+        </ComponentGroupSummary>
+      </ComponentGroupTrigger>
+      <ComponentGroupContent>
         {section.components.map((c) => (
           <ComponentRow
             key={c.id}
@@ -275,8 +261,8 @@ function SectionBlock({
             hrefBase={hrefBase}
           />
         ))}
-      </CollapsibleContent>
-    </Collapsible>
+      </ComponentGroupContent>
+    </ComponentGroup>
   );
 }
 
@@ -290,7 +276,7 @@ export function ExternalServiceComponents({
   const soleSection = sections.length === 1;
 
   return (
-    <div className="flex flex-col gap-2">
+    <Stack gap="2">
       {sections.map((section) => (
         <SectionBlock
           key={section.key}
@@ -300,6 +286,6 @@ export function ExternalServiceComponents({
           hrefBase={hrefBase}
         />
       ))}
-    </div>
+    </Stack>
   );
 }

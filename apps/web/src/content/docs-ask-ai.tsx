@@ -5,6 +5,15 @@ import { usePathname } from "next/navigation";
 
 import { api } from "@/trpc/rq-client";
 
+import {
+  AskAiAvatar,
+  AskAiAvatars,
+  AskAiCopyButton,
+} from "../components/content/docs/ask-ai";
+import {
+  NavListHeading,
+  NavListSection,
+} from "../components/content/site/nav-list";
 import { askAiAgents, buildAskAiPrompt } from "./ask-ai";
 
 export function DocsAskAi({ title }: { title?: string }) {
@@ -21,27 +30,16 @@ export function DocsAskAi({ title }: { title?: string }) {
   };
 
   return (
-    <div className="text-sm">
-      <p className="text-foreground py-2 font-mono font-medium">
-        Have a question?
-      </p>
-      <button
-        type="button"
-        onClick={onCopy}
-        className="bg-background text-muted-foreground hover:bg-muted hover:text-foreground flex w-full gap-2 border px-1 py-2 font-mono whitespace-nowrap transition-colors"
-      >
-        <span className="flex items-center" aria-hidden="true">
-          {askAiAgents.map(({ name, icon: Icon }) => (
-            <span
-              key={name}
-              className="bg-background -ml-1.5 flex size-5 items-center justify-center border first:ml-0"
-            >
-              <Icon className="size-3" />
-            </span>
+    <NavListSection>
+      <NavListHeading>Have a question?</NavListHeading>
+      <AskAiCopyButton onClick={onCopy}>
+        <AskAiAvatars>
+          {askAiAgents.map(({ name, icon }) => (
+            <AskAiAvatar key={name} icon={icon} />
           ))}
-        </span>
+        </AskAiAvatars>
         {isCopied ? "Prompt copied" : "Copy prompt"}
-      </button>
-    </div>
+      </AskAiCopyButton>
+    </NavListSection>
   );
 }
