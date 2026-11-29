@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Select,
   SelectContent,
@@ -9,8 +9,8 @@ import {
   SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 
+import { InlineSelectTrigger } from "@/components/common/inline/control";
 import {
   UPTIME_MODES,
   type UptimeMode,
@@ -40,15 +40,9 @@ export function CalculationSelect({
         if (mode) onValueChange(mode === configured ? null : mode);
       }}
     >
-      <SelectTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-        >
-          <SelectValue>{current?.label}</SelectValue>
-        </Button>
-      </SelectTrigger>
+      <InlineSelectTrigger>
+        <SelectValue>{current?.label}</SelectValue>
+      </InlineSelectTrigger>
       <SelectContent position="item-aligned">
         <SelectGroup>
           <SelectLabel>Uptime calculation</SelectLabel>
@@ -56,7 +50,9 @@ export function CalculationSelect({
             <SelectItem key={mode.value} value={mode.value}>
               {mode.label}
               {mode.value === configured ? (
-                <span className="text-muted-foreground text-xs">Public</span>
+                <Text tone="muted" size="xs">
+                  Public
+                </Text>
               ) : null}
             </SelectItem>
           ))}

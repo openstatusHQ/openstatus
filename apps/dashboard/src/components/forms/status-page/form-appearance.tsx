@@ -1,6 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowUpRight, System, Dark, Light } from "@openstatus/icons";
 import type { ThemeKey } from "@openstatus/theme-store";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -15,7 +18,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { isTRPCClientError } from "@trpc/client";
@@ -33,7 +35,12 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  FormCardItem,
+  FormRoot,
+  SelectTriggerFull,
+} from "@/components/content/form/layout";
 import { ThemePickerPopover } from "@/components/forms/status-page/theme-picker";
 
 const schema = z.object({
@@ -85,7 +92,7 @@ export function FormAppearance({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="appearance">
           <FormCardHeader>
             <FormCardTitle>Appearance</FormCardTitle>
@@ -93,7 +100,7 @@ export function FormAppearance({
               Forced theme will override the user&apos;s preference.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="forceTheme"
@@ -105,28 +112,28 @@ export function FormAppearance({
                     defaultValue={field.value}
                   >
                     <FormControl>
-                      <SelectTrigger className="w-full">
+                      <SelectTriggerFull>
                         <SelectValue placeholder="Select a theme" />
-                      </SelectTrigger>
+                      </SelectTriggerFull>
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="light">
-                        <div className="flex items-center gap-2">
-                          <Light className="h-4 w-4" />
-                          <span>Light</span>
-                        </div>
+                        <Stack direction="row" align="center" gap="2">
+                          <Icon icon={Light} />
+                          <Text>Light</Text>
+                        </Stack>
                       </SelectItem>
                       <SelectItem value="dark">
-                        <div className="flex items-center gap-2">
-                          <Dark className="h-4 w-4" />
-                          <span>Dark</span>
-                        </div>
+                        <Stack direction="row" align="center" gap="2">
+                          <Icon icon={Dark} />
+                          <Text>Dark</Text>
+                        </Stack>
                       </SelectItem>
                       <SelectItem value="system">
-                        <div className="flex items-center gap-2">
-                          <System className="h-4 w-4" />
-                          <span>System</span>
-                        </div>
+                        <Stack direction="row" align="center" gap="2">
+                          <Icon icon={System} />
+                          <Text>System</Text>
+                        </Stack>
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -141,7 +148,7 @@ export function FormAppearance({
               control={form.control}
               name="configuration.theme"
               render={({ field }) => (
-                <FormItem className="min-w-0">
+                <FormCardItem shrink>
                   <FormLabel>Style</FormLabel>
                   <ThemePickerPopover
                     value={field.value as ThemeKey}
@@ -149,7 +156,7 @@ export function FormAppearance({
                   />
                   <FormMessage />
                   <FormDescription>Choose a theme to apply.</FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -158,23 +165,23 @@ export function FormAppearance({
               Your user will still be able to change the mode via the theme
               toggle.
             </FormCardFooterInfo>
-            <div className="flex items-center gap-2">
+            <Stack direction="row" align="center" gap="2">
               <Button type="button" variant="ghost" asChild>
                 <Link
                   href="https://themes.openstatus.dev"
                   rel="noreferrer"
                   target="_blank"
                 >
-                  View Theme Explorer <ArrowUpRight className="h-4 w-4" />
+                  View Theme Explorer <ArrowUpRight />
                 </Link>
               </Button>
               <Button type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
-            </div>
+            </Stack>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

@@ -6,7 +6,6 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -24,7 +23,9 @@ import {
   FormCardFooter,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { FormItemPlaced } from "@/components/content/form/monitor";
 
 const DEGRADED = 30_000;
 const TIMEOUT = 45_000;
@@ -73,7 +74,11 @@ export function FormResponseTime({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="response-time">
           <FormCardHeader>
             <FormCardTitle>Response Time Thresholds</FormCardTitle>
@@ -81,12 +86,12 @@ export function FormResponseTime({
               Configure your degraded and timeout thresholds.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="degradedAfter"
               render={({ field }) => (
-                <FormItem className="self-start">
+                <FormItemPlaced placement="top">
                   <FormLabel>Degraded (in ms.)</FormLabel>
                   <FormControl>
                     <Input placeholder="30000" type="number" {...field} />
@@ -95,14 +100,14 @@ export function FormResponseTime({
                     Time after which the endpoint is considered degraded.
                   </FormDescription>
                   <FormMessage />
-                </FormItem>
+                </FormItemPlaced>
               )}
             />
             <FormField
               control={form.control}
               name="timeout"
               render={({ field }) => (
-                <FormItem className="self-start">
+                <FormItemPlaced placement="top">
                   <FormLabel>Timeout (in ms.)</FormLabel>
                   <FormControl>
                     <Input placeholder="45000" type="number" {...field} />
@@ -111,7 +116,7 @@ export function FormResponseTime({
                     Max. time allowed for request to complete.
                   </FormDescription>
                   <FormMessage />
-                </FormItem>
+                </FormItemPlaced>
               )}
             />
           </FormCardContent>
@@ -121,7 +126,7 @@ export function FormResponseTime({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

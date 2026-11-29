@@ -34,6 +34,16 @@ characters turned into `-` (`/incidents/1` gives `incidents-1`). Light only by
 default; `--theme dark` or `--theme both` adds `<name>.<device>.dark.png`.
 `--device desktop` or `--device mobile` shoots one.
 
+## Kit fixtures and diffs
+
+`node scripts/kit-shots.mjs` shoots every dashboard kit fixture
+(`apps/dashboard/src/fixtures`, served at `/kit/<name>`); it passes its flags
+on, so `--label before`, `--theme both` and `--user` work as above.
+`node scripts/screenshot-diff.mjs <before> <after>` compares two folders of
+shots, writes `<name>.diff.png` and `report.md` into `<after>/../diff`, and
+exits 1 when a shot changed or went missing. It ignores the few faint pixels
+two shots of the same page differ by.
+
 ## Cloud session (nothing installed, nothing running)
 
 One command brings up everything the dashboard needs, then shoot:

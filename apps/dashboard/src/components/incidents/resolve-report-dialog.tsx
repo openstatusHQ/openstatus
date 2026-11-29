@@ -1,5 +1,7 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,8 +69,8 @@ export function ResolveReportDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Resolve the status report too?</AlertDialogTitle>
           <AlertDialogDescription>
-            <strong>{report.title}</strong> is still open on your status page.
-            Edit the public message below, or keep the report open.
+            <Text as="strong">{report.title}</Text> is still open on your status
+            page. Edit the public message below, or keep the report open.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <Textarea
@@ -77,7 +79,7 @@ export function ResolveReportDialog({
           onChange={(e) => setMessage(e.target.value)}
         />
         {canNotify ? (
-          <div className="flex items-center gap-2">
+          <Stack direction="row" align="center" gap="2">
             <Checkbox
               id="resolve-report-notify"
               checked={notifySubscribers}
@@ -86,7 +88,7 @@ export function ResolveReportDialog({
               }
             />
             <Label htmlFor="resolve-report-notify">Notify subscribers</Label>
-          </div>
+          </Stack>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it open</AlertDialogCancel>

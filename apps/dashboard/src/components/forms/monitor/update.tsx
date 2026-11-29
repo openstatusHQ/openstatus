@@ -4,7 +4,7 @@ import { deserialize } from "@openstatus/assertions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { FormCardGroup } from "@/components/forms/form-card";
+import { FormCardGroup } from "@/components/content/form/card";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormDangerZone } from "./form-danger-zone";

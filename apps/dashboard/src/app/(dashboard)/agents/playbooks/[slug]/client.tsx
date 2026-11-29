@@ -15,6 +15,8 @@ import {
   playbookVariableValue,
   renderPlaybook,
 } from "@openstatus/db/src/schema/playbooks/variables";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,21 +29,22 @@ import {
   AlertDialogTrigger,
 } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { HoverCardTimestamp } from "@/components/common/hover-card-timestamp";
-import { StatusDot } from "@/components/common/status-dot";
+import { InlineCode } from "@/components/common/inline/code";
+import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Composer,
+  ComposerCount,
   ComposerActions,
   ComposerFooter,
   ComposerPreview,
   ComposerPreviewToggle,
   ComposerTextarea,
-} from "@/components/content/composer";
+} from "@/components/content/detail/composer";
 import {
   DetailActions,
   DetailAside,
@@ -54,15 +57,15 @@ import {
   DetailSectionTitle,
   DetailTitle,
   DetailTitleRow,
-} from "@/components/content/detail";
+} from "@/components/content/detail/detail";
 import {
   Property,
   PropertyInput,
   PropertyLabel,
   PropertyList,
   PropertyValue,
-} from "@/components/content/property-list";
-import { SectionGroup } from "@/components/content/section";
+} from "@/components/content/detail/property-list";
+import { SectionGroup } from "@/components/content/layout/section";
 import { PlaybookRowActions } from "@/components/data-table/playbooks/data-table-row-actions";
 import { playbookTemplate } from "@/data/playbooks.client";
 import { formatDistanceToNowShort } from "@/lib/formatter";
@@ -231,30 +234,27 @@ export function Client({ slug }: { slug: string }) {
         <DetailMain>
           <Composer size="lg" defaultValue={playbook ? "preview" : "write"}>
             <ComposerTextarea
+              scroll
               aria-label={`${title} playbook`}
-              className="max-h-[60vh] overflow-y-auto"
               value={content}
               onChange={(e) => setDraft(e.target.value)}
               onSubmit={canSave ? submit : undefined}
             />
             <ComposerPreview
+              scroll
               // values as inline code, so the preview shows where a variable was filled in
               value={renderPlaybook(content, variables, (value) =>
                 value.includes("`") ? value : `\`${value}\``,
               )}
-              className="max-h-[60vh] overflow-y-auto"
             />
             <ComposerFooter>
-              {/* px-2 like a ghost control so the text sits on the text column */}
-              <span
-                className={cn("px-2 font-mono", tooLong && "text-destructive")}
-              >
+              <ComposerCount over={tooLong}>
                 {length.toLocaleString("en-US")} /{" "}
                 {PLAYBOOK_MAX_CHARS.toLocaleString("en-US")}
-              </span>
+              </ComposerCount>
               <ComposerActions>
                 <ComposerPreviewToggle />
-                <div className="flex items-center gap-2">
+                <Stack direction="row" align="center" gap="2">
                   {builtin ? (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -288,7 +288,7 @@ export function Client({ slug }: { slug: string }) {
                   <Button size="sm" disabled={!canSave} onClick={submit}>
                     Save
                   </Button>
-                </div>
+                </Stack>
               </ComposerActions>
             </ComposerFooter>
           </Composer>
@@ -301,13 +301,15 @@ export function Client({ slug }: { slug: string }) {
                 <PropertyLabel>Status</PropertyLabel>
                 <PropertyValue>
                   <StatusDot variant={status.variant} />
-                  <span className="truncate">{status.label}</span>
+                  <Text truncate>{status.label}</Text>
                 </PropertyValue>
               </Property>
               <Property>
                 <PropertyLabel>Slug</PropertyLabel>
                 <PropertyValue>
-                  <span className="truncate font-mono">{slug}</span>
+                  <Text truncate font="mono">
+                    {slug}
+                  </Text>
                 </PropertyValue>
               </Property>
               <Property>
@@ -315,33 +317,33 @@ export function Client({ slug }: { slug: string }) {
                 <PropertyValue>
                   {playbook ? (
                     <HoverCardTimestamp date={playbook.updatedAt} side="left">
-                      <span>
+                      <Text>
                         {formatDistanceToNowShort(playbook.updatedAt)}
-                      </span>
+                      </Text>
                     </HoverCardTimestamp>
                   ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <Text tone="muted">—</Text>
                   )}
                 </PropertyValue>
               </Property>
               <Property>
                 <PropertyLabel>Edited by</PropertyLabel>
                 <PropertyValue>
-                  <span className="truncate">
+                  <Text truncate>
                     {playbook?.updatedByUser?.name ?? (
-                      <span className="text-muted-foreground">—</span>
+                      <Text tone="muted">—</Text>
                     )}
-                  </span>
+                  </Text>
                 </PropertyValue>
               </Property>
               <Property>
                 <PropertyLabel>Created by</PropertyLabel>
                 <PropertyValue>
-                  <span className="truncate">
+                  <Text truncate>
                     {playbook?.createdByUser?.name ?? (
-                      <span className="text-muted-foreground">—</span>
+                      <Text tone="muted">—</Text>
                     )}
-                  </span>
+                  </Text>
                 </PropertyValue>
               </Property>
             </PropertyList>
@@ -349,15 +351,15 @@ export function Client({ slug }: { slug: string }) {
           <DetailSection id="variables">
             <DetailSectionTitle>Variables</DetailSectionTitle>
             {names.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Write <code className="font-mono">{"{{name}}"}</code> in the
-                text to add a variable, then set its value here.
-              </p>
+              <Text as="p" tone="muted" size="sm">
+                Write <InlineCode>{"{{name}}"}</InlineCode> in the text to add a
+                variable, then set its value here.
+              </Text>
             ) : (
               <PropertyList>
                 {names.map((name) => (
                   <Property key={name}>
-                    <PropertyLabel className="font-mono" title={name}>
+                    <PropertyLabel mono title={name}>
                       {name}
                     </PropertyLabel>
                     <PropertyValue>

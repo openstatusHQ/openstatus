@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { DetailsTableData } from "./details-table";
+import type { DetailsTableData } from "@/components/common/table/details-table";
+
 import { getMaintenanceDetails } from "./get-maintenance";
 import { getMonitorDetails } from "./get-monitor";
 import { getMonitorSummaryDetails } from "./get-monitor-summary";

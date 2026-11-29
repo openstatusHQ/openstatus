@@ -6,9 +6,10 @@
  * raises one). `--seed <metric>` records today's counts for a metric that has
  * no baseline yet, which is how a new metric starts.
  *
- * Two sources: a text scan for escape hatches, which need a written reason,
- * and the oxlint rules enabled in `oxlint.json`, which are too widely broken to
- * turn on in `oxlint.config.ts`. Runs on node's native type stripping.
+ * Three sources: a text scan for escape hatches, which need a written reason,
+ * the oxlint rules enabled in `oxlint.json`, which are too widely broken to
+ * turn on in `oxlint.config.ts`, and the kit parts no fixture renders. Runs on
+ * node's native type stripping.
  */
 
 import { execFileSync } from "node:child_process";
@@ -25,6 +26,12 @@ const LINT_PATHS = ["apps", "packages"];
 const CODE = /\.(?:tsx?|mts|mjs)$/;
 const CONTENT = /^apps\/web\/src\/content\/pages\/.*\.mdx$/;
 const IS_TEST = /\.test\.tsx?$|\/__tests__\/|\/test\//;
+const KIT =
+  /^apps\/(?:dashboard|status-page|web)\/src\/components\/(?:common|content)\/.*\.tsx$/;
+// Apps with a `/kit` route that renders `src/fixtures`.
+const FIXTURE_APPS = ["dashboard"];
+// `w-[137px]`, not a variant like `data-[state=open]:` or `group-data-[x]/name:`.
+const ARBITRARY_VALUE = /[a-z0-9]-\[[^\]\s]+\](?!:|\/[\w-]+:)/;
 const IGNORED = [
   /^packages\/proto\/gen\//,
   /_pb\.ts$/,
@@ -119,6 +126,17 @@ const METRICS: Record<string, Metric> = {
   "trpc-mutation-is-tracked": {
     fix: "Add `.meta({ track: Events.X })`, or `.meta({ track: false })`.",
   },
+  // Inside an app kit, where the lint lock does not reach.
+  "kit-arbitrary-value": {
+    fix: "Use a step from the Tailwind scale or a token; a size no step covers is a named token in `globals.css`.",
+    files: KIT,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      ARBITRARY_VALUE.test(lines[i]) && !COMMENT_ONLY.test(lines[i]),
+  },
+  "kit-part-without-fixture": {
+    fix: "Render the part in `apps/<app>/src/fixtures/<name>.tsx`, list the fixture in `fixtures/index.ts`, and look at it: `pnpm ui:shots`.",
+  },
   // In `src/hooks`: no wrapper hooks around a query.
   "no-restricted-imports": {
     fix: "Call `useQuery(trpc.x.queryOptions())` in the component instead of wrapping it in a hook.",
@@ -176,6 +194,48 @@ function lint(found: Found) {
   }
 }
 
+const FIXTURE_IMPORT =
+  /import\s+\{([^}]*)\}\s+from\s+"@\/(components\/(?:common|content)\/[^"]+)"/g;
+const EXPORTED_PART = /^export (?:async )?(?:function|const) ([A-Z]\w*)/;
+
+/** Every exported part of a kit file is imported by a registered fixture. */
+function fixtures(found: Found, texts: Map<string, string>) {
+  for (const app of FIXTURE_APPS) {
+    const src = `apps/${app}/src/`;
+    const index = texts.get(`${src}fixtures/index.ts`) ?? "";
+    const shown = new Set<string>();
+    for (const [file, text] of texts) {
+      const name = /^fixtures\/([\w-]+)\.tsx$/.exec(file.slice(src.length));
+      if (!file.startsWith(src) || !name) continue;
+      // An unlisted fixture is on no page, so it shows nothing.
+      if (!index.includes(`"./${name[1]}"`)) continue;
+      for (const [, names, module] of text.matchAll(FIXTURE_IMPORT)) {
+        for (const part of names.split(",")) {
+          const imported = part.trim().split(/\s+as\s+/)[0];
+          if (imported) shown.add(`${src}${module}.tsx ${imported}`);
+        }
+      }
+    }
+    for (const [file, text] of texts) {
+      if (!file.startsWith(src) || !KIT.test(file) || IS_TEST.test(file))
+        continue;
+      const lines = text.split("\n");
+      lines.forEach((line, i) => {
+        const part = EXPORTED_PART.exec(line)?.[1];
+        // `export {` opens a list with one name per line.
+        const listed =
+          lines.slice(0, i).findLast((l) => /^\S/.test(l)) === "export {"
+            ? /^  (?:\w+ as )?([A-Z]\w*),$/.exec(line)?.[1]
+            : undefined;
+        const name = part ?? listed;
+        if (name && !shown.has(`${file} ${name}`)) {
+          record(found, "kit-part-without-fixture", file, i + 1);
+        }
+      });
+    }
+  }
+}
+
 function scan(): Found {
   const files = execFileSync(
     "git",
@@ -198,6 +258,7 @@ function scan(): Found {
     );
 
   const found: Found = { counts: {}, lines: {} };
+  const texts = new Map<string, string>();
   for (const file of files) {
     let text: string;
     try {
@@ -205,6 +266,7 @@ function scan(): Found {
     } catch {
       continue; // deleted in the working tree
     }
+    texts.set(file, text);
     const lines = text.split("\n");
     for (const [name, metric] of Object.entries(METRICS)) {
       if (!metric.test || metric.skip?.(file)) continue;
@@ -215,6 +277,7 @@ function scan(): Found {
     }
   }
   lint(found);
+  fixtures(found, texts);
   return found;
 }
 

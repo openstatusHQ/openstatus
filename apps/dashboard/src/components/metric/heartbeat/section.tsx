@@ -2,7 +2,6 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 
-import { HoverCardTimestamp } from "@/components/common/hover-card-timestamp";
 import {
   type MetricStatus,
   MetricStrip,
@@ -10,8 +9,9 @@ import {
   MetricStripLabel,
   MetricStripRow,
   MetricStripSkeleton,
+  MetricStripTime,
   MetricStripValue,
-} from "@/components/metric/metric-strip";
+} from "@/components/content/chart/metric-strip";
 import {
   type PingDay,
   formatNextPing,
@@ -31,27 +31,6 @@ type Monitor = NonNullable<RouterOutputs["monitor"]["get"]>;
 type Heartbeat = NonNullable<RouterOutputs["monitor"]["heartbeat"]>;
 
 const TICK_MS = 10_000;
-
-function CardTime({
-  date,
-  children,
-}: {
-  date: Date;
-  children: React.ReactNode;
-}) {
-  return (
-    <HoverCardTimestamp date={date} side="bottom">
-      <time
-        dateTime={date.toISOString()}
-        // focusable so the hover card opens from the keyboard
-        tabIndex={0}
-        className="focus-visible:ring-ring/50 rounded-sm tabular-nums outline-none focus-visible:ring-[3px]"
-      >
-        {children}
-      </time>
-    </HoverCardTimestamp>
-  );
-}
 
 // owns the clock, so the tick re-renders these cards and not the page
 export function HeartbeatSection({
@@ -106,9 +85,9 @@ export function HeartbeatSection({
     {
       label: "Last ping",
       value: !heartbeat ? undefined : heartbeat.lastPingAt ? (
-        <CardTime date={heartbeat.lastPingAt}>
+        <MetricStripTime date={heartbeat.lastPingAt}>
           {formatDistanceToNowShort(heartbeat.lastPingAt)}
-        </CardTime>
+        </MetricStripTime>
       ) : (
         "—"
       ),
@@ -117,7 +96,9 @@ export function HeartbeatSection({
     {
       label: "Next ping",
       value: !heartbeat ? undefined : expectedAt ? (
-        <CardTime date={expectedAt}>{formatNextPing(expectedAt, now)}</CardTime>
+        <MetricStripTime date={expectedAt}>
+          {formatNextPing(expectedAt, now)}
+        </MetricStripTime>
       ) : (
         "—"
       ),

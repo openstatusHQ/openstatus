@@ -13,7 +13,7 @@ import {
   MetricStripSkeleton,
   MetricStripUnit,
   MetricStripValue,
-} from "@/components/metric/metric-strip";
+} from "@/components/content/chart/metric-strip";
 import {
   hasMetricsData,
   mapMetrics,

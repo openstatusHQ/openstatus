@@ -1,6 +1,6 @@
 import type { AgentToolInput } from "@openstatus/services/agent-tools";
 
-import type { ChangeRow } from "@/components/common/changes-table";
+import type { ChangeRow } from "@/components/common/table/changes-table";
 
 type Input = AgentToolInput<"resolve_status_report">;
 

@@ -8,27 +8,28 @@ import NextLink from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
-import { Section } from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
+import { Section } from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/subscribers/columns";
 import { SubscribersDataTableToolbar } from "@/components/data-table/subscribers/data-table-toolbar";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
@@ -113,7 +114,7 @@ export default function Page() {
             <SectionTitle>{page?.title}</SectionTitle>
             <SectionDescription>List of all subscribers.</SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             {isLimited ? (
               <Button
                 data-track="paywall_viewed"
@@ -155,7 +156,7 @@ export default function Page() {
                 </Button>
               </FormSheetSubscriber>
             )}
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
       </Section>
       <Section id="subscribers-table">

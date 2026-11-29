@@ -2,12 +2,17 @@
 
 import { Search as SearchIcon } from "@openstatus/icons";
 import {
-  InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@openstatus/ui/components/ui/input-group";
 import { useQueryStates } from "nuqs";
 import { useEffect, useRef } from "react";
+
+import {
+  StatusSearchForm,
+  StatusSearchGroup,
+  StatusSearchShortcut,
+} from "@/components/content/status/directory";
 
 import { pageParser, qParser } from "./search-params";
 
@@ -37,8 +42,8 @@ export function ServiceSearch() {
   }, []);
 
   return (
-    <form action="/status" role="search" className="not-prose my-0!">
-      <InputGroup className="h-10! rounded-none ps-1 pe-2 text-base md:text-base">
+    <StatusSearchForm action="/status">
+      <StatusSearchGroup>
         <InputGroupAddon align="inline-start">
           <SearchIcon />
         </InputGroupAddon>
@@ -58,12 +63,8 @@ export function ServiceSearch() {
             }
           }}
         />
-        <InputGroupAddon align="inline-end">
-          <kbd className="border-border bg-muted text-muted-foreground hidden rounded-none! border px-1.5 py-0.5 font-mono text-[10px] sm:inline-block">
-            /
-          </kbd>
-        </InputGroupAddon>
-      </InputGroup>
-    </form>
+        <StatusSearchShortcut>/</StatusSearchShortcut>
+      </StatusSearchGroup>
+    </StatusSearchForm>
   );
 }

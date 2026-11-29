@@ -1,11 +1,12 @@
 import { Info } from "@openstatus/icons";
 import type { ThemeKey } from "@openstatus/theme-store";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
-import { FormCardGroup } from "@/components/forms/form-card";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
+import { FormCardGroup } from "@/components/content/form/card";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormAppearance } from "./form-appearance";
@@ -102,10 +103,10 @@ export function FormStatusPageUpdate() {
     <FormCardGroup>
       <Note color="info">
         <Info />
-        <p>
+        <Text as="p">
           Looking to connect monitors to your status page? Configure them on the{" "}
           <Link href={`/status-pages/${id}/components`}>Components</Link> page.
-        </p>
+        </Text>
       </Note>
       <FormGeneral
         defaultValues={{

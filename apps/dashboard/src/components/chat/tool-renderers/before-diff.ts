@@ -1,6 +1,6 @@
 import type { ApprovalBefore } from "@openstatus/services/agent-tools";
 
-import type { ChangeRow } from "@/components/common/changes-table";
+import type { ChangeRow } from "@/components/common/table/changes-table";
 
 /**
  * One row per field the input sends. With `before`, a field whose value is

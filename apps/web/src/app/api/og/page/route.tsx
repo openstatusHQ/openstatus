@@ -1,11 +1,16 @@
 import { Tracker } from "@openstatus/tracker";
 import { ImageResponse } from "next/og";
 
-import { DESCRIPTION, TITLE } from "../../../../lib/metadata/shared-metadata";
-import { api } from "../../../../trpc/server";
-import { BasicLayout } from "../_components/basic-layout";
-import { StatusCheck } from "../_components/status-check";
-import { SIZE, calSemiBold, interLight, interRegular } from "../utils";
+import { BasicLayout } from "@/app/api/og/_components/basic-layout";
+import { StatusCheck } from "@/app/api/og/_components/status-check";
+import {
+  SIZE,
+  calSemiBold,
+  interLight,
+  interRegular,
+} from "@/app/api/og/utils";
+import { DESCRIPTION, TITLE } from "@/lib/metadata/shared-metadata";
+import { api } from "@/trpc/server";
 
 export const runtime = "edge";
 

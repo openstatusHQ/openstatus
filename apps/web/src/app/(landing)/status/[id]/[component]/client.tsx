@@ -1,19 +1,12 @@
 "use client";
 
-import { cn } from "@openstatus/ui/lib/utils";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import Link from "next/link";
 
-import { JsonLd } from "../../../../../lib/metadata/json-ld";
-import { BASE_URL } from "../../../../../lib/metadata/shared-metadata";
-import {
-  createJsonLDGraph,
-  getJsonLDBreadcrumbList,
-  getJsonLDFAQPage,
-  getJsonLDWebPage,
-} from "../../../../../lib/metadata/structured-data";
-import { api } from "../../../../../trpc/rq-client";
-import { ServiceStatusLabel } from "../../external-service-pill";
-import { StatusSection, TILE_GRID } from "../../service-blocks";
+import { HistoryBars } from "@/app/(landing)/status/[id]/history-bars";
+import { IncidentRows } from "@/app/(landing)/status/[id]/incidents";
+import { ReportIssue } from "@/app/(landing)/status/[id]/report-issue";
 import {
   getComponentFullName,
   getStatusAnswer,
@@ -21,11 +14,24 @@ import {
   isStale,
   problemRank,
   summarizeHistory,
-} from "../../utils";
-import { AnswerBox, AnswerLink } from "../answer-box";
-import { HistoryBars } from "../history-bars";
-import { IncidentRows } from "../incidents";
-import { ReportIssue } from "../report-issue";
+} from "@/app/(landing)/status/utils";
+import { JsonLd } from "@/components/common/json-ld";
+import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
+import {
+  ServiceList,
+  StatusLead,
+  StatusSection,
+  StatusTitle,
+  StatusTitleGroup,
+} from "@/components/content/status/directory";
+import { BASE_URL } from "@/lib/metadata/shared-metadata";
+import {
+  createJsonLDGraph,
+  getJsonLDBreadcrumbList,
+  getJsonLDFAQPage,
+  getJsonLDWebPage,
+} from "@/lib/metadata/structured-data";
+import { api } from "@/trpc/rq-client";
 
 const SIBLINGS_SHOWN = 12;
 
@@ -81,37 +87,20 @@ function OtherComponents({
       title={`Other ${serviceName} components`}
       count={String(others.length)}
       aside={
-        <Link
-          prefetch={false}
-          href={`/status/${serviceSlug}#components`}
-          className="text-foreground underline underline-offset-4"
-        >
+        <AnswerLink href={`/status/${serviceSlug}#components`}>
           All of {serviceName}
-        </Link>
+        </AnswerLink>
       }
     >
-      <div
-        className={cn(TILE_GRID, "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3")}
-      >
-        {others.slice(0, SIBLINGS_SHOWN).map((c) => (
-          <Link
-            prefetch={false}
-            key={c.slug}
-            href={`/status/${serviceSlug}/${c.slug}`}
-            className={cn(
-              "hover:bg-muted! flex items-center justify-between gap-3 px-3 py-2 no-underline!",
-              "transition-colors duration-150 motion-reduce:transition-none",
-            )}
-          >
-            <span className="text-foreground truncate">{c.name}</span>
-            <ServiceStatusLabel
-              indicator={c.indicator}
-              status={c.status}
-              quietWhenOk
-            />
-          </Link>
-        ))}
-      </div>
+      <ServiceList
+        services={others.slice(0, SIBLINGS_SHOWN).map((c) => ({
+          slug: c.slug,
+          href: `/status/${serviceSlug}/${c.slug}`,
+          name: c.name,
+          indicator: c.indicator,
+          status: c.status,
+        }))}
+      />
     </StatusSection>
   );
 }
@@ -160,20 +149,20 @@ export function ComponentDetail({
   });
 
   return (
-    <div className="flex flex-col gap-10">
+    <Stack gap="10">
       <JsonLd graph={ld} />
 
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="mb-1!">Is {fullName} down?</h1>
-          <p className="text-muted-foreground m-0! text-sm">
+      <Stack gap="3">
+        <StatusTitleGroup>
+          <StatusTitle spacing="byline">Is {fullName} down?</StatusTitle>
+          <StatusLead tone="muted" size="sm">
             Part of{" "}
             <Link prefetch={false} href={`/status/${service.slug}`}>
               {service.name} status
             </Link>
             {component.groupName ? <> · {component.groupName}</> : null}
-          </p>
-        </div>
+          </StatusLead>
+        </StatusTitleGroup>
         <AnswerBox
           answer={answer}
           indicator={hasLiveData ? component.indicator : ""}
@@ -203,7 +192,7 @@ export function ComponentDetail({
           name={fullName}
           componentSlug={component.slug}
         />
-      </div>
+      </Stack>
 
       <StatusSection
         id="history"
@@ -227,9 +216,9 @@ export function ComponentDetail({
         }
       >
         {incidents.length === 0 ? (
-          <p className="text-muted-foreground m-0">
+          <Text as="p" tone="muted">
             No incidents affecting {component.name} recently.
-          </p>
+          </Text>
         ) : (
           <IncidentRows
             incidents={incidents}
@@ -243,6 +232,6 @@ export function ComponentDetail({
         serviceName={service.name}
         currentSlug={component.slug}
       />
-    </div>
+    </Stack>
   );
 }

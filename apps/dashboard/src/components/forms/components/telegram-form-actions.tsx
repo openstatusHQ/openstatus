@@ -1,5 +1,6 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -7,9 +8,8 @@ import { useTransition } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 
+import type { FormValues } from "@/components/forms/notifications/form-telegram";
 import { useTRPC } from "@/lib/trpc/client";
-
-import type { FormValues } from "../notifications/form-telegram";
 
 interface TelegramFormActionsProps {
   form: UseFormReturn<FormValues>;
@@ -67,7 +67,7 @@ export function TelegramFormActions({
   }
 
   return (
-    <div>
+    <Stack direction="row">
       <Button
         variant="outline"
         size="sm"
@@ -77,6 +77,6 @@ export function TelegramFormActions({
       >
         Send Test
       </Button>
-    </div>
+    </Stack>
   );
 }

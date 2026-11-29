@@ -5,17 +5,21 @@ import type { Addons, Limits } from "@openstatus/db/src/schema/plan/schema";
 import { Schedule } from "@openstatus/icons";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@openstatus/ui/components/ui/dialog";
 import type { DialogProps } from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
+import NextLink from "next/link";
 
-import { Link } from "@/components/common/link";
-import { Note, NoteButton } from "@/components/common/note";
-import { BillingAddons } from "@/components/content/billing-addons";
+import { Link } from "@/components/common/link/link";
+import { Note, NoteButton } from "@/components/common/note/note";
+import { BillingAddons } from "@/components/content/billing/addons";
+import {
+  DialogShell,
+  DialogShellHeader,
+  DialogShellSection,
+} from "@/components/content/dialog-shell";
 import { DataTable } from "@/components/data-table/billing/data-table";
 import { config as featureGroups, planOrder } from "@/data/plans";
 import { useTRPC } from "@/lib/trpc/client";
@@ -74,16 +78,15 @@ export function UpgradeDialog(
 
   return (
     <Dialog {...props}>
-      <DialogContent
+      <DialogShell
         tabIndex={-1}
         // Focus the dialog, not the first tab: no stray ring on open.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
         }}
-        className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 outline-none sm:max-w-4xl"
       >
-        <DialogHeader className="p-6 pb-4">
+        <DialogShellHeader>
           <DialogTitle>
             {title ??
               (canTrial
@@ -107,16 +110,16 @@ export function UpgradeDialog(
             </Link>
             .
           </DialogDescription>
-        </DialogHeader>
+        </DialogShellHeader>
         {addon && planAddons[addon] ? (
-          <div className="border-t px-6 py-4">
+          <DialogShellSection edge="divided">
             <BillingAddons
               label={planAddons[addon].title}
               description={planAddons[addon].description}
               addon={addon}
               workspace={workspace}
             />
-          </div>
+          </DialogShellSection>
         ) : null}
         {canUpgrade ? (
           <DataTable
@@ -124,27 +127,26 @@ export function UpgradeDialog(
             surface="upgrade_dialog"
             highlight={props.limit}
             collapsed
-            className="min-h-0 flex-1"
+            fill
           />
         ) : (
-          <div className="px-6 pb-6">
+          <DialogShellSection edge="last">
             <Note>
               <Schedule />
               Please contact us to upgrade your plan.
               <NoteButton variant="outline" asChild>
-                <a
+                <NextLink
                   href="https://openstatus.dev/cal"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-nowrap"
                 >
                   Book a call
-                </a>
+                </NextLink>
               </NoteButton>
             </Note>
-          </div>
+          </DialogShellSection>
         )}
-      </DialogContent>
+      </DialogShell>
     </Dialog>
   );
 }

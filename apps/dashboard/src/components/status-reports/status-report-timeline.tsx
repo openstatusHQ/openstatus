@@ -3,14 +3,16 @@
 import type { RouterOutputs } from "@openstatus/api";
 import type { PageComponentImpact } from "@openstatus/db/src/schema/page_components/constants";
 import { Report } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
   ComponentImpact,
   ComponentListName,
-} from "@/components/content/component-list";
-import { ProcessMessage } from "@/components/content/process-message";
+} from "@/components/content/detail/component-list";
+import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
   TimelineActions,
   TimelineActor,
@@ -22,7 +24,7 @@ import {
   TimelineIndicator,
   TimelineItem,
   TimelineTime,
-} from "@/components/content/timeline";
+} from "@/components/content/detail/timeline";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetStatusReportUpdate } from "@/components/forms/status-report-update/sheet";
 import { distinctEditor } from "@/data/attribution.client";
@@ -106,7 +108,7 @@ export function StatusReportTimelineItem({
             </>
           ) : null}
           <TimelineActions>
-            <span>#{index}</span>
+            <Text>#{index}</Text>
             <QuickActions
               actions={getActions({ edit: () => setEditing(true) })}
               deleteAction={
@@ -131,15 +133,19 @@ export function StatusReportTimelineItem({
         {changes.length ? (
           <TimelineFooter>
             {changes.map((c) => (
-              <span key={c.id} className="inline-flex items-center gap-2">
+              <Stack
+                key={c.id}
+                as="span"
+                inline
+                direction="row"
+                align="center"
+                gap="2"
+              >
                 <ComponentListName group={groupOf?.get(c.id)}>
                   {c.name}
                 </ComponentListName>
-                <ComponentImpact
-                  impact={c.impact}
-                  className="text-foreground"
-                />
-              </span>
+                <ComponentImpact impact={c.impact} tone="foreground" />
+              </Stack>
             ))}
           </TimelineFooter>
         ) : null}

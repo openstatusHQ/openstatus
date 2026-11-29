@@ -1,6 +1,7 @@
 "use client";
 
 import { Calendar, Info, Lock } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@openstatus/ui/components/ui/alert-dialog";
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   keepPreviousData,
   useMutation,
@@ -24,29 +24,16 @@ import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { Link } from "@/components/common/link";
-import { Note, NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { InlineButton } from "@/components/common/button/inline-button";
+import { Link } from "@/components/common/link/link";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { Note, NoteButton } from "@/components/common/note/note";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
-import {
-  EmptyStateContainer,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
-import { UpgradeDialog } from "@/components/dialogs/upgrade";
+} from "@/components/content/billing/overlay";
 import {
   FormCard,
   FormCardContent,
@@ -56,7 +43,21 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  EmptyStateContainer,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { CalculationSelect } from "@/components/status-page-history/calculation-select";
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
@@ -191,7 +192,7 @@ export function Client() {
           </SectionDescription>
         </SectionHeader>
         {!isLimited ? (
-          <div>
+          <Text as="div">
             {isPreview ? "Previewing" : "Uptime counted by"}{" "}
             <CalculationSelect
               value={current.value}
@@ -209,21 +210,17 @@ export function Client() {
             />{" "}
             {isPreview ? (
               <>
-                <span className="text-muted-foreground">
-                  Visitors see {configured.label}.
-                </span>{" "}
-                <Button
-                  variant="link"
-                  className="h-auto p-0 text-[length:inherit]"
+                <Text tone="muted">Visitors see {configured.label}.</Text>{" "}
+                <InlineButton
                   onClick={() => setSearchParams({ calculation: null })}
                 >
                   Back to public
-                </Button>
+                </InlineButton>
               </>
             ) : (
               "like your public page."
             )}
-          </div>
+          </Text>
         ) : null}
         {!isLimited ? (
           <NoteDismissible cookieKey="note_reports_global_status_pages">
@@ -256,11 +253,7 @@ export function Client() {
       <Section id="history-overview">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section
-              aria-hidden
-              inert
-              className="pointer-events-none select-none"
-            >
+            <Section aria-hidden inert>
               {overview}
             </Section>
             <BillingOverlay>
@@ -303,9 +296,9 @@ export function Client() {
             <FormCardTitle>How uptime is calculated</FormCardTitle>
             <FormCardDescription>
               This page counts{" "}
-              <span className="text-foreground font-medium">
+              <Text tone="foreground" weight="medium">
                 {configured.label}
-              </span>
+              </Text>
               . Open another tab to preview what would change, here and in the
               history above. <Link href={UPTIME_DOCS_URL}>Learn more</Link>
             </FormCardDescription>
@@ -324,20 +317,18 @@ export function Client() {
               {selected.value !== configured.value ? (
                 <Note size="sm">
                   <Info />
-                  <span>
+                  <Text>
                     Page uptime, {(publicHistory ?? history).months.length}{" "}
                     months:{" "}
-                    <span className="font-mono">
-                      {formatUptime(publicUptime)}
-                    </span>
+                    <Text font="mono">{formatUptime(publicUptime)}</Text>
                     {" → "}
-                    <span className="font-mono">
+                    <Text font="mono">
                       {formatUptime(isSettled ? uptime : undefined)}
                       {delta !== null
                         ? ` (${delta >= 0 ? "+" : "−"}${Math.abs(delta).toFixed(3)})`
                         : null}
-                    </span>
-                  </span>
+                    </Text>
+                  </Text>
                   <NoteButton
                     variant="default"
                     onClick={() => setOpenConfirm(true)}
@@ -348,7 +339,7 @@ export function Client() {
               ) : null}
             </UptimeCalculation>
           </FormCardContent>
-          <FormCardFooter className="flex-wrap">
+          <FormCardFooter wrap justify="start">
             <FormCardFooterInfo>
               Also in{" "}
               <Link href={configurationHref}>
@@ -360,7 +351,6 @@ export function Client() {
               </Link>
               .
             </FormCardFooterInfo>
-            <div />
           </FormCardFooter>
         </FormCard>
         <AlertDialog open={openConfirm} onOpenChange={setOpenConfirm}>

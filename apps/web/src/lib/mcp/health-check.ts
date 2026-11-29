@@ -238,9 +238,9 @@ async function readSseUntilId(
 const MAX_REDIRECTS = 3;
 
 // redirect:"follow" would let a public host 3xx us into a private/internal
-// address, past the pre-flight assertSafeUrlSync. Follow manually instead and
-// re-validate every hop. Server runtimes surface the 3xx + Location under
-// redirect:"manual"; an opaqueredirect (no readable Location) is rejected.
+// address. Follow manually instead and validate every hop, the first included.
+// Server runtimes surface the 3xx + Location under redirect:"manual"; an
+// opaqueredirect (no readable Location) is rejected.
 export async function safeFetch(
   url: string,
   init: RequestInit,
@@ -248,6 +248,7 @@ export async function safeFetch(
 ): Promise<Response> {
   let target = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    assertSafeUrlSync(target);
     const res = await fetch(target, { ...init, signal, redirect: "manual" });
     if (res.type === "opaqueredirect") {
       throw new Error("refusing to follow opaque redirect");
@@ -256,7 +257,6 @@ export async function safeFetch(
     const location = res.headers.get("location");
     if (!location) return res;
     target = new URL(location, target).toString();
-    assertSafeUrlSync(target);
   }
   throw new Error("too many redirects");
 }

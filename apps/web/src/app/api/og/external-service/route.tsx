@@ -2,17 +2,17 @@ import { readFile } from "node:fs/promises";
 
 import { ImageResponse } from "next/og";
 
-import { getComponentFullName, isStale } from "../../../(landing)/status/utils";
+import { getComponentFullName, isStale } from "@/app/(landing)/status/utils";
 import {
   getComponentEscalation,
   getServiceEscalation,
-} from "../../../../lib/external-report-escalation";
+} from "@/lib/external-report-escalation";
 import {
   cachedGetExternalComponentBySlug,
   cachedGetExternalServiceBySlug,
   cachedListExternalServices,
-} from "../../../../lib/external-service-cache";
-import { cn } from "../../../../lib/utils";
+} from "@/lib/external-service-cache";
+import { cn } from "@/lib/utils";
 
 // nodejs (not edge): this route pulls in the service reads + Effect retry, which
 // push the bundle past the 2 MB edge limit. Node has no such cap.
@@ -29,7 +29,7 @@ const INDEX_TITLE = "External Status";
 const INDEX_DESCRIPTION =
   "Check if your external providers are working properly";
 
-// Mirrors getPillStyle in (landing)/status/external-service-pill so the OG label
+// Mirrors getPillStyle in components/content/external-service-pill so the OG label
 // matches the on-page pill.
 function getStatus(args: { indicator: string; status: string }): {
   label: string;

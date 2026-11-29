@@ -5,23 +5,26 @@ import {
   StatusCalendar,
   type StatusCalendarMarker,
 } from "@openstatus/ui/components/blocks/status-calendar";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Badge } from "@openstatus/ui/components/ui/badge";
-import { cn } from "@openstatus/ui/lib/utils";
 import { eachDayOfInterval, format, startOfDay } from "date-fns";
 import { useMemo } from "react";
 
+import {
+  MetricStrip,
+  MetricStripAside,
+  MetricStripItem,
+  MetricStripLabel,
+  MetricStripRow,
+  MetricStripValue,
+} from "@/components/content/chart/metric-strip";
 import {
   Activity,
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
-import { ComponentListName } from "@/components/content/component-list";
-import {
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity";
+import { ComponentListName } from "@/components/content/detail/component-list";
 import {
   EventGroup,
   EventGroupCount,
@@ -29,21 +32,28 @@ import {
   EventGroupHeader,
   EventGroupHint,
   EventGroupTitle,
-} from "@/components/content/event-group";
+} from "@/components/content/detail/event-group";
 import {
   EventList,
   EventListMore,
   EventRow,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import {
-  MetricStrip,
-  MetricStripAside,
-  MetricStripButton,
-  MetricStripItem,
-  MetricStripLabel,
-  MetricStripRow,
-  MetricStripValue,
-} from "@/components/metric/metric-strip";
+  HistoryBars,
+  HistoryDot,
+  HistoryFigure,
+  MonthStripBar,
+  MonthStripButton,
+  MonthStripDots,
+  MonthStripRow,
+  MonthStripValue,
+  MonthStripYear,
+} from "@/components/content/history/history";
+import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   type HistoryEvent,
   type HistoryItem,
@@ -66,11 +76,7 @@ import {
   truncatePercentage,
 } from "@/lib/formatter";
 
-import {
-  HistoryItemLegend,
-  HistoryItemRow,
-  historyItemDot,
-} from "./history-item-row";
+import { HistoryItemLegend, HistoryItemRow } from "./history-item-row";
 
 const pct = (v: number | null | undefined) =>
   v === null || v === undefined ? "–" : `${truncatePercentage(v)}%`;
@@ -80,46 +86,6 @@ const formatDowntime = (minutes: number | null, estimate = false) =>
   minutes === null
     ? "–"
     : `${estimate && minutes > 0 ? "~" : ""}${formatDurationShort(minutes * 60_000)}`;
-
-/** Neutral bars: we don't know the customer's target, so height is the only signal. */
-function DowntimeBars({
-  values,
-  selected,
-  className,
-  style,
-}: {
-  values: (number | null)[];
-  selected: number;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
-  const max = Math.max(1, ...values.map((v) => v ?? 0));
-  return (
-    <span
-      aria-hidden
-      className={cn("flex items-end gap-px", className)}
-      style={style}
-    >
-      {values.map((v, i) =>
-        v === null ? (
-          <span
-            key={i}
-            className="border-border flex-1 border-b border-dashed"
-          />
-        ) : (
-          <span
-            key={i}
-            className={cn(
-              "flex-1 rounded-[1px]",
-              i === selected ? "bg-foreground/70" : "bg-foreground/15",
-            )}
-            style={{ height: `${Math.max(8, (v / max) * 100)}%` }}
-          />
-        ),
-      )}
-    </span>
-  );
-}
 
 // a resolved report carries "success", but history shows what happened, not the end state
 const markerStatus = (event: HistoryEvent): StatusCalendarMarker["status"] =>
@@ -251,11 +217,8 @@ export function HistoryOverview({
             <MetricStripValue>
               {pct(uptime)}
               {/* narrow strips truncate the label instead; the sentence above says it too */}
-              <MetricStripAside className="hidden @3xl:inline">
-                <Badge
-                  variant={isPreview ? "secondary" : "outline"}
-                  className="align-middle"
-                >
+              <MetricStripAside wide>
+                <Badge variant={isPreview ? "secondary" : "outline"}>
                   {isPreview ? "Preview" : "Public"}
                 </Badge>
               </MetricStripAside>
@@ -282,11 +245,7 @@ export function HistoryOverview({
           <ActivityPeriod>Pick a month for its events</ActivityPeriod>
         </ActivityHeader>
         <MetricStrip>
-          <MetricStripRow
-            className={cn(
-              desc.length > 12 && "@3xl:grid-flow-row @3xl:grid-cols-12",
-            )}
-          >
+          <MonthStripRow count={desc.length}>
             {desc.map((key, i) => {
               const down = pageDowns[i];
               const year = key.slice(0, 4);
@@ -296,58 +255,36 @@ export function HistoryOverview({
                 (a, b) => a.from.getTime() - b.from.getTime(),
               );
               return (
-                <MetricStripButton
+                <MonthStripButton
                   key={key}
                   aria-pressed={key === selected}
                   aria-label={`${monthKeyToFullLabel(key)}: ${formatDowntime(down, estimate)} downtime, ${dots.length} events`}
                   onClick={() => setSelected(key)}
-                  className="flex-wrap"
                 >
                   <MetricStripLabel>
                     {format(monthKeyToDate(key), "MMM")}
-                    {showYear ? (
-                      <span className="ml-1 text-xs">{year}</span>
-                    ) : null}
+                    {showYear ? <MonthStripYear>{year}</MonthStripYear> : null}
                   </MetricStripLabel>
-                  <span
-                    aria-hidden
-                    className="hidden h-8 w-full items-end border-b @3xl:flex"
-                  >
-                    {down !== null ? (
-                      <span
-                        className={cn(
-                          "w-full rounded-t-[2px]",
-                          key === selected
-                            ? "bg-foreground/70"
-                            : "bg-foreground/15",
-                        )}
-                        style={{
-                          height: `${Math.max(6, (down / maxDown) * 100)}%`,
-                        }}
-                      />
-                    ) : null}
-                  </span>
-                  <MetricStripValue className="text-sm">
+                  <MonthStripBar
+                    ratio={down !== null ? down / maxDown : null}
+                    selected={key === selected}
+                  />
+                  <MonthStripValue>
                     {formatDowntime(down, estimate)}
-                  </MetricStripValue>
-                  <span
-                    aria-hidden
-                    className="order-last flex h-1.5 basis-full flex-wrap gap-0.5 overflow-hidden @3xl:basis-auto"
-                  >
+                  </MonthStripValue>
+                  <MonthStripDots>
                     {dots.map((item) => (
-                      <span
+                      <HistoryDot
                         key={historyItemKey(item)}
-                        className={cn(
-                          "size-1.5 rounded-full",
-                          historyItemDot[historyItemKind(item)],
-                        )}
+                        kind={historyItemKind(item)}
+                        size="sm"
                       />
                     ))}
-                  </span>
-                </MetricStripButton>
+                  </MonthStripDots>
+                </MonthStripButton>
               );
             })}
-          </MetricStripRow>
+          </MonthStripRow>
         </MetricStrip>
       </Activity>
 
@@ -415,36 +352,36 @@ export function HistoryOverview({
               downtimeMinutes(row.months[key]?.percentage, key, timeZone),
             );
             return (
-              <EventRow key={row.component.id} className="flex gap-x-2">
+              <EventRow key={row.component.id} layout="line">
                 <ComponentListName>{row.component.name}</ComponentListName>
-                <span className="ml-auto flex shrink-0 items-center gap-3">
+                <Stack
+                  as="span"
+                  direction="row"
+                  align="center"
+                  gap="3"
+                  shrink={false}
+                  push
+                >
                   {counts && row.unit !== "time" ? (
-                    <span className="text-muted-foreground hidden font-mono text-xs tabular-nums @3xl:inline">
+                    <HistoryFigure tone="muted" show="wide">
                       {formatNumber(counts.error)} of{" "}
                       {formatNumber(counts.ok + counts.degraded + counts.error)}{" "}
                       {row.unit} failed
-                    </span>
+                    </HistoryFigure>
                   ) : null}
-                  <DowntimeBars
-                    values={downs}
-                    selected={index}
-                    className="h-4"
-                    style={{ width: desc.length * 6 }}
-                  />
-                  <span
-                    className={cn(
-                      "w-16 text-right font-mono text-xs tabular-nums",
-                      value === null && "text-muted-foreground/50",
-                    )}
+                  <HistoryBars values={downs} selected={index} />
+                  <HistoryFigure
+                    column
+                    tone={value === null ? "faint" : "foreground"}
                   >
                     {value === null
                       ? "no data"
                       : formatDowntime(downs[index], row.unit !== "time")}
-                  </span>
-                  <span className="text-muted-foreground hidden w-16 text-right font-mono text-xs tabular-nums sm:inline">
+                  </HistoryFigure>
+                  <HistoryFigure column tone="muted" show="sm">
                     {pct(value)}
-                  </span>
-                </span>
+                  </HistoryFigure>
+                </Stack>
               </EventRow>
             );
           })}

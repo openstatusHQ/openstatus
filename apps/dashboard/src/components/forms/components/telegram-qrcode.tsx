@@ -1,6 +1,12 @@
-import { Loading } from "@openstatus/icons";
-import { QRCode } from "@openstatus/ui/components/ui/qr-code";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+
+import { LoadingIcon } from "@/components/common/loading-icon";
+import {
+  ConnectQRCode,
+  ConnectQRCodeSkeleton,
+} from "@/components/content/form/telegram-connect";
 
 export default function TelegramQRCode({
   chatType,
@@ -24,28 +30,30 @@ export default function TelegramQRCode({
       : `https://t.me/${telegramBotUserName}?start=${token}`;
 
   return (
-    <div className="flex flex-col items-center justify-center gap-2">
+    <Stack align="center" justify="center" gap="2">
       {isLoading ? (
-        <Skeleton className="h-[200px] w-[200px]" />
+        <ConnectQRCodeSkeleton />
       ) : token ? (
-        <QRCode data={qrURL} className="overflow-hidden rounded-md" />
+        <ConnectQRCode data={qrURL} />
       ) : null}
-      <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        {isLoading ? (
-          "Generating QR Code..."
-        ) : isPolling ? (
-          <>
-            <Loading className="h-3 w-3 animate-spin" />
-            {chatType === "private"
-              ? "Retrieving your account..."
-              : "Waiting for group connection..."}
-          </>
-        ) : chatType === "private" ? (
-          "Scan the QR code to connect your account"
-        ) : (
-          "Scan to add the bot to your group"
-        )}
-      </div>
-    </div>
+      <Text as="div" size="sm" tone="muted">
+        <Stack direction="row" align="center" gap="2">
+          {isLoading ? (
+            "Generating QR Code..."
+          ) : isPolling ? (
+            <>
+              <Icon icon={LoadingIcon} size="3" />
+              {chatType === "private"
+                ? "Retrieving your account..."
+                : "Waiting for group connection..."}
+            </>
+          ) : chatType === "private" ? (
+            "Scan the QR code to connect your account"
+          ) : (
+            "Scan to add the bot to your group"
+          )}
+        </Stack>
+      </Text>
+    </Stack>
   );
 }

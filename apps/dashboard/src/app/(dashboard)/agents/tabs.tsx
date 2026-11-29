@@ -1,6 +1,6 @@
 "use client";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 
 import { AGENT_TABS } from "./constants";
 

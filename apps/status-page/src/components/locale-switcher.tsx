@@ -13,16 +13,15 @@ import {
   defaultLocale as globalDefaultLocale,
   localeTranslations,
   locales,
-} from "../i18n/config";
+} from "@/i18n/config";
 
 export function LocaleSwitcher({
-  className,
   pageLocales,
   pageDefaultLocale,
   ...props
 }: Omit<
   React.ComponentProps<typeof BlockLocaleSwitcher>,
-  "value" | "onValueChange" | "locales" | "disabled"
+  "value" | "onValueChange" | "locales" | "disabled" | "className" | "style"
 > & {
   pageLocales?: string[] | null;
   pageDefaultLocale?: string;
@@ -85,7 +84,7 @@ export function LocaleSwitcher({
   }
 
   if (!mounted) {
-    return <StatusLocaleSwitcherSkeleton className={className} />;
+    return <StatusLocaleSwitcherSkeleton />;
   }
 
   return (
@@ -94,7 +93,6 @@ export function LocaleSwitcher({
       onValueChange={onSelectLocale}
       locales={localeOptions}
       disabled={isPending}
-      className={className}
       {...props}
     />
   );

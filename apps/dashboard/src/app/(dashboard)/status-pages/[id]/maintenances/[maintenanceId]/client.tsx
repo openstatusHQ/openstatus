@@ -1,5 +1,6 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceStrict } from "date-fns";
 
@@ -17,9 +18,10 @@ import {
   DetailSectionTitle,
   DetailTitle,
   DetailTitleRow,
-} from "@/components/content/detail";
-import { SectionGroup } from "@/components/content/section";
-import { Timeline } from "@/components/content/timeline";
+  DetailSectionCount,
+} from "@/components/content/detail/detail";
+import { Timeline } from "@/components/content/detail/timeline";
+import { SectionGroup } from "@/components/content/layout/section";
 import { MaintenanceActions } from "@/components/maintenances/maintenance-actions";
 import { MaintenanceComponents } from "@/components/maintenances/maintenance-components";
 import { MaintenanceProperties } from "@/components/maintenances/maintenance-properties";
@@ -82,9 +84,9 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
           </DetailMetaItem>
           <DetailMetaItem>
             {status === "completed" ? "Lasted" : "Lasts"}{" "}
-            <span className="text-foreground font-mono">
+            <Text tone="foreground" font="mono">
               {formatDistanceStrict(maintenance.from, maintenance.to)}
-            </span>
+            </Text>
           </DetailMetaItem>
           {updates.length ? (
             <DetailMetaItem>
@@ -103,9 +105,7 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
           <DetailSection>
             <DetailSectionTitle variant="heading">
               Updates
-              <span className="text-muted-foreground ml-2 font-mono text-xs font-normal">
-                {updates.length}
-              </span>
+              <DetailSectionCount>{updates.length}</DetailSectionCount>
             </DetailSectionTitle>
             <Timeline>
               <MaintenanceUpdateComposer

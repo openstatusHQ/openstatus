@@ -2,21 +2,15 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AudioLines, Inbox, Loading, Mic } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
 } from "@openstatus/ui/components/ui/form";
-import { Kbd } from "@openstatus/ui/components/ui/kbd";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useIsMobile } from "@openstatus/ui/hooks/use-mobile";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +18,17 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FormRoot } from "@/components/content/form/layout";
+import { FormLabelHidden } from "@/components/content/form/parts";
+import {
+  FeedbackAction,
+  FeedbackActionIcon,
+  FeedbackContent,
+  FeedbackKbd,
+  FeedbackSuccess,
+  FeedbackTextarea,
+  FeedbackTrigger,
+} from "@/components/content/nav/feedback-popover";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -164,39 +169,33 @@ export function NavFeedback() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="group text-muted-foreground hover:text-foreground data-[state=open]:text-foreground gap-0 px-2 text-sm hover:bg-transparent"
-        >
-          Feedback{" "}
-          <Kbd className="group-hover:text-foreground group-data-[state=open]:text-foreground ml-1 font-mono">
-            F
-          </Kbd>
-        </Button>
+        <FeedbackTrigger>
+          Feedback <FeedbackKbd>F</FeedbackKbd>
+        </FeedbackTrigger>
       </PopoverTrigger>
-      <PopoverContent align="end" className="relative border-none p-0">
+      <FeedbackContent align="end">
         {feedbackMutation.isSuccess ? (
-          <div className="border-input flex h-[110px] flex-col items-center justify-center gap-1 rounded-md border p-3 text-base shadow-xs">
-            <Inbox className="size-4 shrink-0" />
-            <p className="text-center font-medium">Thanks for sharing!</p>
-            <p className="text-muted-foreground text-center text-sm">
+          <FeedbackSuccess>
+            <Icon icon={Inbox} />
+            <Text as="p" align="center" weight="medium">
+              Thanks for sharing!
+            </Text>
+            <Text as="p" align="center" tone="muted" size="sm">
               We&apos;ll get in touch if there&apos;s a follow-up.
-            </p>
-          </div>
+            </Text>
+          </FeedbackSuccess>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <FormRoot layout="none" onSubmit={form.handleSubmit(onSubmit)}>
               <FormField
                 control={form.control}
                 name="message"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="sr-only">Feedback</FormLabel>
+                    <FormLabelHidden>Feedback</FormLabelHidden>
                     <FormControl>
-                      <Textarea
+                      <FeedbackTextarea
                         placeholder="Ideas, bugs, or anything else..."
-                        className="field-sizing-fixed h-[110px] resize-none p-3"
                         rows={4}
                         {...field}
                       />
@@ -205,45 +204,37 @@ export function NavFeedback() {
                 )}
               />
               {recognitionRef.current && (
-                <Button
+                <FeedbackAction
                   type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="group absolute bottom-1.5 left-1.5 gap-0"
+                  corner="left"
                   onClick={toggleListening}
                 >
                   {isListening ? (
-                    <AudioLines className="size-4 animate-pulse" />
+                    <FeedbackActionIcon icon={AudioLines} motion="pulse" />
                   ) : (
-                    <Mic className="size-4" />
+                    <FeedbackActionIcon icon={Mic} />
                   )}
-                </Button>
+                </FeedbackAction>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="group absolute right-1.5 bottom-1.5 gap-0"
+              <FeedbackAction
+                corner="right"
                 type="submit"
                 disabled={feedbackMutation.isPending}
               >
                 {feedbackMutation.isPending ? (
-                  <Loading className="size-4 animate-spin" />
+                  <FeedbackActionIcon icon={Loading} motion="spin" />
                 ) : (
                   <>
                     Send
-                    <Kbd className="group-hover:text-foreground ml-1 font-mono">
-                      ⌘
-                    </Kbd>
-                    <Kbd className="group-hover:text-foreground ml-1 font-mono">
-                      ↵
-                    </Kbd>
+                    <FeedbackKbd>⌘</FeedbackKbd>
+                    <FeedbackKbd>↵</FeedbackKbd>
                   </>
                 )}
-              </Button>
-            </form>
+              </FeedbackAction>
+            </FormRoot>
           </Form>
         )}
-      </PopoverContent>
+      </FeedbackContent>
     </Popover>
   );
 }

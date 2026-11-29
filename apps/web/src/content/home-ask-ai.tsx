@@ -8,15 +8,17 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 
-import { cn } from "@/lib/utils";
+import {
+  AskAiBar,
+  AskAiBarButton,
+  AskAiBarLabel,
+  AskAiBarLink,
+} from "@/components/content/docs/ask-ai";
 import { api } from "@/trpc/rq-client";
 
 import { buildAskAiPrompt, type HandoffAgentId, handoffAgents } from "./ask-ai";
 
 const PATH = "/";
-
-const cell =
-  "flex items-center justify-center px-3 py-2 text-muted-foreground transition-[background-color,color,scale] duration-150 ease-out hover:bg-muted hover:text-foreground active:scale-[0.97] motion-reduce:transition-colors motion-reduce:active:scale-100";
 
 export function HomeAskAi({ title }: { title?: string }) {
   const { copy, isCopied } = useCopyToClipboard();
@@ -36,35 +38,26 @@ export function HomeAskAi({ title }: { title?: string }) {
 
   return (
     <TooltipProvider>
-      <div className="not-prose mb-6 flex w-fit max-w-full border text-base">
-        <span className="text-muted-foreground px-3 py-2 max-sm:hidden">
-          Ask
-        </span>
-        {handoffAgents.map(({ id, name, icon: Icon, href }, i) => (
+      <AskAiBar>
+        <AskAiBarLabel>Ask</AskAiBarLabel>
+        {handoffAgents.map(({ id, name, icon, href }, i) => (
           <Tooltip key={id}>
             <TooltipTrigger asChild>
-              <a
+              <AskAiBarLink
                 href={href(prompt)}
-                target="_blank"
-                rel="noopener noreferrer"
                 aria-label={`Ask ${name} about openstatus`}
                 onClick={() => onHandoff(id)}
-                className={cn(
-                  cell,
-                  "w-10 border-l px-0",
-                  i === 0 && "max-sm:border-l-0",
-                )}
-              >
-                <Icon className="size-3.5" />
-              </a>
+                icon={icon}
+                first={i === 0}
+              />
             </TooltipTrigger>
             <TooltipContent>Ask {name}</TooltipContent>
           </Tooltip>
         ))}
-        <button type="button" onClick={onCopy} className={cn(cell, "border-l")}>
+        <AskAiBarButton onClick={onCopy}>
           {isCopied ? "[prompt copied]" : "[copy prompt]"}
-        </button>
-      </div>
+        </AskAiBarButton>
+      </AskAiBar>
     </TooltipProvider>
   );
 }

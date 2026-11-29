@@ -1,12 +1,13 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { ScopeBadge } from "@/components/common/scope-badge";
+import { ScopeBadge } from "@/components/common/badge/scope-badge";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Grant = RouterOutputs["oauth"]["listGrants"][number];
@@ -58,7 +59,7 @@ export const columns: ColumnDef<Grant>[] = [
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <Text srOnly>Actions</Text>,
     meta: { ghost: false },
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },

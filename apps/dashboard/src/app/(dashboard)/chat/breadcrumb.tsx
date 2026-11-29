@@ -4,7 +4,7 @@ import { Chat } from "@openstatus/icons";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useChatSessionContext } from "@/components/chat/chat-session-context";
-import { NavBreadcrumb } from "@/components/nav/nav-breadcrumb";
+import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Breadcrumb() {

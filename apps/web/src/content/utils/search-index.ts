@@ -1,4 +1,7 @@
 import "server-only";
+import { slugify } from "@/content/mdx";
+import type { Corpus, SearchResult } from "@/content/search-meta";
+
 import {
   type MDXData,
   PAGE_TYPES,
@@ -6,8 +9,6 @@ import {
   getPages,
   isIndexable,
 } from ".";
-import { slugify } from "../mdx";
-import type { Corpus, SearchResult } from "../search-meta";
 import {
   closestHeadingSlug,
   filterTerms,

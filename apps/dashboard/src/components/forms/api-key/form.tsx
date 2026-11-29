@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { apiKeySettableScopes } from "@openstatus/db/src/schema/api-keys/constants";
-import { Calendar as CalendarIcon } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Calendar } from "@openstatus/ui/components/ui/calendar";
 import { DialogFooter } from "@openstatus/ui/components/ui/dialog";
@@ -16,13 +16,8 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import { format, parse } from "date-fns";
 import { useTransition } from "react";
@@ -30,7 +25,15 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { type ScopePresetOption, ScopePicker } from "../api-scopes/picker";
+import {
+  DatePickerButton,
+  DatePickerContent,
+} from "@/components/common/picker/date-picker";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import {
+  type ScopePresetOption,
+  ScopePicker,
+} from "@/components/forms/api-scopes/picker";
 
 const presets: ScopePresetOption[] = [
   {
@@ -108,8 +111,8 @@ export function ApiKeyForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
-        <div className="space-y-4">
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
+        <Stack gap="4">
           <FormField
             control={form.control}
             name="name"
@@ -161,36 +164,22 @@ export function ApiKeyForm({
             control={form.control}
             name="expiresAt"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>Expiration Date</FormLabel>
                 <Popover modal>
                   <FormControl>
                     <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={cn(
-                          "w-full pl-3 text-left font-normal",
-                          !field.value && "text-muted-foreground",
-                        )}
-                      >
-                        {field.value ? (
-                          format(
-                            parse(field.value, "yyyy-MM-dd", new Date()),
-                            "PPP",
-                          )
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
+                      <DatePickerButton empty={!field.value}>
+                        {field.value
+                          ? format(
+                              parse(field.value, "yyyy-MM-dd", new Date()),
+                              "PPP",
+                            )
+                          : "Pick a date"}
+                      </DatePickerButton>
                     </PopoverTrigger>
                   </FormControl>
-                  <PopoverContent
-                    className="pointer-events-auto w-auto p-0"
-                    align="start"
-                  >
+                  <DatePickerContent>
                     <Calendar
                       mode="single"
                       selected={
@@ -214,25 +203,25 @@ export function ApiKeyForm({
                       }}
                       initialFocus
                     />
-                  </PopoverContent>
+                  </DatePickerContent>
                 </Popover>
                 <FormDescription>
                   Leave empty if the key should never expire.
                 </FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
-        </div>
-        <DialogFooter className="mt-4">
-          <Button variant="outline" type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isPending || submitDisabled}>
-            Create
-          </Button>
-        </DialogFooter>
-      </form>
+          <DialogFooter>
+            <Button variant="outline" type="button" onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isPending || submitDisabled}>
+              Create
+            </Button>
+          </DialogFooter>
+        </Stack>
+      </FormRoot>
     </Form>
   );
 }

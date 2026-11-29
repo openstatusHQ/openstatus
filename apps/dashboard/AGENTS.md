@@ -20,6 +20,17 @@ whether something should exist) still go to a human, with the screenshot
 attached. `pnpm verify` and the test suites remain the evidence for everything
 that is not visual.
 
+## Kit parts need a fixture
+
+A part added to `src/components/common` or `src/components/content` is
+rendered by a fixture in `src/fixtures/<name>.tsx` and listed in
+`src/fixtures/index.ts`; `/kit` lists them and `/kit/<name>` shows one
+(development only). A fixture is a locked file: it composes the part with fixed
+data, no query and no clock, so two shots of it are identical. `pnpm
+check:ratchet` counts the parts without one. After a change to a kit, run
+`node scripts/kit-shots.mjs` before and after and compare with
+`node scripts/screenshot-diff.mjs`; `DESIGN.md` has the commands.
+
 ## Runtimes
 
 The whole tRPC surface is served from
@@ -38,7 +49,7 @@ part into a sibling file. `import type` from the barrel is fine; types erase.
 
 ## Links
 
-`@/components/common/link` is the inline text link: dashed hover underline,
+`@/components/common/link/link` is the inline text link: dashed hover underline,
 and a new tab for `http` hrefs. A link styled as a control (`<Button asChild>`,
 `<DropdownMenuItem asChild>`, ...) uses `next/link` instead, because `asChild`
 merges the text link's classes into the control. Alias it as `NextLink` when the

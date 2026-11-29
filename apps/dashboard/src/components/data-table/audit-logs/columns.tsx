@@ -2,13 +2,15 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import type { PrivateLocation } from "@openstatus/db/src/schema";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { HoverCardTimestamp } from "@/components/common/hover-card-timestamp";
-import { Pill } from "@/components/common/pill";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
+import { Pill } from "@/components/common/badge/pill";
+import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
+import { TableCellDate } from "@/components/common/table-cell/date";
 import { config, getMetadata } from "@/data/audit-logs.client";
-import { cn } from "@/lib/utils";
 
 type AuditLog = RouterOutputs["tinybird"]["auditLog"]["data"][number];
 
@@ -25,9 +27,9 @@ export function getColumns(
       enableHiding: false,
       cell: ({ row }) => {
         const value = row.getValue("action");
-        const { icon: Icon, color } = config[value as keyof typeof config];
-        if (!Icon) return null;
-        return <Icon className={cn("size-4", color)} />;
+        const { icon, tone } = config[value as keyof typeof config];
+        if (!icon) return null;
+        return <Icon icon={icon} tone={tone} />;
       },
       meta: {
         headerClassName: "w-7",
@@ -42,7 +44,7 @@ export function getColumns(
         const value = row.getValue("action");
         const { title } = config[value as keyof typeof config];
         if (!title) return null;
-        return <div>{title}</div>;
+        return <Text as="div">{title}</Text>;
       },
     },
     {
@@ -54,7 +56,7 @@ export function getColumns(
         const value = row.getValue("metadata");
         if (!value) return null;
         return (
-          <div className="flex flex-wrap gap-2">
+          <Stack direction="row" wrap gap="2">
             {Object.entries(value)
               .filter(([key, value]) =>
                 metadata[key as keyof typeof metadata]?.visible(value),
@@ -70,7 +72,7 @@ export function getColumns(
                   />
                 );
               })}
-          </div>
+          </Stack>
         );
       },
     },
@@ -84,18 +86,22 @@ export function getColumns(
         if (value instanceof Date) {
           return (
             <HoverCardTimestamp date={value}>
-              <TableCellDate value={value} className="font-mono" />
+              <TableCellDate value={value} mono />
             </HoverCardTimestamp>
           );
         }
         const date = new Date(Number(value));
         if (Number.isNaN(date.getTime())) {
-          return <div className="font-mono">{String(value)}</div>;
+          return (
+            <Text as="div" font="mono">
+              {String(value)}
+            </Text>
+          );
         }
 
         return (
           <HoverCardTimestamp date={date}>
-            <TableCellDate value={date} className="font-mono" />
+            <TableCellDate value={date} mono />
           </HoverCardTimestamp>
         );
       },

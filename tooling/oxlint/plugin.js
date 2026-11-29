@@ -15,6 +15,10 @@ import servicesVerbsRequireScope from "./rules/services-verbs-require-scope.js";
 import trpcInputIsNamedSchema from "./rules/trpc-input-is-named-schema.js";
 import trpcMutationIsTracked from "./rules/trpc-mutation-is-tracked.js";
 import trpcProcedureVerbs from "./rules/trpc-procedure-verbs.js";
+import uiNoClassHelpers from "./rules/ui-no-class-helpers.js";
+import uiNoRawHtml from "./rules/ui-no-raw-html.js";
+import uiNoStyleProps from "./rules/ui-no-style-props.js";
+import useSrcAlias from "./rules/use-src-alias.js";
 
 export default {
   meta: { name: "openstatus" },
@@ -26,6 +30,10 @@ export default {
     "services-scope-matches-folder": servicesScopeMatchesFolder,
     "services-audit-on-tx": servicesAuditOnTx,
     "no-text-link-as-child": noTextLinkAsChild,
+    "use-src-alias": useSrcAlias,
+    "ui-no-class-helpers": uiNoClassHelpers,
+    "ui-no-raw-html": uiNoRawHtml,
+    "ui-no-style-props": uiNoStyleProps,
     "trpc-input-is-named-schema": trpcInputIsNamedSchema,
     "trpc-procedure-verbs": trpcProcedureVerbs,
     "trpc-mutation-is-tracked": trpcMutationIsTracked,

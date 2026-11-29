@@ -1,7 +1,6 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
 import { useQueryStates } from "nuqs";
 import {
   createContext,
@@ -12,6 +11,11 @@ import {
   useTransition,
 } from "react";
 
+import {
+  ToolButton,
+  ToolForm,
+  ToolInput,
+} from "@/components/content/tool/form";
 import type { CdnRegionResponse, CdnSummary } from "@/lib/cdn-checker/schema";
 import {
   cdnRegionResponseSchema,
@@ -211,28 +215,28 @@ export function CdnForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-        <div className="col-span-3">
-          <Input
+    <ToolForm onSubmit={handleSubmit}>
+      <Grid cols={{ base: "3", sm: "4" }} gap="2">
+        <GridItem span="3">
+          <ToolInput
             name="url"
             placeholder="https://example.com/asset.js"
-            className="h-auto! rounded-none px-3 py-2 text-base md:text-base"
             defaultValue={urlParam ?? ""}
             required
           />
-        </div>
-        <div className="col-span-3 sm:col-span-1">
-          <Button
+        </GridItem>
+        <GridItem span={{ base: "3", sm: "1" }}>
+          <ToolButton
             type="submit"
             variant="default"
-            className="h-full w-full rounded-none px-3 py-2 text-base"
+            stretch
+            fill
             disabled={isPending}
           >
             {isPending ? "Checking..." : "Check"}
-          </Button>
-        </div>
-      </div>
-    </form>
+          </ToolButton>
+        </GridItem>
+      </Grid>
+    </ToolForm>
   );
 }

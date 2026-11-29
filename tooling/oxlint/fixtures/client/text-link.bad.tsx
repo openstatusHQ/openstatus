@@ -6,7 +6,7 @@ export function AboveTheImport() {
   );
 }
 
-import { Link, Link as TextLink } from "@/components/common/link";
+import { Link, Link as TextLink } from "@/components/common/link/link";
 
 export function Direct() {
   return (

@@ -140,11 +140,15 @@ A suppression says why, on the same line:
 ## The ratchet
 
 `pnpm check:ratchet` covers rules the codebase does not meet everywhere yet:
-escape hatches without a reason, and the lint rules in
-`tooling/ratchet/oxlint.json` (the tRPC rows above, a query wrapped in a hook under `src/hooks`). In `apps/web` content it also holds brand
-casing, `>` in click paths and links to competitors. `tooling/ratchet/baseline.json` holds the legacy
-count per file; a file that is not listed is at zero, so new code is held to the
-rule.
+escape hatches without a reason, the lint rules in
+`tooling/ratchet/oxlint.json` (the tRPC rows above, a query wrapped in a hook
+under `src/hooks`), and two rules inside the app kits, where the lint lock on
+feature files does not reach: an arbitrary Tailwind value (`w-[137px]`), and a
+dashboard kit part that no fixture in `apps/dashboard/src/fixtures` renders
+(see `DESIGN.md`). In `apps/web` content it also holds brand casing, `>` in
+click paths and links to competitors. `tooling/ratchet/baseline.json` holds the
+legacy count per file; a file that is not listed is at zero, so new code is
+held to the rule.
 
 The baseline only goes down. Fix a violation and run
 `pnpm check:ratchet --update`. Never raise a count or add a file by hand to get

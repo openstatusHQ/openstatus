@@ -1,21 +1,25 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { formatDistanceStrict } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Property,
+  PropertyActions,
+  PropertyButton,
   PropertyDateTimePicker,
+  PropertyError,
   PropertyLabel,
   PropertyLink,
   PropertyList,
+  PropertyPlaceholder,
   PropertyValue,
-} from "@/components/content/property-list";
+} from "@/components/content/detail/property-list";
 import { distinctEditor } from "@/data/attribution.client";
 import {
   type MaintenanceStatus,
@@ -39,7 +43,7 @@ function UserProperty({
       <PropertyLabel>{label}</PropertyLabel>
       <PropertyValue>
         <UserAvatar name={user.name} src={user.photoUrl} />
-        <span className="truncate">{user.name}</span>
+        <Text truncate>{user.name}</Text>
       </PropertyValue>
     </Property>
   );
@@ -103,13 +107,13 @@ export function MaintenanceProperties({
               onChange={(date) => setDraft({ from: date, to })}
             />
           ) : (
-            <div className="h-8" />
+            <PropertyPlaceholder />
           )}
         </PropertyValue>
       </Property>
       <Property>
         <PropertyLabel>To</PropertyLabel>
-        <PropertyValue className="flex-wrap">
+        <PropertyValue wrap>
           {hydrated ? (
             <PropertyDateTimePicker
               aria-label="To"
@@ -117,33 +121,27 @@ export function MaintenanceProperties({
               onChange={(date) => setDraft({ from, to: date })}
             />
           ) : (
-            <div className="h-8" />
+            <PropertyPlaceholder />
           )}
           {dirty ? (
-            <div className="grid w-full grid-cols-2 gap-1 font-sans">
-              <Button
-                size="sm"
-                className="h-7"
+            <PropertyActions>
+              <PropertyButton
                 disabled={invalid || isPending}
                 onClick={() => update({ startDate: from, endDate: to })}
               >
                 Save
-              </Button>
-              <Button
-                size="sm"
+              </PropertyButton>
+              <PropertyButton
                 variant="ghost"
-                className="h-7"
                 disabled={isPending}
                 onClick={() => setDraft(null)}
               >
                 Reset
-              </Button>
+              </PropertyButton>
               {invalid ? (
-                <span className="text-destructive col-span-full text-xs">
-                  End must be after start
-                </span>
+                <PropertyError>End must be after start</PropertyError>
               ) : null}
-            </div>
+            </PropertyActions>
           ) : null}
         </PropertyValue>
       </Property>
@@ -153,8 +151,8 @@ export function MaintenanceProperties({
           {formatDistanceStrict(maintenance.from, maintenance.to)}
           {status === "in-progress" ? (
             <>
-              <StatusDot variant="warning" className="size-1.5" />
-              <span className="sr-only">in progress</span>
+              <StatusDot variant="warning" size="sm" />
+              <Text srOnly>in progress</Text>
             </>
           ) : null}
         </PropertyValue>
@@ -164,7 +162,7 @@ export function MaintenanceProperties({
       <Property>
         <PropertyLabel>Timezone</PropertyLabel>
         <PropertyValue>
-          <span className="truncate">{hydrated ? timezone : null}</span>
+          <Text truncate>{hydrated ? timezone : null}</Text>
         </PropertyValue>
       </Property>
     </PropertyList>

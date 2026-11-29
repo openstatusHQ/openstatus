@@ -1,17 +1,15 @@
 "use client";
 
-import { Close } from "@openstatus/icons";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@openstatus/ui/components/ui/sidebar";
+import { SidebarMenu } from "@openstatus/ui/components/ui/sidebar";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import {
+  SidebarBanner,
+  SidebarBannerHeader,
+  SidebarBannerItem,
+  SidebarNavButton,
+} from "@/components/content/nav/sidebar-nav";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function NavBannerTrial({
@@ -34,27 +32,21 @@ export function NavBannerTrial({
   );
 
   return (
-    <SidebarGroup className="bg-background rounded-lg border px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel className="flex h-7 items-center justify-between pr-0 pl-0">
-        <span>
-          Trial ends in {daysLeft === 1 ? "1 day" : `${daysLeft} days`}
-        </span>
-        <SidebarMenuAction
-          onClick={handleClose}
-          className="relative top-0 right-0"
-          aria-label="Dismiss trial banner"
-        >
-          <Close className="text-muted-foreground" size={16} />
-        </SidebarMenuAction>
-      </SidebarGroupLabel>
+    <SidebarBanner>
+      <SidebarBannerHeader
+        onClose={handleClose}
+        closeLabel="Dismiss trial banner"
+      >
+        Trial ends in {daysLeft === 1 ? "1 day" : `${daysLeft} days`}
+      </SidebarBannerHeader>
       <SidebarMenu>
-        <SidebarMenuItem className="text-muted-foreground text-sm">
+        <SidebarBannerItem look="text">
           Add a payment method to keep Starter. Without one, the workspace moves
           to the free plan.
-        </SidebarMenuItem>
-        <SidebarMenuItem className="pt-1">
-          <SidebarMenuButton
-            className="justify-center border"
+        </SidebarBannerItem>
+        <SidebarBannerItem look="action">
+          <SidebarNavButton
+            look="cta"
             data-active="true"
             disabled={paymentMethodSetupMutation.isPending}
             onClick={() =>
@@ -66,9 +58,9 @@ export function NavBannerTrial({
             }
           >
             Add payment method
-          </SidebarMenuButton>
-        </SidebarMenuItem>
+          </SidebarNavButton>
+        </SidebarBannerItem>
       </SidebarMenu>
-    </SidebarGroup>
+    </SidebarBanner>
   );
 }

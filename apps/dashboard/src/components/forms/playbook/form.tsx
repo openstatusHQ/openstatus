@@ -19,15 +19,16 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { FormCardContent } from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+import { FormCardContent } from "@/components/content/form/card";
+import { InputMono } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 
 const schema = z.object({
   title: z
@@ -52,7 +53,6 @@ export type FormValues = z.infer<typeof schema>;
 export function FormPlaybook({
   takenSlugs,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   takenSlugs: string[];
@@ -100,12 +100,8 @@ export function FormPlaybook({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="title"
@@ -126,11 +122,7 @@ export function FormPlaybook({
               <FormItem>
                 <FormLabel>Slug</FormLabel>
                 <FormControl>
-                  <Input
-                    className="font-mono"
-                    placeholder="database-failover"
-                    {...field}
-                  />
+                  <InputMono placeholder="database-failover" {...field} />
                 </FormControl>
                 <FormDescription>
                   How the agent and the API address the playbook. It cannot be
@@ -162,7 +154,7 @@ export function FormPlaybook({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

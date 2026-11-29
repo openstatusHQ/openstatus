@@ -1,4 +1,4 @@
-const TEXT_LINK_SOURCE = "@/components/common/link";
+const TEXT_LINK_SOURCE = "@/components/common/link/link";
 
 function jsxName(name) {
   if (name?.type === "JSXIdentifier") return name.name;
@@ -44,7 +44,7 @@ function slotCandidates(children) {
 }
 
 /**
- * `@/components/common/link` is the inline text link: it adds a dashed hover
+ * `@/components/common/link/link` is the inline text link: it adds a dashed hover
  * underline. Under `asChild`, Radix's Slot merges those classes into the host
  * (a Button, a DropdownMenuItem, ...), so the control underlines on hover.
  */
@@ -53,11 +53,11 @@ export default {
     type: "problem",
     docs: {
       description:
-        "An `asChild` element must not wrap the text Link from @/components/common/link.",
+        "An `asChild` element must not wrap the text Link from @/components/common/link/link.",
     },
     messages: {
       textLink:
-        '`<{{parent}} asChild>` wraps the text `Link` from @/components/common/link, which adds a dashed hover underline. Use `next/link` here (alias it, e.g. `import NextLink from "next/link"`, if the file also has inline text links), and add `target="_blank" rel="noopener noreferrer"` yourself for external hrefs.',
+        '`<{{parent}} asChild>` wraps the text `Link` from @/components/common/link/link, which adds a dashed hover underline. Use `next/link` here (alias it, e.g. `import NextLink from "next/link"`, if the file also has inline text links), and add `target="_blank" rel="noopener noreferrer"` yourself for external hrefs.',
     },
   },
   create(context) {

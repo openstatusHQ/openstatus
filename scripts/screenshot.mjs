@@ -375,6 +375,18 @@ const pinTheme = (theme) => `(() => {
 
 const LOADED = `document.readyState === "complete" && document.fonts.status === "loaded"`;
 
+// A screenshot right after a viewport resize can catch tiles of the old
+// layout. Wait for the new size and two painted frames.
+const settle = (w, h) => `(() => {
+  window.__shotSettled = false;
+  const tick = () => {
+    if (window.innerWidth !== ${w} || window.innerHeight !== ${h}) return requestAnimationFrame(tick);
+    requestAnimationFrame(() => requestAnimationFrame(() => { window.__shotSettled = true; }));
+  };
+  tick();
+  return "ok";
+})()`;
+
 const written = [];
 const runs = themes.flatMap((theme) =>
   devices.map((device) => ({ theme, device })),
@@ -426,6 +438,8 @@ for (const { theme, device } of runs) {
             out,
             `${name}${box.count > 1 ? `-${k}` : ""}${suffix}`,
           );
+          evalJs(session, settle(box.w, box.h));
+          ab(session, "wait", "--fn", "window.__shotSettled === true");
           ab(session, "screenshot", file);
           written.push(file);
           evalJs(session, RESTORE);

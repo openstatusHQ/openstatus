@@ -1,13 +1,16 @@
 "use client";
 
-import { Check, Copy, Refresh } from "@openstatus/icons";
+import { Refresh } from "@openstatus/icons";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -16,7 +19,8 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { CopyValueButton } from "@/components/content/form/monitor";
 
 export function heartbeatSnippets(pingUrl: string) {
   return {
@@ -27,47 +31,41 @@ export function heartbeatSnippets(pingUrl: string) {
 }
 
 function HeartbeatPingUrl({ pingUrl }: { pingUrl: string }) {
-  const { copy, isCopied } = useCopyToClipboard();
   const snippets = heartbeatSnippets(pingUrl);
 
   return (
-    <div className="grid grid-cols-1 gap-3">
-      <div className="grid grid-cols-1 gap-1.5">
-        <span className="text-sm font-medium">Ping URL</span>
-        <Button
-          type="button"
-          variant="outline"
-          className="justify-between font-mono text-xs"
-          onClick={() =>
-            copy(pingUrl, { successMessage: "Copied ping URL to clipboard" })
-          }
-        >
-          <span className="truncate">{pingUrl}</span>
-          {isCopied ? (
-            <Check size={16} className="text-muted-foreground" />
-          ) : (
-            <Copy size={16} className="text-muted-foreground" />
-          )}
-        </Button>
-        <p className="text-muted-foreground text-sm">
+    <Grid cols="1" gap="3">
+      <Grid cols="1" gap="1.5">
+        <Text size="sm" weight="medium">
+          Ping URL
+        </Text>
+        <CopyValueButton
+          value={pingUrl}
+          successMessage="Copied ping URL to clipboard"
+        />
+        <Text as="p" size="sm" tone="muted">
           Send a GET, POST or HEAD request when your job finishes, or to the
-          same URL ending in <code className="font-mono">/fail</code> when it
-          fails: the monitor goes down within a minute and recovers on the next
-          ping. A POST body (up to 10 KB) is kept with the ping for debugging.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-1.5">
-        <span className="text-sm font-medium">Examples</span>
-        <ul className="flex flex-col gap-2">
+          same URL ending in <InlineCode>/fail</InlineCode> when it fails: the
+          monitor goes down within a minute and recovers on the next ping. A
+          POST body (up to 10 KB) is kept with the ping for debugging.
+        </Text>
+      </Grid>
+      <Grid cols="1" gap="1.5">
+        <Text size="sm" weight="medium">
+          Examples
+        </Text>
+        <Stack as="ul" gap="2">
           {Object.entries(snippets).map(([label, snippet]) => (
-            <li key={label} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">{label}</p>
+            <Stack as="li" key={label} gap="0.5">
+              <Text as="p" size="xs" tone="muted">
+                {label}
+              </Text>
               <Code>{snippet}</Code>
-            </li>
+            </Stack>
           ))}
-        </ul>
-      </div>
-    </div>
+        </Stack>
+      </Grid>
+    </Grid>
   );
 }
 

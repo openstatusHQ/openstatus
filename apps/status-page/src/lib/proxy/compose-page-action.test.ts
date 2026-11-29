@@ -1,7 +1,8 @@
 import type { Page } from "@openstatus/db/src/schema";
 import { describe, expect, test } from "vitest";
 
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
+
 import { type ComposeInput, composePageAction } from "./compose-page-action";
 
 const route: ResolvedRoute = {

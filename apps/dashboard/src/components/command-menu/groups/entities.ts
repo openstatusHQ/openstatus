@@ -6,7 +6,7 @@ import {
   playbookDefaultTitle,
 } from "@openstatus/db/src/schema/playbooks/constants";
 
-import type { CommandMenuGroup } from "../types";
+import type { CommandMenuGroup } from "@/components/command-menu/types";
 
 type Monitor = RouterOutputs["monitor"]["list"][number];
 type StatusPage = RouterOutputs["page"]["list"][number];

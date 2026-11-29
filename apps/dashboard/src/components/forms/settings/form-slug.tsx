@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { z } from "zod";
@@ -13,7 +14,8 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormFooterAction } from "@/components/content/form/fields";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 
 const schema = z.object({
@@ -46,23 +48,17 @@ export function FormSlug({ defaultValues }: { defaultValues?: FormValues }) {
         >
           {defaultValues?.slug ?? "unknown slug"}
           {isCopied ? (
-            <Check size={16} className="text-muted-foreground" />
+            <Icon icon={Check} tone="muted" />
           ) : (
-            <Copy size={16} className="text-muted-foreground" />
+            <Icon icon={Copy} tone="muted" />
           )}
         </Button>
       </FormCardContent>
-      <FormCardFooter className="[&>:last-child]:ml-0">
+      <FormCardFooter justify="start">
         <FormCardFooterInfo>
           Used when interacting with the API or for help on Discord.{" "}
           <FormDialogSupportContact>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-accent-foreground px-0 py-0 hover:bg-transparent dark:hover:bg-transparent"
-            >
-              Let us know
-            </Button>
+            <FormFooterAction>Let us know</FormFooterAction>
           </FormDialogSupportContact>{" "}
           if you&apos;d like to change it.
         </FormCardFooterInfo>

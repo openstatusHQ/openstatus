@@ -7,23 +7,23 @@ import {
   StatusPage,
   Terminal,
 } from "@openstatus/icons";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
+import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 
 const OS = ["macOS", "Windows", "Linux"] as const;
 
@@ -227,7 +227,7 @@ export default function Page() {
             .
           </SectionDescription>
         </SectionHeader>
-        <Tabs defaultValue={OS[0]} className="flex flex-col gap-3">
+        <TabsStack defaultValue={OS[0]}>
           <TabsList>
             {OS.map((os) => (
               <TabsTrigger key={os} value={os}>
@@ -236,23 +236,25 @@ export default function Page() {
             ))}
           </TabsList>
           {OS.map((os) => (
-            <TabsContent key={os} value={os} className="flex flex-col gap-6">
+            <TabsStackContent key={os} value={os} gap="6">
               {installs.map((step, i) => {
                 const commands =
                   typeof step.command === "string"
                     ? step.command
                     : step.command[os];
                 return (
-                  <div key={i} className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <step.icon className="size-4" />
-                        {step.title}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
+                  <Stack gap="3" key={i}>
+                    <Stack gap="1">
+                      <Text as="p" size="sm" weight="medium">
+                        <Stack as="span" direction="row" align="center" gap="2">
+                          <Icon icon={step.icon} size="4" />
+                          {step.title}
+                        </Stack>
+                      </Text>
+                      <Text as="p" tone="muted" size="sm">
                         {step.description}
-                      </p>
-                    </div>
+                      </Text>
+                    </Stack>
                     {typeof commands === "string" ? (
                       <Code>{commands}</Code>
                     ) : (
@@ -261,18 +263,18 @@ export default function Page() {
                           <React.Fragment key={command}>
                             <Code>{command}</Code>
                             {i < commands.length - 1 && (
-                              <span className="text-muted-foreground">or</span>
+                              <Text tone="muted">or</Text>
                             )}
                           </React.Fragment>
                         ))}
                       </>
                     )}
-                  </div>
+                  </Stack>
                 );
               })}
-            </TabsContent>
+            </TabsStackContent>
           ))}
-        </Tabs>
+        </TabsStack>
       </Section>
       <Section id="commands">
         <SectionHeader>
@@ -289,16 +291,16 @@ export default function Page() {
             to read more.
           </SectionDescription>
         </SectionHeader>
-        <ul className="flex flex-col gap-2">
+        <Stack as="ul" gap="2">
           {commands.map((command, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack as="li" gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {command.description}
-              </p>
+              </Text>
               <Code>{command.command}</Code>
-            </li>
+            </Stack>
           ))}
-        </ul>
+        </Stack>
       </Section>
       <Section id="skills">
         <SectionHeader>
@@ -334,16 +336,16 @@ export default function Page() {
             to run synthetic tests in a GitHub action.
           </SectionDescription>
         </SectionHeader>
-        <div className="flex flex-col gap-6">
+        <Stack gap="6">
           {githubActions.map((action, i) => (
-            <div key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {action.description}
-              </p>
+              </Text>
               <Code>{action.template}</Code>
-            </div>
+            </Stack>
           ))}
-        </div>
+        </Stack>
       </Section>
       <Section id="templates">
         <SectionHeader>
@@ -355,21 +357,21 @@ export default function Page() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <code>@openstatusHQ/cli-template</code>
+              <InlineCode>@openstatusHQ/cli-template</InlineCode>
             </Link>{" "}
             repository for more.
           </SectionDescription>
         </SectionHeader>
-        <div className="flex flex-col gap-6">
+        <Stack gap="6">
           {templates.map((template, i) => (
-            <div key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {template.description}
-              </p>
+              </Text>
               <Code>{template.template}</Code>
-            </div>
+            </Stack>
           ))}
-        </div>
+        </Stack>
       </Section>
     </SectionGroup>
   );

@@ -3,9 +3,7 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 
-import { Link } from "@/components/common/link";
-import { DataTable } from "@/components/data-table/settings/api-key/data-table";
-import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -14,7 +12,9 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { DataTable } from "@/components/data-table/settings/api-key/data-table";
+import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
 import { useTRPC } from "@/lib/trpc/client";
 
 // we should prefetch the api key on the server (layout)

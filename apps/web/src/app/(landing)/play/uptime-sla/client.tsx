@@ -1,14 +1,18 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  TabsContent,
-  TabsList,
-  Tabs as TabsPrimitive,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { useState } from "react";
+
+import {
+  ToolTabsContent,
+  ToolTabsList,
+  ToolTabsTrigger,
+} from "@/components/content/tool/dialog";
+import { ToolChip, ToolInput } from "@/components/content/tool/form";
+import { ToolList } from "@/components/content/tool/page";
 
 const periods = ["days", "weeks", "months", "years"] as const;
 
@@ -107,89 +111,71 @@ export function Calculation() {
   const [uptimePercentage, setUptimePercentage] = useState(99.99);
   const [downtimeDuration, setDowntimeDuration] = useState("1h 30m");
   return (
-    <TabsPrimitive defaultValue="percentage">
-      <TabsList className="h-auto w-full rounded-none">
-        <TabsTrigger
-          value="percentage"
-          className="h-auto w-full truncate rounded-none px-3 py-2"
-        >
-          Uptime Percentage
-        </TabsTrigger>
-        <TabsTrigger
-          value="duration"
-          className="h-auto w-full truncate rounded-none px-3 py-2"
-        >
-          Downtime Duration
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="percentage" className="space-y-4 rounded-none">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
+    <Tabs defaultValue="percentage">
+      <ToolTabsList>
+        <ToolTabsTrigger value="percentage">Uptime Percentage</ToolTabsTrigger>
+        <ToolTabsTrigger value="duration">Downtime Duration</ToolTabsTrigger>
+      </ToolTabsList>
+      <ToolTabsContent value="percentage" variant="stacked">
+        <Grid cols={{ sm: "2" }} gap="4">
+          <ToolInput
             id="uptime-percentage"
             value={uptimePercentage}
             onChange={(e) => setUptimePercentage(Number(e.target.value))}
             type="number"
             placeholder="99.99"
-            className="h-auto! rounded-none px-3 py-2 text-base md:text-base"
           />
-          <div className="flex flex-wrap gap-2">
+          <Stack direction="row" gap="2" wrap>
             {ninesBadges.map((badge) => (
-              <Button
+              <ToolChip
                 key={badge.value}
-                size="sm"
-                variant={
-                  uptimePercentage === badge.value ? "default" : "outline"
-                }
+                active={uptimePercentage === badge.value}
                 onClick={() => setUptimePercentage(badge.value)}
-                className="rounded-none"
               >
                 {badge.label}
-              </Button>
+              </ToolChip>
             ))}
-          </div>
-        </div>
-        <ul>
+          </Stack>
+        </Grid>
+        <ToolList>
           {periods.map((period) => {
             const totalSeconds =
               (uptimePercentage * periodsInSeconds[period]) / 100;
             const allowedDowntimeSeconds =
               periodsInSeconds[period] - totalSeconds;
             return (
-              <li key={period}>
-                <span className="capitalize">{period} reporting:</span>{" "}
-                <span className="text-foreground font-medium">
+              <Text as="li" key={period}>
+                <Text transform="capitalize">{period} reporting:</Text>{" "}
+                <Text tone="foreground" weight="medium">
                   {formatDuration(Math.round(allowedDowntimeSeconds))}
-                </span>{" "}
-                <span>downtime</span>
-              </li>
+                </Text>{" "}
+                <Text>downtime</Text>
+              </Text>
             );
           })}
-        </ul>
-      </TabsContent>
-      <TabsContent value="duration" className="space-y-4 rounded-none">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
+        </ToolList>
+      </ToolTabsContent>
+      <ToolTabsContent value="duration" variant="stacked">
+        <Grid cols={{ sm: "2" }} gap="4">
+          <ToolInput
             id="duration-downtime"
             value={downtimeDuration}
             placeholder="11h 30m 10s"
             onChange={(e) => setDowntimeDuration(e.target.value)}
-            className="h-auto! rounded-none px-3 py-2 text-base md:text-base"
           />
-          <div className="flex flex-wrap gap-2">
+          <Stack direction="row" gap="2" wrap>
             {durationBadges.map((badge) => (
-              <Button
+              <ToolChip
                 key={badge}
-                size="sm"
-                variant={downtimeDuration === badge ? "default" : "outline"}
+                active={downtimeDuration === badge}
                 onClick={() => setDowntimeDuration(badge)}
-                className="rounded-none"
               >
                 {badge}
-              </Button>
+              </ToolChip>
             ))}
-          </div>
-        </div>
-        <ul>
+          </Stack>
+        </Grid>
+        <ToolList>
           {periods.map((period) => {
             const downtimeSeconds = parseDowntimeToSeconds(downtimeDuration);
             const periodSeconds = periodsInSeconds[period];
@@ -199,17 +185,17 @@ export function Calculation() {
             );
 
             return (
-              <li key={period}>
-                <span className="capitalize">{period} reporting:</span>{" "}
-                <span className="text-foreground font-medium">
+              <Text as="li" key={period}>
+                <Text transform="capitalize">{period} reporting:</Text>{" "}
+                <Text tone="foreground" weight="medium">
                   {uptimePercentage.toFixed(5)}%
-                </span>{" "}
-                <span>uptime</span>
-              </li>
+                </Text>{" "}
+                <Text>uptime</Text>
+              </Text>
             );
           })}
-        </ul>
-      </TabsContent>
-    </TabsPrimitive>
+        </ToolList>
+      </ToolTabsContent>
+    </Tabs>
   );
 }

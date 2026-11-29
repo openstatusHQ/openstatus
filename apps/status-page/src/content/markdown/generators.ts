@@ -1,6 +1,7 @@
 import type { RouterOutputs } from "@openstatus/api";
 
-import { flattenComponents, worstComponent } from "../status-vocab";
+import { flattenComponents, worstComponent } from "@/content/status-vocab";
+
 import {
   canonicalUrl,
   componentImpact,

@@ -19,8 +19,9 @@ import type {
   WithContext,
 } from "schema-dts";
 
-import type { ContentSection } from "../../content/sections";
-import type { MDXData } from "../../content/utils";
+import type { ContentSection } from "@/content/sections";
+import type { MDXData } from "@/content/utils";
+
 import { BASE_URL } from "./shared-metadata";
 
 export const getJsonLDWebPage = (

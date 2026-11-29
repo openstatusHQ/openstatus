@@ -1,26 +1,23 @@
 "use client";
 
-import { Warning, Refresh } from "@openstatus/icons";
+import { Refresh, Warning } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
-import { cn } from "@openstatus/ui/lib/utils";
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useState } from "react";
 
+import { InlineCode } from "@/components/common/inline/code";
+import {
+  OnboardingChecksError,
+  OnboardingChecksScroller,
+} from "@/components/content/onboarding/panels";
 import { getColumns } from "@/components/data-table/response-logs/columns";
 import type { ResponseLog } from "@/components/data-table/response-logs/data-table-basics";
 import { Sheet } from "@/components/data-table/response-logs/data-table-sheet";
 import { DataTableSkeleton } from "@/components/ui/data-table/data-table-skeleton";
+import { DataTableSticky } from "@/components/ui/data-table/data-table-sticky";
 
 // The `get` shape, so the row also satisfies the Sheet's input.
 export type OnboardingChecksRow = ResponseLog;
@@ -34,15 +31,16 @@ export function OnboardingChecksTable({
   allFailed,
   url,
   onRetry,
-  className,
-  ...props
-}: Omit<React.ComponentProps<"div">, "children"> & {
+  embedded,
+}: {
   rows: OnboardingChecksRow[];
   totalRegions: number;
   isStreaming: boolean;
   allFailed: boolean;
   url?: string;
   onRetry: () => void;
+  /** Drops the table frame when a parent already draws it. */
+  embedded?: boolean;
 }) {
   // Track selection by row id so new rows arriving via streaming don't
   // make the Sheet point at a stale object reference.
@@ -62,105 +60,48 @@ export function OnboardingChecksTable({
 
   if (allFailed) {
     return (
-      <div
-        className={cn(
-          "border-border bg-muted/30 flex flex-col items-center gap-3 rounded-md border p-6 text-center",
-          className,
-        )}
-        {...props}
-      >
-        <Warning className="text-destructive size-5" />
-        <div className="space-y-1">
-          <p className="text-foreground text-sm font-medium">
-            Couldn&apos;t reach {url ? <code>{url}</code> : "your URL"}
-          </p>
-          <p className="text-muted-foreground text-xs">
+      <OnboardingChecksError>
+        <Icon icon={Warning} size="5" tone="destructive" />
+        <Stack gap="1">
+          <Text as="p" size="sm" weight="medium" tone="foreground">
+            Couldn&apos;t reach{" "}
+            {url ? <InlineCode>{url}</InlineCode> : "your URL"}
+          </Text>
+          <Text as="p" size="xs" tone="muted">
             Common causes: the URL is internal, blocks our checkers, or has a
             typo.
-          </p>
-        </div>
+          </Text>
+        </Stack>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          <Refresh className="size-3" />
+          <Icon icon={Refresh} size="3" />
           Retry
         </Button>
-      </div>
+      </OnboardingChecksError>
     );
   }
 
   if (rows.length === 0 && isStreaming) {
     return (
-      <div
-        className={cn("overflow-auto md:min-h-0 md:flex-1", className)}
-        {...props}
-      >
+      <OnboardingChecksScroller>
         <DataTableSkeleton rows={Math.min(totalRegions, 8)} />
-      </div>
+      </OnboardingChecksScroller>
     );
   }
 
+  const remaining = totalRegions - rows.length;
+
   return (
     <>
-      <div
-        className={cn(
-          "border-border bg-background overflow-auto rounded-md border md:min-h-0 md:flex-1",
-          className,
-        )}
-        {...props}
-      >
-        <table className="w-full caption-bottom text-sm">
-          <TableHeader className="bg-muted sticky top-0 z-10">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-transparent">
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext(),
-                        )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.map((row) => (
-              <TableRow
-                key={row.id}
-                className="cursor-pointer"
-                onClick={() => setSelectedId(row.original.id ?? null)}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell
-                    key={cell.id}
-                    className={cn(
-                      (
-                        cell.column.columnDef.meta as
-                          | { cellClassName?: string }
-                          | undefined
-                      )?.cellClassName,
-                    )}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-            {isStreaming && rows.length < totalRegions ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell
-                  colSpan={table.getVisibleLeafColumns().length}
-                  className="text-muted-foreground text-center text-xs"
-                >
-                  Streaming results from {totalRegions - rows.length} more
-                  region{totalRegions - rows.length === 1 ? "" : "s"}…
-                </TableCell>
-              </TableRow>
-            ) : null}
-          </TableBody>
-        </table>
-      </div>
+      <DataTableSticky
+        table={table}
+        embedded={embedded}
+        onRowClick={(row) => setSelectedId(row.id ?? null)}
+        footer={
+          isStreaming && remaining > 0
+            ? `Streaming results from ${remaining} more region${remaining === 1 ? "" : "s"}…`
+            : null
+        }
+      />
       <Sheet
         data={selected}
         onClose={() => setSelectedId(null)}

@@ -1,12 +1,9 @@
 import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
 import { NextResponse } from "next/server";
 
-import {
-  escapeLinkLabel,
-  type OverviewPage,
-} from "../../../../../../content/markdown";
-import { getBaseUrl } from "../../../../../../lib/base-url";
-import { getQueryClient, trpc } from "../../../../../../lib/trpc/server";
+import { escapeLinkLabel, type OverviewPage } from "@/content/markdown";
+import { getBaseUrl } from "@/lib/base-url";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
