@@ -11,6 +11,9 @@ on:
       - "scripts/kit-shots.mjs"
       - ".github/workflows/ui.yml"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ui-${{ github.event.pull_request.number }}
   cancel-in-progress: true
