@@ -60,9 +60,7 @@ export const ListPlaybooksResponseSchema: GenMessage<ListPlaybooksResponse> = /*
 export type GetPlaybookRequest = Message<"openstatus.playbook.v1.GetPlaybookRequest"> & {
   /**
    * Slug of the playbook to retrieve (required): lowercase letters,
-   * digits and single hyphens, max 64 characters. Built-in slugs come with a
-   * default title and description: incident-response, status-page,
-   * maintenance-windows, postmortem. Any other slug is a custom playbook.
+   * digits and single hyphens, max 64 characters.
    *
    * @generated from field: string slug = 1;
    */
@@ -98,16 +96,16 @@ export const GetPlaybookResponseSchema: GenMessage<GetPlaybookResponse> = /*@__P
   messageDesc(file_openstatus_playbook_v1_service, 3);
 
 /**
- * CreatePlaybookRequest is the request to create a custom playbook.
+ * CreatePlaybookRequest is the request to create the playbook of a slug.
  *
  * @generated from message openstatus.playbook.v1.CreatePlaybookRequest
  */
 export type CreatePlaybookRequest = Message<"openstatus.playbook.v1.CreatePlaybookRequest"> & {
   /**
    * Slug of the new playbook (required): lowercase letters, digits and single
-   * hyphens, max 64 characters. It cannot be one of the built-in slugs
-   * (incident-response, status-page, maintenance-windows, postmortem) and
-   * cannot be changed later.
+   * hyphens, max 64 characters. It cannot be changed later. The dashboard
+   * suggests incident-response, status-page, maintenance-windows and
+   * postmortem; any other slug counts towards the limit of 20.
    *
    * @generated from field: string slug = 1;
    */
@@ -175,16 +173,14 @@ export const CreatePlaybookResponseSchema: GenMessage<CreatePlaybookResponse> = 
   messageDesc(file_openstatus_playbook_v1_service, 5);
 
 /**
- * UpdatePlaybookRequest is the request to write the playbook of a slug.
+ * UpdatePlaybookRequest is the request to update the playbook of a slug.
  *
  * @generated from message openstatus.playbook.v1.UpdatePlaybookRequest
  */
 export type UpdatePlaybookRequest = Message<"openstatus.playbook.v1.UpdatePlaybookRequest"> & {
   /**
-   * Slug of the playbook to write (required): lowercase letters,
-   * digits and single hyphens, max 64 characters. Built-in slugs come with a
-   * default title and description: incident-response, status-page,
-   * maintenance-windows, postmortem. Any other slug is a custom playbook.
+   * Slug of the playbook to update (required): lowercase letters,
+   * digits and single hyphens, max 64 characters.
    *
    * @generated from field: string slug = 1;
    */
@@ -210,7 +206,7 @@ export type UpdatePlaybookRequest = Message<"openstatus.playbook.v1.UpdatePlaybo
 
   /**
    * Name of the playbook (1 to 100 characters). Left out, the stored title is
-   * kept, or the default of a built-in slug on its first write.
+   * kept.
    *
    * @generated from field: optional string title = 4;
    */
@@ -218,7 +214,7 @@ export type UpdatePlaybookRequest = Message<"openstatus.playbook.v1.UpdatePlaybo
 
   /**
    * What the playbook covers (1 to 500 characters). Left out, the stored
-   * description is kept, or the default of a built-in slug on its first write.
+   * description is kept.
    *
    * @generated from field: optional string description = 5;
    */
@@ -261,9 +257,7 @@ export const UpdatePlaybookResponseSchema: GenMessage<UpdatePlaybookResponse> = 
 export type DeletePlaybookRequest = Message<"openstatus.playbook.v1.DeletePlaybookRequest"> & {
   /**
    * Slug of the playbook to delete (required): lowercase letters,
-   * digits and single hyphens, max 64 characters. Built-in slugs come with a
-   * default title and description: incident-response, status-page,
-   * maintenance-windows, postmortem. Any other slug is a custom playbook.
+   * digits and single hyphens, max 64 characters.
    *
    * @generated from field: string slug = 1;
    */
@@ -326,8 +320,8 @@ export const PlaybookService: GenService<{
     output: typeof GetPlaybookResponseSchema;
   },
   /**
-   * CreatePlaybook creates a custom playbook under a new slug. It fails when
-   * the slug is taken or is one of the built-in slugs.
+   * CreatePlaybook creates the playbook of a slug. It fails when the workspace
+   * already has a playbook under that slug.
    *
    * @generated from rpc openstatus.playbook.v1.PlaybookService.CreatePlaybook
    */
@@ -337,8 +331,8 @@ export const PlaybookService: GenService<{
     output: typeof CreatePlaybookResponseSchema;
   },
   /**
-   * UpdatePlaybook replaces the text and variables of a playbook. A built-in
-   * slug is created on its first write; an unknown custom slug is not found.
+   * UpdatePlaybook replaces the text and variables of an existing playbook. A
+   * slug the workspace has no playbook under is not found; it never creates one.
    *
    * @generated from rpc openstatus.playbook.v1.PlaybookService.UpdatePlaybook
    */

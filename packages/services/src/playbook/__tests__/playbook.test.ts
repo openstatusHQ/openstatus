@@ -1,4 +1,3 @@
-import { eq } from "@openstatus/db";
 import { playbook } from "@openstatus/db/src/schema";
 import {
   PLAYBOOK_MAX_CHARS,
@@ -26,7 +25,6 @@ import {
   ForbiddenError,
   LimitExceededError,
   NotFoundError,
-  ValidationError,
 } from "../../errors";
 import {
   buildPlaybookSection,
@@ -36,11 +34,22 @@ import {
 import { createPlaybook } from "../create";
 import { deletePlaybook } from "../delete";
 import { getPlaybook, listPlaybooks } from "../list";
+import type { CreatePlaybookInput } from "../schemas";
 import { updatePlaybook } from "../update";
 
 let ctx: ServiceContext;
 let otherCtx: ServiceContext;
 let userId: number;
+
+type SeedInput = Pick<CreatePlaybookInput, "slug" | "content" | "variables"> &
+  Partial<Pick<CreatePlaybookInput, "title" | "description">>;
+
+function seedPlaybook(ctx: ServiceContext, input: SeedInput) {
+  return createPlaybook({
+    ctx,
+    input: { title: "Title", description: "What it covers.", ...input },
+  });
+}
 
 beforeAll(async () => {
   const team = await createWorkspaceFixture("team");
@@ -51,12 +60,21 @@ beforeAll(async () => {
 });
 
 describe("updatePlaybook", () => {
-  test("writes a built-in slug for the first time, then updates the same row", async () => {
+  test("a playbook is created, then updated in the same row", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const created = await updatePlaybook({
-        ctx: c,
-        input: { slug: "status-page", content: "No ETAs." },
+      // update never creates, whatever the slug
+      await expect(
+        updatePlaybook({
+          ctx: c,
+          input: { slug: "status-page", content: "No ETAs." },
+        }),
+      ).rejects.toThrow(NotFoundError);
+      expect(await listPlaybooks({ ctx: c })).toHaveLength(0);
+
+      const created = await seedPlaybook(c, {
+        slug: "status-page",
+        content: "No ETAs.",
       });
       expect(created.createdBy).toBe(userId);
       expect(created.updatedBy).toBe(userId);
@@ -82,10 +100,7 @@ describe("updatePlaybook", () => {
   test("the audit log keeps the full content of every version", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const row = await updatePlaybook({
-        ctx: c,
-        input: { slug: "postmortem", content: "v1" },
-      });
+      const row = await seedPlaybook(c, { slug: "postmortem", content: "v1" });
       await updatePlaybook({
         ctx: c,
         input: { slug: "postmortem", content: "v2" },
@@ -117,9 +132,9 @@ describe("updatePlaybook", () => {
   test("updating with the same content writes nothing", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const row = await updatePlaybook({
-        ctx: c,
-        input: { slug: "postmortem", content: "same" },
+      const row = await seedPlaybook(c, {
+        slug: "postmortem",
+        content: "same",
       });
       await updatePlaybook({
         ctx: c,
@@ -135,24 +150,27 @@ describe("updatePlaybook", () => {
     });
   });
 
-  test("title and description are stored from the slug's default, keep an edit and cannot be emptied", async () => {
+  test("title and description are required on create, keep an edit and cannot be emptied", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const created = await updatePlaybook({
+      await expect(
+        createPlaybook({
+          ctx: c,
+          // @ts-expect-error a built-in slug needs a title and a description too
+          input: { slug: "postmortem", content: "x" },
+        }),
+      ).rejects.toThrow();
+      const created = await createPlaybook({
         ctx: c,
-        input: { slug: "postmortem", content: "x" },
+        input: {
+          slug: "postmortem",
+          title: "Postmortem",
+          description: "Sections.",
+          content: "x",
+        },
       });
       expect(created.title).toBe("Postmortem");
-      expect(created.description).toBe(
-        "The sections of your postmortems and what goes in each.",
-      );
-      const stored = await tx
-        .select()
-        .from(playbook)
-        .where(eq(playbook.id, created.id))
-        .get();
-      expect(stored?.title).toBe("Postmortem");
-      expect(stored?.description).toBe(created.description);
+      expect(created.description).toBe("Sections.");
 
       const renamed = await updatePlaybook({
         ctx: c,
@@ -215,9 +233,6 @@ describe("updatePlaybook", () => {
           input: { slug: "runbook", title: "Runbook", content: "x" },
         }),
       ).rejects.toThrow();
-      await expect(
-        createPlaybook({ ctx: c, input: { ...runbook, slug: "postmortem" } }),
-      ).rejects.toThrow(ValidationError);
 
       const created = await createPlaybook({ ctx: c, input: runbook });
       expect(created.title).toBe("Runbook");
@@ -232,10 +247,7 @@ describe("updatePlaybook", () => {
       await expect(createPlaybook({ ctx: c, input: runbook })).rejects.toThrow(
         ConflictError,
       );
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "postmortem", content: "x" },
-      });
+      await seedPlaybook(c, { slug: "postmortem", content: "x" });
       expect((await listPlaybooks({ ctx: c })).map((r) => r.slug)).toEqual([
         "postmortem",
         "runbook",
@@ -267,10 +279,7 @@ describe("updatePlaybook", () => {
         }),
       ).rejects.toThrow(LimitExceededError);
       // the cap is on custom slugs only
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "status-page", content: "x" },
-      });
+      await seedPlaybook(c, { slug: "status-page", content: "x" });
     });
   });
 
@@ -338,13 +347,10 @@ describe("variables", () => {
   test("keeps the values the text uses and drops the rest", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const row = await updatePlaybook({
-        ctx: c,
-        input: {
-          slug: "status-page",
-          content: "Sign off as {{team_name}}. Contact {{ support_email }}.",
-          variables: { team_name: "Platform", unused: "x", support_email: "" },
-        },
+      const row = await seedPlaybook(c, {
+        slug: "status-page",
+        content: "Sign off as {{team_name}}. Contact {{ support_email }}.",
+        variables: { team_name: "Platform", unused: "x", support_email: "" },
       });
       expect(row.variables).toEqual({ team_name: "Platform" });
 
@@ -362,9 +368,10 @@ describe("variables", () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       const content = "Sign off as {{team_name}}.";
-      const row = await updatePlaybook({
-        ctx: c,
-        input: { slug: "status-page", content, variables: { team_name: "A" } },
+      const row = await seedPlaybook(c, {
+        slug: "status-page",
+        content,
+        variables: { team_name: "A" },
       });
       const updated = await updatePlaybook({
         ctx: c,
@@ -386,29 +393,30 @@ describe("variables", () => {
 
   test("the cap applies with the variables filled in", async () => {
     await withTestTransaction(async (tx) => {
-      await expect(
-        updatePlaybook({
-          ctx: { ...ctx, db: tx },
-          input: {
-            slug: "status-page",
-            content: `${"x".repeat(PLAYBOOK_MAX_CHARS - 10)}{{a}}`,
-            variables: { a: "y".repeat(100) },
-          },
-        }),
-      ).rejects.toThrow(/10000 characters/);
+      const c = { ...ctx, db: tx };
+      const input = {
+        slug: "status-page",
+        content: `${"x".repeat(PLAYBOOK_MAX_CHARS - 10)}{{a}}`,
+        variables: { a: "y".repeat(100) },
+      };
+      await expect(seedPlaybook(c, input)).rejects.toThrow(/10000 characters/);
+      await seedPlaybook(c, { slug: "status-page", content: "x" });
+      await expect(updatePlaybook({ ctx: c, input })).rejects.toThrow(
+        /10000 characters/,
+      );
     });
   });
 
   test("a variable named like a prototype member is not read from the prototype", async () => {
     await withTestTransaction(async (tx) => {
-      const row = await updatePlaybook({
-        ctx: { ...ctx, db: tx },
-        input: {
+      const row = await seedPlaybook(
+        { ...ctx, db: tx },
+        {
           slug: "status-page",
           content: "{{__proto__}} {{constructor}} {{team_name}}",
           variables: { team_name: "Platform" },
         },
-      });
+      );
       expect(row.variables).toEqual({ team_name: "Platform" });
     });
   });
@@ -434,19 +442,13 @@ describe("reads", () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       const o = { ...otherCtx, db: tx };
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "incident-response", content: "ours" },
-      });
+      await seedPlaybook(c, { slug: "incident-response", content: "ours" });
       expect(
         await getPlaybook({ ctx: o, input: { slug: "incident-response" } }),
       ).toBeNull();
       expect(await listPlaybooks({ ctx: o })).toHaveLength(0);
 
-      await updatePlaybook({
-        ctx: o,
-        input: { slug: "incident-response", content: "theirs" },
-      });
+      await seedPlaybook(o, { slug: "incident-response", content: "theirs" });
       const mine = await getPlaybook({
         ctx: c,
         input: { slug: "incident-response" },
@@ -464,7 +466,7 @@ describe("reads", () => {
         "incident-response",
         "maintenance-windows",
       ] as const) {
-        await updatePlaybook({ ctx: c, input: { slug, content: slug } });
+        await seedPlaybook(c, { slug, content: slug });
       }
       expect((await listPlaybooks({ ctx: c })).map((r) => r.slug)).toEqual([
         "incident-response",
@@ -540,9 +542,10 @@ describe("agent tools", () => {
   test("list_playbooks returns slugs without content", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "status-page", content: "SECRET-TONE" },
+      await seedPlaybook(c, {
+        slug: "status-page",
+        title: "Status page",
+        content: "SECRET-TONE",
       });
       const out = await listPlaybooksTool.run({ ctx: c, input: {} });
       expect(out.playbooks.map((p) => p.slug)).toEqual(["status-page"]);
@@ -555,10 +558,7 @@ describe("agent tools", () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       const content = `# Style\n${"rule\n".repeat(1500)}`.trim();
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "status-page", content },
-      });
+      await seedPlaybook(c, { slug: "status-page", content });
       const out = await getPlaybookTool.run({
         ctx: c,
         input: { slug: "status-page" },
@@ -580,18 +580,19 @@ describe("agent tools", () => {
     });
   });
 
-  test("update_playbook creates, then replaces the text and the values", async () => {
+  test("update_playbook replaces the text and the values of a created playbook", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      const created = await updatePlaybookTool.run({
+      await createPlaybookTool.run({
         ctx: c,
         input: {
           slug: "status-page",
+          title: "Status page",
+          description: "How we write in public.",
           content: "Sign off as {{team_name}}.",
           variables: { team_name: "Platform" },
         },
       });
-      expect(created.created).toBe(true);
 
       const read = await getPlaybookTool.run({
         ctx: c,
@@ -611,7 +612,7 @@ describe("agent tools", () => {
       expect(editable.variables).toEqual({ team_name: "Platform" });
 
       const content = "No ETAs. Sign off as {{team_name}}.";
-      const updated = await updatePlaybookTool.run({
+      await updatePlaybookTool.run({
         ctx: c,
         input: {
           slug: "status-page",
@@ -619,7 +620,6 @@ describe("agent tools", () => {
           variables: editable.variables,
         },
       });
-      expect(updated.created).toBe(false);
       const slug = { slug: "status-page" };
       const row = await getPlaybook({ ctx: c, input: slug });
       expect(row?.variables).toEqual({ team_name: "Platform" });
@@ -635,13 +635,10 @@ describe("agent tools", () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       const lines = Array.from({ length: 200 }, (_, i) => `- rule ${i}`);
-      const stored = await updatePlaybook({
-        ctx: c,
-        input: {
-          slug: "status-page",
-          content: [...lines, "Sign off as {{team_name}}."].join("\n"),
-          variables: { team_name: "Platform" },
-        },
+      const stored = await seedPlaybook(c, {
+        slug: "status-page",
+        content: [...lines, "Sign off as {{team_name}}."].join("\n"),
+        variables: { team_name: "Platform" },
       });
       const approval = updatePlaybookTool.approval;
       const before = await approval?.loadBefore?.load({
@@ -682,45 +679,47 @@ describe("agent tools", () => {
         ConflictError,
       );
 
-      const updated = await updatePlaybookTool.run({
+      await updatePlaybookTool.run({
         ctx: c,
         input: { slug: "on-call", content: "Page the secondary first." },
       });
-      expect(updated.created).toBe(false);
       const row = await getPlaybook({ ctx: c, input: { slug: "on-call" } });
       expect(row?.title).toBe("On-call");
     });
   });
 
-  test("create_playbook rejects a built-in slug", async () => {
+  test("create_playbook writes a built-in slug once", async () => {
     await withTestTransaction(async (tx) => {
-      await expect(
-        createPlaybookTool.run({
-          ctx: { ...ctx, db: tx },
-          input: {
-            slug: "postmortem",
-            title: "Postmortem",
-            description: "Sections.",
-            content: "## Summary",
-          },
-        }),
-      ).rejects.toThrow(ValidationError);
+      const c = { ...ctx, db: tx };
+      const input = {
+        slug: "postmortem",
+        title: "Postmortem",
+        description: "Sections.",
+        content: "## Summary",
+      };
+      const created = await createPlaybookTool.run({ ctx: c, input });
+      expect(created.slug).toBe("postmortem");
+      await expect(createPlaybookTool.run({ ctx: c, input })).rejects.toThrow(
+        ConflictError,
+      );
     });
   });
 
-  test("update_playbook rejects a custom slug that does not exist", async () => {
+  test("update_playbook rejects a slug the team has not written, built-in or not", async () => {
     await withTestTransaction(async (tx) => {
-      await expect(
-        updatePlaybookTool.run({
-          ctx: { ...ctx, db: tx },
-          input: {
-            slug: "on-call",
-            title: "On-call",
-            description: "Who is paged and when.",
-            content: "Page the primary first.",
-          },
-        }),
-      ).rejects.toThrow(NotFoundError);
+      for (const slug of ["on-call", "postmortem"]) {
+        await expect(
+          updatePlaybookTool.run({
+            ctx: { ...ctx, db: tx },
+            input: {
+              slug,
+              title: "On-call",
+              description: "Who is paged and when.",
+              content: "Page the primary first.",
+            },
+          }),
+        ).rejects.toThrow(NotFoundError);
+      }
     });
   });
 
@@ -733,8 +732,7 @@ describe("agent tools", () => {
         return approval?.summarize(draft ?? input).title;
       };
       const input = { slug: "postmortem", content: "## Summary" };
-      expect(await title(input)).toBe("Update the Postmortem playbook");
-      await updatePlaybook({ ctx: c, input: { ...input, title: "Reviews" } });
+      await seedPlaybook(c, { ...input, title: "Reviews" });
       expect(await title(input)).toBe("Update the Reviews playbook");
     });
   });
@@ -754,10 +752,7 @@ describe("agent tools", () => {
   test("get_playbook returns the text as written only with forEdit", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
-      await updatePlaybook({
-        ctx: c,
-        input: { slug: "postmortem", content: "## Summary" },
-      });
+      await seedPlaybook(c, { slug: "postmortem", content: "## Summary" });
       const read = await getPlaybookTool.run({
         ctx: c,
         input: { slug: "postmortem" },

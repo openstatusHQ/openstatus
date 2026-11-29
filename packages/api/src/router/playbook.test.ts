@@ -22,8 +22,10 @@ test("a variable's value survives an update, a value-only update and a reload", 
   const own = caller(f.user.id, f.workspace.id);
   const content = "Contact {{support}} first.";
 
-  await own.playbook.update({
+  await own.playbook.create({
     slug: "maintenance-windows",
+    title: "Maintenance windows",
+    description: "When we use which.",
     content,
     variables: { support: "the support desk" },
   });
