@@ -26,5 +26,5 @@ export function methodName(call) {
 }
 
 export function isProcedureRoot(name) {
-  return typeof name === "string" && name.endsWith('Procedure');
+  return typeof name === "string" && name.endsWith("Procedure");
 }
