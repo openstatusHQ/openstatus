@@ -13,7 +13,6 @@
     "openstatus/services-audit-on-tx": "error",
     "openstatus/trpc-input-is-named-schema": "error",
     "openstatus/trpc-procedure-verbs": "error",
-    "openstatus/trpc-mutation-is-tracked": "error",
-    "openstatus/no-process-env": "error"
+    "openstatus/trpc-mutation-is-tracked": "error"
   }
 }

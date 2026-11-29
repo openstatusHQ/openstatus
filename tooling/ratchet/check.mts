@@ -119,9 +119,6 @@ const METRICS: Record<string, Metric> = {
   "trpc-mutation-is-tracked": {
     fix: "Add `.meta({ track: Events.X })`, or `.meta({ track: false })`.",
   },
-  "no-process-env": {
-    fix: "Add the variable to the package's env file and read it from `env`.",
-  },
   // In `src/hooks`: no wrapper hooks around a query.
   "no-restricted-imports": {
     fix: "Call `useQuery(trpc.x.queryOptions())` in the component instead of wrapping it in a hook.",

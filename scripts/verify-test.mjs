@@ -8,7 +8,7 @@
 //
 // Arguments replace `--affected` and go to `turbo run test` as given.
 
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -49,8 +49,12 @@ const env = {
 const server = spawn(
   sqld,
   ["--db-path", join(dir, "db"), "--http-listen-addr", `127.0.0.1:${port}`],
-  { stdio: "ignore" },
+  { stdio: ["ignore", "ignore", "pipe"] },
 );
+let sqldErrors = "";
+server.stderr.on("data", (chunk) => {
+  sqldErrors = (sqldErrors + chunk).slice(-2000);
+});
 
 function cleanup() {
   server.kill("SIGKILL");
@@ -65,6 +69,9 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 async function ready() {
   for (let i = 0; i < 100; i++) {
+    if (server.exitCode !== null) {
+      throw new Error(`sqld exited with ${server.exitCode}\n${sqldErrors}`);
+    }
     try {
       if ((await fetch(`${url}/health`)).ok) return;
     } catch {
@@ -75,18 +82,26 @@ async function ready() {
   throw new Error(`sqld did not answer on ${url}`);
 }
 
+// Async, so the signal handlers above can run while a step is in flight.
 function run(cmd, args) {
-  const r = spawnSync(cmd, args, { cwd: repo, env, stdio: "inherit" });
-  if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed`);
+  return new Promise((done, fail) => {
+    const child = spawn(cmd, args, { cwd: repo, env, stdio: "inherit" });
+    child.on("error", fail);
+    child.on("exit", (status) =>
+      status === 0
+        ? done()
+        : fail(new Error(`${cmd} ${args.join(" ")} failed`)),
+    );
+  });
 }
 
 let code = 0;
 try {
   await ready();
   console.log(`verify-test: throwaway sqld on ${url}`);
-  run("pnpm", ["--filter", "@openstatus/db", "migrate"]);
-  run("pnpm", ["--filter", "@openstatus/db", "seed"]);
-  run("pnpm", [
+  await run("pnpm", ["--filter", "@openstatus/db", "migrate"]);
+  await run("pnpm", ["--filter", "@openstatus/db", "seed"]);
+  await run("pnpm", [
     "turbo",
     "run",
     "test",

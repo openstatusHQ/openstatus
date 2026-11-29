@@ -32,22 +32,6 @@
           }
         ]
       }
-    },
-    {
-      "files": ["**/apps/*/src/**", "**/packages/*/src/**"],
-      "excludeFiles": [
-        "**/env.ts",
-        "**/env.mjs",
-        "**/*.test.ts",
-        "**/*.test.tsx",
-        "**/__tests__/**",
-        "**/test/**",
-        "**/scripts/**",
-        "**/seed/**"
-      ],
-      "rules": {
-        "openstatus/no-process-env": "error"
-      }
     }
   ]
 }

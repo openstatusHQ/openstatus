@@ -85,7 +85,7 @@ for (const item of items) {
     const path = join(REPO_ROOT, UI, file.path);
     if (!existsSync(path)) continue;
     for (const match of readFileSync(path, "utf8").matchAll(
-      /^(?:import|export)\s[^;]*?from\s+"([^"]+)"/gm,
+      /^(?:import|export)\s(?:[^;]*?from\s+)?"([^"]+)"/gm,
     )) {
       const spec = match[1];
       if (IMPLICIT.includes(spec)) continue;

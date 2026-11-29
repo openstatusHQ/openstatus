@@ -47,9 +47,7 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
       )) {
         methods.push({
           key: `${typeName}/${rpc[1]}`,
-          read:
-            rpc[2].includes("NO_SIDE_EFFECTS") ||
-            /^(Get|List)[A-Z]/.test(rpc[1]),
+          read: rpc[2].includes("NO_SIDE_EFFECTS"),
         });
       }
     }

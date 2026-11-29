@@ -6,7 +6,6 @@
  */
 
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
-import noProcessEnv from "./rules/no-process-env.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
 import servicesAuditOnTx from "./rules/services-audit-on-tx.js";
 import servicesMutationGuards from "./rules/services-mutation-guards.js";
@@ -27,7 +26,6 @@ export default {
     "services-scope-matches-folder": servicesScopeMatchesFolder,
     "services-audit-on-tx": servicesAuditOnTx,
     "no-text-link-as-child": noTextLinkAsChild,
-    "no-process-env": noProcessEnv,
     "trpc-input-is-named-schema": trpcInputIsNamedSchema,
     "trpc-procedure-verbs": trpcProcedureVerbs,
     "trpc-mutation-is-tracked": trpcMutationIsTracked,

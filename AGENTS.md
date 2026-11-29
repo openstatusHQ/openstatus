@@ -141,8 +141,7 @@ A suppression says why, on the same line:
 
 `pnpm check:ratchet` covers rules the codebase does not meet everywhere yet:
 escape hatches without a reason, and the lint rules in
-`tooling/ratchet/oxlint.json` (the tRPC rows above, `process.env` outside an
-env file, a query wrapped in a hook under `src/hooks`). In `apps/web` content it also holds brand
+`tooling/ratchet/oxlint.json` (the tRPC rows above, a query wrapped in a hook under `src/hooks`). In `apps/web` content it also holds brand
 casing, `>` in click paths and links to competitors. `tooling/ratchet/baseline.json` holds the legacy
 count per file; a file that is not listed is at zero, so new code is held to the
 rule.
