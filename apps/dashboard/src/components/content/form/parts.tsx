@@ -7,6 +7,7 @@ import {
   RadioGroupItem,
 } from "@openstatus/ui/components/ui/radio-group";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 export function FormLabelHidden({
   className,
@@ -94,10 +95,11 @@ export function FormSelectAll({
   );
 }
 
-const RADIO_CARDS_COLS = {
-  "4": "sm:grid-cols-4",
-  "6": "sm:grid-cols-3 lg:grid-cols-6",
-} as const;
+const radioCardsVariants = cva("grid grid-cols-2 gap-4", {
+  variants: {
+    cols: { "4": "sm:grid-cols-4", "6": "sm:grid-cols-3 lg:grid-cols-6" },
+  },
+});
 
 /** A radio group whose options are bordered cards. */
 export function FormRadioCards({
@@ -105,15 +107,11 @@ export function FormRadioCards({
   cols,
   ...props
 }: React.ComponentProps<typeof RadioGroup> & {
-  cols: keyof typeof RADIO_CARDS_COLS;
+  cols: NonNullable<VariantProps<typeof radioCardsVariants>["cols"]>;
 }) {
   return (
     <RadioGroup
-      className={cn(
-        "grid grid-cols-2 gap-4",
-        RADIO_CARDS_COLS[cols],
-        className,
-      )}
+      className={cn(radioCardsVariants({ cols }), className)}
       {...props}
     />
   );
@@ -272,48 +270,46 @@ export function FormComboboxTrigger({
   );
 }
 
-const COMBOBOX_CONTENT_WIDTH = {
-  trigger: "w-(--radix-popover-trigger-width)",
-  default: "",
-} as const;
+const comboboxContentVariants = cva("p-0", {
+  variants: {
+    width: { trigger: "w-(--radix-popover-trigger-width)", default: "" },
+  },
+  defaultVariants: { width: "trigger" },
+});
 
 /** The popover of a combobox, as wide as its trigger unless `width="default"`. */
 export function FormComboboxContent({
   className,
-  width = "trigger",
+  width,
   ...props
-}: React.ComponentProps<typeof PopoverContent> & {
-  width?: keyof typeof COMBOBOX_CONTENT_WIDTH;
-}) {
+}: React.ComponentProps<typeof PopoverContent> &
+  VariantProps<typeof comboboxContentVariants>) {
   return (
     <PopoverContent
-      className={cn(COMBOBOX_CONTENT_WIDTH[width], "p-0", className)}
+      className={cn(comboboxContentVariants({ width }), className)}
       {...props}
     />
   );
 }
 
-const COMBOBOX_CHECK_SIDE = {
-  start: "mr-2",
-  end: "ml-auto",
-} as const;
+const comboboxCheckVariants = cva(
+  "size-4 opacity-0 data-[selected=true]:opacity-100",
+  {
+    variants: { side: { start: "mr-2", end: "ml-auto" } },
+    defaultVariants: { side: "end" },
+  },
+);
 
 /** The check of a combobox or command item, trailing unless `side="start"`; invisible until `selected`. */
 export function FormComboboxCheck({
   selected,
-  side = "end",
-}: {
-  selected: boolean;
-  side?: keyof typeof COMBOBOX_CHECK_SIDE;
-}) {
+  side,
+}: VariantProps<typeof comboboxCheckVariants> & { selected: boolean }) {
   return (
     <Check
       aria-hidden
-      className={cn(
-        COMBOBOX_CHECK_SIDE[side],
-        "size-4",
-        selected ? "opacity-100" : "opacity-0",
-      )}
+      data-selected={selected}
+      className={comboboxCheckVariants({ side })}
     />
   );
 }

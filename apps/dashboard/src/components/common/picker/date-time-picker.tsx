@@ -12,8 +12,18 @@ import {
 } from "@openstatus/ui/components/ui/popover";
 import { useIsMobile } from "@openstatus/ui/hooks/use-mobile";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import { format, startOfDay } from "date-fns";
 import { useId } from "react";
+
+const triggerVariants = cva("justify-start font-normal", {
+  variants: {
+    width: {
+      field: "w-[240px]",
+      "field-responsive": "w-full sm:w-[240px]",
+    },
+  },
+});
 
 type DateTimePickerProps = {
   value: Date;
@@ -21,13 +31,8 @@ type DateTimePickerProps = {
   /** Bounds, inclusive; a picked time is clamped into them. */
   min?: Date;
   max?: Date;
-  width?: keyof typeof WIDTH;
-} & Omit<React.ComponentProps<typeof Button>, "value" | "onChange">;
-
-const WIDTH = {
-  field: "w-[240px]",
-  "field-responsive": "w-full sm:w-[240px]",
-} as const;
+} & VariantProps<typeof triggerVariants> &
+  Omit<React.ComponentProps<typeof Button>, "value" | "onChange">;
 
 /**
  * Calendar + time field in a popover. The time input is uncontrolled: a
@@ -63,11 +68,7 @@ export function DateTimePicker({
           type="button"
           variant="outline"
           size={size}
-          className={cn(
-            "justify-start font-normal",
-            width && WIDTH[width],
-            className,
-          )}
+          className={cn(triggerVariants({ width }), className)}
           {...props}
         >
           {format(value, "PP, h:mm a")}

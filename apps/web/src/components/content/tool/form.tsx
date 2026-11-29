@@ -13,6 +13,7 @@ import {
 } from "@openstatus/ui/components/ui/select";
 import { Slider } from "@openstatus/ui/components/ui/slider";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 import { Fragment } from "react";
 
@@ -134,24 +135,28 @@ export function ToolChip({
   );
 }
 
-const TEXT_BUTTON = {
-  underline: "underline underline-offset-2",
-  muted:
-    "text-muted-foreground hover:text-foreground text-sm underline-offset-2 hover:underline",
-} as const;
+const textButtonVariants = cva("", {
+  variants: {
+    variant: {
+      underline: "underline underline-offset-2",
+      muted:
+        "text-muted-foreground hover:text-foreground text-sm underline-offset-2 hover:underline",
+    },
+  },
+  defaultVariants: { variant: "underline" },
+});
 
 /** A button that reads as a link inside a sentence or a table cell. */
 export function ToolTextButton({
-  variant = "underline",
+  variant,
   ...props
-}: Omit<React.ComponentProps<"button">, "className"> & {
-  variant?: keyof typeof TEXT_BUTTON;
-}) {
+}: Omit<React.ComponentProps<"button">, "className"> &
+  VariantProps<typeof textButtonVariants>) {
   return (
     <button
       type="button"
       data-slot="tool-text-button"
-      className={TEXT_BUTTON[variant]}
+      className={textButtonVariants({ variant })}
       {...props}
     />
   );
@@ -185,18 +190,19 @@ export function ToolSelect({
   );
 }
 
-const LABEL = {
-  default: "text-base",
-  muted: "text-muted-foreground text-sm",
-} as const;
+const labelVariants = cva("", {
+  variants: {
+    variant: { default: "text-base", muted: "text-muted-foreground text-sm" },
+  },
+  defaultVariants: { variant: "default" },
+});
 
 export function ToolLabel({
-  variant = "default",
+  variant,
   ...props
-}: Omit<React.ComponentProps<typeof Label>, "className"> & {
-  variant?: keyof typeof LABEL;
-}) {
-  return <Label className={LABEL[variant]} {...props} />;
+}: Omit<React.ComponentProps<typeof Label>, "className"> &
+  VariantProps<typeof labelVariants>) {
+  return <Label className={labelVariants({ variant })} {...props} />;
 }
 
 /** A label above its control. `space-y` on purpose: a select in a form appends a hidden input. */
@@ -208,7 +214,7 @@ export function ToolField({
 }: {
   label: string;
   htmlFor?: string;
-  variant?: keyof typeof LABEL;
+  variant?: VariantProps<typeof labelVariants>["variant"];
   children: React.ReactNode;
 }) {
   return (

@@ -31,6 +31,7 @@ import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { Tabs, TabsList } from "@openstatus/ui/components/ui/tabs";
 import { Tooltip, TooltipTrigger } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import { IconButton } from "@/components/common/button/icon-button";
 import { TooltipContentShortcut } from "@/components/common/tooltip-shortcut";
@@ -66,37 +67,42 @@ export function SidebarPanelFooter({
   );
 }
 
-const SECTION_PADDING = {
-  none: "py-0",
-  top: "pt-2 pb-0",
-} as const;
+const sectionVariants = cva("", {
+  variants: { padding: { none: "py-0", top: "pt-2 pb-0" } },
+  defaultVariants: { padding: "none" },
+});
+
+const sectionContentVariants = cva("", {
+  variants: {
+    /** Pads and stacks free-form content that is not a menu. */
+    inset: { true: "flex flex-col gap-2 px-2" },
+  },
+});
 
 /** A labelled sidebar group; `collapsible` turns the label into the toggle. */
 export function SidebarPanelSection({
   label,
   collapsible = false,
   defaultOpen = true,
-  padding = "none",
-  inset = false,
+  padding,
+  inset,
   children,
-}: {
-  label: React.ReactNode;
-  collapsible?: boolean;
-  defaultOpen?: boolean;
-  padding?: keyof typeof SECTION_PADDING;
-  /** Pads and stacks free-form content that is not a menu. */
-  inset?: boolean;
-  children: React.ReactNode;
-}) {
+}: VariantProps<typeof sectionVariants> &
+  VariantProps<typeof sectionContentVariants> & {
+    label: React.ReactNode;
+    collapsible?: boolean;
+    defaultOpen?: boolean;
+    children: React.ReactNode;
+  }) {
   const content = (
-    <SidebarGroupContent className={cn(inset && "flex flex-col gap-2 px-2")}>
+    <SidebarGroupContent className={sectionContentVariants({ inset })}>
       {children}
     </SidebarGroupContent>
   );
 
   if (!collapsible) {
     return (
-      <SidebarGroup className={SECTION_PADDING[padding]}>
+      <SidebarGroup className={sectionVariants({ padding })}>
         <SidebarGroupLabel>{label}</SidebarGroupLabel>
         {content}
       </SidebarGroup>
@@ -105,7 +111,7 @@ export function SidebarPanelSection({
 
   return (
     <Collapsible defaultOpen={defaultOpen} className="group/collapsible">
-      <SidebarGroup className={SECTION_PADDING[padding]}>
+      <SidebarGroup className={sectionVariants({ padding })}>
         <SidebarGroupLabel asChild>
           <CollapsibleTrigger>
             {label}

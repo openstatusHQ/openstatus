@@ -6,6 +6,7 @@ import {
 } from "@openstatus/ui/components/ui/dialog";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 /** A dialog's free-text answer, a few lines tall. */
 export function DialogTextarea({
@@ -41,21 +42,24 @@ export function DialogShellHeader({
   return <DialogHeader className={cn("p-6 pb-4", className)} {...props} />;
 }
 
-const SECTION_EDGE = {
-  divided: "border-t px-6 py-4",
-  last: "px-6 pb-6",
-} as const;
+const sectionVariants = cva("", {
+  variants: {
+    edge: { divided: "border-t px-6 py-4", last: "px-6 pb-6" },
+  },
+});
 
 /** A padded block under the header: `divided` by a rule, or the `last` one in the dialog. */
 export function DialogShellSection({
   className,
   edge,
   ...props
-}: React.ComponentProps<"div"> & { edge: keyof typeof SECTION_EDGE }) {
+}: React.ComponentProps<"div"> & {
+  edge: NonNullable<VariantProps<typeof sectionVariants>["edge"]>;
+}) {
   return (
     <div
       data-slot="dialog-shell-section"
-      className={cn(SECTION_EDGE[edge], className)}
+      className={cn(sectionVariants({ edge }), className)}
       {...props}
     />
   );

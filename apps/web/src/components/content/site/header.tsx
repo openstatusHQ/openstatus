@@ -7,36 +7,35 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
+import { type VariantProps, cva } from "class-variance-authority";
 import Image from "next/image";
 import NextLink from "next/link";
 
 import { Caret } from "@/components/common/caret";
 import { cn } from "@/lib/utils";
 
-const COLUMNS = {
-  "5": "lg:grid-cols-5",
-  "7": "lg:grid-cols-7",
-} as const;
+const headerVariants = cva(
+  "border-border bg-border [&>*]:bg-background [&>*]:hover:bg-muted grid grid-cols-3 gap-px border bg-clip-padding [&>*]:px-3 [&>*]:py-2",
+  {
+    variants: {
+      columns: { "5": "lg:grid-cols-5", "7": "lg:grid-cols-7" },
+      /** Set the mono face, where the surrounding layout is sans. */
+      mono: { true: "font-mono" },
+    },
+    defaultVariants: { columns: "7" },
+  },
+);
 
 export function SiteHeader({
   className,
-  columns = "7",
+  columns,
   mono,
   ...props
-}: React.ComponentProps<"header"> & {
-  columns?: keyof typeof COLUMNS;
-  /** Set the mono face, where the surrounding layout is sans. */
-  mono?: boolean;
-}) {
+}: React.ComponentProps<"header"> & VariantProps<typeof headerVariants>) {
   return (
     <header
       data-slot="site-header"
-      className={cn(
-        "border-border bg-border [&>*]:bg-background [&>*]:hover:bg-muted grid grid-cols-3 gap-px border bg-clip-padding [&>*]:px-3 [&>*]:py-2",
-        mono && "font-mono",
-        COLUMNS[columns],
-        className,
-      )}
+      className={cn(headerVariants({ columns, mono }), className)}
       {...props}
     />
   );

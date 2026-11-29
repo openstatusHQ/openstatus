@@ -15,6 +15,7 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 export function TickSliderRoot(props: React.ComponentProps<"div">) {
   return <div data-slot="tick-slider" {...props} />;
@@ -140,10 +141,9 @@ export function SelectTriggerCompact({
   );
 }
 
-const FORM_ITEM_PLACEMENT = {
-  top: "self-start",
-  hidden: "hidden",
-} as const;
+const itemPlacedVariants = cva("", {
+  variants: { placement: { top: "self-start", hidden: "hidden" } },
+});
 
 /** A `FormItem` pinned to the top of its grid row, or kept in the form but not shown. */
 export function FormItemPlaced({
@@ -151,11 +151,11 @@ export function FormItemPlaced({
   placement,
   ...props
 }: React.ComponentProps<typeof FormItem> & {
-  placement: keyof typeof FORM_ITEM_PLACEMENT;
+  placement: NonNullable<VariantProps<typeof itemPlacedVariants>["placement"]>;
 }) {
   return (
     <FormItem
-      className={cn(FORM_ITEM_PLACEMENT[placement], className)}
+      className={cn(itemPlacedVariants({ placement }), className)}
       {...props}
     />
   );
@@ -226,10 +226,9 @@ export function TagBadge({
   );
 }
 
-const TAG_DOT_SIZE = {
-  sm: "size-2.5",
-  md: "mr-2 size-4",
-} as const;
+const tagDotVariants = cva("rounded-full", {
+  variants: { size: { sm: "size-2.5", md: "mr-2 size-4" } },
+});
 
 /** A dot in the tag's own colour, which is user data and so not a token. */
 export function TagDot({
@@ -237,12 +236,13 @@ export function TagDot({
   size,
 }: {
   color: string;
-  size: keyof typeof TAG_DOT_SIZE;
+  size: NonNullable<VariantProps<typeof tagDotVariants>["size"]>;
 }) {
   return (
     <div
       data-slot="tag-dot"
-      className={cn("rounded-full", TAG_DOT_SIZE[size])}
+      data-size={size}
+      className={tagDotVariants({ size })}
       style={{ backgroundColor: color }}
     />
   );

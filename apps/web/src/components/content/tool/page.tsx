@@ -1,3 +1,5 @@
+import { type VariantProps, cva } from "class-variance-authority";
+
 import { Prose } from "@/components/content/prose";
 import { cn } from "@/lib/utils";
 
@@ -128,50 +130,55 @@ export function ToolStat(props: React.ComponentProps<"div">) {
   return <div data-slot="tool-stat" className="sm:col-span-1" {...props} />;
 }
 
-const STAT_TONE = {
-  muted: "text-muted-foreground",
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-destructive",
-} as const satisfies Partial<Record<ToolTone, string>>;
+const statValueVariants = cva("my-0! text-3xl font-semibold", {
+  variants: {
+    tone: {
+      muted: "text-muted-foreground",
+      success: "text-success",
+      warning: "text-warning",
+      destructive: "text-destructive",
+    } satisfies Partial<Record<ToolTone, string>>,
+    tabular: { true: "tabular-nums" },
+  },
+});
 
 export function ToolStatValue({
   tone,
   tabular,
   ...props
-}: React.ComponentProps<"p"> & {
-  tone?: keyof typeof STAT_TONE;
-  tabular?: boolean;
-}) {
+}: React.ComponentProps<"p"> & VariantProps<typeof statValueVariants>) {
   return (
     <p
       data-slot="tool-stat-value"
-      className={cn(
-        "my-0! text-3xl font-semibold",
-        tabular && "tabular-nums",
-        tone && STAT_TONE[tone],
-      )}
+      className={statValueVariants({ tone, tabular })}
       {...props}
     />
   );
 }
 
-const SEVERITY_BORDER = {
-  SEV0: "border-red-500",
-  SEV1: "border-orange-500",
-  SEV2: "border-yellow-500",
-  SEV3: "border-green-500",
-} as const;
+const severityPanelVariants = cva("space-y-3 border-2 p-3", {
+  variants: {
+    level: {
+      SEV0: "border-red-500",
+      SEV1: "border-orange-500",
+      SEV2: "border-yellow-500",
+      SEV3: "border-green-500",
+    },
+  },
+});
 
 /** The classified severity, framed in its level's colour. */
 export function ToolSeverityPanel({
   level,
   ...props
-}: React.ComponentProps<"div"> & { level: keyof typeof SEVERITY_BORDER }) {
+}: React.ComponentProps<"div"> & {
+  level: NonNullable<VariantProps<typeof severityPanelVariants>["level"]>;
+}) {
   return (
     <div
       data-slot="tool-severity-panel"
-      className={cn("space-y-3 border-2 p-3", SEVERITY_BORDER[level])}
+      data-level={level}
+      className={severityPanelVariants({ level })}
       {...props}
     />
   );

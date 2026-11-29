@@ -8,6 +8,7 @@ import { Kbd } from "@openstatus/ui/components/ui/kbd";
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import type { StatusVariant } from "@/components/common/status/dot";
 
@@ -136,35 +137,50 @@ export function ChatToolPanel({
   );
 }
 
-const NOTE_TONE = {
-  destructive: "bg-destructive/10 text-destructive",
-  muted: "bg-muted/50 text-muted-foreground",
-} as const;
+const noteVariants = cva("rounded-md p-2 text-xs", {
+  variants: {
+    tone: {
+      destructive: "bg-destructive/10 text-destructive",
+      muted: "bg-muted/50 text-muted-foreground",
+    },
+  },
+});
 
 export function ChatToolNote({
   className,
   tone,
   ...props
-}: React.ComponentProps<"div"> & { tone: keyof typeof NOTE_TONE }) {
+}: React.ComponentProps<"div"> & {
+  tone: NonNullable<VariantProps<typeof noteVariants>["tone"]>;
+}) {
   return (
     <div
       data-slot="chat-tool-note"
-      className={cn("rounded-md p-2 text-xs", NOTE_TONE[tone], className)}
+      className={cn(noteVariants({ tone }), className)}
       {...props}
     />
   );
 }
 
-const DOT_COLOR = {
-  default: "bg-muted-foreground",
-  success: "bg-success",
-  warning: "bg-warning",
-  destructive: "bg-destructive",
-  info: "bg-info",
-} satisfies Record<StatusVariant, string>;
+const dotVariants = cva("inline-flex rounded-full", {
+  variants: {
+    variant: {
+      default: "bg-muted-foreground",
+      success: "bg-success",
+      warning: "bg-warning",
+      destructive: "bg-destructive",
+      info: "bg-info",
+    } satisfies Record<StatusVariant, string>,
+    ping: {
+      true: "absolute size-full animate-ping opacity-75",
+      false: "relative size-2",
+    },
+  },
+  defaultVariants: { variant: "default", ping: false },
+});
 
 export function ChatToolStateDot({
-  variant = "default",
+  variant,
   pulse,
 }: {
   variant?: StatusVariant;
@@ -174,22 +190,11 @@ export function ChatToolStateDot({
   return (
     <span
       data-slot="chat-tool-state-dot"
+      data-variant={variant ?? "default"}
       className="relative inline-flex size-2 shrink-0"
     >
-      {pulse ? (
-        <span
-          className={cn(
-            "absolute inline-flex size-full animate-ping rounded-full opacity-75",
-            DOT_COLOR[variant],
-          )}
-        />
-      ) : null}
-      <span
-        className={cn(
-          "relative inline-flex size-2 rounded-full",
-          DOT_COLOR[variant],
-        )}
-      />
+      {pulse ? <span className={dotVariants({ variant, ping: true })} /> : null}
+      <span className={dotVariants({ variant })} />
     </span>
   );
 }

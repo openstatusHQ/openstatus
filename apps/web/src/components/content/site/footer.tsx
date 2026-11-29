@@ -1,3 +1,4 @@
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
 import { Link } from "@/components/common/link";
@@ -111,15 +112,21 @@ export function SiteFooterBarLink({
   return <Link className={cn(BAR_LINK, className)} {...props} />;
 }
 
-const STATUS_TONE = {
-  success: "text-green-700 dark:text-green-400",
-  warning: "text-yellow-700 dark:text-yellow-400",
-  destructive: "text-red-700 dark:text-red-400",
-  info: "text-blue-700 dark:text-blue-400",
-  neutral: "text-gray-700 dark:text-gray-400",
-} as const;
+const statusLinkVariants = cva(BAR_LINK, {
+  variants: {
+    tone: {
+      success: "text-green-700 dark:text-green-400",
+      warning: "text-yellow-700 dark:text-yellow-400",
+      destructive: "text-red-700 dark:text-red-400",
+      info: "text-blue-700 dark:text-blue-400",
+      neutral: "text-gray-700 dark:text-gray-400",
+    },
+  },
+});
 
-export type SiteFooterStatusTone = keyof typeof STATUS_TONE;
+export type SiteFooterStatusTone = NonNullable<
+  VariantProps<typeof statusLinkVariants>["tone"]
+>;
 
 export function SiteFooterStatusLink({
   className,
@@ -129,7 +136,7 @@ export function SiteFooterStatusLink({
   return (
     <NextLink
       data-slot="site-footer-status-link"
-      className={cn(BAR_LINK, STATUS_TONE[tone], className)}
+      className={cn(statusLinkVariants({ tone }), className)}
       {...props}
     />
   );

@@ -18,6 +18,7 @@ import {
   SidebarSeparator,
 } from "@openstatus/ui/components/ui/sidebar";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
 /** The 56px bar above or below the sidebar's scroller, as tall as the app header. */
@@ -57,22 +58,25 @@ export function SidebarSeparatorFlush({
   return <SidebarSeparator className={cn("mx-0", className)} {...props} />;
 }
 
-const GROUP_INSET = {
-  default: "py-1",
-  top: "py-1 pt-2",
-  block: "py-2",
-} as const;
+const groupVariants = cva("", {
+  variants: {
+    inset: { default: "py-1", top: "py-1 pt-2", block: "py-2" },
+  },
+  defaultVariants: { inset: "default" },
+});
 
 /** `inset` widens the padding to 8px where the group meets a border. */
 export function SidebarNavGroup({
   className,
-  inset = "default",
+  inset,
   ...props
-}: React.ComponentProps<typeof SidebarGroup> & {
-  inset?: keyof typeof GROUP_INSET;
-}) {
+}: React.ComponentProps<typeof SidebarGroup> &
+  VariantProps<typeof groupVariants>) {
   return (
-    <SidebarGroup className={cn(GROUP_INSET[inset], className)} {...props} />
+    <SidebarGroup
+      className={cn(groupVariants({ inset }), className)}
+      {...props}
+    />
   );
 }
 
@@ -92,12 +96,18 @@ export function SidebarNavGroupLabel({
   );
 }
 
-const BUTTON_LOOK = {
-  mono: "font-commit-mono tracking-tight",
-  bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 rounded-none px-4 ring-inset group-data-[collapsible=icon]:mx-2! group-data-[collapsible=icon]:rounded-lg! group-data-[collapsible=icon]:px-0!",
-  search: "group/search",
-  cta: "justify-center border",
-} as const;
+const buttonVariants = cva("", {
+  variants: {
+    look: {
+      mono: "font-commit-mono tracking-tight",
+      bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 rounded-none px-4 ring-inset group-data-[collapsible=icon]:mx-2! group-data-[collapsible=icon]:rounded-lg! group-data-[collapsible=icon]:px-0!",
+      search: "group/search",
+      cta: "justify-center border",
+    },
+    /** Bordered on the page background, for a button outside the sidebar. */
+    framed: { true: "border-border bg-background rounded-md border" },
+  },
+});
 
 /** `bar` fills a `SidebarBar`, `search` is the outlined ⌘K row, `cta` a centered bordered action. */
 export function SidebarNavButton({
@@ -106,19 +116,14 @@ export function SidebarNavButton({
   framed,
   ...props
 }: Omit<React.ComponentProps<typeof SidebarMenuButton>, "size" | "variant"> & {
-  look: keyof typeof BUTTON_LOOK;
-  /** Bordered on the page background, for a button outside the sidebar. */
+  look: NonNullable<VariantProps<typeof buttonVariants>["look"]>;
   framed?: boolean;
 }) {
   return (
     <SidebarMenuButton
       size={look === "bar" ? "lg" : "default"}
       variant={look === "search" ? "outline" : "default"}
-      className={cn(
-        BUTTON_LOOK[look],
-        framed && "border-border bg-background rounded-md border",
-        className,
-      )}
+      className={cn(buttonVariants({ look, framed }), className)}
       {...props}
     />
   );
@@ -314,22 +319,29 @@ export function SidebarBannerHeader({
   );
 }
 
-const BANNER_ITEM = {
-  row: "flex items-center gap-2 text-sm",
-  text: "text-muted-foreground text-sm",
-  action: "pt-1",
-  footnote: "text-muted-foreground text-center text-[10px]",
-} as const;
+const bannerItemVariants = cva("", {
+  variants: {
+    look: {
+      row: "flex items-center gap-2 text-sm",
+      text: "text-muted-foreground text-sm",
+      action: "pt-1",
+      footnote: "text-muted-foreground text-center text-[10px]",
+    },
+  },
+  defaultVariants: { look: "row" },
+});
 
 export function SidebarBannerItem({
   className,
-  look = "row",
+  look,
   ...props
-}: React.ComponentProps<typeof SidebarMenuItem> & {
-  look?: keyof typeof BANNER_ITEM;
-}) {
+}: React.ComponentProps<typeof SidebarMenuItem> &
+  VariantProps<typeof bannerItemVariants>) {
   return (
-    <SidebarMenuItem className={cn(BANNER_ITEM[look], className)} {...props} />
+    <SidebarMenuItem
+      className={cn(bannerItemVariants({ look }), className)}
+      {...props}
+    />
   );
 }
 

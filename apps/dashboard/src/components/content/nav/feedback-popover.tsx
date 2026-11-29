@@ -4,6 +4,7 @@ import { Kbd } from "@openstatus/ui/components/ui/kbd";
 import { PopoverContent } from "@openstatus/ui/components/ui/popover";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 /** Quiet header button that lifts with its key hint on hover and while open. */
 export function FeedbackTrigger({
@@ -81,10 +82,11 @@ export function FeedbackTextarea({
   );
 }
 
-const ACTION_CORNER = {
-  left: "bottom-1.5 left-1.5",
-  right: "right-1.5 bottom-1.5",
-} as const;
+const actionVariants = cva("group absolute gap-0", {
+  variants: {
+    corner: { left: "bottom-1.5 left-1.5", right: "right-1.5 bottom-1.5" },
+  },
+});
 
 /** A ghost button pinned to a bottom corner of the textarea. */
 export function FeedbackAction({
@@ -92,34 +94,25 @@ export function FeedbackAction({
   corner,
   ...props
 }: React.ComponentProps<typeof Button> & {
-  corner: keyof typeof ACTION_CORNER;
+  corner: NonNullable<VariantProps<typeof actionVariants>["corner"]>;
 }) {
   return (
     <Button
       size="sm"
       variant="ghost"
-      className={cn("group absolute gap-0", ACTION_CORNER[corner], className)}
+      className={cn(actionVariants({ corner }), className)}
       {...props}
     />
   );
 }
 
-const ICON_MOTION = {
-  pulse: "animate-pulse",
-  spin: "animate-spin",
-} as const;
+const actionIconVariants = cva("size-4", {
+  variants: { motion: { pulse: "animate-pulse", spin: "animate-spin" } },
+});
 
 export function FeedbackActionIcon({
   icon: Glyph,
   motion,
-}: {
-  icon: IconType;
-  motion?: keyof typeof ICON_MOTION;
-}) {
-  return (
-    <Glyph
-      aria-hidden
-      className={cn("size-4", motion && ICON_MOTION[motion])}
-    />
-  );
+}: VariantProps<typeof actionIconVariants> & { icon: IconType }) {
+  return <Glyph aria-hidden className={actionIconVariants({ motion })} />;
 }

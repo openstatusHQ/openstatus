@@ -2,6 +2,7 @@ import type { ThemeVars } from "@openstatus/theme-store";
 import { SidebarProvider } from "@openstatus/ui/components/ui/sidebar";
 import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 const SIDEBAR_WIDTH = "20rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
@@ -126,21 +127,28 @@ export function ThemePreviewBody({
   );
 }
 
-const PLAYGROUND_SIZE = {
-  preview: "scale-80 sm:scale-100",
-  // pointer-events-none: hover cards and tooltips portal to the body and lose the card's theme
-  card: "pointer-events-none scale-80",
-} as const;
+const playgroundVariants = cva("h-full w-full", {
+  variants: {
+    size: {
+      preview: "scale-80 sm:scale-100",
+      // pointer-events-none: hover cards and tooltips portal to the body and lose the card's theme
+      card: "pointer-events-none scale-80",
+    },
+  },
+});
 
 export function ThemePlayground({
   size,
   className,
   ...props
-}: React.ComponentProps<"div"> & { size: keyof typeof PLAYGROUND_SIZE }) {
+}: React.ComponentProps<"div"> & {
+  size: NonNullable<VariantProps<typeof playgroundVariants>["size"]>;
+}) {
   return (
     <div
       data-slot="theme-playground"
-      className={cn("h-full w-full", PLAYGROUND_SIZE[size], className)}
+      data-size={size}
+      className={cn(playgroundVariants({ size }), className)}
       {...props}
     />
   );

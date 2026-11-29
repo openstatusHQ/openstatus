@@ -2,6 +2,7 @@ import { FormItem } from "@openstatus/ui/components/ui/form";
 import { SelectTrigger } from "@openstatus/ui/components/ui/select";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 const FORM_LAYOUT = {
   none: "",
@@ -30,18 +31,23 @@ export function FormRoot({
   );
 }
 
-const ITEM_SPAN = {
-  "2": "col-span-2",
-  "sm:2": "sm:col-span-2",
-  full: "col-span-full",
-  "sm:full": "sm:col-span-full",
-} as const;
-
-const ITEM_LAYOUT = {
-  column: "flex flex-col",
-  row: "flex flex-row items-center justify-between",
-  "row-start": "flex flex-row items-start",
-} as const;
+const itemVariants = cva("", {
+  variants: {
+    span: {
+      "2": "col-span-2",
+      "sm:2": "sm:col-span-2",
+      full: "col-span-full",
+      "sm:full": "sm:col-span-full",
+    },
+    layout: {
+      column: "flex flex-col",
+      row: "flex flex-row items-center justify-between",
+      "row-start": "flex flex-row items-start",
+    },
+    /** Let a truncating control shrink below its content width. */
+    shrink: { true: "min-w-0" },
+  },
+});
 
 /** A `FormItem` placed in the grid of a `FormCardContent`. */
 export function FormCardItem({
@@ -50,20 +56,10 @@ export function FormCardItem({
   layout,
   shrink,
   ...props
-}: React.ComponentProps<typeof FormItem> & {
-  span?: keyof typeof ITEM_SPAN;
-  layout?: keyof typeof ITEM_LAYOUT;
-  /** Let a truncating control shrink below its content width. */
-  shrink?: boolean;
-}) {
+}: React.ComponentProps<typeof FormItem> & VariantProps<typeof itemVariants>) {
   return (
     <FormItem
-      className={cn(
-        span && ITEM_SPAN[span],
-        layout && ITEM_LAYOUT[layout],
-        shrink && "min-w-0",
-        className,
-      )}
+      className={cn(itemVariants({ span, layout, shrink }), className)}
       {...props}
     />
   );

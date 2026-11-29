@@ -5,6 +5,7 @@ import {
 } from "@openstatus/ui/components/ui/avatar";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { cn } from "@openstatus/ui/lib/utils";
+import { cva } from "class-variance-authority";
 
 type Glyph = React.ComponentType<{ className?: string }>;
 
@@ -89,11 +90,17 @@ export function TableCellActorVia({
   );
 }
 
-const ACTION = {
-  create: "bg-success/10 text-success border-success/20",
-  update: "bg-info/10 text-info border-info/20",
-  delete: "bg-destructive/10 text-destructive border-destructive/20",
-} as const;
+const actionVariants = cva("font-mono text-xs", {
+  variants: {
+    verb: {
+      create: "bg-success/10 text-success border-success/20",
+      update: "bg-info/10 text-info border-info/20",
+      delete: "bg-destructive/10 text-destructive border-destructive/20",
+      other: "bg-muted/10 text-muted-foreground border-muted/20",
+    },
+  },
+  defaultVariants: { verb: "other" },
+});
 
 const verbs = ["create", "update", "delete"] as const;
 
@@ -101,15 +108,7 @@ const verbs = ["create", "update", "delete"] as const;
 export function TableCellAction({ value }: { value: string }) {
   const verb = verbs.find((v) => value.endsWith(`.${v}`));
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "font-mono text-xs",
-        verb
-          ? ACTION[verb]
-          : "bg-muted/10 text-muted-foreground border-muted/20",
-      )}
-    >
+    <Badge variant="outline" className={actionVariants({ verb })}>
       {value}
     </Badge>
   );

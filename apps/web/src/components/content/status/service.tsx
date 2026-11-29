@@ -7,6 +7,7 @@ import {
 } from "@openstatus/ui/components/ui/collapsible";
 import { SelectTrigger } from "@openstatus/ui/components/ui/select";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import Link from "next/link";
 import type React from "react";
 
@@ -280,21 +281,26 @@ export function ComponentGroupLabel({
   );
 }
 
-const SUMMARY_TONE = {
-  muted: "text-muted-foreground",
-  destructive: "text-destructive",
-  info: "text-info",
-} as const;
+const summaryVariants = cva("shrink-0 text-xs", {
+  variants: {
+    tone: {
+      muted: "text-muted-foreground",
+      destructive: "text-destructive",
+      info: "text-info",
+    },
+  },
+  defaultVariants: { tone: "muted" },
+});
 
 export function ComponentGroupSummary({
   className,
-  tone = "muted",
+  tone,
   ...props
-}: React.ComponentProps<"span"> & { tone?: keyof typeof SUMMARY_TONE }) {
+}: React.ComponentProps<"span"> & VariantProps<typeof summaryVariants>) {
   return (
     <span
       data-slot="component-group-summary"
-      className={cn("shrink-0 text-xs", SUMMARY_TONE[tone], className)}
+      className={cn(summaryVariants({ tone }), className)}
       {...props}
     />
   );

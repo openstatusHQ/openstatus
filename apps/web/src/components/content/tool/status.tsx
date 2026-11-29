@@ -1,3 +1,5 @@
+import { cva } from "class-variance-authority";
+
 import { cn } from "@/lib/utils";
 
 export type ToolTone =
@@ -19,6 +21,11 @@ const FILL = {
   destructive: "bg-destructive",
 } as const satisfies Record<ToolTone, string>;
 
+const squareVariants = cva("mx-auto size-4", { variants: { tone: FILL } });
+const legendChipVariants = cva("text-background text-base", {
+  variants: { tone: FILL },
+});
+
 /** The status square of a result row, centred in its icon column. */
 export function ToolStatusSquare({
   tone,
@@ -28,7 +35,7 @@ export function ToolStatusSquare({
   return (
     <div
       data-slot="tool-status-square"
-      className={cn("mx-auto size-4", FILL[tone], className)}
+      className={cn(squareVariants({ tone }), className)}
       {...props}
     />
   );
@@ -43,7 +50,7 @@ export function ToolLegendChip({
   return (
     <div
       data-slot="tool-legend-chip"
-      className={cn("text-background text-base", FILL[tone], className)}
+      className={cn(legendChipVariants({ tone }), className)}
       {...props}
     />
   );

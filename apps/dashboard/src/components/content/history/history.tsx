@@ -1,4 +1,5 @@
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import { StatusDot } from "@/components/common/status/dot";
 import {
@@ -105,23 +106,27 @@ export function MonthStripDots({
   );
 }
 
-const HISTORY_DOT = {
-  incident: "bg-destructive",
-  report: "bg-warning",
-  maintenance: "bg-info",
-  // hollow: the monitor's own window, apart from the page's solid maintenance
-  window: "border-info border-[1.5px] bg-transparent",
-  excused: "bg-muted-foreground/50",
-} as const;
+const dotVariants = cva("", {
+  variants: {
+    kind: {
+      incident: "bg-destructive",
+      report: "bg-warning",
+      maintenance: "bg-info",
+      // hollow: the monitor's own window, apart from the page's solid maintenance
+      window: "border-info border-[1.5px] bg-transparent",
+      excused: "bg-muted-foreground/50",
+    },
+  },
+});
 
 /** One look per kind of history entry, shared by rows, month dots and the legend. */
 export function HistoryDot({
   kind,
   ...props
 }: Omit<React.ComponentProps<typeof StatusDot>, "variant" | "className"> & {
-  kind: keyof typeof HISTORY_DOT;
+  kind: NonNullable<VariantProps<typeof dotVariants>["kind"]>;
 }) {
-  return <StatusDot className={HISTORY_DOT[kind]} {...props} />;
+  return <StatusDot className={dotVariants({ kind })} {...props} />;
 }
 
 export function HistoryLegend({

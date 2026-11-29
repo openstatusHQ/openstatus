@@ -1,12 +1,21 @@
+import { type VariantProps, cva } from "class-variance-authority";
+
 import { cn } from "@/lib/utils";
 
 import { TableCellEmpty } from "./empty";
 
-const TONE = {
-  muted: "text-muted-foreground",
-  success: "text-success",
-  destructive: "text-destructive",
-} as const;
+const textVariants = cva("", {
+  variants: {
+    mono: { true: "font-mono" },
+    tone: {
+      muted: "text-muted-foreground",
+      success: "text-success",
+      destructive: "text-destructive",
+    },
+    /** Cap the width and cut the overflow with an ellipsis. */
+    clamp: { true: "max-w-[280px] truncate" },
+  },
+});
 
 export function TableCellText({
   value,
@@ -16,30 +25,22 @@ export function TableCellText({
   clamp,
   className: classNameProp,
   ...props
-}: React.ComponentProps<"div"> & {
-  value: unknown;
-  empty?: string;
-  mono?: boolean;
-  tone?: keyof typeof TONE;
-  /** Cap the width and cut the overflow with an ellipsis. */
-  clamp?: boolean;
-}) {
-  const className = cn(
-    mono && "font-mono",
-    tone && TONE[tone],
-    clamp && "max-w-[280px] truncate",
-    classNameProp,
-  );
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof textVariants> & {
+    value: unknown;
+    empty?: string;
+  }) {
+  const className = cn(textVariants({ mono, tone, clamp }), classNameProp);
   if (typeof value === "string" && value.length > 0) {
     return (
-      <div className={cn(className)} {...props}>
+      <div className={className} {...props}>
         {value}
       </div>
     );
   }
   if (typeof value === "number") {
     return (
-      <div className={cn(className)} {...props}>
+      <div className={className} {...props}>
         {value}
       </div>
     );

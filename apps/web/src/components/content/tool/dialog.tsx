@@ -6,6 +6,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
@@ -57,18 +58,24 @@ export function ToolTabsTrigger({
   );
 }
 
-const TABS_CONTENT = {
-  panel: "rounded-none",
-  // `space-y` on purpose: the children carry prose margins that collapse with it.
-  stacked: "space-y-4 rounded-none",
-  scroll: "min-w-0 overflow-x-auto",
-} as const;
+const tabsContentVariants = cva("", {
+  variants: {
+    variant: {
+      panel: "rounded-none",
+      // `space-y` on purpose: the children carry prose margins that collapse with it.
+      stacked: "space-y-4 rounded-none",
+      scroll: "min-w-0 overflow-x-auto",
+    },
+  },
+  defaultVariants: { variant: "panel" },
+});
 
 export function ToolTabsContent({
-  variant = "panel",
+  variant,
   ...props
-}: Omit<React.ComponentProps<typeof TabsContent>, "className"> & {
-  variant?: keyof typeof TABS_CONTENT;
-}) {
-  return <TabsContent className={TABS_CONTENT[variant]} {...props} />;
+}: Omit<React.ComponentProps<typeof TabsContent>, "className"> &
+  VariantProps<typeof tabsContentVariants>) {
+  return (
+    <TabsContent className={tabsContentVariants({ variant })} {...props} />
+  );
 }

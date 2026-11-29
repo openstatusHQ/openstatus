@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@openstatus/ui/components/ui/card";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 export function ActionCard({
   children,
@@ -46,19 +47,22 @@ export function ActionCardHeader({
   );
 }
 
-const GROUP_COLS = {
-  "3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
-} as const;
+const groupVariants = cva("grid gap-4", {
+  variants: {
+    cols: { "3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" },
+  },
+});
 
 export function ActionCardGroup({
   children,
   className,
   cols,
   ...props
-}: React.ComponentProps<"div"> & { cols?: keyof typeof GROUP_COLS }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof groupVariants>) {
   return (
     <div
-      className={cn("grid gap-4", cols && GROUP_COLS[cols], className)}
+      data-slot="action-card-group"
+      className={cn(groupVariants({ cols }), className)}
       {...props}
     >
       {children}

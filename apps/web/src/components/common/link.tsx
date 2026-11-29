@@ -1,24 +1,26 @@
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
 import { cn } from "@/lib/utils";
 
-const VARIANT = {
-  default: "text-foreground font-medium",
-  plain: "",
-} as const;
+const linkVariants = cva("", {
+  variants: {
+    variant: { default: "text-foreground font-medium", plain: "" },
+  },
+  defaultVariants: { variant: "default" },
+});
 
 export function Link({
   children,
   className,
-  variant = "default",
+  variant,
   ...props
-}: React.ComponentProps<typeof NextLink> & {
-  variant?: keyof typeof VARIANT;
-}) {
+}: React.ComponentProps<typeof NextLink> & VariantProps<typeof linkVariants>) {
   return (
     <NextLink
       data-slot="link"
-      className={cn(VARIANT[variant], className)}
+      data-variant={variant ?? "default"}
+      className={cn(linkVariants({ variant }), className)}
       {...props}
     >
       {children}

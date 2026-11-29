@@ -20,6 +20,7 @@ import {
   SheetTrigger,
 } from "@openstatus/ui/components/ui/sheet";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import React, {
   createContext,
   useContext,
@@ -50,25 +51,24 @@ export function FormSheetContent({
   );
 }
 
-const BODY_SCROLL = {
-  auto: "overflow-y-auto",
-  always: "overflow-y-scroll",
-} as const;
+const bodyVariants = cva("", {
+  variants: {
+    scroll: { auto: "overflow-y-auto", always: "overflow-y-scroll" },
+    grow: { true: "flex-1" },
+  },
+  defaultVariants: { scroll: "auto" },
+});
 
 /** The scrolling area between header and footer; a `FormRoot` inside gets its vertical margin from here. */
 export function FormSheetBody({
   children,
-  scroll = "auto",
+  scroll,
   grow,
-}: {
-  children: React.ReactNode;
-  scroll?: keyof typeof BODY_SCROLL;
-  grow?: boolean;
-}) {
+}: VariantProps<typeof bodyVariants> & { children: React.ReactNode }) {
   return (
     <FormCardGroup
       data-slot="form-sheet-body"
-      className={cn(grow && "flex-1", BODY_SCROLL[scroll])}
+      className={bodyVariants({ scroll, grow })}
     >
       <FormCard
         className={cn(

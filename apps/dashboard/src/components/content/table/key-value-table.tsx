@@ -15,6 +15,7 @@ import {
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 /** A two-column table of labels and mono values, for the details of one record. */
 export function KeyValueTable({ children }: { children: React.ReactNode }) {
@@ -41,20 +42,20 @@ export function KeyValueTableSection({
   );
 }
 
-const LABEL_OVERFLOW = {
-  truncate: "truncate",
-  scroll: "overflow-x-auto",
-} as const;
+const labelVariants = cva("bg-muted/50 text-muted-foreground font-normal", {
+  variants: {
+    /** What a label wider than its column does; `truncate` adds a title. */
+    labelOverflow: { truncate: "truncate", scroll: "overflow-x-auto" },
+  },
+});
 
 export function KeyValueTableRow({
   label,
   labelOverflow,
   inline,
   children,
-}: {
+}: VariantProps<typeof labelVariants> & {
   label: React.ReactNode;
-  /** What a label wider than its column does; `truncate` adds a title. */
-  labelOverflow?: keyof typeof LABEL_OVERFLOW;
   /** Lay an icon and its text out on one line. */
   inline?: boolean;
   children: React.ReactNode;
@@ -62,10 +63,7 @@ export function KeyValueTableRow({
   return (
     <TableRow className="[&>:not(:last-child)]:border-r">
       <TableHead
-        className={cn(
-          "bg-muted/50 text-muted-foreground font-normal",
-          labelOverflow && LABEL_OVERFLOW[labelOverflow],
-        )}
+        className={labelVariants({ labelOverflow })}
         title={
           labelOverflow === "truncate" && typeof label === "string"
             ? label

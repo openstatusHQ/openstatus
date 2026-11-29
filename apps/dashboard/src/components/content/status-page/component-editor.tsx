@@ -12,6 +12,7 @@ import {
 import { FormItem, FormLabel } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import { Link } from "@/components/common/link/link";
 import {
@@ -115,22 +116,28 @@ export function ComponentEditorHandle({
   );
 }
 
-const CELL = {
-  field: "flex items-center self-center",
-  source: "text-muted-foreground flex items-center gap-2 self-center text-sm",
-  actions: "flex justify-between",
-  "actions-end": "flex justify-end",
-} as const;
+const cellVariants = cva("", {
+  variants: {
+    kind: {
+      field: "flex items-center self-center",
+      source:
+        "text-muted-foreground flex items-center gap-2 self-center text-sm",
+      actions: "flex justify-between",
+      "actions-end": "flex justify-end",
+    },
+  },
+  defaultVariants: { kind: "field" },
+});
 
 export function ComponentEditorCell({
   className,
-  kind = "field",
+  kind,
   ...props
-}: React.ComponentProps<"div"> & { kind?: keyof typeof CELL }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof cellVariants>) {
   return (
     <div
       data-slot="component-editor-cell"
-      className={cn(CELL[kind], className)}
+      className={cn(cellVariants({ kind }), className)}
       {...props}
     />
   );
@@ -150,18 +157,25 @@ export function ComponentEditorCellStart({
   );
 }
 
-const FIELD = {
-  fill: "w-full",
-  column: "flex min-w-0 flex-col",
-  inline: "flex min-w-0 items-center gap-2 self-center",
-} as const;
+const fieldVariants = cva("", {
+  variants: {
+    layout: {
+      fill: "w-full",
+      column: "flex min-w-0 flex-col",
+      inline: "flex min-w-0 items-center gap-2 self-center",
+    },
+  },
+  defaultVariants: { layout: "fill" },
+});
 
 export function ComponentEditorField({
   className,
-  layout = "fill",
+  layout,
   ...props
-}: React.ComponentProps<typeof FormItem> & { layout?: keyof typeof FIELD }) {
-  return <FormItem className={cn(FIELD[layout], className)} {...props} />;
+}: React.ComponentProps<typeof FormItem> & VariantProps<typeof fieldVariants>) {
+  return (
+    <FormItem className={cn(fieldVariants({ layout }), className)} {...props} />
+  );
 }
 
 export function ComponentEditorInput({

@@ -1,24 +1,66 @@
 import { Button } from "@openstatus/ui/components/ui/button";
+import { type VariantProps, cva } from "class-variance-authority";
 
 import { IconCloudProvider } from "@/components/common/icon-cloud-provider";
 import { cn } from "@/lib/utils";
 
 import type { ToolTone } from "./status";
 
-const TEXT_TONE = {
-  muted: "text-muted-foreground",
-  faint: "text-muted-foreground/30",
-  success: "text-success",
-  "success-soft": "text-success/80",
-  info: "text-info",
-  warning: "text-warning",
-  destructive: "text-destructive",
-} as const satisfies Record<ToolTone, string>;
-
 const WRAP = {
   nowrap: "whitespace-nowrap",
   break: "break-words",
 } as const;
+
+const ALIGN = { right: "text-right!" } as const;
+
+const rowVariants = cva("", {
+  variants: {
+    /** Highlights on hover, for a row that opens a dialog. */
+    interactive: { true: "hover:bg-muted/50" },
+    pointer: { true: "cursor-pointer" },
+  },
+});
+
+const headVariants = cva("", {
+  variants: {
+    /** `icon` is the fixed column that holds a provider icon or status square. */
+    width: { icon: "w-12" },
+    align: ALIGN,
+    wrap: WRAP,
+    /** No padding, for a header that is a sort button. */
+    flush: { true: "p-0!" },
+  },
+});
+
+const cellVariants = cva("", {
+  variants: {
+    /** `empty` is the dashed "no data" cell that spans the table. */
+    variant: { empty: "border-border border border-dashed text-center" },
+    align: ALIGN,
+    wrap: WRAP,
+    tone: {
+      muted: "text-muted-foreground",
+      faint: "text-muted-foreground/30",
+      success: "text-success",
+      "success-soft": "text-success/80",
+      info: "text-info",
+      warning: "text-warning",
+      destructive: "text-destructive",
+    } satisfies Record<ToolTone, string>,
+    weight: { medium: "font-medium" },
+    tabular: { true: "tabular-nums" },
+    /** Caps the width so a long value wraps instead of stretching the table. */
+    constrained: { true: "max-w-md" },
+  },
+});
+
+const providerIconVariants = cva("size-4", {
+  variants: {
+    placement: { cell: "mx-auto", inline: "inline" },
+    muted: { true: "text-muted-foreground" },
+  },
+  defaultVariants: { placement: "cell" },
+});
 
 /**
  * `scroll` is the page table in its own scroller, `bare` a key/value table in a
@@ -67,20 +109,12 @@ export function ToolTableRow({
   pointer,
   className,
   ...props
-}: React.ComponentProps<"tr"> & {
-  /** Highlights on hover, for a row that opens a dialog. */
-  interactive?: boolean;
-  pointer?: boolean;
-}) {
+}: React.ComponentProps<"tr"> & VariantProps<typeof rowVariants>) {
   return (
     <tr
       data-slot="tool-table-row"
       className={
-        cn(
-          interactive && "hover:bg-muted/50",
-          pointer && "cursor-pointer",
-          className,
-        ) || undefined
+        cn(rowVariants({ interactive, pointer }), className) || undefined
       }
       {...props}
     />
@@ -94,25 +128,13 @@ export function ToolTableHead({
   flush,
   className,
   ...props
-}: React.ComponentProps<"th"> & {
-  /** `icon` is the fixed column that holds a provider icon or status square. */
-  width?: "icon";
-  align?: "right";
-  wrap?: keyof typeof WRAP;
-  /** No padding, for a header that is a sort button. */
-  flush?: boolean;
-}) {
+}: Omit<React.ComponentProps<"th">, "align" | "width"> &
+  VariantProps<typeof headVariants>) {
   return (
     <th
       data-slot="tool-table-head"
       className={
-        cn(
-          width === "icon" && "w-12",
-          flush && "p-0!",
-          align === "right" && "text-right!",
-          wrap && WRAP[wrap],
-          className,
-        ) || undefined
+        cn(headVariants({ width, align, wrap, flush }), className) || undefined
       }
       {...props}
     />
@@ -131,32 +153,25 @@ export function ToolTableCell({
   className,
   children,
   ...props
-}: React.ComponentProps<"td"> & {
-  /** `empty` is the dashed "no data" cell that spans the table. */
-  variant?: "empty";
-  align?: "right";
-  wrap?: keyof typeof WRAP;
-  tone?: ToolTone;
-  weight?: "medium";
-  tabular?: boolean;
-  /** Caps the width so a long value wraps instead of stretching the table. */
-  constrained?: boolean;
-  /** Keeps the row height of a placeholder row. */
-  blank?: boolean;
-}) {
+}: Omit<React.ComponentProps<"td">, "align"> &
+  VariantProps<typeof cellVariants> & {
+    /** Keeps the row height of a placeholder row. */
+    blank?: boolean;
+  }) {
   return (
     <td
       data-slot="tool-table-cell"
       className={
         cn(
-          variant === "empty" &&
-            "border-border border border-dashed text-center",
-          align === "right" && "text-right!",
-          tabular && "tabular-nums",
-          weight === "medium" && "font-medium",
-          constrained && "max-w-md",
-          wrap && WRAP[wrap],
-          tone && TEXT_TONE[tone],
+          cellVariants({
+            variant,
+            align,
+            wrap,
+            tone,
+            weight,
+            tabular,
+            constrained,
+          }),
           className,
         ) || undefined
       }
@@ -211,28 +226,16 @@ export function ToolTableSort({
   );
 }
 
-const PROVIDER_PLACEMENT = {
-  cell: "mx-auto size-4",
-  inline: "inline size-4",
-} as const;
-
 /** The cloud provider glyph of a region: centred in its column, or inline after text. */
 export function ToolProviderIcon({
   provider,
-  placement = "cell",
+  placement,
   muted,
-}: {
-  provider: string;
-  placement?: keyof typeof PROVIDER_PLACEMENT;
-  muted?: boolean;
-}) {
+}: VariantProps<typeof providerIconVariants> & { provider: string }) {
   return (
     <IconCloudProvider
       provider={provider}
-      className={cn(
-        muted && "text-muted-foreground",
-        PROVIDER_PLACEMENT[placement],
-      )}
+      className={providerIconVariants({ placement, muted })}
     />
   );
 }

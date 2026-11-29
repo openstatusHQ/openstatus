@@ -2,6 +2,7 @@ import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
 /** The centered column of a login, consent or "start again" page inside `AuthLayout`. */
@@ -65,20 +66,20 @@ export function AuthPanelDescription({
   );
 }
 
-const CONTENT_GAP = {
-  "3": "gap-3",
-  "4": "gap-4",
-} as const;
+const contentVariants = cva("grid p-4", {
+  variants: { gap: { "3": "gap-3", "4": "gap-4" } },
+  defaultVariants: { gap: "4" },
+});
 
 export function AuthPanelContent({
   className,
-  gap = "4",
+  gap,
   ...props
-}: React.ComponentProps<"div"> & { gap?: keyof typeof CONTENT_GAP }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof contentVariants>) {
   return (
     <div
       data-slot="auth-panel-content"
-      className={cn("grid p-4", CONTENT_GAP[gap], className)}
+      className={cn(contentVariants({ gap }), className)}
       {...props}
     />
   );
@@ -97,25 +98,26 @@ export function AuthPanelForm({
   );
 }
 
-const NOTE_TONE = {
-  muted: "text-muted-foreground text-xs",
-  destructive: "text-destructive text-sm",
-} as const;
+const noteVariants = cva("mx-auto max-w-md px-8 text-center text-pretty", {
+  variants: {
+    tone: {
+      muted: "text-muted-foreground text-xs",
+      destructive: "text-destructive text-sm",
+    },
+  },
+  defaultVariants: { tone: "muted" },
+});
 
 /** The narrow centered line above or below the content: legal copy, a sign-in error. */
 export function AuthPanelNote({
   className,
-  tone = "muted",
+  tone,
   ...props
-}: React.ComponentProps<"p"> & { tone?: keyof typeof NOTE_TONE }) {
+}: React.ComponentProps<"p"> & VariantProps<typeof noteVariants>) {
   return (
     <p
       data-slot="auth-panel-note"
-      className={cn(
-        "mx-auto max-w-md px-8 text-center text-pretty",
-        NOTE_TONE[tone],
-        className,
-      )}
+      className={cn(noteVariants({ tone }), className)}
       {...props}
     />
   );

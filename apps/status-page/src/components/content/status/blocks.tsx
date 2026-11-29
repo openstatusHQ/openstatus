@@ -5,6 +5,7 @@ import { StatusEventTitle } from "@openstatus/ui/components/blocks/status-events
 import { StatusContent } from "@openstatus/ui/components/blocks/status-layout";
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
 import { Link } from "@/components/common/link";
@@ -43,21 +44,21 @@ export function StatusEventTabs({
   return <Tabs className={cn("gap-4", className)} {...props} />;
 }
 
-const BLANK_TONE = {
-  destructive: "text-destructive",
-  success: "text-success",
-} as const;
+const blankResultTitleVariants = cva("", {
+  variants: {
+    tone: { destructive: "text-destructive", success: "text-success" },
+  },
+});
 
 export function StatusBlankResultTitle({
   tone,
   className,
   ...props
-}: React.ComponentProps<typeof StatusBlankTitle> & {
-  tone?: keyof typeof BLANK_TONE;
-}) {
+}: React.ComponentProps<typeof StatusBlankTitle> &
+  VariantProps<typeof blankResultTitleVariants>) {
   return (
     <StatusBlankTitle
-      className={cn(tone && BLANK_TONE[tone], className)}
+      className={cn(blankResultTitleVariants({ tone }), className)}
       {...props}
     />
   );

@@ -1,9 +1,10 @@
+import { type VariantProps, cva } from "class-variance-authority";
+
 import { cn } from "@/lib/utils";
 
-const FROM = {
-  lg: "lg:block",
-  xl: "xl:block",
-} as const;
+const railVariants = cva("hidden w-56 shrink-0", {
+  variants: { from: { lg: "lg:block", xl: "xl:block" } },
+});
 
 /** A side rail of the docs layout, hidden below `from`. */
 export function DocsRail({
@@ -11,11 +12,13 @@ export function DocsRail({
   from,
   children,
   ...props
-}: React.ComponentProps<"aside"> & { from: keyof typeof FROM }) {
+}: React.ComponentProps<"aside"> & {
+  from: NonNullable<VariantProps<typeof railVariants>["from"]>;
+}) {
   return (
     <aside
       data-slot="docs-rail"
-      className={cn("hidden w-56 shrink-0", FROM[from], className)}
+      className={cn(railVariants({ from }), className)}
       {...props}
     >
       {children}

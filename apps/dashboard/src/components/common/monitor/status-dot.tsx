@@ -4,6 +4,7 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
+import { cva } from "class-variance-authority";
 
 import {
   type MonitorHealth,
@@ -11,13 +12,17 @@ import {
   monitorHealthConfig,
 } from "@/data/monitors.client";
 
-const dotColor = {
-  inactive: "bg-muted-foreground/70",
-  maintenance: "bg-info",
-  active: "bg-success",
-  degraded: "bg-warning",
-  error: "bg-destructive",
-} as const satisfies Record<MonitorHealth, string>;
+const dotVariants = cva("relative inline-flex size-2.5 rounded-full", {
+  variants: {
+    health: {
+      inactive: "bg-muted-foreground/70",
+      maintenance: "bg-info",
+      active: "bg-success",
+      degraded: "bg-warning",
+      error: "bg-destructive",
+    } satisfies Record<MonitorHealth, string>,
+  },
+});
 
 export function MonitorStatusDot({
   monitor,
@@ -36,16 +41,16 @@ export function MonitorStatusDot({
     <Tooltip>
       <TooltipTrigger asChild>
         {/* focusable so keyboard users can open the tooltip */}
-        <span tabIndex={0} className={cn("relative inline-flex", className)}>
+        <span
+          data-slot="monitor-status-dot"
+          data-health={health}
+          tabIndex={0}
+          className={cn("relative inline-flex", className)}
+        >
           {health === "active" ? (
-            <span className="bg-success/80 absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" />
+            <span className="bg-success/80 absolute inline-flex size-full animate-ping rounded-full opacity-75" />
           ) : null}
-          <span
-            className={cn(
-              "relative inline-flex h-2.5 w-2.5 rounded-full",
-              dotColor[health],
-            )}
-          />
+          <span className={dotVariants({ health })} />
           <span className="sr-only">{text}</span>
         </span>
       </TooltipTrigger>

@@ -20,10 +20,10 @@ const formCardVariants = cva(
         destructive: "border-destructive",
         info: "border-info",
       },
-      defaultVariants: {
-        variant: "default",
-      },
+      /** `false` keeps the card's height in a column that scrolls. */
+      shrink: { false: "shrink-0" },
     },
+    defaultVariants: { variant: "default" },
   },
 );
 
@@ -35,18 +35,10 @@ export function FormCard({
   variant,
   shrink,
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof formCardVariants> & {
-    /** `false` keeps the card's height in a column that scrolls. */
-    shrink?: false;
-  }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof formCardVariants>) {
   return (
     <Card
-      className={cn(
-        formCardVariants({ variant }),
-        shrink === false && "shrink-0",
-        className,
-      )}
+      className={cn(formCardVariants({ variant, shrink }), className)}
       {...props}
     >
       {children}
@@ -54,22 +46,25 @@ export function FormCard({
   );
 }
 
+const formCardHeaderVariants = cva(
+  "px-4 pt-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50 [.border-b]:pb-4",
+  {
+    variants: {
+      /** A heading inside a `FormCardContent`, which already has the padding. */
+      nested: { true: "col-span-full px-0 pt-0 pb-0" },
+    },
+  },
+);
+
 export function FormCardHeader({
   children,
   className,
   nested,
   ...props
-}: React.ComponentProps<"div"> & {
-  /** A heading inside a `FormCardContent`, which already has the padding. */
-  nested?: boolean;
-}) {
+}: React.ComponentProps<"div"> & VariantProps<typeof formCardHeaderVariants>) {
   return (
     <CardHeader
-      className={cn(
-        "px-4 pt-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50 [.border-b]:pb-4",
-        nested && "col-span-full px-0 pt-0 pb-0",
-        className,
-      )}
+      className={cn(formCardHeaderVariants({ nested }), className)}
       {...props}
     >
       {children}
@@ -89,12 +84,29 @@ export function FormCardDescription({
   return <CardDescription>{children}</CardDescription>;
 }
 
-const CONTENT_GRID = {
-  "1": "grid gap-4",
-  "2": "grid gap-4 sm:grid-cols-2",
-  "3": "grid gap-4 sm:grid-cols-3",
-  "fixed-4": "grid grid-cols-4 gap-4",
-} as const;
+const formCardContentVariants = cva(
+  [
+    "px-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50",
+    "has-data-[slot=card-content-upgrade]:pointer-events-none has-data-[slot=card-content-upgrade]:opacity-50",
+    "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
+  ],
+  {
+    variants: {
+      grid: {
+        "1": "grid gap-4",
+        "2": "grid gap-4 sm:grid-cols-2",
+        "3": "grid gap-4 sm:grid-cols-3",
+        "fixed-4": "grid grid-cols-4 gap-4",
+      },
+      /** Take the card's remaining height. */
+      grow: { true: "flex-1" },
+      /** Closes a card that has no footer. */
+      last: { true: "pb-4" },
+      /** The content is a `#hash` target of its own. */
+      anchor: { true: "scroll-mt-28" },
+    },
+  },
+);
 
 export function FormCardContent({
   children,
@@ -105,26 +117,13 @@ export function FormCardContent({
   anchor,
   grow,
   ...props
-}: React.ComponentProps<"div"> & {
-  grid?: keyof typeof CONTENT_GRID;
-  /** Take the card's remaining height. */
-  grow?: boolean;
-  disabled?: boolean;
-  /** Closes a card that has no footer. */
-  last?: boolean;
-  /** The content is a `#hash` target of its own. */
-  anchor?: boolean;
-}) {
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof formCardContentVariants> & { disabled?: boolean }) {
   return (
     <CardContent
+      data-disabled={disabled}
       className={cn(
-        "px-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50",
-        "has-data-[slot=card-content-upgrade]:pointer-events-none has-data-[slot=card-content-upgrade]:opacity-50",
-        grid && CONTENT_GRID[grid],
-        disabled && "pointer-events-none opacity-50",
-        last && "pb-4",
-        anchor && "scroll-mt-28",
-        grow && "flex-1",
+        formCardContentVariants({ grid, grow, last, anchor }),
         className,
       )}
       {...props}
@@ -149,10 +148,11 @@ const formCardFooterVariants = cva(
         destructive: "border-destructive bg-destructive/5",
         info: "border-info bg-info/5",
       },
-      defaultVariants: {
-        variant: "default",
-      },
+      /** `start` keeps a lone child on the left instead of pushing it right. */
+      justify: { start: "[&>:last-child]:ml-0", end: "justify-end" },
+      wrap: { true: "flex-wrap" },
     },
+    defaultVariants: { variant: "default" },
   },
 );
 
@@ -163,19 +163,12 @@ export function FormCardFooter({
   justify,
   wrap,
   ...props
-}: React.ComponentProps<"div"> &
-  VariantProps<typeof formCardFooterVariants> & {
-    /** `start` keeps a lone child on the left instead of pushing it right. */
-    justify?: "start" | "end";
-    wrap?: boolean;
-  }) {
+}: React.ComponentProps<"div"> & VariantProps<typeof formCardFooterVariants>) {
   return (
     <CardFooter
+      data-variant={variant ?? "default"}
       className={cn(
-        formCardFooterVariants({ variant }),
-        justify === "start" && "[&>:last-child]:ml-0",
-        justify === "end" && "justify-end",
-        wrap && "flex-wrap",
+        formCardFooterVariants({ variant, justify, wrap }),
         className,
       )}
       {...props}
