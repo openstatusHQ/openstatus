@@ -6,8 +6,6 @@ import NextLink from "next/link";
 import { NoteButton } from "@/components/common/note/note";
 import {
   ChatIntro,
-  ChatIntroAside,
-  ChatIntroBadge,
   ChatIntroHeader,
   ChatIntroNote,
   ChatIntroSection,
@@ -45,11 +43,7 @@ export function ChatSuggestions({ onSelect }: Props) {
           <SectionTitle>openstatus assistant</SectionTitle>
           <SectionDescription>
             Ask about your workspace, draft status reports, or debug your
-            failing monitors.{" "}
-            <ChatIntroAside>
-              Test it out and share your feedback.
-            </ChatIntroAside>{" "}
-            <ChatIntroBadge>BETA</ChatIntroBadge>
+            failing monitors.
           </SectionDescription>
         </ChatIntroHeader>
         <Stack direction="row" wrap align="center" justify="center" gap="2">
