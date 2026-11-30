@@ -38,7 +38,7 @@ The full stack runs without openstatus Cloud, but core features still depend on 
 | **Upstash Redis** | Caching and rate limits | Optional, not bundled | Managed |
 | **Unkey** | Fallback verification for API keys not stored locally | Optional; native `os_` keys work without it | Managed |
 | **Stripe** | Billing | Optional; plan is set directly in the database | Managed |
-| **Vercel API** | Custom domains | Optional, not bundled | Managed |
+| **Vercel API** | Hosted custom-domain registration | Not used; set the domain manually | Managed |
 | **Slack app credentials** | Slack agent | Optional; Slack alert channels do not need them | Preconfigured |
 
 ### Monitoring locations
@@ -83,6 +83,8 @@ Self-hosted API access is served by the bundled `server` container on port **300
 Create API keys in the self-hosted dashboard. Native `os_` keys are stored and verified in your own LibSQL database; Unkey is only a fallback for keys not stored there. The status-page container reaches the server through `OPENSTATUS_API_URL`, which defaults to the internal `http://server:3000`.
 
 Expose port 3001 through your reverse proxy for clients outside the Compose network, and set `OAUTH_ISSUER` and `DASHBOARD_URL` if MCP clients connect over OAuth. API rate limits run in the server; override the defaults with the `API_RATE_LIMIT_*` variables if needed.
+
+Self-hosted status pages support custom domains without Vercel DNS. The full setup — `page.custom_domain`, DNS, and reverse-proxy headers — is in the [status page reference](/docs/reference/status-page#custom-domain).
 
 ## Two different things are called "private location"
 

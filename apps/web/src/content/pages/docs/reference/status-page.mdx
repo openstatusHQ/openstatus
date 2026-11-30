@@ -33,7 +33,7 @@ A unique identifier that forms part of your status page's default URL. For examp
 
 Lets you host your status page on a custom domain. Once configured, your status page will be accessible at `https://your-custom-domain.com`.
 
-**DNS configuration:**
+**DNS configuration (hosted on Vercel):**
 
 | Domain type | Record | Name | Value | TTL |
 |---|---|---|---|---|
@@ -43,6 +43,39 @@ Lets you host your status page on a custom domain. Once configured, your status 
 **Domain verification (conditional):** if your domain is already registered on another Vercel project, a TXT record will be required to prove ownership. The dashboard will display the exact TXT record name and value when this step is needed.
 
 After saving your custom domain in the [dashboard](https://app.openstatus.dev/status-pages/_/edit#custom-domain), the exact DNS records will be displayed with any additional verification steps needed.
+
+**Self-hosting without Vercel:** a self-hosted status page resolves the page from the request hostname, so the custom domain does not need Vercel DNS or a Vercel domain record. Point DNS at your own reverse proxy instead.
+
+1. Set the domain on the page. The dashboard's **Custom Domain** card is wired to the Vercel API, so it cannot save without Vercel credentials. Use ConnectRPC `UpdateStatusPage` with the `customDomain` field, or write it directly in LibSQL:
+
+   ```sql
+   UPDATE page SET custom_domain = 'status.example.com' WHERE slug = 'acme';
+   ```
+
+   Use a bare hostname: no `https://`, no trailing slash and no `www.` prefix. The workspace's `custom-domain` limit must be enabled when you set it through the API; a direct SQL update skips that check.
+
+2. Point the DNS record for `status.example.com` at the machine running your reverse proxy and terminate TLS there. No Vercel records are involved.
+
+3. Forward the original hostname. The app reads `x-forwarded-host` first, then falls back to the request `Host` header. Send the hostname unchanged and without a port; a proxy that rewrites it to `status-page:3000` or `localhost` makes every request resolve to no page.
+
+   ```nginx
+   server {
+     listen 443 ssl;
+     server_name status.example.com;
+
+     location / {
+       proxy_pass http://127.0.0.1:3003;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-Host $host;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+     }
+   }
+   ```
+
+   `$host` is the hostname without the port. Setting `Host` alone is enough because of the fallback; setting both headers is explicit. If the proxy runs in the Compose network, use `proxy_pass http://status-page:3000`.
+
+**Custom-domain URL:** the domain maps to one page and **replaces the slug in the public URL**. `https://status.example.com/` serves the page, and nested routes stay on the domain (`https://status.example.com/events`). The slug is still stored and still works at the path-based URL (`http://<your-host>:3003/acme`), but it does not appear in the custom-domain URL. Internally the proxy rewrites the clean URL to `/<slug>/<locale>/…`; a host that matches neither a slug nor a `custom_domain` returns 404.
 
 ### Password (basic auth)
 
