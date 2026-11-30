@@ -221,6 +221,89 @@ The following fields are deprecated and will be removed in a future version:
 
 These deprecated fields are currently maintained for backward compatibility but may be removed in future versions.
 
+### Status API (Statuspage-compatible)
+
+**Type:** Read-only endpoints
+
+Every status page also exposes JSON endpoints that follow Atlassian Statuspage's public schema, so tooling that already reads a Statuspage URL can read an openstatus page. They are a subset of that schema: openstatus emits only the fields below.
+
+| Path | Contents |
+|---|---|
+| `/api/status/summary.json` | Page block, overall status, components, unresolved incidents, scheduled maintenance. |
+| `/api/status/current.json` | Page block and overall status only — the cheapest "is it up?" call. |
+| `/api/status/incidents.json` | Page block and unresolved incidents. |
+
+**Constructing the URL:** the endpoints live on the status page's own host, not on the dashboard or the openstatus API domain.
+
+- Hosted page: `https://<slug>.openstatus.dev/api/status/summary.json`
+- Custom domain: `https://<your-domain>/api/status/summary.json`
+- Path-based deployment: `https://<host>/api/status/<slug>/summary.json`
+
+**Example:** `https://acme.openstatus.dev/api/status/summary.json`
+
+#### Response shape
+
+`summary.json` returns the page block, the overall indicator, a flat component list, unresolved incidents and upcoming or in-progress maintenance:
+
+```json
+{
+  "page": {
+    "name": "Acme Status",
+    "url": "https://acme.openstatus.dev",
+    "updated_at": "2026-06-19T11:00:00.000Z"
+  },
+  "status": {
+    "indicator": "minor",
+    "description": "Degraded Performance"
+  },
+  "components": [
+    { "name": "API", "status": "major_outage" },
+    { "name": "CDN", "status": "operational" }
+  ],
+  "incidents": [
+    {
+      "id": "1",
+      "name": "API latency",
+      "status": "investigating",
+      "updated_at": "2026-06-19T10:30:00.000Z",
+      "incident_updates": [
+        {
+          "status": "investigating",
+          "body": "Looking into it.",
+          "created_at": "2026-06-19T10:30:00.000Z"
+        }
+      ]
+    }
+  ],
+  "scheduled_maintenances": [
+    {
+      "id": "5",
+      "name": "DB upgrade",
+      "status": "scheduled",
+      "scheduled_for": "2026-06-20T00:00:00.000Z",
+      "scheduled_until": "2026-06-20T01:00:00.000Z",
+      "maintenance_updates": [
+        {
+          "body": "Upgrade scheduled.",
+          "created_at": "2026-06-19T12:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`page.url`** is the page's base URL: the custom domain when one is set, otherwise the `<slug>.openstatus.dev` subdomain.
+- **`status.indicator`** is `none`, `minor`, `major` or `maintenance`, with the Statuspage description for the same indicator: `All Systems Operational`, `Degraded Performance`, `Major Outage` or `Under Maintenance`.
+- **`components`** flattens component groups, so grouped components appear as their own entries. A component `status` is `operational`, `degraded_performance`, `major_outage` or `under_maintenance`.
+- **`incidents[].status`** is a status report status: `investigating`, `identified` or `monitoring`. `updated_at` is its latest update's date, falling back to the report's creation date.
+- **`scheduled_maintenances`** includes only windows whose end time has not passed, so `status` is `scheduled` before the start and `in_progress` after it; a `completed` state never appears. Maintenance updates are newest first.
+- **`id`** values are strings. Timestamps are ISO 8601 UTC, and are `null` when the source row has no date.
+
+**Resolved incidents:** they do not appear. Both `summary.json` and `incidents.json` list only status reports whose status is not `resolved`, and a report drops out of the list when it resolves. The list is built from status reports only, so monitor-generated incidents are not included.
+
+**Access and caching:** gated pages apply the same rules as the page itself. On a password-protected page, append `?pw=your-secret-password` as you would on a feed; a denied request returns `401` or `403` with a JSON `error` body. Responses carry an `ETag` and honour `If-None-Match` with `304`. Public pages cache for 30 seconds, while gated pages are `private, no-store`.
+
 ### SSH command
 
 **Type:** Command-line utility
