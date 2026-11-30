@@ -1,18 +1,20 @@
 "use client";
 
 import { Info } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 
 import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
 import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
-import { Section } from "@/components/content/section";
+} from "@/components/content/layout/section";
+import { Section } from "@/components/content/layout/section";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { SlackIntegrationCard } from "./slack-card";
@@ -108,16 +110,16 @@ export function Client() {
           Mention the @openstatus bot to trigger a response. This keeps threads
           clean without the bot spamming your team.
         </Note>
-        <ul className="flex flex-col gap-2">
+        <Stack as="ul" gap="2">
           {messages.map((message, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack as="li" gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {message.description}
-              </p>
+              </Text>
               <Code>{message.message}</Code>
-            </li>
+            </Stack>
           ))}
-        </ul>
+        </Stack>
       </Section>
       <Section id="commands">
         <SectionHeader>
@@ -132,16 +134,16 @@ export function Client() {
           Subscribing also joins the bot to the channel. Private channels
           require /invite @openstatus first.
         </Note>
-        <ul className="flex flex-col gap-2">
+        <Stack as="ul" gap="2">
           {commands.map((command, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack as="li" gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {command.description}
-              </p>
+              </Text>
               <Code>{command.command}</Code>
-            </li>
+            </Stack>
           ))}
-        </ul>
+        </Stack>
       </Section>
     </SectionGroup>
   );

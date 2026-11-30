@@ -2,10 +2,10 @@ import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
-import { getBaseUrl } from "../lib/base-url";
-import { stripHostPort } from "../lib/domain";
-import { resolveRoute } from "../lib/resolve-route";
-import { isCanonicalThemeExplorerHost } from "../lib/theme-explorer-host";
+import { getBaseUrl } from "@/lib/base-url";
+import { stripHostPort } from "@/lib/domain";
+import { resolveRoute } from "@/lib/resolve-route";
+import { isCanonicalThemeExplorerHost } from "@/lib/theme-explorer-host";
 
 // trpc/db lookup needs Node, matching the sitemap and other content routes.
 export const runtime = "nodejs";

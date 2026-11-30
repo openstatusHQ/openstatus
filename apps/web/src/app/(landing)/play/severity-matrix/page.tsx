@@ -1,18 +1,18 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { CustomMDX } from "../../../../content/mdx";
-import { getToolsPage } from "../../../../content/utils";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
-import {
-  BASE_URL,
-  getPageMetadata,
-} from "../../../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
+import { CustomMDX } from "@/content/mdx";
+import { getToolsPage } from "@/content/utils";
+import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDFAQPage,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
+
 import { SeverityMatrixBuilder } from "./client";
 
 export function generateMetadata(): Metadata {
@@ -34,12 +34,12 @@ export default function Page() {
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none space-y-4">
+    <ToolPage stacked>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{page.metadata.hero ?? page.metadata.title}</h1>
-      <p className="text-lg">{page.metadata.description}</p>
+      <Text as="h1">{page.metadata.hero ?? page.metadata.title}</Text>
+      <ToolPageLead>{page.metadata.description}</ToolPageLead>
       <SeverityMatrixBuilder />
       <CustomMDX source={page.content} />
-    </section>
+    </ToolPage>
   );
 }

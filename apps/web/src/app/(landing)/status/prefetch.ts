@@ -1,7 +1,8 @@
 import "server-only";
 import type { RouterOutputs } from "@openstatus/api";
 
-import { api, getQueryClient } from "../../../trpc/rq-server";
+import { api, getQueryClient } from "@/trpc/rq-server";
+
 import {
   POPULAR_COMPONENTS_INPUT,
   POPULAR_SERVICES_INPUT,

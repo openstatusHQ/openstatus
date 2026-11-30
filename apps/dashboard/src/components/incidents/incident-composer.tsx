@@ -4,27 +4,26 @@ import type { IncidentStatus } from "@openstatus/db/src/schema/incidents/constan
 import {
   Select,
   SelectContent,
-  SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   Composer,
   ComposerActions,
   ComposerFooter,
-  composerControlClassName,
   ComposerPreview,
   ComposerPreviewToggle,
+  ComposerSelectItem,
+  ComposerSelectTrigger,
   ComposerSubmit,
   ComposerTextarea,
   useComposerDraft,
-} from "@/components/content/composer";
-import { TimelineItem } from "@/components/content/timeline";
+} from "@/components/content/detail/composer";
+import { TimelineItem } from "@/components/content/detail/timeline";
 import { statusConfig } from "@/data/managed-incidents.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
@@ -111,7 +110,7 @@ export function IncidentComposer({
         pending={pending}
         onConfirm={() => submit().catch(console.error)}
       />
-      <Composer className="col-span-full">
+      <Composer>
         <ComposerTextarea
           placeholder="What's happening? Impact, what you've found, what's next."
           value={message}
@@ -128,19 +127,15 @@ export function IncidentComposer({
               setSelected(value === incident.status ? null : value)
             }
           >
-            <SelectTrigger
-              size="sm"
-              aria-label="Status"
-              className={composerControlClassName}
-            >
+            <ComposerSelectTrigger aria-label="Status">
               <SelectValue />
-            </SelectTrigger>
+            </ComposerSelectTrigger>
             <SelectContent>
               {[incident.status, ...incident.allowedTransitions].map((s) => (
-                <SelectItem key={s} value={s} className="font-mono">
+                <ComposerSelectItem key={s} value={s}>
                   <StatusDot variant={statusConfig[s].variant} />
                   {statusConfig[s].label}
-                </SelectItem>
+                </ComposerSelectItem>
               ))}
             </SelectContent>
           </Select>

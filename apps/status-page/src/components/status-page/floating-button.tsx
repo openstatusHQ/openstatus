@@ -1,9 +1,8 @@
 "use client";
 
-import { Check, Expand, Settings } from "@openstatus/icons";
+import { Settings } from "@openstatus/icons";
 import {
   type CustomTheme,
-  THEMES,
   THEME_KEYS,
   type Theme,
   type ThemeDefinition,
@@ -11,37 +10,39 @@ import {
   hasCustomTheme,
   sanitizeCustomTheme,
 } from "@openstatus/theme-store";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@openstatus/ui/components/ui/command";
-import { Label } from "@openstatus/ui/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
+import { Popover } from "@openstatus/ui/components/ui/popover";
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { Separator } from "@openstatus/ui/components/ui/separator";
-import { cn } from "@openstatus/ui/lib/utils";
 import { resolveTimeZone } from "@openstatus/utils";
 import { parseAsString, useQueryState } from "nuqs";
 import type React from "react";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-import { clearThemeDraft } from "../../lib/theme-draft";
-import { ThemeSelect } from "../themes/theme-select";
+import { ExternalLink } from "@/components/common/external-link";
+import { SelectTriggerFull } from "@/components/common/select-trigger-full";
+import { ThemeSelect } from "@/components/common/theme-select";
+import {
+  FloatingPopover,
+  FloatingPopoverBody,
+  FloatingPopoverContent,
+  FloatingPopoverDescription,
+  FloatingPopoverField,
+  FloatingPopoverFooter,
+  FloatingPopoverHeader,
+  FloatingPopoverTitle,
+  FloatingPopoverTrigger,
+} from "@/components/content/theme/floating-popover";
+import { ThemeCommunityCombobox } from "@/components/themes/theme-community-combobox";
+import { clearThemeDraft } from "@/lib/theme-draft";
 
 export const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -187,11 +188,9 @@ export function StatusPageProvider({
 }
 
 export function FloatingButton({
-  className,
   pageId,
   token,
 }: {
-  className?: string;
   pageId?: number;
   token?: string;
 }) {
@@ -237,29 +236,24 @@ export function FloatingButton({
   if (!display) return null;
 
   return (
-    <div className={cn("fixed right-4 bottom-4 z-50", className)}>
+    <FloatingPopover>
       <Popover>
-        <PopoverTrigger asChild>
-          <Button
-            size="icon"
-            variant="secondary"
-            className="size-12 rounded-full border"
-          >
-            <Settings className="size-5" />
-            <span className="sr-only">Open status page settings</span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-80 p-0" align="end">
-          <div className="space-y-4 p-4">
-            <div className="space-y-2">
-              <h4 className="leading-none font-medium">Status Page Settings</h4>
-              <p className="text-muted-foreground text-sm">
+        <FloatingPopoverTrigger
+          variant="secondary"
+          label="Open status page settings"
+        >
+          <Icon icon={Settings} size="5" />
+        </FloatingPopoverTrigger>
+        <FloatingPopoverContent>
+          <FloatingPopoverBody>
+            <FloatingPopoverHeader>
+              <FloatingPopoverTitle>Status Page Settings</FloatingPopoverTitle>
+              <FloatingPopoverDescription>
                 Configure the status page appearance
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="bar-type">Status source</Label>
+              </FloatingPopoverDescription>
+            </FloatingPopoverHeader>
+            <Grid cols="2" gap="4">
+              <FloatingPopoverField label="Status source" htmlFor="bar-type">
                 <Select
                   value={barType}
                   onValueChange={(v) => {
@@ -271,9 +265,9 @@ export function FloatingButton({
                     }
                   }}
                 >
-                  <SelectTrigger id="bar-type" className="w-full">
+                  <SelectTriggerFull id="bar-type">
                     <SelectValue />
-                  </SelectTrigger>
+                  </SelectTriggerFull>
                   <SelectContent>
                     {BAR_TYPE.map((v) => (
                       <SelectItem key={v} value={v}>
@@ -282,23 +276,22 @@ export function FloatingButton({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="card-type">Card shows</Label>
+              </FloatingPopoverField>
+              <FloatingPopoverField label="Card shows" htmlFor="card-type">
                 <Select
                   value={cardType}
                   onValueChange={(v) => setCardType(v as CardType)}
                   disabled={barType !== "absolute"}
                 >
-                  <SelectTrigger id="card-type" className="w-full">
+                  <SelectTriggerFull id="card-type">
                     {barType === "manual" ? (
-                      <span className="text-muted-foreground truncate">
+                      <Text tone="muted" truncate>
                         Not available for reports only
-                      </span>
+                      </Text>
                     ) : (
                       <SelectValue />
                     )}
-                  </SelectTrigger>
+                  </SelectTriggerFull>
                   <SelectContent>
                     {CHECK_CARD_TYPE.map((v) => (
                       <SelectItem key={v} value={v}>
@@ -313,43 +306,44 @@ export function FloatingButton({
                     ) : null}
                   </SelectContent>
                 </Select>
-              </div>
+              </FloatingPopoverField>
               {cardType === "runs" && barType === "absolute" ? (
-                <p className="text-muted-foreground col-span-2 text-xs">
-                  Each scheduled check counts once and fails only when at least
-                  half of the cloud regions that reported fail. Heartbeat and
-                  private-location-only monitors keep counting requests.
-                </p>
+                <GridItem span="2">
+                  <Text as="p" tone="muted" size="xs">
+                    Each scheduled check counts once and fails only when at
+                    least half of the cloud regions that reported fail.
+                    Heartbeat and private-location-only monitors keep counting
+                    requests.
+                  </Text>
+                </GridItem>
               ) : null}
-              <div className="space-y-2">
-                <Label htmlFor="show-uptime">Show Uptime</Label>
+              <FloatingPopoverField label="Show Uptime" htmlFor="show-uptime">
                 <Select
                   value={showUptime ? "true" : "false"}
                   onValueChange={(v) => setShowUptime(v === "true")}
                 >
-                  <SelectTrigger id="show-uptime" className="w-full capitalize">
+                  <SelectTriggerFull id="show-uptime">
                     <SelectValue />
-                  </SelectTrigger>
+                  </SelectTriggerFull>
                   <SelectContent>
                     {["true", "false"].map((v) => (
-                      <SelectItem key={v} value={v} className="capitalize">
-                        {v}
+                      <SelectItem key={v} value={v}>
+                        <Text transform="capitalize">{v}</Text>
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="number-of-days">History</Label>
+              </FloatingPopoverField>
+              <FloatingPopoverField label="History" htmlFor="number-of-days">
                 <Select
                   value={String(numberOfDays)}
                   onValueChange={(v) =>
                     setNumberOfDays(Number(v) as NumberOfDays)
                   }
                 >
-                  <SelectTrigger id="number-of-days" className="w-full">
+                  <SelectTriggerFull id="number-of-days">
                     <SelectValue />
-                  </SelectTrigger>
+                  </SelectTriggerFull>
                   <SelectContent>
                     {NUMBER_OF_DAYS.map((v) => (
                       <SelectItem key={v} value={String(v)}>
@@ -358,87 +352,39 @@ export function FloatingButton({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="theme">Theme</Label>
-                <ThemeSelect id="theme" className="max-w-full" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="community-theme">Community Theme</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="community-theme"
-                      variant="outline"
-                      role="combobox"
-                      className="w-full justify-between font-normal"
-                    >
-                      <span className="truncate">
-                        {THEMES[communityTheme].name}
-                      </span>
-                      <Expand className="opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="p-0">
-                    <Command>
-                      <CommandInput
-                        placeholder="Search themes..."
-                        className="h-9"
-                      />
-                      <CommandList>
-                        <CommandEmpty>No themes found.</CommandEmpty>
-                        <CommandGroup>
-                          {COMMUNITY_THEME.map((theme) => (
-                            <CommandItem
-                              value={theme}
-                              key={theme}
-                              onSelect={(v) =>
-                                setCommunityTheme(v as CommunityTheme)
-                              }
-                            >
-                              <span className="truncate">
-                                {THEMES[theme].name}
-                              </span>
-                              <span className="font-commit-mono text-muted-foreground truncate text-xs">
-                                by {THEMES[theme].author.name}
-                              </span>
-                              <Check
-                                className={cn(
-                                  "ml-auto",
-                                  theme === communityTheme
-                                    ? "opacity-100"
-                                    : "opacity-0",
-                                )}
-                              />
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
-            </div>
-          </div>
+              </FloatingPopoverField>
+              <FloatingPopoverField label="Theme" htmlFor="theme">
+                <ThemeSelect id="theme" />
+              </FloatingPopoverField>
+              <FloatingPopoverField
+                label="Community Theme"
+                htmlFor="community-theme"
+              >
+                <ThemeCommunityCombobox
+                  id="community-theme"
+                  value={communityTheme}
+                  onValueChange={setCommunityTheme}
+                />
+              </FloatingPopoverField>
+            </Grid>
+          </FloatingPopoverBody>
           <Separator />
-          <div className="p-4">
-            <Button className="w-full" size="sm" asChild>
-              <a
+          <FloatingPopoverFooter>
+            <Button size="sm" asChild>
+              <ExternalLink
                 href={
                   pageId
                     ? `https://app.openstatus.dev/status-pages/${pageId}/components?type=${barType}&value=${cardType}&uptime=${showUptime}&theme=${communityTheme}&days=${numberOfDays}`
                     : "https://app.openstatus.dev/status-pages"
                 }
-                target="_blank"
-                rel="noreferrer"
               >
                 Save Configuration
-              </a>
+              </ExternalLink>
             </Button>
-          </div>
-        </PopoverContent>
+          </FloatingPopoverFooter>
+        </FloatingPopoverContent>
       </Popover>
-    </div>
+    </FloatingPopover>
   );
 }
 

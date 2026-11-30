@@ -8,7 +8,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
@@ -18,7 +17,8 @@ import {
   ComponentListActions,
   ComponentListItem,
   ComponentListName,
-} from "@/components/content/component-list";
+} from "@/components/content/detail/component-list";
+import { SelectTriggerMono } from "@/components/content/form/fields";
 
 export type ComponentImpactValue = {
   pageComponentId: number;
@@ -67,13 +67,12 @@ export function ComponentImpactList({
                 setImpact(component.id, next as PageComponentImpact)
               }
             >
-              <SelectTrigger
-                size="sm"
+              <SelectTriggerMono
                 aria-label={`${component.name} impact`}
-                className="w-[180px] font-mono"
+                width="fixed"
               >
                 <SelectValue placeholder={placeholder} />
-              </SelectTrigger>
+              </SelectTriggerMono>
               <SelectContent>
                 {pageComponentImpact.map((option) => (
                   <SelectItem key={option} value={option}>

@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -21,7 +21,6 @@ import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useDebounce } from "@openstatus/ui/hooks/use-debounce";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
-import Image from "next/image";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -35,7 +34,9 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormIconPreview } from "@/components/content/form/controls";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { useTRPC } from "@/lib/trpc/client";
 
 const SLUG_UNIQUE_ERROR_MESSAGE =
@@ -163,7 +164,11 @@ export function FormGeneral({
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="general">
           <FormCardHeader>
             <FormCardTitle>General</FormCardTitle>
@@ -172,12 +177,12 @@ export function FormGeneral({
             </FormCardDescription>
           </FormCardHeader>
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="title"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Title</FormLabel>
                   <FormControl>
                     <Input placeholder="My Status Page" {...field} />
@@ -186,14 +191,14 @@ export function FormGeneral({
                   <FormDescription>
                     Enter a descriptive name for your status page.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
             <FormField
               control={form.control}
               name="slug"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Slug</FormLabel>
                   <InputGroup>
                     <FormControl>
@@ -208,27 +213,20 @@ export function FormGeneral({
                     Choose a unique subdomain for your status page (minimum 3
                     characters).
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
             <FormField
               control={form.control}
               name="icon"
               render={() => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Icon</FormLabel>
                   <FormControl>
-                    <div className="flex items-center space-x-2">
+                    <Stack direction="row" align="center" gap="2">
                       {watchIcon ? (
                         <>
-                          <div className="bg-muted size-[36px] overflow-hidden rounded-md border">
-                            <Image
-                              src={watchIcon}
-                              width={36}
-                              height={36}
-                              alt="Icon preview"
-                            />
-                          </div>
+                          <FormIconPreview src={watchIcon} alt="Icon preview" />
                           <Button
                             variant="ghost"
                             size="sm"
@@ -261,21 +259,21 @@ export function FormGeneral({
                           }}
                         />
                       )}
-                    </div>
+                    </Stack>
                   </FormControl>
                   <FormMessage />
                   <FormDescription>
                     Select an icon for your status page. PNG/ICO: 512x512px
                     recommended. SVG also supported. Will be used as favicon.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
             <FormField
               control={form.control}
               name="description"
               render={({ field }) => (
-                <FormItem className="col-span-full">
+                <FormCardItem span="full">
                   <FormLabel>Description</FormLabel>
                   <FormControl>
                     <Textarea {...field} />
@@ -284,7 +282,7 @@ export function FormGeneral({
                   <FormDescription>
                     Provide a brief overview of your status page purpose.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -294,7 +292,7 @@ export function FormGeneral({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

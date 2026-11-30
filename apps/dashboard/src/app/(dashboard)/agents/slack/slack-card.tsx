@@ -1,13 +1,15 @@
 "use client";
 
 import { Lock } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -17,7 +19,8 @@ import {
   FormCardHeader,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { NoticeRow } from "@/components/content/notice-row";
 import { useTRPC } from "@/lib/trpc/client";
 
 const SERVER_URL =
@@ -83,10 +86,10 @@ export function SlackIntegrationCard({
     <FormCard id="slack">
       {locked ? <FormCardUpgrade /> : null}
       <FormCardHeader>
-        <div className="flex items-center gap-2">
+        <Stack direction="row" align="center" gap="2">
           <FormCardTitle>Slack</FormCardTitle>
           {isConnected && <Badge variant="secondary">Connected</Badge>}
-        </div>
+        </Stack>
         <FormCardDescription>
           Manage status reports directly from Slack. Mention the bot in a
           channel to create and update incidents.
@@ -94,17 +97,19 @@ export function SlackIntegrationCard({
       </FormCardHeader>
       <FormCardContent>
         {isConnected ? (
-          <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">
+          <Stack gap="2">
+            <Text as="p" tone="muted" size="sm">
               Connected to{" "}
-              <strong>{integration.data?.teamName ?? "Slack workspace"}</strong>
+              <Text as="strong">
+                {integration.data?.teamName ?? "Slack workspace"}
+              </Text>
               . Only members with a linked Slack account can use it.
-            </p>
+            </Text>
             {needsReconnect ? (
-              <div className="border-warning/40 flex items-center justify-between gap-2 rounded-md border p-2 text-sm">
-                <span className="text-warning">
+              <NoticeRow tone="warning">
+                <Text tone="warning">
                   Reconnect Slack to enable incident channels.
-                </span>
+                </Text>
                 <Button
                   size="sm"
                   variant="outline"
@@ -113,39 +118,42 @@ export function SlackIntegrationCard({
                 >
                   Reconnect
                 </Button>
-              </div>
+              </NoticeRow>
             ) : null}
             {linkedAccountsQuery.isPending ? (
-              <p className="text-muted-foreground text-sm">
+              <Text as="p" tone="muted" size="sm">
                 Loading linked accounts…
-              </p>
+              </Text>
             ) : linkedAccountsQuery.isError ? (
-              <p className="text-destructive text-sm">
+              <Text as="p" tone="destructive" size="sm">
                 Could not load linked accounts. Reload the page to try again.
-              </p>
+              </Text>
             ) : linkedAccounts?.length ? (
-              <ul className="space-y-1 text-sm">
+              <Stack as="ul" gap="1">
                 {linkedAccounts.map((account) => (
-                  <li
+                  <Text
+                    as="li"
                     key={account.id}
-                    className="text-muted-foreground font-mono"
+                    size="sm"
+                    tone="muted"
+                    font="mono"
                   >
                     Linked Slack user {account.slackUserId}
-                  </li>
+                  </Text>
                 ))}
-              </ul>
+              </Stack>
             ) : (
-              <p className="text-muted-foreground text-sm">
+              <Text as="p" tone="muted" size="sm">
                 Your Slack account links itself the first time you use
                 openstatus in Slack, when its email matches your openstatus
                 email.
-              </p>
+              </Text>
             )}
-          </div>
+          </Stack>
         ) : (
-          <p className="text-muted-foreground text-sm">
+          <Text as="p" tone="muted" size="sm">
             Connect your Slack workspace to get started.
-          </p>
+          </Text>
         )}
       </FormCardContent>
       <FormCardFooter>

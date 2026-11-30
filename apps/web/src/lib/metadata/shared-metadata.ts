@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { agentSearchMeta } from "../../content/agent-search";
-import type { MDXData } from "../../content/utils";
+import { agentSearchMeta } from "@/content/agent-search";
+import type { MDXData } from "@/content/utils";
 
 export const TITLE = "openstatus";
 export const HOMEPAGE_TITLE =

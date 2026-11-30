@@ -1,25 +1,16 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
-import { cn } from "@openstatus/ui/lib/utils";
 
-import { HoverCardTiming } from "@/components/common/hover-card-timing";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellEmpty } from "@/components/data-table/table-cell-empty";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellRegion } from "@/components/data-table/table-cell-region";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-import { getStatusCodeVariant, textColors } from "@/data/status-codes";
-
-import type { ResultTableData } from "./result-table";
+import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
+import { StatusSquare } from "@/components/common/status/square";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellRegion } from "@/components/common/table-cell/region";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
+import { getStatusCodeVariant } from "@/data/status-codes";
 
 type Output = AgentToolOutput<"list_response_logs">;
-type Status = NonNullable<Output["logs"][number]["requestStatus"]>;
-
-const statusColor: Record<Status, string> = {
-  success: "bg-success",
-  degraded: "bg-warning",
-  error: "bg-destructive",
-};
-
 export function listResponseLogsTable(
   output: Output,
 ): ResultTableData<
@@ -41,27 +32,23 @@ export function listResponseLogsTable(
       id: log.id ?? `row-${idx}`,
       cells: {
         indicator: log.requestStatus ? (
-          <div
-            className={cn(
-              "h-2.5 w-2.5 rounded-xs",
-              statusColor[log.requestStatus],
-            )}
-          />
+          <StatusSquare status={log.requestStatus} />
         ) : (
           <TableCellEmpty>Unknown</TableCellEmpty>
         ),
         timestamp: (
           <TableCellDate
             value={new Date(log.timestamp)}
-            className="text-foreground font-mono"
+            tone="foreground"
+            mono
           />
         ),
-        region: <TableCellRegion value={log.region} className="font-mono" />,
+        region: <TableCellRegion value={log.region} mono />,
         status:
           log.statusCode != null ? (
             <TableCellNumber
               value={log.statusCode}
-              className={textColors[getStatusCodeVariant(log.statusCode)]}
+              variant={getStatusCodeVariant(log.statusCode)}
             />
           ) : (
             <TableCellEmpty>No status</TableCellEmpty>
@@ -72,13 +59,7 @@ export function listResponseLogsTable(
         ) : (
           <TableCellEmpty>No timing</TableCellEmpty>
         ),
-        id: (
-          <TableCellText
-            value={log.id}
-            empty="No ID"
-            className="text-muted-foreground font-mono"
-          />
-        ),
+        id: <TableCellText value={log.id} empty="No ID" mono tone="muted" />,
       },
     })),
   };

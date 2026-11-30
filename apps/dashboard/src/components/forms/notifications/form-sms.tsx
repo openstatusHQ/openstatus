@@ -11,7 +11,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,8 +19,9 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
 
 const schema = z.object({
@@ -36,7 +36,6 @@ type FormValues = z.infer<typeof schema>;
 export function FormSms({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -81,12 +80,8 @@ export function FormSms({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -152,7 +147,7 @@ export function FormSms({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

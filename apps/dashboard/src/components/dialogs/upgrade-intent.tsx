@@ -1,22 +1,23 @@
 "use client";
 
 import { TRIAL_DAYS } from "@openstatus/api/src/router/stripe/trial-config";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@openstatus/ui/components/ui/dialog";
-import { Label } from "@openstatus/ui/components/ui/label";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import type { DialogProps } from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { DialogContentCompact } from "@/components/common/overlay/dialog-content";
+import { DialogTextarea } from "@/components/content/dialog-shell";
 import { useTRPC } from "@/lib/trpc/client";
 
 /** Asked after an upgrade or trial start; stored as `upgrade-intent` feedback. */
@@ -45,7 +46,7 @@ export function UpgradeIntentDialog({
 
   return (
     <Dialog {...props}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContentCompact>
         <DialogHeader>
           <DialogTitle>What are you using openstatus for?</DialogTitle>
           <DialogDescription>
@@ -55,19 +56,18 @@ export function UpgradeIntentDialog({
             A sentence or two helps us tailor openstatus to you.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2">
-          <Label htmlFor={id} className="sr-only">
+        <Grid gap="2">
+          <Text as="label" srOnly htmlFor={id}>
             What are you using openstatus for?
-          </Label>
-          <Textarea
+          </Text>
+          <DialogTextarea
             id={id}
-            className="min-h-28"
             value={message}
             placeholder="Incident response with Slack alerts for on-call, a public status page for customers, uptime checks for our API from multiple regions, uptime reports for compliance, ..."
             onChange={(e) => setMessage(e.target.value)}
             disabled={feedbackMutation.isPending}
           />
-        </div>
+        </Grid>
         <DialogFooter>
           <Button
             variant="ghost"
@@ -89,7 +89,7 @@ export function UpgradeIntentDialog({
             {feedbackMutation.isPending ? "Sending..." : "Send"}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </DialogContentCompact>
     </Dialog>
   );
 }

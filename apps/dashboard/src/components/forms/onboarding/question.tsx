@@ -16,28 +16,27 @@ import {
   XIcon,
   YouTubeIcon,
 } from "@openstatus/icons/brand";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Note } from "@/components/common/note";
+import { Note } from "@/components/common/note/note";
+import {
+  ChoiceChip,
+  ChoiceChips,
+} from "@/components/content/form/choice-chips";
+import { FormRoot } from "@/components/content/form/layout";
 
 const sources = [
   { id: "search-engine", title: "Search Engine", icon: SearchIcon },
@@ -62,7 +61,6 @@ export type FormValues = z.infer<typeof schema>;
 export function QuestionForm({
   onSubmit,
   defaultValues,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
@@ -107,86 +105,63 @@ export function QuestionForm({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
         onSubmit={form.handleSubmit(handleSubmit)}
-        className={cn("space-y-3", className)}
+        layout="none"
         {...props}
       >
-        <FormField
-          control={form.control}
-          name="source"
-          render={({ field }) => (
-            <FormItem>
-              <FormControl>
-                <RadioGroup
-                  onValueChange={field.onChange}
-                  defaultValue={field.value}
-                  className="flex flex-wrap gap-2"
-                >
-                  {sources.map((item) => {
-                    const selected = field.value === item.id;
-                    return (
-                      <FormItem key={item.id} className="space-y-0">
-                        <FormControl>
-                          <RadioGroupItem
-                            value={item.id}
-                            id={item.id}
-                            className="sr-only"
-                          />
-                        </FormControl>
-                        <FormLabel
-                          htmlFor={item.id}
-                          className="cursor-pointer font-normal"
-                        >
-                          <Badge
-                            variant={selected ? "default" : "outline"}
-                            className={cn(
-                              "transition-colors",
-                              !selected &&
-                                "text-muted-foreground hover:border-foreground hover:text-foreground",
-                            )}
-                          >
-                            <item.icon className="size-3" />
-                            {item.title}
-                          </Badge>
-                        </FormLabel>
-                      </FormItem>
-                    );
-                  })}
-                </RadioGroup>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="flex items-center gap-2">
-          {watchSource === "other" && (
-            <FormField
-              control={form.control}
-              name="other"
-              render={({ field }) => (
-                <FormItem>
-                  <FormControl>
-                    <Input
-                      placeholder="Please specify..."
-                      className="w-full"
-                      {...field}
-                    />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-          )}
-          <Button
-            size="sm"
-            type="submit"
-            disabled={isPending || !watchSource}
-            variant="default"
-          >
-            {isPending ? "Submitting..." : "Submit"}
-          </Button>
-        </div>
-      </form>
+        <Stack gap="3">
+          <FormField
+            control={form.control}
+            name="source"
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <ChoiceChips
+                    onValueChange={field.onChange}
+                    defaultValue={field.value}
+                  >
+                    {sources.map((item) => (
+                      <ChoiceChip
+                        key={item.id}
+                        value={item.id}
+                        selected={field.value === item.id}
+                        icon={item.icon}
+                      >
+                        {item.title}
+                      </ChoiceChip>
+                    ))}
+                  </ChoiceChips>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Stack direction="row" align="center" gap="2">
+            {watchSource === "other" && (
+              <FormField
+                control={form.control}
+                name="other"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input placeholder="Please specify..." {...field} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
+            <Button
+              size="sm"
+              type="submit"
+              disabled={isPending || !watchSource}
+              variant="default"
+            >
+              {isPending ? "Submitting..." : "Submit"}
+            </Button>
+          </Stack>
+        </Stack>
+      </FormRoot>
     </Form>
   );
 }

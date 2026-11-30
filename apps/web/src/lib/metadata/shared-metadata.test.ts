@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { describe, expect, test } from "vitest";
 
-import { type MDXData, getHomePage } from "../../content/utils";
+import { type MDXData, getHomePage } from "@/content/utils";
+
 import {
   BASE_URL,
   DESCRIPTION,

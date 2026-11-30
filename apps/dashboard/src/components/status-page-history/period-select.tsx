@@ -1,18 +1,19 @@
 "use client";
 
-import { Lock } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
   SelectGroup,
-  SelectItem,
   SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 import { useState } from "react";
 
+import {
+  InlineSelectItem,
+  InlineSelectItemLock,
+  InlineSelectTrigger,
+} from "@/components/common/inline/control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import {
   defaultHistoryPeriod,
@@ -50,31 +51,22 @@ export function PeriodSelect({
           }
         }}
       >
-        <SelectTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-          >
-            <SelectValue>last {value} months</SelectValue>
-          </Button>
-        </SelectTrigger>
+        <InlineSelectTrigger>
+          <SelectValue>last {value} months</SelectValue>
+        </InlineSelectTrigger>
         <SelectContent position="item-aligned">
           <SelectGroup>
             <SelectLabel>Period</SelectLabel>
             {HISTORY_PERIODS.map((period) => {
-              const locked = period > limit;
               return (
-                <SelectItem
+                <InlineSelectItem
                   key={period}
                   value={String(period)}
-                  data-locked={locked}
-                  className="data-[locked=true]:opacity-70"
+                  locked={period > limit}
                 >
                   Last {period} months
-                  {/* children sit inside ItemText, so take the indicator's slot instead of ml-auto */}
-                  {locked ? <Lock className="absolute right-2" /> : null}
-                </SelectItem>
+                  {period > limit ? <InlineSelectItemLock /> : null}
+                </InlineSelectItem>
               );
             })}
           </SelectGroup>

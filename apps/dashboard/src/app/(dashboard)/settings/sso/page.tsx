@@ -1,7 +1,10 @@
 "use client";
 
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
-import { Check, Shield } from "@openstatus/icons";
+import { Shield } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
@@ -16,14 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
-import { UpgradeDialog } from "@/components/dialogs/upgrade";
+import { StepBadge } from "@/components/common/badge/step-badge";
 import {
   FormCard,
   FormCardContent,
@@ -33,18 +29,18 @@ import {
   FormCardGroup,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 
 const RETURN_PATH = "/settings/sso";
-
-function StepBadge({ done, index }: { done: boolean; index: number }) {
-  return (
-    <Badge variant={done ? "default" : "outline"} className="size-6 p-0">
-      {done ? <Check className="size-3" /> : index}
-    </Badge>
-  );
-}
 
 export default function Page() {
   const trpc = useTRPC();
@@ -164,10 +160,10 @@ export default function Page() {
             <FormCard id="enable-sso">
               <FormCardHeader>
                 <FormCardTitle>
-                  <span className="flex items-center gap-2">
+                  <Stack as="span" direction="row" align="center" gap="2">
                     <StepBadge done={configured} index={1} />
                     Enable SSO
-                  </span>
+                  </Stack>
                 </FormCardTitle>
                 <FormCardDescription>
                   Creates the organization that holds your connection and
@@ -203,10 +199,10 @@ export default function Page() {
             <FormCard id="verify-domain">
               <FormCardHeader>
                 <FormCardTitle>
-                  <span className="flex items-center gap-2">
+                  <Stack as="span" direction="row" align="center" gap="2">
                     <StepBadge done={hasVerifiedDomain} index={2} />
                     Verify your domain
-                  </span>
+                  </Stack>
                 </FormCardTitle>
                 <FormCardDescription>
                   Users can only sign in with SSO from a domain you have
@@ -215,26 +211,31 @@ export default function Page() {
               </FormCardHeader>
               <FormCardContent>
                 {sso?.domains.length ? (
-                  <ul className="flex flex-col gap-2">
+                  <Stack as="ul" gap="2">
                     {sso.domains.map((entry) => (
-                      <li
+                      <Stack
+                        as="li"
                         key={entry.domain}
-                        className="flex items-center justify-between text-sm"
+                        direction="row"
+                        align="center"
+                        justify="between"
                       >
-                        <span className="font-commit-mono">{entry.domain}</span>
+                        <Text size="sm" font="commit-mono">
+                          {entry.domain}
+                        </Text>
                         <Badge
                           variant={entry.verifiedAt ? "default" : "outline"}
                         >
                           {entry.verifiedAt ? "Verified" : "Pending"}
                         </Badge>
-                      </li>
+                      </Stack>
                     ))}
-                  </ul>
+                  </Stack>
                 ) : (
-                  <p className="text-muted-foreground text-sm">
+                  <Text as="p" tone="muted" size="sm">
                     No domains yet. Until one is verified, SSO sign-in will be
                     refused.
-                  </p>
+                  </Text>
                 )}
               </FormCardContent>
               <FormCardFooter>
@@ -255,10 +256,10 @@ export default function Page() {
             <FormCard id="identity-provider">
               <FormCardHeader>
                 <FormCardTitle>
-                  <span className="flex items-center gap-2">
+                  <Stack as="span" direction="row" align="center" gap="2">
                     <StepBadge done={connectionActive} index={3} />
                     Connect your identity provider
-                  </span>
+                  </Stack>
                 </FormCardTitle>
                 <FormCardDescription>
                   Configure SAML in Okta, Entra ID, or any supported provider.
@@ -267,10 +268,10 @@ export default function Page() {
               <FormCardFooter>
                 <FormCardFooterInfo>
                   {sso?.ready ? (
-                    <span className="flex items-center gap-1">
-                      <Shield className="size-3" />
+                    <Stack as="span" direction="row" align="center" gap="1">
+                      <Icon icon={Shield} size="3" />
                       Ready — your team can sign in with SSO.
-                    </span>
+                    </Stack>
                   ) : (
                     `Connection: ${sso?.connection ?? "none"}`
                   )}

@@ -1,13 +1,12 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Text } from "@openstatus/ui/components/custom/text";
 
+import { AuditActionBadge } from "@/components/common/badge/audit-action-badge";
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import { auditEntityKind, toEntityId } from "@/data/entity-refs.client";
-import { cn } from "@/lib/utils";
-
-import type { ResultTableData } from "./result-table";
 
 type Output = AgentToolOutput<"list_audit_logs">;
 
@@ -15,24 +14,15 @@ function AuditLogEntity({ type, id }: { type: string; id: string }) {
   const kind = auditEntityKind(type);
   const entityId = toEntityId(id);
   return (
-    <span className="text-muted-foreground font-mono">
+    <Text tone="muted" font="mono">
       {type}#
       {kind && entityId ? (
-        <EntityRef kind={kind} id={entityId} className="text-foreground" />
+        <EntityRef kind={kind} id={entityId} tone="foreground" />
       ) : (
         id
       )}
-    </span>
+    </Text>
   );
-}
-
-function getActionBadgeColor(action: string) {
-  if (action.endsWith(".create"))
-    return "bg-success/10 text-success border-success/20";
-  if (action.endsWith(".update")) return "bg-info/10 text-info border-info/20";
-  if (action.endsWith(".delete"))
-    return "bg-destructive/10 text-destructive border-destructive/20";
-  return "bg-muted/10 text-muted-foreground border-muted/20";
 }
 
 export function listAuditLogsTable(
@@ -50,30 +40,10 @@ export function listAuditLogsTable(
     rows: items.map((item) => ({
       id: item.id,
       cells: {
-        action: (
-          <Badge
-            variant="outline"
-            className={cn(
-              "font-mono text-xs",
-              getActionBadgeColor(item.action),
-            )}
-          >
-            {item.action}
-          </Badge>
-        ),
+        action: <AuditActionBadge action={item.action} />,
         entity: <AuditLogEntity type={item.entityType} id={item.entityId} />,
-        actor: (
-          <TableCellText
-            value={item.actor}
-            className="text-muted-foreground font-mono"
-          />
-        ),
-        createdAt: (
-          <TableCellDate
-            value={new Date(item.createdAt)}
-            className="font-mono"
-          />
-        ),
+        actor: <TableCellText value={item.actor} mono tone="muted" />,
+        createdAt: <TableCellDate value={new Date(item.createdAt)} mono />,
       },
     })),
   };

@@ -3,13 +3,6 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { deserialize } from "@openstatus/assertions";
 import { Speed } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
 import { buildCurlCommand } from "@openstatus/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -17,7 +10,12 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { MonitorStatusDot } from "@/components/common/monitor-status-dot";
+import { MonitorStatusDot } from "@/components/common/monitor/status-dot";
+import {
+  AppPageAction,
+  AppPageActions,
+  AppPageActionsStatus,
+} from "@/components/content/layout/app-page";
 import { DataTableSheetTest } from "@/components/data-table/response-logs/data-table-sheet-test";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { heartbeatSnippets } from "@/components/forms/monitor/form-heartbeat";
@@ -257,31 +255,18 @@ export function NavActions() {
   if (!monitor) return null;
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <AppPageActions>
       <NavFeedback />
-      <div className="text-muted-foreground hidden font-medium lg:inline-block">
-        <MonitorStatusDot monitor={monitor} className="ml-1.5" />
-      </div>
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="group h-7 w-7"
-              type="button"
-              onClick={testAction}
-            >
-              <Speed className="text-muted-foreground group-hover:text-foreground" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {monitor.jobType === "heartbeat"
-              ? "Send test ping"
-              : "Test Monitor"}
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <AppPageActionsStatus>
+        <MonitorStatusDot monitor={monitor} />
+      </AppPageActionsStatus>
+      <AppPageAction
+        label={
+          monitor.jobType === "heartbeat" ? "Send test ping" : "Test Monitor"
+        }
+        icon={Speed}
+        onClick={testAction}
+      />
       {/* no delete up here: on a nested page the bar belongs to the parent */}
       <QuickActions actions={actions} />
       <DataTableSheetTest
@@ -292,6 +277,6 @@ export function NavActions() {
           setTest(null);
         }}
       />
-    </div>
+    </AppPageActions>
   );
 }

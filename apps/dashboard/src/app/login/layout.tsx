@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { AuthLayout } from "@/components/layout/auth-layout";
+import { AuthLayout } from "@/components/content/layout/auth-layout";
 import { auth } from "@/lib/auth";
 
 export default async function Layout({

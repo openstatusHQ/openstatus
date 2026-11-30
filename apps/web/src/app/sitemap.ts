@@ -14,8 +14,8 @@ import {
   getUnrelatedPages,
   getUseCasePages,
   isIndexable,
-} from "../content/utils";
-import type { Metadata } from "../content/utils/schema";
+} from "@/content/utils";
+import type { Metadata } from "@/content/utils/schema";
 import {
   PAGES_SITEMAP_ID,
   componentChunk,
@@ -23,7 +23,7 @@ import {
   listComponentEntries,
   listLiveServices,
   sitemapIds,
-} from "../lib/sitemap";
+} from "@/lib/sitemap";
 
 export const revalidate = 3600;
 

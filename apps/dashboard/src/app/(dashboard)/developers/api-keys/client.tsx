@@ -1,19 +1,20 @@
 "use client";
 
 import { ArrowUpRight } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
+import NextLink from "next/link";
 
+import { TERRAFORM_DOCS } from "@/app/(dashboard)/developers/constants";
+import { FormCardGroup } from "@/components/content/form/card";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
-import { FormCardGroup } from "@/components/forms/form-card";
+} from "@/components/content/layout/section";
 import { FormApiKey } from "@/components/forms/settings/form-api-key";
-
-import { TERRAFORM_DOCS } from "../constants";
 
 export function Client() {
   return (
@@ -38,14 +39,14 @@ export function Client() {
             openstatus provider. It authenticates with an API key.
           </SectionDescription>
         </SectionHeader>
-        <div>
+        <Text as="div">
           <Button variant="outline" size="sm" asChild>
-            <a href={TERRAFORM_DOCS} target="_blank" rel="noreferrer">
+            <NextLink href={TERRAFORM_DOCS} target="_blank" rel="noreferrer">
               Terraform provider docs
               <ArrowUpRight />
-            </a>
+            </NextLink>
           </Button>
-        </div>
+        </Text>
       </Section>
     </SectionGroup>
   );

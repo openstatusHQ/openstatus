@@ -6,19 +6,19 @@ import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -26,7 +26,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/private-locations/columns";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormSheetPrivateLocationCreate } from "@/components/forms/private-location/sheet-create";
@@ -86,7 +87,7 @@ export function Client() {
             Create and manage your private locations.
           </SectionDescription>
         </SectionHeader>
-        <div>
+        <SectionHeaderActions>
           {locked ? (
             <Button
               data-section="action"
@@ -105,7 +106,7 @@ export function Client() {
               </Button>
             </FormSheetPrivateLocationCreate>
           )}
-        </div>
+        </SectionHeaderActions>
       </SectionHeaderRow>
       <Section id="private-locations-table">
         {locked ? (

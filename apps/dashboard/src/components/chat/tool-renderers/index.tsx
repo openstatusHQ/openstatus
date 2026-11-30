@@ -9,7 +9,9 @@ import type { ReactNode } from "react";
 import {
   type ChangeRow,
   ChangesTable,
-} from "@/components/common/changes-table";
+} from "@/components/common/table/changes-table";
+import { DetailsTable } from "@/components/common/table/details-table";
+import { ResultTable } from "@/components/common/table/result-table";
 
 import { addPageComponentChanges } from "./add-page-component";
 import { addStatusReportUpdateChanges } from "./add-status-report-update";
@@ -21,7 +23,6 @@ import { createMaintenanceChanges } from "./create-maintenance";
 import { createMonitorChanges, formatFirstCheck } from "./create-monitor";
 import { createStatusPageChanges } from "./create-status-page";
 import { createStatusReportChanges } from "./create-status-report";
-import { DetailsTable } from "./details-table";
 import { getAuditLogChanges } from "./get-audit-log";
 import { getMaintenanceDetails } from "./get-maintenance";
 import { getMonitorDetails } from "./get-monitor";
@@ -52,7 +53,6 @@ import {
   updateMaintenanceUpdateChanges,
 } from "./maintenance-update";
 import { resolveStatusReportChanges } from "./resolve-status-report";
-import { ResultTable } from "./result-table";
 import { searchContentTable } from "./search-content";
 import { searchDocsTable } from "./search-docs";
 import {
@@ -62,6 +62,7 @@ import {
 import { updateMaintenanceChanges } from "./update-maintenance";
 import { updateMonitorChanges } from "./update-monitor";
 import { updatePageComponentChanges } from "./update-page-component";
+import { updatePlaybookChanges } from "./update-playbook";
 import { updateStatusPageChanges } from "./update-status-page";
 import { updateStatusReportChanges } from "./update-status-report";
 
@@ -447,6 +448,30 @@ export const toolRenderers: ToolRendererRegistry = {
       <ChangesTable changes={getAuditLogChanges(output)} />
     ),
     summary: (o) => `${o.action} · #${o.id}`,
+  },
+  list_playbooks: {
+    summary: (o) => itemsCountSummary(o.playbooks),
+  },
+  get_playbook: {
+    summary: (o) => `read ${o.slug}`,
+  },
+  create_playbook: {
+    renderDraft: (input) => [
+      { field: "slug", after: input.slug },
+      { field: "title", after: input.title },
+      { field: "description", after: input.description },
+      { field: "content", after: input.content },
+      ...Object.entries(input.variables ?? {}).map(([name, value]) => ({
+        field: name,
+        after: value,
+      })),
+    ],
+    summary: (o) => `created ${o.slug}`,
+  },
+  update_playbook: {
+    beforeIdField: "slug",
+    renderDraft: updatePlaybookChanges,
+    summary: (o) => `updated ${o.slug}`,
   },
   search_docs: {
     renderResult: ({ output }) => <ResultTable {...searchDocsTable(output)} />,

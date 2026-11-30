@@ -53,7 +53,8 @@ type CreateContextOptions = {
 };
 
 type Meta = {
-  track?: EventProps;
+  /** `false` says the procedure deliberately sends no event. */
+  track?: EventProps | false;
   trackProps?: string[];
   /**
    * Props derived from the raw input and the procedure's result, merged over

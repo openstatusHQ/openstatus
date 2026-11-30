@@ -3,8 +3,9 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { ALL_REGIONS } from "@openstatus/regions";
 
-import type { MetricCard } from "../components/content/metric-card";
-import { formatDateTime, formatMilliseconds } from "../lib/formatter";
+import type { MetricCard } from "@/components/content/metric-card";
+import { formatDateTime, formatMilliseconds } from "@/lib/formatter";
+
 import type { RegionMetric } from "./region-metrics";
 import type { Region } from "./regions";
 

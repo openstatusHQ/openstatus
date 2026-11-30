@@ -1,5 +1,7 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +20,8 @@ import { useExtracted, useLocale } from "next-intl";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 
-import { ButtonBack } from "../../../../../../../components/button/button-back";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonDestructiveGhost } from "@/components/common/button/destructive-ghost";
 import {
   FormCard,
   FormCardContent,
@@ -27,16 +30,17 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "../../../../../../../components/forms/form-card";
-import { FormManageSubscription } from "../../../../../../../components/forms/form-manage-subscription";
+} from "@/components/content/form/card";
+import { PageToolbar } from "@/components/content/layout/page-shell";
 import {
   StatusBlankContainer,
   StatusBlankContent,
   StatusBlankDescription,
   StatusBlankLink,
   StatusBlankTitle,
-} from "../../../../../../../components/status-page/status-blank";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+} from "@/components/content/status/blank";
+import { FormManageSubscription } from "@/components/forms/form-manage-subscription";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function VerifyPage() {
   const t = useExtracted();
@@ -87,10 +91,10 @@ export default function VerifyPage() {
     );
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex w-full flex-row items-center justify-between gap-2 py-0.5">
+    <Stack gap="4">
+      <PageToolbar>
         <ButtonBack href="../" />
-      </div>
+      </PageToolbar>
       <FormCard>
         <FormCardHeader>
           <FormCardTitle>{subscription.email}</FormCardTitle>
@@ -100,7 +104,7 @@ export default function VerifyPage() {
             )}
           </FormCardDescription>
         </FormCardHeader>
-        <FormCardContent className="px-0">
+        <FormCardContent flush>
           <FormManageSubscription
             id="manage-subscription-form"
             defaultValues={{
@@ -121,7 +125,7 @@ export default function VerifyPage() {
         <FormCardFooter>
           <FormCardFooterInfo>
             {subscription.unsubscribedAt ? (
-              <span className="text-destructive">
+              <Text tone="destructive">
                 {t("Unsubscribed on {date}", {
                   date: Intl.DateTimeFormat(locale, {
                     year: "numeric",
@@ -129,16 +133,14 @@ export default function VerifyPage() {
                     day: "numeric",
                   }).format(subscription.unsubscribedAt),
                 })}
-              </span>
+              </Text>
             ) : null}
           </FormCardFooterInfo>
-          <div className="flex flex-row gap-2">
+          <Stack direction="row" gap="2">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button
+                <ButtonDestructiveGhost
                   size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/20 dark:hover:bg-destructive/10"
                   disabled={
                     unsubscribeMutation.isPending ||
                     !!subscription.unsubscribedAt
@@ -147,7 +149,7 @@ export default function VerifyPage() {
                   {unsubscribeMutation.isPending
                     ? t("Unsubscribing...")
                     : t("Unsubscribe")}
-                </Button>
+                </ButtonDestructiveGhost>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
@@ -184,9 +186,9 @@ export default function VerifyPage() {
                 ? t("Submitting...")
                 : t("Submit")}
             </Button>
-          </div>
+          </Stack>
         </FormCardFooter>
       </FormCard>
-    </div>
+    </Stack>
   );
 }

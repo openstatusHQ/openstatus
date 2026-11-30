@@ -18,6 +18,7 @@ import { MonitorIncidentCard } from "./cards/monitor-incident";
 import { NotificationCard } from "./cards/notification";
 import { PageCard } from "./cards/page";
 import { PageComponentCard } from "./cards/page-component";
+import { PlaybookCard } from "./cards/playbook";
 import { PrivateLocationCard } from "./cards/private-location";
 import { StatusReportCard } from "./cards/status-report";
 
@@ -32,6 +33,7 @@ const cards = {
   privateLocation: PrivateLocationCard,
   notification: NotificationCard,
   maintenanceWindow: MaintenanceWindowCard,
+  playbook: PlaybookCard,
 } satisfies Record<EntityKind, React.ComponentType<{ id: number }>>;
 
 /** An entity id that opens a card with the entity on hover, focus or tap. */
@@ -40,11 +42,14 @@ export function EntityRef({
   id,
   children,
   className,
+  tone,
   onClick,
   ...props
 }: Omit<React.ComponentProps<"button">, "id"> & {
   kind: EntityKind;
   id: number;
+  /** Lifts the id out of a muted sentence. */
+  tone?: "foreground";
 }) {
   const [open, setOpen] = useState(false);
   const Card = cards[kind];
@@ -66,6 +71,7 @@ export function EntityRef({
           }}
           className={cn(
             "decoration-muted-foreground/50 data-[state=open]:decoration-foreground focus-visible:ring-ring/50 cursor-default rounded-xs font-mono tabular-nums underline decoration-dashed underline-offset-2 transition-[text-decoration-color] ease-[ease] outline-none focus-visible:ring-[3px]",
+            tone === "foreground" && "text-foreground",
             className,
           )}
           {...props}

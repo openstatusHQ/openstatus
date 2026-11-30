@@ -3,6 +3,36 @@ import { defineConfig } from "oxlint";
 const DB_MESSAGE =
   'Go through @openstatus/services. Database access outside it is a defect; see AGENTS.md "Architecture".';
 
+// An override replaces this rule instead of merging, so one that adds a
+// restriction spreads these in.
+const BASE_PATHS = [
+  { name: "@openstatus/db", allowTypeImports: true, message: DB_MESSAGE },
+  { name: "drizzle-orm", allowTypeImports: true, message: DB_MESSAGE },
+  {
+    name: "@openpanel/nextjs",
+    importNames: ["useOpenPanel"],
+    message:
+      "Analytics are server-side: tRPC `.meta({ track: Events.X })`, or setupAnalytics in a route. No client tracking.",
+  },
+];
+const BASE_IMPORTS = {
+  paths: BASE_PATHS,
+  patterns: [
+    {
+      group: [
+        "@openstatus/db/**",
+        "!@openstatus/db/src/schema",
+        "!@openstatus/db/src/schema/**",
+        // Environment validation only; no client.
+        "!@openstatus/db/env.mjs",
+        "drizzle-orm/**",
+      ],
+      allowTypeImports: true,
+      message: DB_MESSAGE,
+    },
+  ],
+};
+
 export default defineConfig({
   plugins: ["eslint", "typescript", "react", "unicorn", "oxc"],
   jsPlugins: ["./tooling/oxlint/plugin.js"],
@@ -34,33 +64,7 @@ export default defineConfig({
     // Database access goes through @openstatus/services; the override below
     // lists the places allowed to reach the client directly. Type imports
     // and schema sub-paths (zod schemas, enum constants) stay importable.
-    "no-restricted-imports": [
-      "error",
-      {
-        paths: [
-          {
-            name: "@openstatus/db",
-            allowTypeImports: true,
-            message: DB_MESSAGE,
-          },
-          { name: "drizzle-orm", allowTypeImports: true, message: DB_MESSAGE },
-        ],
-        patterns: [
-          {
-            group: [
-              "@openstatus/db/**",
-              "!@openstatus/db/src/schema",
-              "!@openstatus/db/src/schema/**",
-              // Environment validation only; no client.
-              "!@openstatus/db/env.mjs",
-              "drizzle-orm/**",
-            ],
-            allowTypeImports: true,
-            message: DB_MESSAGE,
-          },
-        ],
-      },
-    ],
+    "no-restricted-imports": ["error", BASE_IMPORTS],
   },
   ignorePatterns: [
     // Deliberately bad code, linted by tooling/oxlint/check-fixtures.mts.
@@ -82,6 +86,58 @@ export default defineConfig({
     "**/*.astro",
   ],
   overrides: [
+    {
+      // Published through the shadcn registry: every import becomes an
+      // install for consumers, most of whom are not on Next.js.
+      files: ["packages/ui/src/components/blocks/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            ...BASE_IMPORTS,
+            patterns: [
+              ...BASE_IMPORTS.patterns,
+              {
+                group: [
+                  "next",
+                  "next/*",
+                  "next-intl",
+                  "next-intl/*",
+                  "next-themes",
+                  "@trpc/*",
+                  "@/*",
+                ],
+                message:
+                  "Blocks import nothing app-specific. Take routing, i18n and theming through slot props and StatusBlocksI18nProvider; see packages/ui/AGENTS.md.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // Columns live in `data-table/<name>/columns.tsx`, never inline in a
+      // component or a page.
+      files: ["apps/*/src/**/*.ts", "apps/*/src/**/*.tsx"],
+      excludeFiles: ["**/data-table/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            ...BASE_IMPORTS,
+            paths: [
+              ...BASE_PATHS,
+              {
+                name: "@tanstack/react-table",
+                importNames: ["ColumnDef"],
+                message:
+                  "Define table columns in `components/data-table/<name>/columns.tsx`, not inline.",
+              },
+            ],
+          },
+        ],
+      },
+    },
     {
       // Allowed to reach the database directly. Each entry carries its reason;
       // everything else imports @openstatus/services.
@@ -175,6 +231,47 @@ export default defineConfig({
       ],
       rules: {
         "openstatus/services-verbs-require-scope": "error",
+      },
+    },
+    {
+      files: [
+        "apps/dashboard/src/**/*.{ts,tsx}",
+        "apps/status-page/src/**/*.{ts,tsx}",
+        "apps/web/src/**/*.{ts,tsx}",
+      ],
+      // tsc path wildcards skip dot-directories, so those keep relative imports.
+      excludeFiles: ["**/.well-known/**"],
+      rules: {
+        "openstatus/use-src-alias": "error",
+      },
+    },
+    {
+      // Locked files compose kit parts (DESIGN.md "Where things live"). The
+      // kit folders and the files that cannot use them are excluded.
+      files: [
+        "apps/dashboard/src/**/*.tsx",
+        "apps/status-page/src/**/*.tsx",
+        "apps/web/src/**/*.tsx",
+      ],
+      excludeFiles: [
+        "apps/*/src/components/ui/**",
+        "apps/*/src/components/common/**",
+        "apps/*/src/components/content/**",
+        "apps/web/src/content/mdx-components/**",
+        // <html> and <body>, and the pages that render without the layout.
+        "apps/*/src/app/layout.tsx",
+        "apps/*/src/app/global-error.tsx",
+        // Rendered to an image or an SVG response, not to the DOM.
+        "apps/*/src/app/**/route.tsx",
+        "apps/*/src/app/**/opengraph-image.tsx",
+        "apps/web/src/app/api/og/**",
+        "**/*.test.tsx",
+        "apps/*/src/test/**",
+      ],
+      rules: {
+        "openstatus/ui-no-raw-html": "error",
+        "openstatus/ui-no-style-props": "error",
+        "openstatus/ui-no-class-helpers": "error",
       },
     },
     {

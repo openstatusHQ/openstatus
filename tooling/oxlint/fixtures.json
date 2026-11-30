@@ -10,6 +10,23 @@
     "openstatus/no-db-barrel-in-client": "error",
     "openstatus/no-text-link-as-child": "error",
     "openstatus/services-scope-matches-folder": "error",
-    "openstatus/services-audit-on-tx": "error"
-  }
+    "openstatus/services-audit-on-tx": "error",
+    "openstatus/trpc-input-is-named-schema": "error",
+    "openstatus/trpc-procedure-verbs": "error",
+    "openstatus/trpc-mutation-is-tracked": "error",
+    "openstatus/ui-no-raw-html": "error",
+    "openstatus/ui-no-style-props": "error",
+    "openstatus/ui-no-class-helpers": "error",
+    "openstatus/use-src-alias": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/fixtures/client/**"],
+      "rules": {
+        "openstatus/ui-no-raw-html": "off",
+        "openstatus/ui-no-style-props": "off",
+        "openstatus/ui-no-class-helpers": "off"
+      }
+    }
+  ]
 }

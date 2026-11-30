@@ -3,12 +3,9 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
+import { FormCardContent } from "@/components/content/form/card";
 import {
-  FormCard,
-  FormCardContent,
-  FormCardGroup,
-} from "@/components/forms/form-card";
-import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -16,7 +13,7 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormMonitorTag,
   type FormValues,
@@ -45,21 +42,18 @@ export function FormSheetMonitorTag({
             Configure and update the monitor tag.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="flex-1 overflow-y-auto">
-          <FormCard className="flex-1 overflow-auto rounded-none border-none">
-            <FormCardContent>
-              <FormMonitorTag
-                onSubmit={async (values) => {
-                  await onSubmit(values);
-                  setOpen(false);
-                }}
-                defaultValues={defaultValues}
-                id="tags-form"
-                className="my-4"
-              />
-            </FormCardContent>
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody grow>
+          <FormCardContent>
+            <FormMonitorTag
+              onSubmit={async (values) => {
+                await onSubmit(values);
+                setOpen(false);
+              }}
+              defaultValues={defaultValues}
+              id="tags-form"
+            />
+          </FormCardContent>
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="tags-form">
             Submit

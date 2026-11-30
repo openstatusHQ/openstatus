@@ -1,13 +1,14 @@
 "use client";
 
 import { Logout } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { signOut } from "next-auth/react";
 
 export function NavLogout({
   onClick,
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "children">) {
+}: Omit<React.ComponentProps<typeof Button>, "children" | "className">) {
   return (
     <Button
       variant="outline"
@@ -18,7 +19,7 @@ export function NavLogout({
       }}
       {...props}
     >
-      <Logout className="size-3" />
+      <Icon icon={Logout} size="3" />
       Log out
     </Button>
   );

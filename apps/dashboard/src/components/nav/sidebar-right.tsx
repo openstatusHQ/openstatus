@@ -1,33 +1,42 @@
 "use client";
 
 import { Sidebar as SidebarIcon } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import {
-  Sidebar,
-  SidebarContent,
   SidebarFooter,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
-import { cn } from "@openstatus/ui/lib/utils";
 import * as React from "react";
+
+import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
+import {
+  SidebarContentFlush,
+  SidebarSeparatorFlush,
+  SidebarToggleButton,
+} from "@/components/content/nav/sidebar-nav";
+import {
+  SidebarPanel,
+  SidebarPanelHeader,
+  SidebarPanelHeaderAction,
+} from "@/components/content/nav/sidebar-panel";
 
 import { SidebarMetadata, type SidebarMetadataProps } from "./sidebar-metadata";
 
 const SIDEBAR_KEYBOARD_SHORTCUT = "]";
 
-type SidebarRightProps = React.ComponentProps<typeof Sidebar> & {
+type SidebarRightProps = Omit<
+  React.ComponentProps<typeof SidebarPanel>,
+  "className"
+> & {
   header: string;
   metadata: SidebarMetadataProps[];
   footerButton?: React.ComponentProps<typeof SidebarMenuButton>;
@@ -40,37 +49,32 @@ export function SidebarRight({
   ...props
 }: SidebarRightProps) {
   return (
-    <Sidebar
-      collapsible="offcanvas"
-      side="right"
-      className="top-14 flex h-[calc(100svh_-_56px)]"
-      {...props}
-    >
-      <SidebarHeader className="border-sidebar-border relative border-b">
+    <SidebarPanel {...props}>
+      <SidebarPanelHeader>
         {header}
-        <div className="absolute inset-y-0 -left-9 z-10 flex items-center justify-center">
+        <SidebarPanelHeaderAction>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <SidebarTrigger />
               </TooltipTrigger>
-              <TooltipContent side="left" className="flex items-center gap-2">
+              <TooltipContentShortcut side="left">
                 Toggle Sidebar
                 <KbdGroup>
                   <Kbd>⌘</Kbd>
                   <Kbd>{SIDEBAR_KEYBOARD_SHORTCUT}</Kbd>
                 </KbdGroup>
-              </TooltipContent>
+              </TooltipContentShortcut>
             </Tooltip>
           </TooltipProvider>
-        </div>
-      </SidebarHeader>
-      <SidebarContent className="flex flex-col gap-0">
+        </SidebarPanelHeaderAction>
+      </SidebarPanelHeader>
+      <SidebarContentFlush>
         {metadata.map((item) => (
           <SidebarMetadata key={item.label} {...item} />
         ))}
-      </SidebarContent>
-      <SidebarSeparator className="mx-0" />
+      </SidebarContentFlush>
+      <SidebarSeparatorFlush />
       {footerButton ? (
         <SidebarFooter>
           <SidebarMenu>
@@ -80,15 +84,14 @@ export function SidebarRight({
           </SidebarMenu>
         </SidebarFooter>
       ) : null}
-    </Sidebar>
+    </SidebarPanel>
   );
 }
 
 export function SidebarTrigger({
-  className,
   onClick,
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof SidebarToggleButton>, "className">) {
   const { toggleSidebar } = useSidebar();
 
   React.useEffect(() => {
@@ -107,12 +110,7 @@ export function SidebarTrigger({
   }, [toggleSidebar]);
 
   return (
-    <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
-      variant="ghost"
-      size="icon"
-      className={cn("size-7", className)}
+    <SidebarToggleButton
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
@@ -120,7 +118,7 @@ export function SidebarTrigger({
       {...props}
     >
       <SidebarIcon />
-      <span className="sr-only">Toggle Sidebar</span>
-    </Button>
+      <Text srOnly>Toggle Sidebar</Text>
+    </SidebarToggleButton>
   );
 }

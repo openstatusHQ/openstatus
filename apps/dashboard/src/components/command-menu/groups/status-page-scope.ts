@@ -11,8 +11,12 @@ import {
 } from "lucide-react";
 
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
+import type {
+  CommandMenuGroup,
+  CommandMenuItem,
+  CommandPage,
+} from "@/components/command-menu/types";
 
-import type { CommandMenuGroup, CommandMenuItem, CommandPage } from "../types";
 import {
   addStatusReportUpdateItem,
   createMaintenanceItem,

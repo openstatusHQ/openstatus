@@ -10,11 +10,13 @@ import {
   Users,
 } from "lucide-react";
 
+import type {
+  CommandMenuGroup,
+  CommandMenuItem,
+} from "@/components/command-menu/types";
 import { HELP_ASK_AGENT, HELP_LINKS, HELP_SUPPORT } from "@/config/help";
 import { NAV_MENU_ITEMS } from "@/config/nav";
 import { SETTINGS_TABS } from "@/config/settings";
-
-import type { CommandMenuGroup, CommandMenuItem } from "../types";
 
 export function navigationGroup(): CommandMenuGroup {
   return {

@@ -25,13 +25,14 @@ import {
 } from "@openstatus/services/external-service-status/effective";
 import { safePipeData } from "@openstatus/tinybird";
 
-import { getComponentFullName } from "../app/(landing)/status/utils";
-import { POPULAR_STATUS_SLUGS } from "../data/popular-status";
+import { getComponentFullName } from "@/app/(landing)/status/utils";
+import { POPULAR_STATUS_SLUGS } from "@/data/popular-status";
 import {
   cachedGetExternalComponentBySlug,
   cachedGetExternalServiceBySlug,
   cachedListExternalServices,
-} from "../lib/external-service-cache";
+} from "@/lib/external-service-cache";
+
 import { canonicalUrl, frontmatter } from "./frontmatter";
 import { sections } from "./sections";
 import {

@@ -5,13 +5,13 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
 
+import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
 import { isResetShortcut, useModifierKey } from "@/lib/keyboard";
 
 export function ButtonReset({ only }: { only?: string[] }) {
@@ -67,13 +67,13 @@ export function ButtonReset({ only }: { only?: string[] }) {
             Reset
           </Button>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-2">
+        <TooltipContentShortcut>
           Reset filters
           <KbdGroup>
             <Kbd>{modifier}</Kbd>
             <Kbd>Esc</Kbd>
           </KbdGroup>
-        </TooltipContent>
+        </TooltipContentShortcut>
       </Tooltip>
     </TooltipProvider>
   );

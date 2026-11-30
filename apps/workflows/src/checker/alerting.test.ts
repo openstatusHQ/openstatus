@@ -28,7 +28,6 @@ import { providerToFunction } from "./utils";
 
 // Stub the methods on the real singletons that alerting.ts reads at call time. Stubbing per-test resolves them to no-op
 // to avoid real HTTP / Tinybird calls and gives a fresh call count each test.
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 
@@ -63,7 +62,6 @@ let noNotifMonitorId: number;
 
 beforeEach(() => {
   stubs = [];
-  // biome-ignore lint/suspicious/noExplicitAny: avoid Tinybird call
   stubs.push(stubPublishAuditLog());
   mockEmailSendAlert = stubSend("email", "sendAlert");
   mockEmailSendRecovery = stubSend("email", "sendRecovery");

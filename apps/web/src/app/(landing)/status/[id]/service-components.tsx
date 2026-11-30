@@ -1,8 +1,8 @@
 "use client";
 
-import { api } from "../../../../trpc/rq-client";
-import { ExternalServiceComponents } from "../external-service-components";
-import { StatusSection } from "../service-blocks";
+import { ExternalServiceComponents } from "@/app/(landing)/status/external-service-components";
+import { StatusSection } from "@/components/content/status/directory";
+import { api } from "@/trpc/rq-client";
 
 export function ServiceComponents({
   slug,

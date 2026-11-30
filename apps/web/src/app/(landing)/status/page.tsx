@@ -2,25 +2,29 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { ButtonLink } from "../../../content/mdx-components/button-link";
-import { CustomLink } from "../../../content/mdx-components/custom-link";
-import { sections } from "../../../content/sections";
+import {
+  AgentHint,
+  StatusSkeleton,
+  StatusCallout,
+  StatusCalloutDescription,
+  StatusCalloutLink,
+  StatusCalloutTitle,
+  StatusPage,
+  StatusBanner,
+} from "@/components/content/status/directory";
+import { ButtonLink } from "@/content/mdx-components/button-link";
+import { sections } from "@/content/sections";
 import {
   APP_URL,
   BASE_URL,
   defaultMetadata,
   getListingMetadata,
-} from "../../../lib/metadata/shared-metadata";
-import { HydrateClient } from "../../../trpc/rq-server";
-import {
-  ContentBoxContainer,
-  ContentBoxDescription,
-  ContentBoxTitle,
-} from "../content-box";
+} from "@/lib/metadata/shared-metadata";
+import { HydrateClient } from "@/trpc/rq-server";
+
 import { Client } from "./client";
 import { getPrefetchedGrid, prefetchPopularStatus } from "./prefetch";
 import { searchParamsCache } from "./search-params";
-import { AgentHint, StatusSkeleton } from "./service-blocks";
 import { statusHref } from "./status-href";
 import { buildStatusIndex } from "./status-index";
 
@@ -84,16 +88,10 @@ export default async function Page(props: PageProps) {
     redirect(statusHref({ q: query, letter, page: index.page }));
   }
   return (
-    <section className="prose dark:prose-invert mb-12 flex max-w-none flex-col gap-10">
-      <ContentBoxContainer className="not-prose px-3 py-2 text-sm">
-        <CustomLink
-          href={`${APP_URL}?ref=status-index-top`}
-          className="font-medium underline-offset-4 hover:underline"
-        >
-          Catch downtime instantly and keep your users in the loop with
-          OpenStatus
-        </CustomLink>
-      </ContentBoxContainer>
+    <StatusPage>
+      <StatusBanner href={`${APP_URL}?ref=status-index-top`}>
+        Catch downtime instantly and keep your users in the loop with openstatus
+      </StatusBanner>
 
       <HydrateClient>
         <Suspense fallback={<StatusSkeleton />}>
@@ -103,22 +101,20 @@ export default async function Page(props: PageProps) {
 
       <AgentHint markdownPath="/status.md" />
 
-      <ContentBoxContainer className="not-prose bg-muted/30 flex flex-col items-start gap-3">
-        <ContentBoxTitle className="m-0! text-lg">
-          Looking for a status page?
-        </ContentBoxTitle>
-        <ContentBoxDescription className="m-0! text-sm">
-          Every service needs a status page. Run yours with OpenStatus — see
+      <StatusCallout>
+        <StatusCalloutTitle>Looking for a status page?</StatusCalloutTitle>
+        <StatusCalloutDescription>
+          Every service needs a status page. Run yours with openstatus — see
           what a{" "}
-          <CustomLink href="/status-page" className="underline-offset-4">
+          <StatusCalloutLink href="/status-page">
             hosted status page
-          </CustomLink>{" "}
+          </StatusCalloutLink>{" "}
           includes.
-        </ContentBoxDescription>
+        </StatusCalloutDescription>
         <ButtonLink href={`${APP_URL}?ref=status-index-bottom`}>
           Create your status page
         </ButtonLink>
-      </ContentBoxContainer>
-    </section>
+      </StatusCallout>
+    </StatusPage>
   );
 }

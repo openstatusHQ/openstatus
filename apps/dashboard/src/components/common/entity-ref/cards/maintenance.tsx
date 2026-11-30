@@ -4,7 +4,12 @@ import {
   EntityCard,
   EntityCardContent,
   EntityCardRow,
-} from "@/components/common/entity-card";
+} from "@/components/common/entity-ref/entity-card";
+import {
+  EntityRefFallback,
+  EntityRefHeader,
+  lookupOptions,
+} from "@/components/common/entity-ref/parts";
 import { entityKinds } from "@/data/entity-refs.client";
 import {
   getMaintenanceStatus,
@@ -12,8 +17,6 @@ import {
 } from "@/data/overview-events.client";
 import { formatDateRange } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { EntityRefFallback, EntityRefHeader, lookupOptions } from "../parts";
 
 export function MaintenanceCard({ id }: { id: number }) {
   const trpc = useTRPC();
