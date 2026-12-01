@@ -164,6 +164,19 @@ Whether the checker follows HTTP redirects. When enabled, up to 10 redirects are
 
 Assertions let you validate specific aspects of the HTTP response. You can define up to 10 status code, 10 body, and 10 header assertions per monitor. Body assertions come in two flavours: raw text and JSONPath.
 
+#### Configuring assertions in the dashboard
+
+Assertions are added on the monitor form, in the **Assertions** section below **Request Headers**; the section appears once **Monitoring Type** is **HTTP**.
+
+1. Click **Add Status Assertion**, **Add Header Assertion** or **Add Body Assertion**. A new row appears with the type fixed and a default `Equal` comparison.
+2. Pick the comparison, then fill the target:
+   - **Status** — the row pre-fills target `200`. The target must be a status code from 100 to 599.
+   - **Header** — enter the header name in **Header key**, then the expected value in **Target value**.
+   - **Body** — enter the expected text in **Target value**.
+3. Remove a row with the **×** button at its end. Assertions are saved with the monitor.
+
+When you submit the form, openstatus tests the endpoint first. If the request fails or an assertion does not match, a **Still save?** dialog shows the error; **Save** keeps the monitor anyway, **Cancel** returns to the form. JSON body assertions cannot be created in the dashboard — see the caution below.
+
 #### Body assertions
 
 Validate the content of the HTTP response body.
