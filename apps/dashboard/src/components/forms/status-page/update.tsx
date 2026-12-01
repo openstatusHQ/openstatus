@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
 import { FormCardGroup } from "@/components/content/form/card";
+import { FormSlaPolicyAttach } from "@/components/forms/sla-policy/form-attach";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormAppearance } from "./form-appearance";
@@ -94,6 +95,22 @@ export function FormStatusPageUpdate() {
   const updateTimezoneMutation = useMutation(
     trpc.page.updateTimezone.mutationOptions({
       onSuccess: () => refetch(),
+    }),
+  );
+
+  const slaEnabled = workspace?.features.includes("sla-policy") ?? false;
+  const { data: slaPolicies } = useQuery({
+    ...trpc.slaPolicy.list.queryOptions(),
+    enabled: slaEnabled,
+  });
+  const updateSlaPolicyMutation = useMutation(
+    trpc.page.updateSlaPolicy.mutationOptions({
+      onSuccess: async () => {
+        await refetch();
+        await queryClient.invalidateQueries({
+          queryKey: trpc.page.getUptimeHistory.pathKey(),
+        });
+      },
     }),
   );
 
@@ -207,6 +224,19 @@ export function FormStatusPageUpdate() {
           });
         }}
       />
+      {slaEnabled && slaPolicies ? (
+        <FormSlaPolicyAttach
+          subject="status page"
+          policies={slaPolicies.filter((policy) => policy.type === "page")}
+          defaultValue={statusPage.slaPolicyId}
+          onSubmit={async (slaPolicyId) => {
+            await updateSlaPolicyMutation.mutateAsync({
+              id: Number.parseInt(id),
+              slaPolicyId,
+            });
+          }}
+        />
+      ) : null}
       <FormPageAccess
         lockedMap={
           new Map([

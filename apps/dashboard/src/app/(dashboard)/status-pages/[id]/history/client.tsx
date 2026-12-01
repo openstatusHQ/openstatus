@@ -63,7 +63,12 @@ import { CalculationSelect } from "@/components/status-page-history/calculation-
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
-import { historyMetric, historyRows } from "@/data/status-page-history";
+import { formatSlaTarget } from "@/data/sla-policies.client";
+import {
+  historyMetric,
+  historyRows,
+  monthKeyToFullLabel,
+} from "@/data/status-page-history";
 import {
   UPTIME_DOCS_URL,
   UPTIME_MODES,
@@ -111,6 +116,14 @@ export function Client() {
       months: period ?? undefined,
     }),
     enabled: !!workspace && !isLimited,
+  });
+  const slaEnabled = workspace?.features.includes("sla-policy") ?? false;
+  const { data: slaReports } = useQuery({
+    ...trpc.slaReport.list.queryOptions({
+      type: "page",
+      entityId: Number.parseInt(id),
+    }),
+    enabled: slaEnabled,
   });
   const updateConfiguration = useMutation(
     trpc.page.updatePageConfiguration.mutationOptions({
@@ -167,6 +180,22 @@ export function Client() {
     Object.values(row.months).some((value) => value !== null),
   );
 
+  // the selected month, else the last closed one
+  const reportPeriod =
+    month && history.months.includes(month)
+      ? month
+      : (history.months.at(-2) ?? history.months.at(-1) ?? "");
+  const periodReports = (slaReports ?? []).filter(
+    (r) => r.period === reportPeriod,
+  );
+  const reportState = periodReports.some((r) => !r.publishedAt)
+    ? "draft"
+    : periodReports.length > 0
+      ? "published"
+      : history.sla
+        ? "not published"
+        : null;
+
   const overview = (
     <HistoryOverview
       rows={rows}
@@ -177,6 +206,7 @@ export function Client() {
       uptime={uptime}
       mode={current.value}
       isPreview={isPreview}
+      sla={history.sla}
     />
   );
 
@@ -220,6 +250,18 @@ export function Client() {
             ) : (
               "like your public page."
             )}
+          </Text>
+        ) : null}
+        {!isLimited && history.sla ? (
+          <Text as="div" tone="muted">
+            Combined is the time any component was down, per calendar month,
+            judged against{" "}
+            <Link href="/sla-policies">{history.sla.policy.name}</Link> (
+            {formatSlaTarget(history.sla.policy.target)}).{" "}
+            <Link href={`/status-pages/${id}/reports/${reportPeriod}`}>
+              SLA report for {monthKeyToFullLabel(reportPeriod)}
+            </Link>
+            {reportState ? ` (${reportState})` : ""}.
           </Text>
         ) : null}
         {!isLimited ? (

@@ -31,6 +31,8 @@ import {
   updateMonitorOtel,
   updateMonitorResponseTime,
   updateMonitorRetry,
+  updateMonitorSlaPolicy,
+  UpdateMonitorSlaPolicyInput,
   updateMonitorSchedulingRegions,
   updateMonitorTags,
 } from "@openstatus/services/monitor";
@@ -217,6 +219,17 @@ export const monitorRouter = createTRPCRouter({
           ctx: toServiceCtx(ctx),
           input: { id: input.id, retry: input.retry },
         });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  updateSlaPolicy: protectedProcedure
+    .meta({ track: Events.UpdateMonitor })
+    .input(UpdateMonitorSlaPolicyInput)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await updateMonitorSlaPolicy({ ctx: toServiceCtx(ctx), input });
       } catch (err) {
         toTRPCError(err);
       }

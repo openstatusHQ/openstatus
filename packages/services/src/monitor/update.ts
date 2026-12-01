@@ -5,6 +5,8 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
+import { requireFeature } from "../features";
+import { getAttachablePolicy } from "../sla-policy/internal";
 import type { Monitor } from "../types";
 import { heartbeatConfigChanged, syncHeartbeatDeadline } from "./heartbeat";
 import {
@@ -24,6 +26,7 @@ import {
   UpdateMonitorOtelInput,
   UpdateMonitorResponseTimeInput,
   UpdateMonitorRetryInput,
+  UpdateMonitorSlaPolicyInput,
 } from "./schemas";
 import { assertMonitorUrlSafe } from "./url-safety";
 
@@ -240,6 +243,44 @@ export async function updateMonitorRetry(args: {
     const updated = await tx
       .update(monitor)
       .set({ retry: input.retry, updatedAt: new Date() })
+      .where(eq(monitor.id, existing.id))
+      .returning()
+      .get();
+    await emitAudit(tx, ctx, {
+      action: "monitor.update",
+      entityType: "monitor",
+      entityId: existing.id,
+      before: await monitorAuditSnapshot(existing),
+      after: await monitorAuditSnapshot(updated),
+    });
+  });
+}
+
+export async function updateMonitorSlaPolicy(args: {
+  ctx: ServiceContext;
+  input: UpdateMonitorSlaPolicyInput;
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "monitors:write");
+  requireFeature(ctx, "sla-policy");
+  const input = UpdateMonitorSlaPolicyInput.parse(args.input);
+  await withTransaction(ctx, async (tx) => {
+    const existing = await getMonitorInWorkspace({
+      tx,
+      id: input.id,
+      workspaceId: ctx.workspace.id,
+    });
+    if (input.slaPolicyId !== null) {
+      await getAttachablePolicy({
+        tx,
+        id: input.slaPolicyId,
+        workspaceId: ctx.workspace.id,
+        type: "monitor",
+      });
+    }
+    const updated = await tx
+      .update(monitor)
+      .set({ slaPolicyId: input.slaPolicyId, updatedAt: new Date() })
       .where(eq(monitor.id, existing.id))
       .returning()
       .get();

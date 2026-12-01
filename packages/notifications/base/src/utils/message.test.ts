@@ -36,6 +36,7 @@ const monitor: Monitor = {
   heartbeatGrace: 1_800,
   heartbeatCron: null,
   heartbeatTz: null,
+  slaPolicyId: null,
 };
 
 const notification: Notification = {

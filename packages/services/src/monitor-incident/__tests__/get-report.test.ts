@@ -3,6 +3,7 @@ import {
   monitor,
   monitorHeartbeatState,
   monitorIncidentTable,
+  slaPolicy,
 } from "@openstatus/db/src/schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -87,6 +88,68 @@ const feb = {
   to: new Date(Date.UTC(2026, 2, 1)),
 };
 const afterPeriod = new Date(Date.UTC(2026, 5, 1));
+
+describe("getMonitorReport with an SLA policy", () => {
+  // 99.9% of February's 28 days allows 40 min 19 s
+  const policy = (tx: DrizzleTx) =>
+    tx.insert(slaPolicy).values({
+      workspaceId: ctx.workspace.id,
+      name: "Default",
+      type: "monitor",
+      isDefault: true,
+      target: 99_900,
+      configuration: {},
+    });
+
+  test("no policy, no verdict", async () => {
+    await withTestTransaction(async (tx) => {
+      const report = await getMonitorReport({
+        ctx: { ...ctx, db: tx },
+        input: { monitorId, ...feb },
+        now: afterPeriod,
+      });
+      expect(report.sla).toBeNull();
+      expect(report.months.map((m) => m.met)).toEqual([null]);
+    });
+  });
+
+  test("judges each month against the workspace default", async () => {
+    await withTestTransaction(async (tx) => {
+      await policy(tx);
+      const start = new Date(Date.UTC(2026, 1, 10));
+      await outage(tx, start, new Date(start.getTime() + HOUR));
+      const report = await getMonitorReport({
+        ctx: { ...ctx, db: tx },
+        input: { monitorId, ...feb },
+        now: afterPeriod,
+      });
+      expect(report.months.map((m) => m.met)).toEqual([false]);
+      expect(report.sla).toMatchObject({
+        policy: { target: 99_900, isDefault: true },
+        missed: 1,
+        judged: 1,
+        // the month is closed
+        budgetLeftMs: null,
+      });
+    });
+  });
+
+  test("the month in progress reports the budget left", async () => {
+    await withTestTransaction(async (tx) => {
+      await policy(tx);
+      const start = new Date(Date.UTC(2026, 1, 10));
+      await outage(tx, start, new Date(start.getTime() + 10 * MINUTE));
+      const report = await getMonitorReport({
+        ctx: { ...ctx, db: tx },
+        input: { monitorId, ...feb },
+        now: new Date(Date.UTC(2026, 1, 20)),
+      });
+      const allowed = 28 * 24 * HOUR * 0.001;
+      expect(report.sla?.budgetLeftMs).toBe(Math.round(allowed - 10 * MINUTE));
+      expect(report.months.at(-1)?.met).toBe(true);
+    });
+  });
+});
 
 describe("getMonitorReport", () => {
   test("clips the window to the monitor's creation date", async () => {

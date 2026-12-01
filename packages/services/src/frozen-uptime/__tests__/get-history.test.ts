@@ -9,6 +9,7 @@ import {
   pageComponent,
   privateLocation,
   privateLocationToMonitors,
+  slaPolicy,
   statusReport,
   statusReportsToPageComponents,
   statusReportUpdate,
@@ -1050,6 +1051,124 @@ describe("getUptimeHistory", () => {
           sleep: noSleep,
         }),
       ).rejects.toThrow(NotFoundError);
+    });
+  });
+});
+
+describe("getUptimeHistory with an SLA policy", () => {
+  const twoHours = 2 * 3_600_000;
+
+  async function setup(tx: Tx, slaPolicyId: number | null) {
+    const first = await insertMonitor(tx);
+    const second = await insertMonitor(tx);
+    const testPage = await insertPage(tx, {
+      slaPolicyId,
+      createdAt: new Date(now.getTime() - 120 * MS_PER_DAY),
+    });
+    const a = await insertComponent(tx, {
+      pageId: testPage.id,
+      monitorId: first.id,
+    });
+    await insertComponent(tx, { pageId: testPage.id, monitorId: second.id });
+    const base = monthStart(key(1)).getTime() + 5 * MS_PER_DAY;
+    // the two monitors are down over the same two hours, shifted by one
+    for (const [monitorId, offset] of [
+      [first.id, 0],
+      [second.id, 3_600_000],
+    ]) {
+      await tx.insert(monitorIncidentTable).values({
+        workspaceId: teamWorkspaceId,
+        monitorId,
+        startedAt: new Date(base + offset),
+        createdAt: new Date(base + offset),
+        resolvedAt: new Date(base + offset + twoHours),
+      });
+    }
+    await insertImpactReport(tx, {
+      pageId: testPage.id,
+      pageComponentId: a.id,
+      impact: "partial_outage",
+      from: new Date(base + 10 * MS_PER_DAY),
+      to: new Date(base + 10 * MS_PER_DAY + twoHours),
+    });
+    return testPage;
+  }
+
+  const read = (ctx: ServiceContext, pageId: number) =>
+    getUptimeHistory({
+      ctx,
+      input: { pageId },
+      pipes: makePipes([]),
+      runsPipes: makeRunsPipes(),
+      now,
+      sleep: noSleep,
+    });
+
+  test("no policy, no verdict", async () => {
+    await withTestTransaction(async (tx) => {
+      const testPage = await setup(tx, null);
+      const res = await read({ ...userCtx, db: tx }, testPage.id);
+      expect(res.sla).toBeNull();
+    });
+  });
+
+  test("combined downtime merges components and applies the policy's impact weights", async () => {
+    await withTestTransaction(async (tx) => {
+      const policy = await tx
+        .insert(slaPolicy)
+        .values({
+          workspaceId: teamWorkspaceId,
+          name: "Enterprise",
+          type: "page",
+          target: 99_500,
+          configuration: {
+            impactWeights: {
+              degraded: 0,
+              partialOutage: 100,
+              majorOutage: 100,
+            },
+          },
+        })
+        .returning()
+        .get();
+      const testPage = await setup(tx, policy.id);
+      const res = await read({ ...userCtx, db: tx }, testPage.id);
+
+      // 3h of overlapping outages once, plus the partial outage in full
+      const month = res.sla?.months[key(1)];
+      expect(month?.downtimeMs).toBe(3 * 3_600_000 + twoHours);
+      expect(month?.totalMs).toBe(
+        monthDays(`${key(1)}-01`).length * MS_PER_DAY,
+      );
+      // 5h is under the 3.6h a 30-day month allows at 99.5%
+      expect(month?.met).toBe(false);
+      expect(res.sla?.missed).toBe(1);
+      expect(res.sla?.policy.target).toBe(99_500);
+      // months before the page existed carry no verdict
+      expect(res.sla?.months[key(6)]).toBeNull();
+      // nothing down this month, so the whole month's allowance is left
+      expect(res.sla?.budgetLeftMs).toBe(
+        Math.round(monthDays(`${key(0)}-01`).length * MS_PER_DAY * 0.005),
+      );
+    });
+  });
+
+  test("a page without its own policy takes the workspace default", async () => {
+    await withTestTransaction(async (tx) => {
+      await tx.insert(slaPolicy).values({
+        workspaceId: teamWorkspaceId,
+        name: "Default",
+        type: "page",
+        isDefault: true,
+        target: 99_000,
+        configuration: {},
+      });
+      const testPage = await setup(tx, null);
+      const res = await read({ ...userCtx, db: tx }, testPage.id);
+      expect(res.sla?.policy.isDefault).toBe(true);
+      // default weights: the partial outage counts half, 4h in total
+      expect(res.sla?.months[key(1)]?.downtimeMs).toBe(4 * 3_600_000);
+      expect(res.sla?.months[key(1)]?.met).toBe(true);
     });
   });
 });

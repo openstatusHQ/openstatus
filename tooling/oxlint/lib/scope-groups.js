@@ -54,6 +54,8 @@ export const FOLDER_GROUP = {
   "page-component": "pages",
   "page-component-group": "pages",
   import: "pages",
+  "sla-policy": "pages",
+  "sla-report": "pages",
   "status-report": "incidents",
   incident: "incidents",
   maintenance: "incidents",

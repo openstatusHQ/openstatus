@@ -20,6 +20,8 @@ import { pageComponentRouter } from "./router/pageComponent";
 import { pageSubscriberRouter } from "./router/pageSubscriber";
 import { playbookRouter } from "./router/playbook";
 import { privateLocationRouter } from "./router/privateLocation";
+import { slaPolicyRouter } from "./router/slaPolicy";
+import { slaReportRouter } from "./router/slaReport";
 import { statusPageRouter } from "./router/statusPage";
 import { statusReportRouter } from "./router/statusReport";
 import { tinybirdRouter } from "./router/tinybird";
@@ -48,6 +50,8 @@ export const edgeRouter = createTRPCRouter({
   maintenance: maintenanceRouter,
   maintenanceWindow: maintenanceWindowRouter,
   playbook: playbookRouter,
+  slaPolicy: slaPolicyRouter,
+  slaReport: slaReportRouter,
   member: memberRouter,
   checker: checkerRouter,
   feedback: feedbackRouter,

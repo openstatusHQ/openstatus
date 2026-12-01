@@ -47,6 +47,7 @@ import {
   rarelyOpensOutages,
   reportRange,
 } from "@/data/monitor-report.client";
+import { formatSlaTarget } from "@/data/sla-policies.client";
 import {
   type CheckCounts,
   checkHistorySince,
@@ -59,20 +60,43 @@ import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
 
+/** Red when a target is set and the value is under it. */
+function Judged({
+  value,
+  target,
+  children,
+}: {
+  value: number | null;
+  target: number | null;
+  children: React.ReactNode;
+}) {
+  return target !== null && value !== null && value < target ? (
+    <Text tone="destructive">{children}</Text>
+  ) : (
+    children
+  );
+}
+
 function ChecksItem({
   label,
   checks,
+  target,
 }: {
   label: string;
   checks: Checks | null;
+  /** SLA target in percent */
+  target: number | null;
 }) {
+  const success = checkSuccess(checks);
   return (
     <MetricStripItem>
       <MetricStripLabel>{label}</MetricStripLabel>
       <MetricStripValue>
-        {formatAvailability(checkSuccess(checks))}
+        <Judged value={success} target={target}>
+          {formatAvailability(success)}
+        </Judged>
         {checks && checks.error > 0 ? (
-          <MetricStripAside wide>
+          <MetricStripAside wide below>
             {formatNumber(checks.error)} failed
           </MetricStripAside>
         ) : null}
@@ -137,6 +161,8 @@ export function Client() {
   const source =
     requestedSource === "runs" && !showRuns ? "requests" : requestedSource;
   const incidents = examples ? [] : report.incidents;
+  const sla = examples ? null : report.sla;
+  const target = sla ? sla.policy.target / 1000 : null;
   const months = historyMonths(reportMonths, incidents, requests, runs);
   const since = checkHistorySince(history?.days ?? []);
   const partial = source === "runs" ? history?.runsPartial : history?.partial;
@@ -156,6 +182,7 @@ export function Client() {
       month={month}
       onMonthChange={(next) => setSearchParams({ month: next })}
       now={now}
+      target={target}
     />
   );
 
@@ -233,15 +260,46 @@ export function Client() {
             <MetricStripItem>
               <MetricStripLabel>Availability</MetricStripLabel>
               <MetricStripValue>
-                {formatAvailability(report.availability)}
-                <MetricStripAside wide>outages</MetricStripAside>
+                <Judged value={report.availability} target={target}>
+                  {formatAvailability(report.availability)}
+                </Judged>
+                <MetricStripAside wide below>
+                  {sla
+                    ? `target ${formatSlaTarget(sla.policy.target)}`
+                    : "outages"}
+                </MetricStripAside>
               </MetricStripValue>
             </MetricStripItem>
+            {sla && sla.budgetLeftMs !== null ? (
+              <MetricStripItem>
+                <MetricStripLabel>Budget this month</MetricStripLabel>
+                <MetricStripValue>
+                  {sla.budgetLeftMs < 0 ? (
+                    <Text tone="destructive">
+                      {formatDurationShort(-sla.budgetLeftMs)}
+                    </Text>
+                  ) : (
+                    formatDurationShort(sla.budgetLeftMs)
+                  )}
+                  <MetricStripAside wide below>
+                    {sla.budgetLeftMs >= 0 ? "left" : "over budget"}
+                  </MetricStripAside>
+                </MetricStripValue>
+              </MetricStripItem>
+            ) : null}
             {isLimited ? null : (
               <>
-                <ChecksItem label="Requests" checks={sumChecks(requests)} />
+                <ChecksItem
+                  label="Requests"
+                  checks={sumChecks(requests)}
+                  target={target}
+                />
                 {showRuns ? (
-                  <ChecksItem label="Runs" checks={sumChecks(runs)} />
+                  <ChecksItem
+                    label="Runs"
+                    checks={sumChecks(runs)}
+                    target={target}
+                  />
                 ) : null}
               </>
             )}
@@ -252,7 +310,7 @@ export function Client() {
                   ? formatDurationShort(report.downtimeMs)
                   : "—"}
                 {report.excusedMs > 0 ? (
-                  <MetricStripAside wide>
+                  <MetricStripAside wide below>
                     {formatDurationShort(report.excusedMs)} excused
                   </MetricStripAside>
                 ) : null}

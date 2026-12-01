@@ -109,6 +109,14 @@
       "import": "./src/sso/index.ts",
       "types": "./src/sso/index.ts"
     },
+    "./sla-report": {
+      "import": "./src/sla-report/index.ts",
+      "types": "./src/sla-report/index.ts"
+    },
+    "./sla-policy": {
+      "import": "./src/sla-policy/index.ts",
+      "types": "./src/sla-policy/index.ts"
+    },
     "./playbook": {
       "import": "./src/playbook/index.ts",
       "types": "./src/playbook/index.ts"
