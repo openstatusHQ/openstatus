@@ -1,9 +1,16 @@
 # TECH — On-call
 
-**Status:** Draft
+**Status:** Superseded for data model and page lifecycle
 **Date:** 2026-11-28
 **Scope:** v0
 **Companions:** `PRD.md`, `DESIGN.md`
+
+> **Superseded for data model and page lifecycle.** This document is history.
+> Do not use it for new work. Current planning is
+> [`plans/README.md`](./plans/README.md).
+> Known stale parts: computed rotation and its schema, monitor-bound page tables,
+> escalation policy targets, stored device readiness, session-token auth. The
+> Effect layers, retry shape, claim pattern, and API sketch remain useful.
 
 ---
 

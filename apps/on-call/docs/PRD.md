@@ -1,10 +1,15 @@
 # PRD — On-call
 
-**Status:** Draft
+**Status:** Superseded
 **Date:** 2026-11-28
 **Owner:** TBD
 **Scope:** v0 for small teams
 **Companions:** `DESIGN.md`, `TECH.md`, `PLAN.md`
+
+> **Superseded.** This document is history. Do not use it for new work.
+> Current planning is [`plans/README.md`](./plans/README.md).
+> Known stale parts: computed weekly rotation, monitor as page origin, five page
+> states, admin-only configuration, blocked unready responders.
 
 ---
 
