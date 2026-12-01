@@ -1,10 +1,15 @@
 # Design — On-call
 
-**Status:** Draft
+**Status:** Superseded
 **Date:** 2026-11-28
 **Scope:** v0 for small teams
 **Companions:** `PRD.md`, `TECH.md`, `PLAN.md` in this folder, `DESIGN.md` at
 the repository root
+
+> **Superseded.** This document is history. Do not use it for new work.
+> Current planning is [`plans/README.md`](./plans/README.md).
+> Known stale parts: computed weekly rotation and four-week grid, monitor detail
+> aside, monitor-oriented page copy, mobile sign-in without the browser handoff.
 
 ---
 
