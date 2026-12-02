@@ -1,3 +1,5 @@
+> Consolidated into [ON-CALL-MVP-PLAN.md](./ON-CALL-MVP-PLAN.md). This file is kept for history.
+
 # 10 — Acknowledgement awareness and audit
 
 **Status:** Draft — acknowledgement rules locked

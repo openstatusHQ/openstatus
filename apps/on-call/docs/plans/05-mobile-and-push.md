@@ -1,3 +1,5 @@
+> Consolidated into [ON-CALL-MVP-PLAN.md](./ON-CALL-MVP-PLAN.md). This file is kept for history.
+
 # 05 — Mobile and push
 
 **Status:** Draft

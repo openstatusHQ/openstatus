@@ -1,3 +1,5 @@
+> Consolidated into [ON-CALL-MVP-PLAN.md](./ON-CALL-MVP-PLAN.md). This file is kept for history.
+
 # 14 — Retention and failure handling (open)
 
 **Status:** Draft — open questions, senior sign-off required

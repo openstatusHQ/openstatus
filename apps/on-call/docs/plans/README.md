@@ -1,3 +1,5 @@
+> Consolidated into [ON-CALL-MVP-PLAN.md](./ON-CALL-MVP-PLAN.md). This file is kept for history.
+
 # On-call plan set
 
 **Status:** Draft
@@ -14,6 +16,9 @@ earlier five-feature MVP scope. OpenStatus monitors are not an on-call event
 source in the MVP.
 
 ## Reading order
+
+Read [`ON-CALL-MVP-PLAN.md`](./ON-CALL-MVP-PLAN.md) first. It is the
+consolidated document; the numbered files below are kept for history.
 
 | Order | File | Covers | Status |
 | --- | --- | --- | --- |
