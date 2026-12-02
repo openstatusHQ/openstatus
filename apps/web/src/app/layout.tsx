@@ -22,32 +22,17 @@ import { TRPCReactQueryProvider } from "@/trpc/rq-client";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
-const calSans = LocalFont({
-  src: "../public/fonts/CalSans-SemiBold.ttf",
-  variable: "--font-cal",
-});
-
 const commitMono = LocalFont({
   src: [
     {
-      path: "../public/fonts/CommitMono-400-Regular.otf",
+      path: "../public/fonts/CommitMono-400-Regular.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../public/fonts/CommitMono-400-Italic.otf",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../public/fonts/CommitMono-700-Regular.otf",
+      path: "../public/fonts/CommitMono-700-Regular.woff2",
       weight: "700",
       style: "normal",
-    },
-    {
-      path: "../public/fonts/CommitMono-700-Italic.otf",
-      weight: "700",
-      style: "italic",
     },
   ],
   variable: "--font-commit-mono",
@@ -73,7 +58,7 @@ export default function RootLayout({
       <body
         className={`${
           inter.className
-        } ${inter.variable} ${calSans.variable} ${commitMono.variable} antialiased`}
+        } ${inter.variable} ${commitMono.variable} antialiased`}
       >
         <PlausibleProvider domain="openstatus.dev">
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
