@@ -104,29 +104,10 @@ or spec that names things differently is wrong, not the table.
 - The `test` turbo task is deliberately uncached — results depend on database
   state that is not in the input hash. Do not "fix" it.
 
-## Comment discipline
+## Comments and casts
 
-Default to no comments. Code and identifiers already say *what*. Write a comment
-only when the *why* is not visible: a non-obvious invariant, a workaround for a
-specific bug, a constraint imposed from outside the file, a `// safe because …`
-above an unavoidable cast.
-
-- 1 short line where possible, 3 lines max. Never multi-paragraph JSDoc.
-- Strip: restatements of the code, the name of the caller, history ("added for
-  X"), PR or task context. That belongs in the commit message.
-- JSDoc on an exported symbol is fine when the signature alone is ambiguous —
-  one sentence, not a tutorial.
-
-## Type cast discipline
-
-`as unknown as X`, `as never` and `as any` are sometimes unavoidable at
-boundaries with external SDKs or at registry-style dispatch. When you need one:
-
-- **Centralize it in a named helper** whose name states the intent
-  (`asUIMessages`, `renderToolDraft`). Do not scatter the same cast.
-- **Comment the runtime guarantee** above the helper, so a future reader can
-  check whether it still holds.
-- A scattered `as never` is usually a missing helper.
+Default to no comments; write one only when the *why* is not visible. An
+unavoidable cast goes in one named helper. `REVIEW.md` holds the full standard.
 
 ## Escape hatches
 
@@ -156,6 +137,7 @@ a change through.
 
 ## Package context
 
+- `REVIEW.md` — what a reviewer holds a diff to: comments, casts, the rules no check covers. Read it to review, not to write
 - `DESIGN.md` — what good UI looks like: hierarchy, compound kits, tokens, motion, a11y
 - `packages/services/AGENTS.md` — service verbs, audit log, scope enforcement
 - `packages/ui/AGENTS.md` — stock shadcn vs. the published blocks registry
