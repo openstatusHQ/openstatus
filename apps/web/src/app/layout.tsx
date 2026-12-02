@@ -20,11 +20,7 @@ import {
 } from "../lib/metadata/shared-metadata";
 import { TRPCReactQueryProvider } from "../trpc/rq-client";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  preload: false,
-});
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 const commitMono = LocalFont({
   src: [
