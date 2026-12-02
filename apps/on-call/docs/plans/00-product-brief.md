@@ -1,3 +1,5 @@
+> Consolidated into [ON-CALL-MVP-PLAN.md](./ON-CALL-MVP-PLAN.md). This file is kept for history.
+
 # 00 — Product brief
 
 **Status:** Draft

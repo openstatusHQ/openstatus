@@ -12,7 +12,8 @@ Related design-system rules live at the repository root in `DESIGN.md`.
 
 | Document | Scope | Status | Read after |
 | --- | --- | --- | --- |
-| [`plans/README.md`](./plans/README.md) | Current planning sequence: scope, schedule, sources, pages, mobile, dashboard, delivery, beta, decisions, retention | Draft | Start here |
+| [`plans/ON-CALL-MVP-PLAN.md`](./plans/ON-CALL-MVP-PLAN.md) | Consolidated MVP plan: product, scope, schedule, sources, pages, mobile, readiness, identity, dashboard, retention, delivery, beta, decisions | Draft | Start here |
+| [`plans/README.md`](./plans/README.md) | Archive index for the numbered source plans | Draft | `plans/ON-CALL-MVP-PLAN.md` |
 | [`EVENT_SOURCES.md`](./EVENT_SOURCES.md) | Ingestion detail: generic webhook, normalisation, deduplication, severity routing | Draft — detail | `plans/README.md` |
 | [`PRD.md`](./PRD.md) | Features, blockers, launch gates, later phases | Superseded | `plans/README.md` |
 | [`DESIGN.md`](./DESIGN.md) | Dashboard screens, mobile onboarding, states, accessibility | Superseded | `plans/06-dashboard.md` |
@@ -21,13 +22,14 @@ Related design-system rules live at the repository root in `DESIGN.md`.
 
 ## Reading order
 
-1. `plans/README.md` — current sequence and decision record.
-2. `plans/02-schedule-calendar.md` — who is on call.
-3. `plans/03-event-sources.md` — how events arrive.
-4. `plans/04-escalation-pages.md` — how a page escalates.
-5. `plans/05-mobile-and-push.md` — how a phone is reached.
-6. `EVENT_SOURCES.md` — ingestion detail behind `plans/03`.
-7. `PRD.md`, `DESIGN.md`, `TECH.md`, `PLAN.md` — history only.
+1. `plans/ON-CALL-MVP-PLAN.md` — consolidated plan and decision record.
+2. `plans/README.md` — archive index for the numbered source plans.
+3. `plans/02-schedule-calendar.md` — who is on call.
+4. `plans/03-event-sources.md` — how events arrive.
+5. `plans/04-escalation-pages.md` — how a page escalates.
+6. `plans/05-mobile-and-push.md` — how a phone is reached.
+7. `EVENT_SOURCES.md` — ingestion detail behind the event-sources part.
+8. `PRD.md`, `DESIGN.md`, `TECH.md`, `PLAN.md` — history only.
 
 `plans/` is the only current planning set. Its schedules are user-defined dated
 shifts, not a hidden weekly rotation.
