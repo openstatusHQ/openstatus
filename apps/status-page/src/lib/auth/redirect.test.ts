@@ -32,7 +32,7 @@ describe("resolveRedirect", () => {
         baseUrl,
         host: "status.acme.com",
       }),
-    ).toBe("https://status.acme.com");
+    ).toBe("https://status.acme.com/");
   });
 
   it("resolves a relative path against the request host", () => {
@@ -47,9 +47,19 @@ describe("resolveRedirect", () => {
     );
   });
 
+  it("uses the first entry of a comma-separated forwarded host", () => {
+    expect(
+      resolveRedirect({
+        url: "/events",
+        baseUrl,
+        host: "status.acme.com, proxy.internal",
+      }),
+    ).toBe("https://status.acme.com/events");
+  });
+
   it("falls back to baseUrl when the host header is malformed", () => {
     expect(
-      resolveRedirect({ url: "/events", baseUrl, host: "a.com, b.com" }),
+      resolveRedirect({ url: "/events", baseUrl, host: "user@a.com" }),
     ).toBe("https://acme.openstatus.dev/events");
     expect(resolveRedirect({ url: "/events", baseUrl, host: "a.com/x" })).toBe(
       "https://acme.openstatus.dev/events",
@@ -86,7 +96,7 @@ describe("resolveRedirect", () => {
     "javascript:alert(1)",
   ])("rejects %s", (url) => {
     expect(resolveRedirect({ url, baseUrl, host: "acme.openstatus.dev" })).toBe(
-      "https://acme.openstatus.dev",
+      "https://acme.openstatus.dev/",
     );
   });
 });
