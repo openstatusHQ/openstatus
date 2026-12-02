@@ -25,6 +25,16 @@ describe("resolveRedirect", () => {
     ).toBe("https://status.acme.com/");
   });
 
+  it("rejects baseUrl's host when the request came in on a custom domain", () => {
+    expect(
+      resolveRedirect({
+        url: "https://acme.openstatus.dev/events",
+        baseUrl,
+        host: "status.acme.com",
+      }),
+    ).toBe("https://status.acme.com");
+  });
+
   it("resolves a relative path against the request host", () => {
     expect(
       resolveRedirect({ url: "/login", baseUrl, host: "status.acme.com" }),
@@ -35,6 +45,25 @@ describe("resolveRedirect", () => {
     expect(resolveRedirect({ url: "/events", baseUrl })).toBe(
       "https://acme.openstatus.dev/events",
     );
+  });
+
+  it("falls back to baseUrl when the host header is malformed", () => {
+    expect(
+      resolveRedirect({ url: "/events", baseUrl, host: "a.com, b.com" }),
+    ).toBe("https://acme.openstatus.dev/events");
+    expect(resolveRedirect({ url: "/events", baseUrl, host: "a.com/x" })).toBe(
+      "https://acme.openstatus.dev/events",
+    );
+  });
+
+  it("normalizes case and default ports on the host header", () => {
+    expect(
+      resolveRedirect({
+        url: "https://status.acme.com/events",
+        baseUrl,
+        host: "Status.Acme.com:443",
+      }),
+    ).toBe("https://status.acme.com/events");
   });
 
   it("keeps the port for local subdomains", () => {
@@ -53,6 +82,7 @@ describe("resolveRedirect", () => {
     "//example.com",
     "/\\example.com",
     "https://acme.openstatus.dev.example.com",
+    "http://acme.openstatus.dev/events",
     "javascript:alert(1)",
   ])("rejects %s", (url) => {
     expect(resolveRedirect({ url, baseUrl, host: "acme.openstatus.dev" })).toBe(
