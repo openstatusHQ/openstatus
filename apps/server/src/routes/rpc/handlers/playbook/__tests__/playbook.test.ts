@@ -89,12 +89,14 @@ afterAll(async () => {
 });
 
 describe("PlaybookService", () => {
-  test("writes, reads, lists and deletes a playbook", async () => {
+  test("creates, updates, reads, lists and deletes a playbook", async () => {
     const created = await rpc(
-      UpdatePlaybookResponseSchema,
-      "UpdatePlaybook",
+      CreatePlaybookResponseSchema,
+      "CreatePlaybook",
       {
         slug: "status-page",
+        title: "Status page",
+        description: "How we write in public.",
         content: "Sign off as {{team_name}}. Contact {{support}}.",
         variables: { team_name: "Platform", unused: "x" },
       },
@@ -152,9 +154,14 @@ describe("PlaybookService", () => {
 
   test("a playbook is not visible from another workspace", async () => {
     await rpc(
-      UpdatePlaybookResponseSchema,
-      "UpdatePlaybook",
-      { slug: "postmortem", content: "## Summary" },
+      CreatePlaybookResponseSchema,
+      "CreatePlaybook",
+      {
+        slug: "postmortem",
+        title: "Postmortem",
+        description: "The sections of our postmortems.",
+        content: "## Summary",
+      },
       key,
     );
     await trackIds();
@@ -204,7 +211,7 @@ describe("PlaybookService", () => {
     ).toBe("invalid_argument");
   });
 
-  test("a custom playbook is created once, then updated like any playbook", async () => {
+  test("a playbook is created once and only then updated, whatever its slug", async () => {
     const input = {
       slug: "database-failover",
       title: "Database failover",
@@ -214,18 +221,12 @@ describe("PlaybookService", () => {
     expect(
       (await rpcError("CreatePlaybook", { ...input, title: "" }, key)).code,
     ).toBe("invalid_argument");
-    expect(
-      (await rpcError("CreatePlaybook", { ...input, slug: "postmortem" }, key))
-        .code,
-    ).toBe("invalid_argument");
-    // an update never creates a custom slug
-    expect(
-      await rpcError(
-        "UpdatePlaybook",
-        { slug: input.slug, content: input.content },
-        key,
-      ),
-    ).toEqual({ status: 404, code: "not_found" });
+    // an update never creates, not even one of the built-in slugs
+    for (const slug of [input.slug, "incident-response"]) {
+      expect(
+        await rpcError("UpdatePlaybook", { slug, content: input.content }, key),
+      ).toEqual({ status: 404, code: "not_found" });
+    }
 
     const created = await rpc(
       CreatePlaybookResponseSchema,

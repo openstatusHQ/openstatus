@@ -1,29 +1,21 @@
 "use client";
 
 import { Info, Lock } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 
-import { Note, NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { Note, NoteButton } from "@/components/common/note/note";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
-import { UpgradeDialog } from "@/components/dialogs/upgrade";
-import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
+} from "@/components/content/billing/overlay";
 import {
   MetricStrip,
   MetricStripAside,
@@ -31,7 +23,16 @@ import {
   MetricStripLabel,
   MetricStripRow,
   MetricStripValue,
-} from "@/components/metric/metric-strip";
+} from "@/components/content/chart/metric-strip";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
+import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { MonitorHistoryOverview } from "@/components/monitor-history/monitor-history-overview";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import {
@@ -71,7 +72,7 @@ function ChecksItem({
       <MetricStripValue>
         {formatAvailability(checkSuccess(checks))}
         {checks && checks.error > 0 ? (
-          <MetricStripAside className="hidden @3xl:inline">
+          <MetricStripAside wide>
             {formatNumber(checks.error)} failed
           </MetricStripAside>
         ) : null}
@@ -172,7 +173,7 @@ export function Client() {
           </SectionDescription>
         </SectionHeader>
         {!isLimited ? (
-          <div>
+          <Text as="div">
             {source === "outages"
               ? "Availability from outages"
               : `Check success from ${source}`}{" "}
@@ -186,7 +187,7 @@ export function Client() {
               }
             />
             . Months and days in UTC.
-          </div>
+          </Text>
         ) : null}
         {!isLimited ? (
           <NoteDismissible cookieKey="note_reports_global_monitors">
@@ -233,9 +234,7 @@ export function Client() {
               <MetricStripLabel>Availability</MetricStripLabel>
               <MetricStripValue>
                 {formatAvailability(report.availability)}
-                <MetricStripAside className="hidden @3xl:inline">
-                  outages
-                </MetricStripAside>
+                <MetricStripAside wide>outages</MetricStripAside>
               </MetricStripValue>
             </MetricStripItem>
             {isLimited ? null : (
@@ -253,7 +252,7 @@ export function Client() {
                   ? formatDurationShort(report.downtimeMs)
                   : "—"}
                 {report.excusedMs > 0 ? (
-                  <MetricStripAside className="hidden @3xl:inline">
+                  <MetricStripAside wide>
                     {formatDurationShort(report.excusedMs)} excused
                   </MetricStripAside>
                 ) : null}
@@ -269,11 +268,7 @@ export function Client() {
       <Section id="history-overview">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section
-              aria-hidden
-              inert
-              className="pointer-events-none select-none"
-            >
+            <Section aria-hidden inert>
               {overview}
             </Section>
             <BillingOverlay>

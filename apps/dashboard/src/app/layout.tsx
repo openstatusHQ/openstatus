@@ -9,7 +9,7 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import LocalFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
-import { TailwindIndicator } from "@/components/tailwind-indicator";
+import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ScrollToHash } from "@/hooks/use-scroll-to-hash";
 import { auth } from "@/lib/auth";

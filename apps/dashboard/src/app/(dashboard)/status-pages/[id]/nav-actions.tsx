@@ -1,17 +1,14 @@
 "use client";
 
 import { Globe } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import {
+  AppPageAction,
+  AppPageActions,
+} from "@/components/content/layout/app-page";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { NavFeedback } from "@/components/nav/nav-feedback";
 import { getActions, getPageUrl } from "@/data/status-pages.client";
@@ -37,22 +34,15 @@ export function NavActions() {
   if (!statusPage) return null;
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <AppPageActions>
       <NavFeedback />
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="sm" className="group h-7 w-7" asChild>
-              <a href={getPageUrl(statusPage)} target="_blank" rel="noreferrer">
-                <Globe className="text-muted-foreground group-hover:text-foreground h-4 w-4" />
-              </a>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>View Page</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <AppPageAction
+        label="View Page"
+        icon={Globe}
+        href={getPageUrl(statusPage)}
+      />
       {/* no delete up here: on a nested page the bar belongs to the parent */}
       <QuickActions actions={actions} />
-    </div>
+    </AppPageActions>
   );
 }

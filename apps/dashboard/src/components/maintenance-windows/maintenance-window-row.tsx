@@ -1,15 +1,16 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   EventRow,
   EventRowActions,
   EventRowActor,
+  EventRowButton,
   EventRowContent,
   EventRowDate,
   EventRowDuration,
@@ -17,7 +18,7 @@ import {
   EventRowMeta,
   EventRowStatus,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { MaintenanceWindowRowActions } from "@/components/data-table/maintenance-windows/data-table-row-actions";
 import { FormSheetMaintenanceWindow } from "@/components/forms/maintenance-window/sheet";
 import { useMaintenanceStatus } from "@/components/maintenances/use-maintenance-status";
@@ -73,26 +74,21 @@ export function MaintenanceWindowRow({
       <EventRowDate date={from} />
       <EventRowStatus>
         <StatusDot variant={maintenanceStatusConfig[status].variant} />
-        <span>{maintenanceStatusConfig[status].label}</span>
+        <Text>{maintenanceStatusConfig[status].label}</Text>
       </EventRowStatus>
       <EventRowContent>
         <EventRowTitle>{window.title}</EventRowTitle>
         <EventRowMeta>
           {meta.map((item, i) => (
-            <span key={i}>{item}</span>
+            <Text key={i}>{item}</Text>
           ))}
         </EventRowMeta>
       </EventRowContent>
       <EventRowActions>
         {status === "completed" ? null : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7"
-            onClick={() => setEditOpen(true)}
-          >
+          <EventRowButton variant="outline" onClick={() => setEditOpen(true)}>
             Edit
-          </Button>
+          </EventRowButton>
         )}
       </EventRowActions>
       <EventRowActor actor={window.createdByUser} label="Created by" optional />

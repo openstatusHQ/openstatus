@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@openstatus/api";
 import { monitorRegions } from "@openstatus/db/src/schema/constants";
 import { startOfDay, subDays } from "date-fns";
 
-import type { MetricStatus } from "@/components/metric/metric-strip";
+import type { MetricStatus } from "@/components/content/chart/metric-strip";
 import { formatMilliseconds } from "@/lib/formatter";
 
 import { getMonitorHealth } from "./monitors.client";

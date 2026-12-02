@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowUpRight,
   Notification,
   BookOpen,
   Api,
@@ -19,11 +18,17 @@ import {
   Speed,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
-import Link from "next/link";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 
+import { OnboardingResultHeading } from "@/components/content/onboarding/layout";
+import {
+  OnboardingFeatureLabel,
+  OnboardingFeatureLink,
+  OnboardingFeatureList,
+  OnboardingResultGroup,
+  OnboardingResultPanel,
+} from "@/components/content/onboarding/panels";
 import { QuestionForm } from "@/components/forms/onboarding/question";
-import { OnboardingResultHeading } from "@/components/layout/onboarding-layout";
-import { cn } from "@/lib/utils";
 
 type FeatureLinkItem = {
   name: string;
@@ -150,82 +155,50 @@ const FEATURE_CATEGORIES: { label: string; items: FeatureLinkItem[] }[] = [
   },
 ];
 
-export function FeatureBadgeWall({
-  className,
-  ...props
-}: Omit<React.ComponentProps<"div">, "children">) {
+export function FeatureBadgeWall() {
   return (
-    <div
-      className={cn("flex flex-col gap-3 md:min-h-0 md:flex-1", className)}
-      {...props}
-    >
+    <OnboardingResultGroup fill>
       <OnboardingResultHeading>
         What else openstatus can do
       </OnboardingResultHeading>
-      <div className="border-border bg-background rounded-md border p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
-        <div className="flex flex-col gap-4">
+      <OnboardingResultPanel scroll>
+        <Stack gap="4">
           {FEATURE_CATEGORIES.map((category) => (
-            <section key={category.label} className="flex flex-col gap-2">
-              <p className="font-commit-mono text-muted-foreground text-xs tracking-wide uppercase">
-                {category.label}
-              </p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            <Stack as="section" key={category.label} gap="2">
+              <OnboardingFeatureLabel>{category.label}</OnboardingFeatureLabel>
+              <OnboardingFeatureList>
                 {category.items.map((item) => (
-                  <FeatureLink key={item.name} item={item} />
+                  <OnboardingFeatureLink
+                    key={item.name}
+                    href={item.href}
+                    icon={item.icon}
+                    external={item.external}
+                  >
+                    {item.name}
+                  </OnboardingFeatureLink>
                 ))}
-              </div>
-            </section>
+              </OnboardingFeatureList>
+            </Stack>
           ))}
-        </div>
-      </div>
-    </div>
+        </Stack>
+      </OnboardingResultPanel>
+    </OnboardingResultGroup>
   );
 }
 
 export function QuestionPanel({
   onSubmit,
-  className,
-  ...props
-}: Omit<React.ComponentProps<"div">, "children" | "onSubmit"> & {
+}: {
   onSubmit: (values: { source: string; other?: string }) => Promise<void>;
 }) {
   return (
-    <div className={cn("flex flex-col gap-3", className)} {...props}>
+    <OnboardingResultGroup>
       <OnboardingResultHeading>
         How did you hear about openstatus?
       </OnboardingResultHeading>
-      <div className="border-border bg-background rounded-md border p-4">
+      <OnboardingResultPanel>
         <QuestionForm onSubmit={onSubmit} />
-      </div>
-    </div>
-  );
-}
-
-function FeatureLink({
-  item,
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Link>, "href" | "children"> & {
-  item: FeatureLinkItem;
-}) {
-  const externalProps = item.external
-    ? { target: "_blank" as const, rel: "noopener noreferrer" }
-    : {};
-  return (
-    <Link
-      className={cn(
-        "group font-commit-mono text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors",
-        className,
-      )}
-      href={item.href}
-      {...externalProps}
-      {...props}
-    >
-      <item.icon className="size-3" />
-      <span>{item.name}</span>
-      {item.external ? (
-        <ArrowUpRight className="text-muted-foreground/70 group-hover:text-foreground size-3" />
-      ) : null}
-    </Link>
+      </OnboardingResultPanel>
+    </OnboardingResultGroup>
   );
 }

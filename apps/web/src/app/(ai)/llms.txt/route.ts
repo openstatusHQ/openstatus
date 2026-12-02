@@ -1,7 +1,7 @@
 import {
   PRODUCT_CONTEXT_MARKDOWN,
   PRODUCT_SUMMARY,
-} from "../../../content/llms-context";
+} from "@/content/llms-context";
 import {
   type MDXData,
   getBlogPosts,
@@ -15,8 +15,8 @@ import {
   getUnrelatedPages,
   getUseCasePages,
   isIndexable,
-} from "../../../content/utils";
-import { POPULAR_STATUS_SLUGS } from "../../../data/popular-status";
+} from "@/content/utils";
+import { POPULAR_STATUS_SLUGS } from "@/data/popular-status";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;

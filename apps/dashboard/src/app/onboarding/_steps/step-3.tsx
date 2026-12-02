@@ -11,15 +11,19 @@ import {
   StatusPage,
   Invite,
 } from "@openstatus/icons";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { AgentPromptButton } from "@/components/common/agent-prompt-button";
+import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
 import { Code } from "@/components/common/code";
-import { Link as CommonLink } from "@/components/common/link";
-import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
+import { Link as CommonLink } from "@/components/common/link/link";
+import { QuickLink } from "@/components/common/link/quick-link";
 import {
   FormCard,
   FormCardContent,
@@ -28,7 +32,7 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -38,7 +42,8 @@ import {
   OnboardingStepHeader,
   OnboardingStepTitle,
   OnboardingStepper,
-} from "@/components/layout/onboarding-layout";
+} from "@/components/content/onboarding/layout";
+import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
 import {
   FeatureBadgeWall,
   QuestionPanel,
@@ -107,45 +112,36 @@ export function Step3({
             Jump into the product and explore what openstatus can do.
           </OnboardingStepDescription>
         </OnboardingStepHeader>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <Grid cols={{ sm: "2" }} gap="2">
           {quickLinks.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className="border-border bg-background font-commit-mono text-muted-foreground hover:bg-accent hover:text-accent-foreground flex items-center gap-2 rounded-md border px-4 py-2 text-sm transition-colors"
-            >
-              <link.icon className="h-4 w-4" />
+            <QuickLink key={link.name} href={link.href} icon={link.icon}>
               {link.name}
-            </Link>
+            </QuickLink>
           ))}
-        </div>
-        <div className="flex flex-col gap-2">
-          <OnboardingActions className="flex-wrap">
+        </Grid>
+        <Stack gap="2">
+          <OnboardingActions wrap>
             <Button asChild>
               <Link href="/overview">
-                Continue <Next className="size-3" />
+                Continue <Icon icon={Next} size="3" />
               </Link>
             </Button>
             <Button variant="ghost" asChild>
-              <a
+              <Link
                 href="https://cal.com/team/openstatus/15min"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <Calendar className="size-3" />
+                <Icon icon={Calendar} size="3" />
                 Talk to a founder
-              </a>
+              </Link>
             </Button>
           </OnboardingActions>
-          <p className="text-muted-foreground text-xs">
+          <Text as="p" tone="muted" size="xs">
             SOC2 audit incoming? Ping us to try the Team plan.
-          </p>
-        </div>
-        <AgentPromptButton
-          source="onboarding"
-          size="default"
-          className="w-full shrink-0"
-        >
+          </Text>
+        </Stack>
+        <AgentPromptButton source="onboarding" size="default" block>
           Copy a prompt for your agent
         </AgentPromptButton>
         <NoClickopsCard />
@@ -172,7 +168,7 @@ function NoClickopsCard() {
   const hasKeys = (apiKeys?.length ?? 0) > 0;
 
   return (
-    <FormCard id="agent-first" className="shrink-0">
+    <FormCard id="agent-first" shrink={false}>
       <FormCardHeader>
         <FormCardTitle>Agent-first, no clickops</FormCardTitle>
         <FormCardDescription>
@@ -204,8 +200,8 @@ function NoClickopsCard() {
           .
         </FormCardDescription>
       </FormCardHeader>
-      <FormCardContent className="flex-1">
-        <Code className="h-full">{TERRAFORM_SNIPPET}</Code>
+      <FormCardContent grow>
+        <Code fill>{TERRAFORM_SNIPPET}</Code>
       </FormCardContent>
       <FormCardFooter>
         <FormCardFooterInfo>

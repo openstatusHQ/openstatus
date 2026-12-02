@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PagerDutySchema } from "@openstatus/notification-pagerduty";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
@@ -13,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { parseAsString, useQueryState } from "nuqs";
@@ -25,8 +25,9 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -43,7 +44,6 @@ export function FormPagerDuty({
   monitors,
   defaultValues,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
@@ -146,12 +146,8 @@ export function FormPagerDuty({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -184,7 +180,7 @@ export function FormPagerDuty({
               </FormItem>
             )}
           />
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
@@ -193,7 +189,7 @@ export function FormPagerDuty({
             >
               Send Test
             </Button>
-          </div>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -227,7 +223,7 @@ export function FormPagerDuty({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

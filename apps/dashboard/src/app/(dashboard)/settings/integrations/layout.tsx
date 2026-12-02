@@ -1,12 +1,13 @@
+import { Tabs } from "@/app/(dashboard)/settings/tabs";
+import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
   AppHeaderActions,
   AppHeaderContent,
-} from "@/components/nav/app-header";
+} from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
-import { Tabs } from "../tabs";
 import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
 
@@ -20,7 +21,7 @@ export default async function Layout({
 
   return (
     <HydrateClient>
-      <div>
+      <AppPage>
         <AppHeader>
           <AppHeaderContent>
             <AppSidebarTrigger />
@@ -31,8 +32,8 @@ export default async function Layout({
           </AppHeaderActions>
         </AppHeader>
         <Tabs />
-        <main className="w-full flex-1">{children}</main>
-      </div>
+        <AppPageMain>{children}</AppPageMain>
+      </AppPage>
     </HydrateClient>
   );
 }

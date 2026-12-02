@@ -4735,7 +4735,7 @@
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the new playbook (required): lowercase letters, digits and single\n hyphens, max 64 characters. It cannot be one of the built-in slugs\n (incident-response, status-page, maintenance-windows, postmortem) and\n cannot be changed later."
+            "description": "Slug of the new playbook (required): lowercase letters, digits and single\n hyphens, max 64 characters. It cannot be changed later. The dashboard\n suggests incident-response, status-page, maintenance-windows and\n postmortem; any other slug counts towards the limit of 20."
           },
           "title": {
             "type": "string",
@@ -4774,7 +4774,7 @@
         },
         "title": "CreatePlaybookRequest",
         "additionalProperties": false,
-        "description": "CreatePlaybookRequest is the request to create a custom playbook."
+        "description": "CreatePlaybookRequest is the request to create the playbook of a slug."
       },
       "openstatus.playbook.v1.CreatePlaybookRequest.VariablesEntry": {
         "type": "object",
@@ -4813,7 +4813,7 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to delete (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to delete (required): lowercase letters,\n digits and single hyphens, max 64 characters."
           }
         },
         "title": "DeletePlaybookRequest",
@@ -4842,7 +4842,7 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to retrieve (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to retrieve (required): lowercase letters,\n digits and single hyphens, max 64 characters."
           }
         },
         "title": "GetPlaybookRequest",
@@ -4988,7 +4988,7 @@
             "title": "slug",
             "maxLength": 64,
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "Slug of the playbook to write (required): lowercase letters,\n digits and single hyphens, max 64 characters. Built-in slugs come with a\n default title and description: incident-response, status-page,\n maintenance-windows, postmortem. Any other slug is a custom playbook."
+            "description": "Slug of the playbook to update (required): lowercase letters,\n digits and single hyphens, max 64 characters."
           },
           "content": {
             "type": "string",
@@ -5013,19 +5013,19 @@
             "title": "title",
             "maxLength": 100,
             "minLength": 1,
-            "description": "Name of the playbook (1 to 100 characters). Left out, the stored title is\n kept, or the default of a built-in slug on its first write."
+            "description": "Name of the playbook (1 to 100 characters). Left out, the stored title is\n kept."
           },
           "description": {
             "type": ["string", "null"],
             "title": "description",
             "maxLength": 500,
             "minLength": 1,
-            "description": "What the playbook covers (1 to 500 characters). Left out, the stored\n description is kept, or the default of a built-in slug on its first write."
+            "description": "What the playbook covers (1 to 500 characters). Left out, the stored\n description is kept."
           }
         },
         "title": "UpdatePlaybookRequest",
         "additionalProperties": false,
-        "description": "UpdatePlaybookRequest is the request to write the playbook of a slug."
+        "description": "UpdatePlaybookRequest is the request to update the playbook of a slug."
       },
       "openstatus.playbook.v1.UpdatePlaybookRequest.VariablesEntry": {
         "type": "object",
@@ -10985,7 +10985,7 @@
       "post": {
         "tags": ["PlaybookService"],
         "summary": "CreatePlaybook",
-        "description": "CreatePlaybook creates a custom playbook under a new slug. It fails when\n the slug is taken or is one of the built-in slugs.",
+        "description": "CreatePlaybook creates the playbook of a slug. It fails when the workspace\n already has a playbook under that slug.",
         "operationId": "PlaybookService_CreatePlaybook",
         "requestBody": {
           "content": {
@@ -11245,7 +11245,7 @@
       "post": {
         "tags": ["PlaybookService"],
         "summary": "UpdatePlaybook",
-        "description": "UpdatePlaybook replaces the text and variables of a playbook. A built-in\n slug is created on its first write; an unknown custom slug is not found.",
+        "description": "UpdatePlaybook replaces the text and variables of an existing playbook. A\n slug the workspace has no playbook under is not found; it never creates one.",
         "operationId": "PlaybookService_UpdatePlaybook",
         "requestBody": {
           "content": {

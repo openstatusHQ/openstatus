@@ -4,6 +4,7 @@ import {
   currentImpactsFromUpdates,
   peakImpactsFromUpdates,
 } from "@openstatus/db/src/schema/page_components/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -14,7 +15,7 @@ import {
   ComponentListEmpty,
   ComponentListItem,
   ComponentListName,
-} from "@/components/content/component-list";
+} from "@/components/content/detail/component-list";
 import {
   DetailActions,
   DetailAside,
@@ -29,9 +30,10 @@ import {
   DetailSectionTitle,
   DetailTitle,
   DetailTitleRow,
-} from "@/components/content/detail";
-import { SectionGroup } from "@/components/content/section";
-import { Timeline } from "@/components/content/timeline";
+  DetailSectionCount,
+} from "@/components/content/detail/detail";
+import { Timeline } from "@/components/content/detail/timeline";
+import { SectionGroup } from "@/components/content/layout/section";
 import { Notifications } from "@/components/status-pages/notifications";
 import { StatusReportActions } from "@/components/status-reports/status-report-actions";
 import { StatusReportComposer } from "@/components/status-reports/status-report-composer";
@@ -117,9 +119,7 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
           <DetailSection>
             <DetailSectionTitle variant="heading">
               Updates
-              <span className="text-muted-foreground ml-2 font-mono text-xs font-normal">
-                {updates.length}
-              </span>
+              <DetailSectionCount>{updates.length}</DetailSectionCount>
             </DetailSectionTitle>
             <Timeline>
               <StatusReportComposer
@@ -167,9 +167,9 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
               <ComponentListEmpty />
             )}
             {resolved ? null : (
-              <p className="text-muted-foreground text-sm">
+              <Text as="p" tone="muted" size="sm">
                 Peak impact so far. Change the current impact in the composer.
-              </p>
+              </Text>
             )}
           </DetailSection>
           <DetailSection>

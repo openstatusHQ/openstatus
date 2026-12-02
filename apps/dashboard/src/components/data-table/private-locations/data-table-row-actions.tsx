@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useRef } from "react";
 
+import { HiddenTrigger } from "@/components/common/button/hidden-trigger";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetPrivateLocation } from "@/components/forms/private-location/sheet";
 import { getActions } from "@/data/notifications.client";
@@ -77,9 +78,7 @@ export function DataTableRowActions(props: DataTableRowActionsProps) {
           });
         }}
       >
-        <button ref={buttonRef} type="button" className="sr-only">
-          Open sheet
-        </button>
+        <HiddenTrigger ref={buttonRef}>Open sheet</HiddenTrigger>
       </FormSheetPrivateLocation>
     </>
   );

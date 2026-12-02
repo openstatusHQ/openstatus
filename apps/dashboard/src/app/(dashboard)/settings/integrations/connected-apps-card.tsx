@@ -1,18 +1,12 @@
 "use client";
 
 import { ExternalLink, Plug } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 
-import { Link } from "@/components/common/link";
-import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { columns } from "@/components/data-table/settings/connected-apps/columns";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -21,7 +15,14 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import { columns } from "@/components/data-table/settings/connected-apps/columns";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
@@ -44,13 +45,13 @@ export function ConnectedAppsCard() {
       </FormCardHeader>
       <FormCardContent>
         {query.isPending ? (
-          <p className="text-muted-foreground text-sm">
+          <Text as="p" tone="muted" size="sm">
             Loading connected apps…
-          </p>
+          </Text>
         ) : query.isError ? (
-          <p className="text-destructive text-sm">
+          <Text as="p" tone="destructive" size="sm">
             Could not load connected apps. Reload the page to try again.
-          </p>
+          </Text>
         ) : (
           <DataTable
             columns={columns}
@@ -83,7 +84,7 @@ export function ConnectedAppsCard() {
           />
         )}
       </FormCardContent>
-      <FormCardFooter>
+      <FormCardFooter justify="start">
         <FormCardFooterInfo>
           Members can revoke their own connections; owners and admins can revoke
           any.{" "}
@@ -96,7 +97,6 @@ export function ConnectedAppsCard() {
           </Link>
           .
         </FormCardFooterInfo>
-        <div />
       </FormCardFooter>
     </FormCard>
   );

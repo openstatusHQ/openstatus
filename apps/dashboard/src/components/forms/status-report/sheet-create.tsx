@@ -1,5 +1,6 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Label } from "@openstatus/ui/components/ui/label";
 import {
@@ -14,11 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
-import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -26,7 +23,13 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import {
+  FormSheetEmpty,
+  FormSheetNotice,
+  FormSheetSection,
+} from "@/components/content/form/sheet-parts";
+import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormStatusReport } from "@/components/forms/status-report/form";
 import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
@@ -112,7 +115,7 @@ export function FormSheetStatusReportCreate({
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Status Report</FormSheetTitle>
           <FormSheetDescription>
@@ -121,7 +124,7 @@ export function FormSheetStatusReportCreate({
         </FormSheetHeader>
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
-            <div className="grid gap-1.5 px-4 py-4">
+            <FormSheetSection>
               <Label htmlFor="status-page-select">Status Page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
@@ -138,72 +141,68 @@ export function FormSheetStatusReportCreate({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormSheetSection>
             <Separator />
           </>
         ) : null}
         {unresolvedReport ? (
           <>
-            <p className="text-warning px-4 py-4 text-sm">
+            <FormSheetNotice>
               An unresolved report already exists for this page. Consider adding
-              a <span className="font-semibold">status report update</span>{" "}
-              instead.
-            </p>
+              a <Text weight="semibold">status report update</Text> instead.
+            </FormSheetNotice>
             <Separator />
           </>
         ) : null}
         {pageId !== undefined ? (
-          <FormCardGroup className="overflow-y-scroll">
-            <FormCard className="overflow-auto rounded-none border-none">
-              <FormStatusReport
-                key={pageId}
-                id="status-report-form"
-                className="my-4"
-                items={toCheckboxTreeItems(
-                  page?.pageComponents ?? [],
-                  page?.pageComponentGroups ?? [],
-                )}
-                onSubmit={async (values) => {
-                  // NOTE: for type safety, we need to check if the values have a date property
-                  // because of the union type
-                  if ("date" in values) {
-                    // every selected component gets an impact row — fresh
-                    // reports are never legacy; fallback must match the
-                    // picker's defaultImpact
-                    const componentImpacts = values.pageComponents.map(
-                      (pageComponentId) => ({
-                        pageComponentId,
-                        impact:
-                          values.componentImpacts?.find(
-                            (ci) => ci.pageComponentId === pageComponentId,
-                          )?.impact ?? ("degraded_performance" as const),
-                      }),
-                    );
-                    await createStatusReportMutation.mutateAsync({
-                      title: values.title,
-                      status: values.status,
-                      pageId,
-                      pageComponents: values.pageComponents,
-                      componentImpacts,
-                      date: values.date,
-                      message: values.message,
-                      notifySubscribers: values.notifySubscribers,
-                      incidentId,
-                    });
-                    setOpen(false);
-                  }
-                }}
-              />
-            </FormCard>
-          </FormCardGroup>
+          <FormSheetBody scroll="always">
+            <FormStatusReport
+              key={pageId}
+              id="status-report-form"
+              items={toCheckboxTreeItems(
+                page?.pageComponents ?? [],
+                page?.pageComponentGroups ?? [],
+              )}
+              onSubmit={async (values) => {
+                // NOTE: for type safety, we need to check if the values have a date property
+                // because of the union type
+                if ("date" in values) {
+                  // every selected component gets an impact row — fresh
+                  // reports are never legacy; fallback must match the
+                  // picker's defaultImpact
+                  const componentImpacts = values.pageComponents.map(
+                    (pageComponentId) => ({
+                      pageComponentId,
+                      impact:
+                        values.componentImpacts?.find(
+                          (ci) => ci.pageComponentId === pageComponentId,
+                        )?.impact ?? ("degraded_performance" as const),
+                    }),
+                  );
+                  await createStatusReportMutation.mutateAsync({
+                    title: values.title,
+                    status: values.status,
+                    pageId,
+                    pageComponents: values.pageComponents,
+                    componentImpacts,
+                    date: values.date,
+                    message: values.message,
+                    notifySubscribers: values.notifySubscribers,
+                    incidentId,
+                  });
+                  setOpen(false);
+                }
+              }}
+            />
+          </FormSheetBody>
         ) : (
-          <EmptyStateContainer className="m-4">
+          <FormSheetEmpty>
             <EmptyStateTitle>
               {pages?.length === 0
                 ? "No status pages found"
                 : "Select a status page"}
             </EmptyStateTitle>
-          </EmptyStateContainer>
+          </FormSheetEmpty>
         )}
         <FormSheetFooter>
           <Button

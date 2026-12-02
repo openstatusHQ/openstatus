@@ -4,8 +4,8 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -13,7 +13,8 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import { FormSheetNotice } from "@/components/content/form/sheet-parts";
 import {
   FormStatusReport,
   type FormValues,
@@ -48,7 +49,7 @@ export function FormSheetStatusReport({
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Status Report</FormSheetTitle>
           <FormSheetDescription>
@@ -57,24 +58,21 @@ export function FormSheetStatusReport({
         </FormSheetHeader>
         {warning ? (
           <>
-            <p className="text-warning px-4 py-4 text-sm">{warning}</p>
+            <FormSheetNotice>{warning}</FormSheetNotice>
             <Separator />
           </>
         ) : null}
-        <FormCardGroup className="overflow-y-scroll">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormStatusReport
-              id="status-report-form"
-              className="my-4"
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              items={items}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody scroll="always">
+          <FormStatusReport
+            id="status-report-form"
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            items={items}
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="status-report-form">
             Submit

@@ -26,6 +26,10 @@ Pick **Email** as the channel type and fill in two fields:
 Save the channel. It's now created but not yet attached to anything — no notifications will fire.
 
 <Aside>
+The free Hobby plan includes one notification channel for the workspace; paid plans include more. See [plan limits](/docs/reference/plan-limits#notifications).
+</Aside>
+
+<Aside>
 Channels are workspace-scoped, not monitor-scoped. One channel can be attached to many monitors, and one monitor can fan out to many channels. Treat channels like routing targets ("on-call", "platform team", "noisy-staging-channel") rather than per-monitor settings.
 </Aside>
 
@@ -38,6 +42,8 @@ That's the wiring done. From now on, when the monitor transitions into a failing
 **Checkpoint:** the monitor's **Notifications** card should now show the channel listed. If it doesn't appear in the dropdown, refresh the page once — newly created channels can take a moment to propagate to the monitor settings.
 
 ## 3. Trigger a test alert
+
+openstatus does not send a separate channel-verification email. The first real alert is the verification, so trigger one on purpose.
 
 The fastest way to see a real notification is to point a monitor at an endpoint that's guaranteed to fail, and let it run for a few checks.
 

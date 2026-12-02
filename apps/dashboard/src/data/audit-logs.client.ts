@@ -7,32 +7,32 @@ import { formatMilliseconds } from "@/lib/formatter";
 export const config = {
   "incident.created": {
     icon: Incident,
-    color: "text-destructive",
+    tone: "destructive",
     title: "Incident Created",
   },
   "incident.resolved": {
     icon: Success,
-    color: "text-success",
+    tone: "success",
     title: "Incident Resolved",
   },
   "monitor.failed": {
     icon: Failed,
-    color: "text-destructive",
+    tone: "destructive",
     title: "Monitor Failed",
   },
   "notification.sent": {
     icon: Send,
-    color: "text-info",
+    tone: "info",
     title: "Notification Sent",
   },
   "monitor.recovered": {
     icon: Success,
-    color: "text-success",
+    tone: "success",
     title: "Monitor Recovered",
   },
   "monitor.degraded": {
     icon: Alert,
-    color: "text-warning",
+    tone: "warning",
     title: "Monitor Degraded",
   },
 } as const;

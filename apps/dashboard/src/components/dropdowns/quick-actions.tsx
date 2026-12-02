@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Copy, type IconType, More, Delete } from "@openstatus/icons";
+import { type IconType, Delete } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -12,27 +13,34 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@openstatus/ui/components/ui/alert-dialog";
-import { Button } from "@openstatus/ui/components/ui/button";
+import type { Button } from "@openstatus/ui/components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
-import { Input } from "@openstatus/ui/components/ui/input";
-import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import type { DropdownMenuContentProps } from "@radix-ui/react-dropdown-menu";
 import { isTRPCClientError } from "@trpc/client";
 import type * as React from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { cn } from "@/lib/utils";
+import {
+  QuickActionsConfirmForm,
+  QuickActionsContent,
+  QuickActionsDeleteAction,
+  QuickActionsPlaceholder,
+  QuickActionsTrigger,
+} from "@/components/content/nav/quick-actions-parts";
 
-interface QuickActionsProps extends React.ComponentProps<typeof Button> {
+const FORM_ID = "form-alert-dialog";
+
+interface QuickActionsProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "className"
+> {
   align?: DropdownMenuContentProps["align"];
   side?: DropdownMenuContentProps["side"];
   actions?: {
@@ -56,7 +64,6 @@ interface QuickActionsProps extends React.ComponentProps<typeof Button> {
 export function QuickActions({
   align = "end",
   side,
-  className,
   actions,
   deleteAction,
   children,
@@ -65,7 +72,6 @@ export function QuickActions({
   const [value, setValue] = useState("");
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  const { copy, isCopied } = useCopyToClipboard();
 
   const handleDelete = async () => {
     startTransition(async () => {
@@ -102,31 +108,16 @@ export function QuickActions({
 
   // nothing to offer: no trigger, but keep its footprint so row columns stay aligned
   if (!items.length && !deleteAction) {
-    return children ? null : (
-      <span aria-hidden className={cn("block size-7 shrink-0", className)} />
-    );
+    return children ? null : <QuickActionsPlaceholder />;
   }
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          {children ?? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={className ?? "data-[state=open]:bg-accent h-7 w-7"}
-              {...props}
-            >
-              <More />
-              <span className="sr-only">Actions</span>
-            </Button>
-          )}
+          {children ?? <QuickActionsTrigger {...props} />}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} side={side} className="w-36">
-          <DropdownMenuLabel className="sr-only">
-            Quick Actions
-          </DropdownMenuLabel>
+        <QuickActionsContent align={align} side={side}>
           {items.map((item) => (
             <DropdownMenuGroup key={item.id}>
               <DropdownMenuItem
@@ -137,8 +128,8 @@ export function QuickActions({
                   item.onClick?.();
                 }}
               >
-                <item.icon className="text-muted-foreground" />
-                <span className="truncate">{item.label}</span>
+                <Icon icon={item.icon} tone="muted" />
+                <Text truncate>{item.label}</Text>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           ))}
@@ -147,13 +138,13 @@ export function QuickActions({
               {items.length ? <DropdownMenuSeparator /> : null}
               <AlertDialogTrigger asChild>
                 <DropdownMenuItem variant="destructive">
-                  <Delete className="text-muted-foreground" />
+                  <Icon icon={Delete} tone="muted" />
                   Delete
                 </DropdownMenuItem>
               </AlertDialogTrigger>
             </>
           )}
-        </DropdownMenuContent>
+        </QuickActionsContent>
       </DropdownMenu>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
@@ -174,40 +165,24 @@ export function QuickActions({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {deleteAction?.confirmationValue ? (
-          <form id="form-alert-dialog" className="space-y-1.5">
-            <p className="text-muted-foreground text-sm">
-              Type{" "}
-              <Button
-                variant="secondary"
-                size="sm"
-                type="button"
-                className="font-normal [&_svg]:size-3"
-                onClick={() =>
-                  copy(deleteAction.confirmationValue || "", {
-                    withToast: false,
-                  })
-                }
-              >
-                {deleteAction.confirmationValue}
-                {isCopied ? <Check /> : <Copy />}
-              </Button>{" "}
-              to confirm
-            </p>
-            <Input value={value} onChange={(e) => setValue(e.target.value)} />
-          </form>
+          <QuickActionsConfirmForm
+            id={FORM_ID}
+            confirmationValue={deleteAction.confirmationValue}
+            value={value}
+            onValueChange={setValue}
+          />
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel onClick={(e) => e.stopPropagation()}>
             Cancel
           </AlertDialogCancel>
-          <AlertDialogAction
-            className="bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white shadow-xs"
+          <QuickActionsDeleteAction
             disabled={
               (deleteAction?.confirmationValue &&
                 value !== deleteAction?.confirmationValue) ||
               isPending
             }
-            form="form-alert-dialog"
+            form={FORM_ID}
             type="submit"
             onClick={(e) => {
               e.preventDefault();
@@ -215,7 +190,7 @@ export function QuickActions({
             }}
           >
             {isPending ? "Deleting..." : "Delete"}
-          </AlertDialogAction>
+          </QuickActionsDeleteAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

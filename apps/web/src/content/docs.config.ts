@@ -242,6 +242,7 @@ export const docsNav: DocsNavSection[] = [
     collapsed: true,
     items: [
       { slug: "reference/overview", label: "Overview" },
+      { slug: "reference/plan-limits", label: "Plan Limits Reference" },
       {
         link: "https://api.openstatus.dev/v1",
         label: "API Reference V1 - Deprecated",

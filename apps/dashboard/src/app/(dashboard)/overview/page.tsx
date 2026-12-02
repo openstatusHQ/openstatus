@@ -7,16 +7,16 @@ import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 
-import { AgentPromptButton } from "@/components/common/agent-prompt-button";
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { NoteButton } from "@/components/common/note/note";
 import {
   Activity,
   ActivityHeader,
   type ActivityMark,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
+} from "@/components/content/detail/activity";
 import {
   ActivityCalendar,
   ActivityCalendarCell,
@@ -25,13 +25,7 @@ import {
   ActivityCalendarLegendItem,
   ActivityCalendarLegendSeparator,
   type ActivityLink,
-} from "@/components/content/activity-calendar";
-import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity-calendar";
 import {
   EventGroup,
   EventGroupCount,
@@ -39,8 +33,17 @@ import {
   EventGroupHeader,
   EventGroupHint,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -48,7 +51,7 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
 import {
   type ActivitySpan,

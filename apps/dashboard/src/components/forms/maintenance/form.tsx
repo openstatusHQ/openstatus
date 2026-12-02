@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
@@ -17,7 +18,6 @@ import { TabsContent } from "@openstatus/ui/components/ui/tabs";
 import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { addDays } from "date-fns";
@@ -26,17 +26,21 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
-import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { ProcessMessage } from "@/components/content/process-message";
+import { InlineCode } from "@/components/common/inline/code";
+import { DateTimePicker } from "@/components/common/picker/date-time-picker";
+import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormMarkdownPreview } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import { FormCardItem } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   CheckboxTree,
   type CheckboxTreeItem,
@@ -63,7 +67,6 @@ export type FormValues = z.infer<typeof schema>;
 export function FormMaintenance({
   defaultValues,
   onSubmit,
-  className,
   items,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -121,11 +124,7 @@ export function FormMaintenance({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormCardContent>
           <FormField
             control={form.control}
@@ -148,12 +147,12 @@ export function FormMaintenance({
             control={form.control}
             name="startDate"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>Start Date</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
-                    className="w-[240px]"
+                    width="field"
                     onChange={(date) => {
                       // a start moved past the end drags the end along,
                       // keeping the duration
@@ -171,17 +170,12 @@ export function FormMaintenance({
                 </FormControl>
                 <FormDescription>
                   When the maintenance starts. Shown in your timezone (
-                  <code className="font-commit-mono text-foreground/70">
-                    {timezone}
-                  </code>
-                  ) and saved as Unix time (
-                  <code className="font-commit-mono text-foreground/70">
-                    UTC
-                  </code>
+                  <InlineCode variant="muted">{timezone}</InlineCode>) and saved
+                  as Unix time (<InlineCode variant="muted">UTC</InlineCode>
                   ).
                 </FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         </FormCardContent>
@@ -191,28 +185,23 @@ export function FormMaintenance({
             control={form.control}
             name="endDate"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>End Date</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
                     onChange={field.onChange}
-                    className="w-[240px]"
+                    width="field"
                   />
                 </FormControl>
                 <FormDescription>
                   When the maintenance ends. Shown in your timezone (
-                  <code className="font-commit-mono text-foreground/70">
-                    {timezone}
-                  </code>
-                  ) and saved as Unix time (
-                  <code className="font-commit-mono text-foreground/70">
-                    UTC
-                  </code>
+                  <InlineCode variant="muted">{timezone}</InlineCode>) and saved
+                  as Unix time (<InlineCode variant="muted">UTC</InlineCode>
                   ).
                 </FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         </FormCardContent>
@@ -245,12 +234,9 @@ export function FormMaintenance({
                   />
                 </TabsContent>
                 <TabsContent value="tab-2">
-                  <div className="grid gap-2">
-                    <Label>Preview</Label>
-                    <div className="prose dark:prose-invert prose-sm text-foreground rounded-md border px-3 py-2 text-sm">
-                      <ProcessMessage value={watchMessage ?? ""} />
-                    </div>
-                  </div>
+                  <FormMarkdownPreview>
+                    <ProcessMessage value={watchMessage ?? ""} />
+                  </FormMarkdownPreview>
                 </TabsContent>
               </Tabs>
             </FormCardContent>
@@ -297,7 +283,7 @@ export function FormMaintenance({
                   <FormItem>
                     <FormLabel>Notify Subscribers</FormLabel>
                     <FormControl>
-                      <div className="flex items-center gap-2">
+                      <Stack direction="row" align="center" gap="2">
                         <Checkbox
                           id="notifySubscribers"
                           checked={field.value}
@@ -306,7 +292,7 @@ export function FormMaintenance({
                         <Label htmlFor="notifySubscribers">
                           Send notification to subscribers
                         </Label>
-                      </div>
+                      </Stack>
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
@@ -318,7 +304,7 @@ export function FormMaintenance({
             </FormCardContent>
           </>
         ) : null}
-      </form>
+      </FormRoot>
     </Form>
   );
 }

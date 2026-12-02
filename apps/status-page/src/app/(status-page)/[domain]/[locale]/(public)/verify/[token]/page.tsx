@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@openstatus/ui/lib/utils";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useMutation } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
@@ -10,9 +10,9 @@ import {
   StatusBlankContainer,
   StatusBlankContent,
   StatusBlankLink,
-  StatusBlankTitle,
-} from "../../../../../../../components/status-page/status-blank";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+} from "@/components/content/status/blank";
+import { StatusBlankResultTitle } from "@/components/content/status/blocks";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function VerifyPage() {
   const t = useExtracted();
@@ -37,15 +37,18 @@ export default function VerifyPage() {
   return (
     <StatusBlankContainer>
       <StatusBlankContent>
-        <StatusBlankTitle
-          className={cn({
-            "text-destructive": verifyEmailMutation.isError,
-            "text-success": verifyEmailMutation.isSuccess,
-          })}
+        <StatusBlankResultTitle
+          tone={
+            verifyEmailMutation.isSuccess
+              ? "success"
+              : verifyEmailMutation.isError
+                ? "destructive"
+                : undefined
+          }
         >
           {title}
-        </StatusBlankTitle>
-        <div className="flex justify-center gap-2">
+        </StatusBlankResultTitle>
+        <Stack direction="row" justify="center" gap="2">
           <StatusBlankLink
             href="/"
             disabled={
@@ -64,7 +67,7 @@ export default function VerifyPage() {
               {t("Manage")}
             </StatusBlankLink>
           )}
-        </div>
+        </Stack>
       </StatusBlankContent>
     </StatusBlankContainer>
   );

@@ -3,8 +3,8 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,7 +12,7 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormPrivateLocation,
   type FormValues,
@@ -43,20 +43,17 @@ export function FormSheetPrivateLocation({
             Configure and update the private location.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormPrivateLocation
-              monitors={monitors}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              id="private-location-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormPrivateLocation
+            monitors={monitors}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            id="private-location-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="private-location-form">
             Submit

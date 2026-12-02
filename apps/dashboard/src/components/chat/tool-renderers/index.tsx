@@ -9,7 +9,9 @@ import type { ReactNode } from "react";
 import {
   type ChangeRow,
   ChangesTable,
-} from "@/components/common/changes-table";
+} from "@/components/common/table/changes-table";
+import { DetailsTable } from "@/components/common/table/details-table";
+import { ResultTable } from "@/components/common/table/result-table";
 
 import { addPageComponentChanges } from "./add-page-component";
 import { addStatusReportUpdateChanges } from "./add-status-report-update";
@@ -21,7 +23,6 @@ import { createMaintenanceChanges } from "./create-maintenance";
 import { createMonitorChanges, formatFirstCheck } from "./create-monitor";
 import { createStatusPageChanges } from "./create-status-page";
 import { createStatusReportChanges } from "./create-status-report";
-import { DetailsTable } from "./details-table";
 import { getAuditLogChanges } from "./get-audit-log";
 import { getMaintenanceDetails } from "./get-maintenance";
 import { getMonitorDetails } from "./get-monitor";
@@ -52,7 +53,6 @@ import {
   updateMaintenanceUpdateChanges,
 } from "./maintenance-update";
 import { resolveStatusReportChanges } from "./resolve-status-report";
-import { ResultTable } from "./result-table";
 import { searchContentTable } from "./search-content";
 import { searchDocsTable } from "./search-docs";
 import {
@@ -471,7 +471,7 @@ export const toolRenderers: ToolRendererRegistry = {
   update_playbook: {
     beforeIdField: "slug",
     renderDraft: updatePlaybookChanges,
-    summary: (o) => `${o.created ? "created" : "updated"} ${o.slug}`,
+    summary: (o) => `updated ${o.slug}`,
   },
   search_docs: {
     renderResult: ({ output }) => <ResultTable {...searchDocsTable(output)} />,

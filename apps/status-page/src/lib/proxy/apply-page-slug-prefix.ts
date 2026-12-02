@@ -1,6 +1,6 @@
 import type { Page } from "@openstatus/db/src/schema";
 
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
 
 /**
  * Swaps the resolved prefix for the page slug. Custom-domain requests resolve

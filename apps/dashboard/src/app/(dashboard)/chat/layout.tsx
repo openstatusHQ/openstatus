@@ -1,11 +1,14 @@
-import { SidebarProvider } from "@openstatus/ui/components/ui/sidebar";
-
 import { ChatSessionProvider } from "@/components/chat/chat-session-context";
+import {
+  AppPageMain,
+  AppPageSplit,
+  AppPageSplitAside,
+} from "@/components/content/layout/app-page";
 import {
   AppHeader,
   AppHeaderActions,
   AppHeaderContent,
-} from "@/components/nav/app-header";
+} from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 import {
   RIGHT_SIDEBAR_COOKIE,
@@ -45,16 +48,15 @@ export default async function Layout({
           AppHeader), that pushes the page past the viewport and adds spurious
           scroll. Override to flex-fit the remaining space.
         */}
-        <SidebarProvider
+        <AppPageSplit
           defaultOpen={defaultOpen}
           cookieName={RIGHT_SIDEBAR_COOKIE}
-          className="min-h-0 flex-1 [--sidebar-width:18rem] 2xl:[--sidebar-width:24rem]"
         >
-          <main className="w-full flex-1">{children}</main>
-          <div className="hidden lg:block">
+          <AppPageMain>{children}</AppPageMain>
+          <AppPageSplitAside>
             <Sidebar />
-          </div>
-        </SidebarProvider>
+          </AppPageSplitAside>
+        </AppPageSplit>
       </ChatSessionProvider>
     </HydrateClient>
   );

@@ -12,15 +12,21 @@ A heartbeat monitor watches jobs that run on their own schedule: cron jobs, queu
 - Scheduled scripts on a server, in Kubernetes `CronJob`s or in CI.
 - Background workers that should report in at a steady pace.
 
+## Set up a heartbeat monitor
+
+1. Open [**Monitors > Create Monitor**](https://app.openstatus.dev/monitors/create) and choose **Heartbeat**.
+2. Set **Expected every** to how often the job runs and **Grace period** to how late a ping may be. Both fields are required, and you can change them later.
+3. Create the monitor. openstatus generates a unique **Ping URL** and opens the monitor's **Settings** page. Copy the URL from the **Ping URL** card; you can return to it at [**Settings > Ping URL**](https://app.openstatus.dev/monitors/_/edit#heartbeat).
+4. Add a request to that URL at the end of the job. The first ping starts the deadline; before it, the monitor sends no alerts.
+
 ## How it works
 
-1. Create a heartbeat monitor and set how often your job runs (**period**) and how late a ping may be (**grace period**).
-2. Add a request to the ping URL at the end of your job.
-3. Every ping moves the deadline to `last ping + period + grace`.
-4. If the deadline passes without a ping, the monitor goes down, an incident opens and your notification channels are alerted. The next ping recovers it and resolves the incident.
-5. If your job pings its URL followed by `/fail`, the monitor goes down the same way. The next ping to the plain URL recovers it.
+After the first ping, every ping moves the deadline to `last ping + period + grace`.
 
-Deadlines and failures are checked every minute, so an alert can arrive up to a minute later.
+1. If the deadline passes without a ping, the monitor goes down, an incident opens and your notification channels are alerted. The next ping recovers it and resolves the incident.
+2. If your job pings its URL followed by `/fail`, the monitor goes down the same way. The next ping to the plain URL recovers it.
+
+Deadlines and failures are checked every minute, so an alert can arrive up to a minute later. See [Sending pings](#sending-pings) for the request details and examples.
 
 <Aside>
 A new heartbeat monitor sends no alerts until it receives its first ping, so you can create it before the job is deployed.
@@ -43,11 +49,28 @@ How often your job is expected to ping, for example `1 hour` for an hourly cron 
 
 Extra time after the period before a late ping counts as missed. Set it to cover how long your job runs plus any start-up delay.
 
+## Plan limit
+
+A heartbeat monitor counts as one monitor against your workspace's monitor limit, the same as an HTTP, TCP or DNS monitor. The Hobby plan includes one monitor, so a custom heartbeat monitor — one you configure with your own period and grace period — uses that one slot. A second monitor of any type is refused until you delete a monitor or upgrade. Paid plans include more monitors, and monitor packs add 10 each. See [pricing](https://www.openstatus.dev/pricing) for the limits of each plan.
+
 ## Sending pings
 
-The ping URL looks like `https://api.openstatus.dev/heartbeat/<token>`. It accepts `GET`, `POST` and `HEAD` requests and needs no authentication: the token in the URL identifies the monitor, so keep it secret. You can regenerate it from the monitor settings or [through the API](#reading-pings-via-the-api), after which the old URL stops working.
+The ping URL looks like `https://api.openstatus.dev/heartbeat/<token>`. Send one request to it at the end of a successful run.
 
-The examples below use the hosted URL. Copy the exact ping URL shown in your monitor: a self-hosted instance uses its own base URL.
+### Request details
+
+| Detail | Requirement |
+| --- | --- |
+| URL | The full **Ping URL** shown in the monitor, `https://api.openstatus.dev/heartbeat/<token>`. A self-hosted instance uses its own base URL. |
+| Method | `GET`, `POST` or `HEAD`. |
+| Authentication | None. The token in the path identifies the monitor, so treat the whole URL as a secret. |
+| Headers | None required. |
+| Body | None required. A `POST` body is optional; the first **10 KB** is stored with the ping. |
+| Rate limit | 6 pings per minute per token, `/fail` included. |
+
+You can regenerate the token from the monitor settings or [through the API](#reading-pings-via-the-api), after which the old URL stops working.
+
+The examples below use the hosted URL. Copy the exact ping URL shown in your monitor.
 
 ```bash
 # at the end of a script

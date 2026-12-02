@@ -1,24 +1,28 @@
 "use client";
 
 import { Maintenance } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import {
+  EventGroup,
+  EventGroupCount,
+  EventGroupHeader,
+  EventGroupTitle,
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
 import {
   EmptyStateActions,
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  EventGroup,
-  EventGroupCount,
-  EventGroupHeader,
-  EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -26,7 +30,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { FormSheetMaintenanceWindow } from "@/components/forms/maintenance-window/sheet";
 import { MaintenanceWindowRow } from "@/components/maintenance-windows/maintenance-window-row";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
@@ -79,7 +84,7 @@ export function Client() {
               only: nothing here shows on a status page.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <FormSheetMaintenanceWindow
               open={openCreate}
               onOpenChange={setOpenCreate}
@@ -92,7 +97,7 @@ export function Client() {
                 Create maintenance window
               </Button>
             </FormSheetMaintenanceWindow>
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         {windows.length === 0 ? (
           <EmptyStateContainer>
@@ -111,7 +116,7 @@ export function Client() {
             </EmptyStateActions>
           </EmptyStateContainer>
         ) : (
-          <div className="flex flex-col gap-6">
+          <Stack gap="6">
             <EventGroup>
               <EventGroupHeader>
                 <EventGroupTitle>
@@ -151,7 +156,7 @@ export function Client() {
                 ) : null}
               </EventList>
             </EventGroup>
-          </div>
+          </Stack>
         )}
       </Section>
     </SectionGroup>

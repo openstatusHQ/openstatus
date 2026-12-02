@@ -1,25 +1,28 @@
 "use client";
 
 import { SidebarLeft } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import {
   Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import * as React from "react";
 
+import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
+import {
+  SidebarBannerSlot,
+  SidebarBar,
+  SidebarContentFlush,
+  SidebarSeparatorFlush,
+  SidebarToggleButton,
+} from "@/components/content/nav/sidebar-nav";
 import { NavGroup, NavGroupDefaultItem } from "@/components/nav/nav-group";
 import { NavMonitorsItem } from "@/components/nav/nav-monitors";
 import { NavSearch } from "@/components/nav/nav-search";
@@ -42,13 +45,11 @@ const PEEK_ITEMS = new Map<NavItem, React.ComponentType>([
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="flex h-14 justify-center gap-0 border-b p-0">
+      <SidebarBar edge="top">
         <WorkspaceSwitcher />
-      </SidebarHeader>
-      {/* no gap: NavGroup's py-1 alone keeps groups on the 36px row grid;
-          next to a border a group takes 8px instead, matching its px-2 */}
-      <SidebarContent className="gap-0">
-        <NavGroup className="pt-2">
+      </SidebarBar>
+      <SidebarContentFlush>
+        <NavGroup inset="top">
           <NavSearch />
           <NavGroupDefaultItem item={NAV.overview} />
           <NavGroupDefaultItem item={NAV.chat} />
@@ -69,18 +70,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             })}
           </NavGroup>
         ))}
-        <div className="mt-auto px-2 pb-1 group-data-[collapsible=icon]:pt-0! group-data-[collapsible=icon]:pb-1! has-[>*]:pt-1 has-[>*]:pb-2">
+        <SidebarBannerSlot>
           <NavBanner />
-        </div>
-        <SidebarSeparator className="mx-0" />
-        <NavGroup className="py-2">
+        </SidebarBannerSlot>
+        <SidebarSeparatorFlush />
+        <NavGroup inset="block">
           <NavGroupDefaultItem item={NAV.settings} />
           <NavHelp />
         </NavGroup>
-      </SidebarContent>
-      <SidebarFooter className="flex h-14 flex-col justify-center gap-0 border-t p-0">
+      </SidebarContentFlush>
+      <SidebarBar edge="bottom">
         <NavUser />
-      </SidebarFooter>
+      </SidebarBar>
       <SidebarRail />
     </Sidebar>
   );
@@ -109,25 +110,18 @@ export function AppSidebarTrigger() {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            data-sidebar="trigger"
-            data-slot="sidebar-trigger"
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            onClick={toggleSidebar}
-          >
+          <SidebarToggleButton onClick={toggleSidebar}>
             <SidebarLeft />
-            <span className="sr-only">Toggle Sidebar</span>
-          </Button>
+            <Text srOnly>Toggle Sidebar</Text>
+          </SidebarToggleButton>
         </TooltipTrigger>
-        <TooltipContent side="right" className="flex items-center gap-2">
+        <TooltipContentShortcut side="right">
           Toggle Sidebar
           <KbdGroup>
             <Kbd>⌘</Kbd>
             <Kbd>{SIDEBAR_KEYBOARD_SHORTCUT}</Kbd>
           </KbdGroup>
-        </TooltipContent>
+        </TooltipContentShortcut>
       </Tooltip>
     </TooltipProvider>
   );

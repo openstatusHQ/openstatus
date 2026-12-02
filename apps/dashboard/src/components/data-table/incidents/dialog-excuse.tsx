@@ -4,18 +4,18 @@ import type { RouterOutputs } from "@openstatus/api";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@openstatus/ui/components/ui/dialog";
 import { Label } from "@openstatus/ui/components/ui/label";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { DialogContentCompact } from "@/components/common/overlay/dialog-content";
+import { FormRoot, TextareaTall } from "@/components/content/form/layout";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -62,7 +62,7 @@ export function DialogExcuseIncident({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContentCompact>
         <DialogHeader>
           <DialogTitle>Excuse outage</DialogTitle>
           <DialogDescription>
@@ -72,18 +72,17 @@ export function DialogExcuseIncident({
             its reason.
           </DialogDescription>
         </DialogHeader>
-        <form
+        <FormRoot
           id={`${id}-form`}
-          className="grid gap-2"
+          layout="grid-tight"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
           <Label htmlFor={id}>Reason</Label>
-          <Textarea
+          <TextareaTall
             id={id}
-            className="min-h-24"
             value={reason}
             required
             placeholder="Upstream provider outage outside our control"
@@ -96,7 +95,7 @@ export function DialogExcuseIncident({
             }}
             disabled={excuseMutation.isPending}
           />
-        </form>
+        </FormRoot>
         <DialogFooter>
           <Button
             variant="ghost"
@@ -109,7 +108,7 @@ export function DialogExcuseIncident({
             {excuseMutation.isPending ? "Excusing..." : "Excuse"}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </DialogContentCompact>
     </Dialog>
   );
 }

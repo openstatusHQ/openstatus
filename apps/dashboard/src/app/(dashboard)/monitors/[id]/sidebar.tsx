@@ -3,20 +3,21 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { deserialize } from "@openstatus/assertions";
 import { Logs } from "@openstatus/icons";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { heartbeatExpectation } from "@openstatus/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
+import { MonitorTypeLabel } from "@/components/common/monitor/type-label";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TagBadge, TagStack } from "@/components/content/form/monitor";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
 import { SidebarRight } from "@/components/nav/sidebar-right";
 import {
-  type HeartbeatHealth,
   getHeartbeatHealth,
   heartbeatHealthConfig,
 } from "@/data/heartbeat.client";
-import { getMonitorHealth, monitorTypes } from "@/data/monitors.client";
+import { getMonitorHealth } from "@/data/monitors.client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   formatMonitorVisibility,
@@ -27,15 +28,6 @@ import { formatClockOrDay, formatMilliseconds } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 type Monitor = NonNullable<RouterOutputs["monitor"]["get"]>;
-
-const healthText = {
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-destructive",
-} satisfies Record<
-  NonNullable<(typeof heartbeatHealthConfig)[HeartbeatHealth]["status"]>,
-  string
->;
 
 // own component: the clock re-renders this word, not the sidebar
 function HeartbeatStatus({ monitor }: { monitor: Monitor }) {
@@ -53,7 +45,7 @@ function HeartbeatStatus({ monitor }: { monitor: Monitor }) {
     hydrated ? now : new Date(0),
   );
   const { label, status } = heartbeatHealthConfig[health];
-  return <span className={status && healthText[status]}>{label}</span>;
+  return <Text tone={status}>{label}</Text>;
 }
 
 export function Sidebar() {
@@ -71,7 +63,6 @@ export function Sidebar() {
   if (!monitor) return null;
 
   const assertions = monitor.assertions ? deserialize(monitor.assertions) : [];
-  const type = monitorTypes.find((type) => type.id === monitor.jobType);
   const isHeartbeat = monitor.jobType === "heartbeat";
   const inMaintenance = getMonitorHealth(monitor) === "maintenance";
 
@@ -90,37 +81,30 @@ export function Sidebar() {
               label: "Status",
               value:
                 inMaintenance && monitor.maintenance ? (
-                  <span className="text-info">
+                  <Text tone="info">
                     Maintenance until{" "}
                     {formatClockOrDay(monitor.maintenance.until)}
-                  </span>
+                  </Text>
                 ) : isHeartbeat ? (
                   <HeartbeatStatus monitor={monitor} />
                 ) : (
-                  <span
-                    className={
+                  <Text
+                    tone={
                       monitor.status === "error"
-                        ? "text-destructive"
+                        ? "destructive"
                         : monitor.status === "degraded"
-                          ? "text-warning"
-                          : "text-success"
+                          ? "warning"
+                          : "success"
                     }
                   >
                     {monitor.status.charAt(0).toUpperCase() +
                       monitor.status.slice(1)}
-                  </span>
+                  </Text>
                 ),
             },
             {
               label: "Type",
-              value: type ? (
-                <span className="flex items-center gap-1">
-                  <span>{type.label}</span>
-                  <type.icon className="text-muted-foreground h-2.5 w-2.5" />
-                </span>
-              ) : (
-                <span className="uppercase">{monitor.jobType}</span>
-              ),
+              value: <MonitorTypeLabel jobType={monitor.jobType} />,
             },
             {
               label: isHeartbeat ? "Schedule" : "Endpoint",
@@ -160,21 +144,13 @@ export function Sidebar() {
             {
               label: "Tags",
               value: (
-                <div className="group/badges flex flex-wrap -space-x-2">
+                <TagStack>
                   {monitor.tags.map((tag) => (
-                    <Badge
-                      key={tag.id}
-                      variant="outline"
-                      className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-                    >
-                      <div
-                        className="size-2.5 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
+                    <TagBadge key={tag.id} color={tag.color}>
                       {tag.name}
-                    </Badge>
+                    </TagBadge>
                   ))}
-                </div>
+                </TagStack>
               ),
             },
           ],
@@ -315,7 +291,7 @@ export function Sidebar() {
         children: (
           <>
             <Logs />
-            <span>View all logs</span>
+            <Text>View all logs</Text>
           </>
         ),
       }}

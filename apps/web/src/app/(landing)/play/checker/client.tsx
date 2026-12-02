@@ -5,16 +5,9 @@ import {
   type Region,
   regionDict,
 } from "@openstatus/regions";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@openstatus/ui/components/ui/select";
-import Link from "next/link";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import {
@@ -25,14 +18,39 @@ import {
   useTransition,
 } from "react";
 
-import { IconCloudProvider } from "../../../../components/icon-cloud-provider";
 import {
-  latencyFormatter,
-  regionFormatter,
-} from "../../../../lib/checker/utils";
-import { APP_URL } from "../../../../lib/metadata/shared-metadata";
-import { toast } from "../../../../lib/toast";
-import { cn } from "../../../../lib/utils";
+  ToolButton,
+  ToolButtonLink,
+  ToolForm,
+  ToolInput,
+  ToolSelect,
+} from "@/components/content/tool/form";
+import {
+  ToolCta,
+  ToolCtaAction,
+  ToolCtaBody,
+  ToolCtaTitle,
+  ToolNote,
+} from "@/components/content/tool/page";
+import {
+  ToolLegendChip,
+  ToolStatusSquare,
+  type ToolTone,
+} from "@/components/content/tool/status";
+import {
+  ToolProviderIcon,
+  ToolTable,
+  ToolTableBody,
+  ToolTableCaption,
+  ToolTableCell,
+  ToolTableHead,
+  ToolTableHeader,
+  ToolTableRow,
+} from "@/components/content/tool/table";
+import { latencyFormatter, regionFormatter } from "@/lib/checker/utils";
+import { APP_URL } from "@/lib/metadata/shared-metadata";
+import { toast } from "@/lib/toast";
+
 import {
   type CheckerFailure,
   type CheckerSuccess,
@@ -301,178 +319,150 @@ export function Form({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-        <div className="col-span-1">
-          <Select name="method" defaultValue={defaultMethod}>
-            <SelectTrigger className="h-auto! w-full rounded-none px-3 py-2 text-base">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="rounded-none">
-              {["GET", "POST", "PUT", "DELETE", "PATCH"].map((method) => (
-                <SelectItem
-                  key={method}
-                  value={method}
-                  className="rounded-none px-3 py-2"
-                >
-                  {method}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="col-span-2 md:col-span-3">
-          <Input
+    <ToolForm onSubmit={handleSubmit}>
+      <Grid cols={{ base: "3", sm: "4", md: "5" }} gap="2">
+        <GridItem span="1">
+          <ToolSelect
+            name="method"
+            defaultValue={defaultMethod}
+            options={METHODS}
+          />
+        </GridItem>
+        <GridItem span={{ base: "2", md: "3" }}>
+          <ToolInput
             name="url"
             placeholder="https://openstatus.dev"
-            className="h-auto! rounded-none px-3 py-2 text-base md:text-base"
             defaultValue={defaultUrl}
             required
           />
-        </div>
-        <div className="col-span-3 sm:col-span-1">
-          <Button
+        </GridItem>
+        <GridItem span={{ base: "3", sm: "1" }}>
+          <ToolButton
             type="submit"
             variant="default"
-            className="h-full w-full rounded-none px-3 py-2 text-base"
+            stretch
+            fill
             disabled={isPending}
           >
             {isPending ? "Submitting..." : "Submit"}
-          </Button>
-        </div>
-        {/* TOOD: add button to details */}
-      </div>
-    </form>
+          </ToolButton>
+        </GridItem>
+      </Grid>
+    </ToolForm>
   );
 }
 
 export function ResultTable() {
   const { values, failures } = useCheckerContext();
   return (
-    <div className="table-wrapper">
-      <table>
-        <thead>
-          <tr>
-            <th className="w-12" />
-            <th className="w-12" />
-            <th>Region</th>
-            <th className="text-right!">Latency</th>
-          </tr>
-        </thead>
-        <tbody>
-          {values.length === 0 && failures.length === 0 ? (
-            <tr>
-              <td>
-                <IconCloudProvider
-                  provider="globe"
-                  className="text-muted-foreground mx-auto size-4"
-                />
-              </td>
-              <td>
-                <div className="bg-muted-foreground mx-auto size-4" />
-              </td>
-              <td>
-                <br />
-              </td>
-              <td>
-                <br />
-              </td>
-            </tr>
-          ) : (
-            values.map((value) => {
-              const regionConfig = regionDict[value.region as Region];
-              return (
-                <tr key={value.region}>
-                  <td>
-                    <IconCloudProvider
-                      provider={regionConfig.provider}
-                      className="mx-auto size-4"
-                    />
-                  </td>
-                  <td>
-                    <div
-                      className={cn(
-                        "mx-auto size-4",
-                        STATUS_CODES[
-                          value.status.toString()[0] as keyof typeof STATUS_CODES
-                        ],
-                      )}
-                    />
-                  </td>
-                  <td>
-                    {regionConfig.flag} {regionConfig.code}{" "}
-                    <span className="text-muted-foreground">
-                      {regionConfig.location}
-                    </span>
-                  </td>
-                  <td className="text-right!">
-                    {Intl.NumberFormat("en-US", {
-                      maximumFractionDigits: 0,
-                    }).format(value.latency)}
-                    ms
-                  </td>
-                </tr>
-              );
-            })
-          )}
-          {failures.map((failure) => (
-            <FailedRow key={failure.region} failure={failure} />
-          ))}
-        </tbody>
-        <caption>
-          Results of your check ({values.length + failures.length} /{" "}
-          {AVAILABLE_REGIONS.length} regions
-          {failures.length > 0 ? `, ${failures.length} failed` : ""})
-        </caption>
-      </table>
-    </div>
+    <ToolTable>
+      <ToolTableHeader>
+        <ToolTableRow>
+          <ToolTableHead width="icon" />
+          <ToolTableHead width="icon" />
+          <ToolTableHead>Region</ToolTableHead>
+          <ToolTableHead align="right">Latency</ToolTableHead>
+        </ToolTableRow>
+      </ToolTableHeader>
+      <ToolTableBody>
+        {values.length === 0 && failures.length === 0 ? (
+          <ToolTableRow>
+            <ToolTableCell>
+              <ToolProviderIcon provider="globe" muted />
+            </ToolTableCell>
+            <ToolTableCell>
+              <ToolStatusSquare tone="muted" />
+            </ToolTableCell>
+            <ToolTableCell blank />
+            <ToolTableCell blank />
+          </ToolTableRow>
+        ) : (
+          values.map((value) => {
+            const regionConfig = regionDict[value.region as Region];
+            return (
+              <ToolTableRow key={value.region}>
+                <ToolTableCell>
+                  <ToolProviderIcon provider={regionConfig.provider} />
+                </ToolTableCell>
+                <ToolTableCell>
+                  <ToolStatusSquare
+                    tone={
+                      STATUS_CODES[
+                        value.status.toString()[0] as keyof typeof STATUS_CODES
+                      ]
+                    }
+                  />
+                </ToolTableCell>
+                <ToolTableCell>
+                  {regionConfig.flag} {regionConfig.code}{" "}
+                  <Text tone="muted">{regionConfig.location}</Text>
+                </ToolTableCell>
+                <ToolTableCell align="right">
+                  {Intl.NumberFormat("en-US", {
+                    maximumFractionDigits: 0,
+                  }).format(value.latency)}
+                  ms
+                </ToolTableCell>
+              </ToolTableRow>
+            );
+          })
+        )}
+        {failures.map((failure) => (
+          <FailedRow key={failure.region} failure={failure} />
+        ))}
+      </ToolTableBody>
+      <ToolTableCaption>
+        Results of your check ({values.length + failures.length} /{" "}
+        {AVAILABLE_REGIONS.length} regions
+        {failures.length > 0 ? `, ${failures.length} failed` : ""})
+      </ToolTableCaption>
+    </ToolTable>
   );
 }
 
 function FailedRow({ failure }: { failure: CheckerFailure }) {
   const regionConfig = regionDict[failure.region as Region];
   return (
-    <tr>
-      <td>
-        <IconCloudProvider
-          provider={regionConfig.provider}
-          className="mx-auto size-4"
-        />
-      </td>
-      <td>
-        <div className="bg-muted-foreground mx-auto size-4" />
-      </td>
-      <td>
+    <ToolTableRow>
+      <ToolTableCell>
+        <ToolProviderIcon provider={regionConfig.provider} />
+      </ToolTableCell>
+      <ToolTableCell>
+        <ToolStatusSquare tone="muted" />
+      </ToolTableCell>
+      <ToolTableCell>
         {regionConfig.flag} {regionConfig.code}{" "}
-        <span className="text-muted-foreground">{regionConfig.location}</span>
-      </td>
-      <td className="text-right!">
-        <span className="text-destructive">Failed</span>
-        <span className="text-muted-foreground block text-xs">
+        <Text tone="muted">{regionConfig.location}</Text>
+      </ToolTableCell>
+      <ToolTableCell align="right">
+        <Text tone="destructive">Failed</Text>
+        <Text as="div" tone="muted" size="xs">
           {failure.message}
-        </span>
-      </td>
-    </tr>
+        </Text>
+      </ToolTableCell>
+    </ToolTableRow>
   );
 }
 
+const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH"];
+
 const STATUS_CODES = {
-  "1": "bg-muted-foreground",
-  "2": "bg-success",
-  "3": "bg-info",
-  "4": "bg-warning",
-  "5": "bg-destructive",
-};
+  "1": "muted",
+  "2": "success",
+  "3": "info",
+  "4": "warning",
+  "5": "destructive",
+} satisfies Record<string, ToolTone>;
 
 export function ResponseStatus() {
   return (
-    <div className="flex gap-2">
-      {Object.entries(STATUS_CODES).map(([code, className]) => (
-        <div key={code} className={cn("text-background text-base", className)}>
+    <Stack direction="row" gap="2">
+      {Object.entries(STATUS_CODES).map(([code, tone]) => (
+        <ToolLegendChip key={code} tone={tone}>
           {code}xx
-        </div>
+        </ToolLegendChip>
       ))}
-    </div>
+    </Stack>
   );
 }
 
@@ -484,18 +474,9 @@ export function DetailsButtonLink() {
     return null;
   }
   return (
-    <Button
-      variant="default"
-      className="h-auto! flex-1 rounded-none px-3 py-2 text-base"
-      asChild
-    >
-      <Link
-        href={`/play/checker/${id}`}
-        className="text-background! w-full no-underline!"
-      >
-        Response details
-      </Link>
-    </Button>
+    <ToolButtonLink href={`/play/checker/${id}`} grow>
+      Response details
+    </ToolButtonLink>
   );
 }
 
@@ -518,9 +499,9 @@ export function MonitorCta() {
   const params = new URLSearchParams({ url, ref: "checker" });
 
   return (
-    <div className="border-border bg-muted/30 mt-4 grid gap-4 border p-3 sm:grid-cols-3">
-      <div className="sm:col-span-2">
-        <p className="my-0! font-semibold">
+    <ToolCta spaced>
+      <ToolCtaBody>
+        <ToolCtaTitle>
           {uneven
             ? `${regionFormatter(slowest.region, "long")} answers in ${latencyFormatter(
                 slowest.latency,
@@ -530,31 +511,24 @@ export function MonitorCta() {
             : sorted.length > 1
               ? "Response times look even across regions."
               : "Only one region responded."}
-        </p>
-        <p className="text-muted-foreground my-0! text-sm">
+        </ToolCtaTitle>
+        <ToolNote flush>
           {uneven
             ? "One sample is a snapshot. Monitor this URL from all regions and get alerted when a region degrades. Free."
             : sorted.length > 1
               ? "Keep it that way: monitor this URL on a schedule and get alerted when it slows down or fails. Free."
               : "Monitor this URL on a schedule to see whether the other regions reach it and get alerted when it fails. Free."}
-        </p>
-      </div>
-      <div className="flex items-center sm:col-span-1 sm:justify-end">
-        <Button
-          asChild
-          className="h-auto! w-full rounded-none px-3 py-2 text-base"
+        </ToolNote>
+      </ToolCtaBody>
+      <ToolCtaAction>
+        <ToolButtonLink
+          href={`${APP_URL}/monitors/create?${params.toString()}`}
+          fill
         >
-          <a
-            href={`${APP_URL}/monitors/create?${params.toString()}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-background! no-underline!"
-          >
-            Monitor this URL
-          </a>
-        </Button>
-      </div>
-    </div>
+          Monitor this URL
+        </ToolButtonLink>
+      </ToolCtaAction>
+    </ToolCta>
   );
 }
 
@@ -566,12 +540,8 @@ export function ExportToCSVButton() {
   }
 
   return (
-    <Button
-      variant="outline"
-      className="h-auto! flex-1 cursor-pointer rounded-none px-3 py-2 text-base"
-      onClick={() => handleExportCSV(values)}
-    >
+    <ToolButton variant="outline" grow onClick={() => handleExportCSV(values)}>
       Export to CSV
-    </Button>
+    </ToolButton>
   );
 }

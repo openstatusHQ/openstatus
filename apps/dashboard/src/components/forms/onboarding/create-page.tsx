@@ -3,6 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { System, Dark, Add, Light, Close } from "@openstatus/icons";
 import { THEME_KEYS, type ThemeKey } from "@openstatus/theme-store";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -23,7 +27,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useDebounce } from "@openstatus/ui/hooks/use-debounce";
@@ -35,6 +38,11 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import {
+  FormCardItem,
+  FormRoot,
+  SelectTriggerFull,
+} from "@/components/content/form/layout";
 import { ThemePickerPopover } from "@/components/forms/status-page/theme-picker";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -163,135 +171,141 @@ export function CreatePageForm({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
         onSubmit={form.handleSubmit(submitAction)}
-        className="space-y-4"
+        layout="none"
         {...props}
       >
-        <FormField
-          control={form.control}
-          name="slug"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Slug</FormLabel>
-              <InputGroup>
-                <FormControl>
-                  <InputGroupInput placeholder="status" {...field} />
-                </FormControl>
-                <InputGroupAddon align="inline-end">
-                  .openstatus.dev
-                </InputGroupAddon>
-              </InputGroup>
-              <FormMessage />
-              <FormDescription>
-                Choose a unique subdomain for your status page (minimum 3
-                characters).
-              </FormDescription>
-            </FormItem>
-          )}
-        />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Stack gap="4">
           <FormField
             control={form.control}
-            name="theme"
+            name="slug"
             render={({ field }) => (
-              <FormItem className="min-w-0">
-                <FormLabel>Style</FormLabel>
-                <ThemePickerPopover
-                  value={field.value}
-                  onChange={field.onChange}
-                />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="forceTheme"
-            render={({ field }) => (
-              <FormItem className="min-w-0">
-                <FormLabel>Mode</FormLabel>
-                <Select
-                  value={field.value}
-                  onValueChange={(v) => {
-                    field.onChange(v);
-                    // Mirror to the dashboard so the user previews exactly
-                    // what they'll publish. The whole shell flips with them.
-                    setDashboardTheme(v);
-                  }}
-                >
+              <FormItem>
+                <FormLabel>Slug</FormLabel>
+                <InputGroup>
                   <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Mode" />
-                    </SelectTrigger>
+                    <InputGroupInput placeholder="status" {...field} />
                   </FormControl>
-                  <SelectContent>
-                    {FORCE_THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-                      <SelectItem key={value} value={value}>
-                        <div className="flex items-center gap-2">
-                          <Icon className="size-4" />
-                          <span>{label}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <InputGroupAddon align="inline-end">
+                    .openstatus.dev
+                  </InputGroupAddon>
+                </InputGroup>
                 <FormMessage />
+                <FormDescription>
+                  Choose a unique subdomain for your status page (minimum 3
+                  characters).
+                </FormDescription>
               </FormItem>
             )}
           />
-        </div>
-        {showComponents && (
-          <div className="space-y-3">
-            <FormLabel>Components</FormLabel>
-            <FormDescription>
-              Add the services your users care about. You can attach monitors
-              later.
-            </FormDescription>
-            <div className="space-y-2">
-              {fields.map((field, index) => (
-                <FormField
-                  key={field.id}
-                  control={form.control}
-                  name={`components.${index}.name`}
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center gap-2">
-                        <FormControl>
-                          <Input placeholder="e.g. API, Dashboard" {...field} />
-                        </FormControl>
-                        {fields.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="shrink-0"
-                            onClick={() => remove(index)}
-                          >
-                            <Close className="size-4" />
-                          </Button>
-                        )}
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ))}
-            </div>
-            {fields.length < 3 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => append({ name: "" })}
-              >
-                <Add className="mr-1 size-4" />
-                Add another
-              </Button>
-            )}
-          </div>
-        )}
-      </form>
+          <Grid cols={{ base: "1", md: "2" }} gap="4">
+            <FormField
+              control={form.control}
+              name="theme"
+              render={({ field }) => (
+                <FormCardItem shrink>
+                  <FormLabel>Style</FormLabel>
+                  <ThemePickerPopover
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  <FormMessage />
+                </FormCardItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="forceTheme"
+              render={({ field }) => (
+                <FormCardItem shrink>
+                  <FormLabel>Mode</FormLabel>
+                  <Select
+                    value={field.value}
+                    onValueChange={(v) => {
+                      field.onChange(v);
+                      // Mirror to the dashboard so the user previews exactly
+                      // what they'll publish. The whole shell flips with them.
+                      setDashboardTheme(v);
+                    }}
+                  >
+                    <FormControl>
+                      <SelectTriggerFull>
+                        <SelectValue placeholder="Mode" />
+                      </SelectTriggerFull>
+                    </FormControl>
+                    <SelectContent>
+                      {FORCE_THEME_OPTIONS.map(
+                        ({ value, label, icon: Glyph }) => (
+                          <SelectItem key={value} value={value}>
+                            <Stack direction="row" align="center" gap="2">
+                              <Icon icon={Glyph} />
+                              <Text>{label}</Text>
+                            </Stack>
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormCardItem>
+              )}
+            />
+          </Grid>
+          {showComponents && (
+            <Stack gap="3">
+              <FormLabel>Components</FormLabel>
+              <FormDescription>
+                Add the services your users care about. You can attach monitors
+                later.
+              </FormDescription>
+              <Stack gap="2">
+                {fields.map((field, index) => (
+                  <FormField
+                    key={field.id}
+                    control={form.control}
+                    name={`components.${index}.name`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <Stack direction="row" align="center" gap="2">
+                          <FormControl>
+                            <Input
+                              placeholder="e.g. API, Dashboard"
+                              {...field}
+                            />
+                          </FormControl>
+                          {fields.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => remove(index)}
+                            >
+                              <Close />
+                            </Button>
+                          )}
+                        </Stack>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </Stack>
+              {fields.length < 3 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => append({ name: "" })}
+                >
+                  <Add />
+                  Add another
+                </Button>
+              )}
+            </Stack>
+          )}
+        </Stack>
+      </FormRoot>
     </Form>
   );
 }

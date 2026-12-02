@@ -9,14 +9,17 @@ interface DataTableColumnHeaderProps<
 > extends React.ComponentProps<"button"> {
   column: Column<TData, TValue>;
   title: string;
+  align?: "end";
 }
 
 export function DataTableColumnHeader<TData, TValue>({
   column,
   title,
-  className,
+  align,
+  className: classNameProp,
   ...props
 }: DataTableColumnHeaderProps<TData, TValue>) {
+  const className = cn(align === "end" && "justify-end", classNameProp);
   if (!column.getCanSort()) {
     return <div className={cn(className)}>{title}</div>;
   }
