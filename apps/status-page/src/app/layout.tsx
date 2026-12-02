@@ -28,22 +28,22 @@ const geistMono = Geist_Mono({
 const commitMono = LocalFont({
   src: [
     {
-      path: "../../public/fonts/CommitMono-400-Regular.otf",
+      path: "../../public/fonts/CommitMono-400-Regular.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../../public/fonts/CommitMono-400-Italic.otf",
+      path: "../../public/fonts/CommitMono-400-Italic.woff2",
       weight: "400",
       style: "italic",
     },
     {
-      path: "../../public/fonts/CommitMono-700-Regular.otf",
+      path: "../../public/fonts/CommitMono-700-Regular.woff2",
       weight: "700",
       style: "normal",
     },
     {
-      path: "../../public/fonts/CommitMono-700-Italic.otf",
+      path: "../../public/fonts/CommitMono-700-Italic.woff2",
       weight: "700",
       style: "italic",
     },
