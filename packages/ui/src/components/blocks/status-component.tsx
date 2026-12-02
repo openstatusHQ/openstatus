@@ -591,11 +591,10 @@ export function StatusComponentStatus({
       data-slot="status-component-status"
       className={cn(
         "font-mono text-sm leading-none",
-        // the raw status tokens fail 4.5:1 as text on a light background
-        "group-data-[variant=success]/component:text-[color-mix(in_oklab,var(--success)_60%,var(--foreground))]",
-        "group-data-[variant=degraded]/component:text-[color-mix(in_oklab,var(--warning)_60%,var(--foreground))]",
-        "group-data-[variant=error]/component:text-[color-mix(in_oklab,var(--destructive)_60%,var(--foreground))]",
-        "group-data-[variant=info]/component:text-[color-mix(in_oklab,var(--info)_60%,var(--foreground))]",
+        "group-data-[variant=success]/component:text-success",
+        "group-data-[variant=degraded]/component:text-warning",
+        "group-data-[variant=error]/component:text-destructive",
+        "group-data-[variant=info]/component:text-info",
         className,
       )}
       {...props}
