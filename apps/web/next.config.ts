@@ -67,7 +67,7 @@ const NOT_A_PAGE =
 /** @type {import('next').NextConfig} */
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // The repo is public, so shipping browser source maps leaks nothing.
+  // Exposes the original client source, which is already public in this repo.
   productionBrowserSourceMaps: true,
   transpilePackages: ["@openstatus/ui", "@openstatus/api", "next-mdx-remote"],
   turbopack: useNucleoIcons
@@ -477,11 +477,8 @@ const sentryConfig = {
   sourcemaps: { deleteSourcemapsAfterUpload: false },
 
   // `webpack.treeshake` is ignored by Turbopack builds; this applies to both.
-  // Replay blocks all media, so iframe and shadow DOM capture is dead weight.
   bundleSizeOptimizations: {
     excludeDebugStatements: true,
-    excludeReplayIframe: true,
-    excludeReplayShadowDom: true,
   },
 };
 
