@@ -22,6 +22,10 @@ export function NavBanner() {
     refetchInterval: (query) =>
       query.state.data?.trialDaysLeft != null ? TRIAL_REFETCH_MS : false,
   });
+  const { data: card, isError: cardUnknown } = useQuery({
+    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
+    enabled: workspace?.trialDaysLeft != null,
+  });
   const checklistItems = useChecklistItems();
   const [openChecklist, setOpenChecklist] = useCookieState<"true" | "false">(
     "sidebar_banner_checklist",
@@ -42,15 +46,18 @@ export function NavBanner() {
   if (!workspace) return null;
 
   const trialDaysLeft = workspace.trialDaysLeft;
+  // With a card on file the trial converts by itself; nothing left to warn about.
   if (
     openTrial === "true" &&
+    workspace.trialEndsAt &&
     trialDaysLeft !== null &&
-    trialDaysLeft <= TRIAL_BANNER_DAYS
+    trialDaysLeft <= TRIAL_BANNER_DAYS &&
+    (card === null || cardUnknown)
   ) {
     return (
       <NavBannerTrial
         workspaceSlug={workspace.slug}
-        daysLeft={trialDaysLeft}
+        trialEndsAt={workspace.trialEndsAt}
         handleClose={() => setOpenTrial("false")}
       />
     );

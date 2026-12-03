@@ -39,6 +39,7 @@ import {
 import { DataTable } from "@/components/data-table/billing/data-table";
 import { UpgradeIntentDialog } from "@/components/dialogs/upgrade-intent";
 import { formatDate } from "@/lib/formatter";
+import { formatCard, formatTrialTimeLeft } from "@/lib/trial";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
@@ -112,6 +113,16 @@ export function Client() {
     }),
   );
   const { data: usage } = useQuery(trpc.workspace.usage.queryOptions());
+  // The setup webhook can land after the redirect back, so poll briefly.
+  const [awaitingCard] = useState(Boolean(setup));
+  const { data: card } = useQuery({
+    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
+    enabled: workspace?.trialDaysLeft != null,
+    refetchInterval: (query) =>
+      awaitingCard && !query.state.data && query.state.dataUpdateCount < 10
+        ? 2_000
+        : false,
+  });
   const paymentMethodSetupMutation = useMutation(
     trpc.stripeRouter.getPaymentMethodSetupSession.mutationOptions({
       onSuccess: (url) => {
@@ -197,6 +208,9 @@ export function Client() {
     if (setup) {
       queryClient.invalidateQueries({
         queryKey: trpc.workspace.get.queryKey(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: trpc.stripeRouter.getPaymentMethod.queryKey(),
       });
       setTimeout(() => {
         toast.success("Payment method added", {
@@ -289,19 +303,28 @@ export function Client() {
                 <FormCardTitle>Starter trial</FormCardTitle>
                 <FormCardDescription>
                   <Text tone="foreground" weight="medium">
-                    {trialDaysLeft}
+                    {formatTrialTimeLeft(workspace.trialEndsAt)}
                   </Text>{" "}
-                  {trialDaysLeft === 1 ? "day" : "days"} left. Your trial ends
-                  on {formatDate(workspace.trialEndsAt)}.
+                  left. Your trial ends on {formatDate(workspace.trialEndsAt)}.
                 </FormCardDescription>
               </FormCardHeader>
               <FormCardFooter>
                 <FormCardFooterInfo>
-                  Add a payment method to keep Starter, or move to the free plan
-                  after the trial.
+                  {card ? (
+                    <>
+                      <Text tone="foreground" weight="medium">
+                        {formatCard(card)}
+                      </Text>{" "}
+                      is on file. Starter continues after the trial and the card
+                      is charged then.
+                    </>
+                  ) : (
+                    "Add a payment method to keep Starter, or move to the free plan after the trial."
+                  )}
                 </FormCardFooterInfo>
                 <Button
                   size="sm"
+                  variant={card ? "outline" : "default"}
                   onClick={() =>
                     paymentMethodSetupMutation.mutate({
                       workspaceSlug: workspace.slug,
@@ -313,7 +336,9 @@ export function Client() {
                 >
                   {paymentMethodSetupMutation.isPending
                     ? "Loading..."
-                    : "Add payment method"}
+                    : card
+                      ? "Change payment method"
+                      : "Add payment method"}
                 </Button>
               </FormCardFooter>
             </FormCard>

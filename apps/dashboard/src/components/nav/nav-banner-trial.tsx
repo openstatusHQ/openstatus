@@ -10,15 +10,16 @@ import {
   SidebarBannerItem,
   SidebarNavButton,
 } from "@/components/content/nav/sidebar-nav";
+import { formatTrialTimeLeft } from "@/lib/trial";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function NavBannerTrial({
   workspaceSlug,
-  daysLeft,
+  trialEndsAt,
   handleClose,
 }: {
   workspaceSlug: string;
-  daysLeft: number;
+  trialEndsAt: Date;
   handleClose: () => void;
 }) {
   const trpc = useTRPC();
@@ -37,7 +38,7 @@ export function NavBannerTrial({
         onClose={handleClose}
         closeLabel="Dismiss trial banner"
       >
-        Trial ends in {daysLeft === 1 ? "1 day" : `${daysLeft} days`}
+        Trial ends in {formatTrialTimeLeft(trialEndsAt)}
       </SidebarBannerHeader>
       <SidebarMenu>
         <SidebarBannerItem look="text">
