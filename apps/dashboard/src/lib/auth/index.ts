@@ -225,16 +225,13 @@ const {
   debug: process.env.NODE_ENV === "development",
 });
 
-// Every server-side session lookup (layouts, tRPC context, route handlers)
-// goes through here, so it also tags the request's Sentry scope with the user.
-// `cache` collapses the layout and the tRPC RSC context into one lookup per
-// render; outside a React render it is a pass-through.
+// The single server-side session lookup, so it also tags the request's Sentry
+// scope. `cache` dedupes it within a render; outside one it is a pass-through.
 export const auth = cache(async () => {
   const session = await nextAuth();
   Sentry.setUser(session?.user?.id ? { id: session.user.id } : null);
   return session;
 });
 
-// The proxy's `withAuth(handler)` form.
 export { nextAuth as withAuth };
 export { handlers, signIn, signOut };

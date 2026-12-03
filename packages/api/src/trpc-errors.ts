@@ -46,10 +46,8 @@ const EXPECTED_SERVICE_CODES: ReadonlySet<unknown> = new Set<ServiceErrorCode>([
 ]);
 
 /**
- * A `ServiceError` that reached Sentry without passing through `toTRPCError`,
- * such as one thrown by a chat agent tool and captured by the Vercel AI
- * integration. Matched on `code` alone: the production bundle minifies class
- * names, so a `ForbiddenError` arrives named `Error`.
+ * A `ServiceError` that reached Sentry without passing through `toTRPCError`.
+ * Matched on `code`: in production a `ForbiddenError` arrives typed `Error`.
  */
 export function isExpectedServiceError(err: unknown): boolean {
   return (

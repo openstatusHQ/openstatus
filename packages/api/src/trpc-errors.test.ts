@@ -88,7 +88,7 @@ describe("isExpectedServiceError", () => {
     expect(isExpectedServiceError(new ForbiddenError("no plan"))).toBe(true);
   });
 
-  test("true when the class name was minified away", () => {
+  test("true when the error name was lost in the bundle", () => {
     const err = Object.assign(new Error("no plan"), { code: "FORBIDDEN" });
     expect(isExpectedServiceError(err)).toBe(true);
   });
