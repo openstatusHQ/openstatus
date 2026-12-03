@@ -11,7 +11,7 @@ import { resolveUserWorkspaces } from "@openstatus/services/user";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/lib/auth";
+import { withAuth } from "@/lib/auth";
 import {
   AUTH_REDIRECT_COOKIE,
   AUTH_REDIRECT_COOKIE_OPTIONS,
@@ -81,7 +81,7 @@ function withAttributionRef(
   return response;
 }
 
-export default auth(async (req) => {
+export default withAuth(async (req) => {
   const url = req.nextUrl.clone();
   const response = withAttributionRef(req, NextResponse.next());
 

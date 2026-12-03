@@ -13,6 +13,7 @@ import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ScrollToHash } from "@/hooks/use-scroll-to-hash";
 import { auth } from "@/lib/auth";
+import { SentryUser } from "@/lib/sentry/sentry-user";
 import { TRPCReactProvider } from "@/lib/trpc/client";
 
 import { ogMetadata, twitterMetadata } from "./metadata";
@@ -106,6 +107,7 @@ export default async function RootLayout({
               >
                 {children}
                 <ScrollToHash />
+                <SentryUser userId={session?.user?.id} />
                 <TailwindIndicator />
                 <Toaster richColors expand />
                 {process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID && (
