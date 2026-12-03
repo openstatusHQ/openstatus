@@ -5,14 +5,7 @@ import {
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
   expectAuditRow,
@@ -32,16 +25,6 @@ import { getMaintenance, listMaintenances } from "../list";
 import { notifyMaintenance } from "../notify";
 import { updateMaintenance } from "../update";
 import { updateMaintenanceUpdate } from "../update-update";
-
-const subscriptionSpies = (globalThis as Record<string, unknown>)
-  .__subscriptionSpies as
-  | {
-      dispatchMaintenanceUpdate: {
-        mockClear: () => void;
-        mock: { calls: unknown[][] };
-      };
-    }
-  | undefined;
 
 const TEST_PREFIX = "svc-maintenance-test";
 
@@ -122,10 +105,6 @@ afterAll(async () => {
     .delete(page)
     .where(inArray(page.id, [testPageId, otherPageId]))
     .catch(() => undefined);
-});
-
-beforeEach(() => {
-  subscriptionSpies?.dispatchMaintenanceUpdate.mockClear();
 });
 
 function futureRange(startIn = 60 * 60 * 1000) {

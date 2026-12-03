@@ -166,7 +166,6 @@ catalog:
   ip-cidr: 4.0.2
   isomorphic-dompurify: 4.8.0
   jsonpath-plus: 11.3.0
-  knip: 6.48.0
   limiter: 4.1.0
   lucide-react: 1.78.0
   mailchecker: 6.0.21

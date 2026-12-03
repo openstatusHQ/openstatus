@@ -8,7 +8,7 @@
     "build:registry": "turbo run registry:build --filter=@openstatus/ui",
     "build": "pnpm build:registry && next build",
     "start": "next start",
-    "lint": "next lint",
+    "check": "tsc --noEmit",
     "test": "NODE_ENV=test vitest run",
     "tsc": "tsc --noEmit",
     "images:compress": "node scripts/compress-images.mjs",

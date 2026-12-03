@@ -31,8 +31,8 @@ jobs:
         run: pnpm install
 
       # Blocking, unlike autofix.ci, which only commits formatting back.
-      - name: 🔬 Lint
-        run: pnpm lint
+      - name: 🔬 Format and lint
+        run: pnpm format:check
 
       - name: 🔗 Doc references
         run: pnpm check:docs
