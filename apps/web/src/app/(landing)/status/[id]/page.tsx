@@ -32,7 +32,6 @@ import { ServiceDetail } from "./client";
 export const revalidate = 60;
 
 const HISTORY_DAYS = 45;
-const RELATED_COUNT = 6;
 
 type RouteParams = { id: string };
 

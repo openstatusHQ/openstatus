@@ -1,7 +1,17 @@
 {
   "jsPlugins": ["../oxlint/plugin.js"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
   "categories": {
     "correctness": "off"
+  },
+  "rules": {
+    "react/purity": "error",
+    "react/set-state-in-effect": "error",
+    "react/refs": "error",
+    "react/preserve-manual-memoization": "error",
+    "react/use-memo": "error",
+    "react/static-components": "error",
+    "react/immutability": "error"
   },
   "overrides": [
     {

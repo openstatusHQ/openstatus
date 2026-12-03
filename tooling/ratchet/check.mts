@@ -126,6 +126,28 @@ const METRICS: Record<string, Metric> = {
   "trpc-mutation-is-tracked": {
     fix: "Add `.meta({ track: Events.X })`, or `.meta({ track: false })`.",
   },
+  // React Compiler rules: what breaks a component once it is memoized for you.
+  purity: {
+    fix: "Do not call an impure function (`Date.now()`, `Math.random()`) during render; read it in an effect, an event handler or a `useState` initializer.",
+  },
+  "set-state-in-effect": {
+    fix: "Derive the value during render or set it from the event that caused the change; an effect is for syncing with something outside React.",
+  },
+  refs: {
+    fix: "Read or write `ref.current` in an effect or an event handler, not during render.",
+  },
+  "preserve-manual-memoization": {
+    fix: "List every value the `useMemo` / `useCallback` reads, or drop the manual memoization.",
+  },
+  "use-memo": {
+    fix: "Return a value from the `useMemo` callback and keep it free of side effects.",
+  },
+  "static-components": {
+    fix: "Declare the component at module level, not inside another component's render.",
+  },
+  immutability: {
+    fix: "Do not reassign or mutate a prop, state or render-scope variable after render; use state.",
+  },
   // Inside an app kit, where the lint lock does not reach.
   "kit-arbitrary-value": {
     fix: "Use a step from the Tailwind scale or a token; a size no step covers is a named token in `globals.css`.",
@@ -184,13 +206,12 @@ function lint(found: Found) {
     if (!rule || !(rule in METRICS)) {
       throw new Error(`oxlint.json enables "${d.code}", which has no metric.`);
     }
-    const file = relative(REPO_ROOT, resolve(REPO_ROOT, d.filename));
-    record(
-      found,
-      rule,
-      file.replaceAll("\\", "/"),
-      d.labels[0]?.span.line ?? 0,
+    const file = relative(REPO_ROOT, resolve(REPO_ROOT, d.filename)).replaceAll(
+      "\\",
+      "/",
     );
+    if (IGNORED.some((p) => p.test(file))) continue;
+    record(found, rule, file, d.labels[0]?.span.line ?? 0);
   }
 }
 

@@ -15,15 +15,7 @@ import {
   PageComponentImpact,
   StatusReportStatus,
 } from "@openstatus/proto/status_report/v1";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
 import {

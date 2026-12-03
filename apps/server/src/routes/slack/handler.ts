@@ -21,7 +21,6 @@ import {
   buildLinkAccountBlocks,
   getConfirmationText,
   LINK_ACCOUNT_TEXT,
-  type RefResolvers,
 } from "./blocks";
 import {
   channelContextTooling,
@@ -46,11 +45,7 @@ import {
 import type { PendingPayload } from "./confirmation-store";
 import { homeIncidents, publishHomeView, publishLinkAccountView } from "./home";
 import { handleChannelGone, handlePinReaction } from "./incident-events";
-import {
-  getComponentNames,
-  getPageDashboardLink,
-  getStatusReportLink,
-} from "./page-urls";
+import { getStatusReportLink } from "./page-urls";
 import {
   getRegistryTool,
   isSlackToolDraft,

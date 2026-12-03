@@ -17,15 +17,7 @@ import {
   createTestWorkspace,
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
 

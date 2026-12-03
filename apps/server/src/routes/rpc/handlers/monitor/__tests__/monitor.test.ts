@@ -1712,7 +1712,7 @@ describe("MonitorService.UpdateICMPMonitor", () => {
         { "x-openstatus-key": "1" },
       );
 
-      expect(res.status).toBe(400);
+      expect(res.status, field).toBe(400);
     }
   });
 

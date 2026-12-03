@@ -38,7 +38,6 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Toggle } from "@openstatus/ui/components/ui/toggle";

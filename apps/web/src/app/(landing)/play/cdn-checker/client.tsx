@@ -56,7 +56,6 @@ export function CdnCheckerProvider({
   const [isPending, startTransition] = useTransition();
   const [{ url: urlParam }, setSearchParams] =
     useQueryStates(searchParamsParsers);
-  const autoRan = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
 
   // cancel the in-flight stream when the provider unmounts
@@ -190,9 +189,8 @@ export function CdnCheckerProvider({
 
   // ?url= present on mount: re-run the probe live (shareable result links)
   useEffect(() => {
-    if (autoRan.current) return;
-    autoRan.current = true;
     if (urlParam) runCheck(urlParam);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- mount-only: a shared link runs once, later runs come from the form
   }, []);
 
   return (

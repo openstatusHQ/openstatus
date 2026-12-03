@@ -98,6 +98,7 @@ export function Client() {
   const periodMonths = historyPeriodMonths(period, historyLimit);
   const range = useMemo(
     () => reportRange(new Date(), periodMonths),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- utcMonth is the trigger: the range moves when the UTC month rolls over
     [utcMonth, periodMonths],
   );
 

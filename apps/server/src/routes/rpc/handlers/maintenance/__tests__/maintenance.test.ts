@@ -10,15 +10,7 @@ import {
 } from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import { nanoid } from "nanoid";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
 

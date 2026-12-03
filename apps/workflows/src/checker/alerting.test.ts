@@ -47,10 +47,8 @@ let mockEmailSendRecovery: AnyStub;
 let mockEmailSendDegraded: AnyStub;
 let mockSlackSendAlert: AnyStub;
 let mockSlackSendRecovery: AnyStub;
-let mockSlackSendDegraded: AnyStub;
 let mockDiscordSendAlert: AnyStub;
 let mockDiscordSendRecovery: AnyStub;
-let mockDiscordSendDegraded: AnyStub;
 
 // Own workspace + monitors: asserting on "how many notifications fired for this
 // monitor" only holds if no other suite can attach one.
@@ -68,10 +66,10 @@ beforeEach(() => {
   mockEmailSendDegraded = stubSend("email", "sendDegraded");
   mockSlackSendAlert = stubSend("slack", "sendAlert");
   mockSlackSendRecovery = stubSend("slack", "sendRecovery");
-  mockSlackSendDegraded = stubSend("slack", "sendDegraded");
+  stubSend("slack", "sendDegraded");
   mockDiscordSendAlert = stubSend("discord", "sendAlert");
   mockDiscordSendRecovery = stubSend("discord", "sendRecovery");
-  mockDiscordSendDegraded = stubSend("discord", "sendDegraded");
+  stubSend("discord", "sendDegraded");
 });
 
 afterEach(() => {
