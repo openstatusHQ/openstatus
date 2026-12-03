@@ -105,9 +105,9 @@ export default async function RootLayout({
                 enableSystem
                 disableTransitionOnChange
               >
+                <SentryUser userId={session?.user?.id} />
                 {children}
                 <ScrollToHash />
-                <SentryUser userId={session?.user?.id} />
                 <TailwindIndicator />
                 <Toaster richColors expand />
                 {process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID && (

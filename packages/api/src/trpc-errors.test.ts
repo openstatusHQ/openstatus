@@ -1,4 +1,13 @@
-import { ForbiddenError, InternalServiceError } from "@openstatus/services";
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalServiceError,
+  LimitExceededError,
+  NotFoundError,
+  PreconditionFailedError,
+  UnauthorizedError,
+  ValidationError,
+} from "@openstatus/services";
 import { TRPCError } from "@trpc/server";
 import { describe, expect, test } from "vitest";
 
@@ -84,8 +93,18 @@ describe("isExpectedTRPCError", () => {
 });
 
 describe("isExpectedServiceError", () => {
-  test("true for a client-side service error", () => {
-    expect(isExpectedServiceError(new ForbiddenError("no plan"))).toBe(true);
+  test("true for every client-side service error", () => {
+    for (const err of [
+      new NotFoundError("monitor", 1),
+      new ForbiddenError("no plan"),
+      new UnauthorizedError("no session"),
+      new ConflictError("taken"),
+      new ValidationError("bad input"),
+      new LimitExceededError("monitors", 1),
+      new PreconditionFailedError("active subscription"),
+    ]) {
+      expect(isExpectedServiceError(err)).toBe(true);
+    }
   });
 
   test("true when the error name was lost in the bundle", () => {
