@@ -157,6 +157,8 @@ export type ChunkFailure = {
 // zod-bird sends monitorIds as one comma-joined GET query param — unbounded
 // batches risk URL-length 400s
 const TB_CHUNK_SIZE = 200;
+// 200 http monitors × 46 days of runs hit Tinybird's 20s query timeout
+export const TB_RUNS_CHUNK_SIZE = 50;
 // a monitor failing all month returns 96 rows per day per measure
 export const TB_BUCKET_CHUNK_SIZE = 25;
 const TB_ATTEMPTS = 3;
@@ -288,6 +290,7 @@ export async function fetchRunsByDay(
   }
   const { rows, failedMonitorIds } = await fetchChunked({
     ...args,
+    chunkSize: args.chunkSize ?? TB_RUNS_CHUNK_SIZE,
     monitorIdsByJobType,
     kind: "runs",
     pipeFor: (jobType) => (hasRuns(jobType) ? args.pipes[jobType] : undefined),

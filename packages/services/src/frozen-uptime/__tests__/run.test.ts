@@ -19,7 +19,9 @@ import {
   type UptimeBadBucketPipes,
   type UptimeFreezePipes,
   type UptimeRunsPipes,
+  TB_RUNS_CHUNK_SIZE,
   fetchFreezeCounts,
+  fetchRunsByDay,
   runUptimeFreeze,
   uptimeBadBucketPipes,
   uptimeFreezePipes,
@@ -197,6 +199,23 @@ describe("fetchFreezeCounts", () => {
     expect(calls.map((c) => c.length)).toEqual([100, 100, 50]);
     expect(counts.length).toBe(250);
     expect(failedMonitorIds.size).toBe(0);
+  });
+
+  test("runs reads default to the smaller runs chunk size", async () => {
+    const http = okPipe();
+    const monitors = Array.from({ length: TB_RUNS_CHUNK_SIZE + 1 }, (_, i) => ({
+      id: i + 1,
+      jobType: "http",
+      regions: "ams,fra,iad",
+    }));
+
+    await fetchRunsByDay({
+      monitors,
+      pipes: makeRunsPipes({ http: http.pipe }),
+      sleep: noSleep,
+    });
+
+    expect(http.calls.map((c) => c.length)).toEqual([TB_RUNS_CHUNK_SIZE, 1]);
   });
 
   test("throttles between chunks, not before the first", async () => {
