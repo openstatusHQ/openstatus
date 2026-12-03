@@ -93,7 +93,18 @@ export function Client() {
   const queryClient = useQueryClient();
   const [{ success, setup, trial, highlight }, setSearchParams] =
     useQueryStates(searchParamsParsers);
-  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  // The setup webhook can land after the redirect back, so poll briefly.
+  const [awaitingCard] = useState(Boolean(setup));
+  const { data: workspace } = useQuery({
+    ...trpc.workspace.get.queryOptions(),
+    refetchInterval: (query) =>
+      awaitingCard &&
+      query.state.data?.trialDaysLeft != null &&
+      !query.state.data.paymentMethod &&
+      query.state.dataUpdateCount < 10
+        ? 2_000
+        : false,
+  });
   // Captured on mount: the toasts clear the params while the dialog is open.
   const [askIntent, setAskIntent] = useState(Boolean(success || trial));
   const [startedTrial] = useState(Boolean(trial));
@@ -113,16 +124,6 @@ export function Client() {
     }),
   );
   const { data: usage } = useQuery(trpc.workspace.usage.queryOptions());
-  // The setup webhook can land after the redirect back, so poll briefly.
-  const [awaitingCard] = useState(Boolean(setup));
-  const { data: card } = useQuery({
-    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
-    enabled: workspace?.trialDaysLeft != null,
-    refetchInterval: (query) =>
-      awaitingCard && !query.state.data && query.state.dataUpdateCount < 10
-        ? 2_000
-        : false,
-  });
   const paymentMethodSetupMutation = useMutation(
     trpc.stripeRouter.getPaymentMethodSetupSession.mutationOptions({
       onSuccess: (url) => {
@@ -209,9 +210,6 @@ export function Client() {
       queryClient.invalidateQueries({
         queryKey: trpc.workspace.get.queryKey(),
       });
-      queryClient.invalidateQueries({
-        queryKey: trpc.stripeRouter.getPaymentMethod.queryKey(),
-      });
       setTimeout(() => {
         toast.success("Payment method added", {
           description: "Your plan continues after the trial.",
@@ -239,6 +237,7 @@ export function Client() {
 
   const planAddons = allPlans[workspace.plan].addons;
   const trialDaysLeft = workspace.trialDaysLeft;
+  const card = workspace.paymentMethod;
 
   return (
     <SectionGroup>

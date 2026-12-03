@@ -54,10 +54,6 @@ export function NavUser() {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: user } = useQuery(trpc.user.get.queryOptions());
-  const { data: card } = useQuery({
-    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
-    enabled: workspace?.trialDaysLeft != null,
-  });
   const paymentMethodSetupMutation = useMutation(
     trpc.stripeRouter.getPaymentMethodSetupSession.mutationOptions({
       onSuccess: (url) => {
@@ -121,7 +117,9 @@ export function NavUser() {
                   disabled={paymentMethodSetupMutation.isPending}
                 >
                   <Billing />
-                  {card ? "Change payment method" : "Add payment method"}
+                  {workspace.paymentMethod
+                    ? "Change payment method"
+                    : "Add payment method"}
                 </NavMenuItem>
                 <DropdownMenuSeparator />
               </>

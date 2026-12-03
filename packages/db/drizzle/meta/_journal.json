@@ -701,6 +701,13 @@
       "when": 1795769043212,
       "tag": "0099_tiresome_nehzno",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "6",
+      "when": 1796281719561,
+      "tag": "0100_workspace_payment_method",
+      "breakpoints": true
     }
   ]
 }

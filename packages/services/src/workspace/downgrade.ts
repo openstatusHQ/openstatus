@@ -93,6 +93,8 @@ export async function downgradeWorkspaceToFree(args: {
         paidUntil: null,
         endsAt: null,
         trialEndsAt: null,
+        // No subscription left to charge it to.
+        paymentMethod: null,
         limits: getLimits("free"),
         reason,
       },

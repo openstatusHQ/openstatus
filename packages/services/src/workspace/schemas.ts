@@ -1,4 +1,7 @@
-import { workspacePlanSchema } from "@openstatus/db/src/schema";
+import {
+  paymentMethodSchema,
+  workspacePlanSchema,
+} from "@openstatus/db/src/schema";
 import { addons, limitsSchema } from "@openstatus/db/src/schema/plan/schema";
 import { isAddonQuantityKey } from "@openstatus/db/src/schema/plan/utils";
 import { z } from "zod";
@@ -93,6 +96,7 @@ export const UpdateWorkspacePlanInput = z.object({
   paidUntil: z.date().nullable(),
   endsAt: z.date().nullable(),
   trialEndsAt: z.date().nullable().optional(),
+  paymentMethod: paymentMethodSchema.nullable().optional(),
   limits: limitsSchema.optional(),
   reason: z.string().optional(),
 });

@@ -7,6 +7,7 @@ import { page } from "../pages";
 import { statusReport } from "../status_reports";
 import { usersToWorkspaces } from "../users";
 import { workspacePlans } from "./constants";
+import type { PaymentMethod } from "./payment-method";
 import { workspaceSsoDomain } from "./sso_domain";
 
 export const workspace = sqliteTable(
@@ -24,6 +25,9 @@ export const workspace = sqliteTable(
     trialEndsAt: integer("trial_ends_at", { mode: "timestamp" }),
     trialedAt: integer("trialed_at", { mode: "timestamp" }),
     limits: text("limits").default("{}").notNull(),
+    paymentMethod: text("payment_method", {
+      mode: "json",
+    }).$type<PaymentMethod>(),
 
     workosOrganizationId: text("workos_organization_id").unique(),
     // Our own permission switch, never mirrored from WorkOS: the downgrade

@@ -1,3 +1,4 @@
+import type { PaymentMethod } from "@openstatus/db/src/schema/workspaces/payment-method";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 
@@ -189,6 +190,35 @@ export async function hasPaymentMethod(subscription: Stripe.Subscription) {
     !customer.deleted &&
     Boolean(customer.invoice_settings?.default_payment_method)
   );
+}
+
+/**
+ * The card the subscription charges, for the workspace row. `undefined` when
+ * Stripe cannot be asked: the caller leaves the stored value alone rather
+ * than fail the plan sync over a display field.
+ */
+export async function paymentMethodOf(
+  subscription: Stripe.Subscription,
+): Promise<PaymentMethod | null | undefined> {
+  try {
+    let ref = subscription.default_payment_method;
+    if (!ref) {
+      const customer = await stripe.customers.retrieve(
+        customerIdOf(subscription),
+      );
+      if (customer.deleted) return null;
+      ref = customer.invoice_settings?.default_payment_method ?? null;
+    }
+    if (!ref) return null;
+    const method =
+      typeof ref === "string" ? await stripe.paymentMethods.retrieve(ref) : ref;
+    return method.card
+      ? { brand: method.card.brand, last4: method.card.last4 }
+      : { brand: method.type, last4: null };
+  } catch (err) {
+    console.error(`Failed to read payment method of ${subscription.id}:`, err);
+    return undefined;
+  }
 }
 
 // Stripe rejects automatic tax on a subscription whose customer it cannot

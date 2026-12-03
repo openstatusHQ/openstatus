@@ -4,6 +4,7 @@ import { z } from "zod";
 import { allPlans } from "../plan/config";
 import { limitsSchema } from "../plan/schema";
 import { workspacePlans, workspaceRole } from "./constants";
+import { paymentMethodSchema } from "./payment-method";
 import { workspace } from "./workspace";
 
 export const workspacePlanSchema = z.enum(workspacePlans);
@@ -44,6 +45,9 @@ export const selectWorkspaceSchema = createSelectSchema(workspace)
         return {};
       }
     }),
+    // Parsed on every request by the auth middleware: a malformed value reads
+    // as "no card" rather than failing the request.
+    paymentMethod: paymentMethodSchema.nullable().catch(null),
     plan: z
       .enum(workspacePlans)
       .nullable()

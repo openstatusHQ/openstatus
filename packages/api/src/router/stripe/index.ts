@@ -167,34 +167,6 @@ export const stripeRouter = createTRPCRouter({
     },
   ),
 
-  // A trial's card is attached by the setup-session webhook and never touches
-  // the workspace row, so the trial surfaces ask Stripe whether one is on file.
-  getPaymentMethod: protectedProcedure.query(
-    async ({
-      ctx,
-    }): Promise<{ brand: string; last4: string | null } | null> => {
-      const stripeId = ctx.workspace.stripeId;
-      if (!stripeId) return null;
-
-      const { current } = await getCurrentSubscription(stripeId);
-      let paymentMethod = current?.default_payment_method ?? null;
-      if (!paymentMethod) {
-        const customer = await stripe.customers.retrieve(stripeId);
-        if (customer.deleted) return null;
-        paymentMethod = customer.invoice_settings?.default_payment_method;
-      }
-      if (!paymentMethod) return null;
-
-      const method =
-        typeof paymentMethod === "string"
-          ? await stripe.paymentMethods.retrieve(paymentMethod)
-          : paymentMethod;
-      return method.card
-        ? { brand: method.card.brand, last4: method.card.last4 }
-        : { brand: method.type, last4: null };
-    },
-  ),
-
   getUserCustomerPortal: protectedProcedure
     .input(
       z.object({ workspaceSlug: z.string(), returnUrl: z.string().optional() }),

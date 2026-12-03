@@ -1,0 +1,1 @@
+ALTER TABLE `workspace` ADD `payment_method` text;

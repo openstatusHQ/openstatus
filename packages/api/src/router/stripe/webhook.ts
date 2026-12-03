@@ -35,6 +35,7 @@ import {
   hasPaymentMethod,
   isNewerSubscription,
   listLiveSubscriptions,
+  paymentMethodOf,
   stripe,
   syncedLimits,
   trialEndsAtOf,
@@ -364,6 +365,7 @@ export const webhookRouter = createTRPCRouter({
         endsAt: getCurrentPeriodEnd(current),
         paidUntil: getCurrentPeriodEnd(current),
         trialEndsAt: trialEndsAtOf(current),
+        paymentMethod: await paymentMethodOf(current),
         limits: syncedLimits(current, built),
       },
     });
@@ -519,6 +521,7 @@ export const webhookRouter = createTRPCRouter({
         endsAt: getCurrentPeriodEnd(subscription),
         paidUntil: getCurrentPeriodEnd(subscription),
         trialEndsAt: trialEndsAtOf(subscription),
+        paymentMethod: await paymentMethodOf(subscription),
         limits: syncedLimits(subscription, built),
         reason: isTrial ? "trial_started" : "checkout_session_completed",
       },

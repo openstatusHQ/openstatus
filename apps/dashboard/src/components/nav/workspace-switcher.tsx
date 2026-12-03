@@ -42,10 +42,6 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: workspaces } = useQuery(trpc.workspace.list.queryOptions());
-  const { data: card } = useQuery({
-    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
-    enabled: workspace?.trialDaysLeft != null,
-  });
 
   if (!workspace) return null;
 
@@ -70,7 +66,8 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
                     <Text
                       tabular
                       tone={
-                        trialDaysLeft <= TRIAL_BANNER_DAYS && card === null
+                        trialDaysLeft <= TRIAL_BANNER_DAYS &&
+                        !workspace.paymentMethod
                           ? "warning"
                           : "muted"
                       }

@@ -86,6 +86,9 @@ export async function updateWorkspacePlan(args: {
         ...(input.trialEndsAt !== undefined && {
           trialEndsAt: input.trialEndsAt,
         }),
+        ...(input.paymentMethod !== undefined && {
+          paymentMethod: input.paymentMethod,
+        }),
         ...(input.limits !== undefined && {
           limits: JSON.stringify(input.limits),
         }),

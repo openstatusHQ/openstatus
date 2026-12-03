@@ -610,6 +610,87 @@ describe("stripe webhook emails", () => {
         .get();
       expect(ws?.subscriptionId).toBe(sub.id);
     });
+
+    async function storedPaymentMethod(workspaceId: number) {
+      const ws = await db
+        .select({ paymentMethod: workspace.paymentMethod })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+        .get();
+      return ws?.paymentMethod;
+    }
+
+    test("card attached → brand and last4 stored on the workspace", async () => {
+      const s = await seed();
+      const retrieve = vi
+        .spyOn(stripe.paymentMethods, "retrieve")
+        .mockImplementation(() =>
+          Promise.resolve({
+            type: "card",
+            card: { brand: "visa", last4: "4242" },
+          } as any),
+        );
+      stubs.push(retrieve);
+      const sub = subscription(s.stripeId, {
+        status: "trialing",
+        default_payment_method: "pm_test_1",
+      });
+      live = [sub];
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", sub),
+      );
+
+      expect(retrieve).toHaveBeenCalledWith("pm_test_1");
+      expect(await storedPaymentMethod(s.workspace.id)).toEqual({
+        brand: "visa",
+        last4: "4242",
+      });
+    });
+
+    test("no card on the subscription or customer → stored as null", async () => {
+      const s = await seed();
+      await db
+        .update(workspace)
+        .set({ paymentMethod: { brand: "visa", last4: "4242" } })
+        .where(eq(workspace.id, s.workspace.id));
+      const sub = subscription(s.stripeId);
+      live = [sub];
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", sub),
+      );
+
+      expect(await storedPaymentMethod(s.workspace.id)).toBeNull();
+    });
+
+    test("Stripe lookup fails → plan still syncs, stored card left alone", async () => {
+      const s = await seed();
+      await db
+        .update(workspace)
+        .set({ paymentMethod: { brand: "visa", last4: "4242" } })
+        .where(eq(workspace.id, s.workspace.id));
+      const retrieve = vi
+        .spyOn(stripe.paymentMethods, "retrieve")
+        .mockImplementation(() => Promise.reject(new Error("stripe is down")));
+      stubs.push(retrieve);
+      const sub = subscription(s.stripeId, {
+        default_payment_method: "pm_test_1",
+      });
+      live = [sub];
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", sub),
+      );
+
+      const ws = await db
+        .select()
+        .from(workspace)
+        .where(eq(workspace.id, s.workspace.id))
+        .get();
+      expect(ws?.subscriptionId).toBe(sub.id);
+      expect(ws?.paymentMethod).toEqual({ brand: "visa", last4: "4242" });
+    });
   });
 
   describe("customer.subscription.trial_will_end", () => {

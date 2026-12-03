@@ -22,10 +22,6 @@ export function NavBanner() {
     refetchInterval: (query) =>
       query.state.data?.trialDaysLeft != null ? TRIAL_REFETCH_MS : false,
   });
-  const { data: card, isError: cardUnknown } = useQuery({
-    ...trpc.stripeRouter.getPaymentMethod.queryOptions(),
-    enabled: workspace?.trialDaysLeft != null,
-  });
   const checklistItems = useChecklistItems();
   const [openChecklist, setOpenChecklist] = useCookieState<"true" | "false">(
     "sidebar_banner_checklist",
@@ -52,7 +48,7 @@ export function NavBanner() {
     workspace.trialEndsAt &&
     trialDaysLeft !== null &&
     trialDaysLeft <= TRIAL_BANNER_DAYS &&
-    (card === null || cardUnknown)
+    !workspace.paymentMethod
   ) {
     return (
       <NavBannerTrial
