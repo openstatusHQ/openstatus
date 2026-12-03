@@ -35,7 +35,6 @@ import {
   updateMonitorTags,
 } from "@openstatus/services/monitor";
 import { headerPairSchema } from "@openstatus/utils";
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { env } from "../env";

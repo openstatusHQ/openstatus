@@ -142,7 +142,7 @@ A suppression says why, on the same line:
 `pnpm check:ratchet` covers rules the codebase does not meet everywhere yet:
 escape hatches without a reason, the lint rules in
 `tooling/ratchet/oxlint.json` (the tRPC rows above, a query wrapped in a hook
-under `src/hooks`), and two rules inside the app kits, where the lint lock on
+under `src/hooks`, the React Compiler rules), and two rules inside the app kits, where the lint lock on
 feature files does not reach: an arbitrary Tailwind value (`w-[137px]`), and a
 dashboard kit part that no fixture in `apps/dashboard/src/fixtures` renders
 (see `DESIGN.md`). In `apps/web` content it also holds brand casing, `>` in

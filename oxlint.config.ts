@@ -49,17 +49,22 @@ export default defineConfig({
 
     // Mirror Biome's recommended set. Existing violations are suppressed in-code.
     "no-unused-vars": [
-      "warn",
+      "error",
       {
         argsIgnorePattern: "^_",
         varsIgnorePattern: "^_",
         caughtErrors: "none",
+        ignoreRestSiblings: true,
       },
     ],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "react/no-danger": "error",
-    "react/exhaustive-deps": "warn",
+    "react/exhaustive-deps": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-control-regex": "error",
+    "no-constant-binary-expression": "error",
+    "unicorn/no-new-array": "error",
     "unicorn/prefer-node-protocol": "error",
     // Database access goes through @openstatus/services; the override below
     // lists the places allowed to reach the client directly. Type imports

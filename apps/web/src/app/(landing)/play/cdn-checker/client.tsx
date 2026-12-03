@@ -193,6 +193,7 @@ export function CdnCheckerProvider({
     if (autoRan.current) return;
     autoRan.current = true;
     if (urlParam) runCheck(urlParam);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- mount-only: `autoRan` already makes every later run a no-op
   }, []);
 
   return (
