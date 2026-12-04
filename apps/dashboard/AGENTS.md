@@ -2,92 +2,44 @@
 
 ## Visual changes need a screenshot
 
-A diff does not show rendering. If a change alters layout, styling or any
-visible behaviour, screenshot it before reporting it done:
+A diff does not show rendering. If a change alters anything visible, shoot it
+before reporting it done, and look at the PNGs:
 
 ```sh
 node scripts/dev-stack.mjs up --warm /incidents/1   # only when nothing is running
 node scripts/screenshot.mjs --app dashboard /incidents/1 --selector "[data-slot=timeline]"
 ```
 
-It drives agent-browser against the local dev server, logs in
-with a seeded session (`--user max@openstatus.dev` or
-`thibault@openstatus.dev`), shoots light and dark, and prints the PNG paths.
-Look at them. `dev-stack.mjs` provisions the database and dashboard from a
-bare clone, which a cloud session is. The `screenshot` skill has the flags,
-ports and fixtures; the root `DESIGN.md` says what to judge against. Taste calls (spacing, hierarchy,
-whether something should exist) still go to a human, with the screenshot
-attached. `pnpm verify` and the test suites remain the evidence for everything
-that is not visual.
+The `screenshot` skill has the flags, users and fixtures; `DESIGN.md` says what
+to judge against. Taste calls (spacing, hierarchy, whether something should
+exist) go to a human, with the screenshot attached.
 
-## Kit parts need a fixture
+A change inside a kit (`src/components/common`, `content`) is compared, not
+only looked at: `node scripts/kit-shots.mjs --label before` on the base,
+`--label after` with the change, then `node scripts/screenshot-diff.mjs` on
+the two folders. A new kit part needs a fixture in `src/fixtures`: fixed data,
+no query and no clock, so two shots are identical.
 
-A part added to `src/components/common` or `src/components/content` is
-rendered by a fixture in `src/fixtures/<name>.tsx` and listed in
-`src/fixtures/index.ts`; `/kit` lists them and `/kit/<name>` shows one
-(development only). A fixture is a locked file: it composes the part with fixed
-data, no query and no clock, so two shots of it are identical. `pnpm
-check:ratchet` counts the parts without one. After a change to a kit, run
-`node scripts/kit-shots.mjs` before and after and compare with
-`node scripts/screenshot-diff.mjs`; `DESIGN.md` has the commands.
+## Runtime
 
-## Runtimes
+tRPC is served on the Node.js runtime: several routers pull Node-only SDKs.
+`@openstatus/services` itself stays Edge-safe.
 
-The whole tRPC surface is served from
-`apps/dashboard/src/app/api/trpc/lambda/[trpc]/route.ts` on the **Node.js**
-runtime — several routers pull Node-only SDKs (`@slack/web-api`, email and
-notification clients). Node-only dependencies inside `@openstatus/services` are
-still forbidden, because that package stays Edge-safe.
+## Anchor ids
 
-## Client boundary
-
-A `"use client"` file must not **value**-import the schema barrel
-`@openstatus/db/src/schema` — it drags Drizzle and the whole schema graph into
-the browser bundle. Import the specific sub-path instead
-(`@openstatus/db/src/schema/page_components/constants`), or split the pure-zod
-part into a sibling file. `import type` from the barrel is fine; types erase.
-
-## Links
-
-`@/components/common/link/link` is the inline text link: dashed hover underline,
-and a new tab for `http` hrefs. A link styled as a control (`<Button asChild>`,
-`<DropdownMenuItem asChild>`, ...) uses `next/link` instead, because `asChild`
-merges the text link's classes into the control. Alias it as `NextLink` when the
-file also has text links, and pass `target`/`rel` yourself for external hrefs.
-`openstatus/no-text-link-as-child` enforces this.
-
-## Anchor ids on cards and sections
-
-Every `FormCard` and `Section` on a page carries an `id`, unique on its page:
-the kebab-cased title for a new card (`<FormCard id="retry-policy">`). Never
-rename a shipped id; links already point at it. Cross-links,
-⌘K entries and docs point at them (`/settings/general#team-members`).
-`useScrollToHash` scrolls once the element mounts and marks it
-`data-hash-target`, which shows a short ring (`app/globals.css`). Both
-components already carry `scroll-mt-28`; sheet bodies need no id.
-
-`_` stands in for a monitor or status-page id in shareable links
-(`/monitors/_/edit#retry-policy`). The `%5F` routes pick the entity, or
-redirect when there is only one, and keep the hash; the login page folds
-the hash into `redirectTo`. Renaming an id breaks docs links, so grep
-`apps/web/src/content` first.
+Never rename the `id` of a shipped `FormCard` or `Section`: cross-links, ⌘K
+entries and docs point at it (`/settings/general#team-members`). Grep
+`apps/web/src/content` before touching one. `_` stands in for a monitor or
+status-page id in shareable links (`/monitors/_/edit#retry-policy`); the
+`%5F` routes pick the entity and keep the hash.
 
 ## Chat tool renderers
 
-Reuse the dashboard's own primitives — `TableCell*`, `ResultTable`,
-`ChangesTable`. Do not build bespoke chrome for a tool result.
-
-Mapped entity ids render as `EntityRef` (hover card per entity); unmapped ids
-such as `commanderId` stay text. `ChangesTable` resolves them
-by field name and the audit log by `entityType`, both through `entityKinds` in
-`src/data/entity-refs.client.ts`. A new entity is one entry there plus one card
-in `src/components/common/entity-ref/cards/`; the `cards` map fails typecheck
-without it. In read-tool tables, swap the foreign-key cell for `EntityRef`
-yourself and build links with `entityKinds.<kind>.href`.
-
-Persisted chat messages are validated on write, which is what makes the
-`asUIMessages` cast in `apps/dashboard/src/components/chat/use-chat-session.ts`
-safe. Keep casts of that kind in one named helper.
+Reuse the dashboard's own primitives (`TableCell*`, `ResultTable`,
+`ChangesTable`); do not build bespoke chrome for a tool result. Mapped entity
+ids render as `EntityRef`: a new entity is one entry in `entityKinds`
+(`src/data/entity-refs.client.ts`) plus one card in
+`src/components/common/entity-ref/cards/`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

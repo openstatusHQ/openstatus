@@ -43,15 +43,8 @@ pass no `className` or `style`. Layout in a locked file comes from `Stack`,
 are enums from the token scale. The kit list is closed; adding a folder to it
 is a change to `oxlint.config.ts`.
 
-Inside an app, import from `src` as `@/...` (`@/components/...`, `@/lib/...`),
-never through `../`; lint holds it (`use-src-alias`). `./sibling` is fine.
-
 Reach for an existing part first. A new kit part is for a visual no part has,
-and in the dashboard it comes with a fixture: a file in
-`apps/dashboard/src/fixtures` that renders the part with fixed data, listed in
-`fixtures/index.ts` and served at `/kit/<name>` in development. `pnpm
-check:ratchet` fails on a new part without one, and on a new arbitrary Tailwind
-value in a kit.
+and in the dashboard it comes with a fixture, served at `/kit/<name>`.
 
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
@@ -126,16 +119,15 @@ A part publishes what it is as attributes, and CSS reads them. A ternary in
   locked file passes no `className` at all.
 - Prefer a boolean switch (`dot`, `plain`) over a new variant when it only
   removes chrome.
-- `gap-*` on flex and grid, never `space-x-*` / `space-y-*`. `size-*` when
-  width equals height. `truncate` plus `min-w-0` on the flex child.
+- `size-*` when width equals height. `truncate` plus `min-w-0` on the flex
+  child.
 
 ### Primitives
 
 When a shadcn primitive is not enough, in a kit, in order: pass `className`,
 wrap it in a kit part, add a variant to the wrapper. A locked file skips the
 first step: it gets a prop, a part or a layout primitive. Editing `ui/` is a last resort with a
-comment saying why. Shared UI comes from `@openstatus/ui`; an app never forks a
-primitive (`docs/adr/0003`).
+comment saying why.
 
 ## Hierarchy and layout
 
@@ -182,19 +174,13 @@ primitive (`docs/adr/0003`).
 
 ## Color
 
-- Tokens only: `background`, `foreground`, `muted`, `muted-foreground`,
-  `border`, `ring`, `success`, `warning`, `info`, `destructive`. They are OKLCH in
-  `packages/ui/src/globals.css`. Never a raw palette class (`text-emerald-600`).
-- Dark mode comes from the tokens. No `dark:` color overrides in components.
-  Images in content pages get a `.dark` sibling file.
+- Tokens only (`packages/ui/src/globals.css`); dark mode comes from them.
 - Status color sits on the smallest element that can carry it: a `StatusDot`,
   the word in a sentence, the icon in a disc. Chrome stays neutral.
 - Tinted chrome is one recipe: `border-{token}/20 bg-{token}/10 text-{token}`.
   Inside a sentence use `StatusBadge plain` (dot and mono text, no border).
   Bordered badges belong in cards and tables.
 - Impact and status labels on the status page are colored text only.
-- A new token goes into `registry.json` `cssVars` too, or it is undefined for
-  everyone who installs a block.
 - Contrast: 4.5:1 for text, 3:1 for icons, focus rings and borders that
   carry meaning. Muted text on a muted fill is the usual offender; check it in
   both themes.
@@ -211,21 +197,16 @@ primitive (`docs/adr/0003`).
   card. Both from `HoverCardTimestamp`; never format a date inline.
 - Wrapped sentences are allowed. Icons top-align (`items-start`) so a two-line
   row still reads.
-- Sentence case everywhere. Brand is `openstatus`, lowercase, except at the
-  start of a sentence. Click paths use `>`: `Settings > Integrations`.
+- Sentence case everywhere.
 
 ## Radius
 
-The scale is proportional to the themed `--radius` (`xs` 0.2, `sm` 0.6, `md`
-0.8, `lg` 1.0, `xl` 1.4). Prefer `rounded-lg`. Never hard-code a pixel radius.
-`rounded-full` only wraps a glyph. The status page and the marketing site set
-`--radius` to 0, so a radius in a demo is dead code. Details in
-`packages/ui/AGENTS.md`.
+The scale follows the themed `--radius`; the status page and the marketing
+site set it to 0. Prefer `rounded-lg`. `rounded-full` only wraps a glyph.
 
 ## Motion
 
-CSS transitions only. There is no animation library in this repo and none is
-planned.
+CSS transitions only.
 
 - **Ask first whether it should move.** Something seen a hundred times a day
   (command menu, keyboard shortcuts, list navigation) does not animate.
@@ -235,9 +216,8 @@ planned.
   selects 150–250ms. Modals and drawers 200–300ms. Nothing in the UI over
   300ms.
 - **Easing.** `ease-out` for anything entering or leaving. `ease-in-out` for
-  movement on screen. `ease` for color and hover. Never `ease-in`.
-- **Transition named properties**, never `transition-all`. Prefer
-  `transform` and `opacity`; they do not trigger layout.
+  movement on screen. `ease` for color and hover.
+- Prefer transitioning `transform` and `opacity`; they do not trigger layout.
 - **Press feedback** on pressables we own (kit parts, blocks, custom):
   `active:scale-[0.97]` with the press duration above, on press rather than
   release. The stock `ui/button` stays untouched; add it through a wrapper
@@ -253,8 +233,7 @@ planned.
 
 ## Interaction and accessibility
 
-- **Native elements.** A `button` acts, a link navigates. No `div` with
-  `role="button"`. Space and Enter both work on a button because it is one.
+- **Native elements.** A `button` acts, a link navigates.
 - **Every icon-only control has a label**: `aria-label` plus a tooltip that
   shows the same text and the shortcut if there is one. Decorative glyphs
   (`StatusDot`, rail icons) are `aria-hidden`.
@@ -334,27 +313,10 @@ lines, and a last row clipped mid-glyph.
 
 ## Verify by looking
 
-An agent cannot judge rendering from a diff. For any visible change,
-`scripts/screenshot.mjs` (the `screenshot` skill) shoots the element, not the
-viewport, on desktop and mobile (light; dark on request) on the local dev server of the dashboard, the
-marketing site or the status page, logging in with a seeded session where
-needed. Selectors differ per app: `[data-slot=timeline]` and the other
-dashboard slots, `main` or a section on the marketing site, the block slots
-from `packages/ui/src/components/blocks/` on the status page. Compare against the previous state. Feedback
-goes back the same way: a screenshot with the problem boxed and one sentence.
-Marketing and docs pages render every component on `/kitchen-sink` so drift
-is visible there first.
-
-A change inside a dashboard kit is compared, not only looked at: shoot the
-fixtures before and after and diff them.
-
-```sh
-node scripts/kit-shots.mjs --theme both --label before   # on the base
-node scripts/kit-shots.mjs --theme both --label after    # with the change
-node scripts/screenshot-diff.mjs .screenshots/<branch>/before .screenshots/<branch>/after
-```
-
-The diff lists every shot that changed and writes the changed pixels in
-magenta next to a `report.md`. CI runs the same comparison against the merge
-base (`.github/workflows/ui.yml`) and fails on a change until the pull request
-carries the `ui-change` label, which says a person looked at it.
+An agent cannot judge rendering from a diff. For any visible change, shoot the
+element (not the viewport) with `scripts/screenshot.mjs` and compare it with
+the previous state; the `screenshot` skill has the flags. Feedback goes back
+the same way: a screenshot with the problem boxed and one sentence. A change
+inside a dashboard kit is diffed against its fixtures
+(`apps/dashboard/AGENTS.md`); CI runs the same comparison and fails until the
+pull request carries the `ui-change` label, which says a person looked at it.

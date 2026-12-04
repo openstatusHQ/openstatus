@@ -128,7 +128,7 @@ const METRICS: Record<string, Metric> = {
     test: (lines, i) => /biome-ignore/.test(lines[i]),
   },
   "cast-without-reason": {
-    fix: 'Put the cast in a named helper with a `// safe because …` comment in the six lines above it (AGENTS.md "Escape hatches").',
+    fix: "Put the cast in a named helper with a `// safe because …` comment in the six lines above it.",
     skip: (file) => IS_TEST.test(file),
     test: (lines, i) =>
       CAST.test(lines[i]) &&
