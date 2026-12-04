@@ -2,7 +2,9 @@ import type { ServiceContext } from "./context";
 import { ForbiddenError } from "./errors";
 import type { Workspace } from "./types";
 
-const featureWorkspaces = {} satisfies Record<string, ReadonlyArray<number>>;
+const featureWorkspaces = {
+  "sla-policy": [],
+} satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;
 

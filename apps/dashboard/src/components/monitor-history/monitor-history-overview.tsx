@@ -3,6 +3,7 @@
 import { Calendar } from "@openstatus/icons";
 import { StatusBarEvent } from "@openstatus/ui/components/blocks/status-bar";
 import { StatusCalendar } from "@openstatus/ui/components/blocks/status-calendar";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { format } from "date-fns";
 import { useMemo } from "react";
@@ -154,6 +155,7 @@ export function MonitorHistoryOverview({
   month,
   onMonthChange,
   now,
+  target = null,
 }: {
   title: string;
   /** newest first, the first one in progress */
@@ -169,6 +171,8 @@ export function MonitorHistoryOverview({
   onMonthChange: (month: string | null) => void;
   /** keeps an ongoing outage growing and today current */
   now: Date;
+  /** SLA target in percent; values under it read as missed */
+  target?: number | null;
 }) {
   const selected = months.find((m) => m.key === month) ?? months[0];
   const index = months.indexOf(selected);
@@ -248,11 +252,16 @@ export function MonitorHistoryOverview({
                 source === "outages"
                   ? formatDowntime(m.downtimeMs)
                   : formatAvailability(checkSuccess(c));
+              const success = checkSuccess(c);
+              const missed =
+                source === "outages"
+                  ? m.met === false
+                  : target !== null && success !== null && success < target;
               return (
                 <MonthStripButton
                   key={m.key}
                   aria-pressed={m === selected}
-                  aria-label={`${monthKeyToFullLabel(m.key)}: ${value}`}
+                  aria-label={`${monthKeyToFullLabel(m.key)}: ${value}${missed ? ", target missed" : ""}`}
                   onClick={() => setSelected(m.key)}
                 >
                   <MetricStripLabel>
@@ -264,24 +273,24 @@ export function MonitorHistoryOverview({
                     selected={m === selected}
                   />
                   <MonthStripValue>
-                    {value}
+                    {missed ? <Text tone="destructive">{value}</Text> : value}
                     {c && c.error > 0 ? (
                       <MetricStripAside wide>
                         {formatNumber(c.error)}
                       </MetricStripAside>
                     ) : null}
+                    {source === "outages" && m.incidents.length > 0 ? (
+                      <MonthStripDots inline>
+                        {m.incidents.map((incident) => (
+                          <HistoryDot
+                            key={incident.id}
+                            kind={incident.excusedAt ? "excused" : "incident"}
+                            size="sm"
+                          />
+                        ))}
+                      </MonthStripDots>
+                    ) : null}
                   </MonthStripValue>
-                  {source === "outages" ? (
-                    <MonthStripDots>
-                      {m.incidents.map((incident) => (
-                        <HistoryDot
-                          key={incident.id}
-                          kind={incident.excusedAt ? "excused" : "incident"}
-                          size="sm"
-                        />
-                      ))}
-                    </MonthStripDots>
-                  ) : null}
                 </MonthStripButton>
               );
             })}

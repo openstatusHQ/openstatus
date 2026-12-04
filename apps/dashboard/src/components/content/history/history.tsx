@@ -88,17 +88,24 @@ export function MonthStripValue({
   return <MetricStripValue className={cn("text-sm", className)} {...props} />;
 }
 
-/** One `HistoryDot size="sm"` per event of the month, on the button's last line. */
+/**
+ * One `HistoryDot size="sm"` per event of the month, on the button's last
+ * line; `inline` puts them inside a `MonthStripValue`, after the figure,
+ * and only while the strip is laid out in columns.
+ */
 export function MonthStripDots({
   className,
+  inline,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<"span"> & { inline?: boolean }) {
   return (
     <span
       data-slot="month-strip-dots"
       aria-hidden
       className={cn(
-        "order-last flex h-1.5 basis-full flex-wrap gap-0.5 overflow-hidden @3xl:basis-auto",
+        inline
+          ? "ml-1.5 hidden gap-0.5 self-center align-middle @3xl:inline-flex"
+          : "order-last flex h-1.5 basis-full flex-wrap gap-0.5 overflow-hidden @3xl:basis-auto",
         className,
       )}
       {...props}

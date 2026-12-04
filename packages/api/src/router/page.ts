@@ -31,6 +31,8 @@ import {
   updatePageLinks,
   updatePageLocales,
   updatePagePasswordProtection,
+  updatePageSlaPolicy,
+  UpdatePageSlaPolicyInput,
   updatePageTimezone,
   UpdatePageTimezoneInput,
 } from "@openstatus/services/page";
@@ -396,6 +398,17 @@ export const pageRouter = createTRPCRouter({
           ctx: toServiceCtx(ctx),
           input,
         });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  updateSlaPolicy: protectedProcedure
+    .meta({ track: Events.UpdatePage })
+    .input(UpdatePageSlaPolicyInput)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await updatePageSlaPolicy({ ctx: toServiceCtx(ctx), input });
       } catch (err) {
         toTRPCError(err);
       }

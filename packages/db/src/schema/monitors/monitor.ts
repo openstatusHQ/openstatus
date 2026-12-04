@@ -13,6 +13,7 @@ import { monitorStatusTable } from "../monitor_status/monitor_status";
 import { monitorTagsToMonitors } from "../monitor_tags";
 import { notificationsToMonitors } from "../notifications";
 import { privateLocationToMonitors } from "../private_locations";
+import { slaPolicy } from "../sla_policies/sla_policy";
 import { workspace } from "../workspaces/workspace";
 import {
   grpcTlsModes,
@@ -87,6 +88,10 @@ export const monitor = sqliteTable(
     ),
 
     deletedAt: integer("deleted_at", { mode: "timestamp" }),
+
+    slaPolicyId: integer("sla_policy_id").references(() => slaPolicy.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     index("monitor_workspace_id_active_idx")

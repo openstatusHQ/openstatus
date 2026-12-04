@@ -195,6 +195,15 @@ export const UpdateMonitorRetryInput = z.object({
 });
 export type UpdateMonitorRetryInput = z.infer<typeof UpdateMonitorRetryInput>;
 
+/** `null` detaches the policy. */
+export const UpdateMonitorSlaPolicyInput = z.object({
+  id: z.number().int(),
+  slaPolicyId: z.number().int().nullable(),
+});
+export type UpdateMonitorSlaPolicyInput = z.infer<
+  typeof UpdateMonitorSlaPolicyInput
+>;
+
 export const UpdateMonitorFollowRedirectsInput = z.object({
   id: z.number().int(),
   followRedirects: z.boolean(),

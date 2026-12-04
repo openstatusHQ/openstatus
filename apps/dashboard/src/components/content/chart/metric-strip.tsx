@@ -191,10 +191,13 @@ export function MetricStripUnit({
 export function MetricStripAside({
   className,
   wide,
+  below,
   ...props
 }: React.ComponentProps<"small"> & {
   /** Only shown while the strip is laid out in columns. */
   wide?: boolean;
+  /** In columns, on its own line under the value instead of beside it. */
+  below?: boolean;
 }) {
   return (
     <small
@@ -202,7 +205,8 @@ export function MetricStripAside({
       className={cn(
         "text-muted-foreground ml-1.5 text-xs font-normal",
         "[&>[data-slot=badge]]:align-middle",
-        wide && "hidden @3xl:inline",
+        wide && (below ? "hidden @3xl:block" : "hidden @3xl:inline"),
+        below && "@3xl:ml-0 @3xl:truncate",
         className,
       )}
       {...props}

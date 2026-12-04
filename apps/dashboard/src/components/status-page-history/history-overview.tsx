@@ -6,6 +6,7 @@ import {
   type StatusCalendarMarker,
 } from "@openstatus/ui/components/blocks/status-calendar";
 import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { eachDayOfInterval, format, startOfDay } from "date-fns";
 import { useMemo } from "react";
@@ -54,10 +55,12 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
+import { formatSlaTarget } from "@/data/sla-policies.client";
 import {
   type HistoryEvent,
   type HistoryItem,
   type HistoryRow,
+  type HistorySla,
   downtimeMinutes,
   eventsForMonth,
   historyItemKey,
@@ -178,7 +181,10 @@ export function HistoryOverview({
   uptime,
   mode,
   isPreview,
+  sla,
 }: {
+  /** with a policy the page figure is Combined and judged against its target */
+  sla?: HistorySla | null;
   rows: HistoryRow[];
   /** oldest first, the last one in progress */
   months: string[];
@@ -197,33 +203,77 @@ export function HistoryOverview({
     onMonthChange(key === desc[0] ? null : key);
   const items = useMemo(() => historyItems(rows), [rows]);
   const markers = useMemo(() => toMarkers(items, timeZone), [items, timeZone]);
-  const pageDowns = desc.map((key) =>
-    downtimeMinutes(pageMonthUptime(rows, key), key, timeZone),
+  const pageDowns = desc.map((key) => {
+    if (!sla) return downtimeMinutes(pageMonthUptime(rows, key), key, timeZone);
+    const value = sla.months[key];
+    return value ? value.downtimeMs / 60_000 : null;
+  });
+  const slaTotals = Object.values(sla?.months ?? {}).reduce(
+    (acc, m) => ({
+      down: acc.down + (m?.downtimeMs ?? 0),
+      total: acc.total + (m?.totalMs ?? 0),
+    }),
+    { down: 0, total: 0 },
   );
+  const pageUptime = !sla
+    ? uptime
+    : slaTotals.total > 0
+      ? ((slaTotals.total - slaTotals.down) / slaTotals.total) * 100
+      : null;
+  const selectedSla = sla?.months[selected] ?? null;
+  const underTarget =
+    !!sla && pageUptime !== null && pageUptime < sla.policy.target / 1000;
+  const budgetLeftMs = sla?.budgetLeftMs ?? null;
   const maxDown = Math.max(1, ...pageDowns.map((d) => d ?? 0));
   const index = desc.indexOf(selected);
   const monthItems = eventsForMonth(items, selected, timeZone);
   const count = (kind: HistoryItem["kind"]) =>
     items.filter((item) => item.kind === kind).length;
   const totalDown = pageDowns.reduce<number>((a, d) => a + (d ?? 0), 0);
-  const estimate = rows.some((row) => row.unit !== "time");
+  // Combined is measured time, never an estimate from check counts
+  const estimate = !sla && rows.some((row) => row.unit !== "time");
 
   return (
     <>
       <MetricStrip>
         <MetricStripRow>
           <MetricStripItem>
-            <MetricStripLabel>Uptime</MetricStripLabel>
+            <MetricStripLabel>{sla ? "Combined" : "Uptime"}</MetricStripLabel>
             <MetricStripValue>
-              {pct(uptime)}
+              {underTarget ? (
+                <Text tone="destructive">{pct(pageUptime)}</Text>
+              ) : (
+                pct(pageUptime)
+              )}
               {/* narrow strips truncate the label instead; the sentence above says it too */}
-              <MetricStripAside wide>
-                <Badge variant={isPreview ? "secondary" : "outline"}>
-                  {isPreview ? "Preview" : "Public"}
-                </Badge>
+              <MetricStripAside wide below>
+                {sla ? (
+                  `target ${formatSlaTarget(sla.policy.target)}`
+                ) : (
+                  <Badge variant={isPreview ? "secondary" : "outline"}>
+                    {isPreview ? "Preview" : "Public"}
+                  </Badge>
+                )}
               </MetricStripAside>
             </MetricStripValue>
           </MetricStripItem>
+          {budgetLeftMs !== null ? (
+            <MetricStripItem>
+              <MetricStripLabel>Budget this month</MetricStripLabel>
+              <MetricStripValue>
+                {budgetLeftMs < 0 ? (
+                  <Text tone="destructive">
+                    {formatDurationShort(-budgetLeftMs)}
+                  </Text>
+                ) : (
+                  formatDurationShort(budgetLeftMs)
+                )}
+                <MetricStripAside wide below>
+                  {budgetLeftMs >= 0 ? "left" : "over budget"}
+                </MetricStripAside>
+              </MetricStripValue>
+            </MetricStripItem>
+          ) : null}
           {[
             ["Downtime", formatDowntime(totalDown, estimate)],
             ["Events", String(count("event"))],
@@ -258,7 +308,7 @@ export function HistoryOverview({
                 <MonthStripButton
                   key={key}
                   aria-pressed={key === selected}
-                  aria-label={`${monthKeyToFullLabel(key)}: ${formatDowntime(down, estimate)} downtime, ${dots.length} events`}
+                  aria-label={`${monthKeyToFullLabel(key)}: ${formatDowntime(down, estimate)} downtime, ${dots.length} events${sla?.months[key]?.met === false ? ", target missed" : ""}`}
                   onClick={() => setSelected(key)}
                 >
                   <MetricStripLabel>
@@ -270,17 +320,25 @@ export function HistoryOverview({
                     selected={key === selected}
                   />
                   <MonthStripValue>
-                    {formatDowntime(down, estimate)}
+                    {sla?.months[key]?.met === false ? (
+                      <Text tone="destructive">
+                        {formatDowntime(down, estimate)}
+                      </Text>
+                    ) : (
+                      formatDowntime(down, estimate)
+                    )}
+                    {dots.length > 0 ? (
+                      <MonthStripDots inline>
+                        {dots.map((item) => (
+                          <HistoryDot
+                            key={historyItemKey(item)}
+                            kind={historyItemKind(item)}
+                            size="sm"
+                          />
+                        ))}
+                      </MonthStripDots>
+                    ) : null}
                   </MonthStripValue>
-                  <MonthStripDots>
-                    {dots.map((item) => (
-                      <HistoryDot
-                        key={historyItemKey(item)}
-                        kind={historyItemKind(item)}
-                        size="sm"
-                      />
-                    ))}
-                  </MonthStripDots>
                 </MonthStripButton>
               );
             })}
@@ -312,8 +370,13 @@ export function HistoryOverview({
             <EventGroupCount>{monthItems.length}</EventGroupCount>
           </EventGroupTitle>
           <EventGroupHint>
-            {pct(pageMonthUptime(rows, selected))} ·{" "}
-            {formatDowntime(pageDowns[index], estimate)} down
+            {pct(
+              sla ? selectedSla?.percentage : pageMonthUptime(rows, selected),
+            )}{" "}
+            · {formatDowntime(pageDowns[index], estimate)} down
+            {sla && selectedSla
+              ? ` · target ${formatSlaTarget(sla.policy.target)} ${selectedSla.met ? "met" : "missed"}`
+              : ""}
             {index === 0 ? " · in progress" : ""}
           </EventGroupHint>
         </EventGroupHeader>

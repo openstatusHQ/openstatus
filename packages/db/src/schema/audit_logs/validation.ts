@@ -258,6 +258,19 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
+const slaPolicyActions = [
+  action("sla_policy.create", "sla_policy", intId),
+  action("sla_policy.update", "sla_policy", intId),
+  action("sla_policy.delete", "sla_policy", intId),
+] as const;
+
+const slaReportActions = [
+  action("sla_report.create", "sla_report", intId),
+  action("sla_report.update", "sla_report", intId),
+  action("sla_report.delete", "sla_report", intId),
+  action("sla_report.publish", "sla_report", intId),
+] as const;
+
 const privateLocationActions = [
   action("private_location.create", "private_location", intId, {
     optionalMetadata: true,
@@ -309,6 +322,8 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
+  ...slaPolicyActions,
+  ...slaReportActions,
   ...ssoActions,
 ]);
 

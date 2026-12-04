@@ -110,6 +110,7 @@ export {
   updateMonitorOtel,
   updateMonitorResponseTime,
   updateMonitorRetry,
+  updateMonitorSlaPolicy,
 } from "./update";
 
 export {
@@ -147,6 +148,7 @@ export {
   UpdateMonitorOtelInput,
   UpdateMonitorResponseTimeInput,
   UpdateMonitorRetryInput,
+  UpdateMonitorSlaPolicyInput,
   UpdateMonitorSchedulingRegionsInput,
   UpdateMonitorTagsInput,
 } from "./schemas";

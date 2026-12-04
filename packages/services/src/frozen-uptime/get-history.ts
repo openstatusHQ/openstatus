@@ -4,11 +4,17 @@ import {
   frozenMonitorUptimeDaySchema,
   pageConfigurationSchema,
 } from "@openstatus/db/src/schema";
+import {
+  type ImpactWeights,
+  pagePolicyConfigurationSchema,
+} from "@openstatus/db/src/schema/sla_policies/validation";
 
 import { requireScope } from "../auth";
 import { defaultTb, getReadDb, type ServiceContext } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
+import { resolveSlaPolicy } from "../sla-policy/internal";
 import {
+  combinedDowntimeMs,
   dayCoverage,
   dayWindow,
   durationDowntimeMs,
@@ -18,6 +24,8 @@ import {
   heartbeatCoverageStart,
   reportsOnlyDowntimeMs,
   requestsTally,
+  type SlaMonth,
+  slaMonth,
 } from "../status-timeline";
 import type { LocalDayCount } from "./buckets";
 import { monthRange } from "./compute";
@@ -123,6 +131,29 @@ type UptimeHistoryResult = {
     reports: number;
   };
   rows: UptimeHistoryRow[];
+  /** set when a policy applies; the page figure judged against its target */
+  sla: UptimeHistorySla | null;
+};
+
+/**
+ * Combined availability: time any component was down over the calendar month,
+ * whatever the page's calculation mode.
+ */
+export type UptimeHistorySla = {
+  policy: {
+    id: number;
+    name: string;
+    /** thousandths of a percent */
+    target: number;
+    isDefault: boolean;
+    impactWeights: ImpactWeights;
+  };
+  /** "YYYY-MM" → month; null before the page existed */
+  months: Record<string, SlaMonth | null>;
+  missed: number;
+  judged: number;
+  /** downtime the month in progress can still take, negative once over */
+  budgetLeftMs: number | null;
 };
 
 function monthKeys(now: Date, timeZone: string, count: number): string[] {
@@ -427,6 +458,7 @@ export async function getUptimeHistory(args: {
   }
 
   const pastDays = historyMonths * 31 + 7;
+  const componentEvents: { events: Event[]; reportsOnly: boolean }[] = [];
   const rows: Omit<UptimeHistoryRow, keyof HistoryAnnotations>[] =
     components.map((c) => {
       const events = getEvents({
@@ -438,6 +470,7 @@ export async function getUptimeHistory(args: {
         componentType: c.type,
         pastDays,
       });
+      componentEvents.push({ events, reportsOnly: c.type === "static" });
 
       const heartbeatId =
         c.type === "monitor" && c.monitor?.jobType === "heartbeat"
@@ -556,11 +589,72 @@ export async function getUptimeHistory(args: {
     reports: reports.size,
   };
 
+  const policy = await resolveSlaPolicy({
+    db,
+    workspaceId: ctx.workspace.id,
+    type: "page",
+    policyId: _page.slaPolicyId,
+  });
+  let sla: UptimeHistorySla | null = null;
+  if (policy) {
+    const { impactWeights } = pagePolicyConfigurationSchema.parse(
+      policy.configuration,
+    );
+    const createdMs = _page.createdAt?.getTime() ?? 0;
+    const slaMonths: UptimeHistorySla["months"] = {};
+    for (const key of months) {
+      const range = monthRange(`${key}-01`, timeZone);
+      const start = Math.max(range.start, createdMs);
+      const end = Math.min(range.end, nowMs);
+      slaMonths[key] =
+        end > start
+          ? slaMonth(
+              combinedDowntimeMs(
+                componentEvents,
+                { start, end, now: nowMs },
+                impactWeights,
+              ),
+              end - start,
+              policy.target,
+            )
+          : null;
+    }
+    const judged = Object.values(slaMonths).flatMap((m) => (m ? [m] : []));
+    // the budget is the whole calendar month's allowance, not just the days so far
+    const currentKey = months.at(-1);
+    const current = currentKey ? slaMonths[currentKey] : null;
+    const currentRange = currentKey
+      ? monthRange(`${currentKey}-01`, timeZone)
+      : null;
+    sla = {
+      policy: {
+        id: policy.id,
+        name: policy.name,
+        target: policy.target,
+        isDefault: policy.isDefault,
+        impactWeights,
+      },
+      months: slaMonths,
+      missed: judged.filter((m) => !m.met).length,
+      judged: judged.length,
+      budgetLeftMs:
+        current && currentRange
+          ? Math.round(
+              ((currentRange.end - currentRange.start) *
+                (100_000 - policy.target)) /
+                100_000 -
+                current.downtimeMs,
+            )
+          : null,
+    };
+  }
+
   return {
     mode,
     configuredMode,
     timeZone,
     months,
+    sla,
     createdAt: _page.createdAt,
     partial: liveFailed.size > 0,
     runsPartial:

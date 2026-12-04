@@ -234,7 +234,7 @@ export const statusPageRouter = createTRPCRouter({
         visitor: visitorFromCtx(opts.ctx, opts.input.pw),
       });
       if (!result) return null;
-      const { page: _page, privateLocationCounts } = result;
+      const { page: _page, privateLocationCounts, sla } = result;
 
       const ws = selectWorkspaceSchema.safeParse(_page.workspace);
       const pageComponents = parsePageComponents(_page.pageComponents);
@@ -583,6 +583,7 @@ export const statusPageRouter = createTRPCRouter({
         pageComponents: publicPageComponents,
         pageComponentGroups: _page.pageComponentGroups,
         whiteLabel,
+        sla,
       });
     }),
 

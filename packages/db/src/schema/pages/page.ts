@@ -7,6 +7,7 @@ import { maintenance } from "../maintenances";
 import { pageComponentGroup } from "../page_component_groups";
 import { pageComponent } from "../page_components";
 import { pageSubscriber } from "../page_subscribers";
+import { slaPolicy } from "../sla_policies/sla_policy";
 import { statusReport } from "../status_reports";
 import { workspace } from "../workspaces";
 import { pageAccessTypes } from "./constants";
@@ -67,6 +68,10 @@ export const page = sqliteTable(
     allowIndex: integer("allow_index", { mode: "boolean" })
       .notNull()
       .default(true),
+
+    slaPolicyId: integer("sla_policy_id").references(() => slaPolicy.id, {
+      onDelete: "set null",
+    }),
 
     /**
      * Displays the total and failed request numbers for each monitor
