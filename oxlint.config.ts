@@ -244,7 +244,7 @@ export default defineConfig({
         // on it, so it cannot import services back.
         "packages/subscriptions/src/**",
         // The workflows client wiring, and the documented checker ingest batch
-        // (see packages/services/AGENTS.md).
+        // (one atomic db.batch(); a ServiceContext would load a workspace per check).
         "apps/workflows/src/lib/db.ts",
         "apps/workflows/src/checker/transition.ts",
       ],

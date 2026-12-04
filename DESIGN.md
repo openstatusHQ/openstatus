@@ -317,6 +317,6 @@ An agent cannot judge rendering from a diff. For any visible change, shoot the
 element (not the viewport) with `scripts/screenshot.mjs` and compare it with
 the previous state; the `screenshot` skill has the flags. Feedback goes back
 the same way: a screenshot with the problem boxed and one sentence. A change
-inside a dashboard kit is diffed against its fixtures
-(`apps/dashboard/AGENTS.md`); CI runs the same comparison and fails until the
+inside a dashboard kit is diffed against its fixtures (`node scripts/kit-shots.mjs`
+before and after, then `node scripts/screenshot-diff.mjs`); CI runs the same comparison and fails until the
 pull request carries the `ui-change` label, which says a person looked at it.

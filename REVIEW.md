@@ -22,9 +22,9 @@ Look for these by hand:
 - A primitive from `@openstatus/ui` forked into an app.
 - A test that loads a shared seeded workspace, or cleans a table without
   scoping to its own workspace id.
-- A new resource whose names differ between layers of the
-  "One resource, one shape" table where lint does not reach (services, RPC,
-  agent tools, analytics, audit).
+- A new resource whose names differ between layers (service verb, tRPC
+  procedure, RPC method, agent tool, analytics event, audit action) where lint
+  does not reach. `playbook` is the reference.
 
 ## Comment discipline
 

@@ -95,6 +95,8 @@ function className(line: string, pattern: RegExp) {
   );
 }
 
+const DASHBOARD_TABLE =
+  /^apps\/dashboard\/src\/components\/data-table\/.*\.tsx$/;
 const DASHBOARD_PAGE = /^apps\/dashboard\/src\/(?:app|components)\/.*\.tsx$/;
 const ANCHORED = /<(?:FormCard|Section)(?![\w.])/;
 /** The opening tag that starts on line `i`, up to its closing `>`. */
@@ -257,6 +259,24 @@ const METRICS: Record<string, Metric> = {
       // A spread may carry the id; an inert section is a placeholder.
       return !/\sid=|\{\.\.\.|\sinert(?![\w-])/.test(openingTag(lines, i));
     },
+  },
+  // A cell function is not a component to the React Compiler rules, so these
+  // two pass lint. Both render on the server and again in the browser.
+  "clock-in-table-cell": {
+    fix: "Read the time with `useNow` (and `useHydrated` if the first paint matters) in a cell component; `new Date()` during render differs between server and browser.",
+    files: DASHBOARD_TABLE,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      /\bnew Date\(\)|\bDate\.now\(\)/.test(lines[i]) &&
+      !COMMENT_ONLY.test(lines[i]),
+  },
+  "inline-date-in-table-cell": {
+    fix: "Render the date with `TableCellDate` (its `empty` prop covers a missing value); it formats after hydration and carries the absolute time on hover.",
+    files: DASHBOARD_TABLE,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      /\bformatDate\(|\.toLocale(?:Date|Time)?String\(/.test(lines[i]) &&
+      !COMMENT_ONLY.test(lines[i]),
   },
   // Inside an app kit, where the lint lock does not reach.
   "kit-arbitrary-value": {

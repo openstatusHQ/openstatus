@@ -379,6 +379,16 @@
     "apps/dashboard/src/components/content/history/history.tsx": 1,
     "apps/web/src/components/content/site/header.tsx": 1
   },
+  "clock-in-table-cell": {
+    "apps/dashboard/src/components/data-table/maintenance-windows/data-table-row-actions.tsx": 1
+  },
+  "inline-date-in-table-cell": {
+    "apps/dashboard/src/components/data-table/settings/api-key/columns.tsx": 1,
+    "apps/dashboard/src/components/data-table/settings/connected-apps/columns.tsx": 2,
+    "apps/dashboard/src/components/data-table/settings/invitations/columns.tsx": 2,
+    "apps/dashboard/src/components/data-table/settings/members/columns.tsx": 1,
+    "apps/dashboard/src/components/data-table/subscribers/columns.tsx": 1
+  },
   "kit-arbitrary-value": {
     "apps/dashboard/src/components/common/badge/pill.tsx": 1,
     "apps/dashboard/src/components/common/button/inline-button.tsx": 1,

@@ -12,7 +12,7 @@ function rootIdentifier(node) {
 
 /**
  * A procedure's input is the service's schema, so tRPC, RPC and agent tools
- * validate the same shape (AGENTS.md "One resource, one shape").
+ * validate the same shape.
  */
 export default {
   meta: {
