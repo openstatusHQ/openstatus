@@ -241,6 +241,16 @@ export async function runProbe(
   return result;
 }
 
+/**
+ * Stop what a run left behind, then delete its clone. An agent that starts the
+ * dev stack (the screenshot skill does) leaves sqld and dev servers running
+ * after it exits; one outlived its run by six hours.
+ */
+export async function removeClone(clone: string): Promise<void> {
+  await sh("pkill", ["-f", clone]);
+  rmSync(clone, { recursive: true, force: true });
+}
+
 /** Back to the snapshot, keeping installed dependencies. */
 export async function resetClone(clone: string): Promise<void> {
   await sh("git", ["reset", "--hard", "--quiet"], { cwd: clone });

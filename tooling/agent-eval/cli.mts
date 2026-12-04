@@ -33,6 +33,7 @@ import {
   createClone,
   harvest,
   installDependencies,
+  removeClone,
   resetClone,
   runAgent,
   runProbe,
@@ -149,7 +150,7 @@ async function checkIsolation(spec: EvalSpec, plan: Plan): Promise<string[]> {
     const log = join(evalDir(spec.name), "selftest.log");
     await createClone(clone, spec, cond, log);
     const { skills, quoted } = await canary(clone);
-    rmSync(clone, { recursive: true, force: true });
+    await removeClone(clone);
     const commit = plan.snapshots[cond];
     const present = snapshotDirs(commit, ".agents/skills");
     for (const skill of present) {
@@ -260,7 +261,7 @@ async function checkProbes(spec: EvalSpec, task: string): Promise<string[]> {
   console.log(
     `  probes ${task}: untouched, good and ${Object.keys(expected.bad ?? {}).length} bad reference(s) graded; judge gave good.patch ${verdictTotal(verdict)}`,
   );
-  rmSync(clone, { recursive: true, force: true });
+  await removeClone(clone);
   return problems;
 }
 
@@ -316,7 +317,7 @@ async function replicate(spec: EvalSpec, run: Assignment) {
   meta.finished = new Date().toISOString();
   writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 1));
   // The patch, the transcript and the probe result are what gets graded.
-  rmSync(clone, { recursive: true, force: true });
+  await removeClone(clone);
   console.log(
     `${run.id} done in ${meta.minutes} min${meta.timedOut ? " (timed out)" : ""}`,
   );
@@ -491,7 +492,7 @@ async function reprobe(spec: EvalSpec) {
       await runProbe(clone, assignment.task, out);
       console.log(`${assignment.id} probed again`);
     }
-    rmSync(clone, { recursive: true, force: true });
+    await removeClone(clone);
   }
   console.log(`Next: pnpm agent-eval score ${spec.name}`);
 }
