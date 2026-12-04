@@ -93,7 +93,7 @@ All images are published to `ghcr.io/openstatusHQ/openstatus-*`:
 ### 3. External Dependencies
 
 #### LibSQL Database
-- **Image**: `ghcr.io/tursodatabase/libsql-server:latest`
+- **Image**: `ghcr.io/tursodatabase/libsql-server:d6c75af`
 - **Port**: 8080
 - **Environment Variables**:
   ```yaml
