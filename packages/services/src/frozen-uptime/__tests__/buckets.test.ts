@@ -1,7 +1,15 @@
-import type { FrozenMonitorUptimeDay } from "@openstatus/db/src/schema";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  type FrozenMonitorUptimeDay,
+  badRangeSchema,
+} from "@openstatus/db/src/schema";
 import { describe, expect, test } from "vitest";
 
 import {
+  BUCKETS_PER_DAY,
+  BUCKET_MINUTES,
   type LocalDayCount,
   rangesInBuckets,
   toLocalDays,
@@ -247,5 +255,31 @@ describe("toLocalDays", () => {
     const days = ["2026-10-30", "2026-10-31"].map(quiet);
     const local = toLocalDays(days, "Europe/Berlin", "requests");
     expect(local.find((d) => d.day === "2026-10-31")?.covered).toBeUndefined();
+  });
+});
+
+// Frozen rows are the only copy of a month once Tinybird drops it, so a new
+// bucket size needs a marker on the rows that use it, never an edit here.
+describe("bucket size is one contract across services, db and Tinybird", () => {
+  const last = BUCKETS_PER_DAY - 1;
+
+  test("the stored range schema ends at the last bucket", () => {
+    expect(badRangeSchema.safeParse([last, 1, 0, 1]).success).toBe(true);
+    expect(badRangeSchema.safeParse([last + 1, 1, 0, 1]).success).toBe(false);
+    expect(badRangeSchema.safeParse([0, BUCKETS_PER_DAY, 0, 1]).success).toBe(
+      true,
+    );
+    expect(
+      badRangeSchema.safeParse([0, BUCKETS_PER_DAY + 1, 0, 1]).success,
+    ).toBe(false);
+  });
+
+  test("the Tinybird pipes aggregate at the same size", () => {
+    const tinybird = join(import.meta.dirname, "../../../../tinybird");
+    const bad = ["pipes", "copies", "datasources"]
+      .flatMap((dir) => readdirSync(join(tinybird, dir)))
+      .filter((file) => /_bad_\d+m/.test(file));
+    expect(bad.length).toBeGreaterThan(0);
+    for (const file of bad) expect(file).toContain(`_bad_${BUCKET_MINUTES}m`);
   });
 });
