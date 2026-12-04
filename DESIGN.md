@@ -194,7 +194,7 @@ comment saying why.
   before size: `font-medium text-foreground` for the lifted word, size only
   for the page title.
 - Relative time in the row (`2d ago`), absolute time with timezone in a hover
-  card. Both from `HoverCardTimestamp`; never format a date inline.
+  card, both from `HoverCardTimestamp`.
 - Wrapped sentences are allowed. Icons top-align (`items-start`) so a two-line
   row still reads.
 - Sentence case everywhere.
