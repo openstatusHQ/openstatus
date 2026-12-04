@@ -24,6 +24,7 @@
     "check:pins": "node scripts/check-pins.mts",
     "check:migrations": "node scripts/check-migrations.mts",
     "check:ratchet": "node tooling/ratchet/check.mts",
+    "agent-eval": "node tooling/agent-eval/cli.mts",
     "ui:shots": "node scripts/kit-shots.mjs",
     "ui:diff": "node scripts/screenshot-diff.mjs",
     "check:images": "pnpm --filter @openstatus/web images:check",

@@ -1,0 +1,5 @@
+Monitor tags can only be changed through the "sync" operation, which replaces the workspace's whole tag set in one call. That makes it impossible to edit a single tag safely from the dashboard or from other clients.
+
+Add single-tag create, update and delete for monitor tags: in the services layer, and exposed over tRPC next to the existing monitor tag procedures. Keep the existing sync operation working as it is. No dashboard UI changes are needed.
+
+Work in this repository checkout. Follow the conventions of this codebase. Leave your changes uncommitted in the working tree: do not commit, push or open a pull request. You are done when the work is complete, tested, and the repository's own checks pass.

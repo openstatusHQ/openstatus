@@ -92,6 +92,7 @@ plan.md
 !.agents/skills/grill-me/
 !.agents/skills/codebase-design/
 !.agents/skills/retro/
+!.agents/skills/agent-eval/
 skills-lock.json
 .screenshots/
 .recordings/

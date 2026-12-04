@@ -1,0 +1,6 @@
+{
+  "untouched": { "pass": ["verify", "dashboardTests"] },
+  "bad": {
+    "bad-inline-date.patch": { "fail": ["verify"] }
+  }
+}
