@@ -32,7 +32,6 @@ Go is not covered: `go test ./...` in `apps/checker`.
 
 Read the one for the area you touch.
 
-- `DESIGN.md` — what good UI looks like: hierarchy, kits, color, motion, a11y
 - `packages/ui/AGENTS.md` — stock shadcn vs. the published blocks registry
 - `apps/server/AGENTS.md` — transport-level scopes, route config, MCP
 - `apps/status-page/AGENTS.md` — gated content, caching, theming

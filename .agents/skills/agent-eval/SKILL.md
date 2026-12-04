@@ -16,9 +16,9 @@ least six runs. Run one only when:
 
 - **Someone wants to add or grow an instruction file or a skill.** The text
   earns its place on one task that exercises it.
-- **The default model changes.** Run the standing evals in
-  `tooling/agent-eval/evals/` once; guidance that helped the old model is
-  often dead weight for the new one.
+- **The default model changes.** Run the evals in
+  `tooling/agent-eval/evals/` once, if any are there; guidance that helped
+  the old model is often dead weight for the new one.
 - **The same agent mistake shows up in review again, and no check can catch
   it.** Try the check first: a lint rule, a ratchet metric or a test fixes
   the mistake in every session and costs nothing to keep. An eval is for
