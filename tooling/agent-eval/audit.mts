@@ -99,6 +99,13 @@ function resolvedPaths(
     for (const token of part.match(/(?:\.{1,2}\/|\/)[\w./@-]+/g) ?? []) {
       paths.push(resolve(state.cwd, token));
     }
+    // A bare instruction path (`AGENTS.md`, `apps/web/AGENTS.md`) is relative
+    // to the directory this segment runs in.
+    for (const hit of part.match(INSTRUCTION_PATH) ?? []) {
+      if (!/^\.{1,2}\//.test(hit) && !hit.startsWith("/")) {
+        paths.push(resolve(state.cwd, hit));
+      }
+    }
   }
   return paths;
 }
@@ -174,7 +181,6 @@ export function auditRun(
         .replaceAll(clone, "")
         .match(new RegExp(`(?:${REPO_ROOT}|${HOME})[\\w./-]*`, "g"));
       for (const path of outside ?? []) leaks.add(`reached ${path}`);
-      const before = state.cwd;
       const resolved = resolvedPaths(clone, call.name, input, state);
       for (const path of resolved) {
         const harnessArea =
@@ -188,11 +194,7 @@ export function auditRun(
       if (call.name !== "Read" && call.name !== "Bash") continue;
       if (block.is_error || /No such file|does not exist/i.test(result))
         continue;
-      // Bare relative paths resolve against the directory the call started in.
-      const bare = (target.match(INSTRUCTION_PATH) ?? [])
-        .filter((hit) => !/^\.{1,2}\//.test(hit) && !hit.startsWith("/"))
-        .map((hit) => resolve(before, hit));
-      for (const path of [...resolved, ...bare]) {
+      for (const path of resolved) {
         if (!path.startsWith(`${clone}/`)) continue;
         const relative = path.slice(clone.length + 1);
         if (WHOLE_INSTRUCTION_PATH.test(relative)) opened.add(relative);
