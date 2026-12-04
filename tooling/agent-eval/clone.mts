@@ -40,15 +40,7 @@ const ALLOWED_TOOLS = [
   "Agent",
   "Task",
   "TodoWrite",
-  ...[
-    ...["pnpm", "npx", "node", "turbo", "go", "sqld", "agent-browser"],
-    ...["git status", "git diff", "git log", "git show", "git ls-files"],
-    ...["git grep", "git rev-parse", "git merge-base"],
-    ...["ls", "cat", "head", "tail", "sed", "awk", "grep", "rg", "find", "wc"],
-    ...["sort", "uniq", "cut", "tr", "echo", "printf", "mkdir", "cp", "mv"],
-    ...["touch", "rm", "test", "true", "pwd", "which", "jq", "diff", "tee"],
-    ...["sleep", "lsof", "kill", "date", "basename", "dirname"],
-  ].map((command) => `Bash(${command}:*)`),
+  ...['pnpm', 'npx', 'node', 'turbo', 'go', 'sqld', 'agent-browser', 'git status', 'git diff', 'git log', 'git show', 'git ls-files', 'git grep', 'git rev-parse', 'git merge-base', 'ls', 'cat', 'head', 'tail', 'sed', 'awk', 'grep', 'rg', 'find', 'wc', 'sort', 'uniq', 'cut', 'tr', 'echo', 'printf', 'mkdir', 'cp', 'mv', 'touch', 'rm', 'test', 'true', 'pwd', 'which', 'jq', 'diff', 'tee', 'sleep', 'lsof', 'kill', 'date', 'basename', 'dirname'].map((command) => `Bash(${command}:*)`),
 ];
 
 const HEADLESS = [
