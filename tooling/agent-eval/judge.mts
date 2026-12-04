@@ -43,7 +43,51 @@ export function blind(patch: string): string {
 
 export type Verdict = Record<string, number | string>;
 
-/** Grade one patch. Null when the judge gave no parsable answer twice. */
+/**
+ * The rubric's items and their maximum, read from `judge.txt`: the keys of its
+ * reply template, and "(max N)" after an item where it is not 1.
+ */
+export function rubric(task: string): Record<string, number> {
+  const text = readFileSync(join(taskDir(task), "judge.txt"), "utf8");
+  const template = text.slice(text.lastIndexOf("{"), text.lastIndexOf("}") + 1);
+  const items: Record<string, number> = {};
+  for (const [, key] of template.matchAll(/"(\w+)":n/g)) {
+    const max = new RegExp(`^- ${key} \\(max (\\d+(?:\\.\\d+)?)\\)`, "m").exec(
+      text,
+    );
+    items[key] = max ? Number(max[1]) : 1;
+  }
+  if (Object.keys(items).length === 0) {
+    throw new Error(
+      `${task}/judge.txt has no reply template with "key":n items`,
+    );
+  }
+  return items;
+}
+
+/** A verdict counts only with every rubric item, in steps of 0.5 within bounds. */
+export function validVerdict(
+  task: string,
+  verdict: unknown,
+): verdict is Verdict {
+  if (!verdict || typeof verdict !== "object") return false;
+  const items = rubric(task);
+  const extra = Object.keys(verdict).filter(
+    (key) => key !== "notes" && !(key in items),
+  );
+  if (extra.length > 0) return false;
+  return Object.entries(items).every(([key, max]) => {
+    const value = (verdict as Record<string, unknown>)[key];
+    return (
+      typeof value === "number" &&
+      value >= 0 &&
+      value <= max &&
+      Number.isInteger(value * 2)
+    );
+  });
+}
+
+/** Grade one patch. Null when the judge gave no valid verdict twice. */
 export async function grade(
   spec: EvalSpec,
   task: string,
@@ -71,12 +115,14 @@ export async function grade(
     );
     try {
       const text = (JSON.parse(res.out) as { result: string }).result;
-      return JSON.parse(
+      const verdict: unknown = JSON.parse(
         text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1),
-      ) as Verdict;
+      );
+      if (validVerdict(task, verdict)) return verdict;
     } catch {
-      // ask once more
+      // not JSON
     }
+    // ask once more
   }
   return null;
 }

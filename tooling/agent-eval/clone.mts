@@ -247,7 +247,21 @@ export async function runProbe(
  * after it exits; one outlived its run by six hours.
  */
 export async function removeClone(clone: string): Promise<void> {
-  await sh("pkill", ["-f", clone]);
+  // A dev server's command line may not name the clone; its working directory does.
+  const cwds = await sh("lsof", ["-d", "cwd", "-F", "pn"]);
+  let pid = "";
+  const inside: string[] = [];
+  for (const line of cwds.out.split("\n")) {
+    if (line.startsWith("p")) pid = line.slice(1);
+    if (
+      line.startsWith("n") &&
+      (line.slice(1) === clone || line.startsWith(`n${clone}/`))
+    ) {
+      inside.push(pid);
+    }
+  }
+  if (inside.length > 0) await sh("kill", ["-9", ...inside]);
+  await sh("pkill", ["-9", "-f", clone]);
   rmSync(clone, { recursive: true, force: true });
 }
 

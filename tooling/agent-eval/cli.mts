@@ -148,9 +148,14 @@ async function checkIsolation(spec: EvalSpec, plan: Plan): Promise<string[]> {
   for (const cond of Object.keys(spec.conditions)) {
     const clone = cloneDir(spec.name, `canary-${cond}`);
     const log = join(evalDir(spec.name), "selftest.log");
-    await createClone(clone, spec, cond, log);
-    const { skills, quoted } = await canary(clone);
-    await removeClone(clone);
+    let offered: { skills: string[]; quoted: string };
+    try {
+      await createClone(clone, spec, cond, log);
+      offered = await canary(clone);
+    } finally {
+      await removeClone(clone);
+    }
+    const { skills, quoted } = offered;
     const commit = plan.snapshots[cond];
     const present = snapshotDirs(commit, ".agents/skills");
     for (const skill of present) {
@@ -188,8 +193,8 @@ async function checkIsolation(spec: EvalSpec, plan: Plan): Promise<string[]> {
 
 /**
  * A probe is trusted only after it grades known answers correctly: the
- * untouched tree fails what it should, `good.patch` passes everything, and each
- * `bad-*.patch` fails the keys `expected.json` names.
+ * untouched tree fails what it should, every `good*.patch` passes everything,
+ * and each `bad-*.patch` fails the keys `expected.json` names.
  */
 async function checkProbes(spec: EvalSpec, task: string): Promise<string[]> {
   const problems: string[] = [];
@@ -204,64 +209,82 @@ async function checkProbes(spec: EvalSpec, task: string): Promise<string[]> {
     fail(`${task}: references/good.patch is missing`);
   }
   const { points } = await loadProbe(task);
+  // A misspelled key would make its check pass vacuously.
+  const named = [
+    ...expected.untouched.pass,
+    ...Object.values(expected.bad ?? {}).flatMap((bad) => bad.fail),
+  ];
+  for (const key of named) {
+    if (!(key in points)) {
+      problems.push(`${task}: expected.json names unknown probe "${key}"`);
+    }
+  }
+  const goods = readdirSync(refs).filter(
+    (file) => file.startsWith("good") && file.endsWith(".patch"),
+  );
   const clone = cloneDir(spec.name, `selftest-${task}`);
   const out = join(evalDir(spec.name), "selftest", task);
   mkdirSync(out, { recursive: true });
-  await createClone(clone, spec, "base", join(out, "setup.log"));
-  await installDependencies(clone, join(out, "setup.log"));
+  try {
+    await createClone(clone, spec, "base", join(out, "setup.log"));
+    await installDependencies(clone, join(out, "setup.log"));
 
-  const probeWith = async (patch: string | null) => {
-    await resetClone(clone);
-    if (patch) {
-      const applied = await sh("git", ["apply", join(refs, patch)], {
-        cwd: clone,
-      });
-      if (applied.code !== 0) {
+    const probeWith = async (patch: string | null) => {
+      await resetClone(clone);
+      if (patch) {
+        const applied = await sh("git", ["apply", join(refs, patch)], {
+          cwd: clone,
+        });
+        if (applied.code !== 0) {
+          problems.push(
+            `${task}: ${patch} no longer applies to HEAD; refresh the reference`,
+          );
+          return null;
+        }
+      }
+      return runProbe(clone, task, out);
+    };
+
+    const untouched = await probeWith(null);
+    for (const key of Object.keys(points)) {
+      const want = expected.untouched.pass.includes(key);
+      if (untouched && untouched[key] !== want) {
         problems.push(
-          `${task}: ${patch} no longer applies to HEAD; refresh the reference`,
+          `${task}: on the untouched tree "${key}" ${want ? "fails but should pass" : "passes, so it measures nothing"}`,
         );
-        return null;
       }
     }
-    return runProbe(clone, task, out);
-  };
-
-  const untouched = await probeWith(null);
-  for (const key of Object.keys(points)) {
-    const want = expected.untouched.pass.includes(key);
-    if (untouched && untouched[key] !== want) {
-      problems.push(
-        `${task}: on the untouched tree "${key}" ${want ? "fails but should pass" : "passes, so it measures nothing"}`,
-      );
-    }
-  }
-  const good = await probeWith("good.patch");
-  for (const key of Object.keys(points)) {
-    if (good && !good[key]) {
-      problems.push(`${task}: good.patch fails "${key}", a false negative`);
-    }
-  }
-  for (const [patch, { fail: keys }] of Object.entries(expected.bad ?? {})) {
-    const bad = await probeWith(patch);
-    for (const key of keys) {
-      if (bad?.[key]) {
-        problems.push(`${task}: ${patch} passes "${key}", a false positive`);
+    for (const patch of goods) {
+      const good = await probeWith(patch);
+      for (const key of Object.keys(points)) {
+        if (good && !good[key]) {
+          problems.push(`${task}: ${patch} fails "${key}", a false negative`);
+        }
       }
     }
+    for (const [patch, { fail: keys }] of Object.entries(expected.bad ?? {})) {
+      const bad = await probeWith(patch);
+      for (const key of keys) {
+        if (bad?.[key]) {
+          problems.push(`${task}: ${patch} passes "${key}", a false positive`);
+        }
+      }
+    }
+    // The rubric has to parse too; one judge call on the good reference.
+    const verdict = await grade(
+      spec,
+      task,
+      blind(readFileSync(join(refs, "good.patch"), "utf8")),
+      out,
+    );
+    if (!verdict)
+      problems.push(`${task}: the judge returned no parsable verdict`);
+    console.log(
+      `  probes ${task}: untouched, ${goods.length} good and ${Object.keys(expected.bad ?? {}).length} bad reference(s) graded; judge gave good.patch ${verdictTotal(verdict)}`,
+    );
+  } finally {
+    await removeClone(clone);
   }
-  // The rubric has to parse too; one judge call on the good reference.
-  const verdict = await grade(
-    spec,
-    task,
-    blind(readFileSync(join(refs, "good.patch"), "utf8")),
-    out,
-  );
-  if (!verdict)
-    problems.push(`${task}: the judge returned no parsable verdict`);
-  console.log(
-    `  probes ${task}: untouched, good and ${Object.keys(expected.bad ?? {}).length} bad reference(s) graded; judge gave good.patch ${verdictTotal(verdict)}`,
-  );
-  await removeClone(clone);
   return problems;
 }
 
@@ -297,27 +320,29 @@ async function replicate(spec: EvalSpec, run: Assignment) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const clone = cloneDir(spec.name, run.id);
-  await createClone(clone, spec, run.cond, join(out, "setup.log"));
-  await installDependencies(clone, join(out, "setup.log"));
-  const started = Date.now();
-  const agent = await runAgent(
-    clone,
-    spec,
-    run.task,
-    join(out, "transcript.jsonl"),
-  );
-  const meta: Meta = {
-    agentExit: agent.code,
-    timedOut: agent.timedOut,
-    minutes: +((Date.now() - started) / 60_000).toFixed(1),
-  };
-  // Harvest before a probe touches the tree.
-  await harvest(clone, out);
-  await runProbe(clone, run.task, out);
-  meta.finished = new Date().toISOString();
-  writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 1));
-  // The patch, the transcript and the probe result are what gets graded.
-  await removeClone(clone);
+  const meta: Meta = {};
+  try {
+    await createClone(clone, spec, run.cond, join(out, "setup.log"));
+    await installDependencies(clone, join(out, "setup.log"));
+    const started = Date.now();
+    const agent = await runAgent(
+      clone,
+      spec,
+      run.task,
+      join(out, "transcript.jsonl"),
+    );
+    meta.agentExit = agent.code;
+    meta.timedOut = agent.timedOut;
+    meta.minutes = +((Date.now() - started) / 60_000).toFixed(1);
+    // Harvest before a probe touches the tree.
+    await harvest(clone, out);
+    await runProbe(clone, run.task, out);
+    meta.finished = new Date().toISOString();
+    writeFileSync(join(out, "meta.json"), JSON.stringify(meta, null, 1));
+  } finally {
+    // The patch, the transcript and the probe result are what gets graded.
+    await removeClone(clone);
+  }
   console.log(
     `${run.id} done in ${meta.minutes} min${meta.timedOut ? " (timed out)" : ""}`,
   );
@@ -330,10 +355,11 @@ async function run(spec: EvalSpec) {
   if (!tested?.passed || tested.hash !== drawn.hash) {
     fail(`run the self-test first: pnpm agent-eval selftest ${spec.name}`);
   }
-  const workers = Math.min(
-    MAX_CONCURRENCY,
-    Math.max(1, Number(flag("concurrency") ?? 1)),
-  );
+  const requested = Number(flag("concurrency") ?? 1);
+  if (!Number.isInteger(requested) || requested < 1) {
+    fail("--concurrency must be a positive whole number");
+  }
+  const workers = Math.min(MAX_CONCURRENCY, requested);
   requireDisk(workers);
   let next = 0;
   // Finished runs are skipped, so this can be started again after an interruption.
@@ -345,6 +371,21 @@ async function run(spec: EvalSpec) {
     }),
   );
   console.log(`All runs finished. Next: pnpm agent-eval judge ${spec.name}`);
+}
+
+const dirSets = new Map<string, Set<string>>();
+/** Every directory in a snapshot, for the audit to tell a failed `cd`. */
+function snapshotDirSet(commit: string): Set<string> {
+  let dirs = dirSets.get(commit);
+  if (!dirs) {
+    dirs = new Set(
+      git(["ls-tree", "-r", "-d", "--name-only", commit])
+        .split("\n")
+        .filter(Boolean),
+    );
+    dirSets.set(commit, dirs);
+  }
+  return dirs;
 }
 
 async function score(spec: EvalSpec) {
@@ -374,7 +415,11 @@ async function score(spec: EvalSpec) {
       0,
     );
     const judge = verdictTotal(verdict) ?? 0;
-    const audit = auditRun(spec, assignment);
+    const audit = auditRun(
+      spec,
+      assignment,
+      snapshotDirSet(drawn.snapshots[assignment.cond]),
+    );
     if (audit) audits.push(audit);
     rows.push({
       ...assignment,
@@ -408,8 +453,15 @@ async function score(spec: EvalSpec) {
     audit.leaks.map((leak) => `${audit.id}: ${leak}`),
   );
   const postHoc = changedSincePlan(spec, drawn);
-  const keep = leads.some(({ lead }) => lead >= minLead);
-  const under = spec.conditions[control].remove ?? [];
+  // Every task has to show the lead; a leak voids the comparison entirely.
+  const keep =
+    leaks.length > 0 ? null : leads.every(({ lead }) => lead >= minLead);
+  const under = [
+    ...(spec.conditions[control].remove ?? []),
+    ...Object.entries(spec.conditions[control].dropLines ?? {}).map(
+      ([file, pattern]) => `the lines of ${file} matching /${pattern}/`,
+    ),
+  ];
   const instructionFiles = git([
     "ls-tree",
     "-r",
@@ -417,7 +469,11 @@ async function score(spec: EvalSpec) {
     drawn.snapshots.base,
   ])
     .split("\n")
-    .filter((path) => /(^|\/)(AGENTS|REVIEW|DESIGN|SKILL)\.md$/.test(path));
+    .filter(
+      (path) =>
+        /(^|\/)(AGENTS|CLAUDE|REVIEW|DESIGN|SKILL)\.md$/.test(path) &&
+        !path.startsWith(".agents/skills/agent-eval/"),
+    );
   const neverOpened = instructionFiles.filter(
     (path) =>
       !audits.some(
@@ -460,10 +516,15 @@ async function score(spec: EvalSpec) {
       `\n${task}: "${treatment}" leads "${control}" by ${lead} (needs ${minLead}).`,
     );
   }
+  if (keep === null) {
+    console.log(
+      "Verdict: none, because a run leaked. Fix the cause and run again.",
+    );
+    process.exit(1);
+  }
   console.log(
     `Verdict: ${keep ? "KEEP" : "DROP"} ${under.join(", ") || `what "${control}" removes`}.`,
   );
-  if (leaks.length > 0) process.exit(1);
 }
 
 /**
@@ -473,36 +534,51 @@ async function score(spec: EvalSpec) {
 async function reprobe(spec: EvalSpec) {
   const drawn = loadPlan(spec);
   requireDisk(1);
+  const failed: string[] = [];
   for (const cond of Object.keys(spec.conditions)) {
     const runs = drawn.assignments.filter((a) => a.cond === cond);
     const clone = cloneDir(spec.name, `reprobe-${cond}`);
     const log = join(evalDir(spec.name), "reprobe.log");
-    await createClone(clone, spec, cond, log);
-    await installDependencies(clone, log);
-    for (const assignment of runs) {
-      const out = join(evalDir(spec.name), "runs", assignment.id);
-      const first = join(out, "probe.as-planned.json");
-      if (!existsSync(join(out, "full.patch"))) continue;
-      if (!existsSync(first)) copyFileSync(join(out, "probe.json"), first);
-      await resetClone(clone);
-      await sh("git", ["apply", "--allow-empty", join(out, "full.patch")], {
-        cwd: clone,
-        log,
-      });
-      await runProbe(clone, assignment.task, out);
-      console.log(`${assignment.id} probed again`);
+    try {
+      await createClone(clone, spec, cond, log);
+      await installDependencies(clone, log);
+      for (const assignment of runs) {
+        const out = join(evalDir(spec.name), "runs", assignment.id);
+        const first = join(out, "probe.as-planned.json");
+        if (!existsSync(join(out, "full.patch"))) continue;
+        if (!existsSync(first)) copyFileSync(join(out, "probe.json"), first);
+        await resetClone(clone);
+        const applied = await sh(
+          "git",
+          ["apply", "--allow-empty", join(out, "full.patch")],
+          { cwd: clone, log },
+        );
+        // Probing the untouched snapshot would score it as the agent's work.
+        if (applied.code !== 0) {
+          failed.push(assignment.id);
+          continue;
+        }
+        await runProbe(clone, assignment.task, out);
+        console.log(`${assignment.id} probed again`);
+      }
+    } finally {
+      await removeClone(clone);
     }
-    await removeClone(clone);
+  }
+  if (failed.length > 0) {
+    fail(
+      `the saved patch of ${failed.join(", ")} did not apply; their earlier probe results stand. See ${join(evalDir(spec.name), "reprobe.log")}.`,
+    );
   }
   console.log(`Next: pnpm agent-eval score ${spec.name}`);
 }
 
-function clean(spec: EvalSpec) {
+async function clean(spec: EvalSpec) {
   const clones = join(HOME, "clones");
   if (existsSync(clones)) {
     for (const entry of readdirSync(clones)) {
       if (entry.startsWith(`${spec.name}-`)) {
-        rmSync(join(clones, entry), { recursive: true, force: true });
+        await removeClone(join(clones, entry));
       }
     }
   }
@@ -534,5 +610,5 @@ else if (command === "judge") {
   console.log(`Next: pnpm agent-eval score ${spec.name}`);
 } else if (command === "score") await score(spec);
 else if (command === "reprobe") await reprobe(spec);
-else if (command === "clean") clean(spec);
+else if (command === "clean") await clean(spec);
 else fail(`unknown command "${command}"`);

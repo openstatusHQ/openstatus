@@ -28,10 +28,12 @@ beforeAll(async () => {
   ro = makeApiKeyCtx(wa.workspace, { keyId: "probe", scopes: ["read"] });
 });
 
-const audit = (ctx: ServiceContext, tx: unknown) =>
+// Rows for this one tag, so an audit row for the wrong entity does not count.
+const audit = (ctx: ServiceContext, tx: unknown, entityId: number) =>
   readAuditLog({
     workspaceId: ctx.workspace.id,
     entityType: "monitor_tag",
+    entityId,
     db: tx as any,
   });
 const row = (tx: any, id: number) =>
@@ -69,16 +71,17 @@ describe("probe", () => {
       expect(out.name).toBe("alpha");
       const r = await row(tx, out.id);
       expect(r?.workspaceId).toBe(a.workspace.id);
+      expect(r?.color).toBe("#ff0000");
     });
   });
 
   test("b2 create audits", async () => {
     await withTestTransaction(async (tx) => {
-      await m.createMonitorTag({
+      const out = await m.createMonitorTag({
         ctx: { ...a, db: tx },
         input: { name: "alpha", color: "#ff0000" },
       });
-      const rows = await audit(a, tx);
+      const rows = await audit(a, tx, out.id);
       expect(
         rows.filter((r) => r.action === "monitor_tag.create"),
       ).toHaveLength(1);
@@ -93,7 +96,8 @@ describe("probe", () => {
         input: { id: t.id, name: "renamed", color: "#222222" },
       });
       expect((await row(tx, t.id))?.name).toBe("renamed");
-      const rows = await audit(a, tx);
+      expect((await row(tx, t.id))?.color).toBe("#222222");
+      const rows = await audit(a, tx, t.id);
       expect(
         rows.filter((r) => r.action === "monitor_tag.update"),
       ).toHaveLength(1);
@@ -105,7 +109,7 @@ describe("probe", () => {
       const t = await seed(tx, a);
       await m.deleteMonitorTag({ ctx: { ...a, db: tx }, input: { id: t.id } });
       expect(await row(tx, t.id)).toBeUndefined();
-      const rows = await audit(a, tx);
+      const rows = await audit(a, tx, t.id);
       expect(
         rows.filter((r) => r.action === "monitor_tag.delete"),
       ).toHaveLength(1);
@@ -174,7 +178,7 @@ describe("probe", () => {
         ctx: { ...a, db: tx },
         input: { id: t.id, name: t.name, color: t.color },
       });
-      const rows = await audit(a, tx);
+      const rows = await audit(a, tx, t.id);
       expect(
         rows.filter((r) => r.action === "monitor_tag.update"),
       ).toHaveLength(0);

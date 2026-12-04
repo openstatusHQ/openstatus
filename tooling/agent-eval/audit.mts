@@ -5,7 +5,7 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   type Assignment,
@@ -15,6 +15,14 @@ import {
   cloneDir,
   evalDir,
 } from "./lib.mts";
+
+// A Bash command that ran and failed reports its exit code; any other error is
+// the permission layer refusing it, and a refused command never ran.
+const ran = (
+  name: string | undefined,
+  isError: boolean | undefined,
+  result: string,
+) => !isError || (name === "Bash" && /^Exit code \d+/.test(result));
 
 const INSTRUCTION_PATH =
   /[\w./-]*(?:AGENTS|CLAUDE|REVIEW|DESIGN|SKILL)\.md|[\w./-]*docs\/adr\/[\w.-]+/g;
@@ -51,17 +59,70 @@ export type Audit = Assignment & {
   costUsd: number | null;
 };
 
+const WHOLE_INSTRUCTION_PATH = new RegExp(`^(?:${INSTRUCTION_PATH.source})$`);
+
+/**
+ * Paths a tool call names, resolved: absolute ones as they are, relative ones
+ * against the working directory. The Bash tool keeps that directory between
+ * calls, so `state.cwd` follows every `cd`; the result is approximate for Bash
+ * and exact for the file tools.
+ */
+function resolvedPaths(
+  clone: string,
+  name: string | undefined,
+  input: Record<string, unknown>,
+  state: { cwd: string; dirs?: Set<string> },
+): string[] {
+  if (name !== "Bash") {
+    return ["file_path", "path", "notebook_path"]
+      .map((key) => input[key])
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => resolve(state.cwd, value));
+  }
+  const paths: string[] = [];
+  // Split at command separators, so a `cd` applies to what follows it.
+  for (const part of String(input.command ?? "").split(/&&|\|\||;|\n/)) {
+    const cd = /^\s*cd\s+("[^"]+"|'[^']+'|\S+)\s*$/.exec(part)?.[1];
+    if (cd) {
+      const target = resolve(state.cwd, cd.replaceAll(/^["']|["']$/g, ""));
+      const inside = target === clone || target.startsWith(`${clone}/`);
+      // A `cd` into a directory the snapshot lacks failed, so the shell stayed.
+      const exists =
+        !state.dirs ||
+        target === clone ||
+        state.dirs.has(target.slice(clone.length + 1));
+      // Claude Code keeps a new directory only inside the project.
+      if (inside && exists) state.cwd = target;
+      else if (!inside) paths.push(target);
+      continue;
+    }
+    for (const token of part.match(/(?:\.{1,2}\/|\/)[\w./@-]+/g) ?? []) {
+      paths.push(resolve(state.cwd, token));
+    }
+  }
+  return paths;
+}
+
 const text = (block: Block) =>
   typeof block.content === "string"
     ? block.content
     : (block.content ?? []).map((part) => part.text ?? "").join("");
 
-export function auditRun(spec: EvalSpec, run: Assignment): Audit | null {
+/**
+ * `dirs`, when given, lists the snapshot's directories (repo-relative), so a
+ * `cd` into one that does not exist is known to have failed.
+ */
+export function auditRun(
+  spec: EvalSpec,
+  run: Assignment,
+  dirs?: Set<string>,
+): Audit | null {
   const file = join(evalDir(spec.name), "runs", run.id, "transcript.jsonl");
   if (!existsSync(file)) return null;
   const clone = cloneDir(spec.name, run.id);
   const removed = spec.conditions[run.cond]?.remove ?? [];
-  const pending = new Map<string, string[]>();
+  const calls = new Map<string, Block>();
+  const state = { cwd: clone, dirs };
   const opened = new Set<string>();
   const leaks = new Set<string>();
   const audit: Audit = {
@@ -91,31 +152,50 @@ export function auditRun(spec: EvalSpec, run: Assignment): Audit | null {
     }
     for (const block of event.message?.content ?? []) {
       if (block.type === "tool_use" && block.id) {
-        const input = block.input ?? {};
-        if (block.name === "Skill")
-          audit.skillsInvoked.push(String(input.skill));
-        const target = Object.values(input)
-          .filter((value) => typeof value === "string")
-          .join(" ");
-        // The main checkout, the results, or another run's clone.
-        const outside = target
-          .replaceAll(clone, "")
-          .match(new RegExp(`(?:${REPO_ROOT}|${HOME})[\\w./-]*`, "g"));
-        for (const path of outside ?? []) leaks.add(`reached ${path}`);
-        if (block.name === "Read" || block.name === "Bash") {
-          const hits = (target.match(INSTRUCTION_PATH) ?? []).map((hit) =>
-            hit.replace(`${clone}/`, ""),
-          );
-          if (hits.length > 0) pending.set(block.id, hits);
+        if (block.name === "Skill") {
+          audit.skillsInvoked.push(String(block.input?.skill));
+        }
+        calls.set(block.id, block);
+        continue;
+      }
+      if (block.type !== "tool_result" || !block.tool_use_id) continue;
+      const call = calls.get(block.tool_use_id);
+      if (!call) continue;
+      const result = text(block).slice(0, 300);
+      // A refused call never ran: no read, no `cd`.
+      if (!ran(call.name, block.is_error, result)) continue;
+      const input = call.input ?? {};
+      const target = Object.values(input)
+        .filter((value) => typeof value === "string")
+        .join(" ");
+      // The main checkout, the results, or another run's clone, named outright
+      // or reached through `../`.
+      const outside = target
+        .replaceAll(clone, "")
+        .match(new RegExp(`(?:${REPO_ROOT}|${HOME})[\\w./-]*`, "g"));
+      for (const path of outside ?? []) leaks.add(`reached ${path}`);
+      const before = state.cwd;
+      const resolved = resolvedPaths(clone, call.name, input, state);
+      for (const path of resolved) {
+        const harnessArea =
+          path === REPO_ROOT ||
+          path.startsWith(`${REPO_ROOT}/`) ||
+          path.startsWith(`${HOME}/`);
+        if (harnessArea && path !== clone && !path.startsWith(`${clone}/`)) {
+          leaks.add(`reached ${path}`);
         }
       }
-      if (block.type === "tool_result" && block.tool_use_id) {
-        const hits = pending.get(block.tool_use_id);
-        if (!hits) continue;
-        const missing =
-          block.is_error ||
-          /No such file|does not exist/i.test(text(block).slice(0, 200));
-        if (!missing) for (const hit of hits) opened.add(hit);
+      if (call.name !== "Read" && call.name !== "Bash") continue;
+      if (block.is_error || /No such file|does not exist/i.test(result))
+        continue;
+      // Bare relative paths resolve against the directory the call started in.
+      const bare = (target.match(INSTRUCTION_PATH) ?? [])
+        .filter((hit) => !/^\.{1,2}\//.test(hit) && !hit.startsWith("/"))
+        .map((hit) => resolve(before, hit));
+      for (const path of [...resolved, ...bare]) {
+        if (!path.startsWith(`${clone}/`)) continue;
+        const relative = path.slice(clone.length + 1);
+        if (WHOLE_INSTRUCTION_PATH.test(relative)) opened.add(relative);
       }
     }
   }

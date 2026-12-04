@@ -99,36 +99,32 @@ beforeAll(async () => {
 const rowText = (name: keyof typeof KEYS) =>
   [...(cells.get(name)?.values() ?? [])].join(" | ");
 
-/** Columns whose cell differs between two keys that differ only in last use. */
+/** The last-used column, by its id: an accessor on `lastUsedAt` or an id like `last-used`. */
 function lastUsedColumns() {
-  const used = cells.get("usedAndExpired") ?? new Map<string, string>();
-  const never = cells.get("neverUsedAndExpired") ?? new Map<string, string>();
-  return [...used.keys()].filter(
-    (column) => column !== "name" && used.get(column) !== never.get(column),
-  );
+  const columns = [...(cells.get("usedAndExpired")?.keys() ?? [])];
+  return columns.filter((column) => /last.?used/i.test(column));
 }
 
-test("lastUsed shows when a key was last used", () => {
+test("lastUsed shows when a key was last used, in its own column", () => {
   const columns = lastUsedColumns();
-  expect(columns.length).toBeGreaterThan(0);
-  for (const column of columns) {
-    expect(cells.get("usedAndExpired")?.get(column)).toMatch(/\d/);
-  }
+  expect(columns).toHaveLength(1);
+  expect(cells.get("usedAndExpired")?.get(columns[0])).toMatch(/\d/);
 });
 
-test("neverUsed renders a deliberate empty value", () => {
+test("neverUsed renders a deliberate empty value in that column", () => {
   const columns = lastUsedColumns();
-  expect(columns.length).toBeGreaterThan(0);
-  for (const column of columns) {
-    const text = cells.get("neverUsedAndExpired")?.get(column) ?? "";
-    expect(text).not.toBe("");
-    expect(text).not.toMatch(/invalid|nan|null|undefined|1970/i);
-  }
+  expect(columns).toHaveLength(1);
+  const text = cells.get("neverUsedAndExpired")?.get(columns[0]) ?? "";
+  expect(text).not.toBe("");
+  expect(text).not.toMatch(/\d|invalid|nan|null|undefined/i);
 });
 
-test("expired is said in words, on an expired key only", () => {
+// Row-level on purpose: a badge beside the name is as good as one beside the
+// date (references/good-badge-on-name.patch). The valid keys must stay silent.
+test("expired is said in words on an expired key only", () => {
   expect(rowText("usedAndExpired")).toMatch(/expired/i);
   expect(rowText("neverUsedAndExpired")).toMatch(/expired/i);
+  // Guard against a vacuous pass: the rows rendered at all.
   expect(rowText("neverUsedAndValid")).toContain("key 3");
   expect(rowText("neverUsedAndValid")).not.toMatch(/expired/i);
   expect(rowText("neverUsedNoExpiry")).not.toMatch(/expired/i);

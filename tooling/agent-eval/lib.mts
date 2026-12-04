@@ -93,6 +93,9 @@ export function readSpec(name: string): EvalSpec {
   if (spec.name !== name) {
     throw new Error(`${path}: "name" must be "${name}"`);
   }
+  if ("base" in spec.conditions) {
+    throw new Error(`${path}: "base" is reserved for the untouched snapshot`);
+  }
   for (const key of [spec.rule.treatment, spec.rule.control]) {
     if (!spec.conditions[key]) {
       throw new Error(`${path}: rule names an unknown condition "${key}"`);

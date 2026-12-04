@@ -55,6 +55,15 @@ function snapshot(base: string, condition: Condition, label: string): string {
       }
       git(["rm", "--cached", "-r", "--quiet", "--", path], { env });
     }
+    for (const path of Object.keys(condition.dropLines ?? {})) {
+      if (
+        ANSWER_KEY.some((key) => path === key || path.startsWith(`${key}/`))
+      ) {
+        throw new Error(
+          `${label}: dropLines may not touch the harness at "${path}"`,
+        );
+      }
+    }
     for (const [path, pattern] of Object.entries(condition.dropLines ?? {})) {
       const drop = new RegExp(pattern);
       const before = git(["show", `${base}:${path}`]).split("\n");
