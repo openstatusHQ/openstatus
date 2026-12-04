@@ -13,7 +13,7 @@ ratchet metric or a `check:*` script; `/retro` proposes which.
 tracking, scope tables, agent tool lists, RPC maps, toolchain pins, the migration
 count, design-token classes and escape hatches without a reason are held there. Do not repeat them in a review.
 
-## Rules in AGENTS.md that no check holds
+## Rules no check holds
 
 Look for these by hand:
 

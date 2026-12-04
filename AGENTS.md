@@ -13,7 +13,8 @@ pnpm verify:test   # the affected tests against the database you already have ru
 
 `pnpm verify` is CI's `Check` job and must be green before you hand work back.
 Pass a filter through `node scripts/verify-test.mjs --filter=@openstatus/services`.
-Go is not covered: `go test ./...` in `apps/checker`.
+Go is not covered: run `go test ./...` in `apps/checker` and
+`apps/private-location`.
 
 ## Architecture
 

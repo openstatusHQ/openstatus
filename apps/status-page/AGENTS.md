@@ -15,7 +15,9 @@ The decision lives in `packages/services/src/page-access`. A new tRPC
 procedure that returns page content reads through a
 `packages/services/src/public-status-page` verb that calls
 `requirePageAccess`, with a visitor from `visitorFromCtx`
-(`packages/api/src/lib/page-access.ts`). `guardTRPCSource` filters on a
+(`packages/api/src/lib/page-access.ts`): it carries the password rate limit,
+whose budget every entry point must share, so never build a visitor another
+way. `guardTRPCSource` filters on a
 spoofable header and is not a security boundary.
 
 The viewer session is passed as `viewerAuth`, never as `auth`: viewer ids and

@@ -11,6 +11,9 @@ and what requires it.
   `scopeInterceptor` for RPC. V1 still issues inline Drizzle queries, so the
   middleware is the only gate there: `GET`/`HEAD` need `:read`, every other
   method `:write`, and a V1 route that mutates through a `GET` bypasses it.
+  RPC maps each service to a group in `RPC_SERVICE_GROUP`; a method that
+  belongs to another group needs an entry in `RPC_METHOD_GROUP`, or it is
+  admitted with its service's group. `check:rpc` catches only stale entries.
 
 New endpoints call a service verb. V1 is legacy; do not extend its pattern.
 

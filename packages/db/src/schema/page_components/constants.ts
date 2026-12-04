@@ -18,8 +18,8 @@ export const LEGACY_IMPACT_WEIGHT = 1;
 // fraction of an interval counted as downtime in manual-mode uptime.
 // partial_outage counts half — some users affected, not all;
 // degraded_performance is 0: slow but available ≠ downtime.
-// These values have been changed and reverted before, and every published
-// uptime number moves with them: confirm with a maintainer before touching one.
+// Changed and reverted before, and manual-mode status-page uptime moves with
+// them: confirm with a maintainer before touching one.
 export function impactUptimeWeight(impact: PageComponentImpact): number {
   if (impact === "major_outage") return 1;
   if (impact === "partial_outage") return 0.5;

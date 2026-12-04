@@ -285,11 +285,9 @@ export async function applyStatusTransition(
  * crash or a failed batch between them leaves `monitor.status` behind, and the
  * fast path means replaying the same check will not re-evaluate it.
  *
- * This writes `monitor_status`, `incident`, the outbox and the audit row
- * directly, in one atomic `db.batch()`, and that is deliberate: routing it
- * through a `packages/services` verb would load a workspace into a
- * `ServiceContext` on every check. Every other job goes through
- * `createMonitorIncident` or `autoResolveMonitorIncidents` as a `system` actor.
+ * Writes directly in one `db.batch()` on purpose: a `packages/services` verb
+ * would load a workspace into a `ServiceContext` on every check. Other jobs go
+ * through `createMonitorIncident` / `autoResolveMonitorIncidents`.
  */
 export async function evaluateTransition(
   input: TransitionInput,

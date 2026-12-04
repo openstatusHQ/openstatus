@@ -25,7 +25,7 @@ Editing a `ui/` file is a last resort, only for a defect stock shadcn has too,
 with a comment saying why (`input-group.tsx` is the precedent).
 
 `custom/` holds the layout primitives locked files compose with (`Stack`,
-`Grid`, `Text`, `Icon`). Their props are enums and they take no `className`; a
+`Grid`, `GridItem`, `Text`, `Icon`). Their props are enums and they take no `className`; a
 new value is a change to the primitive. A spread or an options object can
 carry a class past the lint. Do not use that as a way around it.
 
