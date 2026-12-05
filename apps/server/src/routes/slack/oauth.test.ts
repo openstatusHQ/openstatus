@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 import { SLACK_BOT_SCOPES } from "@openstatus/services/integration";
 import { Hono } from "hono";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
   TEST_SIGNING_SECRET as SIGNING_SECRET,
@@ -259,5 +259,30 @@ describe("handleSlackOAuthCallback", () => {
     // Will get a redirect to error page because token exchange fails,
     // but NOT a 400 for invalid state
     expect(res.status).not.toBe(400);
+  });
+
+  test("passes an AbortSignal timeout to Slack token exchange fetch", async () => {
+    const validState = encodeState({
+      workspaceId: 1,
+      ts: Date.now(),
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: false, error: "invalid_code" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    try {
+      const res = await app.request(
+        `/slack/oauth/callback?code=test-code&state=${validState}`,
+      );
+      expect(res.status).toBe(302);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [, init] = fetchSpy.mock.calls[0] ?? [];
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

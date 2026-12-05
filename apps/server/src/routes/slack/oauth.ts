@@ -104,6 +104,7 @@ export async function handleSlackOAuthCallback(c: Context<SlackEnv>) {
       code,
       redirect_uri: getRedirectUri(c),
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   const tokenData = (await tokenRes.json()) as SlackOAuthResponse;
