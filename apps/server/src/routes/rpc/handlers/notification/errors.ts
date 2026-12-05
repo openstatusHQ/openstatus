@@ -14,6 +14,7 @@ export const ErrorReason = {
   INVALID_NOTIFICATION_DATA: "INVALID_NOTIFICATION_DATA",
   MONITOR_NOT_FOUND: "MONITOR_NOT_FOUND",
   TEST_NOTIFICATION_FAILED: "TEST_NOTIFICATION_FAILED",
+  TEST_NOTIFICATION_RATE_LIMITED: "TEST_NOTIFICATION_RATE_LIMITED",
 } as const;
 
 export type ErrorReason = (typeof ErrorReason)[keyof typeof ErrorReason];
@@ -138,5 +139,18 @@ export function testNotificationFailedError(message: string): ConnectError {
     Code.Internal,
     ErrorReason.TEST_NOTIFICATION_FAILED,
     { message },
+  );
+}
+
+/**
+ * Creates a "too many test notifications" error.
+ */
+export function testNotificationRateLimitedError(
+  message: string,
+): ConnectError {
+  return createError(
+    message,
+    Code.ResourceExhausted,
+    ErrorReason.TEST_NOTIFICATION_RATE_LIMITED,
   );
 }

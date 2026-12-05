@@ -213,7 +213,11 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
         const sCtx = toServiceCtx(getRpcContext(ctx));
         requireScope(sCtx, "notifications:write");
         assertProviderAllowed(sCtx.workspace, protoProviderToDb(req.provider));
-        return await sendTestNotification(req.provider, req.data);
+        return await sendTestNotification(
+          req.provider,
+          req.data,
+          sCtx.workspace.id,
+        );
       } catch (err) {
         toConnectError(err);
       }
