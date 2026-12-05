@@ -1,4 +1,4 @@
-import { cacheThrough, redis } from "@openstatus/upstash";
+import { cacheRedis, cacheThrough } from "@openstatus/upstash";
 import superjson, { type SuperJSONResult } from "superjson";
 
 import { TINYBIRD_FALLBACK_TIMEOUT_MS } from "./router/statusPage.utils";
@@ -41,7 +41,7 @@ export function cachedPipe<Params, Result>(
     // leaves data at most one TTL stale, which these public reads tolerate.
     const promise = (
       process.env.UPSTASH_REDIS_REST_URL
-        ? cacheThrough<SuperJSONResult>(redis, key, ttlSeconds, async () =>
+        ? cacheThrough<SuperJSONResult>(cacheRedis, key, ttlSeconds, async () =>
             superjson.serialize(await pipe(params)),
           ).then((stored) => superjson.deserialize<Result>(stored))
         : pipe(params)

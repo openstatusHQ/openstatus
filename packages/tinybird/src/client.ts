@@ -15,6 +15,9 @@ import {
 const PUBLIC_CACHE = 300; // 5 * 60 = 300s = 5m
 const DEV_CACHE = 10 * 60; // 10m
 const REVALIDATE = env.NODE_ENV === "development" ? DEV_CACHE : 0;
+// A cron writes external-status snapshots every few minutes. A revalidate of 0
+// would turn the ISR `/status/*` pages on the marketing site dynamic.
+const EXTERNAL_STATUS_REVALIDATE = 60;
 
 // Cheaper than a Tinybird 400 round trip for a zone ClickHouse won't know.
 const timeZoneValidity = new Map<string, boolean>();
@@ -4028,7 +4031,7 @@ export class OSTinybird {
         updated_at: z.int(),
         last_fetched_at: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { next: { revalidate: EXTERNAL_STATUS_REVALIDATE } },
     });
   }
 
@@ -4043,7 +4046,7 @@ export class OSTinybird {
         ...externalStatusHistoryDailyShape,
         id: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { next: { revalidate: EXTERNAL_STATUS_REVALIDATE } },
     });
   }
 
@@ -4071,7 +4074,7 @@ export class OSTinybird {
         ...externalStatusHistoryDailyShape,
         component_id: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { next: { revalidate: EXTERNAL_STATUS_REVALIDATE } },
     });
   }
 
@@ -4087,7 +4090,7 @@ export class OSTinybird {
         status: z.string(),
         last_fetched_at: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { next: { revalidate: EXTERNAL_STATUS_REVALIDATE } },
     });
   }
 }
