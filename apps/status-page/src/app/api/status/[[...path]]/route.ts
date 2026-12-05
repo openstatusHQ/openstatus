@@ -1,6 +1,5 @@
-import { db, sql } from "@openstatus/db";
-import { page } from "@openstatus/db/src/schema";
 import { resolveClientIp } from "@openstatus/services/page-access";
+import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
 import { cookies, headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -9,13 +8,13 @@ import {
   toStatus,
   toSummary,
   toUnresolvedIncidents,
-} from "../../../../content/status-json";
-import { getBaseUrl } from "../../../../lib/base-url";
-import { stripHostPort } from "../../../../lib/domain";
-import { computeETag, isNotModified } from "../../../../lib/http/etag";
-import { resolveGate } from "../../../../lib/proxy/resolve-gate";
-import { resolveRoute } from "../../../../lib/resolve-route";
-import { getQueryClient, trpc } from "../../../../lib/trpc/server";
+} from "@/content/status-json";
+import { getBaseUrl } from "@/lib/base-url";
+import { stripHostPort } from "@/lib/domain";
+import { computeETag, isNotModified } from "@/lib/http/etag";
+import { resolveGate } from "@/lib/proxy/resolve-gate";
+import { resolveRoute } from "@/lib/resolve-route";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 // trpc httpBatchLink needs Node, matching the markdown route.
 export const runtime = "nodejs";
@@ -55,13 +54,9 @@ export async function GET(
     });
     if (!route) return json({ error: "Not Found" }, 404);
 
-    const row = await db
-      .select({ slug: page.slug })
-      .from(page)
-      .where(
-        sql`lower(${page.slug}) = ${route.prefix} OR lower(${page.customDomain}) = ${route.prefix}`,
-      )
-      .get();
+    const row = await getPublicStatusPageIndexing({
+      input: { slug: route.prefix },
+    });
     if (!row) return json({ error: "Not Found" }, 404);
 
     const queryClient = getQueryClient();

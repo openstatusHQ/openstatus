@@ -1,6 +1,8 @@
 import { and, eq, isNull } from "@openstatus/db";
 import { type Incident, slackUser, user } from "@openstatus/db/src/schema";
+import { incidentAwaitsAcknowledgement } from "@openstatus/db/src/schema/incidents/constants";
 
+import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import {
   type SlackConnection,
@@ -124,6 +126,7 @@ function errorCode(err: Error | string): string {
 export async function incidentSlackReady(
   ctx: ServiceContext,
 ): Promise<SlackConnection | null> {
+  requireScope(ctx, "incidents:read");
   if (!ctx.workspace.limits["slack-agent"]) return null;
   const connection = await getSlackConnection({ ctx });
   if (!connection || connection.missingScopes.length > 0) return null;
@@ -201,6 +204,7 @@ export async function openIncidentSlackChannel(args: {
   clientFor: SlackClientFactory;
   dashboardUrl: string;
 }): Promise<OpenChannelResult> {
+  requireScope(args.ctx, "incidents:write");
   const { ctx, incidentId, clientFor, dashboardUrl } = args;
   const connection = await incidentSlackReady(ctx);
   if (!connection) return { status: "skipped" };
@@ -307,6 +311,7 @@ export async function openIncidentSlackChannel(args: {
 
 /** Action ids of the pinned card's buttons; the value is the incident id. */
 export const INCIDENT_CARD_ACTIONS = {
+  acknowledge: "incident_card_acknowledge",
   updateStatus: "incident_card_update_status",
   statusPage: "incident_card_status_page",
   open: "incident_card_open",
@@ -315,7 +320,13 @@ export const INCIDENT_CARD_ACTIONS = {
 export function headerBlocks(
   incident: Pick<
     Incident,
-    "id" | "title" | "severity" | "status" | "summary" | "closedAt"
+    | "id"
+    | "title"
+    | "severity"
+    | "status"
+    | "summary"
+    | "closedAt"
+    | "acknowledgedAt"
   >,
   url: string,
 ): SlackIncidentBlock[] {
@@ -344,6 +355,20 @@ export function headerBlocks(
       elements: incident.closedAt
         ? [open]
         : [
+            ...(incidentAwaitsAcknowledgement(incident)
+              ? [
+                  {
+                    type: "button" as const,
+                    text: {
+                      type: "plain_text" as const,
+                      text: "Acknowledge",
+                    },
+                    action_id: INCIDENT_CARD_ACTIONS.acknowledge,
+                    value,
+                    style: "primary" as const,
+                  },
+                ]
+              : []),
             {
               type: "button",
               text: { type: "plain_text", text: "Update status" },
@@ -380,6 +405,7 @@ export async function announceIncidentChange(args: {
   dashboardUrl: string;
   archive?: boolean;
 }): Promise<void> {
+  requireScope(args.ctx, "incidents:write");
   const { ctx, incidentId, text, clientFor, dashboardUrl } = args;
   try {
     const incident = await getIncidentInWorkspace(
@@ -413,6 +439,7 @@ export async function announceInChannel(args: {
   dashboardUrl: string;
   archive?: boolean;
 }): Promise<void> {
+  requireScope(args.ctx, "incidents:write");
   const { ctx, incident, text, clientFor, dashboardUrl } = args;
   const channel = incident.slackChannelId;
   if (!channel) return;

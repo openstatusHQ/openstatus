@@ -2,6 +2,7 @@ import type { IconType } from "@openstatus/icons";
 import {
   Settings,
   Maintenance,
+  Calendar,
   Components,
   Report,
   Team,
@@ -16,7 +17,6 @@ export const STATUS_PAGE_TABS: {
   { value: "maintenances", label: "Maintenances", icon: Maintenance },
   { value: "subscribers", label: "Subscribers", icon: Team },
   { value: "components", label: "Components", icon: Components },
-  // TODO: hidden in the tabs but still accessible via direct link - can be enabled in the future
-  // { value: "history", label: "History", icon: CalendarDays },
+  { value: "history", label: "History", icon: Calendar },
   { value: "edit", label: "Settings", icon: Settings },
 ];

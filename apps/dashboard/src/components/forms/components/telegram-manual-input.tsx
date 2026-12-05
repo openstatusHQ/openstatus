@@ -11,9 +11,9 @@ import {
 import { Input } from "@openstatus/ui/components/ui/input";
 import type { UseFormReturn } from "react-hook-form";
 
-import { Link } from "@/components/common/link";
-
-import type { FormValues } from "../notifications/form-telegram";
+import { Link } from "@/components/common/link/link";
+import { FormSuccessMessage } from "@/components/content/form/parts";
+import type { FormValues } from "@/components/forms/notifications/form-telegram";
 
 interface TelegramManualInputProps {
   form: UseFormReturn<FormValues>;
@@ -37,11 +37,7 @@ export function TelegramManualInput({
             <Input placeholder="1234567890" {...field} />
           </FormControl>
           <FormMessage />
-          {successMsg && (
-            <div className="text-sm font-medium text-green-600">
-              {successMsg}
-            </div>
-          )}
+          {successMsg && <FormSuccessMessage>{successMsg}</FormSuccessMessage>}
           {showDescription && (
             <FormDescription>
               Enter the Telegram chat ID to send notifications to.{" "}

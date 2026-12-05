@@ -32,8 +32,26 @@ rule, and the exception is in review.
 | shadcn primitives | `packages/ui/src/components/ui/` | Stock. Edited only as a documented last resort, see `packages/ui/AGENTS.md`. |
 | Public blocks | `packages/ui/src/components/blocks/` | Published registry. Imports nothing from an app; apps import them freely. |
 | Shared custom | `packages/ui/src/components/custom/` | Ours, used by more than one app. |
-| App kits | `apps/*/src/components/content/`, `common/` | Compound kits a whole app composes from. |
+| App kits | `apps/*/src/components/content/`, `common/`, `ui/`; `apps/web/src/content/mdx-components/` | Compound kits a whole app composes from. |
 | Feature rows | `apps/*/src/components/<feature>/` | What a feature renders with the kits. |
+| Routes | `apps/*/src/app/` | Pages and layouts, composed from the kits. |
+
+The first four rows are **kits**: raw HTML tags, `className` and `cn` / `cva`
+live there. Feature rows and routes are **locked**: they compose components and
+pass no `className` or `style`. Layout in a locked file comes from `Stack`,
+`Grid`, `Text` and `Icon` in `@openstatus/ui/components/custom`, whose props
+are enums from the token scale. The kit list is closed; adding a folder to it
+is a change to `oxlint.config.ts`.
+
+Inside an app, import from `src` as `@/...` (`@/components/...`, `@/lib/...`),
+never through `../`; lint holds it (`use-src-alias`). `./sibling` is fine.
+
+Reach for an existing part first. A new kit part is for a visual no part has,
+and in the dashboard it comes with a fixture: a file in
+`apps/dashboard/src/fixtures` that renders the part with fixed data, listed in
+`fixtures/index.ts` and served at `/kit/<name>` in development. `pnpm
+check:ratchet` fails on a new part without one, and on a new arbitrary Tailwind
+value in a kit.
 
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
@@ -66,13 +84,46 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 - Children, not render props, for layout. Slot props (`renderMessage`,
   `asChild`) only where a block must stay free of app dependencies.
 
+### Data attributes
+
+A part publishes what it is as attributes, and CSS reads them. A ternary in
+`className` is the last choice, not the first.
+
+```tsx
+<Button
+  data-slot="button-limited"
+  data-limited={limited}
+  className={cn("data-[limited=true]:opacity-80", className)}
+/>
+```
+
+- `data-slot` names the part: `<kit>-<part>` in kebab case, the root is the
+  kit name alone (`timeline`, `timeline-item`). It is unique across kits and a
+  contract: parent-context styles and screenshot selectors read it, so a rename
+  is a search across the repo.
+- `data-variant` and `data-size` mirror the part's `cva` axes, with the same
+  values. `cva` styles the part itself; the attribute is for everything else:
+  a child (`group-data-[variant=completed]:bg-success`), a descendant
+  (`in-data-[size=lg]:min-h-96`), a parent (`has-data-[variant=…]:`).
+- A domain flag gets its own attribute, named for the state and not the look:
+  `data-limited`, `data-empty`, `data-locked`, `data-dragging`. Not
+  `data-faded`.
+- Match the value: `data-[limited=true]:`. React renders a `false` boolean as
+  `data-limited="false"`, which the bare `data-limited:` variant still matches.
+- An attribute the browser or Radix already sets wins over a custom one:
+  `aria-pressed`, `aria-invalid`, `disabled`, `data-state`, `data-disabled`.
+  Never duplicate one of those as `data-*`.
+- No new prop to pass a parent's state down to a part for styling. Set the
+  attribute on the parent and read it from the child.
+
 ### Variants
 
 - `cva` for the visual axes of a part, `VariantProps` for the type. Status
   variants are `default | success | warning | destructive | info`, pinned with
   `satisfies Record<StatusVariant, string>` so a missing one fails typecheck.
-- `className` is for layout (margin, width, grid placement). It is not for
-  restyling a part's colors or type; add a variant instead.
+- Inside a kit, `className` is for layout (margin, width, grid placement). It
+  is not for restyling a part's colors or type; add a variant instead. A
+  locked file passes no `className` at all.
 - Prefer a boolean switch (`dot`, `plain`) over a new variant when it only
   removes chrome.
 - `gap-*` on flex and grid, never `space-x-*` / `space-y-*`. `size-*` when
@@ -80,8 +131,9 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 
 ### Primitives
 
-When a shadcn primitive is not enough, in order: pass `className`, wrap it in
-a kit part, add a variant to the wrapper. Editing `ui/` is a last resort with a
+When a shadcn primitive is not enough, in a kit, in order: pass `className`,
+wrap it in a kit part, add a variant to the wrapper. A locked file skips the
+first step: it gets a prop, a part or a layout primitive. Editing `ui/` is a last resort with a
 comment saying why. Shared UI comes from `@openstatus/ui`; an app never forks a
 primitive (`docs/adr/0003`).
 
@@ -292,3 +344,17 @@ from `packages/ui/src/components/blocks/` on the status page. Compare against th
 goes back the same way: a screenshot with the problem boxed and one sentence.
 Marketing and docs pages render every component on `/kitchen-sink` so drift
 is visible there first.
+
+A change inside a dashboard kit is compared, not only looked at: shoot the
+fixtures before and after and diff them.
+
+```sh
+node scripts/kit-shots.mjs --theme both --label before   # on the base
+node scripts/kit-shots.mjs --theme both --label after    # with the change
+node scripts/screenshot-diff.mjs .screenshots/<branch>/before .screenshots/<branch>/after
+```
+
+The diff lists every shot that changed and writes the changed pixels in
+magenta next to a `report.md`. CI runs the same comparison against the merge
+base (`.github/workflows/ui.yml`) and fails on a change until the pull request
+carries the `ui-change` label, which says a person looked at it.

@@ -4,7 +4,7 @@ import { deserialize } from "@openstatus/assertions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { FormCardGroup } from "@/components/forms/form-card";
+import { FormCardGroup } from "@/components/content/form/card";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormDangerZone } from "./form-danger-zone";
@@ -45,11 +45,6 @@ export function FormMonitorUpdate() {
   );
   const updateOtelMutation = useMutation(
     trpc.monitor.updateOtel.mutationOptions({
-      onSuccess: () => refetch(),
-    }),
-  );
-  const updatePublicMutation = useMutation(
-    trpc.monitor.updatePublic.mutationOptions({
       onSuccess: () => refetch(),
     }),
   );
@@ -281,17 +276,7 @@ export function FormMonitorUpdate() {
               });
             }}
           />
-          <FormVisibility
-            defaultValues={{
-              visibility: monitor.public ?? false,
-            }}
-            onSubmit={async (values) => {
-              await updatePublicMutation.mutateAsync({
-                id: Number.parseInt(id),
-                public: values.visibility,
-              });
-            }}
-          />
+          <FormVisibility monitorId={monitor.id} />
         </>
       )}
       <FormDangerZone

@@ -1,12 +1,11 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import { entityKinds } from "@/data/entity-refs.client";
-
-import type { ResultTableData } from "./result-table";
 
 type Output = AgentToolOutput<"list_page_components">;
 
@@ -33,12 +32,7 @@ export function listPageComponentsTable(
             value={c.name}
           />
         ),
-        type: (
-          <TableCellText
-            value={c.type}
-            className="text-muted-foreground font-mono"
-          />
-        ),
+        type: <TableCellText value={c.type} mono tone="muted" />,
         page: <EntityRef kind="page" id={c.pageId} />,
         monitor:
           c.monitorId !== null ? (

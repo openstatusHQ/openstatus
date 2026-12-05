@@ -24,6 +24,68 @@ openstatus provides a Docker Compose setup that makes self-hosting straightforwa
 - Git installed
 - The [Tinybird CLI](https://www.tinybird.co/docs/cli) (`tb`) — required for the analytics setup in Part 2
 
+## External services and hosted differences
+
+The full stack runs without openstatus Cloud, but core features still depend on services you run or connect. Compose starts LibSQL and Tinybird for you; you supply a Resend account, at least one private-location probe, and a cron scheduler. The remaining rows are optional unless you need that feature.
+
+| Dependency | Role | Full self-hosted stack | Hosted service |
+|---|---|---|---|
+| **LibSQL** (Turso) | Workspaces, monitors, status pages, API keys | `libsql` container, or point `DATABASE_URL` at Turso | Managed |
+| **Tinybird** | Check results, uptime, charts and logs | `tinybird-local` container, or point `TINYBIRD_URL` at Tinybird Cloud | Managed |
+| **Resend** | Magic-link email and email alert channels | Your account and `RESEND_API_KEY` | openstatus account |
+| **Private-location probe** | All monitoring checks | `ghcr.io/openstatushq/private-location`, run outside Compose | Managed public probes |
+| **Cron scheduler** | Private-location health job | System cron or Helm CronJob | Managed |
+| **Upstash Redis** | Caching and rate limits | Optional, not bundled | Managed |
+| **Unkey** | Fallback verification for API keys not stored locally | Optional; native `os_` keys work without it | Managed |
+| **Stripe** | Billing | Optional; plan is set directly in the database | Managed |
+| **Vercel API** | Hosted custom-domain registration | Not used; set the domain manually | Managed |
+| **Slack app credentials** | Slack agent | Optional; Slack alert channels do not need them | Preconfigured |
+
+### Monitoring locations
+
+Hosted openstatus runs public probes in every supported region, so a monitor only has to pick its regions.
+
+A self-hosted instance ships **no public probes**. Every check comes from a private location you deploy:
+
+- Create a private location in the dashboard and copy its key.
+- Run `ghcr.io/openstatushq/private-location:latest` wherever you want to check from, with `OPENSTATUS_KEY` set to that key and `OPENSTATUS_INGEST_URL` pointing at this stack's ingest server on port **8081**.
+- Deploy one probe per vantage point. Each probe refreshes its monitor list every 10 minutes, so a new or edited monitor can take up to 10 minutes to appear.
+
+The probe is not part of Compose; the `private-location` service in Compose is the ingest server that receives its results. See **Deploy a probe** in Part 3 and the [private location reference](/docs/reference/private-location).
+
+### Email notifications
+
+Both deployments send email through Resend, and an email notification channel delivers alert, degraded and recovery messages. Hosted openstatus supplies its own Resend account; a self-hosted instance reads `RESEND_API_KEY` from `.env.docker`.
+
+Magic-link sign-in uses the same provider. If sending fails on a self-hosted install (`SELF_HOST=true`), the dashboard logs the sign-in link instead of returning an error, so you can still get in.
+
+<Aside type="caution">
+The sender address is compiled into the email templates (`notifications@mail.openstatus.dev` for sign-in and `notifications@notifications.openstatus.dev` for monitor alerts), not read from the environment. A Resend account can only send for domains it has verified, so a stock self-hosted key cannot change the sender. Check that your Resend account can send for those addresses before you rely on email alerts; use Slack or webhook channels otherwise.
+</Aside>
+
+### Slack alerts
+
+Slack **alerts** work the same way in both deployments: create an incoming webhook in Slack and paste its URL into a Slack notification channel. No openstatus Slack app, OAuth token or bot install is involved.
+
+The **Slack agent** (commands, incident actions in Slack) is different. Hosted openstatus runs its own Slack app. To use the agent on a self-hosted instance you create your own Slack app and set `SLACK_SIGNING_SECRET`, `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET`; set `SLACK_REDIRECT_URI` when Slack needs an explicit callback, and keep `DASHBOARD_URL` on your public dashboard origin. The workspace also needs the `slack-agent` limit enabled.
+
+### API access
+
+Hosted API access is served from `https://api.openstatus.dev`, with the current ConnectRPC API, the deprecated REST v1 API, OpenAPI documents and MCP.
+
+Self-hosted API access is served by the bundled `server` container on port **3001** (mapped to port 3000 inside the container):
+
+- REST v1: `http://<your-host>:3001/v1`
+- ConnectRPC: `http://<your-host>:3001/rpc/<service>/<method>`
+- MCP: `http://<your-host>:3001/mcp`
+- OpenAPI: `/openapi.json`, `/openapi.yaml` and the deprecated `/openapi-v1.json`
+
+Create API keys in the self-hosted dashboard. Native `os_` keys are stored and verified in your own LibSQL database; Unkey is only a fallback for keys not stored there. The status-page container reaches the server through `OPENSTATUS_API_URL`, which defaults to the internal `http://server:3000`.
+
+Expose port 3001 through your reverse proxy for clients outside the Compose network, and set `OAUTH_ISSUER` and `DASHBOARD_URL` if MCP clients connect over OAuth. API rate limits run in the server; override the defaults with the `API_RATE_LIMIT_*` variables if needed.
+
+Self-hosted status pages support custom domains without Vercel DNS. The full setup — `page.custom_domain`, DNS, and reverse-proxy headers — is in the [status page reference](/docs/reference/status-page#custom-domain).
+
 ## Two different things are called "private location"
 
 This trips up almost everyone, so read this before you start. There are **two** separate components, with two confusingly similar image names:
@@ -213,7 +275,7 @@ Now that the services are running, you can access the dashboard and perform the 
 
     ```bash
     curl -sS -X POST http://localhost:8080/ -H "Content-Type: application/json" -d @- <<'JSON'
-    {"statements":["UPDATE workspace SET limits = '{\"monitors\":100,\"synthetic-checks\":100000,\"periodicity\":[\"30s\",\"1m\",\"5m\",\"10m\",\"30m\",\"1h\"],\"multi-region\":true,\"max-regions\":28,\"data-retention\":\"24 months\",\"regions\":[\"ams\",\"arn\",\"bom\",\"cdg\",\"dfw\",\"ewr\",\"fra\",\"gru\",\"iad\",\"jnb\",\"lax\",\"lhr\",\"nrt\",\"ord\",\"sjc\",\"sin\",\"syd\",\"yyz\",\"koyeb_fra\",\"koyeb_was\",\"koyeb_sin\",\"koyeb_tyo\",\"koyeb_par\",\"koyeb_sfo\",\"railway_europe-west4-drams3a\",\"railway_us-east4-eqdc4a\",\"railway_asia-southeast1-eqsg3a\",\"railway_us-west2\"],\"private-locations\":true,\"screenshots\":true,\"response-logs\":true,\"otel\":true,\"status-pages\":20,\"page-components\":500,\"maintenance\":true,\"monitor-values-visibility\":true,\"uptime-history\":true,\"status-subscribers\":true,\"custom-domain\":true,\"i18n\":true,\"password-protection\":true,\"email-domain-protection\":true,\"ip-restriction\":true,\"white-label\":true,\"no-index\":true,\"custom-theme\":true,\"notifications\":true,\"pagerduty\":true,\"opsgenie\":true,\"grafana-oncall\":true,\"whatsapp\":true,\"sms\":true,\"sms-limit\":1000,\"notification-channels\":50,\"members\":\"Unlimited\",\"audit-log\":true,\"sso\":true,\"slack-agent\":true}' WHERE id = 1"]}
+    {"statements":["UPDATE workspace SET limits = '{\"monitors\":100,\"synthetic-checks\":100000,\"periodicity\":[\"30s\",\"1m\",\"5m\",\"10m\",\"30m\",\"1h\"],\"multi-region\":true,\"max-regions\":28,\"data-retention\":\"24 months\",\"regions\":[\"ams\",\"arn\",\"bom\",\"cdg\",\"dfw\",\"ewr\",\"fra\",\"gru\",\"iad\",\"jnb\",\"lax\",\"lhr\",\"nrt\",\"ord\",\"sjc\",\"sin\",\"syd\",\"yyz\",\"koyeb_fra\",\"koyeb_was\",\"koyeb_sin\",\"koyeb_tyo\",\"koyeb_par\",\"koyeb_sfo\",\"railway_europe-west4-drams3a\",\"railway_us-east4-eqdc4a\",\"railway_asia-southeast1-eqsg3a\",\"railway_us-west2\"],\"private-locations\":true,\"screenshots\":true,\"response-logs\":true,\"otel\":true,\"status-pages\":20,\"page-components\":500,\"maintenance\":true,\"monitor-values-visibility\":true,\"uptime-history\":24,\"status-subscribers\":true,\"custom-domain\":true,\"i18n\":true,\"password-protection\":true,\"email-domain-protection\":true,\"ip-restriction\":true,\"white-label\":true,\"no-index\":true,\"custom-theme\":true,\"notifications\":true,\"pagerduty\":true,\"opsgenie\":true,\"grafana-oncall\":true,\"whatsapp\":true,\"sms\":true,\"sms-limit\":1000,\"notification-channels\":50,\"members\":\"Unlimited\",\"audit-log\":true,\"sso\":true,\"slack-agent\":true}' WHERE id = 1"]}
     JSON
     ```
     You can find your workspace ID by inspecting the database with a command like `curl -X POST http://localhost:8080/ -H "Content-Type: application/json" -d '{"statements":["SELECT id, name FROM workspace"]}'`.
@@ -232,7 +294,7 @@ Now that the services are running, you can access the dashboard and perform the 
 
     The self-hosted version relies on private locations to perform checks. The ingest server is already running from Part 1 — what you deploy here is the **probe**.
 
-    -   In the dashboard, navigate to **Settings > Private Locations** and create a new one.
+    -   In the dashboard, navigate to **Private Locations** and create a new one.
     -   Copy the generated key.
     -   Run the probe wherever you want to check from:
 
@@ -477,7 +539,7 @@ Or simply `docker compose up -d db-migrate`, since the step is idempotent.
 
 **Probe runs but nothing appears in the dashboard** — check, in order:
 1. `OPENSTATUS_INGEST_URL` points at port **8081** (the ingest server), not 3001.
-2. `OPENSTATUS_KEY` matches the key shown in **Settings > Private Locations**.
+2. `OPENSTATUS_KEY` matches the key shown in **Private Locations**.
 3. The ingest server logs show `IngestHTTP` requests arriving — `docker compose logs private-location`.
 4. Those log lines show `tinybird.success=true`. If not, revisit step 7.
 

@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import {
   differenceInCalendarDays,
   endOfDay,
@@ -25,6 +26,14 @@ export function formatMilliseconds(ms: number) {
   }).format(ms)}`;
 }
 
+/** Splits "120 ms" into the number and its unit; anything else has no unit. */
+export function splitUnit(formatted: string) {
+  const match = /^(-?[\d.,]+)\s*([a-zA-Z]+)$/.exec(formatted);
+  return match
+    ? { value: match[1], unit: match[2] }
+    : { value: formatted, unit: null };
+}
+
 export function formatPercentage(value: number, fractionDigits = 2) {
   if (Number.isNaN(value)) return "100%";
   return `${Intl.NumberFormat("en-US", {
@@ -32,6 +41,16 @@ export function formatPercentage(value: number, fractionDigits = 2) {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value)}`;
+}
+
+/**
+ * A 0–100 value truncated, never rounded up: 99.9996 must not read as 100.
+ * No "%" sign, chart tooltips render the unit on their own.
+ */
+export function truncatePercentage(pct: number, digits = 3): string {
+  const factor = 10 ** digits;
+  // epsilon: 57 * 100 is 5699.999…, which would floor to 56.99
+  return (Math.floor(pct * factor + 1e-9) / factor).toFixed(digits);
 }
 
 export function formatNumber(value: number) {
@@ -171,15 +190,32 @@ export function formatClockOrDay(date: Date, now = new Date()): string {
     : format(date, "MMM d, HH:mm");
 }
 
-/** Under a day "02:00 – 06:00", else "Oct 11 – Oct 15" (with years when they differ); the row's date carries the day. */
-export function formatWindow(from: Date, to: Date): string {
+/** `date`'s wall clock in `timeZone` as a local Date: date-fns 3 `format` ignores TZDate. */
+export function inTimeZone(date: Date, timeZone: string): Date {
+  const d = new TZDate(date, timeZone);
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes(),
+    d.getSeconds(),
+  );
+}
+
+/**
+ * Under a day "02:00 – 06:00", else "Oct 11 – Oct 15" (with years when they differ); the row's date carries the day.
+ * With `timeZone`, clocks read in that zone while span and equality stay on the instants (DST fall-back repeats a wall hour).
+ */
+export function formatWindow(from: Date, to: Date, timeZone?: string): string {
+  const [f, t] = timeZone
+    ? [inTimeZone(from, timeZone), inTimeZone(to, timeZone)]
+    : [from, to];
   // "23:33 – 23:33" reads like a typo
-  if (isSameMinute(from, to)) return formatClock(from);
+  if (Math.abs(to.getTime() - from.getTime()) < 60_000 && isSameMinute(f, t)) {
+    return formatClock(f);
+  }
   const short = to.getTime() - from.getTime() < 24 * 60 * 60 * 1000;
-  const pattern = short
-    ? "HH:mm"
-    : isSameYear(from, to)
-      ? "MMM d"
-      : "MMM d, yyyy";
-  return `${format(from, pattern)} – ${format(to, pattern)}`;
+  const pattern = short ? "HH:mm" : isSameYear(f, t) ? "MMM d" : "MMM d, yyyy";
+  return `${format(f, pattern)} – ${format(t, pattern)}`;
 }

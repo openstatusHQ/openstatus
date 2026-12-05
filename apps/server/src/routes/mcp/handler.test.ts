@@ -55,13 +55,13 @@ const KEY = String(SEEDED_WORKSPACE_TEAM_ID);
  * path) — `undefined` would trigger the parameter default and
  * silently authenticate, masking the missing-auth case.
  */
-function jsonRpc(body: object, key: string | false = KEY): Request {
+function jsonRpc(body: object, key: string | false = KEY, query = ""): Request {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
   };
   if (key !== false) headers["x-openstatus-key"] = key;
-  return new Request("http://localhost/mcp", {
+  return new Request(`http://localhost/mcp${query}`, {
     method: "POST",
     headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...body }),
@@ -115,8 +115,31 @@ describe("MCP transport", () => {
     const body = await readJsonRpc(res);
     const resources = (body.result as { resources: { uri: string }[] })
       .resources;
-    expect(resources.length).toBeGreaterThan(0);
+    expect(resources.map((r) => r.uri).sort()).toEqual([
+      "https://api.openstatus.dev/openapi.json",
+      "https://www.openstatus.dev/docs/reference/mcp-server",
+      "https://www.openstatus.dev/llms.txt",
+    ]);
   });
+
+  // Flip to an explicit experimental list once the first gated tool lands.
+  test.each(["tools/list", "resources/list"])(
+    "%s is the same with ?experimental=1 while nothing is gated",
+    async (method) => {
+      const app = makeApp();
+      const [stable, experimental] = await Promise.all(
+        [jsonRpc({ method }), jsonRpc({ method }, KEY, "?experimental=1")].map(
+          async (req) => {
+            const res = await app.fetch(req);
+            expect(res.status).toBe(200);
+            return (await readJsonRpc(res)).result;
+          },
+        ),
+      );
+      expect(stable).toBeDefined();
+      expect(experimental).toEqual(stable);
+    },
+  );
 
   test("tools/list returns the expected registered tool set", async () => {
     const app = makeApp();
@@ -134,6 +157,7 @@ describe("MCP transport", () => {
       "create_component_group",
       "create_maintenance",
       "create_monitor",
+      "create_playbook",
       "create_status_page",
       "create_status_report",
       "declare_incident",
@@ -148,6 +172,7 @@ describe("MCP transport", () => {
       "get_monitor",
       "get_monitor_status",
       "get_monitor_summary",
+      "get_playbook",
       "get_postmortem",
       "get_response_log",
       "get_status_report",
@@ -158,6 +183,7 @@ describe("MCP transport", () => {
       "list_monitors",
       "list_notifications",
       "list_page_components",
+      "list_playbooks",
       "list_private_locations",
       "list_response_logs",
       "list_status_pages",
@@ -167,12 +193,14 @@ describe("MCP transport", () => {
       "search_content",
       "search_docs",
       "set_incident_status",
+      "submit_feedback",
       "update_component_group",
       "update_incident",
       "update_maintenance",
       "update_maintenance_update",
       "update_monitor",
       "update_page_component",
+      "update_playbook",
       "update_status_page",
       "update_status_report",
       "update_status_report_update",
@@ -477,6 +505,7 @@ const INCIDENT_GROUP_TOOLS = [
   "add_status_report_update",
   "approve_postmortem",
   "create_maintenance",
+  "create_playbook",
   "create_status_report",
   "declare_incident",
   "delete_maintenance_update",
@@ -484,10 +513,12 @@ const INCIDENT_GROUP_TOOLS = [
   "draft_postmortem",
   "get_incident",
   "get_maintenance",
+  "get_playbook",
   "get_postmortem",
   "get_status_report",
   "list_incidents",
   "list_maintenances",
+  "list_playbooks",
   "list_status_reports",
   "resolve_incident",
   "resolve_status_report",
@@ -495,6 +526,7 @@ const INCIDENT_GROUP_TOOLS = [
   "update_incident",
   "update_maintenance",
   "update_maintenance_update",
+  "update_playbook",
   "update_status_report",
   "update_status_report_update",
 ];
@@ -505,6 +537,7 @@ const ANY_TOOLS = [
   "get_workspace",
   "search_content",
   "search_docs",
+  "submit_feedback",
 ];
 
 // Snapshots span every group, so only the `read` umbrella (or above) sees them.
@@ -559,6 +592,11 @@ describe("MCP transport — group scopes", () => {
       for (const name of INCIDENT_GROUP_TOOLS)
         expect(names).not.toContain(name);
       for (const tool of tools) {
+        // Writes a row for the openstatus team, nothing in the workspace.
+        if (tool.name === "submit_feedback") {
+          expect(tool.annotations?.readOnlyHint).toBeUndefined();
+          continue;
+        }
         expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       }
     } finally {

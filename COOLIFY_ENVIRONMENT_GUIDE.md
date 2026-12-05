@@ -61,10 +61,6 @@ AUTH_GOOGLE_SECRET=your_google_oauth_secret
 ```bash
 UPSTASH_REDIS_REST_URL=http://localhost:6379
 UPSTASH_REDIS_REST_TOKEN=your_redis_token
-QSTASH_CURRENT_SIGNING_KEY=your_qstash_key
-QSTASH_NEXT_SIGNING_KEY=your_qstash_key
-QSTASH_TOKEN=your_qstash_token
-QSTASH_URL=https://qstash.upstash.io/v1/publish/
 ```
 
 ### **Google Cloud (Optional)**
@@ -113,7 +109,6 @@ TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 ### **External Services (Optional)**
 ```bash
 OPENSTATUS_INGEST_URL=https://openstatus-private-location.fly.dev
-SCREENSHOT_SERVICE_URL=your_screenshot_service_url
 ```
 
 ### **Development & Testing (Optional)**
@@ -137,13 +132,13 @@ WORKSPACES_HIDE_URL=false
 - **Email**: `RESEND_API_KEY`
 - **Analytics**: `TINY_BIRD_API_KEY`, `TINYBIRD_URL`
 - **OAuth**: `AUTH_GITHUB_*`, `AUTH_GOOGLE_*`
-- **Queue**: `UPSTASH_*`, `QSTASH_*`
+- **Queue**: `UPSTASH_*`
 - **Cloud**: `GCP_*`, `CRON_SECRET`
 - **API Keys**: `UNKEY_*`, `SUPER_ADMIN_TOKEN`, `FLY_REGION`
 - **Payments**: `STRIPE_*`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
 - **Vercel**: `PROJECT_ID_VERCEL`, `TEAM_ID_VERCEL`, `VERCEL_*`
 - **Observability**: `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_*`, `OPENPANEL_*`
-- **External**: `OPENSTATUS_INGEST_URL`, `SCREENSHOT_SERVICE_URL`
+- **External**: `OPENSTATUS_INGEST_URL`
 - **Development**: `TURBO_ENV_MODE`, `PLAYGROUND_*`, `WORKSPACES_*`
 
 ## 🚨 Troubleshooting

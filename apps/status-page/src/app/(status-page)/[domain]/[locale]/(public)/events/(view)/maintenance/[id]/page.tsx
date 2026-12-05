@@ -1,12 +1,14 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { ButtonBack } from "../../../../../../../../../components/button/button-back";
-import { ButtonCopyLink } from "../../../../../../../../../components/button/button-copy-link";
-import { StatusBlankEvents } from "../../../../../../../../../components/status-page/status-blank";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonCopyLink } from "@/components/common/button/copy-link";
+import { PageToolbar } from "@/components/content/layout/page-shell";
+import { StatusBlankEvents } from "@/components/content/status/blank";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -16,8 +18,8 @@ import {
   StatusEventDate,
   StatusEventTimelineMaintenance,
   StatusEventTitle,
-} from "../../../../../../../../../components/status-page/status-events";
-import { useTRPC } from "../../../../../../../../../lib/trpc/client";
+} from "@/components/status-page/status-events";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function MaintenancePage() {
   const t = useExtracted();
@@ -40,11 +42,11 @@ export default function MaintenancePage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex w-full flex-row items-center justify-between gap-2 py-0.5">
+    <Stack gap="4">
+      <PageToolbar>
         <ButtonBack href="../" />
         <ButtonCopyLink />
-      </div>
+      </PageToolbar>
       <StatusEvent>
         <StatusEventAside>
           <StatusEventDate date={maintenance.from} />
@@ -61,6 +63,6 @@ export default function MaintenancePage() {
           <StatusEventTimelineMaintenance maintenance={maintenance} />
         </StatusEventContent>
       </StatusEvent>
-    </div>
+    </Stack>
   );
 }

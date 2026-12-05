@@ -2,6 +2,7 @@ export {
   getWorkspace,
   getWorkspaceByStripeId,
   getWorkspaceForMember,
+  getWorkspaceRowById,
   getWorkspaceUsage,
   listOwnedWorkspaces,
   listWorkspaceOwners,
@@ -40,3 +41,4 @@ export {
   UpdateWorkspacePlanInput,
   UpdateWorkspaceStripeIdInput,
 } from "./schemas";
+export { systemContext } from "./system-context";

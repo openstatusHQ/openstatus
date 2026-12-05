@@ -19,8 +19,9 @@ import type {
   WithContext,
 } from "schema-dts";
 
-import type { ContentSection } from "../../content/sections";
-import type { MDXData } from "../../content/utils";
+import type { ContentSection } from "@/content/sections";
+import type { MDXData } from "@/content/utils";
+
 import { BASE_URL } from "./shared-metadata";
 
 export const getJsonLDWebPage = (
@@ -62,6 +63,13 @@ export const getJsonLDService = (input: {
   };
 };
 
+// Heroes in public/ can be several MB; crawlers get a 1200w copy from the
+// image optimizer (1200 must stay in `images.deviceSizes`).
+export const seoThumbnail = (src: string) =>
+  src.startsWith("/")
+    ? `${BASE_URL}/_next/image?url=${encodeURIComponent(src)}&w=1200&q=75`
+    : src;
+
 export const getJsonLDBlogPosting = (
   post: MDXData,
   basePath: string,
@@ -76,8 +84,8 @@ export const getJsonLDBlogPosting = (
     ).toISOString(),
     description: post.metadata.description,
     image: post.metadata.image
-      ? `${BASE_URL}${post.metadata.image}`
-      : `/api/og?title=${encodeURIComponent(
+      ? seoThumbnail(post.metadata.image)
+      : `${BASE_URL}/api/og?title=${encodeURIComponent(
           post.metadata.title,
         )}&description=${encodeURIComponent(
           post.metadata.description,

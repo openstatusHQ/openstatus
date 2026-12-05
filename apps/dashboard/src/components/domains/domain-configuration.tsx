@@ -1,5 +1,7 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
   Tabs,
@@ -7,7 +9,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useEffect, useRef } from "react";
 
 import {
@@ -17,31 +18,18 @@ import {
   StepCardHeader,
   StepCardIndicator,
   StepCardTitle,
-} from "@/components/forms/step-card";
+} from "@/components/content/form/step-card";
+import {
+  DnsRecord,
+  DnsRecordField,
+  DomainStatusRow,
+  InlineSnippet,
+} from "@/components/content/status-page/domain-setup";
 import { getSubdomain } from "@/lib/domains";
 
 import { DomainStatusIcon } from "./domain-status-icon";
 import { DomainTroubleshooting } from "./domain-troubleshooting";
 import { useDomainStatus } from "./use-domain-status";
-
-export const InlineSnippet = ({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: string;
-}) => {
-  return (
-    <span
-      className={cn(
-        "bg-muted inline-block rounded-md px-1 py-0.5 font-mono",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-};
 
 const CNAME_VALUE =
   process.env.NEXT_PUBLIC_VERCEL_PROJECT_DNS_CNAME || "cname.vercel-dns.com";
@@ -63,12 +51,12 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
 
   if (isLoading && !domainJson)
     return (
-      <div className="flex items-center gap-3 border border-transparent px-4">
+      <DomainStatusRow>
         <DomainStatusIcon loading={true} />
-        <p className="text-muted-foreground text-sm">
+        <Text as="p" size="sm" tone="muted">
           Checking domain status...
-        </p>
-      </div>
+        </Text>
+      </DomainStatusRow>
     );
 
   if (!status || !domainJson) return null;
@@ -84,12 +72,14 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
     null;
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3 border border-transparent px-4">
+    <Stack gap="3">
+      <DomainStatusRow>
         <DomainStatusIcon status={status} loading={isLoading} />
-        <p className="text-sm font-semibold">{status}</p>
+        <Text as="p" size="sm" weight="semibold">
+          {status}
+        </Text>
         <Badge variant="secondary">{domain}</Badge>
-      </div>
+      </DomainStatusRow>
 
       {/* Step 1: DNS Configuration */}
       <StepCard variant={steps.dns}>
@@ -100,9 +90,11 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
         </StepCardHeader>
         <StepCardContent>
           {status === "Unknown Error" ? (
-            <p className="text-sm">{domainJson?.error?.message}</p>
+            <Text as="p" size="sm">
+              {domainJson?.error?.message}
+            </Text>
           ) : (
-            <>
+            <Stack gap="3">
               <Tabs defaultValue={subdomain ? "CNAME" : "A"}>
                 <TabsList>
                   <TabsTrigger value="A">
@@ -112,60 +104,40 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
                     CNAME Record{subdomain && " (recommended)"}
                   </TabsTrigger>
                 </TabsList>
-                <TabsContent value="A" className="space-y-2">
-                  <p className="text-sm">
-                    To configure your apex domain (
-                    <InlineSnippet>{domainJson.apexName}</InlineSnippet>
-                    ), set the following A record on your DNS provider:
-                  </p>
-                  <div className="bg-muted flex items-center justify-start space-x-10 rounded-md p-2">
-                    <div>
-                      <p className="text-sm font-bold">Type</p>
-                      <p className="mt-2 font-mono text-sm">A</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">Name</p>
-                      <p className="mt-2 font-mono text-sm">@</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">Value</p>
-                      <p className="mt-2 font-mono text-sm">{A_RECORD_VALUE}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">TTL</p>
-                      <p className="mt-2 font-mono text-sm">86400</p>
-                    </div>
-                  </div>
+                <TabsContent value="A">
+                  <Stack gap="2">
+                    <Text as="p" size="sm">
+                      To configure your apex domain (
+                      <InlineSnippet>{domainJson.apexName}</InlineSnippet>
+                      ), set the following A record on your DNS provider:
+                    </Text>
+                    <DnsRecord>
+                      <DnsRecordField label="Type">A</DnsRecordField>
+                      <DnsRecordField label="Name">@</DnsRecordField>
+                      <DnsRecordField label="Value">
+                        {A_RECORD_VALUE}
+                      </DnsRecordField>
+                      <DnsRecordField label="TTL">86400</DnsRecordField>
+                    </DnsRecord>
+                  </Stack>
                 </TabsContent>
                 <TabsContent value="CNAME">
-                  <div className="bg-muted flex items-center justify-start space-x-10 rounded-md p-2">
-                    <div>
-                      <p className="text-sm font-bold">Type</p>
-                      <p className="mt-2 font-mono text-sm">CNAME</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">Name</p>
-                      <p className="mt-2 font-mono text-sm">
-                        {subdomain ?? "www"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">Value</p>
-                      <p className="mt-2 font-mono text-sm">{CNAME_VALUE}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold">TTL</p>
-                      <p className="mt-2 font-mono text-sm">86400</p>
-                    </div>
-                  </div>
+                  <DnsRecord>
+                    <DnsRecordField label="Type">CNAME</DnsRecordField>
+                    <DnsRecordField label="Name">
+                      {subdomain ?? "www"}
+                    </DnsRecordField>
+                    <DnsRecordField label="Value">{CNAME_VALUE}</DnsRecordField>
+                    <DnsRecordField label="TTL">86400</DnsRecordField>
+                  </DnsRecord>
                 </TabsContent>
               </Tabs>
-              <p className="text-muted-foreground mt-3 text-sm">
+              <Text as="p" size="sm" tone="muted">
                 Note: for TTL, if <InlineSnippet>86400</InlineSnippet> is not
                 available, set the highest value possible. Domain propagation
                 can take up to an hour.
-              </p>
-            </>
+              </Text>
+            </Stack>
           )}
         </StepCardContent>
       </StepCard>
@@ -179,49 +151,40 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
         </StepCardHeader>
         <StepCardContent>
           {txtVerification ? (
-            <>
-              <p className="text-sm">
+            <Stack gap="3">
+              <Text as="p" size="sm">
                 Set the following TXT record on{" "}
                 <InlineSnippet>{domainJson.apexName}</InlineSnippet> to prove
                 ownership of <InlineSnippet>{domainJson.name}</InlineSnippet>:
-              </p>
-              <div className="bg-muted my-3 flex items-start justify-start space-x-10 rounded-md p-2">
-                <div>
-                  <p className="text-sm font-bold">Type</p>
-                  <p className="mt-2 font-mono text-sm">
-                    {txtVerification.type}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-bold">Name</p>
-                  <p className="mt-2 font-mono text-sm">
-                    {txtVerification.domain.slice(
-                      0,
-                      txtVerification.domain.length -
-                        (domainJson?.apexName?.length || 0) -
-                        1,
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-bold">Value</p>
-                  <p className="mt-2 font-mono text-sm break-all">
-                    {txtVerification.value}
-                  </p>
-                </div>
-              </div>
-              <p className="text-muted-foreground text-sm">
+              </Text>
+              <DnsRecord align="start">
+                <DnsRecordField label="Type">
+                  {txtVerification.type}
+                </DnsRecordField>
+                <DnsRecordField label="Name">
+                  {txtVerification.domain.slice(
+                    0,
+                    txtVerification.domain.length -
+                      (domainJson?.apexName?.length || 0) -
+                      1,
+                  )}
+                </DnsRecordField>
+                <DnsRecordField label="Value" breakAll>
+                  {txtVerification.value}
+                </DnsRecordField>
+              </DnsRecord>
+              <Text as="p" size="sm" tone="muted">
                 Warning: if you are using this domain for another site, setting
                 this TXT record will transfer domain ownership away from that
                 site and break it. Please exercise caution when setting this
                 record.
-              </p>
-            </>
+              </Text>
+            </Stack>
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <Text as="p" size="sm" tone="muted">
               A TXT record may be required to verify domain ownership. The exact
               record values will appear here once DNS is configured.
-            </p>
+            </Text>
           )}
         </StepCardContent>
       </StepCard>
@@ -234,17 +197,17 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
           <StepCardBadge>Done</StepCardBadge>
         </StepCardHeader>
         <StepCardContent>
-          <p className="text-muted-foreground text-sm">
+          <Text as="p" size="sm" tone="muted">
             Once DNS is configured, we request an SSL certificate for{" "}
             <InlineSnippet>{domain}</InlineSnippet>. This usually takes a few
             minutes; the status updates automatically.
-          </p>
+          </Text>
         </StepCardContent>
       </StepCard>
 
       {status !== "Valid Configuration" ? (
         <DomainTroubleshooting domain={domain} />
       ) : null}
-    </div>
+    </Stack>
   );
 }

@@ -1,91 +1,87 @@
 "use client";
 
 import { SidebarLeft } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
 import {
   Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
   SidebarRail,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import * as React from "react";
 
-import { NavMonitors } from "@/components/nav/nav-monitors";
-import { NavOverview } from "@/components/nav/nav-overview";
-import { NavStatusPages } from "@/components/nav/nav-status-pages";
+import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
+import {
+  SidebarBannerSlot,
+  SidebarBar,
+  SidebarContentFlush,
+  SidebarSeparatorFlush,
+  SidebarToggleButton,
+} from "@/components/content/nav/sidebar-nav";
+import { NavGroup, NavGroupDefaultItem } from "@/components/nav/nav-group";
+import { NavMonitorsItem } from "@/components/nav/nav-monitors";
+import { NavSearch } from "@/components/nav/nav-search";
+import { NavStatusPagesItem } from "@/components/nav/nav-status-pages";
 import { NavUser } from "@/components/nav/nav-user";
 import { WorkspaceSwitcher } from "@/components/nav/workspace-switcher";
-import { NAV } from "@/config/nav";
+import { NAV, NAV_GROUPS, type NavItem } from "@/config/nav";
 
 import { NavBanner } from "./nav-banner";
 import { NavHelp } from "./nav-help";
 
 const SIDEBAR_KEYBOARD_SHORTCUT = "[";
 
-// This is sample data.
-const data = {
-  user: {
-    name: "mxkaske",
-    email: "max@openstatus.dev",
-    avatar: "/avatars/shadcn.jpg",
-  },
-  overview: [
-    { name: "Overview", url: NAV.overview.href, icon: NAV.overview.icon },
-    { name: "Assistant", url: NAV.chat.href, icon: NAV.chat.icon },
-    { name: "Agents", url: NAV.agents.href, icon: NAV.agents.icon },
-    {
-      name: "Status Pages",
-      url: NAV.statusPages.href,
-      icon: NAV.statusPages.icon,
-    },
-    { name: "Monitors", url: NAV.monitors.href, icon: NAV.monitors.icon },
-    {
-      name: "Notifications",
-      url: NAV.notifications.href,
-      icon: NAV.notifications.icon,
-    },
-    { name: "Settings", url: NAV.settings.href, icon: NAV.settings.icon },
-  ],
-};
+// items that peek at their entities on hover; the rest render from config
+const PEEK_ITEMS = new Map<NavItem, React.ComponentType>([
+  [NAV.monitors, NavMonitorsItem],
+  [NAV.statusPages, NavStatusPagesItem],
+]);
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const overview = [
-    ...data.overview.slice(0, 3),
-    {
-      name: NAV.incidents.label,
-      url: NAV.incidents.href,
-      icon: NAV.incidents.icon,
-      badge: "New",
-    },
-    ...data.overview.slice(3),
-  ];
-
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="flex h-14 justify-center gap-0 border-b p-0">
+      <SidebarBar edge="top">
         <WorkspaceSwitcher />
-      </SidebarHeader>
-      <SidebarContent>
-        <NavOverview items={overview} />
-        <NavStatusPages />
-        <NavMonitors />
-        <div className="mt-auto px-2">
+      </SidebarBar>
+      <SidebarContentFlush>
+        <NavGroup inset="top">
+          <NavSearch />
+          <NavGroupDefaultItem item={NAV.overview} />
+          <NavGroupDefaultItem item={NAV.chat} />
+        </NavGroup>
+        {NAV_GROUPS.map((group) => (
+          <NavGroup
+            key={group.label ?? group.items[0].href}
+            label={group.label}
+            standalone={!group.label}
+          >
+            {group.items.map((item) => {
+              const Peek = PEEK_ITEMS.get(item);
+              return Peek ? (
+                <Peek key={item.label} />
+              ) : (
+                <NavGroupDefaultItem key={item.label} item={item} />
+              );
+            })}
+          </NavGroup>
+        ))}
+        <SidebarBannerSlot>
           <NavBanner />
-        </div>
-        <NavHelp />
-      </SidebarContent>
-      <SidebarFooter className="flex h-14 flex-col justify-center gap-0 border-t p-0">
+        </SidebarBannerSlot>
+        <SidebarSeparatorFlush />
+        <NavGroup inset="block">
+          <NavGroupDefaultItem item={NAV.settings} />
+          <NavHelp />
+        </NavGroup>
+      </SidebarContentFlush>
+      <SidebarBar edge="bottom">
         <NavUser />
-      </SidebarFooter>
+      </SidebarBar>
       <SidebarRail />
     </Sidebar>
   );
@@ -114,25 +110,18 @@ export function AppSidebarTrigger() {
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            data-sidebar="trigger"
-            data-slot="sidebar-trigger"
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            onClick={toggleSidebar}
-          >
+          <SidebarToggleButton onClick={toggleSidebar}>
             <SidebarLeft />
-            <span className="sr-only">Toggle Sidebar</span>
-          </Button>
+            <Text srOnly>Toggle Sidebar</Text>
+          </SidebarToggleButton>
         </TooltipTrigger>
-        <TooltipContent side="right" className="flex items-center gap-2">
+        <TooltipContentShortcut side="right">
           Toggle Sidebar
           <KbdGroup>
             <Kbd>⌘</Kbd>
             <Kbd>{SIDEBAR_KEYBOARD_SHORTCUT}</Kbd>
           </KbdGroup>
-        </TooltipContent>
+        </TooltipContentShortcut>
       </Tooltip>
     </TooltipProvider>
   );

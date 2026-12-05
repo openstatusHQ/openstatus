@@ -5,25 +5,25 @@ import { AuditLog, Lock } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
 import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/audit-logs-workspace/columns";
 import { DataTableRowDetails } from "@/components/data-table/audit-logs-workspace/data-table-row-details";
 import { AuditLogsDataTableToolbar } from "@/components/data-table/audit-logs-workspace/data-table-toolbar";

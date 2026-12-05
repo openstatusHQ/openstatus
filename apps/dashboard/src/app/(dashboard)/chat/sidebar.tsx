@@ -1,6 +1,7 @@
 "use client";
 
 import { Add } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   skipToken,
   useMutation,
@@ -87,7 +88,7 @@ export function Sidebar() {
         children: (
           <>
             <Add />
-            <span>New chat</span>
+            <Text>New chat</Text>
           </>
         ),
       }}

@@ -1,3 +1,5 @@
+import { ChatBanner } from "@/components/content/chat/chat";
+
 type Props = {
   error: Error;
 };
@@ -8,11 +10,11 @@ export function ChatErrorBanner({ error }: Props) {
   const message = error.message ?? "";
   const isRateLimit = /Rate limit/i.test(message);
   return (
-    <div className="bg-destructive/10 text-destructive border-t px-4 py-2 text-sm">
+    <ChatBanner>
       {isRateLimit
         ? `You've hit the daily message cap${formatResetSuffix(message)}.`
         : "The assistant encountered an error. Try again."}
-    </div>
+    </ChatBanner>
   );
 }
 

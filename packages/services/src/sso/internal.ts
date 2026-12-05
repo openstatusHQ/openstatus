@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "@openstatus/db";
+import { and, db as defaultDb, eq, isNotNull } from "@openstatus/db";
 import {
   selectWorkspaceSchema,
   usersToWorkspaces,
@@ -36,9 +36,10 @@ export async function requireOwner(tx: DB, ctx: ServiceContext): Promise<void> {
 }
 
 export async function getWorkspaceByWorkosOrganization(
-  db: DB,
   organizationId: string,
+  opts: { db?: DB } = {},
 ): Promise<Workspace> {
+  const db = opts.db ?? defaultDb;
   const row = await db
     .select()
     .from(workspace)

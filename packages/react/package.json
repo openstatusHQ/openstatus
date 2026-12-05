@@ -22,7 +22,8 @@
     "dev": "tsup --watch && pnpm run dev:tailwind",
     "dev:tailwind": "npx @tailwindcss/cli -i ./src/styles.css -o ./dist/styles.css --watch",
     "build:tailwind": "npx @tailwindcss/cli -i ./src/styles.css -o ./dist/styles.css --minify",
-    "build": "tsup && tsc --emitDeclarationOnly && pnpm run build:tailwind"
+    "build": "tsup && tsc --emitDeclarationOnly && pnpm run build:tailwind",
+    "check": "tsc --noEmit"
   },
   "devDependencies": {
     "@openstatus/tsconfig": "workspace:*",

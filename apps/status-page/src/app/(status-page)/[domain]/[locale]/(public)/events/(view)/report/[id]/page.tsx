@@ -1,12 +1,15 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 
-import { ButtonBack } from "../../../../../../../../../components/button/button-back";
-import { ButtonCopyLink } from "../../../../../../../../../components/button/button-copy-link";
-import { StatusBlankEvents } from "../../../../../../../../../components/status-page/status-blank";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonCopyLink } from "@/components/common/button/copy-link";
+import { PageToolbar } from "@/components/content/layout/page-shell";
+import { StatusBlankEvents } from "@/components/content/status/blank";
+import { StatusEventTitleInline } from "@/components/content/status/blocks";
 import {
   StatusEvent,
   StatusEventAffected,
@@ -15,11 +18,10 @@ import {
   StatusEventContent,
   StatusEventDate,
   StatusEventTimelineReport,
-  StatusEventTitle,
   StatusEventTitleCheck,
-} from "../../../../../../../../../components/status-page/status-events";
-import { updatesWithImpactChanges } from "../../../../../../../../../lib/report-impacts";
-import { useTRPC } from "../../../../../../../../../lib/trpc/client";
+} from "@/components/status-page/status-events";
+import { updatesWithImpactChanges } from "@/lib/report-impacts";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function ReportPage() {
   const t = useExtracted();
@@ -51,11 +53,11 @@ export default function ReportPage() {
     report.status === "resolved" && lastUpdate?.status !== "resolved";
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex w-full flex-row items-center justify-between gap-2 py-0.5">
+    <Stack gap="4">
+      <PageToolbar>
         <ButtonBack href="../" />
         <ButtonCopyLink />
-      </div>
+      </PageToolbar>
       <StatusEvent>
         <StatusEventAside>
           <StatusEventDate
@@ -63,10 +65,10 @@ export default function ReportPage() {
           />
         </StatusEventAside>
         <StatusEventContent hoverable={false}>
-          <StatusEventTitle className="inline-flex gap-1">
+          <StatusEventTitleInline>
             {report.title}
             {isReportResolvedOnly ? <StatusEventTitleCheck /> : null}
-          </StatusEventTitle>
+          </StatusEventTitleInline>
           {report.statusReportsToPageComponents.length > 0 ? (
             <StatusEventAffected>
               {report.statusReportsToPageComponents.map((affected) => (
@@ -79,6 +81,6 @@ export default function ReportPage() {
           <StatusEventTimelineReport updates={updatesWithImpacts} />
         </StatusEventContent>
       </StatusEvent>
-    </div>
+    </Stack>
   );
 }

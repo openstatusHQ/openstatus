@@ -17,7 +17,7 @@ A status page is a dedicated web interface that publicly displays the operationa
 
 ## Configuration
 
-openstatus provides several configuration options to customise your status page's appearance, accessibility, and functionality.
+Openstatus provides several configuration options to customise your status page's appearance, accessibility, and functionality.
 
 ### Slug
 
@@ -33,7 +33,7 @@ A unique identifier that forms part of your status page's default URL. For examp
 
 Lets you host your status page on a custom domain. Once configured, your status page will be accessible at `https://your-custom-domain.com`.
 
-**DNS configuration:**
+**DNS configuration (hosted on Vercel):**
 
 | Domain type | Record | Name | Value | TTL |
 |---|---|---|---|---|
@@ -43,6 +43,40 @@ Lets you host your status page on a custom domain. Once configured, your status 
 **Domain verification (conditional):** if your domain is already registered on another Vercel project, a TXT record will be required to prove ownership. The dashboard will display the exact TXT record name and value when this step is needed.
 
 After saving your custom domain in the [dashboard](https://app.openstatus.dev/status-pages/_/edit#custom-domain), the exact DNS records will be displayed with any additional verification steps needed.
+
+**Self-hosting without Vercel:** a self-hosted status page resolves the page from the request hostname, so the custom domain does not need Vercel DNS or a Vercel domain record. Point DNS at your own reverse proxy instead.
+
+1. Set the domain on the page. The dashboard's **Custom Domain** card is wired to the Vercel API, so it cannot save without Vercel credentials. Use ConnectRPC `UpdateStatusPage` with the `customDomain` field, or write it directly in LibSQL:
+
+   ```sql
+   UPDATE page SET custom_domain = 'status.example.com' WHERE slug = 'acme';
+   ```
+
+   Use a bare hostname: no `https://`, no trailing slash and no `www.` prefix. The workspace's `custom-domain` limit must be enabled when you set it through the API; a direct SQL update skips that check.
+
+2. Point the DNS record for `status.example.com` at the machine running your reverse proxy and terminate TLS there. No Vercel records are involved.
+
+3. Forward the original hostname. The app reads `x-forwarded-host` first, then falls back to the request `Host` header. Send the hostname unchanged and without a port; a proxy that rewrites it to `status-page:3000` or `localhost` makes every request resolve to no page.
+
+   ```nginx
+   server {
+     listen 443 ssl;
+     server_name status.example.com;
+
+     location / {
+       proxy_pass http://127.0.0.1:3003;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-Host $host;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header X-Real-IP $remote_addr;
+       proxy_set_header X-Forwarded-For $remote_addr;
+     }
+   }
+   ```
+
+   `$host` is the hostname without the port. Setting `Host` alone is enough because of the fallback; setting both headers is explicit. If the proxy runs in the Compose network, use `proxy_pass http://status-page:3000`.
+
+**Custom-domain URL:** the domain maps to one page and **replaces the slug in the public URL**. `https://status.example.com/` serves the page, and nested routes stay on the domain (`https://status.example.com/events`). The slug is still stored and still works at the path-based URL (`http://<your-host>:3003/acme`), but it does not appear in the custom-domain URL. Internally the proxy rewrites the clean URL to `/<slug>/<locale>/…`; a host that matches neither a slug nor a `custom_domain` returns 404.
 
 ### Password (basic auth)
 
@@ -170,7 +204,7 @@ the [**Components**](https://app.openstatus.dev/status-pages/_/components#compon
 | Field | Values | Default | Description |
 |---|---|---|---|
 | `type` | `absolute`, `manual` | `absolute` | **Status source** in the dashboard. `absolute` (**Monitor checks**) draws each day proportionally from monitor results; `manual` (**Reports only**) uses only status reports and maintenances and shows the most significant status of the day. |
-| `value` | `duration`, `requests`, `manual` | `requests` | **Card shows** in the dashboard: `duration` (**Time per status**) or `requests` (**Number of checks**). What the hover card and uptime percentage are derived from. Only meaningful when `type` is `absolute`. |
+| `value` | `duration`, `requests`, `runs`, `manual` | `requests` | **Card shows** in the dashboard: `duration` (**Time per status**), `requests` (**Number of requests**, every region's result including private locations and manual checks) or `runs` (**Number of runs**, each scheduled check once, down when at least half of its cloud regions fail; heartbeat and private-location-only monitors have no runs and use requests). What the hover card and uptime percentage are derived from. Only meaningful when `type` is `absolute`. |
 | `uptime` | boolean | `true` | Whether the uptime percentage is shown at all. |
 | `days` | `30`, `45` | `45` | Number of days of history rendered on the bars. |
 
@@ -220,6 +254,89 @@ The following fields are deprecated and will be removed in a future version:
 - **`statusReports[].monitors`** — use `statusReports[].pageComponents` instead, which references page component IDs rather than monitor IDs.
 
 These deprecated fields are currently maintained for backward compatibility but may be removed in future versions.
+
+### Status API (Statuspage-compatible)
+
+**Type:** Read-only endpoints
+
+Every status page also exposes JSON endpoints that follow Atlassian Statuspage's public schema, so tooling that already reads a Statuspage URL can read an openstatus page. They are a subset of that schema: openstatus emits only the fields below.
+
+| Path | Contents |
+|---|---|
+| `/api/status/summary.json` | Page block, overall status, components, unresolved incidents, scheduled maintenance. |
+| `/api/status/current.json` | Page block and overall status only — the cheapest "is it up?" call. |
+| `/api/status/incidents.json` | Page block and unresolved incidents. |
+
+**Constructing the URL:** the endpoints live on the status page's own host, not on the dashboard or the openstatus API domain.
+
+- Hosted page: `https://<slug>.openstatus.dev/api/status/summary.json`
+- Custom domain: `https://<your-domain>/api/status/summary.json`
+- Path-based deployment: `https://<host>/api/status/<slug>/summary.json`
+
+**Example:** `https://acme.openstatus.dev/api/status/summary.json`
+
+#### Response shape
+
+`summary.json` returns the page block, the overall indicator, a flat component list, unresolved incidents and upcoming or in-progress maintenance:
+
+```json
+{
+  "page": {
+    "name": "Acme Status",
+    "url": "https://acme.openstatus.dev",
+    "updated_at": "2026-06-19T11:00:00.000Z"
+  },
+  "status": {
+    "indicator": "minor",
+    "description": "Degraded Performance"
+  },
+  "components": [
+    { "name": "API", "status": "major_outage" },
+    { "name": "CDN", "status": "operational" }
+  ],
+  "incidents": [
+    {
+      "id": "1",
+      "name": "API latency",
+      "status": "investigating",
+      "updated_at": "2026-06-19T10:30:00.000Z",
+      "incident_updates": [
+        {
+          "status": "investigating",
+          "body": "Looking into it.",
+          "created_at": "2026-06-19T10:30:00.000Z"
+        }
+      ]
+    }
+  ],
+  "scheduled_maintenances": [
+    {
+      "id": "5",
+      "name": "DB upgrade",
+      "status": "scheduled",
+      "scheduled_for": "2026-06-20T00:00:00.000Z",
+      "scheduled_until": "2026-06-20T01:00:00.000Z",
+      "maintenance_updates": [
+        {
+          "body": "Upgrade scheduled.",
+          "created_at": "2026-06-19T12:00:00.000Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`page.url`** is the page's base URL: the custom domain when one is set, otherwise the `<slug>.openstatus.dev` subdomain.
+- **`status.indicator`** is `none`, `minor`, `major` or `maintenance`, with the Statuspage description for the same indicator: `All Systems Operational`, `Degraded Performance`, `Major Outage` or `Under Maintenance`.
+- **`components`** flattens component groups, so grouped components appear as their own entries. A component `status` is `operational`, `degraded_performance`, `major_outage` or `under_maintenance`.
+- **`incidents[].status`** is a status report status: `investigating`, `identified` or `monitoring`. `updated_at` is its latest update's date, falling back to the report's creation date.
+- **`scheduled_maintenances`** includes only windows whose end time has not passed, so `status` is `scheduled` before the start and `in_progress` after it; a `completed` state never appears. Maintenance updates are newest first.
+- **`id`** values are strings. Timestamps are ISO 8601 UTC, and are `null` when the source row has no date.
+
+**Resolved incidents:** they do not appear. Both `summary.json` and `incidents.json` list only status reports whose status is not `resolved`, and a report drops out of the list when it resolves. The list is built from status reports only, so monitor-generated incidents are not included.
+
+**Access and caching:** gated pages apply the same rules as the page itself. On a password-protected page, append `?pw=your-secret-password` as you would on a feed; a denied request returns `401` or `403` with a JSON `error` body. Responses carry an `ETag` and honour `If-None-Match` with `304`. Public pages cache for 30 seconds, while gated pages are `private, no-store`.
 
 ### SSH command
 

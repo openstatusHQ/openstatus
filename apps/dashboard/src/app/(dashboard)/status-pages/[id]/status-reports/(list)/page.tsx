@@ -1,15 +1,17 @@
 "use client";
 
 import { ExternalLink, Impact, Success } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { Link } from "@/components/common/link/link";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { NoteButton } from "@/components/common/note/note";
 import {
   Activity,
   ActivityEmpty,
@@ -17,7 +19,7 @@ import {
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
+} from "@/components/content/detail/activity";
 import {
   ActivityCalendar,
   ActivityCalendarCell,
@@ -25,20 +27,23 @@ import {
   ActivityCalendarLegend,
   ActivityCalendarLegendItem,
   ActivityCalendarLegendSeparator,
-} from "@/components/content/activity-calendar";
-import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity-calendar";
 import {
   EventGroup,
   EventGroupCount,
   EventGroupHeader,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -46,7 +51,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { FormSheetStatusReport } from "@/components/forms/status-report/sheet";
 import { StatusReportRow } from "@/components/status-reports/status-report-row";
 import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
@@ -200,7 +206,7 @@ export default function Page() {
               ?
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <FormSheetStatusReport
               open={openCreate}
               onOpenChange={setOpenCreate}
@@ -208,8 +214,7 @@ export default function Page() {
                 ongoing.length > 0 ? (
                   <>
                     An unresolved report already exists. Consider adding a{" "}
-                    <span className="font-semibold">status report update</span>{" "}
-                    instead.
+                    <Text weight="semibold">status report update</Text> instead.
                   </>
                 ) : undefined
               }
@@ -220,7 +225,7 @@ export default function Page() {
                 Create status report
               </Button>
             </FormSheetStatusReport>
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <ActivityFeed>
           <Activity>
@@ -255,7 +260,7 @@ export default function Page() {
               </ActivityCalendarLegend>
             </ActivityCalendar>
           </Activity>
-          <div className="flex flex-col gap-6">
+          <Stack gap="6">
             <EventGroup>
               <EventGroupHeader>
                 <EventGroupTitle>
@@ -287,7 +292,7 @@ export default function Page() {
                 ) : null}
               </EventList>
             </EventGroup>
-          </div>
+          </Stack>
           <ActivityEmpty>
             <EmptyStateMedia variant="success">
               <Success />

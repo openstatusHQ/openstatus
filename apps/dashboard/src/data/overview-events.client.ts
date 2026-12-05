@@ -6,7 +6,7 @@ import {
   Maintenance as MaintenanceIcon,
 } from "@openstatus/icons";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import { incidentEndedAt } from "@/data/managed-incidents.client";
 import {
   reportResolvedAt,
@@ -25,7 +25,7 @@ export type OverviewEvent =
   | { type: "maintenance"; maintenance: Maintenance };
 
 export const eventTypeConfig = {
-  incident: { label: "Downtime", icon: CloudOff },
+  incident: { label: "Outage", icon: CloudOff },
   managedIncident: { label: "Incident", icon: IncidentIcon },
   report: { label: "Status Report", icon: Report },
   maintenance: { label: "Maintenance", icon: MaintenanceIcon },
@@ -176,8 +176,14 @@ export function buildOverviewData(
     return resolvedAt !== null && resolvedAt >= sevenDaysAgo;
   });
 
+  // an excused outage counts as up, so the calendar shows it like no outage
+  const calendarEvents = events.filter(
+    (event) => event.type !== "incident" || !event.incident.excusedAt,
+  );
+
   return {
     events,
+    calendarEvents,
     needsAttention,
     upcomingMaintenances,
     recentlyResolved,

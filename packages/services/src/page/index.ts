@@ -4,7 +4,16 @@ export {
   type StatusUpdateType,
 } from "./status-update-types";
 export { deletePage } from "./delete";
-export { assertCustomDomainAvailable } from "./internal";
+export {
+  assertCustomDomainAvailable,
+  findCustomDomainHolder,
+} from "./internal";
+export {
+  getPagePublicDomain,
+  getPageTitleInWorkspace,
+  type ResolvedPage,
+  resolvePageFromUrl,
+} from "./lookup";
 export {
   type MaintenanceContent,
   type StatusPageContent,
@@ -12,10 +21,16 @@ export {
   getStatusPageContent,
 } from "./get-content";
 export {
+  getPageOverallStatus,
+  type PageOverallStatus,
+  type PageStatus,
+} from "./get-overall-status";
+export {
   assertCustomDomainInWorkspace,
   getPage,
   getPageBySlug,
   getPageCustomDomain,
+  getPageRow,
   getSlugAvailable,
   listPages,
   type PageListItem,
@@ -41,6 +56,7 @@ export {
   ListPagesInput,
   NewPageInput,
   pageAccessTypes,
+  parsePageConfiguration,
   UpdatePageAppearanceInput,
   UpdatePageConfigurationInput,
   UpdatePageCustomThemeInput,

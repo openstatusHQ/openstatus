@@ -1,15 +1,12 @@
 import {
-  assertPageAccess as assertAccess,
   type PageVisitor,
   resolveClientIp,
-  resolvePageAccess as resolveAccess,
 } from "@openstatus/services/page-access";
 
-import { toTRPCError } from "../service-adapter";
 import type { Context } from "../trpc";
+import { pagePasswordRateLimit } from "./page-password-rate-limit";
 
-type Ctx = Pick<Context, "req" | "session">;
-type AccessRow = Parameters<typeof resolveAccess>[0];
+type Ctx = Pick<Context, "req" | "viewer">;
 
 /** `queryPassword` is for cookie-less server callers (feeds, `?pw=` links). */
 export function visitorFromCtx(
@@ -19,27 +16,9 @@ export function visitorFromCtx(
   return {
     getCookie: (name) => ctx.req?.cookies.get(name)?.value,
     queryPassword,
-    email: ctx.session?.user?.email,
+    email: ctx.viewer?.email,
     clientIp: ctx.req ? resolveClientIp(ctx.req.headers) : null,
+    // One budget per page and IP across every entry point.
+    passwordAttempts: pagePasswordRateLimit(),
   };
-}
-
-export function resolvePageAccess(
-  ctx: Ctx,
-  row: AccessRow,
-  queryPassword?: string | null,
-) {
-  return resolveAccess(row, visitorFromCtx(ctx, queryPassword));
-}
-
-export function assertPageAccess(
-  ctx: Ctx,
-  row: AccessRow,
-  queryPassword?: string | null,
-) {
-  try {
-    assertAccess(row, visitorFromCtx(ctx, queryPassword));
-  } catch (err) {
-    toTRPCError(err);
-  }
 }

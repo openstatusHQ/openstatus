@@ -1,24 +1,21 @@
 import { getLogger } from "@logtape/logtape";
-import {
-  and,
-  db,
-  eq,
-  gte,
-  inArray,
-  isNull,
-  lte,
-  schema,
-  sql,
-} from "@openstatus/db";
 import { monitorStatusSchema } from "@openstatus/db/src/schema/monitors/validation";
+import { isMonitorInAnyMaintenance } from "@openstatus/services/maintenance-window";
+import { findMonitor, setMonitorStatus } from "@openstatus/services/monitor";
+import {
+  countPrivateLocationsReporting,
+  findPrivateLocationAttachment,
+  recordPrivateLocationMonitorStatus,
+} from "@openstatus/services/private-location";
 import type { Context } from "hono";
 import { z } from "zod";
 
 import { env } from "../env";
 import type { Env } from "../index";
 import { checkerAudit } from "../utils/audit-log";
+import { systemContext } from "../utils/system-context";
 import { triggerNotifications } from "./alerting";
-import { findOpenIncident, resolveIncident } from "./incident-utils";
+import { openIncident, resolveIncident } from "./incident-utils";
 
 const logger = getLogger(["workflow"]);
 
@@ -31,6 +28,20 @@ const payloadSchema = z.object({
   statusCode: z.number().optional(),
   latency: z.number().optional(),
 });
+
+type MonitorStatus = z.infer<typeof monitorStatusSchema>;
+
+async function applyMonitorStatus(
+  monitor: { id: number; workspaceId: number | null },
+  status: MonitorStatus,
+) {
+  // unreachable: private-only monitors without a workspace return earlier
+  if (monitor.workspaceId === null) return;
+  await setMonitorStatus({
+    ctx: await systemContext(monitor.workspaceId, "checker"),
+    input: { id: monitor.id, status },
+  });
+}
 
 export async function updateStatusPrivate(c: Context<Env>) {
   const auth = c.req.header("Authorization");
@@ -61,121 +72,60 @@ export async function updateStatusPrivate(c: Context<Env>) {
   // Set event data for OTel/Axiom structured logging (matches cloud checker pattern)
   // Note: Private location pings are ingested to Tinybird separately via Go code in
   // apps/private-location/internal/tinybird/client.go, not through this event object
-  if (event) {
-    event.status_update = {
-      status: status,
-      message: message,
-      region: privateLocationId, // Private location ID as region string
-      status_code: statusCode,
-      cron_timestamp: cronTimestamp,
-      latency_ms: latency,
-      monitorId: monitorIdNumber,
-    };
-  }
+  const statusUpdate: Record<string, unknown> = {
+    status: status,
+    message: message,
+    region: privateLocationId, // Private location ID as region string
+    status_code: statusCode,
+    cron_timestamp: cronTimestamp,
+    latency_ms: latency,
+    monitorId: monitorIdNumber,
+  };
+  if (event) event.status_update = statusUpdate;
+  const recordIncidentError = (error: unknown) => {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    statusUpdate.incident_error = errorMessage;
+    return errorMessage;
+  };
 
   try {
-    const monitor = await db
-      .select()
-      .from(schema.monitor)
-      .where(eq(schema.monitor.id, monitorIdNumber))
-      .get();
+    const monitor = await findMonitor({ id: monitorIdNumber });
 
     if (!monitor || monitor.deletedAt || !monitor.active) {
       return c.json({ success: true }, 200);
     }
 
-    const now = new Date();
-    const activeMaintenance = await db
-      .select({ id: schema.maintenance.id })
-      .from(schema.maintenance)
-      .innerJoin(
-        schema.maintenancesToPageComponents,
-        eq(
-          schema.maintenancesToPageComponents.maintenanceId,
-          schema.maintenance.id,
-        ),
-      )
-      .innerJoin(
-        schema.pageComponent,
-        eq(
-          schema.pageComponent.id,
-          schema.maintenancesToPageComponents.pageComponentId,
-        ),
-      )
-      .where(
-        and(
-          lte(schema.maintenance.from, now),
-          gte(schema.maintenance.to, now),
-          eq(schema.pageComponent.monitorId, monitorIdNumber),
-        ),
-      )
-      .get();
+    // checks cannot be stopped from here, so maintenance drops the failures a
+    // check reported while it ran; a recovery always closes its outage
+    const at = new Date(cronTimestamp);
+    const activeMaintenance =
+      status !== "active" &&
+      (await isMonitorInAnyMaintenance({ monitorId: monitorIdNumber, at }));
 
     if (activeMaintenance) {
+      statusUpdate.maintenance_skipped = true;
       return c.json({ success: true }, 200);
     }
 
-    const attachment = await db
-      .select({ name: schema.privateLocation.name })
-      .from(schema.privateLocationToMonitors)
-      .innerJoin(
-        schema.privateLocation,
-        eq(
-          schema.privateLocation.id,
-          schema.privateLocationToMonitors.privateLocationId,
-        ),
-      )
-      .where(
-        and(
-          eq(schema.privateLocationToMonitors.monitorId, monitorIdNumber),
-          eq(
-            schema.privateLocationToMonitors.privateLocationId,
-            privateLocationIdNumber,
-          ),
-          isNull(schema.privateLocationToMonitors.deletedAt),
-        ),
-      )
-      .get();
+    const attachment = await findPrivateLocationAttachment({
+      monitorId: monitorIdNumber,
+      privateLocationId: privateLocationIdNumber,
+    });
 
     if (!attachment) {
       return c.json({ success: true }, 200);
     }
 
-    const priorRow = await db
-      .select({ status: schema.privateLocationMonitorStatus.status })
-      .from(schema.privateLocationMonitorStatus)
-      .where(
-        and(
-          eq(schema.privateLocationMonitorStatus.monitorId, monitorIdNumber),
-          eq(
-            schema.privateLocationMonitorStatus.privateLocationId,
-            privateLocationIdNumber,
-          ),
-        ),
-      )
-      .get();
-
-    const priorStatus = priorRow?.status ?? "active";
-
-    const upserted = await db
-      .insert(schema.privateLocationMonitorStatus)
-      .values({
+    const { changed } = await recordPrivateLocationMonitorStatus({
+      input: {
         monitorId: monitorIdNumber,
         privateLocationId: privateLocationIdNumber,
         status,
         cronTimestamp,
-      })
-      .onConflictDoUpdate({
-        target: [
-          schema.privateLocationMonitorStatus.monitorId,
-          schema.privateLocationMonitorStatus.privateLocationId,
-        ],
-        set: { status, cronTimestamp, updatedAt: new Date() },
-        setWhere: sql`excluded.cron_timestamp > ${schema.privateLocationMonitorStatus.cronTimestamp}`,
-      })
-      .returning();
+      },
+    });
 
-    if (upserted.length === 0 || status === priorStatus) {
+    if (!changed) {
       return c.json({ success: true }, 200);
     }
 
@@ -185,49 +135,34 @@ export async function updateStatusPrivate(c: Context<Env>) {
     const hasCloudRegions =
       monitor.regions && monitor.regions.trim().length > 0;
 
-    // Query all private locations for threshold check
-    const allLocations = await db
-      .select({ id: schema.privateLocationToMonitors.privateLocationId })
-      .from(schema.privateLocationToMonitors)
-      .where(
-        and(
-          eq(schema.privateLocationToMonitors.monitorId, monitorIdNumber),
-          isNull(schema.privateLocationToMonitors.deletedAt),
-        ),
-      )
-      .all();
+    // The status of a monitor without a workspace cannot be stored, and the
+    // incident and notifications below are gated on it.
+    if (!hasCloudRegions && monitor.workspaceId === null) {
+      logger.warning("Private-only monitor has no workspace, report stored", {
+        monitor_id: monitor.id,
+      });
+      statusUpdate.orphan_skipped = true;
+      return c.json({ success: true }, 200);
+    }
 
-    const numberOfLocations = allLocations.length;
-    const locationIds = allLocations
-      .map((loc) => loc.id)
-      .filter((id): id is number => id !== null);
-
-    // Count how many locations report this status
-    const locationsWithStatus = await db
-      .select({
-        privateLocationId:
-          schema.privateLocationMonitorStatus.privateLocationId,
-      })
-      .from(schema.privateLocationMonitorStatus)
-      .where(
-        and(
-          eq(schema.privateLocationMonitorStatus.monitorId, monitorIdNumber),
-          eq(schema.privateLocationMonitorStatus.status, status),
-          inArray(
-            schema.privateLocationMonitorStatus.privateLocationId,
-            locationIds,
-          ),
-        ),
-      )
-      .all();
-
-    const affectedLocationCount = locationsWithStatus.length;
+    const {
+      locationCount: numberOfLocations,
+      affectedCount: affectedLocationCount,
+    } = await countPrivateLocationsReporting({
+      monitorId: monitorIdNumber,
+      status,
+    });
 
     // Apply ≥50% threshold (matching cloud checker logic)
     const shouldTriggerIncident =
       !hasCloudRegions &&
       (affectedLocationCount >= numberOfLocations / 2 ||
         numberOfLocations === 1);
+
+    statusUpdate.affected_location_count = affectedLocationCount;
+    statusUpdate.location_count = numberOfLocations;
+    statusUpdate.transition_applied =
+      !hasCloudRegions && shouldTriggerIncident && monitor.status !== status;
 
     let incident = null;
     let triggeredNotifications: { notificationId: number; provider: string }[] =
@@ -245,72 +180,41 @@ export async function updateStatusPrivate(c: Context<Env>) {
             monitor_id: monitor.id,
             workspace_id: monitor.workspaceId,
           });
-          await db
-            .update(schema.monitor)
-            .set({ status: "error" })
-            .where(eq(schema.monitor.id, monitorIdNumber));
+          await applyMonitorStatus(monitor, "error");
         }
 
         // Create incident only if private-only monitor AND threshold met
         if (shouldTriggerIncident) {
           try {
-            const existingIncident = await findOpenIncident(monitorIdNumber);
-            if (!existingIncident) {
-              const [newIncident] = await db
-                .insert(schema.monitorIncidentTable)
-                .values({
-                  monitorId: monitorIdNumber,
-                  workspaceId: monitor.workspaceId,
-                  startedAt: new Date(cronTimestamp),
-                })
-                .returning();
-
-              if (newIncident?.id) {
-                incident = newIncident;
-                await checkerAudit.publishAuditLog({
-                  id: `monitor:${monitorId}`,
-                  action: "incident.created",
-                  targets: [{ id: monitorId, type: "monitor" }],
-                  metadata: { cronTimestamp, incidentId: newIncident.id },
-                });
-                logger.info("Created incident", {
-                  incident_id: newIncident.id,
-                  monitor_id: monitorId,
-                  affected_location_count: affectedLocationCount,
-                  total_locations: numberOfLocations,
-                });
-              }
-            } else {
-              incident = existingIncident;
+            const opened = await openIncident({
+              monitorId: monitorIdNumber,
+              workspaceId: monitor.workspaceId,
+              cronTimestamp,
+            });
+            incident = opened.incident;
+            if (opened.created && opened.incident) {
+              await checkerAudit.publishAuditLog({
+                id: `monitor:${monitorId}`,
+                action: "incident.created",
+                targets: [{ id: monitorId, type: "monitor" }],
+                metadata: { cronTimestamp, incidentId: opened.incident.id },
+              });
+              logger.info("Created incident", {
+                incident_id: opened.incident.id,
+                monitor_id: monitorId,
+                affected_location_count: affectedLocationCount,
+                total_locations: numberOfLocations,
+              });
+            } else if (opened.incident) {
               logger.info("Already in incident", {
-                incident_id: existingIncident.id,
+                incident_id: opened.incident.id,
               });
             }
           } catch (error) {
-            // Check if this is a constraint violation (race condition)
-            const errorMessage =
-              error instanceof Error ? error.message : String(error);
-            if (
-              errorMessage.includes("UNIQUE constraint") ||
-              errorMessage.includes("unique")
-            ) {
-              // Another request created the incident concurrently, fetch it
-              logger.info(
-                "Concurrent incident creation detected, fetching existing",
-                {
-                  monitor_id: monitorId,
-                },
-              );
-              const existingIncident = await findOpenIncident(monitorIdNumber);
-              if (existingIncident) {
-                incident = existingIncident;
-              }
-            } else {
-              logger.error("Failed to create incident", {
-                monitor_id: monitorId,
-                error_message: errorMessage,
-              });
-            }
+            logger.error("Failed to create incident", {
+              monitor_id: monitorId,
+              error_message: recordIncidentError(error),
+            });
           }
         }
 
@@ -354,10 +258,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
             monitor_id: monitor.id,
             workspace_id: monitor.workspaceId,
           });
-          await db
-            .update(schema.monitor)
-            .set({ status: "degraded" })
-            .where(eq(schema.monitor.id, monitorIdNumber));
+          await applyMonitorStatus(monitor, "degraded");
         }
 
         // Resolve incident if private-only monitor AND threshold met
@@ -365,6 +266,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
           try {
             const incidents = await resolveIncident({
               monitorId,
+              workspaceId: monitor.workspaceId,
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
@@ -373,8 +275,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
               "Failed to resolve incident on degraded transition",
               {
                 monitor_id: monitorId,
-                error_message:
-                  error instanceof Error ? error.message : String(error),
+                error_message: recordIncidentError(error),
               },
             );
             // Continue with notifications even if resolution fails
@@ -420,10 +321,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
             monitor_id: monitor.id,
             workspace_id: monitor.workspaceId,
           });
-          await db
-            .update(schema.monitor)
-            .set({ status: "active" })
-            .where(eq(schema.monitor.id, monitorIdNumber));
+          await applyMonitorStatus(monitor, "active");
         }
 
         // Resolve incident if private-only monitor AND threshold met
@@ -431,14 +329,14 @@ export async function updateStatusPrivate(c: Context<Env>) {
           try {
             const incidents = await resolveIncident({
               monitorId,
+              workspaceId: monitor.workspaceId,
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
           } catch (error) {
             logger.warning("Failed to resolve incident on active transition", {
               monitor_id: monitorId,
-              error_message:
-                error instanceof Error ? error.message : String(error),
+              error_message: recordIncidentError(error),
             });
             // Continue with notifications even if resolution fails
           }
@@ -475,12 +373,9 @@ export async function updateStatusPrivate(c: Context<Env>) {
     }
 
     // Add notification outcome to event for OTel logging
-    if (event?.status_update) {
-      (event.status_update as Record<string, unknown>).notificationTriggered =
-        triggeredNotifications.length > 0;
-      (event.status_update as Record<string, unknown>).notifications =
-        triggeredNotifications;
-    }
+    statusUpdate.notificationTriggered = triggeredNotifications.length > 0;
+    statusUpdate.notifications = triggeredNotifications;
+    statusUpdate.incident_id = incident?.id ?? null;
 
     return c.json({ success: true }, 200);
   } catch (error) {

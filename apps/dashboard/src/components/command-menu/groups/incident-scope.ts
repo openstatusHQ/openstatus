@@ -1,9 +1,13 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { FileText, History, Megaphone, SlidersHorizontal } from "lucide-react";
 
+import type {
+  CommandMenuGroup,
+  CommandMenuItem,
+  CommandPage,
+} from "@/components/command-menu/types";
 import { NAV } from "@/config/nav";
 
-import type { CommandMenuGroup, CommandMenuItem, CommandPage } from "../types";
 import { addStatusReportUpdateItem, statusReportItem } from "./static";
 
 export const INCIDENT_ANCHORS = [
@@ -66,6 +70,6 @@ export function incidentScopeGroups({
         })),
       ],
     },
-    { heading: "Status Report", items: reportItems },
+    { heading: "Status Report", key: "report", items: reportItems },
   ];
 }

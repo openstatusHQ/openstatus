@@ -1,29 +1,28 @@
 "use client";
 
 import { Inbox } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 
+import { signInWithResendAction } from "@/app/(status-page)/[domain]/[locale]/(auth)/login/actions";
 import {
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateTitle,
-} from "../../../../../../../components/content/empty-state";
+} from "@/components/content/layout/empty-state";
+import { AuthCard } from "@/components/content/layout/page-shell";
 import {
-  Section,
   SectionDescription,
   SectionHeader,
   SectionTitle,
-} from "../../../../../../../components/content/section";
-import {
-  FormEmail,
-  type FormValues,
-} from "../../../../../../../components/forms/form-email";
-import { generateServerActionPromise } from "../../../../../../../lib/server-actions";
-import { signInWithResendAction } from "../actions";
+} from "@/components/content/layout/section";
+import { FormEmail, type FormValues } from "@/components/forms/form-email";
+import { generateServerActionPromise } from "@/lib/server-actions";
 
 export function SectionMagicLink() {
   const t = useExtracted();
@@ -58,7 +57,7 @@ export function SectionMagicLink() {
   }
 
   return (
-    <Section className="bg-card m-auto w-full max-w-lg rounded-lg border p-4">
+    <AuthCard>
       <SectionHeader>
         <SectionTitle>{t("Authenticate")}</SectionTitle>
         <SectionDescription>
@@ -68,7 +67,7 @@ export function SectionMagicLink() {
         </SectionDescription>
       </SectionHeader>
       {state !== "success" ? (
-        <div className="flex flex-col gap-2">
+        <Stack gap="2">
           <FormEmail id="email-form" onSubmit={submitAction} />
           <Button
             type="submit"
@@ -77,11 +76,11 @@ export function SectionMagicLink() {
           >
             {state === "pending" ? t("Submitting...") : t("Submit")}
           </Button>
-        </div>
+        </Stack>
       ) : (
         <SuccessState />
       )}
-    </Section>
+    </AuthCard>
   );
 }
 
@@ -89,7 +88,7 @@ function SuccessState() {
   const t = useExtracted();
   return (
     <EmptyStateContainer>
-      <Inbox className="size-4 shrink-0" />
+      <Icon icon={Inbox} />
       <EmptyStateTitle>{t("Check your inbox!")}</EmptyStateTitle>
       <EmptyStateDescription>
         {t("Access the status page by clicking the link in the email.")}

@@ -1,17 +1,4 @@
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
-import { and, db, eq, gte, inArray, lte } from "@openstatus/db";
-import {
-  maintenance,
-  maintenancesToPageComponents,
-  monitor,
-  page,
-  pageComponent,
-  pageComponentGroup,
-  pageConfigurationSchema,
-  pageSubscriber,
-  statusReport,
-  statusReportsToPageComponents,
-} from "@openstatus/db/src/schema";
 import type {
   ComponentDayBucket,
   ComponentEvent,
@@ -26,7 +13,7 @@ import {
 } from "@openstatus/proto/status_page/v1";
 import {
   ConflictError,
-  LimitExceededError,
+  InternalServiceError,
   NotFoundError,
   ServiceError,
   withTransaction,
@@ -36,9 +23,13 @@ import {
   deletePage,
   getPage,
   getPageBySlug,
+  getPageOverallStatus,
+  getPageRow,
   getStatusPageContent,
+  type PageStatus,
   type StatusPageContent,
   listPages,
+  parsePageConfiguration,
   updatePageAppearance,
   updatePageCustomDomain,
   updatePageCustomTheme,
@@ -50,6 +41,7 @@ import {
 import {
   createPageComponent,
   deletePageComponent,
+  getPageComponent,
   getPageComponentDailySummary,
   updatePageComponent,
 } from "@openstatus/services/page-component";
@@ -63,16 +55,16 @@ import {
   countPageSubscribers,
   listPageSubscribers,
   unsubscribePageSubscriber,
-  upsertSelfSignupSubscriber,
+  sendSubscriberVerification,
+  subscribeEmailInWorkspace,
 } from "@openstatus/services/page-subscriber";
-import { getChannel } from "@openstatus/subscriptions";
 import {
   THEME_KEYS,
   type ThemeKey,
   validateCustomTheme,
 } from "@openstatus/theme-store";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId } from "../../parse";
 import { dbImpactToProto } from "../status-report/converters";
@@ -115,7 +107,6 @@ import {
   checkEmailDomainProtectionLimit,
   checkIpRestrictionLimit,
   checkNoIndexLimit,
-  checkPageComponentLimits,
   checkPasswordProtectionLimit,
   checkStatusSubscribersLimit,
 } from "./limits";
@@ -124,8 +115,8 @@ import {
  * Normalize a service `Page` back into the converter's raw-db shape.
  *
  * The service parses `authEmailDomains` / `allowedIpRanges` into arrays
- * via `selectPageSchema`; the converters (shared with the 13 still-on-db
- * methods below) expect the comma-joined string form the DB stores.
+ * via `selectPageSchema`; the converters expect the comma-joined string form
+ * the DB stores.
  */
 function serviceToConverterPage<
   P extends {
@@ -147,23 +138,12 @@ function serviceToConverterPage<
   };
 }
 
-/**
- * Helper to get a status page by ID with workspace scope.
- */
 function parseEntityId(value: string, label: string): number {
   return parseId(
     value,
     () =>
       new ConnectError(`Invalid ${label}: "${value}"`, Code.InvalidArgument),
   );
-}
-
-async function getPageById(id: number, workspaceId: number) {
-  return db
-    .select()
-    .from(page)
-    .where(and(eq(page.id, id), eq(page.workspaceId, workspaceId)))
-    .get();
 }
 
 /**
@@ -275,68 +255,33 @@ function validateProtoCustomTheme(customTheme: CustomTheme): {
   return input;
 }
 
-/**
- * Helper to get a component by ID with workspace scope.
- */
-async function getComponentById(id: number, workspaceId: number) {
-  return db
-    .select()
-    .from(pageComponent)
-    .where(
-      and(eq(pageComponent.id, id), eq(pageComponent.workspaceId, workspaceId)),
-    )
-    .get();
+type ResolvedPage = Awaited<ReturnType<typeof getPageRow>>;
+
+async function getWorkspacePage(
+  rpcCtx: ReturnType<typeof getRpcContext>,
+  id: string,
+): Promise<ResolvedPage> {
+  try {
+    return await getPageRow({
+      ctx: toServiceCtx(rpcCtx),
+      input: { id: parseEntityId(id, "page id") },
+    });
+  } catch (err) {
+    if (err instanceof NotFoundError) throw statusPageNotFoundError(id);
+    toConnectError(err);
+  }
 }
 
-/**
- * Helper to get a component group by ID with workspace scope.
- */
-async function getGroupById(id: number, workspaceId: number) {
-  return db
-    .select()
-    .from(pageComponentGroup)
-    .where(
-      and(
-        eq(pageComponentGroup.id, id),
-        eq(pageComponentGroup.workspaceId, workspaceId),
-      ),
-    )
-    .get();
-}
-
-/**
- * Resolve a component group and assert it belongs to `pageId`. Workspace scope
- * alone isn't enough — a group from a sibling page would otherwise be accepted
- * and the component would render under a group it isn't on. Reported as
- * not-found so the check doesn't confirm the group exists on another page.
- */
-async function getGroupForPage(
-  groupId: string,
-  workspaceId: number,
-  pageId: number,
-) {
-  const group = await getGroupById(
-    parseEntityId(groupId, "group id"),
-    workspaceId,
-  );
-  if (!group || group.pageId !== pageId) {
+/** Group misses are reported as not-found whether absent or on another page. */
+function rethrowGroupNotFound(err: unknown, groupId: string | undefined) {
+  if (
+    groupId &&
+    err instanceof NotFoundError &&
+    err.entity === "page_component_group"
+  ) {
     throw componentGroupNotFoundError(groupId);
   }
-  return group;
 }
-
-/**
- * Helper to get a monitor by ID with workspace scope.
- */
-async function getMonitorById(id: number, workspaceId: number) {
-  return db
-    .select()
-    .from(monitor)
-    .where(and(eq(monitor.id, id), eq(monitor.workspaceId, workspaceId)))
-    .get();
-}
-
-type ResolvedPage = NonNullable<Awaited<ReturnType<typeof getPageById>>>;
 
 async function fetchStatusPageContent(
   pageData: ResolvedPage,
@@ -382,112 +327,27 @@ async function fetchStatusPageContent(
   };
 }
 
+const pageStatusToProto: Record<PageStatus, OverallStatus> = {
+  operational: OverallStatus.OPERATIONAL,
+  degraded: OverallStatus.DEGRADED,
+  maintenance: OverallStatus.MAINTENANCE,
+};
+
 async function computeOverallStatus(
   pageData: ResolvedPage,
   prefetched?: { id: number }[],
-  database: typeof db = db,
 ) {
-  const components =
-    prefetched ??
-    (await database
-      .select({ id: pageComponent.id })
-      .from(pageComponent)
-      .where(eq(pageComponent.pageId, pageData.id))
-      .all());
-
-  const componentIds = components.map((c) => c.id);
-  const now = new Date();
-
-  let hasActiveStatusReport = false;
-  const componentReportStatus = new Map<number, boolean>();
-
-  if (componentIds.length > 0) {
-    const activeReports = await database
-      .select({
-        componentId: statusReportsToPageComponents.pageComponentId,
-      })
-      .from(statusReportsToPageComponents)
-      .innerJoin(
-        statusReport,
-        eq(statusReportsToPageComponents.statusReportId, statusReport.id),
-      )
-      .where(
-        and(
-          inArray(statusReportsToPageComponents.pageComponentId, componentIds),
-          inArray(statusReport.status, [
-            "investigating",
-            "identified",
-            "monitoring",
-          ]),
-        ),
-      )
-      .all();
-
-    hasActiveStatusReport = activeReports.length > 0;
-
-    for (const report of activeReports) {
-      componentReportStatus.set(report.componentId, true);
-    }
-  }
-
-  let hasActiveMaintenance = false;
-  const componentMaintenanceStatus = new Map<number, boolean>();
-
-  const activeMaintenances = await database
-    .select()
-    .from(maintenance)
-    .where(
-      and(
-        eq(maintenance.pageId, pageData.id),
-        lte(maintenance.from, now),
-        gte(maintenance.to, now),
-      ),
-    )
-    .all();
-
-  hasActiveMaintenance = activeMaintenances.length > 0;
-
-  if (activeMaintenances.length > 0) {
-    const maintenanceIds = activeMaintenances.map((m) => m.id);
-    const maintenanceComponentAssocs = await database
-      .select()
-      .from(maintenancesToPageComponents)
-      .where(
-        inArray(maintenancesToPageComponents.maintenanceId, maintenanceIds),
-      )
-      .all();
-
-    for (const assoc of maintenanceComponentAssocs) {
-      componentMaintenanceStatus.set(assoc.pageComponentId, true);
-    }
-  }
-
-  const overallStatus = hasActiveStatusReport
-    ? OverallStatus.DEGRADED
-    : hasActiveMaintenance
-      ? OverallStatus.MAINTENANCE
-      : OverallStatus.OPERATIONAL;
-
-  const componentStatuses = components.map((c) => {
-    const hasReport = componentReportStatus.get(c.id) ?? false;
-    const hasMaintenance = componentMaintenanceStatus.get(c.id) ?? false;
-
-    const status = hasReport
-      ? OverallStatus.DEGRADED
-      : hasMaintenance
-        ? OverallStatus.MAINTENANCE
-        : OverallStatus.OPERATIONAL;
-
-    return {
+  const result = await getPageOverallStatus({
+    pageId: pageData.id,
+    componentIds: prefetched?.map((c) => c.id),
+  });
+  return {
+    overallStatus: pageStatusToProto[result.status],
+    componentStatuses: result.components.map((c) => ({
       $typeName: "openstatus.status_page.v1.ComponentStatus" as const,
       componentId: String(c.id),
-      status,
-    };
-  });
-
-  return {
-    overallStatus,
-    componentStatuses,
+      status: pageStatusToProto[c.status],
+    })),
   };
 }
 
@@ -640,24 +500,9 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
           allowIndex,
           customTheme,
         },
-      }).catch((err) => {
-        // Same handler-layer remap as the `i18n` pre-check above —
-        // preserve `PermissionDenied` (403) for "plan quota reached"
-        // on `status-pages`. The service throws `LimitExceededError`
-        // which the Connect adapter maps to `ResourceExhausted`
-        // (429), but the gRPC contract here is 403 for "upgrade
-        // required".
-        if (
-          err instanceof LimitExceededError &&
-          err.message.startsWith("status-pages")
-        ) {
-          throw new ConnectError(
-            "Upgrade for more status pages.",
-            Code.PermissionDenied,
-          );
-        }
-        throw err;
-      });
+      }).catch((err) =>
+        rethrowPlanLimit(err, "status-pages", "Upgrade for more status pages."),
+      );
 
       return { statusPage: dbPageToProto(serviceToConverterPage(created)) };
     } catch (err) {
@@ -1031,34 +876,9 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async addMonitorComponent(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
-    const limits = rpcCtx.workspace.limits;
-
-    // Verify page exists and belongs to workspace
-    const pageData = await getPageById(
-      parseEntityId(req.pageId, "page id"),
-      workspaceId,
-    );
-    if (!pageData) {
-      throw statusPageNotFoundError(req.pageId);
-    }
-
-    // Check workspace limits for page components
-    await checkPageComponentLimits(pageData.id, limits);
-
-    // Verify monitor exists and belongs to workspace
-    const monitorData = await getMonitorById(
-      parseEntityId(req.monitorId, "monitor id"),
-      workspaceId,
-    );
-    if (!monitorData) {
-      throw monitorNotFoundError(req.monitorId);
-    }
-
-    // Validate group exists if provided
-    if (req.groupId) {
-      await getGroupForPage(req.groupId, workspaceId, pageData.id);
-    }
+    const pageData = await getWorkspacePage(rpcCtx, req.pageId);
+    const monitorId = parseEntityId(req.monitorId, "monitor id");
+    const groupId = req.groupId ? parseEntityId(req.groupId, "group id") : null;
 
     try {
       const created = await createPageComponent({
@@ -1066,41 +886,33 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
         input: {
           pageId: pageData.id,
           type: "monitor",
-          monitorId: monitorData.id,
-          name: req.name ?? monitorData.name,
+          monitorId,
+          name: req.name,
           description: req.description ?? null,
           order: req.order ?? 0,
-          groupId: req.groupId ? parseEntityId(req.groupId, "group id") : null,
+          groupId,
+          public: req.public,
         },
       });
 
       return { component: dbComponentToProto(created) };
     } catch (err) {
-      toConnectError(err);
+      if (err instanceof NotFoundError && err.entity === "monitor") {
+        throw monitorNotFoundError(req.monitorId);
+      }
+      rethrowGroupNotFound(err, req.groupId);
+      rethrowPlanLimit(
+        err,
+        "page-components",
+        "Upgrade for more page components",
+      );
     }
   },
 
   async addStaticComponent(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
-    const limits = rpcCtx.workspace.limits;
-
-    // Verify page exists and belongs to workspace
-    const pageData = await getPageById(
-      parseEntityId(req.pageId, "page id"),
-      workspaceId,
-    );
-    if (!pageData) {
-      throw statusPageNotFoundError(req.pageId);
-    }
-
-    // Check workspace limits for page components
-    await checkPageComponentLimits(pageData.id, limits);
-
-    // Validate group exists if provided
-    if (req.groupId) {
-      await getGroupForPage(req.groupId, workspaceId, pageData.id);
-    }
+    const pageData = await getWorkspacePage(rpcCtx, req.pageId);
+    const groupId = req.groupId ? parseEntityId(req.groupId, "group id") : null;
 
     try {
       const created = await createPageComponent({
@@ -1112,13 +924,18 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
           name: req.name,
           description: req.description ?? null,
           order: req.order ?? 0,
-          groupId: req.groupId ? parseEntityId(req.groupId, "group id") : null,
+          groupId,
         },
       });
 
       return { component: dbComponentToProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowGroupNotFound(err, req.groupId);
+      rethrowPlanLimit(
+        err,
+        "page-components",
+        "Upgrade for more page components",
+      );
     }
   },
 
@@ -1148,31 +965,17 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async updateComponent(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
 
     const id = req.id?.trim();
     if (!id) {
       throw pageComponentNotFoundError(req.id);
     }
 
-    const component = await getComponentById(
-      parseEntityId(id, "component id"),
-      workspaceId,
-    );
-    if (!component) {
-      throw pageComponentNotFoundError(id);
-    }
-
-    // Validate group exists if provided
-    if (req.groupId !== undefined && req.groupId !== "") {
-      await getGroupForPage(req.groupId, workspaceId, component.pageId);
-    }
-
     try {
       const updated = await updatePageComponent({
         ctx: toServiceCtx(rpcCtx),
         input: {
-          id: component.id,
+          id: parseEntityId(id, "component id"),
           name:
             req.name !== undefined && req.name !== "" ? req.name : undefined,
           description:
@@ -1186,29 +989,35 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
                 : parseEntityId(req.groupId, "group id")
               : undefined,
           groupOrder: req.groupOrder,
+          public: req.public,
         },
       });
 
       return { component: dbComponentToProto(updated) };
     } catch (err) {
+      if (err instanceof NotFoundError && err.entity === "page_component") {
+        throw pageComponentNotFoundError(id);
+      }
+      rethrowGroupNotFound(err, req.groupId);
       toConnectError(err);
     }
   },
 
   async getPageComponent(req, ctx) {
+    const id = req.id?.trim();
+    if (!id) throw pageComponentNotFoundError(req.id);
     try {
       const rpcCtx = getRpcContext(ctx);
-      const id = req.id?.trim();
-      if (!id) throw pageComponentNotFoundError(req.id);
-
-      const component = await getComponentById(
-        parseEntityId(id, "component id"),
-        rpcCtx.workspace.id,
-      );
-      if (!component) throw pageComponentNotFoundError(id);
+      const component = await getPageComponent({
+        ctx: toServiceCtx(rpcCtx),
+        input: { id: parseEntityId(id, "component id") },
+      });
 
       return { component: dbComponentToProto(component) };
     } catch (err) {
+      if (err instanceof NotFoundError) {
+        throw pageComponentNotFoundError(id);
+      }
       toConnectError(err);
     }
   },
@@ -1219,16 +1028,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async createComponentGroup(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
-
-    // Verify page exists and belongs to workspace
-    const pageData = await getPageById(
-      parseEntityId(req.pageId, "page id"),
-      workspaceId,
-    );
-    if (!pageData) {
-      throw statusPageNotFoundError(req.pageId);
-    }
+    const pageData = await getWorkspacePage(rpcCtx, req.pageId);
 
     try {
       const created = await createPageComponentGroup({
@@ -1248,27 +1048,19 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async deleteComponentGroup(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
 
     const id = req.id?.trim();
     if (!id) {
       throw componentGroupNotFoundError(req.id);
     }
 
-    const group = await getGroupById(
-      parseEntityId(id, "group id"),
-      workspaceId,
-    );
-    if (!group) {
-      throw componentGroupNotFoundError(id);
-    }
-
     try {
       await deletePageComponentGroup({
         ctx: toServiceCtx(rpcCtx),
-        input: { id: group.id },
+        input: { id: parseEntityId(id, "group id") },
       });
     } catch (err) {
+      rethrowGroupNotFound(err, id);
       toConnectError(err);
     }
 
@@ -1277,26 +1069,17 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async updateComponentGroup(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
 
     const id = req.id?.trim();
     if (!id) {
       throw componentGroupNotFoundError(req.id);
     }
 
-    const group = await getGroupById(
-      parseEntityId(id, "group id"),
-      workspaceId,
-    );
-    if (!group) {
-      throw componentGroupNotFoundError(id);
-    }
-
     try {
       const updated = await updatePageComponentGroup({
         ctx: toServiceCtx(rpcCtx),
         input: {
-          id: group.id,
+          id: parseEntityId(id, "group id"),
           name:
             req.name !== undefined && req.name !== "" ? req.name : undefined,
           defaultOpen: req.defaultOpen,
@@ -1305,6 +1088,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
       return { group: dbGroupToProto(updated) };
     } catch (err) {
+      rethrowGroupNotFound(err, id);
       toConnectError(err);
     }
   },
@@ -1315,64 +1099,32 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async subscribeToPage(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
-    const limits = rpcCtx.workspace.limits;
+    checkStatusSubscribersLimit(rpcCtx.workspace.limits);
 
-    checkStatusSubscribersLimit(limits);
-
-    const pageData = await getPageById(
-      parseEntityId(req.pageId, "page id"),
-      workspaceId,
-    );
-    if (!pageData) {
-      throw statusPageNotFoundError(req.pageId);
-    }
-
-    const result = await upsertSelfSignupSubscriber({
-      input: {
-        email: req.email,
-        pageId: pageData.id,
-      },
-      // API-key caller, page already resolved inside its own workspace.
-      visitor: null,
-    });
-
-    const row = await db
-      .select()
-      .from(pageSubscriber)
-      .where(eq(pageSubscriber.id, result.id))
-      .get();
-
-    if (!row) {
-      throw subscriberCreateFailedError();
-    }
-
-    if (!result.acceptedAt) {
-      const verifyUrl = pageData.customDomain
-        ? `https://${pageData.customDomain}/verify/${result.token}`
-        : `https://${pageData.slug}.openstatus.dev/verify/${result.token}`;
-
-      const channel = getChannel("email");
-      if (channel?.sendVerification) {
-        try {
-          await channel.sendVerification(
-            {
-              id: result.id,
-              pageId: pageData.id,
-              pageName: pageData.title,
-              pageSlug: pageData.slug,
-              customDomain: pageData.customDomain,
-              componentIds: [],
-              channelType: "email",
-              email: result.email,
-              token: result.token ?? undefined,
-            },
-            verifyUrl,
-          );
-        } catch (err) {
-          console.error("Failed to send verification email:", err);
-        }
+    let result: Awaited<ReturnType<typeof subscribeEmailInWorkspace>>;
+    try {
+      result = await subscribeEmailInWorkspace({
+        ctx: toServiceCtx(rpcCtx),
+        input: {
+          email: req.email,
+          pageId: parseEntityId(req.pageId, "page id"),
+        },
+      });
+    } catch (err) {
+      if (err instanceof NotFoundError && err.entity === "page") {
+        throw statusPageNotFoundError(req.pageId);
       }
+      if (err instanceof InternalServiceError) {
+        throw subscriberCreateFailedError();
+      }
+      toConnectError(err);
+    }
+    const { subscriber, row } = result;
+
+    try {
+      await sendSubscriberVerification({ subscriber });
+    } catch (err) {
+      console.error("Failed to send verification email:", err);
     }
 
     return {
@@ -1449,16 +1201,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async unsubscribeFromPage(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
-
-    // Verify page exists and belongs to workspace
-    const pageData = await getPageById(
-      parseEntityId(req.pageId, "page id"),
-      workspaceId,
-    );
-    if (!pageData) {
-      throw statusPageNotFoundError(req.pageId);
-    }
+    const pageId = parseEntityId(req.pageId, "page id");
 
     if (req.identifier.case !== "email" && req.identifier.case !== "id") {
       throw identifierRequiredError();
@@ -1475,9 +1218,12 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
     try {
       await unsubscribePageSubscriber({
         ctx: toServiceCtx(rpcCtx),
-        input: { pageId: pageData.id, identifier },
+        input: { pageId, identifier },
       });
     } catch (err) {
+      if (err instanceof NotFoundError && err.entity === "page") {
+        throw statusPageNotFoundError(req.pageId);
+      }
       if (err instanceof NotFoundError) {
         throw subscriberNotFoundError(req.identifier.value);
       }
@@ -1528,19 +1274,13 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
   async getStatusPageContent(req, ctx) {
     // Note: This endpoint may be used publicly, so we need to handle
     // the case where we look up by slug without workspace scope
-    type PageData = Awaited<ReturnType<typeof getPageById>>;
-    let pageData: PageData;
+    let pageData: ResolvedPage | undefined;
     let identifierValue: string;
     let isPublicAccess = false;
 
     if (req.identifier.case === "id") {
-      const rpcCtx = getRpcContext(ctx);
-      const workspaceId = rpcCtx.workspace.id;
       identifierValue = req.identifier.value;
-      pageData = await getPageById(
-        parseEntityId(identifierValue, "page id"),
-        workspaceId,
-      );
+      pageData = await getWorkspacePage(getRpcContext(ctx), identifierValue);
     } else if (req.identifier.case === "slug") {
       identifierValue = req.identifier.value;
       pageData = await getPageBySlug({ input: { slug: identifierValue } });
@@ -1576,19 +1316,13 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
   },
 
   async getOverallStatus(req, ctx) {
-    type PageData = Awaited<ReturnType<typeof getPageById>>;
-    let pageData: PageData;
+    let pageData: ResolvedPage | undefined;
     let identifierValue: string;
     let isPublicAccess = false;
 
     if (req.identifier.case === "id") {
-      const rpcCtx = getRpcContext(ctx);
-      const workspaceId = rpcCtx.workspace.id;
       identifierValue = req.identifier.value;
-      pageData = await getPageById(
-        parseEntityId(identifierValue, "page id"),
-        workspaceId,
-      );
+      pageData = await getWorkspacePage(getRpcContext(ctx), identifierValue);
     } else if (req.identifier.case === "slug") {
       identifierValue = req.identifier.value;
       pageData = await getPageBySlug({ input: { slug: identifierValue } });
@@ -1614,32 +1348,17 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
   async getStatusPageOverview(req, ctx) {
     try {
       const rpcCtx = getRpcContext(ctx);
-      const pageData = await getPageById(
-        parseEntityId(req.id, "page id"),
-        rpcCtx.workspace.id,
-      );
-
-      if (!pageData) {
-        throw statusPageNotFoundError(req.id);
-      }
-
+      const pageData = await getWorkspacePage(rpcCtx, req.id);
       const pageContent = await getStatusPageContent({ pageId: pageData.id });
       const [content, status] = await Promise.all([
         fetchStatusPageContent(pageData, pageContent),
         computeOverallStatus(pageData, pageContent.components),
       ]);
 
-      // legacy/pre-enforcement rows may hold an invalid configuration; fall back to defaults
-      const parsedConfig = pageConfigurationSchema.safeParse(
-        pageData.configuration ?? {},
-      );
-
       return {
         statusPage: dbPageToProto(pageData),
         configuration: dbConfigurationToProto(
-          parsedConfig.success
-            ? parsedConfig.data
-            : pageConfigurationSchema.parse({}),
+          parsePageConfiguration(pageData.configuration),
         ),
         ...content,
         overallStatus: status.overallStatus,
@@ -1651,18 +1370,14 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
   },
 
   async getPageComponentDailySummary(req, ctx) {
-    type PageData = Awaited<ReturnType<typeof getPageById>>;
+    let pageData: ResolvedPage | undefined;
     const rpcCtx = getRpcContext(ctx);
-    let pageData: PageData;
     let identifierValue: string;
     let isPublicAccess = false;
 
     if (req.identifier.case === "id") {
       identifierValue = req.identifier.value;
-      pageData = await getPageById(
-        parseEntityId(identifierValue, "page id"),
-        rpcCtx.workspace.id,
-      );
+      pageData = await getWorkspacePage(rpcCtx, identifierValue);
     } else if (req.identifier.case === "slug") {
       identifierValue = req.identifier.value;
       pageData = await getPageBySlug({ input: { slug: identifierValue } });

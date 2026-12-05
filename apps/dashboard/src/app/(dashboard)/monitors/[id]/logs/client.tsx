@@ -6,6 +6,7 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Lock } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { DataTableFilterAICommand } from "@openstatus/ui/components/data-table-filters/data-table-filter-command-ai/index";
 import { DataTableInfinite } from "@openstatus/ui/components/data-table-filters/data-table-infinite";
 import { useDataTable } from "@openstatus/ui/components/data-table-filters/data-table-provider";
@@ -28,13 +29,14 @@ import { useParams } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
+import { AppPageFixed } from "@/components/content/layout/app-page";
 import { isHeartbeatPing } from "@/components/data-table/response-logs/data-table-basics";
 import { Sheet } from "@/components/data-table/response-logs/data-table-sheet";
 import { exampleLogs } from "@/data/response-logs";
@@ -85,7 +87,7 @@ export function Client({
   // app header and the monitor tabs so the document never scrolls: the filter
   // sidebar and the table body each own their scroll instead.
   return (
-    <div className="relative flex h-[calc(100svh-var(--spacing-app-header)-var(--spacing-app-tabs))] w-full flex-col overflow-hidden">
+    <AppPageFixed>
       {workspace.plan === "free" ? (
         <BillingPlaceholder />
       ) : (
@@ -94,7 +96,7 @@ export function Client({
           controlsDefaultOpen={controlsDefaultOpen}
         />
       )}
-    </div>
+    </AppPageFixed>
   );
 }
 
@@ -328,10 +330,10 @@ function LogsTableInner({
         }
         sheetSlot={<LogsSheet monitor={monitor} onSelect={setSelected} />}
         footerSlot={
-          <p className="text-muted-foreground text-xs text-balance">
+          <Text as="p" tone="muted" size="xs" wrap="balance">
             Build your own data-table filters with{" "}
             <Link href="https://logs.run?ref=openstatus">logs.run</Link>
-          </p>
+          </Text>
         }
       />
     </>
@@ -405,7 +407,7 @@ function BillingPlaceholder() {
   });
 
   return (
-    <BillingOverlayContainer className="flex min-h-0 flex-1 flex-col">
+    <BillingOverlayContainer fill>
       <DataTableStoreProvider adapter={adapter}>
         <DataTableInfinite
           columns={columns}
@@ -434,7 +436,7 @@ function BillingPlaceholder() {
           data-limit="response-logs"
           asChild
         >
-          <NextLink href="/settings/billing#plans">
+          <NextLink href="/settings/billing?highlight=response-logs#plans">
             <Lock />
             Upgrade
           </NextLink>

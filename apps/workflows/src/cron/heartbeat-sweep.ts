@@ -1,14 +1,6 @@
 import { getLogger } from "@logtape/logtape";
-import { db, sql } from "@openstatus/db";
-import type { MonitorStatus } from "@openstatus/db/src/schema";
-import {
-  maintenance,
-  maintenancesToPageComponents,
-  monitor,
-  monitorHeartbeatState,
-  pageComponent,
-} from "@openstatus/db/src/schema";
 import { withBusyRetry } from "@openstatus/services";
+import { listHeartbeatSweepCandidates } from "@openstatus/services/monitor";
 import { HEARTBEAT_REGION, formatHeartbeatSeconds } from "@openstatus/utils";
 
 import { triggerNotifications } from "../checker/alerting";
@@ -22,65 +14,7 @@ import {
 } from "../checker/transition";
 import { env } from "../env";
 
-const logger = getLogger(["workflow"]);
-
-const CANDIDATE_LIMIT = 500;
-
-type SweepRow = {
-  monitor_id: number;
-  status: MonitorStatus;
-  last_ping_at: number;
-  last_ping_kind: "success" | "fail";
-  next_due_at: number;
-  heartbeat_period: number | null;
-  heartbeat_grace: number | null;
-};
-
-/**
- * Heartbeats whose signal disagrees with their status: overdue or reporting a
- * `/fail` but not down, or pinged successfully again while down. Paused,
- * deleted, in-maintenance and never-pinged heartbeats are left alone.
- */
-async function findCandidates(now: number): Promise<SweepRow[]> {
-  return withBusyRetry(() =>
-    db.all<SweepRow>(sql`
-      SELECT ${monitor.id} AS monitor_id,
-             ${monitor.status} AS status,
-             ${monitorHeartbeatState.lastPingAt} AS last_ping_at,
-             ${monitorHeartbeatState.lastPingKind} AS last_ping_kind,
-             ${monitorHeartbeatState.nextDueAt} AS next_due_at,
-             ${monitor.heartbeatPeriod} AS heartbeat_period,
-             ${monitor.heartbeatGrace} AS heartbeat_grace
-      FROM ${monitorHeartbeatState}
-      JOIN ${monitor} ON ${monitor.id} = ${monitorHeartbeatState.monitorId}
-      WHERE ${monitor.jobType} = 'heartbeat'
-        AND ${monitor.active} = 1
-        AND ${monitor.deletedAt} IS NULL
-        AND ${monitorHeartbeatState.nextDueAt} IS NOT NULL
-        AND ${monitorHeartbeatState.lastPingAt} IS NOT NULL
-        AND (
-          (
-            (${monitorHeartbeatState.nextDueAt} < ${now} OR ${monitorHeartbeatState.lastPingKind} = 'fail')
-            AND ${monitor.status} <> 'error'
-          )
-          OR (
-            ${monitorHeartbeatState.nextDueAt} >= ${now}
-            AND ${monitorHeartbeatState.lastPingKind} <> 'fail'
-            AND ${monitor.status} = 'error'
-          )
-        )
-        AND ${monitor.id} NOT IN (
-          SELECT ${pageComponent.monitorId} FROM ${maintenancesToPageComponents}
-          JOIN ${maintenance} ON ${maintenance.id} = ${maintenancesToPageComponents.maintenanceId}
-          JOIN ${pageComponent} ON ${pageComponent.id} = ${maintenancesToPageComponents.pageComponentId}
-          WHERE ${maintenance.from} <= ${Math.floor(now / 1000)}
-            AND ${maintenance.to} >= ${Math.floor(now / 1000)}
-            AND ${pageComponent.monitorId} IS NOT NULL
-        )
-      LIMIT ${CANDIDATE_LIMIT}
-    `),
-  );
-}
+const logger = getLogger(["workflow-otel"]);
 
 export function failedPingMessage(row: { last_ping_at: number }): string {
   return `Job reported a failure at ${new Date(row.last_ping_at).toISOString()}`;
@@ -126,7 +60,9 @@ async function deliver(
 }
 
 export async function handleHeartbeatSweepCron(now = Date.now()) {
-  const candidates = await findCandidates(now);
+  const candidates = await withBusyRetry(() =>
+    listHeartbeatSweepCandidates({ now }),
+  );
   let down = 0;
   let recovered = 0;
 
@@ -141,6 +77,8 @@ export async function handleHeartbeatSweepCron(now = Date.now()) {
       region: HEARTBEAT_REGION,
       status: failed || overdue ? "error" : "active",
       cronTimestamp: overdue ? row.next_due_at : row.last_ping_at,
+      // a deadline missed inside a maintenance is still missed once it ends
+      observedAt: now,
       message: failed
         ? failedPingMessage(row)
         : overdue
@@ -158,6 +96,7 @@ export async function handleHeartbeatSweepCron(now = Date.now()) {
     logger.info("Heartbeat status changed", {
       monitor_id: row.monitor_id,
       status: input.status,
+      overdue,
       outbox_rows: result.outboxRows.length,
     });
     await deliver(input, result);

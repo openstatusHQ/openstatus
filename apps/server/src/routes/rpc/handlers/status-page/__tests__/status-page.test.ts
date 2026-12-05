@@ -1,6 +1,8 @@
 import { and, db, eq, isNull, sql } from "@openstatus/db";
 import {
   auditLog,
+  maintenance,
+  maintenancesToPageComponents,
   monitor,
   page,
   pageComponent,
@@ -15,15 +17,7 @@ import {
   createTestWorkspace,
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
 
@@ -389,6 +383,32 @@ describe("StatusPageService.CreateStatusPage", () => {
 
     // Clean up
     await db.delete(page).where(eq(page.id, Number(data.statusPage.id)));
+  });
+
+  test("a created page counts requests", async () => {
+    const { workspace } = await createTestWorkspace();
+    const headers = { "x-openstatus-key": String(workspace.id) };
+    const res = await connectRequest(
+      "CreateStatusPage",
+      {
+        title: `${TEST_PREFIX}-requests`,
+        slug: `${TEST_PREFIX}-requests-slug`,
+      },
+      headers,
+    );
+    expect(res.status).toBe(200);
+    const { statusPage } = await res.json();
+    try {
+      const overview = await connectRequest(
+        "GetStatusPageOverview",
+        { id: statusPage.id },
+        headers,
+      );
+      const data = await overview.json();
+      expect(data.configuration.metricType).toBe("PAGE_METRIC_TYPE_REQUESTS");
+    } finally {
+      await db.delete(page).where(eq(page.id, Number(statusPage.id)));
+    }
   });
 
   test("returns 401 when no auth key provided", async () => {
@@ -1525,6 +1545,37 @@ describe("StatusPageService.DeleteStatusPage", () => {
 // ==========================================================================
 
 describe("StatusPageService.AddMonitorComponent", () => {
+  test("adds a public monitor component and toggles it back to private", async () => {
+    const res = await connectRequest(
+      "AddMonitorComponent",
+      {
+        pageId: String(testPageId),
+        monitorId: String(testMonitorId),
+        name: `${TEST_PREFIX}-public-monitor-component`,
+        public: true,
+      },
+      { "x-openstatus-key": "1" },
+    );
+    expect(res.status).toBe(200);
+    const { component } = await res.json();
+    try {
+      expect(component.public).toBe(true);
+
+      const updated = await connectRequest(
+        "UpdateComponent",
+        { id: component.id, public: false },
+        { "x-openstatus-key": "1" },
+      );
+      expect(updated.status).toBe(200);
+      // proto3 JSON omits a false bool
+      expect((await updated.json()).component.public ?? false).toBe(false);
+    } finally {
+      await db
+        .delete(pageComponent)
+        .where(eq(pageComponent.id, Number(component.id)));
+    }
+  });
+
   test("adds monitor component to page", async () => {
     const res = await connectRequest(
       "AddMonitorComponent",
@@ -1922,6 +1973,16 @@ describe("StatusPageService.UpdateComponent", () => {
       .update(pageComponent)
       .set({ groupId: null })
       .where(eq(pageComponent.id, testComponentToUpdateId));
+  });
+
+  test("rejects public on a static component", async () => {
+    const res = await connectRequest(
+      "UpdateComponent",
+      { id: String(testComponentToUpdateId), public: true },
+      { "x-openstatus-key": "1" },
+    );
+
+    expect(res.status).toBe(400);
   });
 
   test("returns 401 when no auth key provided", async () => {
@@ -3209,6 +3270,45 @@ describe("StatusPageService.GetOverallStatus", () => {
       await db.delete(statusReport).where(eq(statusReport.id, report.id));
     }
   });
+
+  test("returns maintenance status for an ongoing maintenance", async () => {
+    const row = await db
+      .insert(maintenance)
+      .values({
+        workspaceId: 1,
+        pageId: testPageId,
+        title: `${TEST_PREFIX}-maintenance`,
+        message: "",
+        from: new Date(Date.now() - 60 * 60 * 1000),
+        to: new Date(Date.now() + 60 * 60 * 1000),
+      })
+      .returning()
+      .get();
+    await db.insert(maintenancesToPageComponents).values({
+      maintenanceId: row.id,
+      pageComponentId: testComponentId,
+    });
+
+    try {
+      const res = await connectRequest(
+        "GetOverallStatus",
+        { id: String(testPageId) },
+        { "x-openstatus-key": "1" },
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.overallStatus).toBe("OVERALL_STATUS_MAINTENANCE");
+      expect(data.componentStatuses).toContainEqual({
+        componentId: String(testComponentId),
+        status: "OVERALL_STATUS_MAINTENANCE",
+      });
+    } finally {
+      await db
+        .delete(maintenancesToPageComponents)
+        .where(eq(maintenancesToPageComponents.maintenanceId, row.id));
+      await db.delete(maintenance).where(eq(maintenance.id, row.id));
+    }
+  });
 });
 
 describe("StatusPageService.GetStatusPageOverview", () => {
@@ -3299,6 +3399,30 @@ describe("StatusPageService.GetStatusPageOverview", () => {
       // proto3 JSON omits a false bool (the default), so it reads back as undefined
       expect(data.configuration.showUptime ?? false).toBe(false);
       expect(data.configuration.themeKey).toBe("dracula");
+    } finally {
+      await db.delete(page).where(eq(page.id, createdPage.id));
+    }
+  });
+
+  test("maps a stored runs value", async () => {
+    const { workspace } = await createTestWorkspace();
+    const createdPage = await createPage(workspace.id, {
+      slug: `${TEST_PREFIX}-overview-runs-config-slug`,
+      accessType: "public",
+      configuration: { value: "runs", type: "absolute" },
+    });
+
+    try {
+      const res = await connectRequest(
+        "GetStatusPageOverview",
+        { id: String(createdPage.id) },
+        { "x-openstatus-key": String(workspace.id) },
+      );
+
+      expect(res.status).toBe(200);
+
+      const data = await res.json();
+      expect(data.configuration.metricType).toBe("PAGE_METRIC_TYPE_RUNS");
     } finally {
       await db.delete(page).where(eq(page.id, createdPage.id));
     }

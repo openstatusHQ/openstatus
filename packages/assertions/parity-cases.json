@@ -1,0 +1,1282 @@
+{
+  "_comment": "Shared by packages/assertions (TypeScript) and apps/checker/pkg/assertions (Go). Both suites run every case; add a case here when either evaluator changes.",
+  "cases": [
+    {
+      "type": "status",
+      "compare": "eq",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "eq",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "eq",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "not_eq",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "not_eq",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "not_eq",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "gt",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "gt",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "gt",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "gte",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "gte",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "gte",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "lt",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "lt",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "lt",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": false
+    },
+    {
+      "type": "status",
+      "compare": "lte",
+      "target": 200,
+      "input": {
+        "status": 199
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "lte",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": true
+    },
+    {
+      "type": "status",
+      "compare": "lte",
+      "target": 200,
+      "input": {
+        "status": 201
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "contains",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_contains",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "eq",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_eq",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "empty",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "not_empty",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "gt",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "gte",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "lt",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "world",
+      "input": {
+        "body": "hello world"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "hello",
+      "input": {
+        "body": "hello"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "x",
+      "input": {
+        "body": ""
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "abd",
+      "input": {
+        "body": "abc"
+      },
+      "want": true
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "a",
+      "input": {
+        "body": "b"
+      },
+      "want": false
+    },
+    {
+      "type": "textBody",
+      "compare": "lte",
+      "target": "hello",
+      "input": {
+        "body": "Hello"
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "contains",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "contains",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "contains",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_contains",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_contains",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_contains",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "eq",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "eq",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "eq",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_eq",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "not_eq",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_eq",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "empty",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "empty",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "empty",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_empty",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "not_empty",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "not_empty",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "gt",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gt",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gt",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gte",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gte",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "gte",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "lt",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "lt",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "lt",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "lte",
+      "key": "Content-Type",
+      "target": "json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "lte",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "lte",
+      "key": "x-request-id",
+      "target": "abd",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": true
+    },
+    {
+      "type": "header",
+      "compare": "contains",
+      "key": "x-missing",
+      "target": "x",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "eq",
+      "key": "x-missing",
+      "target": "x",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "not_empty",
+      "key": "x-missing",
+      "target": "x",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gt",
+      "key": "x-missing",
+      "target": "x",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "header",
+      "compare": "gte",
+      "key": "x-missing",
+      "target": "x",
+      "input": {
+        "headers": {
+          "content-type": "application/json",
+          "X-Request-Id": "abc"
+        }
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "contains",
+      "key": "A",
+      "target": "1.1.1.1",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "contains",
+      "key": "A",
+      "target": "example.com",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "contains",
+      "key": "A",
+      "target": "8.8.8.8",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_contains",
+      "key": "A",
+      "target": "1.1.1.1",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_contains",
+      "key": "A",
+      "target": "example.com",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_contains",
+      "key": "A",
+      "target": "8.8.8.8",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "eq",
+      "key": "A",
+      "target": "1.1.1.1",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "eq",
+      "key": "A",
+      "target": "example.com",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "eq",
+      "key": "A",
+      "target": "8.8.8.8",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_eq",
+      "key": "A",
+      "target": "1.1.1.1",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": false
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_eq",
+      "key": "A",
+      "target": "example.com",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "not_eq",
+      "key": "A",
+      "target": "8.8.8.8",
+      "input": {
+        "records": ["1.1.1.1", "mail.example.com."]
+      },
+      "want": true
+    }
+  ]
+}

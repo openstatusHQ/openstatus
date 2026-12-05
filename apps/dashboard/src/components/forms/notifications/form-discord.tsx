@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
@@ -12,7 +13,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
@@ -20,12 +20,13 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -41,7 +42,6 @@ type FormValues = z.infer<typeof schema>;
 export function FormDiscord({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -132,12 +132,8 @@ export function FormDiscord({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -178,7 +174,7 @@ export function FormDiscord({
               </FormItem>
             )}
           />
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
@@ -187,7 +183,7 @@ export function FormDiscord({
             >
               Send Test
             </Button>
-          </div>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -221,7 +217,7 @@ export function FormDiscord({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

@@ -57,9 +57,17 @@
       "import": "./src/user/index.ts",
       "types": "./src/user/index.ts"
     },
+    "./viewer": {
+      "import": "./src/viewer/index.ts",
+      "types": "./src/viewer/index.ts"
+    },
     "./invitation": {
       "import": "./src/invitation/index.ts",
       "types": "./src/invitation/index.ts"
+    },
+    "./feedback": {
+      "import": "./src/feedback/index.ts",
+      "types": "./src/feedback/index.ts"
     },
     "./api-key": {
       "import": "./src/api-key/index.ts",
@@ -101,6 +109,14 @@
       "import": "./src/sso/index.ts",
       "types": "./src/sso/index.ts"
     },
+    "./playbook": {
+      "import": "./src/playbook/index.ts",
+      "types": "./src/playbook/index.ts"
+    },
+    "./maintenance-window": {
+      "import": "./src/maintenance-window/index.ts",
+      "types": "./src/maintenance-window/index.ts"
+    },
     "./monitor-tag": {
       "import": "./src/monitor-tag/index.ts",
       "types": "./src/monitor-tag/index.ts"
@@ -128,6 +144,10 @@
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"
+    },
+    "./public-status-page": {
+      "import": "./src/public-status-page/index.ts",
+      "types": "./src/public-status-page/index.ts"
     },
     "./external-service": {
       "import": "./src/external-service/index.ts",

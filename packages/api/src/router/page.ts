@@ -1,7 +1,10 @@
 import { Events } from "@openstatus/analytics";
 import { locales } from "@openstatus/locales";
 import { LimitExceededError, NotFoundError } from "@openstatus/services";
-import { getUptimeHistory } from "@openstatus/services/frozen-uptime";
+import {
+  GetUptimeHistoryInput,
+  getUptimeHistory,
+} from "@openstatus/services/frozen-uptime";
 import {
   assertCustomDomainAvailable,
   createPage,
@@ -74,7 +77,7 @@ export const pageRouter = createTRPCRouter({
         // attachment is recoverable while a failed delete is not
         if (customDomain) {
           try {
-            await removeDomainFromVercelIfUnused(ctx.db, customDomain);
+            await removeDomainFromVercelIfUnused(customDomain);
           } catch (err) {
             console.error("Failed to release domain from Vercel:", {
               domain: customDomain,
@@ -128,12 +131,22 @@ export const pageRouter = createTRPCRouter({
     }),
 
   getUptimeHistory: protectedProcedure
-    .input(z.object({ id: z.number() }))
+    .input(
+      z.object({
+        id: z.number(),
+        mode: GetUptimeHistoryInput.shape.mode,
+        months: GetUptimeHistoryInput.shape.months,
+      }),
+    )
     .query(async ({ ctx, input }) => {
       try {
         return await getUptimeHistory({
           ctx: toServiceCtx(ctx),
-          input: { pageId: input.id },
+          input: {
+            pageId: input.id,
+            mode: input.mode,
+            months: input.months,
+          },
         });
       } catch (err) {
         toTRPCError(err);
@@ -236,7 +249,6 @@ export const pageRouter = createTRPCRouter({
         // Before touching Vercel: a conflict after the add/remove below
         // would leave Vercel out of sync with the row.
         await assertCustomDomainAvailable({
-          tx: ctx.db,
           customDomain: newDomain,
           excludePageId: input.id,
         });
@@ -247,7 +259,7 @@ export const pageRouter = createTRPCRouter({
         if (oldDomain) {
           // this page's row still holds oldDomain until the update below,
           // so exclude it — any other holder keeps the domain on Vercel
-          await removeDomainFromVercelIfUnused(ctx.db, oldDomain, {
+          await removeDomainFromVercelIfUnused(oldDomain, {
             excludePageId: input.id,
           });
         }

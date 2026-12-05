@@ -15,11 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
-import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -27,7 +23,12 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import {
+  FormSheetEmpty,
+  FormSheetSection,
+} from "@/components/content/form/sheet-parts";
+import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormMaintenance } from "@/components/forms/maintenance/form";
 import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
@@ -99,7 +100,7 @@ export function FormSheetMaintenanceCreate({
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Maintenance</FormSheetTitle>
           <FormSheetDescription>
@@ -108,7 +109,7 @@ export function FormSheetMaintenanceCreate({
         </FormSheetHeader>
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
-            <div className="grid gap-1.5 px-4 py-4">
+            <FormSheetSection>
               <Label htmlFor="maintenance-page-select">Status Page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
@@ -125,44 +126,41 @@ export function FormSheetMaintenanceCreate({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormSheetSection>
             <Separator />
           </>
         ) : null}
         {pageId !== undefined ? (
-          <FormCardGroup className="overflow-y-auto">
-            <FormCard className="overflow-auto rounded-none border-none">
-              <FormMaintenance
-                key={pageId}
-                id="maintenance-form"
-                className="my-4"
-                items={toCheckboxTreeItems(
-                  page?.pageComponents ?? [],
-                  page?.pageComponentGroups ?? [],
-                )}
-                onSubmit={async (values) => {
-                  await createMaintenanceMutation.mutateAsync({
-                    pageId,
-                    title: values.title,
-                    message: values.message ?? "",
-                    startDate: values.startDate,
-                    endDate: values.endDate,
-                    pageComponents: values.pageComponents,
-                    notifySubscribers: values.notifySubscribers,
-                  });
-                  setOpen(false);
-                }}
-              />
-            </FormCard>
-          </FormCardGroup>
+          <FormSheetBody>
+            <FormMaintenance
+              key={pageId}
+              id="maintenance-form"
+              items={toCheckboxTreeItems(
+                page?.pageComponents ?? [],
+                page?.pageComponentGroups ?? [],
+              )}
+              onSubmit={async (values) => {
+                await createMaintenanceMutation.mutateAsync({
+                  pageId,
+                  title: values.title,
+                  message: values.message ?? "",
+                  startDate: values.startDate,
+                  endDate: values.endDate,
+                  pageComponents: values.pageComponents,
+                  notifySubscribers: values.notifySubscribers,
+                });
+                setOpen(false);
+              }}
+            />
+          </FormSheetBody>
         ) : (
-          <EmptyStateContainer className="m-4">
+          <FormSheetEmpty>
             <EmptyStateTitle>
               {pages?.length === 0
                 ? "No status pages found"
                 : "Select a status page"}
             </EmptyStateTitle>
-          </EmptyStateContainer>
+          </FormSheetEmpty>
         )}
         <FormSheetFooter>
           <Button

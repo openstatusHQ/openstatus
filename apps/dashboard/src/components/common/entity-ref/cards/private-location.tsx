@@ -4,11 +4,14 @@ import {
   EntityCard,
   EntityCardContent,
   EntityCardRow,
-} from "@/components/common/entity-card";
+} from "@/components/common/entity-ref/entity-card";
+import {
+  EntityRefFallback,
+  EntityRefHeader,
+  RelativeTime,
+} from "@/components/common/entity-ref/parts";
 import { entityKinds, findById } from "@/data/entity-refs.client";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { EntityRefFallback, EntityRefHeader, RelativeTime } from "../parts";
 
 export function PrivateLocationCard({ id }: { id: number }) {
   const trpc = useTRPC();

@@ -1,8 +1,5 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import { getLogger } from "@logtape/logtape";
-import { and, db, eq, inArray, isNull, sql } from "@openstatus/db";
-import { monitor, monitorHeartbeatState } from "@openstatus/db/src/schema";
-import { selectMonitorSchema } from "@openstatus/db/src/schema/monitors/validation";
 import type {
   DNSMonitor,
   GetMonitorResponse,
@@ -13,6 +10,7 @@ import type {
   HeartbeatMonitor,
   ICMPMonitor,
   ListMonitorHTTPResponseLogsResponse,
+  ListMonitorHeartbeatPingsResponse,
   MonitorConfig,
   MonitorService,
   RegionStatus,
@@ -22,6 +20,7 @@ import { GRPCTlsMode, TimeRange } from "@openstatus/proto/monitor/v1";
 import {
   ForbiddenError,
   LimitExceededError,
+  type Monitor,
   NotFoundError,
   ValidationError,
 } from "@openstatus/services";
@@ -31,11 +30,17 @@ import {
   createMonitor,
   deleteMonitor,
   getHeartbeatState,
+  getMonitorRow,
   getMonitorStatus,
   getMonitorSummary,
   getPrivateLocationIdsByMonitor,
   getResponseLog,
+  listHeartbeatPings,
+  listHeartbeatStates,
+  listMonitorRows,
   listResponseLogs,
+  parseMonitorRow,
+  regenerateHeartbeatToken,
   triggerMonitorRun,
   updateMonitorConfig,
 } from "@openstatus/services/monitor";
@@ -46,7 +51,7 @@ import {
   getCheckerTimeout,
   getCheckerUrl,
 } from "../../../../libs/checker";
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { type RpcContext, getRpcContext } from "../../interceptors";
 import { parseId } from "../../parse";
 import {
@@ -58,6 +63,7 @@ import {
   dbMonitorToIcmpProto,
   grpcTlsModeToString,
   dbMonitorToTcpProto,
+  heartbeatPingKindToString,
   protoDnsAssertionsToService,
   protoHeadersToService,
   protoHttpAssertionsToService,
@@ -67,9 +73,9 @@ import {
   stringToRegion,
   stringsToRegions,
   timeRangeToKey,
-  type HeartbeatLastPing,
 } from "./converters";
 import {
+  cursorInvalidError,
   monitorIdInvalidError,
   monitorIdRequiredError,
   monitorInvalidDataError,
@@ -82,7 +88,12 @@ import {
   responseLogNotFoundError,
   responseLogsNotEnabledError,
 } from "./errors";
-import { checkMonitorConfigLimits, checkMonitorLimits } from "./limits";
+import {
+  decodePingCursor,
+  encodePingCursor,
+  toHeartbeatPing,
+} from "./heartbeat-pings";
+import { checkMonitorConfigLimits } from "./limits";
 import {
   toHTTPResponseLogDetail,
   toHTTPResponseLogListItem,
@@ -101,24 +112,17 @@ function parseMonitorId(id: string): number {
   return parseId(id, () => monitorIdInvalidError(id));
 }
 
-/**
- * Helper to get a monitor by ID with workspace scope.
- */
-async function getMonitorById(id: number, workspaceId: number) {
-  return db
-    .select()
-    .from(monitor)
-    .where(
-      and(
-        eq(monitor.id, id),
-        eq(monitor.workspaceId, workspaceId),
-        isNull(monitor.deletedAt),
-      ),
-    )
-    .get();
+/** `undefined` when the monitor isn't in the caller's workspace. */
+async function findMonitor(rpcCtx: RpcContext, id: number) {
+  try {
+    return await getMonitorRow({ ctx: toServiceCtx(rpcCtx), input: { id } });
+  } catch (err) {
+    if (err instanceof NotFoundError) return undefined;
+    toConnectError(err);
+  }
 }
 
-type DBMonitor = NonNullable<Awaited<ReturnType<typeof getMonitorById>>>;
+type DBMonitor = NonNullable<Awaited<ReturnType<typeof findMonitor>>>;
 
 /**
  * Helper to validate and get a monitor for update operations.
@@ -126,14 +130,14 @@ type DBMonitor = NonNullable<Awaited<ReturnType<typeof getMonitorById>>>;
  */
 async function validateAndGetMonitor(
   id: string | undefined,
-  workspaceId: number,
+  rpcCtx: RpcContext,
   expectedJobType: "http" | "tcp" | "dns" | "icmp" | "grpc" | "heartbeat",
 ): Promise<DBMonitor> {
   if (!id || id.trim() === "") {
     throw monitorIdRequiredError();
   }
 
-  const dbMon = await getMonitorById(parseMonitorId(id), workspaceId);
+  const dbMon = await findMonitor(rpcCtx, parseMonitorId(id));
   if (!dbMon) {
     throw monitorNotFoundError(id);
   }
@@ -145,28 +149,17 @@ async function validateAndGetMonitor(
   return dbMon;
 }
 
-type ParsedMonitor = ReturnType<typeof selectMonitorSchema.parse>;
+function heartbeatStatesByMonitor(rpcCtx: RpcContext, monitorIds: number[]) {
+  return listHeartbeatStates({
+    ctx: toServiceCtx(rpcCtx),
+    input: { monitorIds },
+  });
+}
 
-async function lastPingsByMonitor(
-  ids: number[],
-): Promise<Map<number, HeartbeatLastPing>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db
-    .select({
-      monitorId: monitorHeartbeatState.monitorId,
-      lastPingAt: monitorHeartbeatState.lastPingAt,
-      lastPingKind: monitorHeartbeatState.lastPingKind,
-    })
-    .from(monitorHeartbeatState)
-    .where(inArray(monitorHeartbeatState.monitorId, ids))
-    .all();
-  const map = new Map<number, HeartbeatLastPing>();
-  for (const row of rows) {
-    if (row.lastPingAt) {
-      map.set(row.monitorId, { at: row.lastPingAt, kind: row.lastPingKind });
-    }
-  }
-  return map;
+function heartbeatTypeHint(jobType: string): string | undefined {
+  return jobType === "heartbeat"
+    ? "Use ListMonitorHeartbeatPings for heartbeat monitors"
+    : undefined;
 }
 
 /** Apply a built patch through the service and shape the proto response. */
@@ -174,7 +167,7 @@ async function applyUpdate<T>(
   rpcCtx: RpcContext,
   monitorId: number,
   updateValues: Omit<UpdateMonitorConfigInput, "id">,
-  converter: (data: ParsedMonitor) => T,
+  converter: (data: Monitor) => T,
 ): Promise<{ monitor: T }> {
   try {
     const updated = await updateMonitorConfig({
@@ -193,7 +186,6 @@ async function applyUpdate<T>(
 export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
   async createHTTPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
     if (!req.monitor) {
@@ -205,8 +197,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // Validate required fields (proto validation handles name, url, periodicity)
     validateCommonMonitorFields(mon);
 
-    // Check workspace limits
-    await checkMonitorLimits(workspaceId, limits, mon.periodicity, mon.regions);
+    checkMonitorConfigLimits(limits, mon.periodicity, mon.regions);
 
     try {
       const created = await createMonitor({
@@ -230,13 +221,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
       return { monitor: dbMonitorToHttpProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
   async createTCPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
     if (!req.monitor) {
@@ -248,8 +238,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // Validate required fields (proto validation handles name, uri, periodicity)
     validateCommonMonitorFields(mon);
 
-    // Check workspace limits
-    await checkMonitorLimits(workspaceId, limits, mon.periodicity, mon.regions);
+    checkMonitorConfigLimits(limits, mon.periodicity, mon.regions);
 
     try {
       const created = await createMonitor({
@@ -266,13 +255,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
       return { monitor: dbMonitorToTcpProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
   async createDNSMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
     if (!req.monitor) {
@@ -284,8 +272,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // Validate required fields (proto validation handles name, uri, periodicity)
     validateCommonMonitorFields(mon);
 
-    // Check workspace limits
-    await checkMonitorLimits(workspaceId, limits, mon.periodicity, mon.regions);
+    checkMonitorConfigLimits(limits, mon.periodicity, mon.regions);
 
     try {
       const created = await createMonitor({
@@ -302,13 +289,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
       return { monitor: dbMonitorToDnsProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
   async createICMPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
     if (!req.monitor) {
@@ -320,8 +306,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // Validate required fields (proto validation handles name, uri, periodicity)
     validateCommonMonitorFields(mon);
 
-    // Check workspace limits
-    await checkMonitorLimits(workspaceId, limits, mon.periodicity, mon.regions);
+    checkMonitorConfigLimits(limits, mon.periodicity, mon.regions);
 
     try {
       const created = await createMonitor({
@@ -338,7 +323,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
       return { monitor: dbMonitorToIcmpProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
@@ -368,26 +353,25 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       });
       return { monitor: dbMonitorToHeartbeatProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
   async updateHeartbeatMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const dbMon = await validateAndGetMonitor(
-      req.id,
-      rpcCtx.workspace.id,
-      "heartbeat",
-    );
-    const lastPings = await lastPingsByMonitor([dbMon.id]);
-    const lastPing = lastPings.get(dbMon.id) ?? null;
-
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "heartbeat");
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
-      return { monitor: dbMonitorToHeartbeatProto(parsed.data, lastPing) };
+      const states = await heartbeatStatesByMonitor(rpcCtx, [dbMon.id]);
+      return {
+        monitor: dbMonitorToHeartbeatProto(
+          parsed,
+          states.get(dbMon.id) ?? null,
+        ),
+      };
     }
 
     // This method skips the protovalidate interceptor (see SKIP_VALIDATION_METHODS):
@@ -407,14 +391,51 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     if (mon.period) updateValues.heartbeatPeriod = Number(mon.period);
     if (mon.grace) updateValues.heartbeatGrace = Number(mon.grace);
 
-    return applyUpdate(rpcCtx, dbMon.id, updateValues, (data) =>
-      dbMonitorToHeartbeatProto(data, lastPing),
+    // a resume re-anchors the deadline, so the state is read after the update
+    const { monitor: updated } = await applyUpdate(
+      rpcCtx,
+      dbMon.id,
+      updateValues,
+      (data) => data,
     );
+    const states = await heartbeatStatesByMonitor(rpcCtx, [updated.id]);
+    return {
+      monitor: dbMonitorToHeartbeatProto(
+        updated,
+        states.get(updated.id) ?? null,
+      ),
+    };
+  },
+
+  async regenerateHeartbeatToken(req, ctx) {
+    const rpcCtx = getRpcContext(ctx);
+    const id = parseMonitorId(req.id);
+    try {
+      const updated = await regenerateHeartbeatToken({
+        ctx: toServiceCtx(rpcCtx),
+        input: { id },
+      });
+      const states = await heartbeatStatesByMonitor(rpcCtx, [updated.id]);
+      return {
+        monitor: dbMonitorToHeartbeatProto(
+          updated,
+          states.get(updated.id) ?? null,
+        ),
+      };
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        throw monitorNotFoundError(req.id);
+      }
+      if (err instanceof ValidationError) {
+        const jobType = (await findMonitor(rpcCtx, id))?.jobType ?? "unknown";
+        throw monitorTypeMismatchError(req.id, "heartbeat", jobType);
+      }
+      toConnectError(err);
+    }
   },
 
   async createGRPCMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
     if (!req.monitor) {
@@ -426,8 +447,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // Validate required fields (proto validation handles name, uri, periodicity)
     validateCommonMonitorFields(mon);
 
-    // Check workspace limits
-    await checkMonitorLimits(workspaceId, limits, mon.periodicity, mon.regions);
+    checkMonitorConfigLimits(limits, mon.periodicity, mon.regions);
 
     try {
       const created = await createMonitor({
@@ -448,16 +468,15 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
       return { monitor: dbMonitorToGrpcProto(created) };
     } catch (err) {
-      toConnectError(err);
+      rethrowPlanLimit(err, "monitors", "Upgrade for more monitors");
     }
   },
 
   async updateHTTPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
-    const dbMon = await validateAndGetMonitor(req.id, workspaceId, "http");
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "http");
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -467,12 +486,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
     // If no monitor data provided, return current monitor
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
       return {
-        monitor: dbMonitorToHttpProto(parsed.data, privateLocationIds),
+        monitor: dbMonitorToHttpProto(parsed, privateLocationIds),
       };
     }
 
@@ -534,10 +553,9 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async updateTCPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
-    const dbMon = await validateAndGetMonitor(req.id, workspaceId, "tcp");
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "tcp");
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -547,12 +565,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
     // If no monitor data provided, return current monitor
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
       return {
-        monitor: dbMonitorToTcpProto(parsed.data, privateLocationIds),
+        monitor: dbMonitorToTcpProto(parsed, privateLocationIds),
       };
     }
 
@@ -586,10 +604,9 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async updateDNSMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
-    const dbMon = await validateAndGetMonitor(req.id, workspaceId, "dns");
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "dns");
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -599,12 +616,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
     // If no monitor data provided, return current monitor
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
       return {
-        monitor: dbMonitorToDnsProto(parsed.data, privateLocationIds),
+        monitor: dbMonitorToDnsProto(parsed, privateLocationIds),
       };
     }
 
@@ -644,10 +661,9 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async updateICMPMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
-    const dbMon = await validateAndGetMonitor(req.id, workspaceId, "icmp");
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "icmp");
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -657,12 +673,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
     // If no monitor data provided, return current monitor
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
       return {
-        monitor: dbMonitorToIcmpProto(parsed.data, privateLocationIds),
+        monitor: dbMonitorToIcmpProto(parsed, privateLocationIds),
       };
     }
 
@@ -696,10 +712,9 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async updateGRPCMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
     const limits = rpcCtx.workspace.limits;
 
-    const dbMon = await validateAndGetMonitor(req.id, workspaceId, "grpc");
+    const dbMon = await validateAndGetMonitor(req.id, rpcCtx, "grpc");
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -709,12 +724,12 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
     // If no monitor data provided, return current monitor
     if (!req.monitor) {
-      const parsed = selectMonitorSchema.safeParse(dbMon);
-      if (!parsed.success) {
+      const parsed = parseMonitorRow(dbMon);
+      if (!parsed) {
         throw monitorParseFailedError(req.id);
       }
       return {
-        monitor: dbMonitorToGrpcProto(parsed.data, privateLocationIds),
+        monitor: dbMonitorToGrpcProto(parsed, privateLocationIds),
       };
     }
 
@@ -852,41 +867,20 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async listMonitors(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
 
     const limit = Math.min(Math.max(req.limit ?? 50, 1), 100);
     const offset = req.offset ?? 0;
 
-    // Build query conditions
-    const conditions = [
-      eq(monitor.workspaceId, workspaceId),
-      isNull(monitor.deletedAt),
-    ];
-
-    // Get total count
-    const countResult = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(monitor)
-      .where(and(...conditions))
-      .get();
-
-    const totalCount = countResult?.count ?? 0;
-
-    // Get monitors
-    const monitors = await db
-      .select()
-      .from(monitor)
-      .where(and(...conditions))
-      .limit(limit)
-      .offset(offset)
-      .all();
-
-    // Parse first so private-location ids can be resolved in one batched query
-    const parsedMonitors: ParsedMonitor[] = [];
-    for (const m of monitors) {
-      const parsed = selectMonitorSchema.safeParse(m);
-      if (parsed.success) parsedMonitors.push(parsed.data); // Skip invalid monitors
+    let page: Awaited<ReturnType<typeof listMonitorRows>>;
+    try {
+      page = await listMonitorRows({
+        ctx: toServiceCtx(rpcCtx),
+        input: { limit, offset },
+      });
+    } catch (err) {
+      toConnectError(err);
     }
+    const { monitors: parsedMonitors, totalSize: totalCount } = page;
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -900,7 +894,8 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     const icmpMonitors: ICMPMonitor[] = [];
     const grpcMonitors: GRPCMonitor[] = [];
     const heartbeatMonitors: HeartbeatMonitor[] = [];
-    const lastPings = await lastPingsByMonitor(
+    const heartbeatStates = await heartbeatStatesByMonitor(
+      rpcCtx,
       parsedMonitors.filter((m) => m.jobType === "heartbeat").map((m) => m.id),
     );
 
@@ -924,7 +919,10 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           break;
         case "heartbeat":
           heartbeatMonitors.push(
-            dbMonitorToHeartbeatProto(data, lastPings.get(data.id) ?? null),
+            dbMonitorToHeartbeatProto(
+              data,
+              heartbeatStates.get(data.id) ?? null,
+            ),
           );
           break;
       }
@@ -964,21 +962,20 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async getMonitor(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const workspaceId = rpcCtx.workspace.id;
 
     // Get the monitor
-    const dbMon = await getMonitorById(parseMonitorId(req.id), workspaceId);
+    const dbMon = await findMonitor(rpcCtx, parseMonitorId(req.id));
     if (!dbMon) {
       throw monitorNotFoundError(req.id);
     }
 
     // Parse monitor data
-    const parsed = selectMonitorSchema.safeParse(dbMon);
-    if (!parsed.success) {
+    const parsed = parseMonitorRow(dbMon);
+    if (!parsed) {
       throw monitorParseFailedError(req.id);
     }
 
-    const monitorData = parsed.data;
+    const monitorData = parsed;
 
     const plMap = await getPrivateLocationIdsByMonitor({
       ctx: toServiceCtx(rpcCtx),
@@ -1047,7 +1044,11 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
             value: dbMonitorToHeartbeatProto(
               monitorData,
               state.lastPingAt && state.lastPingKind
-                ? { at: state.lastPingAt, kind: state.lastPingKind }
+                ? {
+                    at: state.lastPingAt,
+                    kind: state.lastPingKind,
+                    nextDueAt: state.nextDueAt,
+                  }
                 : null,
             ),
           },
@@ -1153,9 +1154,14 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       }
       if (err instanceof ValidationError) {
         const jobType =
-          (await getMonitorById(parseMonitorId(req.id), rpcCtx.workspace.id))
-            ?.jobType ?? "unknown";
-        throw monitorTypeMismatchError(req.id, "http", jobType);
+          (await findMonitor(rpcCtx, parseMonitorId(req.id)))?.jobType ??
+          "unknown";
+        throw monitorTypeMismatchError(
+          req.id,
+          "http",
+          jobType,
+          heartbeatTypeHint(jobType),
+        );
       }
       toConnectError(err);
     }
@@ -1185,9 +1191,67 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       }
       if (err instanceof ValidationError) {
         const jobType =
-          (await getMonitorById(parseMonitorId(req.id), rpcCtx.workspace.id))
-            ?.jobType ?? "unknown";
-        throw monitorTypeMismatchError(req.id, "http", jobType);
+          (await findMonitor(rpcCtx, parseMonitorId(req.id)))?.jobType ??
+          "unknown";
+        throw monitorTypeMismatchError(
+          req.id,
+          "http",
+          jobType,
+          heartbeatTypeHint(jobType),
+        );
+      }
+      toConnectError(err);
+    }
+  },
+
+  async listMonitorHeartbeatPings(req, ctx) {
+    const rpcCtx = getRpcContext(ctx);
+    const id = parseMonitorId(req.id);
+    const cursor =
+      req.cursor !== undefined ? decodePingCursor(req.cursor) : undefined;
+    if (cursor === null) {
+      throw cursorInvalidError();
+    }
+    const kinds = req.kinds.flatMap((kind) => {
+      const value = heartbeatPingKindToString(kind);
+      return value ? [value] : [];
+    });
+
+    try {
+      const result = await listHeartbeatPings({
+        ctx: toServiceCtx(rpcCtx),
+        input: {
+          monitorId: id,
+          fromTimestamp:
+            req.fromTimestamp !== undefined
+              ? Number(req.fromTimestamp)
+              : undefined,
+          toTimestamp:
+            req.toTimestamp !== undefined ? Number(req.toTimestamp) : undefined,
+          kinds: kinds.length ? kinds : undefined,
+          cursor,
+          limit: req.limit ?? 50,
+        },
+      });
+      return {
+        $typeName:
+          "openstatus.monitor.v1.ListMonitorHeartbeatPingsResponse" as const,
+        pings: result.data.map((ping) => toHeartbeatPing(ping, id)),
+        nextCursor:
+          result.nextCursor !== null
+            ? encodePingCursor(result.nextCursor)
+            : undefined,
+      } satisfies ListMonitorHeartbeatPingsResponse;
+    } catch (err) {
+      if (err instanceof NotFoundError) {
+        throw monitorNotFoundError(req.id);
+      }
+      if (err instanceof ForbiddenError) {
+        throw responseLogsNotEnabledError();
+      }
+      if (err instanceof ValidationError) {
+        const jobType = (await findMonitor(rpcCtx, id))?.jobType ?? "unknown";
+        throw monitorTypeMismatchError(req.id, "heartbeat", jobType);
       }
       toConnectError(err);
     }

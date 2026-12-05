@@ -1,0 +1,22 @@
+import type { ComponentType } from "react";
+
+import { EmptyStateFixture } from "./empty-state";
+import { FormCardFixture } from "./form-card";
+import { InlineFixture } from "./inline";
+import { NoteFixture } from "./note";
+import { PrimitivesFixture } from "./primitives";
+import { SectionFixture } from "./section";
+import { StatusFixture } from "./status";
+import { TableCellFixture } from "./table-cell";
+
+/** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
+export const fixtures: Record<string, ComponentType> = {
+  "empty-state": EmptyStateFixture,
+  "form-card": FormCardFixture,
+  inline: InlineFixture,
+  note: NoteFixture,
+  primitives: PrimitivesFixture,
+  section: SectionFixture,
+  status: StatusFixture,
+  "table-cell": TableCellFixture,
+};

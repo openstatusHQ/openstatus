@@ -16,6 +16,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FormRoot } from "@/components/content/form/fields";
+
 const schema = z.object({
   password: z.string().min(1),
 });
@@ -25,7 +27,7 @@ type FormValues = z.infer<typeof schema>;
 export function FormPassword({
   onSubmit,
   ...props
-}: Omit<React.ComponentProps<"form">, "onSubmit"> & {
+}: Omit<React.ComponentProps<"form">, "onSubmit" | "className" | "style"> & {
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const t = useExtracted();
@@ -63,7 +65,7 @@ export function FormPassword({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormField
           control={form.control}
           name="password"
@@ -76,7 +78,7 @@ export function FormPassword({
             </FormItem>
           )}
         />
-      </form>
+      </FormRoot>
     </Form>
   );
 }

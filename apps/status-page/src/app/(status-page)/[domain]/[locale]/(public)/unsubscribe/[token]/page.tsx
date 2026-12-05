@@ -1,5 +1,6 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
@@ -11,8 +12,9 @@ import {
   StatusBlankDescription,
   StatusBlankLink,
   StatusBlankTitle,
-} from "../../../../../../../components/status-page/status-blank";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+} from "@/components/content/status/blank";
+import { StatusBlankResultTitle } from "@/components/content/status/blocks";
+import { useTRPC } from "@/lib/trpc/client";
 
 export default function UnsubscribePage() {
   const t = useExtracted();
@@ -47,9 +49,9 @@ export default function UnsubscribePage() {
     return (
       <StatusBlankContainer>
         <StatusBlankContent>
-          <StatusBlankTitle className="text-destructive">
+          <StatusBlankResultTitle tone="destructive">
             {t("Invalid or expired link")}
-          </StatusBlankTitle>
+          </StatusBlankResultTitle>
           <StatusBlankDescription>
             {t(
               "This unsubscribe link is no longer valid. You may have already unsubscribed.",
@@ -66,9 +68,9 @@ export default function UnsubscribePage() {
     return (
       <StatusBlankContainer>
         <StatusBlankContent>
-          <StatusBlankTitle className="text-success">
+          <StatusBlankResultTitle tone="success">
             {t("Successfully unsubscribed")}
-          </StatusBlankTitle>
+          </StatusBlankResultTitle>
           <StatusBlankDescription>
             {t(
               "You will no longer receive email notifications from {pageName}.",
@@ -86,9 +88,9 @@ export default function UnsubscribePage() {
     return (
       <StatusBlankContainer>
         <StatusBlankContent>
-          <StatusBlankTitle className="text-destructive">
+          <StatusBlankResultTitle tone="destructive">
             {unsubscribeMutation.error?.message || t("Something went wrong")}
-          </StatusBlankTitle>
+          </StatusBlankResultTitle>
           <StatusBlankDescription>
             {t("Please try again or contact support if the issue persists.")}
           </StatusBlankDescription>
@@ -114,7 +116,7 @@ export default function UnsubscribePage() {
             },
           )}
         </StatusBlankDescription>
-        <div className="flex justify-center gap-2">
+        <Stack direction="row" justify="center" gap="2">
           <StatusBlankLink href="../">{t("Cancel")}</StatusBlankLink>
           <Button
             variant="destructive"
@@ -126,7 +128,7 @@ export default function UnsubscribePage() {
               ? t("Unsubscribing...")
               : t("Unsubscribe")}
           </Button>
-        </div>
+        </Stack>
       </StatusBlankContent>
     </StatusBlankContainer>
   );

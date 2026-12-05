@@ -620,7 +620,8 @@
           "INCIDENT_EVENT_TYPE_POSTMORTEM_DRAFTED",
           "INCIDENT_EVENT_TYPE_POSTMORTEM_UPDATED",
           "INCIDENT_EVENT_TYPE_POSTMORTEM_APPROVED",
-          "INCIDENT_EVENT_TYPE_CLOSED"
+          "INCIDENT_EVENT_TYPE_CLOSED",
+          "INCIDENT_EVENT_TYPE_ACKNOWLEDGED"
         ],
         "description": "IncidentEventType is the kind of entry in an incident timeline."
       },
@@ -1893,7 +1894,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "regions": {
             "type": "array",
@@ -2027,7 +2029,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "regions": {
             "type": "array",
@@ -2447,7 +2450,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "regions": {
             "type": "array",
@@ -2795,7 +2799,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "pingUrl": {
             "type": "string",
@@ -2819,11 +2824,95 @@
             "description": "What the last ping reported, unspecified until the first one. Read-only.",
             "readOnly": true,
             "$ref": "#/components/schemas/openstatus.monitor.v1.HeartbeatPingKind"
+          },
+          "nextDueAt": {
+            "type": ["string", "null"],
+            "title": "next_due_at",
+            "description": "Time the next ping is due (last ping + period + grace) in ISO 8601.\n Unset until the first ping and while the monitor is paused. Read-only.",
+            "readOnly": true
           }
         },
         "title": "HeartbeatMonitor",
         "additionalProperties": false,
         "description": "HeartbeatMonitor is pinged by your job; it goes down when a ping is missed\n or the job pings its URL followed by /fail."
+      },
+      "openstatus.monitor.v1.HeartbeatPing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Ping ID."
+          },
+          "monitorId": {
+            "type": "string",
+            "title": "monitor_id",
+            "description": "Monitor ID."
+          },
+          "timestamp": {
+            "type": ["integer", "string"],
+            "title": "timestamp",
+            "format": "int64",
+            "description": "Time the ping arrived in Unix milliseconds."
+          },
+          "kind": {
+            "title": "kind",
+            "description": "Whether the ping reported success or failure.",
+            "$ref": "#/components/schemas/openstatus.monitor.v1.HeartbeatPingKind"
+          },
+          "method": {
+            "type": "string",
+            "title": "method",
+            "description": "HTTP method of the ping request."
+          },
+          "ip": {
+            "type": ["string", "null"],
+            "title": "ip",
+            "description": "Client IP address, when known."
+          },
+          "userAgent": {
+            "type": ["string", "null"],
+            "title": "user_agent",
+            "description": "User-Agent header, cut at 256 characters."
+          },
+          "headers": {
+            "type": "object",
+            "title": "headers",
+            "additionalProperties": {
+              "type": "string",
+              "title": "value"
+            },
+            "description": "Request headers, with sensitive values redacted."
+          },
+          "body": {
+            "type": ["string", "null"],
+            "title": "body",
+            "description": "Request body, cut at 10 KB, with secrets redacted."
+          },
+          "bodyTruncated": {
+            "type": "boolean",
+            "title": "body_truncated",
+            "description": "Whether the body was cut at 10 KB."
+          }
+        },
+        "title": "HeartbeatPing",
+        "additionalProperties": false,
+        "description": "HeartbeatPing is one request your job sent to the ping URL."
+      },
+      "openstatus.monitor.v1.HeartbeatPing.HeadersEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key"
+          },
+          "value": {
+            "type": "string",
+            "title": "value"
+          }
+        },
+        "title": "HeadersEntry",
+        "additionalProperties": false
       },
       "openstatus.monitor.v1.HeartbeatPingKind": {
         "type": "string",
@@ -2905,7 +2994,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "regions": {
             "type": "array",
@@ -3002,6 +3092,76 @@
         "title": "ListMonitorHTTPResponseLogsResponse",
         "additionalProperties": false,
         "description": "ListMonitorHTTPResponseLogsResponse is the response containing response logs."
+      },
+      "openstatus.monitor.v1.ListMonitorHeartbeatPingsRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "Monitor ID to list pings for (required)."
+          },
+          "fromTimestamp": {
+            "type": ["integer", "string", "null"],
+            "title": "from_timestamp",
+            "format": "int64",
+            "description": "Start of the window as Unix milliseconds, clamped to the plan's data retention."
+          },
+          "toTimestamp": {
+            "type": ["integer", "string", "null"],
+            "title": "to_timestamp",
+            "format": "int64",
+            "description": "End of the window as Unix milliseconds."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.monitor.v1.HeartbeatPingKind"
+            },
+            "title": "kinds",
+            "maxItems": 2,
+            "description": "Only return pings of these kinds. Empty returns every kind."
+          },
+          "cursor": {
+            "type": ["string", "null"],
+            "title": "cursor",
+            "maxLength": 64,
+            "description": "Cursor from a previous response's next_cursor."
+          },
+          "limit": {
+            "type": ["integer", "null"],
+            "title": "limit",
+            "maximum": 100,
+            "minimum": 1,
+            "format": "int32",
+            "description": "Maximum number of pings to return (1-100, defaults to 50)."
+          }
+        },
+        "title": "ListMonitorHeartbeatPingsRequest",
+        "additionalProperties": false,
+        "description": "ListMonitorHeartbeatPingsRequest is the request to list the pings of a heartbeat monitor."
+      },
+      "openstatus.monitor.v1.ListMonitorHeartbeatPingsResponse": {
+        "type": "object",
+        "properties": {
+          "pings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.monitor.v1.HeartbeatPing"
+            },
+            "title": "pings",
+            "description": "Pings, newest first."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "title": "next_cursor",
+            "description": "Cursor for the next page, unset on the last page."
+          }
+        },
+        "title": "ListMonitorHeartbeatPingsResponse",
+        "additionalProperties": false,
+        "description": "ListMonitorHeartbeatPingsResponse is the response containing heartbeat pings."
       },
       "openstatus.monitor.v1.ListMonitorsRequest": {
         "type": "object",
@@ -3269,6 +3429,33 @@
         ],
         "description": "RecordComparator defines comparison operations for DNS records."
       },
+      "openstatus.monitor.v1.RegenerateHeartbeatTokenRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "Monitor ID to regenerate the ping URL for (required)."
+          }
+        },
+        "title": "RegenerateHeartbeatTokenRequest",
+        "additionalProperties": false,
+        "description": "RegenerateHeartbeatTokenRequest is the request to replace a heartbeat monitor's ping URL."
+      },
+      "openstatus.monitor.v1.RegenerateHeartbeatTokenResponse": {
+        "type": "object",
+        "properties": {
+          "monitor": {
+            "title": "monitor",
+            "description": "The monitor with its new ping URL.",
+            "$ref": "#/components/schemas/openstatus.monitor.v1.HeartbeatMonitor"
+          }
+        },
+        "title": "RegenerateHeartbeatTokenResponse",
+        "additionalProperties": false,
+        "description": "RegenerateHeartbeatTokenResponse is the response containing the monitor with its new ping URL."
+      },
       "openstatus.monitor.v1.Region": {
         "type": "string",
         "title": "Region",
@@ -3435,7 +3622,8 @@
           "public": {
             "type": ["boolean", "null"],
             "title": "public",
-            "description": "Whether the monitor is publicly visible (defaults to false)."
+            "description": "Deprecated: visibility is set per status page component\n (PageComponent.public). This field is stored but no longer read.",
+            "deprecated": true
           },
           "regions": {
             "type": "array",
@@ -4537,6 +4725,336 @@
         "additionalProperties": false,
         "description": "WhatsappData contains configuration for WhatsApp notifications."
       },
+      "openstatus.playbook.v1.CreatePlaybookRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "examples": ["database-failover"],
+            "title": "slug",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Slug of the new playbook (required): lowercase letters, digits and single\n hyphens, max 64 characters. It cannot be changed later. The dashboard\n suggests incident-response, status-page, maintenance-windows and\n postmortem; any other slug counts towards the limit of 20."
+          },
+          "title": {
+            "type": "string",
+            "examples": ["Database failover"],
+            "title": "title",
+            "maxLength": 100,
+            "minLength": 1,
+            "description": "Name of the playbook (required, 1 to 100 characters)."
+          },
+          "description": {
+            "type": "string",
+            "examples": ["How we fail over the primary database."],
+            "title": "description",
+            "maxLength": 500,
+            "minLength": 1,
+            "description": "What the playbook covers (required, 1 to 500 characters). The agent is\n told the description and uses it to decide when to read the playbook."
+          },
+          "content": {
+            "type": "string",
+            "examples": ["Page {{dba_on_call}} before promoting the replica."],
+            "title": "content",
+            "maxLength": 10000,
+            "minLength": 1,
+            "description": "The complete playbook in markdown (required, 1-10000 characters).\n {{name}} marks a variable; names use lowercase letters, digits and\n underscores."
+          },
+          "variables": {
+            "type": "object",
+            "title": "variables",
+            "additionalProperties": {
+              "type": "string",
+              "title": "value",
+              "maxLength": 500
+            },
+            "description": "Values for the variables in the content, by name. Names the content does\n not use are dropped."
+          }
+        },
+        "title": "CreatePlaybookRequest",
+        "additionalProperties": false,
+        "description": "CreatePlaybookRequest is the request to create the playbook of a slug."
+      },
+      "openstatus.playbook.v1.CreatePlaybookRequest.VariablesEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key"
+          },
+          "value": {
+            "type": "string",
+            "title": "value"
+          }
+        },
+        "title": "VariablesEntry",
+        "additionalProperties": false
+      },
+      "openstatus.playbook.v1.CreatePlaybookResponse": {
+        "type": "object",
+        "properties": {
+          "playbook": {
+            "title": "playbook",
+            "description": "The created playbook.",
+            "$ref": "#/components/schemas/openstatus.playbook.v1.Playbook"
+          }
+        },
+        "title": "CreatePlaybookResponse",
+        "additionalProperties": false,
+        "description": "CreatePlaybookResponse is the response after creating a playbook."
+      },
+      "openstatus.playbook.v1.DeletePlaybookRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "examples": ["status-page"],
+            "title": "slug",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Slug of the playbook to delete (required): lowercase letters,\n digits and single hyphens, max 64 characters."
+          }
+        },
+        "title": "DeletePlaybookRequest",
+        "additionalProperties": false,
+        "description": "DeletePlaybookRequest is the request to delete the playbook of a slug."
+      },
+      "openstatus.playbook.v1.DeletePlaybookResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "success",
+            "description": "Whether the deletion was successful."
+          }
+        },
+        "title": "DeletePlaybookResponse",
+        "additionalProperties": false,
+        "description": "DeletePlaybookResponse is the response after deleting a playbook."
+      },
+      "openstatus.playbook.v1.GetPlaybookRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "examples": ["status-page"],
+            "title": "slug",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Slug of the playbook to retrieve (required): lowercase letters,\n digits and single hyphens, max 64 characters."
+          }
+        },
+        "title": "GetPlaybookRequest",
+        "additionalProperties": false,
+        "description": "GetPlaybookRequest is the request to get the playbook of a slug."
+      },
+      "openstatus.playbook.v1.GetPlaybookResponse": {
+        "type": "object",
+        "properties": {
+          "playbook": {
+            "title": "playbook",
+            "description": "The requested playbook.",
+            "$ref": "#/components/schemas/openstatus.playbook.v1.Playbook"
+          }
+        },
+        "title": "GetPlaybookResponse",
+        "additionalProperties": false,
+        "description": "GetPlaybookResponse is the response containing the playbook."
+      },
+      "openstatus.playbook.v1.ListPlaybooksRequest": {
+        "type": "object",
+        "title": "ListPlaybooksRequest",
+        "additionalProperties": false,
+        "description": "ListPlaybooksRequest is the request to list playbooks."
+      },
+      "openstatus.playbook.v1.ListPlaybooksResponse": {
+        "type": "object",
+        "properties": {
+          "playbooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.playbook.v1.PlaybookSummary"
+            },
+            "title": "playbooks",
+            "description": "The playbooks the workspace has written."
+          }
+        },
+        "title": "ListPlaybooksResponse",
+        "additionalProperties": false,
+        "description": "ListPlaybooksResponse is the response containing playbook summaries."
+      },
+      "openstatus.playbook.v1.Playbook": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "slug",
+            "description": "Identifies the playbook. A workspace has at most one playbook per slug."
+          },
+          "title": {
+            "type": "string",
+            "title": "title",
+            "description": "Name of the playbook."
+          },
+          "description": {
+            "type": "string",
+            "title": "description",
+            "description": "What the playbook covers."
+          },
+          "content": {
+            "type": "string",
+            "title": "content",
+            "description": "The playbook in markdown, as written. {{name}} marks a variable."
+          },
+          "variables": {
+            "type": "object",
+            "title": "variables",
+            "additionalProperties": {
+              "type": "string",
+              "title": "value"
+            },
+            "description": "Values set for the variables in the content, by name."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "created_at",
+            "description": "Timestamp when the playbook was first written (RFC 3339 format)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "updated_at",
+            "description": "Timestamp when the playbook was last changed (RFC 3339 format)."
+          }
+        },
+        "title": "Playbook",
+        "additionalProperties": false,
+        "description": "Playbook is the team's written rules for one slug."
+      },
+      "openstatus.playbook.v1.Playbook.VariablesEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key"
+          },
+          "value": {
+            "type": "string",
+            "title": "value"
+          }
+        },
+        "title": "VariablesEntry",
+        "additionalProperties": false
+      },
+      "openstatus.playbook.v1.PlaybookSummary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "slug",
+            "description": "Identifies the playbook. A workspace has at most one playbook per slug."
+          },
+          "title": {
+            "type": "string",
+            "title": "title",
+            "description": "Name of the playbook."
+          },
+          "description": {
+            "type": "string",
+            "title": "description",
+            "description": "What the playbook covers."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "created_at",
+            "description": "Timestamp when the playbook was first written (RFC 3339 format)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "updated_at",
+            "description": "Timestamp when the playbook was last changed (RFC 3339 format)."
+          }
+        },
+        "title": "PlaybookSummary",
+        "additionalProperties": false,
+        "description": "PlaybookSummary is a playbook without its text (used in list responses)."
+      },
+      "openstatus.playbook.v1.UpdatePlaybookRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "examples": ["status-page"],
+            "title": "slug",
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Slug of the playbook to update (required): lowercase letters,\n digits and single hyphens, max 64 characters."
+          },
+          "content": {
+            "type": "string",
+            "examples": ["Sign off every update with {{team_name}}."],
+            "title": "content",
+            "maxLength": 10000,
+            "minLength": 1,
+            "description": "The complete playbook in markdown (required, 1-10000 characters). It\n replaces the existing text. {{name}} marks a variable; names use lowercase\n letters, digits and underscores."
+          },
+          "variables": {
+            "type": "object",
+            "title": "variables",
+            "additionalProperties": {
+              "type": "string",
+              "title": "value",
+              "maxLength": 500
+            },
+            "description": "Values for the variables in the content, by name. This replaces the stored\n values: a variable left out is unset, and names the content does not use\n are dropped."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "title": "title",
+            "maxLength": 100,
+            "minLength": 1,
+            "description": "Name of the playbook (1 to 100 characters). Left out, the stored title is\n kept."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "title": "description",
+            "maxLength": 500,
+            "minLength": 1,
+            "description": "What the playbook covers (1 to 500 characters). Left out, the stored\n description is kept."
+          }
+        },
+        "title": "UpdatePlaybookRequest",
+        "additionalProperties": false,
+        "description": "UpdatePlaybookRequest is the request to update the playbook of a slug."
+      },
+      "openstatus.playbook.v1.UpdatePlaybookRequest.VariablesEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key"
+          },
+          "value": {
+            "type": "string",
+            "title": "value"
+          }
+        },
+        "title": "VariablesEntry",
+        "additionalProperties": false
+      },
+      "openstatus.playbook.v1.UpdatePlaybookResponse": {
+        "type": "object",
+        "properties": {
+          "playbook": {
+            "title": "playbook",
+            "description": "The written playbook.",
+            "$ref": "#/components/schemas/openstatus.playbook.v1.Playbook"
+          }
+        },
+        "title": "UpdatePlaybookResponse",
+        "additionalProperties": false,
+        "description": "UpdatePlaybookResponse is the response after writing a playbook."
+      },
       "openstatus.private_location.v1.CreatePrivateLocationRequest": {
         "type": "object",
         "properties": {
@@ -4967,6 +5485,11 @@
             "type": ["string", "null"],
             "title": "group_id",
             "description": "ID of the group to add this component to (optional)."
+          },
+          "public": {
+            "type": ["boolean", "null"],
+            "title": "public",
+            "description": "Show the monitor's stats on this page (optional, defaults to false).\n Heartbeat monitors cannot be public."
           }
         },
         "title": "AddMonitorComponentRequest",
@@ -6122,6 +6645,11 @@
             "type": "string",
             "title": "updated_at",
             "description": "Timestamp when the component was last updated (RFC 3339 format)."
+          },
+          "public": {
+            "type": "boolean",
+            "title": "public",
+            "description": "Whether the monitor's stats (latency, uptime) are shown on this page.\n Always false for static components."
           }
         },
         "title": "PageComponent",
@@ -6261,7 +6789,8 @@
           "PAGE_METRIC_TYPE_UNSPECIFIED",
           "PAGE_METRIC_TYPE_DURATION",
           "PAGE_METRIC_TYPE_REQUESTS",
-          "PAGE_METRIC_TYPE_MANUAL"
+          "PAGE_METRIC_TYPE_MANUAL",
+          "PAGE_METRIC_TYPE_RUNS"
         ],
         "description": "PageMetricType mirrors page.configuration.value (which metric the status bars represent)."
       },
@@ -6728,6 +7257,11 @@
             "title": "group_order",
             "format": "int32",
             "description": "New order within the group (optional)."
+          },
+          "public": {
+            "type": ["boolean", "null"],
+            "title": "public",
+            "description": "Show the monitor's stats on this page (optional). Only monitor\n components can be public; heartbeat monitors cannot."
           }
         },
         "title": "UpdateComponentRequest",
@@ -7531,6 +8065,10 @@
     {
       "name": "IncidentService",
       "description": "Declare and run incidents: lifecycle (open -> mitigated -> resolved, or canceled),\ntimeline notes, a linked status report, and the postmortem.\n"
+    },
+    {
+      "name": "PlaybookService",
+      "description": "Read and write the team's playbooks: how they run incidents, write on the status\npage, schedule maintenance and write postmortems. One playbook per slug.\n"
     },
     {
       "name": "MaintenanceService",
@@ -9492,6 +10030,93 @@
         }
       }
     },
+    "/rpc/openstatus.monitor.v1.MonitorService/ListMonitorHeartbeatPings": {
+      "get": {
+        "tags": ["MonitorService"],
+        "summary": "ListMonitorHeartbeatPings",
+        "description": "Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results by passing next_cursor back as cursor.",
+        "operationId": "MonitorService_ListMonitorHeartbeatPings.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.monitor.v1.ListMonitorHeartbeatPingsRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.monitor.v1.ListMonitorHeartbeatPingsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["MonitorService"],
+        "summary": "ListMonitorHeartbeatPings",
+        "description": "Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results by passing next_cursor back as cursor.",
+        "operationId": "MonitorService_ListMonitorHeartbeatPings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.monitor.v1.ListMonitorHeartbeatPingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.monitor.v1.ListMonitorHeartbeatPingsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rpc/openstatus.monitor.v1.MonitorService/ListMonitors": {
       "get": {
         "tags": ["MonitorService"],
@@ -9559,6 +10184,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openstatus.monitor.v1.ListMonitorsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.monitor.v1.MonitorService/RegenerateHeartbeatToken": {
+      "post": {
+        "tags": ["MonitorService"],
+        "summary": "RegenerateHeartbeatToken",
+        "description": "Generates a new ping URL for a heartbeat monitor. The previous ping URL stops working immediately, so update your jobs with the returned ping_url.",
+        "operationId": "MonitorService_RegenerateHeartbeatToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.monitor.v1.RegenerateHeartbeatTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.monitor.v1.RegenerateHeartbeatTokenResponse"
                 }
               }
             }
@@ -10293,6 +10961,309 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openstatus.notification.v1.UpdateNotificationResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.playbook.v1.PlaybookService/CreatePlaybook": {
+      "post": {
+        "tags": ["PlaybookService"],
+        "summary": "CreatePlaybook",
+        "description": "CreatePlaybook creates the playbook of a slug. It fails when the workspace\n already has a playbook under that slug.",
+        "operationId": "PlaybookService_CreatePlaybook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.playbook.v1.CreatePlaybookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.CreatePlaybookResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.playbook.v1.PlaybookService/DeletePlaybook": {
+      "post": {
+        "tags": ["PlaybookService"],
+        "summary": "DeletePlaybook",
+        "description": "DeletePlaybook removes the playbook of a slug.",
+        "operationId": "PlaybookService_DeletePlaybook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.playbook.v1.DeletePlaybookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.DeletePlaybookResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.playbook.v1.PlaybookService/GetPlaybook": {
+      "get": {
+        "tags": ["PlaybookService"],
+        "summary": "GetPlaybook",
+        "description": "GetPlaybook retrieves the playbook of a slug.",
+        "operationId": "PlaybookService_GetPlaybook.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.GetPlaybookRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.GetPlaybookResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["PlaybookService"],
+        "summary": "GetPlaybook",
+        "description": "GetPlaybook retrieves the playbook of a slug.",
+        "operationId": "PlaybookService_GetPlaybook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.playbook.v1.GetPlaybookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.GetPlaybookResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.playbook.v1.PlaybookService/ListPlaybooks": {
+      "get": {
+        "tags": ["PlaybookService"],
+        "summary": "ListPlaybooks",
+        "description": "ListPlaybooks returns the playbooks the workspace has written, without their text.",
+        "operationId": "PlaybookService_ListPlaybooks.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.ListPlaybooksRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.ListPlaybooksResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["PlaybookService"],
+        "summary": "ListPlaybooks",
+        "description": "ListPlaybooks returns the playbooks the workspace has written, without their text.",
+        "operationId": "PlaybookService_ListPlaybooks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.playbook.v1.ListPlaybooksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.ListPlaybooksResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.playbook.v1.PlaybookService/UpdatePlaybook": {
+      "post": {
+        "tags": ["PlaybookService"],
+        "summary": "UpdatePlaybook",
+        "description": "UpdatePlaybook replaces the text and variables of an existing playbook. A\n slug the workspace has no playbook under is not found; it never creates one.",
+        "operationId": "PlaybookService_UpdatePlaybook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.playbook.v1.UpdatePlaybookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.playbook.v1.UpdatePlaybookResponse"
                 }
               }
             }

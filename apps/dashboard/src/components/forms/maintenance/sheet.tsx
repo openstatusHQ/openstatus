@@ -1,10 +1,11 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -13,7 +14,7 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormMaintenance,
   type FormValues,
@@ -49,32 +50,29 @@ export function FormSheetMaintenance({
           {children}
         </FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Maintenance</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the maintenance.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormMaintenance
-              items={items}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              id="maintenance-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormMaintenance
+            items={items}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            id="maintenance-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           {defaultValues ? (
             <FormSheetFooterInfo>
               Last Updated {/* TODO: use updatedAt */}
-              <time>{defaultValues.startDate.toLocaleString()}</time>
+              <Text as="time">{defaultValues.startDate.toLocaleString()}</Text>
             </FormSheetFooterInfo>
           ) : null}
           <Button type="submit" form="maintenance-form">

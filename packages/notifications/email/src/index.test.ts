@@ -13,7 +13,6 @@ import {
 
 import { sendAlert, sendDegraded, sendRecovery } from "./index";
 
-// biome-ignore lint/suspicious/noExplicitAny: stub over the EmailClient method
 let sendMonitorAlertMock: MockInstance;
 
 describe("Email Notifications", () => {

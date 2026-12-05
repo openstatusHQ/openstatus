@@ -1,4 +1,4 @@
-import type { AppRouter } from "@openstatus/api";
+import type { StatusPageAppRouter } from "@openstatus/api/src/status-page";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -6,9 +6,10 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { StatusPageProvider } from "../../../../../components/status-page/floating-button";
-import { TRPCProvider } from "../../../../../lib/trpc/client";
-import { navigationState } from "../../../../../test/next-navigation.mock";
+import { StatusPageProvider } from "@/components/status-page/floating-button";
+import { TRPCProvider } from "@/lib/trpc/client";
+import { navigationState } from "@/test/next-navigation.mock";
+
 import { Client } from "./client";
 
 const slug = "acme";
@@ -56,8 +57,8 @@ function render({
 }) {
   const cardType = barType === "manual" ? "manual" : "requests";
   const queryClient = new QueryClient();
-  const trpcClient = createTRPCClient<AppRouter>({ links: [] });
-  const trpc = createTRPCOptionsProxy<AppRouter>({
+  const trpcClient = createTRPCClient<StatusPageAppRouter>({ links: [] });
+  const trpc = createTRPCOptionsProxy<StatusPageAppRouter>({
     client: trpcClient,
     queryClient,
   });

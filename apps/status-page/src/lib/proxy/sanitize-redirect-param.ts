@@ -18,6 +18,7 @@ export function sanitizeRedirectParam(value: string | null): string | null {
   if (!value) return null;
   if (!value.startsWith("/")) return null;
   if (value.startsWith("//") || value.startsWith("/\\")) return null;
+  // oxlint-disable-next-line no-control-regex -- control characters are what this rejects
   if (/[\s\x00-\x1f]/.test(value)) return null;
   return value;
 }

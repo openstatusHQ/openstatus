@@ -4,6 +4,7 @@ import {
   missingSlackScopes,
   uninstallSlackTeam,
 } from "@openstatus/services/integration";
+import { loadPlaybookSection } from "@openstatus/services/playbook";
 import { WebClient } from "@slack/web-api";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -20,7 +21,6 @@ import {
   buildLinkAccountBlocks,
   getConfirmationText,
   LINK_ACCOUNT_TEXT,
-  type RefResolvers,
 } from "./blocks";
 import {
   channelContextTooling,
@@ -45,11 +45,7 @@ import {
 import type { PendingPayload } from "./confirmation-store";
 import { homeIncidents, publishHomeView, publishLinkAccountView } from "./home";
 import { handleChannelGone, handlePinReaction } from "./incident-events";
-import {
-  getComponentNames,
-  getPageDashboardLink,
-  getStatusReportLink,
-} from "./page-urls";
+import { getStatusReportLink } from "./page-urls";
 import {
   getRegistryTool,
   isSlackToolDraft,
@@ -75,7 +71,13 @@ import {
   markThreadTitled,
   renameThread,
 } from "./thread-title";
-import { buildWelcomeBlocks, CATCH_UP_REQUEST, WELCOME_TEXT } from "./welcome";
+import {
+  buildChannelIntroBlocks,
+  buildWelcomeBlocks,
+  CATCH_UP_REQUEST,
+  CHANNEL_INTRO_TEXT,
+  WELCOME_TEXT,
+} from "./welcome";
 import { resolveWorkspace, type SlackWorkspace } from "./workspace-resolver";
 
 const logger = getLogger("api-server");
@@ -467,7 +469,24 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
     const resolved = await resolveWorkspace(teamId);
     if (!resolved || event.user !== resolved.botUserId) return;
     if (inviter === resolved.botUserId) return;
-    await new WebClient(resolved.botToken).chat.postEphemeral({
+    const slack = new WebClient(resolved.botToken);
+    // Without the plan the agent can't answer, so don't advertise it to the channel.
+    if (slackAgentAllowed(resolved.workspace)) {
+      try {
+        await slack.chat.postMessage({
+          channel,
+          text: CHANNEL_INTRO_TEXT,
+          blocks: buildChannelIntroBlocks(resolved.botUserId),
+        });
+      } catch (error) {
+        logger.warn("slack failed to send channel intro", {
+          error,
+          teamId,
+          channel,
+        });
+      }
+    }
+    await slack.chat.postEphemeral({
       channel,
       user: inviter,
       text: WELCOME_TEXT,
@@ -532,7 +551,7 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
         const needsReconnect = missingSlackScopes(resolved.scopes).length > 0;
         await publishHomeView(slack, userId, {
           reconnectUrl: needsReconnect
-            ? `${config.dashboardUrl}/settings/integrations`
+            ? `${config.dashboardUrl}/agents/slack`
             : undefined,
           openIncidents: await homeIncidents({
             workspace: resolved.workspace,
@@ -877,6 +896,13 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
       teamId,
       channelId: isAgentThread ? contextChannel : event.channel,
     });
+    // A failed lookup costs the agent its playbooks, never the turn.
+    const playbookNote = await loadPlaybookSection({
+      ctx: { workspace: resolved.workspace, actor },
+    }).catch((error) => {
+      logger.warn("slack playbook section failed", { teamId, error });
+      return "";
+    });
 
     logger.info("slack agent invoked", {
       teamId,
@@ -903,6 +929,7 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
             linksNote,
             memoryNote,
             incidentNote,
+            playbookNote,
           ]
             .filter(Boolean)
             .join("\n\n") || undefined,
@@ -1487,6 +1514,7 @@ async function handleConfirmation(
       actionId: existing.id,
       tool,
       input: draft.displayInput,
+      changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
     });
     await reply.send({ text, blocks });
@@ -1515,6 +1543,7 @@ async function handleConfirmation(
       actionId,
       tool,
       input: draft.displayInput,
+      changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
     });
     await slack.chat.update({ channel, ts: messageTs, text, blocks });

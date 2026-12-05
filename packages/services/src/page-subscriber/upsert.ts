@@ -13,9 +13,10 @@ import {
   type ServiceContext,
   getReadDb,
   withTransaction,
+  dbOnlyContext,
 } from "../context";
 import { NotFoundError, ValidationError } from "../errors";
-import { type PageVisitor, assertPageAccess } from "../page-access";
+import { type PageVisitor, requirePageAccess } from "../page-access";
 import { assertSubscribersAllowed, parseWorkspaceForContext } from "./internal";
 import { UpsertSelfSignupSubscriberInput } from "./schemas";
 
@@ -62,7 +63,7 @@ export async function upsertSelfSignupSubscriber(args: {
   const input = UpsertSelfSignupSubscriberInput.parse(args.input);
   const componentIds = input.componentIds ?? [];
 
-  const readDb = getReadDb({ db: args.db } as ServiceContext);
+  const readDb = getReadDb(dbOnlyContext(args.db));
   const pageData = await readDb.query.page.findFirst({
     where: eq(page.id, input.pageId),
     with: { workspace: true },
@@ -70,7 +71,7 @@ export async function upsertSelfSignupSubscriber(args: {
   if (!pageData) {
     throw new NotFoundError("page", input.pageId);
   }
-  if (args.visitor) assertPageAccess(pageData, args.visitor);
+  if (args.visitor) await requirePageAccess(pageData, args.visitor);
   const workspace = parseWorkspaceForContext(pageData.workspace);
   // Plan-gate before any DB writes — same upsell semantics as the
   // dashboard `createPageSubscriber` path. Free-plan pages don't
@@ -79,7 +80,7 @@ export async function upsertSelfSignupSubscriber(args: {
 
   const emailLower = input.email.toLowerCase();
 
-  return withTransaction({ db: args.db } as ServiceContext, async (tx) => {
+  return withTransaction(dbOnlyContext(args.db), async (tx) => {
     if (componentIds.length > 0) {
       const valid = await tx
         .select({ id: pageComponent.id })

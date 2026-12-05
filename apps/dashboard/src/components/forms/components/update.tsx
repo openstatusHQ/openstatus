@@ -5,11 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { FormCardGroup } from "@/components/content/form/card";
 import { FormComponents } from "@/components/forms/components/form-components";
+import { FormConfiguration } from "@/components/forms/status-page/form-configuration";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { FormCardGroup } from "../form-card";
-import { FormConfiguration } from "../status-page/form-configuration";
 import { FormImport, type ImportFormValues } from "./form-import";
 
 export function FormComponentsUpdate() {
@@ -87,6 +87,7 @@ export function FormComponentsUpdate() {
         name: c.name,
         description: c.description ?? "",
         type: c.type,
+        public: c.public,
       })),
     };
   });
@@ -100,6 +101,7 @@ export function FormComponentsUpdate() {
       name: c.name,
       description: c.description ?? "",
       type: c.type,
+      public: c.public,
     })),
     groups,
   };
@@ -145,7 +147,7 @@ export function FormComponentsUpdate() {
                   ? values.configuration.uptime
                   : values.configuration.uptime === "true",
               value: (values.configuration.value ??
-                "duration") as PageConfiguration["value"],
+                "requests") as PageConfiguration["value"],
               type: (values.configuration.type ??
                 "absolute") as PageConfiguration["type"],
               theme: (values.configuration.theme ??

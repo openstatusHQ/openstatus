@@ -1,6 +1,10 @@
 "use client";
 
-import type { IncidentStatus } from "@openstatus/db/src/schema/incidents/constants";
+import {
+  type IncidentStatus,
+  incidentAwaitsAcknowledgement,
+} from "@openstatus/db/src/schema/incidents/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { personName } from "@openstatus/utils";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceStrict, formatDistanceToNow } from "date-fns";
@@ -16,9 +20,11 @@ import {
   DetailMetaTime,
   DetailSection,
   DetailSectionTitle,
-} from "@/components/content/detail";
-import { SectionGroup } from "@/components/content/section";
-import { Timeline } from "@/components/content/timeline";
+  DetailSectionCount,
+} from "@/components/content/detail/detail";
+import { Timeline } from "@/components/content/detail/timeline";
+import { SectionGroup } from "@/components/content/layout/section";
+import { IncidentAcknowledgeButton } from "@/components/incidents/incident-acknowledge-button";
 import {
   IncidentActions,
   hasIncidentActions,
@@ -65,14 +71,13 @@ export function Client({ id }: { id: number }) {
   };
 
   const resolved = incident.status === "resolved";
+  const awaitsAcknowledgement = incidentAwaitsAcknowledgement(incident);
   const timeline = (
     <DetailSection id="activity">
       <DetailSectionTitle variant="heading">
         Activity
         {events ? (
-          <span className="text-muted-foreground ml-2 font-mono text-xs font-normal">
-            {events.length}
-          </span>
+          <DetailSectionCount>{events.length}</DetailSectionCount>
         ) : null}
       </DetailSectionTitle>
       <Timeline>
@@ -108,17 +113,24 @@ export function Client({ id }: { id: number }) {
         <IncidentHeading
           incident={incident}
           actions={
-            hasIncidentActions(incident) ? (
-              <IncidentActions incident={incident} />
+            awaitsAcknowledgement || hasIncidentActions(incident) ? (
+              <>
+                {awaitsAcknowledgement ? (
+                  <IncidentAcknowledgeButton incidentId={incident.id} />
+                ) : null}
+                {hasIncidentActions(incident) ? (
+                  <IncidentActions incident={incident} />
+                ) : null}
+              </>
             ) : null
           }
         />
         <DetailMeta>
           <DetailMetaItem>
             Declared by
-            <span className="text-foreground">
+            <Text tone="foreground">
               {personName(incident.declaredByUser) ?? "System"}
-            </span>
+            </Text>
           </DetailMetaItem>
           <DetailMetaItem>
             <DetailMetaTime date={incident.declaredAt}>
@@ -135,12 +147,12 @@ export function Client({ id }: { id: number }) {
           ) : (
             <DetailMetaItem>
               {endedAt ? "Lasted" : "Ongoing for"}
-              <span className="text-foreground font-mono">
+              <Text tone="foreground" font="mono">
                 {formatDistanceStrict(
                   incident.startedAt,
                   endedAt ?? new Date(),
                 )}
-              </span>
+              </Text>
             </DetailMetaItem>
           )}
         </DetailMeta>

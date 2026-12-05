@@ -83,6 +83,7 @@ export function incidentDashboardUrl(
   return `${dashboardUrl}/incidents/${incidentId}`;
 }
 
+// oxlint-disable-next-line openstatus/services-verbs-require-scope -- names the acting user in a message whose verb already checked its scope
 export async function actorDisplayName(
   ctx: ServiceContext,
 ): Promise<string | null> {
@@ -238,6 +239,19 @@ export async function afterIncidentStatusChanged(
     clientFor: effects.clientFor,
     dashboardUrl: effects.dashboardUrl,
     archive: args.archive ?? status === "canceled",
+  });
+}
+
+export async function afterIncidentAcknowledged(
+  args: EffectArgs & { incidentId: number },
+): Promise<void> {
+  const { ctx, effects } = args;
+  await announceIncidentChange({
+    ctx,
+    incidentId: args.incidentId,
+    text: `${effects.actorLabel} acknowledged the incident.`,
+    clientFor: effects.clientFor,
+    dashboardUrl: effects.dashboardUrl,
   });
 }
 

@@ -1,22 +1,20 @@
 "use client";
 
 import { ExternalLink } from "@openstatus/icons";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
-import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
-import { Link } from "@/components/common/link";
-import { TableCellEmpty } from "@/components/data-table/table-cell-empty";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { configurationLabels } from "@/components/forms/status-page/form-configuration";
+import {
+  BadgePreview,
+  FaviconPreview,
+} from "@/components/common/badge/preview";
+import { Link } from "@/components/common/link/link";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellLink } from "@/components/common/table-cell/link";
 import { SidebarRight } from "@/components/nav/sidebar-right";
 import { getPageUrl } from "@/data/status-pages.client";
+import { configurationLabels } from "@/data/uptime-calculation.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Sidebar() {
@@ -25,7 +23,6 @@ export function Sidebar() {
   const { data: statusPage } = useQuery(
     trpc.page.get.queryOptions({ id: Number.parseInt(id) }),
   );
-  const { copy } = useCopyToClipboard();
 
   if (!statusPage) return null;
 
@@ -59,35 +56,14 @@ export function Sidebar() {
             {
               label: "Favicon",
               value: statusPage.icon ? (
-                <div className="bg-muted size-4 overflow-hidden rounded border">
-                  <img src={statusPage.icon} alt="favicon" />
-                </div>
+                <FaviconPreview src={statusPage.icon} />
               ) : (
                 <TableCellEmpty>No favicon</TableCellEmpty>
               ),
             },
             {
               label: "Badge",
-              value: (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger className="align-middle">
-                      <img
-                        className="h-5 rounded-sm border"
-                        src={BADGE_URL}
-                        alt="badge"
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent
-                      className="cursor-pointer"
-                      side="left"
-                      onClick={() => copy(BADGE_URL, { withToast: true })}
-                    >
-                      {BADGE_URL}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              ),
+              value: <BadgePreview src={BADGE_URL} />,
             },
           ],
         },
@@ -117,7 +93,7 @@ export function Sidebar() {
               ),
             },
             {
-              label: "Show Uptime",
+              label: "Show uptime percentage",
               value: statusPage.configuration?.uptime ? "Yes" : "No",
             },
           ],
@@ -152,7 +128,7 @@ export function Sidebar() {
         children: (
           <>
             <ExternalLink />
-            <span>Visit Status Page</span>
+            <Text>Visit Status Page</Text>
           </>
         ),
       }}

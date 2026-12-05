@@ -9,19 +9,19 @@ export const env = () =>
       GCP_CLIENT_EMAIL: z.string().prefault(""),
       GCP_PRIVATE_KEY: z.string().prefault(""),
       GCP_LOCATION: z.string().prefault("europe-west1"),
-      CHECKER_TRANSPORT: z
-        .enum(["cloudtasks", "pubsub"])
-        .prefault("cloudtasks"),
       CRON_SECRET: z.string().prefault(""),
       SITE_URL: z.string().prefault("http://localhost:3000"),
+      // a malformed value falls back like an empty one instead of failing boot
+      DASHBOARD_URL: z
+        .union([z.url(), z.literal("")])
+        .catch("")
+        .prefault(""),
       DATABASE_URL: z.string().prefault("http://localhost:8080"),
       DATABASE_AUTH_TOKEN: z.string().prefault(""),
       RESEND_API_KEY: z.string().prefault(""),
       TINY_BIRD_API_KEY: z.string().prefault(""),
       TINYBIRD_URL: z.string().prefault("https://api.tinybird.co"),
       TINYBIRD_NOOP: z.stringbool().catch(false),
-      QSTASH_TOKEN: z.string().prefault(""),
-      SCREENSHOT_SERVICE_URL: z.string().prefault(""),
       TWILLIO_AUTH_TOKEN: z.string().prefault(""),
       TWILLIO_ACCOUNT_ID: z.string().prefault(""),
       SENTRY_DSN: z.string().prefault(""),

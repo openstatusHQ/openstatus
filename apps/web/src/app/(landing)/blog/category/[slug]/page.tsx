@@ -1,17 +1,19 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { categorySection, sections } from "../../../../../content/sections";
-import { getBlogPosts } from "../../../../../content/utils";
-import { JsonLd } from "../../../../../lib/metadata/json-ld";
-import { getListingMetadata } from "../../../../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentCategory } from "@/components/content/listing/category";
+import { ContentList } from "@/components/content/listing/list";
+import { Prose } from "@/components/content/prose";
+import { categorySection, sections } from "@/content/sections";
+import { getBlogPosts } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDItemList,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
-} from "../../../../../lib/metadata/structured-data";
-import { ContentCategory } from "../../../content-category";
-import { ContentList } from "../../../content-list";
+} from "@/lib/metadata/structured-data";
 
 export async function generateMetadata({
   params,
@@ -52,11 +54,13 @@ export default async function BlogCategoryPage({
   ]);
 
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
-      <h1 className="capitalize">{category.label}</h1>
+      <Text as="h1" transform="capitalize">
+        {category.label}
+      </Text>
       <ContentCategory data={allBlogs} prefix="/blog" />
       <ContentList data={filteredBlogs} prefix="/blog" />
-    </div>
+    </Prose>
   );
 }

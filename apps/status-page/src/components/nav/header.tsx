@@ -3,34 +3,40 @@
 import { Menu, Chat } from "@openstatus/icons";
 import { StatusPageGetInTouchIcon } from "@openstatus/ui/components/blocks/status-page-get-in-touch";
 import {
-  StatusPageHeader,
   StatusPageHeaderActions,
   StatusPageHeaderBrand,
   StatusPageHeaderBrandButton,
   StatusPageHeaderBrandFallback,
   StatusPageHeaderContent,
-  StatusPageHeaderNav,
   StatusPageHeaderNavItem,
 } from "@openstatus/ui/components/blocks/status-page-header";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Sheet,
   SheetContent,
-  SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@openstatus/ui/components/ui/sheet";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import NextLink from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useState } from "react";
 
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
-import { useTRPC } from "../../lib/trpc/client";
-import { Link } from "../common/link";
-import { StatusUpdates } from "../status-page/status-updates";
+import { ExternalLink } from "@/components/common/external-link";
+import { Link } from "@/components/common/link";
+import {
+  PageHeader,
+  PageHeaderBrandImage,
+  PageHeaderNav,
+  PageNavMobileHeader,
+  PageNavMobileItem,
+  PageNavMobileList,
+  PageNavMobileTrigger,
+} from "@/components/content/layout/page-nav";
+import { StatusUpdates } from "@/components/status-page/status-updates";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { useTRPC } from "@/lib/trpc/client";
 
 function useNav() {
   const t = useExtracted();
@@ -59,10 +65,9 @@ function useNav() {
   ];
 }
 
-export function Header({
-  className,
-  ...props
-}: React.ComponentProps<"header">) {
+export function Header(
+  props: Omit<React.ComponentProps<"header">, "className" | "style">,
+) {
   const t = useExtracted();
   const trpc = useTRPC();
   const { domain } = useParams<{ domain: string }>();
@@ -76,14 +81,11 @@ export function Header({
   );
 
   return (
-    <StatusPageHeader
-      className={cn("group-data-[embed=true]/embed:hidden", className)}
-      {...props}
-    >
+    <PageHeader {...props}>
       <StatusPageHeaderContent>
         {/* NOTE: same width as the `StatusUpdates` button */}
         <StatusPageHeaderBrand>
-          <div className="flex items-center justify-center">
+          <Stack direction="row" align="center" justify="center">
             <StatusPageHeaderBrandButton>
               <Link
                 href={page?.homepageUrl || `/${prefix}`}
@@ -91,10 +93,9 @@ export function Header({
                 rel={page?.homepageUrl ? "noreferrer" : undefined}
               >
                 {page?.icon ? (
-                  <img
+                  <PageHeaderBrandImage
                     src={page.icon}
                     alt={`${page.title} status page`}
-                    className="size-8"
                   />
                 ) : (
                   // NOTE: show the first two letters of the title and if its multiple words, show the first letter of the first two words
@@ -102,16 +103,16 @@ export function Header({
                 )}
               </Link>
             </StatusPageHeaderBrandButton>
-          </div>
+          </Stack>
         </StatusPageHeaderBrand>
-        <NavDesktop className="hidden md:flex" />
+        <NavDesktop />
         <StatusPageHeaderActions>
           {page?.contactUrl ? (
             <StatusPageGetInTouchIcon>
-              <a href={page.contactUrl} target="_blank" rel="noreferrer">
+              <ExternalLink href={page.contactUrl}>
                 <Chat />
-                <span className="sr-only">{t("Get in touch")}</span>
-              </a>
+                <Text srOnly>{t("Get in touch")}</Text>
+              </ExternalLink>
             </StatusPageGetInTouchIcon>
           ) : null}
           <StatusUpdates
@@ -120,71 +121,50 @@ export function Header({
             }}
             page={page}
           />
-          <NavMobile className="md:hidden" />
+          <NavMobile />
         </StatusPageHeaderActions>
       </StatusPageHeaderContent>
-    </StatusPageHeader>
+    </PageHeader>
   );
 }
 
-function NavDesktop({
-  className,
-  ...props
-}: React.ComponentProps<typeof StatusPageHeaderNav>) {
+function NavDesktop() {
   const nav = useNav();
   return (
-    <StatusPageHeaderNav className={className} {...props}>
+    <PageHeaderNav>
       {nav.map((item) => (
         <StatusPageHeaderNavItem key={item.key} isActive={item.isActive}>
           <NextLink href={item.href}>{item.label}</NextLink>
         </StatusPageHeaderNavItem>
       ))}
-    </StatusPageHeaderNav>
+    </PageHeaderNav>
   );
 }
 
-function NavMobile({
-  className,
-  ...props
-}: React.ComponentProps<typeof Button>) {
+function NavMobile() {
   const t = useExtracted();
   const [open, setOpen] = useState(false);
   const nav = useNav();
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="secondary"
-          size="sm"
-          className={cn("size-8 border", className)}
-          {...props}
-        >
-          <Menu />
-        </Button>
-      </SheetTrigger>
+      <PageNavMobileTrigger>
+        <Menu />
+      </PageNavMobileTrigger>
       <SheetContent side="top">
-        <SheetHeader className="border-b">
+        <PageNavMobileHeader>
           <SheetTitle>{t("Menu")}</SheetTitle>
-        </SheetHeader>
-        <div className="px-1 pb-4">
-          <ul className="flex flex-col gap-1">
-            {nav.map((item) => {
-              return (
-                <li key={item.key} className="w-full">
-                  <Button
-                    variant={item.isActive ? "secondary" : "ghost"}
-                    onClick={() => setOpen(false)}
-                    className="w-full justify-start"
-                    size="sm"
-                    asChild
-                  >
-                    <NextLink href={item.href}>{item.label}</NextLink>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        </PageNavMobileHeader>
+        <PageNavMobileList>
+          {nav.map((item) => (
+            <PageNavMobileItem
+              key={item.key}
+              active={item.isActive}
+              onClick={() => setOpen(false)}
+            >
+              <NextLink href={item.href}>{item.label}</NextLink>
+            </PageNavMobileItem>
+          ))}
+        </PageNavMobileList>
       </SheetContent>
     </Sheet>
   );

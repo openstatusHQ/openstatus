@@ -7,7 +7,6 @@ import {
   Form,
   FormControl,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -24,9 +23,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
-import { DataTable as InvitationsDataTable } from "@/components/data-table/settings/invitations/data-table";
-import { DataTable as MembersDataTable } from "@/components/data-table/settings/members/data-table";
+import { Link } from "@/components/common/link/link";
 import {
   FormCardContent,
   FormCardDescription,
@@ -34,10 +31,15 @@ import {
   FormCardSeparator,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
-import { FormCard } from "@/components/forms/form-card";
-
-import { FormCardFooter, FormCardFooterInfo } from "../form-card";
+} from "@/components/content/form/card";
+import { FormCard } from "@/components/content/form/card";
+import {
+  FormCardFooter,
+  FormCardFooterInfo,
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { DataTable as InvitationsDataTable } from "@/components/data-table/settings/invitations/data-table";
+import { DataTable as MembersDataTable } from "@/components/data-table/settings/members/data-table";
 
 const schema = z.object({
   email: z.email(),
@@ -83,7 +85,7 @@ export function FormMembers({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="team-members">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
@@ -105,13 +107,13 @@ export function FormMembers({
             </Tabs>
           </FormCardContent>
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               disabled={locked}
               name="email"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Add member</FormLabel>
                   <FormControl>
                     <Input
@@ -125,7 +127,7 @@ export function FormMembers({
                   <FormCardDescription>
                     Send an invitation to join the team.
                   </FormCardDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -150,7 +152,7 @@ export function FormMembers({
                   size="sm"
                   asChild
                 >
-                  <NextLink href="/settings/billing#plans">
+                  <NextLink href="/settings/billing?highlight=members#plans">
                     <Lock />
                     Upgrade
                   </NextLink>
@@ -163,7 +165,7 @@ export function FormMembers({
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

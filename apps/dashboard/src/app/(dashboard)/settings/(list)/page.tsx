@@ -1,4 +1,4 @@
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   ActionCard,
   ActionCardDescription,
@@ -12,7 +12,7 @@ import {
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 
 const settings = [
   {
@@ -49,7 +49,7 @@ export default function Page() {
         <ActionCardGroup>
           {settings.map((setting) => (
             <Link href={setting.href} key={setting.href}>
-              <ActionCard className="h-full w-full">
+              <ActionCard fill>
                 <ActionCardHeader>
                   <ActionCardTitle>{setting.title}</ActionCardTitle>
                   <ActionCardDescription>

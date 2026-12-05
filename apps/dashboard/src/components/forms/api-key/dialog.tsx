@@ -2,6 +2,8 @@
 
 import type { SettableScope } from "@openstatus/db/src/schema/api-keys/constants";
 import { Check, Copy } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,7 +15,6 @@ import {
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -23,6 +24,8 @@ import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { InlineCode } from "@/components/common/inline/code";
+import { FormDialogContent } from "@/components/content/form/fields";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ApiKeyForm } from "./form";
@@ -52,8 +55,7 @@ export function CreateApiKeyDialog({
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>{children}</DialogTrigger>
-        <DialogContent
-          className="max-h-[80vh] overflow-y-auto"
+        <FormDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             document.body.style.pointerEvents = "";
@@ -88,7 +90,7 @@ export function CreateApiKeyDialog({
               setOpen(false);
             }}
           />
-        </DialogContent>
+        </FormDialogContent>
       </Dialog>
       <AlertDialog open={!!result} onOpenChange={() => setResult(null)}>
         <AlertDialogContent
@@ -104,7 +106,7 @@ export function CreateApiKeyDialog({
               not see it again.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
@@ -114,14 +116,14 @@ export function CreateApiKeyDialog({
                 });
               }}
             >
-              <code>{result?.token}</code>
+              <InlineCode>{result?.token}</InlineCode>
               {isCopied ? (
-                <Check size={16} className="text-muted-foreground" />
+                <Icon icon={Check} tone="muted" />
               ) : (
-                <Copy size={16} className="text-muted-foreground" />
+                <Icon icon={Copy} tone="muted" />
               )}
             </Button>
-          </div>
+          </Stack>
           <AlertDialogFooter>
             <Button onClick={() => setResult(null)}>Done</Button>
           </AlertDialogFooter>

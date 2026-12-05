@@ -9,7 +9,7 @@ import {
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { FormStatusPageUpdate } from "@/components/forms/status-page/update";
 import { useTRPC } from "@/lib/trpc/client";
 

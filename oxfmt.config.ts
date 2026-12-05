@@ -13,6 +13,8 @@ export default defineConfig({
   sortPackageJson: true,
   sortTailwindcss: { functions: ["cn", "cva", "clsx"] },
   ignorePatterns: [
+    // Deliberately bad code, linted by tooling/oxlint/check-fixtures.mts.
+    "tooling/oxlint/fixtures/**",
     "packages/ui/src/components/*.ts",
     "packages/ui/src/components/*.tsx",
     "apps/dashboard/src/scripts/*.ts",
@@ -22,6 +24,8 @@ export default defineConfig({
     "**/.content-collections/**",
     ".devbox/**",
     "**/*.astro",
+    // Bundled MCP Apps views: one inlined HTML string per file.
+    "apps/server/static/mcp-app-*.ts",
     // CSS/MD/YAML/etc deferred to a follow-up PR — keep scope to JS/TS/JSON.
     "**/*.{css,scss,less,md,mdx,yaml,yml,html,graphql,gql,vue,svelte,toml}",
   ],

@@ -4,15 +4,14 @@ import type {
 } from "@openstatus/services/agent-tools";
 
 import { EntityRefList } from "@/components/common/entity-ref/entity-ref";
-import { TableCellBoolean } from "@/components/data-table/table-cell-boolean";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-
+import { TableCellBoolean } from "@/components/common/table-cell/boolean";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
 import type {
   DetailsRow,
   DetailsSection,
   DetailsTableData,
-} from "./details-table";
+} from "@/components/common/table/details-table";
 
 type Input = AgentToolInput<"get_monitor">;
 type Output = AgentToolOutput<"get_monitor">;
@@ -70,7 +69,6 @@ export function getMonitorDetails(
   );
 
   const visibility: DetailsRow[] = [
-    { label: "Public", value: <TableCellBoolean value={output.public} /> },
     {
       label: "Tags",
       value: (

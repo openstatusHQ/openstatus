@@ -1,7 +1,8 @@
 import "server-only";
 import { createServerHelpers } from "@openstatus/api/src/rsc";
 
-import { auth } from "../auth";
+import { auth } from "@/lib/auth";
+
 import { makeQueryClient } from "./query-client";
 
 export const {
@@ -15,5 +16,5 @@ export const {
   // Lazy: `../auth` imports this module, so referencing `auth` eagerly would
   // hit a circular-init TDZ.
   makeQueryClient,
-  auth: () => auth(),
+  viewerAuth: () => auth(),
 });

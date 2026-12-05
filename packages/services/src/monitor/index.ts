@@ -1,7 +1,14 @@
+export { countActiveMonitors, listActiveMonitorIds } from "./active";
 export { cloneMonitor } from "./clone";
 export { createMonitor } from "./create";
+export { findMonitor } from "./find";
 export { fetchMonitorDailyStats } from "./get-daily-summary";
 export { deleteMonitor, deleteMonitors } from "./delete";
+export {
+  countPausedMonitors,
+  listMonitorRegionStatuses,
+  listMonitorsToCheck,
+} from "./dispatch";
 export {
   getMonitorStatus,
   type GetMonitorStatusResult,
@@ -19,6 +26,14 @@ export {
 } from "./get-response-log-facets";
 export { getPrivateLocationIdsByMonitor } from "./private-locations";
 export {
+  csvRegionCountSql,
+  csvRegionMemberSql,
+  type QuorumParams,
+  quorumCountSql,
+  quorumGuardSql,
+  quorumMetSql,
+} from "./quorum";
+export {
   listResponseLogs,
   type ListResponseLogsResult,
   type ResponseLogListItem,
@@ -35,11 +50,21 @@ export {
 } from "./response-logs-cursor";
 export {
   getMonitor,
+  assertMonitorsInWorkspace,
+  getMonitorRow,
   type ListMonitorsResult,
+  listMonitorRows,
   listMonitors,
+  parseMonitorRow,
   type MonitorListItem,
   type MonitorWithRelations,
 } from "./list";
+export {
+  type HeartbeatSweepRow,
+  listHeartbeatSweepCandidates,
+  listStatusDriftCandidates,
+  type StatusDriftRow,
+} from "./sweeps";
 export {
   updateMonitorNotifiers,
   updateMonitorSchedulingRegions,
@@ -68,10 +93,13 @@ export {
   type HeartbeatPingLog,
   listHeartbeatPings,
   type HeartbeatPingResult,
+  type HeartbeatPingState,
+  listHeartbeatStates,
   recordHeartbeatPing,
   regenerateHeartbeatToken,
   updateMonitorHeartbeat,
 } from "./heartbeat";
+export { setMonitorStatus } from "./set-status";
 export { triggerMonitorRun, type TriggerMonitorResult } from "./trigger";
 export { assertMonitorUrlSafe } from "./url-safety";
 export {
@@ -80,7 +108,6 @@ export {
   updateMonitorFollowRedirects,
   updateMonitorGeneral,
   updateMonitorOtel,
-  updateMonitorPublic,
   updateMonitorResponseTime,
   updateMonitorRetry,
 } from "./update";
@@ -105,6 +132,7 @@ export {
   monitorJobTypes,
   ListHeartbeatPingsInput,
   RegenerateHeartbeatTokenInput,
+  SetMonitorStatusInput,
   UpdateMonitorHeartbeatInput,
   monitorMethods,
   monitorPeriodicity,
@@ -117,7 +145,6 @@ export {
   UpdateMonitorGeneralInput,
   UpdateMonitorNotifiersInput,
   UpdateMonitorOtelInput,
-  UpdateMonitorPublicInput,
   UpdateMonitorResponseTimeInput,
   UpdateMonitorRetryInput,
   UpdateMonitorSchedulingRegionsInput,

@@ -11,12 +11,12 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FormRoot } from "@/components/content/form/layout";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
 
 const schema = z.object({
@@ -44,7 +44,6 @@ export type FormValues = z.infer<typeof schema>;
 
 export function NotifierForm({
   defaultValues,
-  className,
   onSubmit,
   monitors,
   ...props
@@ -86,9 +85,8 @@ export function NotifierForm({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
         id="notifier-form"
-        className={cn("grid gap-4", className)}
         onSubmit={form.handleSubmit(submitAction)}
         {...props}
       >
@@ -150,7 +148,7 @@ export function NotifierForm({
             </FormItem>
           )}
         />
-      </form>
+      </FormRoot>
     </Form>
   );
 }

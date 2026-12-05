@@ -1,18 +1,20 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { incidentAwaitsAcknowledgement } from "@openstatus/db/src/schema/incidents/constants";
 import { Acknowledge, Check, Close, Reset } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { personName } from "@openstatus/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { StatusBars } from "@/components/common/status-bars";
+import { StatusBars } from "@/components/common/status/bars";
 import {
   EventRow,
   EventRowActions,
   EventRowActor,
+  EventRowButton,
   EventRowContent,
   EventRowDate,
   EventRowDuration,
@@ -20,7 +22,7 @@ import {
   EventRowMeta,
   EventRowStatus,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import {
   incidentEndedAt,
@@ -38,6 +40,7 @@ import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
 import { ConfirmCloseDialog } from "./confirm-close-dialog";
+import { IncidentAcknowledgeButton } from "./incident-acknowledge-button";
 import { ResolveReportDialog } from "./resolve-report-dialog";
 
 type Incident = NonNullable<RouterOutputs["incident"]["list"]>[number];
@@ -120,6 +123,7 @@ export function IncidentRow({
           (endedAt ?? new Date()).getTime() - incident.startedAt.getTime(),
         );
   const allowed = new Set(incident.allowedTransitions);
+  const awaitsAcknowledgement = incidentAwaitsAcknowledgement(incident);
   // canceling closes the incident for good; ask first
   const transition = (next: IncidentStatus) =>
     next === "canceled"
@@ -133,9 +137,9 @@ export function IncidentRow({
         <StatusBars
           level={severityLevels[incident.severity]}
           variant={severity.variant}
-          className={incident.status === "canceled" ? "opacity-50" : undefined}
+          dim={incident.status === "canceled"}
         />
-        <span>{kind ? "Incident" : status.label}</span>
+        <Text>{kind ? "Incident" : status.label}</Text>
       </EventRowStatus>
       <EventRowContent>
         <EventRowTitle href={`/incidents/${incident.id}`}>
@@ -145,24 +149,26 @@ export function IncidentRow({
           {meta
             .filter((item) => item !== null)
             .map((item) => (
-              <span key={item}>{item}</span>
+              <Text key={item}>{item}</Text>
             ))}
         </EventRowMeta>
       </EventRowContent>
       <EventRowActions>
+        {awaitsAcknowledgement ? (
+          <IncidentAcknowledgeButton incidentId={incident.id} row />
+        ) : null}
+        {/* the row menu still carries the transitions */}
         {(["mitigated", "resolved"] as const)
-          .filter((next) => allowed.has(next))
+          .filter((next) => !awaitsAcknowledgement && allowed.has(next))
           .map((next) => (
-            <Button
+            <EventRowButton
               key={next}
               variant="outline"
-              size="sm"
-              className="h-7"
               disabled={setStatus.isPending}
               onClick={() => transition(next)}
             >
               {transitionActions[next].label}
-            </Button>
+            </EventRowButton>
           ))}
       </EventRowActions>
       <EventRowActor actor={commander} label="Commander" />

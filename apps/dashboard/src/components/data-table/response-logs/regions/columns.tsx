@@ -1,31 +1,35 @@
 "use client";
 
 import type { PrivateLocation } from "@openstatus/db/src/schema";
-import { ChevronRight } from "@openstatus/icons";
 import { formatRegionCode, getRegionInfo } from "@openstatus/regions";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   HoverCard,
-  HoverCardContent,
   HoverCardTrigger,
 } from "@openstatus/ui/components/ui/hover-card";
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
-import { cn } from "@openstatus/ui/lib/utils";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 
-import { IconCloudProvider } from "@/components/common/icon-cloud-provider";
+import { RegionLabel } from "@/components/common/monitor/region-label";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellSkeleton } from "@/components/common/table-cell/skeleton";
 import {
   RangePlot,
   RangePlotAxis,
+  RangePlotCard,
+  RangePlotCardValue,
   RangePlotEmpty,
   RangePlotGrid,
+  RangePlotHitArea,
   RangePlotMarker,
   RangePlotOverflow,
   RangePlotPositionIcon,
   RangePlotRange,
+  RangePlotSkeleton,
   RangePlotThreshold,
-} from "@/components/content/range-plot";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
+} from "@/components/content/chart/range-plot";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
 import type { RegionMetric } from "@/data/region-metrics";
 
@@ -38,39 +42,6 @@ const PERCENTILES = [
 ] as const;
 
 type RegionInfo = ReturnType<typeof getRegionInfo>;
-
-/** Provider icon, code and location; shared by the row and its tooltip so they read the same. */
-function RegionLabel({
-  region,
-  city,
-  className,
-  ...props
-}: React.ComponentProps<"div"> & {
-  region: RegionInfo;
-  /** City only, to fit the table column. */
-  city?: boolean;
-}) {
-  return (
-    <div className={cn("flex items-center gap-1", className)} {...props}>
-      {/* codes repeat across providers (fly fra, koyeb fra) */}
-      <IconCloudProvider
-        provider={region.provider}
-        className="text-muted-foreground size-3 shrink-0"
-      />
-      <span className="max-w-[90px] shrink-0 truncate font-mono">
-        {formatRegionCode(region.code)}
-      </span>
-      <span
-        className={cn(
-          "text-muted-foreground ml-1 truncate font-sans",
-          city && "hidden sm:inline",
-        )}
-      >
-        {city ? region.location.split(",")[0] : region.location}
-      </span>
-    </div>
-  );
-}
 
 function SpreadCell({
   metric,
@@ -97,7 +68,7 @@ function SpreadCell({
           <RangePlotThreshold value={degradedAfter} />
         ) : null}
         {loading ? (
-          <Skeleton className="absolute top-1/2 h-1 w-1/3 -translate-y-1/2" />
+          <RangePlotSkeleton />
         ) : (
           <RangePlotEmpty>
             No checks from this region in the selected period
@@ -111,8 +82,7 @@ function SpreadCell({
     // The whole cell opens the card; it anchors to the P90 tick so it sits above the markers.
     <HoverCard open={open}>
       {/* hit area bleeds over the cell padding and row border, so moving between rows never leaves a hover gap */}
-      <div
-        className="-mt-2 -mb-[9px] pt-2 pb-[9px]"
+      <RangePlotHitArea
         onPointerEnter={() => setOpen(true)}
         onPointerLeave={() => setOpen(false)}
       >
@@ -128,7 +98,6 @@ function SpreadCell({
           onKeyDown={(event) => {
             if (event.key === "Escape") setOpen(false);
           }}
-          className="focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-[3px]"
         >
           <RangePlotGrid />
           {degradedAfter != null && degradedAfter <= max ? (
@@ -139,52 +108,40 @@ function SpreadCell({
           {clipped ? null : <RangePlotMarker value={p99} variant="end" />}
           <HoverCardTrigger asChild>
             {/* lifted over the overflow badge, ringed so it reads on top of it */}
-            <RangePlotMarker
-              value={p90}
-              variant="tick"
-              className={cn(clipped && "ring-background z-10 ring-2")}
-            />
+            <RangePlotMarker value={p90} variant="tick" lifted={clipped} />
           </HoverCardTrigger>
           <RangePlotMarker value={p50} variant="dot" />
-          {clipped ? (
-            <RangePlotOverflow>
-              {/* narrow plots keep only the chevron so the P90 tick stays visible */}
-              <span className="@max-xs:hidden">P99 {p99}</span>
-              <ChevronRight aria-hidden className="-mr-0.5 size-3" />
-            </RangePlotOverflow>
-          ) : null}
+          {clipped ? <RangePlotOverflow>P99 {p99}</RangePlotOverflow> : null}
         </RangePlot>
-      </div>
+      </RangePlotHitArea>
       {/* same card as the uptime cell; duration-0 so moving down the rows swaps cards instead of re-animating.
           Read-only and pointer-transparent: it mirrors the hovered plot, so the pointer passes through to the rows it covers */}
-      <HoverCardContent
-        side="top"
-        className="border-border/50 pointer-events-none grid w-auto min-w-40 gap-1.5 rounded-lg p-0 px-2.5 py-1.5 text-xs shadow-xl duration-0"
-      >
+      <RangePlotCard>
         <RegionLabel region={region} />
-        <ul className="grid gap-1.5">
+        <Grid as="ul" gap="1.5">
           {PERCENTILES.map(({ key, at }) => {
             const variant =
               degradedAfter != null && metric[key] > degradedAfter
                 ? "warning"
                 : "default";
             return (
-              <li key={key} className="flex items-center gap-2">
+              <Stack as="li" key={key} direction="row" align="center" gap="2">
                 <RangePlotPositionIcon at={at} variant={variant} />
-                <span className="text-muted-foreground font-mono">
+                <Text tone="muted" font="mono">
                   {key.toUpperCase()}
-                </span>
-                <TableCellNumber
-                  value={metric[key]}
-                  unit="ms"
-                  variant={variant}
-                  className="ml-auto pl-4 tabular-nums"
-                />
-              </li>
+                </Text>
+                <RangePlotCardValue>
+                  <TableCellNumber
+                    value={metric[key]}
+                    unit="ms"
+                    variant={variant}
+                  />
+                </RangePlotCardValue>
+              </Stack>
             );
           })}
-        </ul>
-      </HoverCardContent>
+        </Grid>
+      </RangePlotCard>
     </HoverCard>
   );
 }
@@ -203,12 +160,12 @@ function percentileColumn(
       <DataTableColumnHeader
         column={column}
         title={key.toUpperCase()}
-        className="justify-end"
+        align="end"
       />
     ),
     cell: ({ row }) =>
       loading ? (
-        <Skeleton className="h-4 w-12" />
+        <TableCellSkeleton size="sm" />
       ) : (
         <TableCellNumber
           value={row.original.buckets ? row.original[key] : undefined}
@@ -255,9 +212,8 @@ export function getColumns({
         return (
           <RegionLabel
             region={region}
-            city
+            compact
             data-empty={!loading && row.original.buckets === 0}
-            className="data-[empty=true]:text-muted-foreground max-w-56"
           />
         );
       },

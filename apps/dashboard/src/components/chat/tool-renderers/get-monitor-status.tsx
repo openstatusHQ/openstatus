@@ -1,16 +1,18 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Text, type TextProps } from "@openstatus/ui/components/custom/text";
 
-import { TableCellRegion } from "@/components/data-table/table-cell-region";
-
-import type { ResultTableData } from "./result-table";
+import { TableCellRegion } from "@/components/common/table-cell/region";
+import type { ResultTableData } from "@/components/common/table/result-table";
 
 type Output = AgentToolOutput<"get_monitor_status">;
 
-const statusColor: Record<Output["regions"][number]["status"], string> = {
-  active: "text-success",
-  degraded: "text-warning",
-  error: "text-destructive",
+const statusTone: Record<
+  Output["regions"][number]["status"],
+  NonNullable<TextProps["tone"]>
+> = {
+  active: "success",
+  degraded: "warning",
+  error: "destructive",
 };
 
 export function getMonitorStatusTable(
@@ -25,11 +27,11 @@ export function getMonitorStatusTable(
     rows: output.regions.map((r) => ({
       id: r.region,
       cells: {
-        region: <TableCellRegion value={r.region} className="font-mono" />,
+        region: <TableCellRegion value={r.region} mono />,
         status: (
-          <div className={cn("font-mono", statusColor[r.status])}>
+          <Text as="div" font="mono" tone={statusTone[r.status]}>
             {r.status}
-          </div>
+          </Text>
         ),
       },
     })),

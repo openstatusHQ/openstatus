@@ -4,7 +4,7 @@ import { Monitor } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, usePathname } from "next/navigation";
 
-import { NavBreadcrumb } from "@/components/nav/nav-breadcrumb";
+import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { MONITOR_TABS } from "./constants";

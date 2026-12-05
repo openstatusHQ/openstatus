@@ -1,19 +1,20 @@
-import { pageConfigurationSchema } from "@openstatus/db/src/schema";
+import { parsePageConfiguration } from "@openstatus/services/page";
 import { generatePageStyles } from "@openstatus/theme-store";
 import { Toaster } from "@openstatus/ui/components/ui/sonner";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { PasswordWrapper } from "../../../components/password-wrapper";
+import { defaultMetadata, ogMetadata, twitterMetadata } from "@/app/metadata";
+import { ThemeStyles } from "@/components/content/theme/styles";
+import { PasswordWrapper } from "@/components/password-wrapper";
 import {
   FloatingButton,
   StatusPageProvider,
-} from "../../../components/status-page/floating-button";
-import { FloatingTheme } from "../../../components/status-page/floating-theme";
-import { ThemeProvider } from "../../../components/themes/theme-provider";
-import { statusPageAlternates } from "../../../lib/alternates";
-import { getQueryClient, HydrateClient, trpc } from "../../../lib/trpc/server";
-import { defaultMetadata, ogMetadata, twitterMetadata } from "../../metadata";
+} from "@/components/status-page/floating-button";
+import { FloatingTheme } from "@/components/status-page/floating-theme";
+import { ThemeProvider } from "@/components/themes/theme-provider";
+import { statusPageAlternates } from "@/lib/alternates";
+import { getQueryClient, HydrateClient, trpc } from "@/lib/trpc/server";
 
 // Canonical schema — guarantees concrete enum output (never null/undefined).
 
@@ -32,28 +33,18 @@ export default async function Layout({
 
   if (!page) return notFound();
 
-  // safeParse + fallback so a stale enum value in stored config (e.g. removed
-  // theme key) doesn't crash the layout.
-  const cfgResult = pageConfigurationSchema.safeParse(
-    page?.configuration ?? {},
-  );
-  const cfg = cfgResult.success
-    ? cfgResult.data
-    : pageConfigurationSchema.parse({});
+  // Falls back to defaults so a stale stored config can't crash the layout.
+  const cfg = parsePageConfiguration(page?.configuration);
 
   return (
     <HydrateClient>
-      <style
-        id="theme-styles"
+      <ThemeStyles
         // custom theme vars (already plan-gated + validated server-side) are
         // merged over the selected theme: custom-theme > theme
-        // oxlint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{
-          __html: generatePageStyles({
-            themeKey: cfg.theme,
-            customTheme: page.customTheme,
-          }),
-        }}
+        css={generatePageStyles({
+          themeKey: cfg.theme,
+          customTheme: page.customTheme,
+        })}
       />
       <ThemeProvider
         attribute="class"

@@ -62,6 +62,15 @@ A descriptive message detailing the update, actions taken, or any relevant infor
 - `"Fix deployed to production. Monitoring service health for full recovery."`
 - `"All services restored to normal operation. Incident resolved."`
 
+#### Markdown formatting
+
+Dashboard update messages are authored in a plain-text Markdown composer, not a rich-text editor. The composer has two views:
+
+- **Write** — a textarea where the message is typed as Markdown source.
+- **Preview** — the same message rendered as Markdown.
+
+The message is stored as Markdown and rendered with its formatting on the dashboard timeline and on the public status page. Headings, bold and italic text, links, unordered lists, inline code and fenced code blocks all render; links open in a new tab. Ordered-list items currently do not render on the public status page; use unordered lists instead. Messages sent through the RPC API or the [MCP tools](/docs/reference/mcp-server) are rendered the same way, so Markdown formatting also works outside the dashboard.
+
 ### Affected components
 
 **Type:** Array of page component references (optional)

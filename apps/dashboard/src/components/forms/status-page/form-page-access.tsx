@@ -9,6 +9,8 @@ import {
   Restricted,
   ShieldUser,
 } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -20,12 +22,7 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
 import { Switch } from "@openstatus/ui/components/ui/switch";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { useTransition } from "react";
@@ -33,7 +30,7 @@ import { type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -44,7 +41,14 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import {
+  FormRadioCard,
+  FormRadioCardInput,
+  FormRadioCardLabel,
+  FormRadioCards,
+} from "@/components/content/form/parts";
 
 const accessTypeSchema = z.enum([
   "public",
@@ -148,7 +152,11 @@ export function FormPageAccess({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="page-access">
           <FormCardHeader>
             <FormCardTitle>Page Access</FormCardTitle>
@@ -166,10 +174,10 @@ export function FormPageAccess({
                 <FormItem>
                   <FormLabel>Protection Type</FormLabel>
                   <FormControl>
-                    <RadioGroup
+                    <FormRadioCards
                       onValueChange={field.onChange}
                       defaultValue={field.value}
-                      className="grid grid-cols-2 gap-4 sm:grid-cols-4"
+                      cols="4"
                     >
                       {[
                         { value: "public", icon: Unlock, label: "Public" },
@@ -186,30 +194,18 @@ export function FormPageAccess({
                         },
                       ].map((type) => {
                         return (
-                          <FormItem
-                            key={type.value}
-                            className={cn(
-                              "border-input has-aria-[invalid=true]:border-destructive has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]",
-                            )}
-                          >
+                          <FormRadioCard key={type.value}>
                             <FormControl>
-                              <RadioGroupItem
-                                value={type.value}
-                                className="sr-only"
-                              />
+                              <FormRadioCardInput value={type.value} />
                             </FormControl>
-                            <type.icon
-                              className="text-muted-foreground shrink-0"
-                              size={16}
-                              aria-hidden="true"
-                            />
-                            <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
+                            <Icon icon={type.icon} tone="muted" />
+                            <FormRadioCardLabel>
                               {type.label}
-                            </FormLabel>
-                          </FormItem>
+                            </FormRadioCardLabel>
+                          </FormRadioCard>
                         );
                       })}
-                    </RadioGroup>
+                    </FormRadioCards>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -220,14 +216,14 @@ export function FormPageAccess({
             <FormCardSeparator />
           ) : null}
           {watchAccessType === "password" ? (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               {locked ? <FormCardContentUpgrade /> : null}
               <FormField
                 control={form.control}
                 name="password"
                 disabled={locked}
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Password</FormLabel>
                     <FormControl>
                       <Input {...field} />
@@ -237,20 +233,20 @@ export function FormPageAccess({
                       Set a password to your status page to have a very basic
                       protection.
                     </FormDescription>
-                  </FormItem>
+                  </FormCardItem>
                 )}
               />
             </FormCardContent>
           ) : null}
           {watchAccessType === "email-domain" ? (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               {locked ? <FormCardContentUpgrade /> : null}
               <FormField
                 control={form.control}
                 name="authEmailDomains"
                 disabled={locked}
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Email Domains</FormLabel>
                     <FormControl>
                       <Input {...field} />
@@ -261,20 +257,20 @@ export function FormPageAccess({
                       these domains will be authenticated to access the status
                       page.
                     </FormDescription>
-                  </FormItem>
+                  </FormCardItem>
                 )}
               />
             </FormCardContent>
           ) : null}
           {watchAccessType === "ip-restriction" ? (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               {locked ? <FormCardContentUpgrade /> : null}
               <FormField
                 control={form.control}
                 name="allowedIpRanges"
                 disabled={locked}
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Allowed IP Ranges</FormLabel>
                     <FormControl>
                       <Input
@@ -288,28 +284,28 @@ export function FormPageAccess({
                       append /32 to single IPs). Single IPs are also accepted
                       (e.g. 203.0.113.5).
                     </FormDescription>
-                  </FormItem>
+                  </FormCardItem>
                 )}
               />
             </FormCardContent>
           ) : null}
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4">
+          <FormCardContent grid="1">
             {allowIndexLocked ? <FormCardContentUpgrade /> : null}
             <FormField
               control={form.control}
               name="allowIndex"
               disabled={allowIndexLocked}
               render={({ field }) => (
-                <FormItem className="flex items-center justify-between">
-                  <div className="space-y-0.5">
+                <FormCardItem layout="row">
+                  <Stack gap="0.5">
                     <FormLabel>Allow search engine indexing</FormLabel>
                     <FormDescription>
                       {watchAccessType !== "public"
                         ? "Protected pages cannot be indexed by search engines."
                         : "Allow search engines to index your status page."}
                     </FormDescription>
-                  </div>
+                  </Stack>
                   <FormControl>
                     <Switch
                       checked={field.value}
@@ -317,7 +313,7 @@ export function FormPageAccess({
                       disabled={field.disabled}
                     />
                   </FormControl>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -340,7 +336,9 @@ export function FormPageAccess({
                 type="button"
                 asChild
               >
-                <NextLink href="/settings/billing#plans">
+                <NextLink
+                  href={`/settings/billing?highlight=${ACCESS_TYPE_LIMIT[watchAccessType]}#plans`}
+                >
                   <Lock />
                   Upgrade
                 </NextLink>
@@ -352,7 +350,7 @@ export function FormPageAccess({
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }
