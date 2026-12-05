@@ -31,6 +31,12 @@ import { ServiceDetail } from "./client";
 
 export const revalidate = 60;
 
+// Without it a dynamic segment renders on every request and `revalidate`
+// is ignored; an empty list renders each path on first visit, then caches it.
+export function generateStaticParams() {
+  return [];
+}
+
 const HISTORY_DAYS = 45;
 
 type RouteParams = { id: string };
