@@ -8,6 +8,7 @@ describe("response-url", () => {
   });
 
   test("respondLater passes an AbortSignal timeout to fetch", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("ok", { status: 200 }));
@@ -16,6 +17,7 @@ describe("response-url", () => {
       text: "Hello",
     });
 
+    expect(timeoutSpy).toHaveBeenCalledWith(10_000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] ?? [];
     expect(url).toBe("https://hooks.slack.com/commands/test");
@@ -23,12 +25,14 @@ describe("response-url", () => {
   });
 
   test("deleteOriginal passes an AbortSignal timeout to fetch", async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("ok", { status: 200 }));
 
     await deleteOriginal("https://hooks.slack.com/actions/test");
 
+    expect(timeoutSpy).toHaveBeenCalledWith(10_000);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] ?? [];
     expect(url).toBe("https://hooks.slack.com/actions/test");

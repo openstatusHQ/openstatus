@@ -266,6 +266,7 @@ describe("handleSlackOAuthCallback", () => {
       workspaceId: 1,
       ts: Date.now(),
     });
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: false, error: "invalid_code" }), {
         status: 200,
@@ -278,9 +279,33 @@ describe("handleSlackOAuthCallback", () => {
         `/slack/oauth/callback?code=test-code&state=${validState}`,
       );
       expect(res.status).toBe(302);
+      expect(timeoutSpy).toHaveBeenCalledWith(10_000);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const [, init] = fetchSpy.mock.calls[0] ?? [];
       expect(init?.signal).toBeInstanceOf(AbortSignal);
+    } finally {
+      timeoutSpy.mockRestore();
+      fetchSpy.mockRestore();
+    }
+  });
+
+  test("redirects to slack=error when Slack token exchange times out", async () => {
+    const validState = encodeState({
+      workspaceId: 1,
+      ts: Date.now(),
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(
+        new DOMException("The operation timed out.", "TimeoutError"),
+      );
+
+    try {
+      const res = await app.request(
+        `/slack/oauth/callback?code=test-code&state=${validState}`,
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toContain("slack=error");
     } finally {
       fetchSpy.mockRestore();
     }
