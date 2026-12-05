@@ -12,7 +12,7 @@ Related design-system rules live at the repository root in `DESIGN.md`.
 
 | Document | Scope | Status | Read after |
 | --- | --- | --- | --- |
-| [`plans/ON-CALL-MVP-PLAN.md`](./plans/ON-CALL-MVP-PLAN.md) | Consolidated MVP plan: product, scope, schedule, sources, pages, mobile, readiness, identity, dashboard, retention, delivery, beta, decisions | Draft | Start here |
+| [`plans/ON-CALL-MVP-PLAN.md`](./plans/ON-CALL-MVP-PLAN.md) | Consolidated MVP plan: product, scope, schedule, sources, pages, Slack audit mirror, mobile, readiness, identity, dashboard, retention, delivery, beta, voice fallback, decisions | Draft | Start here |
 | [`plans/README.md`](./plans/README.md) | Archive index for the numbered source plans | Draft | `plans/ON-CALL-MVP-PLAN.md` |
 | [`EVENT_SOURCES.md`](./EVENT_SOURCES.md) | Ingestion detail: generic webhook, normalisation, deduplication, severity routing | Draft — detail | `plans/README.md` |
 | [`PRD.md`](./PRD.md) | Features, blockers, launch gates, later phases | Superseded | `plans/README.md` |
