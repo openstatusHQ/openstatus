@@ -10,22 +10,21 @@ ratchet metric or a `check:*` script; `/retro` proposes which.
 ## What not to report
 
 `pnpm verify` is CI's `Check` job. Formatting, lint, types, tRPC naming and
-tracking, scope tables, agent tool lists, RPC maps and escape hatches without a
-reason are held there. Do not repeat them in a review.
+tracking, scope tables, agent tool lists, RPC maps, toolchain pins, the migration
+count, design-token classes and escape hatches without a reason are held there. Do not repeat them in a review.
 
-## Rules in AGENTS.md that no check holds
+## Rules not covered by checks
 
 Look for these by hand:
 
 - An assertion change on one side of the Go / TypeScript boundary only.
 - A join, transaction or integrity assumption across Turso and Tinybird.
 - A primitive from `@openstatus/ui` forked into an app.
-- More than one migration file in the PR.
 - A test that loads a shared seeded workspace, or cleans a table without
   scoping to its own workspace id.
-- A new resource whose names differ between layers of the
-  "One resource, one shape" table where lint does not reach (services, RPC,
-  agent tools, analytics, audit).
+- A new resource whose names differ between layers (service verb, tRPC
+  procedure, RPC method, agent tool, analytics event, audit action) where lint
+  does not reach. `playbook` is the reference.
 
 ## Comment discipline
 

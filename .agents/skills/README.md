@@ -16,6 +16,7 @@ mkdir -p .claude/skills && for d in .agents/skills/*/; do n=$(basename "$d"); ln
 |---|---|---|
 | `screenshot` | this repo, wraps `scripts/screenshot.mjs` | AGPL-3.0 (repo) |
 | `retro` | this repo, places findings in `REVIEW.md`, lint, the ratchet and `check:*` | AGPL-3.0 (repo) |
+| `agent-eval` | this repo, wraps `tooling/agent-eval/` | AGPL-3.0 (repo) |
 | `grill-me`, `codebase-design` | github.com/mattpocock/skills | MIT |
 
 To ship another one: install it, add `!.agents/skills/<name>/` to

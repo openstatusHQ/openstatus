@@ -1,6 +1,7 @@
 ---
 name: screenshot
-description: Screenshot pages of the local dev server of any Next.js app here (dashboard, marketing web, status page) on desktop and mobile, logged in where needed. Use after any visible change, when asked to "take a screenshot", "show me", or to verify a layout before reporting it done.
+description: Screenshot pages of the local dev server of any Next.js app here (dashboard, marketing web, status page) on desktop and mobile, logged in where needed. Run by the user with /screenshot, or when they ask to "take a screenshot" or "show me" a page.
+disable-model-invocation: true
 ---
 
 # Screenshots

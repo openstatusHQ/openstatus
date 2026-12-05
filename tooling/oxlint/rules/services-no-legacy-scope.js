@@ -16,7 +16,7 @@ export default {
     },
     messages: {
       legacy:
-        'requireScope(ctx, "{{scope}}") is the legacy umbrella. Require the group instead: `<group>:read` / `<group>:write` for monitors, pages, incidents, notifications, subscribers, or `admin` — see packages/services/AGENTS.md.',
+        'requireScope(ctx, "{{scope}}") is the legacy umbrella. Require the group instead: `<group>:read` / `<group>:write` for monitors, pages, incidents, notifications, subscribers, or `admin`.',
       nonLiteral:
         "requireScope takes a string literal so the required scope is visible at the call site and checkable by lint.",
     },

@@ -28,6 +28,15 @@ const CONTENT = /^apps\/web\/src\/content\/pages\/.*\.mdx$/;
 const IS_TEST = /\.test\.tsx?$|\/__tests__\/|\/test\//;
 const KIT =
   /^apps\/(?:dashboard|status-page|web)\/src\/components\/(?:common|content)\/.*\.tsx$/;
+// Everything that renders: the apps and the shared UI package. Stock shadcn
+// primitives are not ours to restyle, so the design rules skip them.
+const UI = /^(?:apps\/[\w-]+\/src|packages\/ui\/src)\/.*\.tsx$/;
+const STOCK_UI = /^packages\/ui\/src\/components\/ui\//;
+const BLOCKS = /^packages\/ui\/src\/components\/blocks\/.*\.tsx$/;
+const WEB = /^apps\/web\/src\/.*\.tsx$/;
+const WEB_DEMO = /^apps\/web\/src\/content\/mdx-components\/demo\//;
+const PALETTE =
+  /(?<![\w-])(?:text|bg|border|ring|outline|fill|stroke|decoration|shadow|from|via|to)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d{2,3}(?![\w-])/;
 // Apps with a `/kit` route that renders `src/fixtures`.
 const FIXTURE_APPS = ["dashboard"];
 // `w-[137px]`, not a variant like `data-[state=open]:` or `group-data-[x]/name:`.
@@ -73,6 +82,35 @@ const COMPETITOR_LINK = new RegExp(
     .join("|")})\\b`,
 );
 
+// Rendered to an image, where no stylesheet and so no token reaches.
+const IMAGE_ROUTE =
+  /\/app\/(?:.*\/)?(?:route|opengraph-image)\.tsx$|\/app\/api\/og\//;
+const design = (file: string) =>
+  IS_TEST.test(file) || STOCK_UI.test(file) || IMAGE_ROUTE.test(file);
+/** `pattern` inside a string on a line of code, where class names live. */
+function className(line: string, pattern: RegExp) {
+  if (COMMENT_ONLY.test(line)) return false;
+  return (line.match(/"[^"]*"|'[^']*'|`[^`]*`?|[^"'`]+$/g) ?? []).some(
+    (part) => /^["'`]/.test(part) && pattern.test(part),
+  );
+}
+
+const DASHBOARD_TABLE =
+  /^apps\/dashboard\/src\/components\/data-table\/.*\.tsx$/;
+const DASHBOARD_PAGE = /^apps\/dashboard\/src\/(?:app|components)\/.*\.tsx$/;
+const ANCHORED = /<(?:FormCard|Section)(?![\w.])/;
+/** The opening tag that starts on line `i`, up to its closing `>`. */
+function openingTag(lines: string[], i: number) {
+  const text = lines.slice(i, i + 30).join("\n");
+  let depth = 0;
+  for (let c = text.search(ANCHORED); c < text.length; c++) {
+    if (text[c] === "{") depth++;
+    else if (text[c] === "}") depth--;
+    else if (text[c] === ">" && depth === 0) return text.slice(0, c + 1);
+  }
+  return text;
+}
+
 const METRICS: Record<string, Metric> = {
   "lint-disable-without-reason": {
     fix: "End the directive with ` -- <why the rule does not apply here>`.",
@@ -92,7 +130,7 @@ const METRICS: Record<string, Metric> = {
     test: (lines, i) => /biome-ignore/.test(lines[i]),
   },
   "cast-without-reason": {
-    fix: 'Put the cast in a named helper with a `// safe because …` comment in the six lines above it (AGENTS.md "Escape hatches").',
+    fix: "Put the cast in a named helper with a `// safe because …` comment in the six lines above it.",
     skip: (file) => IS_TEST.test(file),
     test: (lines, i) =>
       CAST.test(lines[i]) &&
@@ -147,6 +185,98 @@ const METRICS: Record<string, Metric> = {
   },
   immutability: {
     fix: "Do not reassign or mutate a prop, state or render-scope variable after render; use state.",
+  },
+  // Design rules a line shows (DESIGN.md).
+  "transition-all": {
+    fix: "Name the properties: `transition-colors`, `transition-opacity`, `transition-transform`, or `transition-[opacity,transform]`.",
+    files: UI,
+    skip: design,
+    test: (lines, i) =>
+      className(lines[i], /(?<![\w-])transition-all(?![\w-])/),
+  },
+  "space-utility": {
+    fix: "Use `gap-*` on a flex or grid parent instead of `space-x-*` / `space-y-*`.",
+    files: UI,
+    skip: design,
+    test: (lines, i) => className(lines[i], /(?<![\w-])-?space-[xy]-/),
+  },
+  "raw-palette-color": {
+    fix: "Use a token (`foreground`, `muted-foreground`, `border`, `success`, `warning`, `info`, `destructive`), not a Tailwind palette class.",
+    files: UI,
+    skip: design,
+    test: (lines, i) => className(lines[i], PALETTE),
+  },
+  "dark-color-override": {
+    fix: "Dark mode comes from the tokens; drop the `dark:` color class or fix the token in `globals.css`.",
+    files: UI,
+    skip: design,
+    test: (lines, i) =>
+      className(
+        lines[i],
+        /(?<![\w-])dark:(?:[\w-]+:)*(?:text|bg|border|ring|fill|stroke|decoration|from|via|to)-/,
+      ),
+  },
+  "ease-in": {
+    fix: "`ease-out` for anything entering or leaving, `ease-in-out` for movement on screen. Never `ease-in`.",
+    files: UI,
+    skip: design,
+    test: (lines, i) => className(lines[i], /(?<![\w-])ease-in(?![\w-])/),
+  },
+  "role-button": {
+    fix: 'Render a `button` (or `<Button asChild>`); a `div` with `role="button"` loses keyboard and focus behaviour.',
+    files: UI,
+    skip: design,
+    test: (lines, i) => /role=["']button["']/.test(lines[i]),
+  },
+  "hard-coded-radius": {
+    fix: "Use a step of the themed scale (`rounded-sm`, `rounded-md`, `rounded-lg`); a fixed radius ignores `--radius`.",
+    files: UI,
+    skip: design,
+    test: (lines, i) =>
+      className(lines[i], /(?<![\w-])rounded(?:-[a-z]{1,2})?-\[/),
+  },
+  "blocks-bare-rounded": {
+    fix: "Use `rounded-sm`, `rounded-md` or `rounded-lg`: a consumer's stock Tailwind resolves bare `rounded` to a fixed 0.25rem.",
+    files: BLOCKS,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) => className(lines[i], /(?<![\w-])rounded(?![\w-])/),
+  },
+  "web-p-4": {
+    fix: "The marketing site runs on a 12px rhythm: `p-3`, or `px-3 py-2` on a control. Only the demos keep `p-4`.",
+    files: WEB,
+    skip: (file) => IS_TEST.test(file) || WEB_DEMO.test(file),
+    test: (lines, i) => className(lines[i], /(?<![\w-])p-4(?![\w-])/),
+  },
+  // Cross-links, the command menu and docs point at these ids.
+  "card-without-anchor-id": {
+    fix: 'Give the `FormCard` / `Section` an `id`, unique on its page: the kebab-cased title (`<FormCard id="retry-policy">`). Never rename a shipped one.',
+    files: DASHBOARD_PAGE,
+    skip: (file) =>
+      IS_TEST.test(file) ||
+      /\/app\/kit\/|\/components\/(?:common|content|ui)\//.test(file),
+    test: (lines, i) => {
+      if (!ANCHORED.test(lines[i]) || COMMENT_ONLY.test(lines[i])) return false;
+      // A spread may carry the id; an inert section is a placeholder.
+      return !/\sid=|\{\.\.\.|\sinert(?![\w-])/.test(openingTag(lines, i));
+    },
+  },
+  // A cell function is not a component to the React Compiler rules, so these
+  // two pass lint. Both render on the server and again in the browser.
+  "clock-in-table-cell": {
+    fix: "Read the time with `useNow` (and `useHydrated` if the first paint matters) in a cell component; `new Date()` during render differs between server and browser.",
+    files: DASHBOARD_TABLE,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      /\bnew Date\(\)|\bDate\.now\(\)/.test(lines[i]) &&
+      !COMMENT_ONLY.test(lines[i]),
+  },
+  "inline-date-in-table-cell": {
+    fix: "Render the date with `TableCellDate` (its `empty` prop covers a missing value); it formats after hydration and carries the absolute time on hover.",
+    files: DASHBOARD_TABLE,
+    skip: (file) => IS_TEST.test(file),
+    test: (lines, i) =>
+      /\bformatDate\(|\.toLocale(?:Date|Time)?String\(/.test(lines[i]) &&
+      !COMMENT_ONLY.test(lines[i]),
   },
   // Inside an app kit, where the lint lock does not reach.
   "kit-arbitrary-value": {

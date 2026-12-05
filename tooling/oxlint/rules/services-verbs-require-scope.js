@@ -53,7 +53,7 @@ export default {
     },
     messages: {
       missing:
-        "`{{name}}` acts on behalf of an actor but never calls `requireScope`. Every verb requires a scope as its first line — see packages/services/AGENTS.md. If this export is not an actor-facing verb, disable this rule inline with the reason above it.",
+        "`{{name}}` acts on behalf of an actor but never calls `requireScope`. Every verb requires a scope as its first line. If this export is not an actor-facing verb, disable this rule inline with the reason above it.",
       writeScope:
         "`{{name}}` is a read verb but requires `{{scope}}`. `get`/`list`/`search` verbs require `<group>:read`; only `stream`/`preview` verbs that probe or send may require `:write`.",
       late: "`{{name}}` runs code before `requireScope`. Check the scope first, before parsing input or reading anything; only destructuring the arguments may precede it.",
