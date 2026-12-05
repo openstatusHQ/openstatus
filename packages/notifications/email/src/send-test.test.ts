@@ -65,7 +65,7 @@ describe("sendTest", () => {
 
   test("sends without a cap when no Redis is configured", async () => {
     for (let i = 0; i <= TEST_EMAIL_LIMIT; i++) {
-      await sendTest({ email: "ops@example.com", workspaceId: 1 }, undefined);
+      await sendTest({ email: "ops@example.com", workspaceId: 1 }, null);
     }
     expect(sendMonitorAlert).toHaveBeenCalledTimes(TEST_EMAIL_LIMIT + 1);
   });

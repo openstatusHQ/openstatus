@@ -101,7 +101,7 @@ export function FormEmail({
     if (isPending) return;
 
     if (!(await form.trigger("data"))) return;
-    const email = form.getValues("data");
+    const email = form.getValues("data").trim();
 
     startTransition(async () => {
       try {
@@ -172,6 +172,7 @@ export function FormEmail({
               size="sm"
               type="button"
               onClick={testAction}
+              disabled={isPending}
             >
               Send Test
             </Button>

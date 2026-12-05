@@ -146,9 +146,7 @@ function redisConfigured() {
  */
 export async function sendTest(
   { email, workspaceId }: { email: string; workspaceId: number },
-  client: Pick<typeof redis, "eval"> | undefined = redisConfigured()
-    ? redis
-    : undefined,
+  client: Pick<typeof redis, "eval"> | null = redisConfigured() ? redis : null,
 ) {
   if (client) {
     const [count] = await incrWithTtl(
