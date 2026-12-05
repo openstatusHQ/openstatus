@@ -1090,6 +1090,9 @@ importers:
       '@openstatus/notification-discord':
         specifier: workspace:*
         version: link:../../packages/notifications/discord
+      '@openstatus/notification-emails':
+        specifier: workspace:*
+        version: link:../../packages/notifications/email
       '@openstatus/notification-google-chat':
         specifier: workspace:*
         version: link:../../packages/notifications/google-chat
@@ -1846,6 +1849,9 @@ importers:
       '@openstatus/notification-discord':
         specifier: workspace:*
         version: link:../notifications/discord
+      '@openstatus/notification-emails':
+        specifier: workspace:*
+        version: link:../notifications/email
       '@openstatus/notification-google-chat':
         specifier: workspace:*
         version: link:../notifications/google-chat
@@ -2295,6 +2301,9 @@ importers:
       '@openstatus/tinybird':
         specifier: workspace:*
         version: link:../../tinybird
+      '@openstatus/upstash':
+        specifier: workspace:*
+        version: link:../../upstash
       '@openstatus/utils':
         specifier: workspace:*
         version: link:../../utils

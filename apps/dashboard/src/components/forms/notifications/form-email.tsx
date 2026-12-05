@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
   FormDescription,
@@ -11,6 +13,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
+import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -24,6 +27,7 @@ import {
 import { FormRoot } from "@/components/content/form/layout";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -59,6 +63,11 @@ export function FormEmail({
   });
   const [isPending, startTransition] = useTransition();
   const { setIsDirty } = useFormSheetDirty();
+  const trpc = useTRPC();
+
+  const sendTestMutation = useMutation(
+    trpc.notification.sendTest.mutationOptions(),
+  );
 
   const formIsDirty = form.formState.isDirty;
   React.useEffect(() => {
@@ -79,6 +88,35 @@ export function FormEmail({
               return error.message;
             }
             return "Failed to save";
+          },
+        });
+        await promise;
+      } catch (error) {
+        console.error(error);
+      }
+    });
+  }
+
+  async function testAction() {
+    if (isPending) return;
+
+    if (!(await form.trigger("data"))) return;
+    const email = form.getValues("data");
+
+    startTransition(async () => {
+      try {
+        const promise = sendTestMutation.mutateAsync({
+          provider: "email",
+          data: { email },
+        });
+        toast.promise(promise, {
+          loading: "Sending test...",
+          success: "Test sent",
+          error: (error) => {
+            if (error instanceof Error) {
+              return error.message;
+            }
+            return "Failed to send test";
           },
         });
         await promise;
@@ -128,6 +166,16 @@ export function FormEmail({
               </FormItem>
             )}
           />
+          <Stack direction="row">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={testAction}
+            >
+              Send Test
+            </Button>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>

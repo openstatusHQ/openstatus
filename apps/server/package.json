@@ -44,6 +44,7 @@
     "@openstatus/locales": "workspace:*",
     "@openstatus/notification-bird-whatsapp": "workspace:*",
     "@openstatus/notification-discord": "workspace:*",
+    "@openstatus/notification-emails": "workspace:*",
     "@openstatus/notification-google-chat": "workspace:*",
     "@openstatus/notification-grafana-oncall": "workspace:*",
     "@openstatus/notification-ms-teams": "workspace:*",
