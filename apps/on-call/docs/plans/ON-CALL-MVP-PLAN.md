@@ -1,8 +1,8 @@
 # On-call — consolidated MVP plan
 
 **Status:** Draft
-**Date:** 2026-12-02
-**Scope:** MVP to design-partner beta
+**Date:** 2026-12-05
+**Scope:** MVP to design-partner beta, with beta voice fallback
 **Team model:** One team, one schedule, primary and secondary responders
 **Consolidates:** `README.md` and `00`–`14` in this folder
 
@@ -15,6 +15,14 @@ scope. OpenStatus monitors are not an on-call event source in the MVP.
 
 The numbered source files are kept for history. Where they and this document
 disagree, this document wins.
+
+Decisions added after consolidation: a read-only Slack audit mirror
+([§2.7](#27-slack-audit-mirror)), membership-only access that never reads the
+workspace role column ([§2.4](#24-scope-assumptions), [§11.1](#111-mvp-access-rule)),
+schedule-owned timezone only ([§3.2](#32-shift-model)), a dashboard-first build
+order ([§13.3](#133-milestones)), a voice wake-up fallback deferred to beta
+([§15.1](#151-locked-decisions)), and `apps/on-call` as its own deployable using
+`apps/workflows` only for wall-clock jobs ([§2.8](#28-service-boundary)).
 
 ## Canonical story
 
@@ -101,7 +109,8 @@ This scenario is the primary acceptance test for the MVP.
    be visible.
 4. **Acknowledgement is proof.** A page without a named human is still open.
 5. **No silent gaps.** Missing coverage is visible before an incident.
-6. **Push only.** No email, Slack, SMS, or voice fallback in the MVP.
+6. **Push is the only paging channel.** No email, SMS, or voice paging in the
+   MVP. Slack carries a read-only audit mirror, never a page.
 7. **One team.** No team routing, service rules, or cross-team handoff.
 8. **Small surface.** Every screen must support the golden path.
 
@@ -127,7 +136,10 @@ the page.
 - OpenStatus monitors as an on-call source.
 - Named vendor integrations.
 - Cross-source alert correlation.
-- Email, Slack, SMS, or voice paging.
+- Email, SMS, or voice paging.
+- Paging, acknowledging, or resolving from Slack.
+- Per-page Slack channels.
+- User-level timezone routing.
 - Automatic incident creation.
 - On-call pay, swaps, or multi-day leave.
 
@@ -147,6 +159,7 @@ the page.
 8. Escalation from primary to secondary.
 9. Page acknowledgement from dashboard and notification.
 10. Native push through the Expo app, including Do Not Disturb bypass.
+11. Read-only Slack audit mirror of the page timeline.
 
 ### 2.2 Required surfaces
 
@@ -160,6 +173,7 @@ the page.
 - Acknowledgement.
 - Self-removal.
 - Missing coverage and delivery warnings.
+- Slack mirror setup and status.
 
 #### Mobile app
 
@@ -182,6 +196,8 @@ the page.
 - Send push and record delivery state.
 - Verify device tokens and enforce workspace membership.
 - Emit audit history.
+- Mirror the page timeline to one Slack channel, best-effort.
+- Serve an internal HMAC API for the dashboard and for scheduled jobs.
 
 ### 2.3 Explicit exclusions
 
@@ -191,7 +207,10 @@ the page.
 - Cross-source alert merging.
 - Service-name or label routing.
 - Team routing and follow-the-sun.
-- Email, Slack, SMS, and voice paging.
+- Email, SMS, and voice paging.
+- Acknowledging, resolving, or reassigning from Slack.
+- One Slack channel per page.
+- User-level timezone routing.
 - On-call swaps and multi-day leave.
 - Repeating rotation blocks.
 - Automatic incident creation.
@@ -215,6 +234,12 @@ the page.
 - A source secret is shown once at creation or rotation and never returned again.
 - Raw event payloads are not displayed in the MVP.
 - Readiness warns on an unready responder. It does not block a shift save.
+- On-call reads workspace membership only. It never reads the workspace role
+  column.
+- A workspace configures at most one Slack mirror channel in the MVP.
+- Shift instants are stored in UTC in the schedule's IANA timezone. No per-user
+  timezone is stored.
+- A verified phone number is a beta field. The MVP has no voice channel.
 
 ### 2.5 MVP success conditions
 
@@ -230,6 +255,8 @@ the page.
 10. A service restart did not lose a persisted event or escalation.
 11. A terminal delivery failure escalated without waiting the full delay.
 12. Source activation was blocked while the workspace had no Ready device.
+13. A page appeared in the configured Slack channel with one message per
+    lifecycle event and no page delay caused by a Slack failure.
 
 ### 2.6 First demo
 
@@ -244,6 +271,128 @@ dashboard shows person and time
 
 Everything before that is preparation. Everything after it expands reliability
 or usability.
+
+### 2.7 Slack audit mirror
+
+A design partner's team already lives in Slack. The mirror gives them the page
+timeline where they work, without making Slack part of the paging path.
+
+#### Shape
+
+- One channel per workspace. The user types `#on-call`; the server resolves it
+  to a channel ID and stores the ID with the name as a display cache.
+- One root message per page: severity, title, source, primary, secondary,
+  current step, state, and a link to the page.
+- Every lifecycle event is a thread reply under that root message.
+- The root message is re-rendered on acknowledgement and resolve, so the card
+  always shows the current owner and state.
+
+Thread replies cover: page created, step fired and target, delivery failure,
+acknowledgement actor, time and surface, resolve, and reopen. Shift published,
+override created, and source degraded are optional and off by default.
+
+#### Rules
+
+- The mirror is asynchronous and best-effort. A Slack failure never blocks,
+  delays, reopens, or escalates a page.
+- A failed mirror send appears as a warning on the page timeline, not as a
+  delivery failure.
+- The mirror contains no raw payload, no source secret, no phone number, and no
+  provider diagnostics.
+- The database timeline is the source of truth. Slack retention is Slack's.
+- Membership gates mirror configuration. The workspace role column is not read.
+- Mention a responder through the existing `slack_user` mapping and fall back to
+  a display name when unmapped.
+
+#### Data
+
+| Table | Holds |
+| --- | --- |
+| `on_call_slack_mirror` | Workspace, nullable `schedule_id`, Slack team ID, channel ID, cached name, enabled |
+| `on_call_page_event` | Append-only page timeline: kind, actor, surface, payload, time |
+| `on_call_slack_outbox` | One row per mirror and event: status, attempts, lease, error |
+| `on_call_slack_anchor` | Root message pointer per mirror and page: channel ID, `root_ts` |
+
+The bot token is never stored here. Resolve it from the existing `integration`
+row at send time, as the page-subscriber Slack channel does.
+
+#### Boundary with the rest of the platform
+
+`apps/on-call` owns these tables and drains the outbox in its own worker. It
+reuses the proven patterns, not the tables: claim and lease, retry with backoff,
+dead-letter, dedupe on `(mirror, page, event)`. The monitor notification outbox
+stays monitor-bound and is not borrowed.
+
+Shared Slack mechanics move into a small `packages/slack` and
+`packages/subscriptions` is refactored onto it, so the repo has one bot-token
+client and one error classification rather than two.
+
+#### Extending later
+
+Two levels are designed for and not built:
+
+| Level | Adds | Trigger |
+| --- | --- | --- |
+| 2 | Acknowledge and resolve buttons on the card, actor resolved through `slack_user` | Partners ask to ack without opening the app |
+| 3 | One channel per page, responders invited, card pinned | One channel becomes an unreadable firehose |
+
+Both are reachable without reworking delivery:
+
+- `resolveMirrorsForPage` returns `MirrorTarget[]`. Today it returns the
+  workspace channel; level 3 returns the page channel too.
+- The outbox keys on mirror ID, not channel ID, so a per-page channel is a new
+  mirror row rather than a new delivery path.
+- The root card is updated from day one, so level 2 adds an actions block to an
+  existing message instead of re-posting.
+- Root messages carry Slack message metadata with the page ID, so an interaction
+  can map back to a page without a lookup.
+- The acknowledgement `surface` field already exists; `slack` is reserved in it.
+- No extra Slack scopes are needed. The install already grants `chat:write`,
+  `channels:read`, `channels:manage`, `channels:join`, and
+  `channels:write.invites`.
+
+#### Acceptance scenarios
+
+1. Member connects `#on-call`; the server stores a channel ID and shows a
+   successful test message.
+2. A page creates one root message; each lifecycle event adds one thread reply.
+3. Acknowledgement updates the root card with the actor and time.
+4. Slack API failure shows a timeline warning and the page still escalates on
+   schedule.
+5. A renamed channel keeps receiving messages because the ID is unchanged.
+6. Revoking the Slack install marks the mirror as needing reconnect instead of
+   retrying forever.
+
+### 2.8 Service boundary
+
+Paging is its own deployable. `apps/on-call` owns the page path end to end;
+`apps/workflows` owns wall-clock jobs and calls back over HMAC. `apps/server` is
+the platform API and is not in the paging path.
+
+The rule: **state machines and anything with a sub-minute SLA live in
+`apps/on-call`. Wall-clock schedules and long-horizon cleanup live in
+`apps/workflows`.** `apps/workflows` never writes on-call tables directly.
+
+| Job | Owner | Why |
+| --- | --- | --- |
+| Webhook ingest, signature, replay, dedupe | `apps/on-call`, synchronous | Page path |
+| Shift and override resolution, page creation | `apps/on-call`, one transaction | Page path |
+| Push delivery with retries | `apps/on-call` worker | Sub-minute SLA |
+| Escalation step after the delay | `apps/on-call` schedules a Cloud Tasks delay and handles the callback | Must not wait on a cron tick |
+| Slack mirror outbox drain | `apps/on-call` worker | Owns its tables; best-effort |
+| Retention purge | `apps/workflows` cron to the on-call HMAC API | Daily maintenance |
+| Device-token expiry sweep | `apps/workflows` cron to the on-call HMAC API | Daily maintenance |
+| Source-degraded detection | `apps/workflows` cron to the on-call HMAC API | Threshold check |
+| Readiness | Computed live, no job | Never stored as a flag |
+
+`apps/workflows` runs an in-process cron, so a deploy restart delays a tick. That
+is acceptable for a purge and unacceptable for a five-minute escalation, which is
+why the escalation timer is a delayed task rather than a cron entry.
+
+All on-call code, routes, worker, and tests live in `apps/on-call`. That needs
+one `oxlint` exemption entry for the app, the same shape as the checker's. The
+dashboard never imports on-call code; it calls the signed HMAC API. A future
+MCP or tRPC surface goes through that API too.
 
 ---
 
@@ -267,7 +416,15 @@ Each shift has:
 - Secondary responder, optional.
 
 The schedule owns one IANA timezone. All shift times are entered and displayed in
-that timezone.
+that timezone. Instants are stored in UTC.
+
+No per-user timezone is stored in the MVP. A distributed team shows the
+schedule-zone time by default and may toggle "your local time" in the browser.
+Page detail may show a responder's device timezone as display only.
+
+Follow-the-sun coverage is an explicit set of regional shift series, never a
+calculation from a viewer's timezone. A page is delivered to the assigned
+responder regardless of their local hour; quiet hours never suppress a page.
 
 Shift boundaries are exact. New shift owns its start instant. Previous shift
 stops at that same instant.
@@ -621,6 +778,11 @@ Default delay: five minutes. Whether it is fixed or configurable remains open.
 
 Third and later responders are not paged in MVP.
 
+No fallback channel exists in the MVP. A page is delivered by push only. The
+Slack mirror is an audit copy that never counts as delivery. In beta, a voice
+call retries the same step after its push attempts are terminal; it never adds a
+step or changes the order.
+
 Device readiness changes the wait, not the step order.
 
 - If the target has no reachable device, record an unreachable step and escalate
@@ -870,6 +1032,7 @@ All workspace members who can view on-call pages see:
 - Acknowledgement surface.
 - Source and severity.
 - Delivery summary.
+- Slack mirror state when a channel is configured.
 
 Admins see full delivery attempts, provider errors, and receipts. Members see
 success or failure summary without raw provider diagnostics, and full detail for
@@ -901,6 +1064,8 @@ role-gated with future permissions. Raw payloads are not displayed in the MVP.
 | Provider diagnostics | No |
 | Raw event payload | No |
 | Source secret | Only at creation or rotation |
+| Slack mirror timeline | Yes. Read-only copy of the same facts |
+| Slack mirror delivery error | Warning only, never a delivery failure |
 | Configuration audit view | Deferred |
 
 Responder is an assignment. In the MVP every workspace member may configure the
@@ -950,6 +1115,9 @@ Not in MVP:
 - Delegated source-owner role.
 - Role-based permissions and on-call API scopes.
 - Audit export.
+- Acknowledging or resolving from Slack.
+- One Slack channel per page.
+- Voice wake-up fallback. Beta scope, not MVP.
 
 Open:
 
@@ -1166,7 +1334,8 @@ does not decide staffing for the team.
 6. A terminal failure for every device of a step counts as no acknowledgement.
 7. If no secondary exists, keep the page open with a visible unreachable warning.
 8. Device changes affect the next step only. Fired steps stay immutable.
-9. No fallback channel exists in the MVP.
+9. No fallback channel exists in the MVP. The beta voice call retries the same
+   step after its push attempts are terminal; it is not a new step.
 
 ### 8.6 Source activation
 
@@ -1193,6 +1362,10 @@ battery.
 
 State this in the product. Page detail shows delivery attempts, not assumed
 receipt.
+
+This limit applies to paging only. The Slack mirror is an audit copy and never
+counts as a delivered page. The beta voice fallback is a second wake-up attempt,
+not a substitute for a Ready device.
 
 ### 8.9 Acceptance scenarios
 
@@ -1469,6 +1642,16 @@ Shows:
 - Create override on success.
 - Confirm cover and result before save.
 
+#### 10.2.7 Slack mirror
+
+- Connect the workspace Slack app when it is not connected.
+- Type or pick a channel; resolve it to a channel ID on save.
+- Reject a channel the bot cannot post to, and reject archived channels.
+- Send a test message.
+- Show channel name, connected state, and last successful mirror.
+- Show "needs reconnect" when the install is revoked or scopes are missing.
+- Disable the mirror without losing the page timeline.
+
 ### 10.3 Out of scope
 
 - OpenStatus monitor attachment.
@@ -1478,6 +1661,7 @@ Shows:
 - Provider-specific integration setup.
 - Billing.
 - Full incident management.
+- Slack card actions and per-page channels.
 
 ### 10.4 Required states
 
@@ -1514,6 +1698,9 @@ Every screen needs:
 10. Self-removal blocked when cover is partial.
 11. Self-removal succeeds with full cover.
 12. Coverage and device warnings are visible before an incident.
+13. A member connects `#on-call` and a test message arrives.
+14. A page appears in the channel, with thread replies for each lifecycle event.
+15. Slack failure shows a warning and does not change page state.
 
 ---
 
@@ -1529,11 +1716,12 @@ The MVP uses workspace membership as the only on-call gate.
 
 - Any workspace member may view and configure schedules, shifts, series,
   overrides, event sources, routes, and pages.
+- Any workspace member may connect or disable the workspace Slack mirror.
 - Any workspace member may acknowledge and resolve.
 - No owner or admin branch exists inside the on-call product.
 - No on-call API key scopes exist.
 - Existing platform roles still exist elsewhere. The on-call MVP does not read
-  them.
+  them, including `usersToWorkspaces.role`; it checks membership only.
 
 Two safeguards remain, and neither is role-based:
 
@@ -1695,6 +1883,8 @@ The structure below is ready. The numbers and a few behaviours are open.
 | Audit log | Configuration and page actions | Medium |
 | Dedupe identity | Provider event id hash | Low |
 | Device token | Hashed token, device metadata | High if leaked |
+| Slack mirror outbox | Channel ID, message timestamp, status | Low |
+| Verified phone number (beta) | E.164 number, verification time | High. PII and a call target |
 | Deleted workspace | All of the above | Highest during the deletion window |
 
 ### 12.2 Retention options
@@ -1710,6 +1900,8 @@ Three coherent postures. None is locked.
 | Audit log | 90 days | 180 days | 365 days |
 | Dedupe identity | 7 days | 30 days | 30 days |
 | Revoked device token | 7 days | 30 days | 90 days |
+| Slack mirror outbox | 7 days | 30 days | 90 days |
+| Verified phone number (beta) | Kept while the member is in the workspace | Same | Same |
 | Deleted workspace | 30 days | 30 days | 30 days |
 
 Tradeoffs:
@@ -1782,6 +1974,10 @@ source is not an authentication failure.
 - Health reports the last successful purge and the rows removed.
 - A failed purge is a health warning, not a silent log line.
 - Support can count expired rows without deleting them.
+- The Slack mirror outbox follows the same purge. Messages already posted stay
+  in Slack under Slack's own retention.
+- A verified phone number is deleted when the member leaves the workspace, not
+  on a timer.
 
 ### 12.8 Security and compliance
 
@@ -1792,6 +1988,8 @@ source is not an authentication failure.
 - Workspace deletion starts a 30-day clock. State what survives and why.
 - Legal hold is out of scope for the MVP. Say so explicitly.
 - A partner data-processing agreement must state the chosen windows.
+- A beta phone number is personal data: encrypted at rest, masked in every
+  surface, never included in a push body, a Slack message, or a log line.
 
 ### 12.9 Open questions
 
@@ -1824,6 +2022,8 @@ source is not an authentication failure.
 11. Disabled source is not counted as an auth failure.
 12. Workspace deletion removes rows inside the deletion window.
 13. Support can count expired rows without deleting them.
+14. Slack mirror outbox rows are purged; messages already posted are unaffected.
+15. A verified phone number is removed when the member leaves the workspace.
 
 ### 12.11 Next step
 
@@ -1856,10 +2056,19 @@ phone.
 
 ### 13.3 Milestones
 
+The dashboard is a first-class path, not an end-stage polish. Browser auth and
+the dashboard-to-on-call call reuse existing NextAuth and HMAC work, and browser
+tests run far faster than device tests. Mobile external work still starts in M0
+so it never becomes the bottleneck.
+
 #### M0 — Decisions and external starts
 
 - Confirm acknowledgement notification and audit visibility rules.
+- Confirm the Slack mirror is read-only and one channel per workspace.
+- Confirm voice fallback is beta scope.
 - Record MVP access rule: workspace membership only. Permissions deferred.
+- Confirm `apps/on-call` as its own deployable and the `apps/workflows`
+  boundary for wall-clock jobs.
 - Close mobile capability set.
 - Senior review of retention and failure handling.
 - Hosting target deferred. Decide when a deploy is required.
@@ -1871,19 +2080,23 @@ phone.
 **Evidence:** named decisions, external applications submitted, sample payloads
 in hand.
 
-#### M1 — Schedule calendar
+#### M1 — Schedule calendar and dashboard shell
 
+- On-call service skeleton: Hono, Effect layers, HMAC API, health.
+- Dashboard shell and overview.
 - One-time shifts.
 - Recurring shift series.
 - Exceptions and edit scopes.
 - Overlap and gap validation.
 - Four-week preview.
 - Overrides and self-removal cover check.
+- Direct signed server-to-server call from dashboard to on-call.
 
 **Evidence:** a user defines four weeks of coverage and repeats it. Three-person
-rotation is created through three explicit series.
+rotation is created through three explicit series. The overview reads the
+current primary and secondary from the on-call service, not from a fixture.
 
-#### M2 — Generic webhook ingestion
+#### M2 — Generic webhook ingestion and source UI
 
 - Source instance and secret.
 - Signed request validation.
@@ -1893,11 +2106,13 @@ rotation is created through three explicit series.
 - Deduplication.
 - Open, update, resolve.
 - Severity routes.
+- Source setup screen, event list, and error log.
+- Secret shown once with a rotate action.
 
 **Evidence:** two different senders deliver real-shaped events. Duplicate and
 resolve behave correctly.
 
-#### M3 — Escalation and acknowledgement
+#### M3 — Escalation, acknowledgement, and page detail
 
 - Create page from event.
 - Page primary.
@@ -1909,10 +2124,13 @@ resolve behave correctly.
 - Delivery, acknowledgement, and escalation history.
 - Immutable step snapshots across shift and override boundaries.
 - Restart safety.
+- Page list and page detail with the full timeline.
+- Readiness warnings and source activation gate on Ready devices.
 
 **Evidence:** primary does not answer; secondary is paged; acknowledgement stops
 escalation; paged responders see who acknowledged; page history distinguishes
-paged roster from current roster.
+paged roster from current roster. A member can run the whole path from the
+dashboard, without the mobile app.
 
 #### M4 — Mobile push
 
@@ -1941,21 +2159,22 @@ The browser handoff issues a device token, and a revoked token returns to sign-i
 **Evidence:** iPhone and Android both alert with DND enabled to the approved
 platform level. A stale or revoked device shows Unknown or Unreachable.
 
-#### M6 — Self-service dashboard
+#### M6 — Self-service polish and Slack mirror
 
-- Overview.
-- Shift calendar.
-- Source setup and log.
-- Page list and detail.
-- Self-removal.
+- Self-removal request flow in the dashboard.
 - Readiness badges and unready save confirmation.
-- Source activation gate on Ready devices.
-- Direct signed server-to-server call to on-call.
-- Warning states.
+- Empty, loading, error, and session-expired states across screens.
+- Coverage, missing-secondary, and unreachable-responder warnings.
+- Slack mirror: connect channel, resolve name to ID, test message, outbox
+  drain, root card update, thread replies.
+- Shared `packages/slack`, with `packages/subscriptions` refactored onto it.
+- `apps/workflows` wall-clock jobs, each calling the on-call HMAC API: retention
+  purge, device-token expiry, source-degraded detection.
 
 **Evidence:** a design partner configures a shift and source without support. An
-unready responder produces a warning and a recorded confirmation. Activation is
-blocked with zero Ready devices.
+unready responder produces a warning and a recorded confirmation. A real page
+appears in one Slack channel with a thread for each lifecycle event, and killing
+the Slack install does not change page state.
 
 #### M7 — Internal dogfood
 
@@ -1979,32 +2198,59 @@ blocked with zero Ready devices.
 
 **Evidence:** beta exit gates in [§14.9](#149-exit-gates).
 
+#### M9 — Voice wake-up fallback (beta window)
+
+Runs inside M8 once beta is stable. It does not gate beta entry and is not on
+the critical path.
+
+- `on_call_contact`: workspace-scoped E.164 number, verified by OTP or test call.
+- Masked in every surface. Never in a push body, Slack message, or log line.
+- `voice` delivery channel through Twilio Programmable Voice. No recording.
+- Call fires only after the push attempts for that step are terminal, or after a
+  short sub-delay with no acknowledgement. Never in parallel with push.
+- The call is a wake-up channel, not an acknowledgement surface. Answering marks
+  delivered; acknowledgement still happens in the app or dashboard.
+- Onboarding step: add the calling number to Favorites, or enable Repeated
+  Calls. The platform cannot add itself to the DND allow-list.
+- Readiness shows whether the number is verified and the allow-list step is
+  done. It never replaces the Ready push device gate.
+
+**Evidence:** a phone with DND on, push silenced, still wakes its owner from a
+voice call, and the acknowledgement is recorded with the correct surface.
+
 ### 13.4 Dependency order
 
 ```text
 M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7 -> M8
 ```
 
+M9 runs inside the M8 beta window.
+
 Parallel work:
 
 - Mobile project and entitlement from M0.
-- Dashboard shell from M1.
+- Dashboard shell from M1, then built up in M2 and M3.
 - Partner recruitment from M0.
 - Security and retention review before M7.
+- Slack mechanics extraction can start once M3 lands.
 
-M5 can run alongside M3 and M4, but release waits for DND evidence.
+M5 can run alongside M3 and M4, but release waits for DND evidence. M9 never
+blocks the beta gate. The Slack levels 2 and 3 in
+[§2.7](#27-slack-audit-mirror) have no milestone until a partner asks.
 
 ### 13.5 Critical path
 
-1. Schedule calendar.
+1. Schedule calendar and dashboard shell.
 2. Generic webhook ingestion.
-3. Escalation engine.
+3. Escalation engine and page detail.
 4. Push delivery.
 5. DND proof.
-6. Self-service setup.
+6. Slack audit mirror.
 
 External approval and physical devices are on the same path. Do not treat them
 as end-stage polish.
+
+The voice fallback and the Slack levels 2 and 3 are not on the critical path.
 
 ### 13.6 Quality gates per milestone
 
@@ -2078,10 +2324,13 @@ Partner agrees to:
 - Install app on every responder phone.
 - Grant notification and DND permissions.
 - Configure at least one real event source.
+- Connect one Slack channel for the audit mirror.
 - Run onboarding test page.
 - Run one escalation and one DND drill.
 - Report missed, late, duplicate, or false pages.
 - Join a weekly 20-minute check-in for two weeks.
+- In the voice beta: verify a phone number and add the calling number to
+  Favorites or enable Repeated Calls.
 
 ### 14.4 Onboarding flow
 
@@ -2093,10 +2342,12 @@ Partner agrees to:
 6. Create Generic Webhook source.
 7. Send sample payload and confirm parsing.
 8. Map severity and route.
-9. Send test page.
-10. Acknowledge test page.
-11. Run a planned escalation drill.
-12. Run one week of real coverage.
+9. Connect the Slack audit channel and send a test message.
+10. Send test page.
+11. Acknowledge test page.
+12. Confirm the page appears in Slack with its thread.
+13. Run a planned escalation drill.
+14. Run one week of real coverage.
 
 ### 14.5 Fire drills
 
@@ -2112,6 +2363,9 @@ Before beta exit, each partner completes:
 - Unreachable primary escalates immediately.
 - Partial-cover self-removal blocked.
 - Full-cover self-removal succeeds.
+- Slack mirror shows the full page timeline.
+- Breaking the Slack install leaves the page unaffected.
+- In the voice beta: DND-on, push silenced, the call wakes the responder.
 
 ### 14.6 Metrics
 
@@ -2130,6 +2384,7 @@ Instrument from first partner:
 - Shifts saved with an unready responder.
 - Terminal delivery failures.
 - Coverage gaps.
+- Slack mirror delivery failures and reconnects.
 - Partner willingness to continue.
 
 Targets:
@@ -2176,6 +2431,7 @@ Record requests. Do not add scope during beta without explicit cut.
 - At least one real incident handled.
 - Source setup works without engineering help.
 - Android and iOS DND paths both validated.
+- Slack mirror posted every lifecycle event of at least one real page.
 - Support runbook exercised.
 - Open decisions either closed or explicitly accepted.
 
@@ -2211,7 +2467,14 @@ Choose one:
 | OpenStatus monitors | Excluded from MVP on-call |
 | Source instances | Multiple per workspace |
 | Cross-source correlation | Not in MVP |
-| Paging channel | Native push only |
+| Paging channel | Native push only; Slack never pages |
+| Slack mirror | Read-only audit; one workspace channel with threads |
+| Slack mirror scope | One channel per workspace in MVP; `schedule_id` nullable |
+| Slack acknowledgement | Not in MVP; card designed for post-MVP buttons |
+| Voice fallback | Beta window; delivery only, no DTMF acknowledgement |
+| Schedule timezone | One IANA zone per schedule; no per-user timezone |
+| On-call deployable | `apps/on-call` owns paging; `apps/workflows` owns wall-clock jobs over HMAC |
+| Workspace role | Never read; membership is the only gate |
 | Acknowledgement | Any workspace member |
 | Actor visibility | Page records who acknowledged and when |
 | Override scope | Replaces role for window, does not edit shift |
@@ -2273,6 +2536,9 @@ Choose one:
 | Permanent iOS ceiling | Partner commitment | Accept Time Sensitive if Critical Alerts refused, state clearly |
 | Billing gate | Public launch | Not enforced during beta |
 | Beta support owner | Before beta | Named person with escalation path |
+| Slack levels 2 and 3 | Partner demand | Build on the [§2.7](#27-slack-audit-mirror) seams; no channel lifecycle before it is asked for |
+| Voice provider | Voice beta build | Twilio Programmable Voice; no recording |
+| DTMF acknowledgement | Post-beta | Not in beta; voice is delivery only |
 
 ### 15.3 Risks
 
@@ -2291,6 +2557,11 @@ Choose one:
 | Docs drift | Plan and specs disagree | Reconcile before implementation |
 | External approval delays | Apple or store review | Start in M0; maintain Time Sensitive fallback |
 | Membership-only access | Any member can rotate a source secret | Show secrets once, never return them, audit rotation |
+| Slack failure mistaken for page failure | Partner reads a missing Slack message as a missed page | Mirror failures are warnings; Slack is never the paging channel |
+| Slack firehose unreadable | Many concurrent pages in one channel | Trigger for level 3 per-page channels |
+| Channel renamed or bot removed | Mirror sends fail | Send by channel ID; terminal error disables the mirror and warns |
+| Voice call cannot bypass DND | User has not added the number to Favorites | Onboarding step plus a readiness hint; never treated as a paging guarantee |
+| Cron delays paging | Escalation timer placed in a workflows cron | Escalation uses a Cloud Tasks delay from on-call, never a cron tick |
 | Unready responder silently staffed | Shift saved with no reachable device | Warn, confirm, show badge, escalate on terminal failure |
 | Retention decided ad hoc | Beta nears with no signed posture | Block beta; senior review in [§12](#12-retention-and-failure-handling-open) |
 | No senior owner named | Open questions 1 to 11 drift | Name the owner before beta planning closes |
@@ -2306,8 +2577,11 @@ Before implementation:
 - Remove monitor attachment from dashboard plan.
 - Replace 200-monitor load test with webhook event load.
 - Add event-source screens to design.
+- Add the Slack mirror settings screen to design.
 - Remove multiple-schedule example from MVP design.
 - Align index with this plan set.
+- Record the `apps/on-call` deployable and the `apps/workflows` boundary in
+  `TECH.md`.
 
 ### 15.5 Decision process
 
@@ -2327,6 +2601,8 @@ and on-call API scopes are deferred. Continue with:
 1. Senior review of retention and failure handling.
 2. Mobile capability set before the mobile build. Its sub-questions stay open.
 3. Hosting target when a deploy is required. Deferred.
+4. Voice fallback design for the beta window. Provider, OTP method, and the
+   answer-versus-acknowledge semantics.
 
 No delivery owners and no capacity are assigned. Work is ordered by dependency
 and evidence. No dates until ownership exists.
@@ -2341,6 +2617,7 @@ Finish with delivery milestones that have named owners and capacity.
 
 | Part | Scenarios |
 | --- | --- |
+| [2.7](#27-slack-audit-mirror) | Slack audit mirror (6) |
 | [3.11](#311-acceptance-scenarios) | Schedule calendar (14) |
 | [4.12](#412-acceptance-scenarios) | Event sources (10) |
 | [5.10](#510-acceptance-scenarios) | Escalation and pages (17) |
@@ -2348,8 +2625,8 @@ Finish with delivery milestones that have named owners and capacity.
 | [7.10](#710-acceptance-scenarios) | Mobile and push (12) |
 | [8.9](#89-acceptance-scenarios) | Device readiness (16) |
 | [9.10](#910-acceptance-scenarios) | Identity and access (13) |
-| [10.5](#105-acceptance-scenarios) | Dashboard (12) |
-| [12.10](#1210-acceptance-scenarios) | Retention and failures (13) |
+| [10.5](#105-acceptance-scenarios) | Dashboard (15) |
+| [12.10](#1210-acceptance-scenarios) | Retention and failures (15) |
 
 ### 16.2 MVP success checklist
 
@@ -2367,3 +2644,5 @@ From [§2.5](#25-mvp-success-conditions), restated as the gate for beta entry:
 - [ ] A service restart did not lose a persisted event or escalation.
 - [ ] A terminal delivery failure escalated without waiting the full delay.
 - [ ] Source activation was blocked while the workspace had no Ready device.
+- [ ] A page appeared in the configured Slack channel with one message per
+      lifecycle event and no page delay caused by a Slack failure.

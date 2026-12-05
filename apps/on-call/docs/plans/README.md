@@ -18,7 +18,10 @@ source in the MVP.
 ## Reading order
 
 Read [`ON-CALL-MVP-PLAN.md`](./ON-CALL-MVP-PLAN.md) first. It is the
-consolidated document; the numbered files below are kept for history.
+consolidated document; the numbered files below are kept for history. It also
+carries decisions made after they were written: the read-only Slack audit
+mirror, the beta voice fallback, the dashboard-first build order, schedule-owned
+timezones only, and the `apps/on-call` / `apps/workflows` boundary.
 
 | Order | File | Covers | Status |
 | --- | --- | --- | --- |
