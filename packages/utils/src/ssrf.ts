@@ -67,7 +67,8 @@ function isBlockedIPv6(ip: string): boolean {
 }
 
 function isBlockedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  // A trailing dot is the same fully qualified name ("localhost.")
+  const lower = hostname.toLowerCase().replace(/\.$/, "");
   if (BLOCKED_HOSTNAMES.has(lower)) return true;
 
   // Check if hostname is a raw IP address
