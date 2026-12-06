@@ -1,7 +1,6 @@
 import { and, eq, gte, inArray } from "@openstatus/db";
 import {
   frozenMonitorUptime,
-  type FrozenMonitorUptimeDay,
   frozenMonitorUptimeDaySchema,
   pageConfigurationSchema,
 } from "@openstatus/db/src/schema";
@@ -20,33 +19,39 @@ import {
   reportsOnlyDowntimeMs,
   requestsTally,
 } from "../status-timeline";
+import type { LocalDayCount } from "./buckets";
 import { monthRange } from "./compute";
-import { fetchLiveDays } from "./live";
+import {
+  type HistoryAnnotations,
+  historyAnnotations,
+} from "./history-annotations";
+import {
+  fetchLiveDays,
+  liveRunsPipes,
+  liveStatusPipes,
+  type FrozenMonth,
+  type LocalDays,
+  mergeLocalDays,
+} from "./live";
+import {
+  canonicalTimeZone,
+  historyStart,
+  monthOf,
+  monthsBetween,
+} from "./months";
 import type { Counts } from "./quorum";
 import {
   FREEZE_CUTOFF_MS,
   type UptimeFreezePipes,
   countsRuns,
   type UptimeRunsPipes,
-  uptimeFreezePipes,
-  uptimeRunsPipes,
 } from "./run";
 import { GetUptimeHistoryInput } from "./schemas";
 
-const HISTORY_MONTHS = 24;
+type DayCount = LocalDayCount;
 
-const WINDOWS = [6, 12, 24] as const;
-type HistoryWindowKey = "6" | "12" | "24";
-
-// safe because HistoryWindowKey is exactly the string form of each WINDOWS entry
-function windowKey(w: (typeof WINDOWS)[number]): HistoryWindowKey {
-  return String(w) as HistoryWindowKey;
-}
-
-type DayCount = { day: string; ok: number; degraded: number; error: number };
-
-// native-unit numerators kept alongside the percentage so rolling windows
-// stay additive (checks for requests mode, milliseconds for event math);
+// native-unit numerators kept alongside the percentage so totals stay
+// additive (checks for requests mode, milliseconds for event math);
 // averaging monthly percentages would weigh a 2-day month like a full one
 type MonthValue = {
   percentage: number;
@@ -64,8 +69,8 @@ type UptimeHistoryValue = Counts & { percentage: number };
 type HistoryValues = {
   /** "YYYY-MM" → month; null = no data recorded, NEVER "down" */
   months: Record<string, UptimeHistoryValue | null>;
-  /** counts are the sums of the window's month counts */
-  rolling: Record<HistoryWindowKey, UptimeHistoryValue | null>;
+  /** counts are the sums of the month counts */
+  total: UptimeHistoryValue | null;
 };
 
 function timeMonth(up: number, total: number): MonthValue {
@@ -91,42 +96,40 @@ type UptimeHistoryRow = HistoryValues & {
     /** for event links, null for static components */
     monitorId: number | null;
   };
-  /** unit of `months` and `rolling` */
+  /** unit of `months` and `total` */
   unit: "requests" | "time";
   /** the same months counted per run, for monitors counted per request */
   runs: HistoryValues | null;
   /** component events in the window; clients bucket per month by overlap */
   events: UptimeHistoryEvent[];
-};
+} & HistoryAnnotations;
 
 type UptimeHistoryResult = {
-  mode: "requests" | "duration" | "manual";
-  /** oldest → newest, length HISTORY_MONTHS, last entry = current month */
+  mode: "requests" | "runs" | "duration" | "manual";
+  /** what the public status page counts; differs from `mode` on an override */
+  configuredMode: "requests" | "runs" | "duration" | "manual";
+  /** the page's zone that months and days are grouped in */
+  timeZone: string;
+  /** oldest → newest, as many as the plan keeps, last entry = current month */
   months: string[];
   createdAt: Date | null;
   /** live counts failed for a monitor, so recent months may be missing */
   partial: boolean;
   /** live run verdicts failed, or the live counts they attach to */
   runsPartial: boolean;
-  summary: Record<
-    HistoryWindowKey,
-    { uptime: number | null; runsUptime: number | null; reports: number }
-  >;
+  summary: {
+    uptime: number | null;
+    runsUptime: number | null;
+    reports: number;
+  };
   rows: UptimeHistoryRow[];
 };
 
-function monthKeys(now: Date): string[] {
-  return Array.from({ length: HISTORY_MONTHS }, (_, i) => {
-    const d = new Date(
-      Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth() - (HISTORY_MONTHS - 1 - i),
-        1,
-      ),
-    );
-    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-    return `${d.getUTCFullYear()}-${mm}`;
-  });
+function monthKeys(now: Date, timeZone: string, count: number): string[] {
+  return monthsBetween(
+    historyStart(now, count, timeZone),
+    monthOf(now, timeZone),
+  ).map((m) => m.slice(0, 7));
 }
 
 function requestsMonth(days: DayCount[] | null): MonthValue {
@@ -139,6 +142,10 @@ function requestsMonth(days: DayCount[] | null): MonthValue {
     shown.degraded += d.degraded;
     shown.error += d.error;
   }
+  // regrouped days carry fractional totals; round only what is shown
+  shown.ok = Math.round(shown.ok);
+  shown.degraded = Math.round(shown.degraded);
+  shown.error = Math.round(shown.error);
   return { percentage: floorPct(up / total), up, total, shown };
 }
 
@@ -146,6 +153,7 @@ function durationMonth(
   days: DayCount[] | null,
   events: Event[],
   nowMs: number,
+  timeZone: string,
 ): MonthValue {
   // denominator = days with checks, matching getUptime's data.length; frozen
   // months are zero-filled so counting all days would inflate sparse months
@@ -156,7 +164,9 @@ function durationMonth(
   // downtime is clipped to the checked days (a paused stretch can't exceed
   // the denominator) and the in-progress day is clamped to elapsed time so
   // 2h down on the 2nd isn't diluted by the rest of today
-  const windows = withChecks.map((d) => dayWindow(d.day));
+  const windows = withChecks.map(
+    (d) => d.covered ?? dayWindow(d.day, timeZone),
+  );
   const { segments, totalMs } = dayCoverage(windows, nowMs);
   if (segments.length === 0 || totalMs <= 0) return null;
   const window = {
@@ -172,9 +182,10 @@ function eventOnlyMonth(
   events: Event[],
   key: string,
   nowMs: number,
+  timeZone: string,
   notBeforeMs?: number,
 ): MonthValue {
-  const { start, end } = monthRange(`${key}-01`);
+  const { start, end } = monthRange(`${key}-01`, timeZone);
   // months fully before the component existed are "no data", not fake 100%
   if (notBeforeMs !== undefined && end <= notBeforeMs) return null;
   const clampedEnd = Math.min(end, nowMs);
@@ -196,9 +207,10 @@ function heartbeatMonth(
   nowMs: number,
   coverageStartMs: number | null,
   reportsOnly: boolean,
+  timeZone: string,
 ): MonthValue {
   if (coverageStartMs === null) return null;
-  const { start, end } = monthRange(`${key}-01`);
+  const { start, end } = monthRange(`${key}-01`, timeZone);
   const from = Math.max(start, coverageStartMs);
   const to = Math.min(end, nowMs);
   if (to <= from) return null;
@@ -214,22 +226,17 @@ function historyValues(
   months: string[],
   values: Map<string, MonthValue>,
 ): HistoryValues {
-  const rolling = {} as HistoryValues["rolling"];
-  for (const w of WINDOWS) {
-    let up = 0;
-    let total = 0;
-    const shown = { ok: 0, degraded: 0, error: 0 };
-    for (const key of months.slice(-w)) {
-      const v = values.get(key);
-      if (!v) continue;
-      up += v.up;
-      total += v.total;
-      shown.ok += v.shown.ok;
-      shown.degraded += v.shown.degraded;
-      shown.error += v.shown.error;
-    }
-    rolling[windowKey(w)] =
-      total > 0 ? { percentage: floorPct(up / total), ...shown } : null;
+  let up = 0;
+  let total = 0;
+  const shown = { ok: 0, degraded: 0, error: 0 };
+  for (const key of months) {
+    const v = values.get(key);
+    if (!v) continue;
+    up += v.up;
+    total += v.total;
+    shown.ok += v.shown.ok;
+    shown.degraded += v.shown.degraded;
+    shown.error += v.shown.error;
   }
   return {
     months: Object.fromEntries(
@@ -238,7 +245,7 @@ function historyValues(
         return [k, v ? { percentage: v.percentage, ...v.shown } : null];
       }),
     ),
-    rolling,
+    total: total > 0 ? { percentage: floorPct(up / total), ...shown } : null,
   };
 }
 
@@ -266,9 +273,11 @@ export async function getUptimeHistory(args: {
   const { ctx } = args;
   requireScope(ctx, "monitors:read");
   const input = GetUptimeHistoryInput.parse(args.input);
-  if (!ctx.workspace.limits["uptime-history"]) {
+  const limit = ctx.workspace.limits["uptime-history"];
+  if (!limit) {
     throw new ForbiddenError("Uptime history is not enabled on this plan.");
   }
+  const historyMonths = Math.min(input.months ?? 12, limit);
   const db = getReadDb(ctx);
   const now = args.now ?? new Date();
   const nowMs = now.getTime();
@@ -305,11 +314,18 @@ export async function getUptimeHistory(args: {
   const configuration = pageConfigurationSchema.safeParse(
     _page.configuration ?? {},
   );
-  const mode = configuration.success ? configuration.data.value : "requests";
+  // a reports-only page counts reports whatever `value` was left at
+  const configuredMode = !configuration.success
+    ? "requests"
+    : configuration.data.type === "manual"
+      ? "manual"
+      : configuration.data.value;
+  const mode = input.mode ?? configuredMode;
+  // both count checks; each row carries requests and runs, the client picks
+  const countsRequests = mode === "requests" || mode === "runs";
 
-  const months = monthKeys(now);
-  const currentKey = months[months.length - 1];
-  const previousKey = months[months.length - 2];
+  const timeZone = canonicalTimeZone(_page.defaultTimezone) ?? "UTC";
+  const months = monthKeys(now, timeZone, historyMonths);
 
   const components = _page.pageComponents;
   const monitorIds = [
@@ -344,9 +360,10 @@ export async function getUptimeHistory(args: {
   const tb = ctx.tb ?? defaultTb;
   const liveReads = fetchLiveDays({
     monitors: components.flatMap((c) => (c.monitor ? [c.monitor] : [])),
-    pipes: args.pipes ?? uptimeFreezePipes(tb),
-    runsPipes:
-      mode === "requests" ? (args.runsPipes ?? uptimeRunsPipes(tb)) : undefined,
+    pipes: args.pipes ?? liveStatusPipes(tb, timeZone),
+    runsPipes: countsRequests
+      ? (args.runsPipes ?? liveRunsPipes(tb, timeZone))
+      : undefined,
     sleep: args.sleep,
   });
 
@@ -358,29 +375,36 @@ export async function getUptimeHistory(args: {
       failedRunsMonitorIds: liveRunsFailed,
     },
   ] = await Promise.all([dbReads, liveReads]);
-  const frozenByKey = new Map(
-    frozenRows.map((r) => [
-      `${r.monitorId}:${r.month.slice(0, 7)}`,
-      frozenMonitorUptimeDaySchema.array().parse(r.days),
-    ]),
-  );
+  const frozenByMonitor = new Map<number, FrozenMonth[]>();
+  for (const r of frozenRows) {
+    const list = frozenByMonitor.get(r.monitorId) ?? [];
+    list.push({
+      month: r.month,
+      days: frozenMonitorUptimeDaySchema.array().parse(r.days),
+    });
+    frozenByMonitor.set(r.monitorId, list);
+  }
 
-  function daysFor(
-    monitorId: number,
-    key: string,
-  ): FrozenMonitorUptimeDay[] | null {
-    const frozen = frozenByKey.get(`${monitorId}:${key}`);
-    if (frozen && key !== currentKey) return frozen;
-    // Unfrozen months need full retention coverage, just like the freeze job.
-    const isLive =
-      key === currentKey ||
-      (key === previousKey &&
-        nowMs - monthRange(`${key}-01`).start < FREEZE_CUTOFF_MS);
-    if (!isLive || liveFailed.has(String(monitorId))) return null;
-    const days = [...(liveDays.get(String(monitorId))?.values() ?? [])]
-      .filter((d) => d.day.startsWith(key))
-      .sort((a, b) => (a.day < b.day ? -1 : 1));
-    return days.length > 0 ? days : null;
+  const heartbeatIds = new Set(
+    components.flatMap((c) =>
+      c.monitor?.jobType === "heartbeat" ? [c.monitor.id] : [],
+    ),
+  );
+  const localByMonitor = new Map<number, LocalDays>();
+  function localDaysOf(monitorId: number) {
+    let local = localByMonitor.get(monitorId);
+    if (!local) {
+      local = mergeLocalDays({
+        frozen: frozenByMonitor.get(monitorId) ?? [],
+        live: liveFailed.has(String(monitorId))
+          ? []
+          : (liveDays.get(String(monitorId))?.values() ?? []),
+        timeZone,
+        quarterHours: !heartbeatIds.has(monitorId),
+      });
+      localByMonitor.set(monitorId, local);
+    }
+    return local;
   }
 
   // a day without `runs` is left out of the runs view, never derived
@@ -389,104 +413,119 @@ export async function getUptimeHistory(args: {
     key: string,
     metric: "requests" | "runs" = "requests",
   ): DayCount[] | null {
-    const days = daysFor(monitorId, key);
-    if (!days) return null;
-    return days.flatMap((d) => {
-      const counts = d[metric];
-      return counts ? [{ day: d.day, ...counts }] : [];
-    });
+    const frozen = frozenByMonitor
+      .get(monitorId)
+      ?.some((r) => r.month.startsWith(key));
+    // Unfrozen months need full retention coverage, just like the freeze job.
+    const isLive =
+      nowMs - monthRange(`${key}-01`, timeZone).start < FREEZE_CUTOFF_MS;
+    if (!frozen && (!isLive || liveFailed.has(String(monitorId)))) return null;
+    const days = localDaysOf(monitorId)[metric].filter((d) =>
+      d.day.startsWith(key),
+    );
+    return days.length > 0 ? days : null;
   }
 
-  const pastDays = HISTORY_MONTHS * 31 + 7;
-  const rows: UptimeHistoryRow[] = components.map((c) => {
-    const events = getEvents({
-      maintenances: _page.maintenances,
-      incidents: c.monitor?.monitorIncidents ?? [],
-      reports: _page.statusReports,
-      pageComponentId: c.id,
-      monitorId: c.monitorId ?? undefined,
-      componentType: c.type,
-      pastDays,
-    });
+  const pastDays = historyMonths * 31 + 7;
+  const rows: Omit<UptimeHistoryRow, keyof HistoryAnnotations>[] =
+    components.map((c) => {
+      const events = getEvents({
+        maintenances: _page.maintenances,
+        incidents: c.monitor?.monitorIncidents ?? [],
+        reports: _page.statusReports,
+        pageComponentId: c.id,
+        monitorId: c.monitorId ?? undefined,
+        componentType: c.type,
+        pastDays,
+      });
 
-    const heartbeatId =
-      c.type === "monitor" && c.monitor?.jobType === "heartbeat"
-        ? c.monitorId
-        : null;
-    const heartbeatStart =
-      heartbeatId !== null
-        ? heartbeatCoverageStart(
-            months.flatMap((key) => countsFor(heartbeatId, key) ?? []),
-            events,
-          )
-        : null;
+      const heartbeatId =
+        c.type === "monitor" && c.monitor?.jobType === "heartbeat"
+          ? c.monitorId
+          : null;
+      const heartbeatStart =
+        heartbeatId !== null
+          ? heartbeatCoverageStart(
+              months.flatMap((key) => countsFor(heartbeatId, key) ?? []),
+              events,
+              timeZone,
+            )
+          : null;
 
-    const values = new Map<string, MonthValue>();
-    for (const key of months) {
-      let value: MonthValue = null;
-      if (heartbeatId !== null) {
-        value = heartbeatMonth(
-          events,
-          key,
-          nowMs,
-          heartbeatStart,
-          mode === "manual",
-        );
-      } else if (c.type === "monitor" && c.monitorId !== null) {
-        const days = countsFor(c.monitorId, key);
-        if (mode === "requests") {
-          value = requestsMonth(days);
-        } else if (mode === "duration") {
-          value = durationMonth(days, events, nowMs);
-        } else {
-          // manual mode still keys "did the monitor run" off counts: a
-          // zero-check month has no meaningful uptime in any mode
-          value = days?.some((d) => d.ok + d.degraded + d.error > 0)
-            ? eventOnlyMonth(events, key, nowMs)
-            : null;
-        }
-      } else {
-        value = eventOnlyMonth(
-          events,
-          key,
-          nowMs,
-          c.createdAt?.getTime() ?? undefined,
-        );
-      }
-      values.set(key, value);
-    }
-
-    const requestsId =
-      heartbeatId === null && c.type === "monitor" && mode === "requests"
-        ? c.monitorId
-        : null;
-    const runValues = new Map<string, MonthValue>();
-    if (requestsId !== null) {
+      const values = new Map<string, MonthValue>();
       for (const key of months) {
-        runValues.set(key, requestsMonth(countsFor(requestsId, key, "runs")));
+        let value: MonthValue = null;
+        if (heartbeatId !== null) {
+          value = heartbeatMonth(
+            events,
+            key,
+            nowMs,
+            heartbeatStart,
+            mode === "manual",
+            timeZone,
+          );
+        } else if (c.type === "monitor" && c.monitorId !== null) {
+          const days = countsFor(c.monitorId, key);
+          if (countsRequests) {
+            value = requestsMonth(days);
+          } else if (mode === "duration") {
+            value = durationMonth(days, events, nowMs, timeZone);
+          } else {
+            // manual mode still keys "did the monitor run" off counts: a
+            // zero-check month has no meaningful uptime in any mode
+            value = days?.some((d) => d.ok + d.degraded + d.error > 0)
+              ? eventOnlyMonth(events, key, nowMs, timeZone)
+              : null;
+          }
+        } else {
+          value = eventOnlyMonth(
+            events,
+            key,
+            nowMs,
+            timeZone,
+            c.createdAt?.getTime() ?? undefined,
+          );
+        }
+        values.set(key, value);
       }
-    }
 
-    return {
-      component: {
-        id: c.id,
-        name: c.name,
-        type: c.type === "static" ? ("static" as const) : ("monitor" as const),
-        monitorId: c.monitorId,
-      },
-      unit: requestsId !== null ? ("requests" as const) : ("time" as const),
-      ...historyValues(months, values),
-      runs: requestsId !== null ? historyValues(months, runValues) : null,
-      events: events.map((e) => ({
-        id: e.id,
-        name: e.name,
-        type: e.type,
-        status: e.status,
-        from: e.from,
-        to: e.to,
-      })),
-    };
-  });
+      const requestsId =
+        heartbeatId === null && c.type === "monitor" && countsRequests
+          ? c.monitorId
+          : null;
+      // private-only monitors have no runs; like the public page they keep requests
+      const runsId =
+        requestsId !== null && c.monitor && countsRuns(c.monitor)
+          ? requestsId
+          : null;
+      const runValues = new Map<string, MonthValue>();
+      if (runsId !== null) {
+        for (const key of months) {
+          runValues.set(key, requestsMonth(countsFor(runsId, key, "runs")));
+        }
+      }
+
+      return {
+        component: {
+          id: c.id,
+          name: c.name,
+          type:
+            c.type === "static" ? ("static" as const) : ("monitor" as const),
+          monitorId: c.monitorId,
+        },
+        unit: requestsId !== null ? ("requests" as const) : ("time" as const),
+        ...historyValues(months, values),
+        runs: runsId !== null ? historyValues(months, runValues) : null,
+        events: events.map((e) => ({
+          id: e.id,
+          name: e.name,
+          type: e.type,
+          status: e.status,
+          from: e.from,
+          to: e.to,
+        })),
+      };
+    });
 
   // page-level events (no component filter) for the report metric
   const pageEvents = getEvents({
@@ -496,27 +535,31 @@ export async function getUptimeHistory(args: {
     pastDays,
   });
 
-  const summary = {} as UptimeHistoryResult["summary"];
-  for (const w of WINDOWS) {
-    const windowStart = monthRange(`${months[months.length - w]}-01`).start;
-    const seen = new Set<number>();
-    for (const e of pageEvents) {
-      if (e.type !== "report") continue;
-      const endMs = e.to?.getTime() ?? nowMs;
-      if (e.from.getTime() <= nowMs && endMs >= windowStart) {
-        seen.add(e.id);
-      }
-    }
-    const wk = windowKey(w);
-    summary[wk] = {
-      uptime: averageUptime(rows.map((r) => r.rolling[wk])),
-      runsUptime: averageUptime(rows.map((r) => (r.runs ?? r).rolling[wk])),
-      reports: seen.size,
-    };
+  const annotations = await historyAnnotations({
+    db,
+    workspaceId: ctx.workspace.id,
+    components,
+    sinceMs: nowMs - pastDays * 86_400_000,
+  });
+  const annotatedRows = rows.map((row, i) => ({ ...row, ...annotations[i] }));
+
+  const historyStart = monthRange(`${months[0]}-01`, timeZone).start;
+  const reports = new Set<number>();
+  for (const e of pageEvents) {
+    if (e.type !== "report") continue;
+    const endMs = e.to?.getTime() ?? nowMs;
+    if (e.from.getTime() <= nowMs && endMs >= historyStart) reports.add(e.id);
   }
+  const summary: UptimeHistoryResult["summary"] = {
+    uptime: averageUptime(rows.map((r) => r.total)),
+    runsUptime: averageUptime(rows.map((r) => (r.runs ?? r).total)),
+    reports: reports.size,
+  };
 
   return {
     mode,
+    configuredMode,
+    timeZone,
     months,
     createdAt: _page.createdAt,
     partial: liveFailed.size > 0,
@@ -529,6 +572,6 @@ export async function getUptimeHistory(args: {
           liveFailed.has(String(c.monitor.id)),
       ),
     summary,
-    rows,
+    rows: annotatedRows,
   };
 }

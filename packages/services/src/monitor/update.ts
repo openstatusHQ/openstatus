@@ -14,6 +14,7 @@ import {
   headersToDbJson,
   monitorAuditSnapshot,
   serialiseAssertions,
+  resetMonitorsForPause,
 } from "./internal";
 import {
   BulkUpdateMonitorsInput,
@@ -21,7 +22,6 @@ import {
   UpdateMonitorFollowRedirectsInput,
   UpdateMonitorGeneralInput,
   UpdateMonitorOtelInput,
-  UpdateMonitorPublicInput,
   UpdateMonitorResponseTimeInput,
   UpdateMonitorRetryInput,
 } from "./schemas";
@@ -111,6 +111,9 @@ export async function updateMonitorConfig(args: {
       values.heartbeatGrace = input.heartbeatGrace;
     }
 
+    if (existing.active && input.active === false) {
+      await resetMonitorsForPause({ tx, ctx, monitorIds: [existing.id] });
+    }
     const updated = await tx
       .update(monitor)
       .set(values)
@@ -173,6 +176,9 @@ export async function updateMonitorGeneral(args: {
       );
     }
 
+    if (existing.active && input.active === false) {
+      await resetMonitorsForPause({ tx, ctx, monitorIds: [existing.id] });
+    }
     const updated = await tx
       .update(monitor)
       .set({
@@ -309,36 +315,6 @@ export async function updateMonitorOtel(args: {
   });
 }
 
-export async function updateMonitorPublic(args: {
-  ctx: ServiceContext;
-  input: UpdateMonitorPublicInput;
-}): Promise<void> {
-  const { ctx } = args;
-  requireScope(ctx, "monitors:write");
-  const input = UpdateMonitorPublicInput.parse(args.input);
-  await withTransaction(ctx, async (tx) => {
-    const existing = await getMonitorInWorkspace({
-      tx,
-      id: input.id,
-      workspaceId: ctx.workspace.id,
-    });
-    assertHeartbeatNotPublic(existing, input.public);
-    const updated = await tx
-      .update(monitor)
-      .set({ public: input.public, updatedAt: new Date() })
-      .where(eq(monitor.id, existing.id))
-      .returning()
-      .get();
-    await emitAudit(tx, ctx, {
-      action: "monitor.update",
-      entityType: "monitor",
-      entityId: existing.id,
-      before: await monitorAuditSnapshot(existing),
-      after: await monitorAuditSnapshot(updated),
-    });
-  });
-}
-
 export async function updateMonitorResponseTime(args: {
   ctx: ServiceContext;
   input: UpdateMonitorResponseTimeInput;
@@ -408,6 +384,13 @@ export async function bulkUpdateMonitors(args: {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (input.public !== undefined) set.public = input.public;
     if (input.active !== undefined) set.active = input.active;
+    if (input.active === false) {
+      await resetMonitorsForPause({
+        tx,
+        ctx,
+        monitorIds: existingRows.filter((r) => r.active).map((r) => r.id),
+      });
+    }
 
     // `.returning()` the full rows that actually matched so the audit
     // loop below attributes only what we wrote and carries the new

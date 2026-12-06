@@ -14,6 +14,7 @@ export const ErrorReason = {
   INVALID_NOTIFICATION_DATA: "INVALID_NOTIFICATION_DATA",
   MONITOR_NOT_FOUND: "MONITOR_NOT_FOUND",
   TEST_NOTIFICATION_FAILED: "TEST_NOTIFICATION_FAILED",
+  TEST_NOTIFICATION_RATE_LIMITED: "TEST_NOTIFICATION_RATE_LIMITED",
 } as const;
 
 export type ErrorReason = (typeof ErrorReason)[keyof typeof ErrorReason];
@@ -94,29 +95,6 @@ export function notificationUpdateFailedError(
 }
 
 /**
- * Creates a "notification limit reached" error.
- */
-export function notificationLimitReachedError(): ConnectError {
-  return createError(
-    "You have reached your notification channel limit. Upgrade to add more.",
-    Code.ResourceExhausted,
-    ErrorReason.NOTIFICATION_LIMIT_REACHED,
-  );
-}
-
-/**
- * Creates a "provider not allowed" error for limited providers.
- */
-export function providerNotAllowedError(provider: string): ConnectError {
-  return createError(
-    `The ${provider} provider requires an upgraded plan.`,
-    Code.PermissionDenied,
-    ErrorReason.PROVIDER_NOT_ALLOWED,
-    { provider },
-  );
-}
-
-/**
  * Creates a "provider not supported" error.
  */
 export function providerNotSupportedError(provider: string): ConnectError {
@@ -161,5 +139,18 @@ export function testNotificationFailedError(message: string): ConnectError {
     Code.Internal,
     ErrorReason.TEST_NOTIFICATION_FAILED,
     { message },
+  );
+}
+
+/**
+ * Creates a "too many test notifications" error.
+ */
+export function testNotificationRateLimitedError(
+  message: string,
+): ConnectError {
+  return createError(
+    message,
+    Code.ResourceExhausted,
+    ErrorReason.TEST_NOTIFICATION_RATE_LIMITED,
   );
 }

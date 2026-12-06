@@ -1,9 +1,12 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { CustomMDX } from "../../content/mdx";
-import { getHomePage } from "../../content/utils";
-import { JsonLd } from "../../lib/metadata/json-ld";
-import { getHomeMetadata } from "../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { Prose } from "@/components/content/prose";
+import { HomeAskAi } from "@/content/home-ask-ai";
+import { CustomMDX } from "@/content/mdx";
+import { getHomePage } from "@/content/utils";
+import { getHomeMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDFAQPage,
@@ -12,7 +15,7 @@ import {
   getJsonLDProduct,
   getJsonLDSoftwareApplication,
   getJsonLDWebPage,
-} from "../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 // Demos derive "today" from `new Date()`; re-render so their dates keep moving.
 export const revalidate = 3600;
@@ -33,11 +36,12 @@ export default function Page() {
   ]);
 
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
-      <h1>{homePage.metadata.hero ?? homePage.metadata.title}</h1>
-      <p>{homePage.metadata.description}</p>
+      <HomeAskAi title={homePage.metadata.title} />
+      <Text as="h1">{homePage.metadata.hero ?? homePage.metadata.title}</Text>
+      <Text as="p">{homePage.metadata.description}</Text>
       <CustomMDX source={homePage.content} />
-    </div>
+    </Prose>
   );
 }

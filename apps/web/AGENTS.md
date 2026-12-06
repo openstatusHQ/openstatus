@@ -24,7 +24,7 @@ Never link out to a competitor. Name them as plain text — an external link
 donates domain authority and leaks the conversion.
 
 A dashboard location is a link, not just a bold path:
-`[**Settings > General > API Keys**](https://app.openstatus.dev/settings/general#api-keys)`.
+`[**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys)`.
 For a monitor or status page, put `_` where the id goes
 (`https://app.openstatus.dev/status-pages/_/edit#custom-domain`); the dashboard
 asks which one. Anchors are the `id`s on the dashboard's `FormCard`s and `Section`s.
@@ -103,6 +103,10 @@ its edges. Shoot them with `--aspect 16:9 --device desktop` and check the
 PNG's size before committing. The one exception is an inline image that is
 wide or tall on purpose (a flow diagram, a terminal strip): give it
 `className="img-fit"` and its real `width`/`height`, and it shows whole.
+
+Run `pnpm --filter @openstatus/web images:compress` after adding images
+under `public/assets` or `public/docs`: it re-encodes them losslessly (JPEG at
+q85) and keeps colour profiles. `pnpm verify` fails on any it would shrink.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

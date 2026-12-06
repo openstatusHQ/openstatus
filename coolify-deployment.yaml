@@ -41,10 +41,6 @@ x-common-variables: &common-env # Database Configuration
   # Redis/Queue (Optional)
   UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-http://localhost:6379}
   UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-}
-  QSTASH_CURRENT_SIGNING_KEY: ${QSTASH_CURRENT_SIGNING_KEY:-}
-  QSTASH_NEXT_SIGNING_KEY: ${QSTASH_NEXT_SIGNING_KEY:-}
-  QSTASH_TOKEN: ${QSTASH_TOKEN:-}
-  QSTASH_URL: ${QSTASH_URL:-https://qstash.upstash.io/v1/publish/}
 
   # Google Cloud (Optional)
   GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
@@ -81,7 +77,6 @@ x-common-variables: &common-env # Database Configuration
 
   # External Services
   OPENSTATUS_INGEST_URL: ${OPENSTATUS_INGEST_URL:-https://openstatus-private-location.fly.dev}
-  SCREENSHOT_SERVICE_URL: ${SCREENSHOT_SERVICE_URL:-}
 
   # Development & Testing
   TURBO_ENV_MODE: ${TURBO_ENV_MODE:-loose}
@@ -110,7 +105,8 @@ volumes:
 services:
   # External Dependencies
   libsql:
-    image: ghcr.io/tursodatabase/libsql-server:latest
+    # Pinned so the database server never changes under an existing volume on a pull.
+    image: ghcr.io/tursodatabase/libsql-server:d6c75af
     container_name: openstatus-libsql
     networks:
       - openstatus
@@ -160,6 +156,7 @@ services:
     pull_policy: always
 
   tinybird:
+    # Tinybird publishes no versioned tags, so this one floats.
     image: tinybirdco/tinybird-local:latest
     container_name: openstatus-tinybird
     networks:
@@ -257,6 +254,7 @@ services:
     environment:
       - DB_URL=${DATABASE_URL:-http://libsql:8080}
       - TINYBIRD_URL=${TINYBIRD_URL:-http://tinybird:7181}
+      - TINYBIRD_TOKEN=${TINYBIRD_TOKEN:-${TINY_BIRD_API_KEY:-}}
       - GIN_MODE=release
       - PORT=${PRIVATE_LOCATION_PORT:-8080}
     depends_on:

@@ -1,11 +1,14 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Success, Globe, Close } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Success, Globe } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
+import {
+  DataTableFilterBar,
+  DataTableFilterReset,
+} from "@/components/ui/data-table/data-table-filter-bar";
 
 type Subscriber = RouterOutputs["pageSubscriber"]["list"][number];
 
@@ -43,35 +46,26 @@ export function SubscribersDataTableToolbar({
   const sourceOptions = filterAvailable(SOURCE_OPTIONS, sourceFacets);
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        {table.getColumn("status") && statusOptions.length > 0 && (
-          <DataTableFacetedFilter
-            column={table.getColumn("status")}
-            title="Status"
-            options={statusOptions}
-            icon={Success}
-          />
-        )}
-        {table.getColumn("source") && sourceOptions.length > 0 && (
-          <DataTableFacetedFilter
-            column={table.getColumn("source")}
-            title="Source"
-            options={sourceOptions}
-            icon={Globe}
-          />
-        )}
-        {isFiltered && (
-          <Button
-            variant="ghost"
-            onClick={() => table.resetColumnFilters()}
-            className="h-8 px-2 lg:px-3"
-          >
-            Reset
-            <Close />
-          </Button>
-        )}
-      </div>
-    </div>
+    <DataTableFilterBar>
+      {table.getColumn("status") && statusOptions.length > 0 && (
+        <DataTableFacetedFilter
+          column={table.getColumn("status")}
+          title="Status"
+          options={statusOptions}
+          icon={Success}
+        />
+      )}
+      {table.getColumn("source") && sourceOptions.length > 0 && (
+        <DataTableFacetedFilter
+          column={table.getColumn("source")}
+          title="Source"
+          options={sourceOptions}
+          icon={Globe}
+        />
+      )}
+      {isFiltered && (
+        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+      )}
+    </DataTableFilterBar>
   );
 }

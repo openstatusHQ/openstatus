@@ -2,10 +2,11 @@
 
 import { Next } from "@openstatus/icons";
 import { AVAILABLE_REGIONS } from "@openstatus/regions";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMemo } from "react";
 
-import { CreateMonitorForm } from "@/components/forms/onboarding/create-monitor";
+import type { OnboardingMonitor } from "@/app/onboarding/client";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -21,7 +22,8 @@ import {
   OnboardingStepHeader,
   OnboardingStepTitle,
   OnboardingStepper,
-} from "@/components/layout/onboarding-layout";
+} from "@/components/content/onboarding/layout";
+import { CreateMonitorForm } from "@/components/forms/onboarding/create-monitor";
 import {
   type OnboardingChecksRow,
   OnboardingChecksTable,
@@ -29,9 +31,6 @@ import {
 import { checkResultToResponseLog } from "@/components/onboarding/checks-table-adapter";
 import type { useStreamChecks } from "@/components/onboarding/use-stream-checks";
 import { exampleChecks } from "@/data/onboarding-checks";
-import { cn } from "@/lib/utils";
-
-import type { OnboardingMonitor } from "../client";
 
 const TOTAL_REGIONS = AVAILABLE_REGIONS.length;
 
@@ -112,7 +111,7 @@ export function Step1({
         <OnboardingActions>
           {isLocked ? (
             <Button onClick={onContinue}>
-              Continue <Next className="size-3" />
+              Continue <Icon icon={Next} size="3" />
             </Button>
           ) : (
             <>
@@ -149,25 +148,17 @@ export function Step1({
   );
 }
 
-function ChecksPreviewPlaceholder(
-  props: Omit<
-    React.ComponentProps<typeof OnboardingPreviewPlaceholder>,
-    "children"
-  >,
-) {
+function ChecksPreviewPlaceholder() {
   return (
-    <OnboardingPreviewPlaceholder
-      className={cn("flex flex-col", props.className)}
-      {...props}
-    >
-      <OnboardingPreviewPlaceholderContent className="flex-col md:flex-1 md:[&>div]:flex-1">
+    <OnboardingPreviewPlaceholder layout="column">
+      <OnboardingPreviewPlaceholderContent fill>
         <OnboardingChecksTable
           rows={exampleChecks}
           totalRegions={exampleChecks.length}
           isStreaming={false}
           allFailed={false}
           onRetry={() => {}}
-          className="rounded-none border-0"
+          embedded
         />
       </OnboardingPreviewPlaceholderContent>
       <OnboardingPreviewPlaceholderOverlay>

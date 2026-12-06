@@ -1,17 +1,26 @@
 import { db, eq } from "@openstatus/db";
 import {
+  monitor,
   notification,
   notificationsToMonitors,
   workspace,
 } from "@openstatus/db/src/schema";
 import {
+  createMonitor,
   createNotification,
   createTestWorkspace,
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { TestEmailRateLimitError } from "@openstatus/notification-emails";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { app } from "../../../../../index";
+
+const sendEmailTest = vi.hoisted(() => vi.fn());
+vi.mock("@openstatus/notification-emails", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@openstatus/notification-emails")>()),
+  sendTest: sendEmailTest,
+}));
 
 /**
  * Helper to make ConnectRPC requests using the Connect protocol (JSON).
@@ -832,24 +841,41 @@ describe("NotificationService.SendTestNotification", () => {
   // Note: These tests verify error handling since we can't actually send
   // real notifications in tests without mocking external services
 
-  test("returns error for unsupported email provider", async () => {
+  test("sends a test email to the given address for the caller's workspace", async () => {
+    sendEmailTest.mockReset().mockResolvedValue(undefined);
     const res = await connectRequest(
       "SendTestNotification",
       {
         provider: "NOTIFICATION_PROVIDER_EMAIL",
-        data: {
-          email: {
-            email: "test@example.com",
-          },
-        },
+        data: { email: { email: "test@example.com" } },
       },
       { "x-openstatus-key": "1" },
     );
 
-    // Email doesn't support test notifications
-    expect(res.status).toBe(400);
-    const data = await res.json();
-    expect(data.message).toContain("not supported");
+    expect(res.status).toBe(200);
+    expect((await res.json()).success).toBe(true);
+    expect(sendEmailTest).toHaveBeenCalledWith({
+      email: "test@example.com",
+      workspaceId: 1,
+    });
+  });
+
+  test("returns 429 when the workspace hit the test email limit", async () => {
+    sendEmailTest.mockReset().mockRejectedValue(new TestEmailRateLimitError());
+    const res = await connectRequest(
+      "SendTestNotification",
+      {
+        provider: "NOTIFICATION_PROVIDER_EMAIL",
+        data: { email: { email: "test@example.com" } },
+      },
+      { "x-openstatus-key": "1" },
+    );
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("error-reason")).toBe(
+      "TEST_NOTIFICATION_RATE_LIMITED",
+    );
+    expect((await res.json()).message).toContain("per hour");
   });
 
   test("rejects a plan-gated provider on the free plan before sending", async () => {
@@ -942,5 +968,31 @@ describe("NotificationService.SendTestNotification", () => {
     );
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("NotificationService monitor errors", () => {
+  test("names the one monitor that is not usable", async () => {
+    const foreign = await createMonitor(OTHER_WORKSPACE_ID);
+    try {
+      const res = await connectRequest(
+        "CreateNotification",
+        {
+          name: `${TEST_PREFIX}-foreign-monitor`,
+          provider: "NOTIFICATION_PROVIDER_DISCORD",
+          data: {
+            discord: { webhookUrl: "https://discord.com/api/webhooks/1/a" },
+          },
+          monitorIds: ["1", String(foreign.id)],
+        },
+        { "x-openstatus-key": "1" },
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.headers.get("error-reason")).toBe("MONITOR_NOT_FOUND");
+      expect(res.headers.get("error-monitor-id")).toBe(String(foreign.id));
+    } finally {
+      await db.delete(monitor).where(eq(monitor.id, foreign.id));
+    }
   });
 });

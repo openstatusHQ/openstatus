@@ -1,6 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  pageCardValues,
+  pageCheckCardValues,
+} from "@openstatus/db/src/schema/pages/constants";
 import { ArrowUpRight } from "@openstatus/icons";
 import { THEMES, THEME_KEYS } from "@openstatus/theme-store";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
@@ -23,10 +30,8 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
@@ -35,8 +40,8 @@ import { type UseFormReturn, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
 import {
   FormCard,
   FormCardContent,
@@ -46,7 +51,15 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { JsonPreview } from "@/components/content/form/controls";
+import { FormRoot, SelectTriggerFull } from "@/components/content/form/layout";
+import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
+import {
+  UPTIME_MODES,
+  configurationLabels,
+  uptimeModeOf,
+} from "@/data/uptime-calculation.client";
 
 const schema = z.object({
   configuration: z.record(
@@ -58,7 +71,7 @@ const schema = z.object({
 const configurationSchema = z
   .object({
     type: z.enum(["manual", "absolute"]),
-    value: z.enum(["duration", "requests", "manual"]).nullish(),
+    value: z.enum(pageCardValues).nullish(),
     uptime: z.boolean().or(z.literal("true").or(z.literal("false"))),
     theme: z.enum(THEME_KEYS as [string, ...string[]]),
     days: z
@@ -101,19 +114,29 @@ export function FormConfiguration({
   const watchConfigurationType = form.watch("configuration.type") as
     | "manual"
     | "absolute";
-  const watchConfigurationValue = form.watch("configuration.value") as
-    | "duration"
-    | "requests";
+  const watchConfigurationValue = form.watch(
+    "configuration.value",
+  ) as (typeof pageCheckCardValues)[number];
   const watchConfigurationUptime = form.watch("configuration.uptime") as
     | "true"
     | "false";
-  const watchConfigurationDays = form.watch("configuration.days") ?? 45;
+  const mode = uptimeModeOf(watchConfigurationType, watchConfigurationValue);
+  const savedMode = uptimeModeOf(
+    String(defaultValues?.configuration.type),
+    String(defaultValues?.configuration.value),
+  );
+  const savedLabel = UPTIME_MODES.find((m) => m.value === savedMode)?.label;
 
   useEffect(() => {
     if (watchConfigurationType === "manual") {
       form.setValue("configuration.value", "manual");
     } else {
-      form.setValue("configuration.value", "duration");
+      // runs on mount too: only replace a value that is invalid for monitor
+      // checks, with the read default of a page without configuration
+      const value = form.getValues("configuration.value");
+      if (!pageCheckCardValues.some((v) => v === value)) {
+        form.setValue("configuration.value", "requests");
+      }
       form.setValue("configuration.type", "absolute");
       if (!watchConfigurationUptime) {
         form.setValue("configuration.uptime", "true");
@@ -147,7 +170,11 @@ export function FormConfiguration({
   return (
     <>
       <Form {...form}>
-        <form id="redesign" onSubmit={form.handleSubmit(submitAction)}>
+        <FormRoot
+          layout="none"
+          id="redesign"
+          onSubmit={form.handleSubmit(submitAction)}
+        >
           <FormCard id="components-configuration">
             <FormCardHeader>
               <FormCardTitle>Components Configuration</FormCardTitle>
@@ -156,12 +183,7 @@ export function FormConfiguration({
               </FormCardDescription>
             </FormCardHeader>
             <FormCardSeparator />
-            <FormCardContent
-              className={cn(
-                "grid gap-4 sm:grid-cols-3",
-                !hasMonitorComponents && "pointer-events-none opacity-50",
-              )}
-            >
+            <FormCardContent grid="3" disabled={!hasMonitorComponents}>
               <FormField
                 control={form.control}
                 name="configuration.type"
@@ -170,13 +192,13 @@ export function FormConfiguration({
                     <FormLabel>Status source</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value) ?? "absolute"}
+                      value={String(field.value ?? "absolute")}
                       disabled={!hasMonitorComponents}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTriggerFull>
                           <SelectValue placeholder="Select a source" />
-                        </SelectTrigger>
+                        </SelectTriggerFull>
                       </FormControl>
                       <SelectContent>
                         {(["absolute", "manual"] as const).map((type) => (
@@ -198,25 +220,25 @@ export function FormConfiguration({
                     <FormLabel>Card shows</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value) ?? "duration"}
+                      value={String(field.value ?? "requests")}
                       disabled={
                         !hasMonitorComponents ||
                         watchConfigurationType === "manual"
                       }
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTriggerFull>
                           {watchConfigurationType === "manual" ? (
-                            <span className="text-muted-foreground">
+                            <Text tone="muted">
                               Not available for reports only
-                            </span>
+                            </Text>
                           ) : (
                             <SelectValue placeholder="Select a value" />
                           )}
-                        </SelectTrigger>
+                        </SelectTriggerFull>
                       </FormControl>
                       <SelectContent>
-                        {(["duration", "requests"] as const).map((value) => (
+                        {pageCheckCardValues.map((value) => (
                           <SelectItem key={value} value={value}>
                             {configurationLabels.value[value]}
                           </SelectItem>
@@ -227,62 +249,66 @@ export function FormConfiguration({
                   </FormItem>
                 )}
               />
-              <Note className="col-span-full">
-                {hasMonitorComponents ? (
-                  <ul className="list-inside list-disc">
-                    <li>
-                      <span>Status source </span>
-                      <span className="font-medium">
-                        {configurationLabels.type[watchConfigurationType]}
-                      </span>
-                      : <span>{message.type[watchConfigurationType]}</span>
-                    </li>
-                    <li>
-                      <span>Card shows </span>
-                      <span className="font-medium">
-                        {configurationLabels.value[watchConfigurationValue] ??
-                          configurationLabels.value.manual}
-                      </span>
-                      :{" "}
-                      <span>
-                        {message.value[watchConfigurationValue] ??
-                          message.value.default}
-                      </span>
-                    </li>
-                  </ul>
-                ) : (
-                  <span>
+              {hasMonitorComponents ? null : (
+                <GridItem span="full">
+                  <Note>
                     Add a monitor component to your status page to configure how
                     its bars and cards display data.
-                  </span>
-                )}
-              </Note>
+                  </Note>
+                </GridItem>
+              )}
+              {hasMonitorComponents ? (
+                <GridItem span="full">
+                  <Grid gap="2">
+                    <Text size="sm" weight="medium">
+                      How uptime is calculated
+                    </Text>
+                    <UptimeCalculation
+                      mode={mode}
+                      configured={savedMode}
+                      onModeChange={(next) => {
+                        const manual = next === "manual";
+                        form.setValue(
+                          "configuration.type",
+                          manual ? "manual" : "absolute",
+                          { shouldDirty: true },
+                        );
+                        form.setValue("configuration.value", next, {
+                          shouldDirty: true,
+                        });
+                      }}
+                    >
+                      {mode !== savedMode ? (
+                        <Text as="p" tone="muted">
+                          Visitors keep seeing {savedLabel} until you submit.
+                        </Text>
+                      ) : null}
+                    </UptimeCalculation>
+                  </Grid>
+                </GridItem>
+              ) : null}
             </FormCardContent>
             <FormCardSeparator />
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               <FormField
                 control={form.control}
                 name="configuration.uptime"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Show Uptime</FormLabel>
+                    <FormLabel>Show uptime percentage</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value) ?? "true"}
+                      defaultValue={String(field.value ?? true)}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full capitalize">
+                        <SelectTriggerFull>
                           <SelectValue placeholder="Select a type" />
-                        </SelectTrigger>
+                        </SelectTriggerFull>
                       </FormControl>
                       <SelectContent>
                         {["true", "false"].map((type) => (
-                          <SelectItem
-                            key={type}
-                            value={type}
-                            className="capitalize"
-                          >
-                            {type}
+                          <SelectItem key={type} value={type}>
+                            <Text transform="capitalize">{type}</Text>
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -302,9 +328,9 @@ export function FormConfiguration({
                       defaultValue={String(field.value ?? 45)}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTriggerFull>
                           <SelectValue placeholder="Select a range" />
-                        </SelectTrigger>
+                        </SelectTriggerFull>
                       </FormControl>
                       <SelectContent>
                         {["30", "45"].map((days) => (
@@ -318,30 +344,8 @@ export function FormConfiguration({
                   </FormItem>
                 )}
               />
-              <Note className="col-span-full">
-                <ul className="list-inside list-disc">
-                  <li>
-                    <span>Show Uptime </span>
-                    <span className="font-medium capitalize">
-                      {String(watchConfigurationUptime)}
-                    </span>
-                    : <span>{message.uptime[watchConfigurationUptime]}</span>
-                  </li>
-                  <li>
-                    <span>History </span>
-                    <span className="font-medium">
-                      {String(watchConfigurationDays)} days
-                    </span>
-                    :{" "}
-                    <span>
-                      shows the last {String(watchConfigurationDays)} days of
-                      component history.
-                    </span>
-                  </li>
-                </ul>
-              </Note>
             </FormCardContent>
-            <FormCardFooter className="flex-wrap">
+            <FormCardFooter wrap>
               <FormCardFooterInfo>
                 Learn more about{" "}
                 <Link
@@ -353,25 +357,19 @@ export function FormConfiguration({
                 </Link>
                 .
               </FormCardFooterInfo>
-              <div className="flex items-center gap-2">
+              <Stack direction="row" align="center" gap="2">
                 <Button type="button" variant="ghost" asChild>
-                  <NextLink
-                    href={configLink}
-                    rel="noreferrer"
-                    target="_blank"
-                    className="inline-flex items-center gap-1"
-                  >
-                    View and configure status page{" "}
-                    <ArrowUpRight className="h-4 w-4" />
+                  <NextLink href={configLink} rel="noreferrer" target="_blank">
+                    View and configure status page <ArrowUpRight />
                   </NextLink>
                 </Button>
                 <Button type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>
-              </div>
+              </Stack>
             </FormCardFooter>
           </FormCard>
-        </form>
+        </FormRoot>
       </Form>
       <FormConfigurationDialog
         defaultValues={defaultValues}
@@ -386,43 +384,11 @@ export function FormConfiguration({
   );
 }
 
-// UI labels only - the stored enum values stay `absolute`/`manual` and
-// `duration`/`requests`/`manual` (DB, API and URL params).
-export const configurationLabels = {
-  type: {
-    absolute: "Monitor checks",
-    manual: "Reports only",
-  },
-  value: {
-    duration: "Time per status",
-    requests: "Number of requests",
-    manual: "Worst status of the day",
-  },
-} as const;
-
-const message = {
-  type: {
-    absolute: "bars show your monitor's real results for each day.",
-    manual:
-      "bars only change when you post a status report or maintenance. Monitor results are hidden.",
-  },
-  value: {
-    duration:
-      "cards show how long the monitor was operational, degraded or down.",
-    requests: "cards show how many requests succeeded, degraded or failed.",
-    default: "cards show only the worst status of the day.",
-  },
-  uptime: {
-    true: "shares the uptime percentage and current status of your endpoint.",
-    false: "shares only the current status.",
-  },
-} as const;
-
 // ?type=manual&value=manual&uptime=true&theme=default&days=45
 
 const searchParams = {
   type: parseAsStringLiteral(["manual", "absolute"]),
-  value: parseAsStringLiteral(["duration", "requests", "manual"]),
+  value: parseAsStringLiteral(pageCardValues),
   uptime: parseAsStringLiteral(["true", "false"]),
   theme: parseAsStringLiteral(Object.keys(THEMES)),
   days: parseAsStringLiteral(["30", "45"]),
@@ -496,11 +462,11 @@ function FormConfigurationDialog({
             settings? You can always change the settings later.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <pre className="bg-muted/50 font-commit-mono rounded-md border px-3 py-2 text-sm">
+        <Stack gap="2">
+          <JsonPreview>
             {JSON.stringify({ type, value, uptime, theme, days }, null, 2)}
-          </pre>
-        </div>
+          </JsonPreview>
+        </Stack>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>

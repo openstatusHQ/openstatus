@@ -7,19 +7,19 @@ import {
   Server as ServerIcon,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@openstatus/ui/components/ui/avatar";
-import { Badge } from "@openstatus/ui/components/ui/badge";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ComponentType } from "react";
 
-import { cn } from "@/lib/utils";
-
-import { TableCellDate } from "../table-cell-date";
-import { TableCellEmpty } from "../table-cell-empty";
+import {
+  TableCellAction,
+  TableCellActor,
+  TableCellActorAvatar,
+  TableCellActorIcon,
+  TableCellActorName,
+  TableCellActorVia,
+} from "@/components/common/table-cell/actor";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
 
@@ -38,23 +38,22 @@ function hashEmailSeed(email: string): string {
   return (hash >>> 0).toString(36);
 }
 
-function getActionBadgeColor(action: string) {
-  if (action.endsWith(".create"))
-    return "bg-success/10 text-success border-success/20";
-  if (action.endsWith(".update")) return "bg-info/10 text-info border-info/20";
-  if (action.endsWith(".delete"))
-    return "bg-destructive/10 text-destructive border-destructive/20";
-  return "bg-muted/10 text-muted-foreground border-muted/20";
-}
+type Source = {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+};
 
 // Channel marker next to a resolved user; `actorType` is otherwise hidden.
-const viaSource: Record<
-  string,
-  { Icon: ComponentType<{ className?: string }>; label: string }
-> = {
-  slack: { Icon: SlackIcon, label: "Slack" },
-  apiKey: { Icon: KeyIcon, label: "API Key" },
-  mcp: { Icon: ModelContextProtocolIcon, label: "MCP Server" },
+const viaSource: Record<string, Source> = {
+  slack: { icon: SlackIcon, label: "Slack" },
+  apiKey: { icon: KeyIcon, label: "API Key" },
+  mcp: { icon: ModelContextProtocolIcon, label: "MCP Server" },
+};
+
+const actorSource: Record<string, Source> = {
+  ...viaSource,
+  system: { icon: ServerIcon, label: "System" },
+  subscriber: { icon: Email, label: "Subscriber" },
 };
 
 export const columns: ColumnDef<AuditLog>[] = [
@@ -67,57 +66,14 @@ export const columns: ColumnDef<AuditLog>[] = [
       const user = row.original.user;
       const type = row.original.actorType;
       if (!user) {
-        if (type === "apiKey") {
-          return (
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/10 flex size-6 items-center justify-center rounded-md">
-                <KeyIcon className="text-muted-foreground size-4" />
-              </div>
-              <span className="text-muted-foreground">API Key</span>
-            </div>
-          );
-        }
-        if (type === "slack") {
-          return (
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/10 flex size-6 items-center justify-center rounded-md">
-                <SlackIcon className="text-muted-foreground size-4" />
-              </div>
-              <span className="text-muted-foreground">Slack</span>
-            </div>
-          );
-        }
-        if (type === "mcp") {
-          return (
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/10 flex size-6 items-center justify-center rounded-md">
-                <ModelContextProtocolIcon className="text-muted-foreground size-4" />
-              </div>
-              <span className="text-muted-foreground">MCP Server</span>
-            </div>
-          );
-        }
-        if (type === "system") {
-          return (
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/10 flex size-6 items-center justify-center rounded-md">
-                <ServerIcon className="text-muted-foreground size-4" />
-              </div>
-              <span className="text-muted-foreground">System</span>
-            </div>
-          );
-        }
-        if (type === "subscriber") {
-          return (
-            <div className="flex items-center gap-2">
-              <div className="bg-muted-foreground/10 flex size-6 items-center justify-center rounded-md">
-                <Email className="text-muted-foreground size-4" />
-              </div>
-              <span className="text-muted-foreground">Subscriber</span>
-            </div>
-          );
-        }
-        return <TableCellEmpty>Unknown</TableCellEmpty>;
+        const source = actorSource[type];
+        if (!source) return <TableCellEmpty>Unknown</TableCellEmpty>;
+        return (
+          <TableCellActor>
+            <TableCellActorIcon icon={source.icon} />
+            <TableCellActorName muted>{source.label}</TableCellActorName>
+          </TableCellActor>
+        );
       }
       const via = viaSource[type];
       const imgSrc =
@@ -129,26 +85,16 @@ export const columns: ColumnDef<AuditLog>[] = [
         // user without exposing the address.
         `https://api.dicebear.com/9.x/glass/svg?seed=${user.email ? hashEmailSeed(user.email) : user.id}`;
       return (
-        <div className="flex items-center gap-2">
-          <Avatar className="size-6 rounded-md">
-            <AvatarImage src={imgSrc} />
-            <AvatarFallback className="rounded-lg uppercase">
-              {user?.name?.slice(0, 2)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="font-commit-mono truncate text-xs tracking-tight">
+        <TableCellActor>
+          <TableCellActorAvatar
+            src={imgSrc}
+            fallback={user?.name?.slice(0, 2)}
+          />
+          <TableCellActorName>
             {user.name ?? user.email ?? "—"}
-          </span>
-          {via && (
-            <span
-              className="text-muted-foreground flex shrink-0"
-              title={`via ${via.label}`}
-              aria-label={`via ${via.label}`}
-            >
-              <via.Icon className="size-3.5" />
-            </span>
-          )}
-        </div>
+          </TableCellActorName>
+          {via && <TableCellActorVia icon={via.icon} label={via.label} />}
+        </TableCellActor>
       );
     },
     meta: {
@@ -166,14 +112,7 @@ export const columns: ColumnDef<AuditLog>[] = [
     },
     cell: ({ row }) => {
       const value = row.getValue("action") as string;
-      return (
-        <Badge
-          variant="outline"
-          className={cn("font-mono text-xs", getActionBadgeColor(value))}
-        >
-          {value}
-        </Badge>
-      );
+      return <TableCellAction value={value} />;
     },
   },
   {
@@ -203,7 +142,7 @@ export const columns: ColumnDef<AuditLog>[] = [
     enableHiding: false,
     cell: ({ row }) => {
       const value = row.getValue("createdAt");
-      return <TableCellDate value={value} className="font-mono" />;
+      return <TableCellDate value={value} mono />;
     },
     meta: {
       headerClassName: "text-right",

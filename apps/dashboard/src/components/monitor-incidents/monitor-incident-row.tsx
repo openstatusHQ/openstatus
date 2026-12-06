@@ -1,9 +1,10 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 
-import { StatusBars } from "@/components/common/status-bars";
-import type { StatusVariant } from "@/components/common/status-dot";
+import { StatusBars } from "@/components/common/status/bars";
+import type { StatusVariant } from "@/components/common/status/dot";
 import {
   EventRow,
   EventRowActions,
@@ -14,12 +15,14 @@ import {
   EventRowMenu,
   EventRowMeta,
   EventRowStatus,
+  EventRowStatusTerm,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { IncidentRowActions } from "@/components/data-table/incidents/data-table-row-actions";
 import { IncidentActionCell } from "@/components/data-table/overview-events/incident-action-cell";
 import { DeclareFromRow } from "@/components/incidents/declare-from-row";
 import { downtimeActivity } from "@/data/incidents.client";
+import { resolutionLabel } from "@/data/monitor-report.client";
 import {
   type IncidentStatus,
   getIncidentStatus,
@@ -63,7 +66,14 @@ export function MonitorIncidentRow({
         ? "acknowledged"
         : "down"
       : null,
-    resolvedAt && incident.autoResolved ? "auto-resolved" : null,
+    // an excused row says who excused it and why; the avatar keeps the resolver
+    incident.excusedAt
+      ? incident.excusedByUser
+        ? `excused by ${incident.excusedByUser.name}`
+        : null
+      : resolvedAt
+        ? resolutionLabel(incident)
+        : null,
   ];
   // `when` is local time, which differs between the server render and the browser
   const hydrated = useHydrated();
@@ -75,8 +85,11 @@ export function MonitorIncidentRow({
   const actor = incident.resolvedByUser
     ? { user: incident.resolvedByUser, label: "Resolved by" }
     : { user: incident.acknowledgedByUser, label: "Acknowledged by" };
-  const variant =
-    status === "resolved"
+  const excused = incident.excusedAt !== null;
+  // excused downtime counts as up, so it drops the failure color
+  const variant = excused
+    ? "default"
+    : status === "resolved"
       ? level === 3
         ? "destructive"
         : "warning"
@@ -87,11 +100,15 @@ export function MonitorIncidentRow({
       <EventRowDate date={startedAt} />
       <EventRowStatus>
         <StatusBars level={level} variant={variant} />
-        <span>{kind ? "Downtime" : incidentStatusConfig[status].label}</span>
+        {excused ? (
+          <ExcusedLabel incident={incident} />
+        ) : (
+          <Text>{kind ? "Outage" : incidentStatusConfig[status].label}</Text>
+        )}
       </EventRowStatus>
       <EventRowContent>
         <EventRowTitle
-          href={kind ? `/monitors/${monitor.id}/incidents` : undefined}
+          href={kind ? `/monitors/${monitor.id}/outages` : undefined}
           empty={hydrated ? "No name" : ""}
         >
           {title}
@@ -100,8 +117,11 @@ export function MonitorIncidentRow({
           {meta
             .filter((item) => item !== null)
             .map((item, i) => (
-              <span key={i}>{item}</span>
+              <Text key={i}>{item}</Text>
             ))}
+          {incident.excusedReason ? (
+            <Text title={incident.excusedReason}>{incident.excusedReason}</Text>
+          ) : null}
         </EventRowMeta>
       </EventRowContent>
       <EventRowActions>
@@ -122,5 +142,18 @@ export function MonitorIncidentRow({
         <IncidentRowActions incident={incident} />
       </EventRowMenu>
     </EventRow>
+  );
+}
+
+// The meta line folds away on narrow rows, so the reason has to be reachable here.
+function ExcusedLabel({ incident }: { incident: MonitorIncident }) {
+  const by = incident.excusedByUser?.name;
+  return (
+    <EventRowStatusTerm
+      title={by ? `Excused by ${by}` : "Excused"}
+      note={incident.excusedReason}
+    >
+      Excused
+    </EventRowStatusTerm>
   );
 }

@@ -2,51 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   type HistoryEvent,
-  cellFromPercentage,
+  type HistoryRow,
+  downtimeMinutes,
+  historyItems,
+  monthMinutes,
+  pageMonthUptime,
   eventsForMonth,
-  getColumnVisibility,
-  historyBreakdown,
+  historyMetric,
   historyRows,
   monthKeyToFullLabel,
-  monthKeyToLabel,
-  parseWindow,
-  windowLabel,
 } from "./status-page-history";
-
-describe("parseWindow", () => {
-  it("accepts the known windows", () => {
-    expect(parseWindow("6")).toBe(6);
-    expect(parseWindow("12")).toBe(12);
-    expect(parseWindow("24")).toBe(24);
-  });
-
-  it("falls back to the first window", () => {
-    expect(parseWindow("3")).toBe(6);
-    expect(parseWindow("abc")).toBe(6);
-    expect(parseWindow("")).toBe(6);
-  });
-});
-
-describe("cellFromPercentage", () => {
-  it("marks missing data", () => {
-    expect(cellFromPercentage(null)).toEqual({
-      percentage: null,
-      status: "no-data",
-    });
-  });
-
-  it("marks the current month as in progress", () => {
-    expect(cellFromPercentage(50, true).status).toBe("in-progress");
-  });
-
-  it("applies the thresholds", () => {
-    expect(cellFromPercentage(100).status).toBe("operational");
-    expect(cellFromPercentage(99.9).status).toBe("operational");
-    expect(cellFromPercentage(99.89).status).toBe("degraded");
-    expect(cellFromPercentage(99).status).toBe("degraded");
-    expect(cellFromPercentage(98.99).status).toBe("down");
-  });
-});
 
 describe("eventsForMonth", () => {
   function event(from: string, to: string | null) {
@@ -70,6 +35,13 @@ describe("eventsForMonth", () => {
     ).toEqual([inside, spanningStart, spanningEnd]);
   });
 
+  it("uses the month of the page's zone", () => {
+    // 23:30 UTC on Oct 31 is already November in Berlin
+    const late = event("2026-10-31T23:30:00Z", "2026-10-31T23:45:00Z");
+    expect(eventsForMonth([late], "2026-10", "Europe/Berlin")).toEqual([]);
+    expect(eventsForMonth([late], "2026-11", "Europe/Berlin")).toEqual([late]);
+  });
+
   it("treats open-ended events as lasting until now", () => {
     vi.useFakeTimers({ now: new Date("2025-05-15T00:00:00Z") });
     try {
@@ -83,95 +55,8 @@ describe("eventsForMonth", () => {
 });
 
 describe("month labels", () => {
-  it("formats short and full labels", () => {
-    expect(monthKeyToLabel("2025-10")).toBe("Oct 25");
+  it("formats the full label", () => {
     expect(monthKeyToFullLabel("2025-10")).toBe("October 2025");
-  });
-});
-
-describe("getColumnVisibility", () => {
-  it("shows everything when the window covers all months", () => {
-    expect(getColumnVisibility(12, 12)).toEqual({});
-    expect(getColumnVisibility(24, 12)).toEqual({});
-  });
-
-  it("hides the slots beyond the window", () => {
-    expect(getColumnVisibility(6, 9)).toEqual({
-      "7": false,
-      "8": false,
-      "9": false,
-    });
-  });
-});
-
-describe("historyBreakdown", () => {
-  const DAY = 86_400_000;
-
-  it("lists success, degraded and error with the total in the unit", () => {
-    expect(
-      historyBreakdown(
-        { percentage: 99.975, ok: 73_450, degraded: 18, error: 18 },
-        "requests",
-      ),
-    ).toEqual({
-      rows: [
-        { key: "ok", label: "Success", value: "73,450" },
-        { key: "degraded", label: "Degraded", value: "18" },
-        { key: "error", label: "Error", value: "18" },
-      ],
-      total: { value: "73,486", unit: "requests" },
-    });
-  });
-
-  it("keeps zero rows", () => {
-    const { rows, total } = historyBreakdown(
-      { percentage: 100, ok: 8640, degraded: 0, error: 0 },
-      "runs",
-    );
-    expect(rows.map((row) => row.value)).toEqual(["8,640", "0", "0"]);
-    expect(total).toEqual({ value: "8,640", unit: "runs" });
-  });
-
-  it("uses the singular for a single run or request", () => {
-    const one = { percentage: 0, ok: 0, degraded: 0, error: 1 };
-    expect(historyBreakdown(one, "runs").total).toEqual({
-      value: "1",
-      unit: "run",
-    });
-    expect(historyBreakdown(one, "requests").total).toEqual({
-      value: "1",
-      unit: "request",
-    });
-  });
-
-  it("formats time as success and error durations of the covered span", () => {
-    const down = (2 * 60 + 32) * 60_000;
-    expect(
-      historyBreakdown(
-        { percentage: 99.648, ok: 30 * DAY - down, degraded: 0, error: down },
-        "time",
-      ),
-    ).toEqual({
-      rows: [
-        { key: "ok", label: "Success", value: "29d 21h" },
-        { key: "error", label: "Error", value: "2h 32m" },
-      ],
-      total: { value: "30d", unit: null },
-    });
-  });
-
-  it("shows a zero error duration", () => {
-    const { rows } = historyBreakdown(
-      { percentage: 100, ok: 7.5 * DAY, degraded: 0, error: 0 },
-      "time",
-    );
-    expect(rows[1]).toEqual({ key: "error", label: "Error", value: "0s" });
-  });
-});
-
-describe("windowLabel", () => {
-  it("names the window", () => {
-    expect(windowLabel(6)).toBe("Last 6 months");
   });
 });
 
@@ -185,22 +70,24 @@ describe("historyRows", () => {
   const base = {
     component: { id: 1, name: "API", type: "monitor" as const, monitorId: 1 },
     events: [],
+    maintenanceWindows: [],
+    excusedOutages: [],
   };
   const monitorRow = {
     ...base,
     unit: "requests" as const,
     months: { "2026-11": value(99) },
-    rolling: { "6": value(99), "12": value(99), "24": value(99) },
+    total: value(99),
     runs: {
       months: { "2026-11": value(100) },
-      rolling: { "6": value(100), "12": null, "24": null },
+      total: null,
     },
   };
   const staticRow = {
     ...base,
     unit: "time" as const,
     months: { "2026-11": value(50) },
-    rolling: { "6": value(50), "12": null, "24": null },
+    total: value(50),
     runs: null,
   };
 
@@ -215,8 +102,109 @@ describe("historyRows", () => {
     const [monitor, other] = historyRows([monitorRow, staticRow], "runs");
     expect(monitor.unit).toBe("runs");
     expect(monitor.months["2026-11"]?.percentage).toBe(100);
-    expect(monitor.rolling["12"]).toBe(null);
+    expect(monitor.total).toBe(null);
     expect(other.unit).toBe("time");
     expect(other.months["2026-11"]?.percentage).toBe(50);
+  });
+});
+
+describe("historyMetric", () => {
+  it("follows the page mode when the URL names no metric", () => {
+    expect(historyMetric(null, "runs")).toBe("runs");
+    expect(historyMetric(null, "requests")).toBe("requests");
+    expect(historyMetric(null, "duration")).toBe("requests");
+  });
+
+  it("keeps the metric the URL asks for", () => {
+    expect(historyMetric("requests", "runs")).toBe("requests");
+    expect(historyMetric("runs", "requests")).toBe("runs");
+  });
+});
+
+describe("pageMonthUptime", () => {
+  const v = (percentage: number) => ({
+    percentage,
+    ok: 1,
+    degraded: 0,
+    error: 0,
+  });
+
+  it("averages the rows that have a value", () => {
+    const rows = [
+      { months: { "2026-10": v(99) } },
+      { months: { "2026-10": v(100) } },
+      { months: { "2026-10": null } },
+    ];
+    expect(pageMonthUptime(rows, "2026-10")).toBe(99.5);
+  });
+
+  it("is null when no row has a value", () => {
+    expect(pageMonthUptime([{ months: {} }], "2026-10")).toBeNull();
+  });
+});
+
+describe("monthMinutes / downtimeMinutes", () => {
+  it("counts a whole past month in the page's zone", () => {
+    const now = new Date("2026-12-15T00:00:00Z");
+    expect(monthMinutes("2026-11", "UTC", now)).toBe(30 * 1440);
+    // Berlin falls back on 25 October, so its October runs an hour longer
+    expect(monthMinutes("2026-10", "UTC", now)).toBe(31 * 1440);
+    expect(monthMinutes("2026-10", "Europe/Berlin", now)).toBe(31 * 1440 + 60);
+  });
+
+  it("counts the current month only up to now", () => {
+    const now = new Date("2026-11-02T00:00:00Z");
+    expect(monthMinutes("2026-11", "UTC", now)).toBe(1440);
+  });
+
+  it("turns the missing share into minutes", () => {
+    const now = new Date("2026-12-15T00:00:00Z");
+    expect(downtimeMinutes(99.9, "2026-11", "UTC", now)).toBeCloseTo(43.2);
+    expect(downtimeMinutes(null, "2026-11", "UTC", now)).toBeNull();
+  });
+});
+
+describe("historyItems", () => {
+  const from = new Date("2026-11-03T09:00:00Z");
+  const to = new Date("2026-11-03T10:00:00Z");
+  const row = (id: number, name: string): HistoryRow => ({
+    component: { id, name, type: "monitor", monitorId: id },
+    unit: "requests",
+    months: {},
+    total: null,
+    events: [
+      { id: 7, name: "Latency", type: "report", status: "degraded", from, to },
+    ],
+    maintenanceWindows: [{ id: 3, title: "Upgrade", mode: "pause", from, to }],
+    excusedOutages: [{ id: id * 10, reason: "DNS", from, to }],
+  });
+
+  it("merges a shared report or window and lists its components", () => {
+    const items = historyItems([row(1, "API"), row(2, "Dashboard")]);
+    const report = items.find((i) => i.kind === "event");
+    const window = items.find((i) => i.kind === "window");
+    expect(report?.components).toEqual(["API", "Dashboard"]);
+    expect(window?.components).toEqual(["API", "Dashboard"]);
+  });
+
+  it("keeps one excused outage per monitor", () => {
+    const items = historyItems([row(1, "API"), row(2, "Dashboard")]);
+    expect(items.filter((i) => i.kind === "excused")).toHaveLength(2);
+  });
+
+  it("sorts newest first", () => {
+    const later = { ...row(1, "API") };
+    later.events = [
+      ...later.events,
+      {
+        id: 8,
+        name: "Outage",
+        type: "incident",
+        status: "error",
+        from: to,
+        to: null,
+      },
+    ];
+    expect(historyItems([later])[0].from).toEqual(to);
   });
 });

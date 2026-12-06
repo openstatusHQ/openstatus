@@ -1,7 +1,7 @@
 import { Tracker as OSTracker, classNames } from "@openstatus/tracker";
 
-import type { ResponseStatusTracker } from "../../../../lib/tb";
-import { cn, formatDate } from "../../../../lib/utils";
+import type { ResponseStatusTracker } from "@/lib/tb";
+import { cn, formatDate } from "@/lib/utils";
 
 interface TrackerProps {
   data: ResponseStatusTracker[];
@@ -18,9 +18,9 @@ export function Tracker({ data }: TrackerProps) {
         </div>
         {/* Empty State */}
         <div tw="flex flex-row relative">
-          {new Array(data.length).fill(null).map((_, i) => {
-            return <div key={i} tw="h-16 w-3 rounded-full mr-1 bg-black/20" />;
-          })}
+          {Array.from({ length: data.length }, (_, i) => (
+            <div key={i} tw="h-16 w-3 rounded-full mr-1 bg-black/20" />
+          ))}
           <div tw="flex flex-row-reverse absolute left-0">
             {tracker.days.map((item, i) => {
               const isBlackListed = Boolean(item.blacklist);

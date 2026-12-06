@@ -64,10 +64,6 @@ export const Events = {
     name: "page_deleted",
     channel: "page",
   },
-  DeletePageComponent: {
-    name: "page_component_deleted",
-    channel: "page",
-  },
   UpdatePageComponentOrder: {
     name: "page_component_order_updated",
     channel: "page",
@@ -176,6 +172,14 @@ export const Events = {
     name: "incident_resolved",
     channel: "incident",
   },
+  ExcuseIncident: {
+    name: "incident_excused",
+    channel: "incident",
+  },
+  UnexcuseIncident: {
+    name: "incident_unexcused",
+    channel: "incident",
+  },
   UpdateIncident: {
     name: "incident_updated",
     channel: "incident",
@@ -194,6 +198,10 @@ export const Events = {
   },
   ChangeManagedIncidentStatus: {
     name: "incident_status_changed",
+    channel: "incident_management",
+  },
+  AcknowledgeManagedIncident: {
+    name: "managed_incident_acknowledged",
     channel: "incident_management",
   },
   AddManagedIncidentNote: {
@@ -219,6 +227,18 @@ export const Events = {
   DeleteManagedIncident: {
     name: "incident_removed",
     channel: "incident_management",
+  },
+  CreatePlaybook: {
+    name: "playbook_created",
+    channel: "playbook",
+  },
+  UpdatePlaybook: {
+    name: "playbook_updated",
+    channel: "playbook",
+  },
+  DeletePlaybook: {
+    name: "playbook_deleted",
+    channel: "playbook",
   },
   InviteUser: {
     name: "user_invited",

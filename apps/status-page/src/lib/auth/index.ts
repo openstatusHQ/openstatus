@@ -1,14 +1,15 @@
-import { db, eq } from "@openstatus/db";
-import { viewer } from "@openstatus/db/src/schema";
+import { touchViewer } from "@openstatus/services/viewer";
 import type { DefaultSession } from "next-auth";
 import NextAuth, { AuthError } from "next-auth";
 import { headers } from "next/headers";
 
-import { getValidCustomDomain } from "../domain";
-import { getQueryClient, trpc } from "../trpc/server";
+import { getValidCustomDomain } from "@/lib/domain";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
+
 import { adapter } from "./adapter";
 import { logger } from "./logger";
 import { ResendProvider } from "./providers";
+import { resolveRedirect } from "./redirect";
 
 export type { DefaultSession };
 
@@ -46,19 +47,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (params.account?.provider === "resend") {
         // if the user is new, the id is the verification_token and not the viewer id, so we cannot update the viewer
         if (Number.isNaN(Number(params.user.id))) return true;
-        await db
-          .update(viewer)
-          .set({ updatedAt: new Date() })
-          .where(eq(viewer.id, Number(params.user.id)))
-          .run();
+        await touchViewer({ input: { id: Number(params.user.id) } });
 
         return true;
       }
 
       return false;
     },
-    redirect: async (params) => {
-      return params.url;
+    redirect: async ({ url, baseUrl }) => {
+      const _headers = await headers();
+      const host = _headers.get("x-forwarded-host") ?? _headers.get("host");
+      return resolveRedirect({ url, baseUrl, host });
     },
     async session(params) {
       return params.session;

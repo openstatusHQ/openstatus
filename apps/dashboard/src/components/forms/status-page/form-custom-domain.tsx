@@ -2,11 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormField,
-  FormItem,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import {
@@ -23,9 +23,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
-import DomainConfiguration from "@/components/domains/domain-configuration";
-import { useDomainStatus } from "@/components/domains/use-domain-status";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -36,7 +34,11 @@ import {
   FormCardSeparator,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { ButtonDesktopOnly } from "@/components/content/form/controls";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import DomainConfiguration from "@/components/domains/domain-configuration";
+import { useDomainStatus } from "@/components/domains/use-domain-status";
 
 const schema = z.object({
   domain: z.string(),
@@ -94,7 +96,11 @@ export function FormCustomDomain({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="custom-domain">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
@@ -103,12 +109,12 @@ export function FormCustomDomain({
               Use your own domain for your status page.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="domain"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <Label>Domain</Label>
                   <InputGroup>
                     <InputGroupAddon align="inline-start">
@@ -121,7 +127,7 @@ export function FormCustomDomain({
                     />
                   </InputGroup>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -152,30 +158,29 @@ export function FormCustomDomain({
                 type="button"
                 asChild
               >
-                <NextLink href="/settings/billing#plans">
+                <NextLink href="/settings/billing?highlight=custom-domain#plans">
                   <Lock />
                   Upgrade
                 </NextLink>
               </Button>
             ) : (
-              <div className="flex items-center gap-2">
-                <Button
+              <Stack direction="row" align="center" gap="2">
+                <ButtonDesktopOnly
                   type="button"
                   variant="ghost"
                   disabled={isPending || isLoading}
                   onClick={refresh}
-                  className="hidden sm:block"
                 >
                   {isLoading ? "Refreshing..." : "Refresh Configuration"}
-                </Button>
+                </ButtonDesktopOnly>
                 <Button type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>
-              </div>
+              </Stack>
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

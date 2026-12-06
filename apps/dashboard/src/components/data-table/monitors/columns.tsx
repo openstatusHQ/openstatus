@@ -1,19 +1,24 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellIndicator } from "@/components/common/table-cell/indicator";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellSkeleton } from "@/components/common/table-cell/skeleton";
+import {
+  TableCellTag,
+  TableCellTags,
+} from "@/components/common/table-cell/tags";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
+import { getMonitorHealth } from "@/data/monitors.client";
 import { formatDistanceToNowShort } from "@/lib/formatter";
 
-import { TableCellSkeleton } from "../dable-cell-skeleton";
-import { TableCellDate } from "../table-cell-date";
-import { TableCellEmpty } from "../table-cell-empty";
-import { TableCellIndicator } from "../table-cell-indicator";
-import { TableCellNumber } from "../table-cell-number";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Monitor = RouterOutputs["monitor"]["list"][number] & {
@@ -49,8 +54,8 @@ export const columns: ColumnDef<Monitor>[] = [
   },
   {
     id: "status",
-    accessorFn: (row) => (row.active ? row.status : "inactive"),
-    header: () => <span className="sr-only">Status</span>,
+    accessorFn: (row) => getMonitorHealth(row),
+    header: () => <Text srOnly>Status</Text>,
     cell: ({ row }) => {
       const value = String(row.getValue("status"));
 
@@ -61,21 +66,17 @@ export const columns: ColumnDef<Monitor>[] = [
           return <TableCellIndicator variant="warning" label={value} />;
         case "error":
           return <TableCellIndicator variant="destructive" label={value} />;
+        case "maintenance":
+          return <TableCellIndicator variant="info" label={value} />;
         default:
           return <TableCellIndicator variant="muted" label={value} />;
       }
     },
-    filterFn: (row, _, value) => {
+    filterFn: (row, id, value) => {
       const statuses: string[] = Array.isArray(value) ? value : [value];
-      // "inactive" is a paused monitor, "active" a running healthy one;
-      // every other status matches the monitor's status as-is
-      return statuses.some((status) => {
-        if (status === "inactive") return !row.original.active;
-        if (status === "active") {
-          return !!row.original.active && row.original.status === "active";
-        }
-        return row.original.status === status;
-      });
+      // the accessor folds paused monitors into "inactive", so a paused
+      // monitor never matches its last known status
+      return statuses.includes(String(row.getValue(id)));
     },
     enableSorting: false,
     enableHiding: false,
@@ -140,21 +141,13 @@ export const columns: ColumnDef<Monitor>[] = [
         return <TableCellEmpty>No tags</TableCellEmpty>;
       }
       return (
-        <div className="group/badges flex flex-wrap -space-x-2">
+        <TableCellTags>
           {value.map((tag) => (
-            <Badge
-              key={tag.id}
-              variant="outline"
-              className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-            >
-              <div
-                className="size-2.5 rounded-full"
-                style={{ backgroundColor: tag.color }}
-              />
-              <span>{tag.name}</span>
-            </Badge>
+            <TableCellTag key={tag.id} color={tag.color}>
+              {tag.name}
+            </TableCellTag>
           ))}
-        </div>
+        </TableCellTags>
       );
     },
     filterFn: (row, _, value) => {
@@ -171,16 +164,12 @@ export const columns: ColumnDef<Monitor>[] = [
   },
   {
     id: "lastIncident",
-    header: "Last Downtime",
+    header: "Last Outage",
     accessorFn: (row) => row.incidents?.[0]?.createdAt,
     cell: ({ row }) => {
       const value = row.getValue("lastIncident");
       return (
-        <TableCellDate
-          value={value}
-          formatStr="LLL dd, y"
-          empty="No downtime"
-        />
+        <TableCellDate value={value} formatStr="LLL dd, y" empty="No outages" />
       );
     },
     enableHiding: false,
@@ -210,7 +199,7 @@ export const columns: ColumnDef<Monitor>[] = [
         : row.globalMetrics,
     cell: ({ row }) => {
       const value = row.getValue("lastTimestamp");
-      if (value === undefined) return <TableCellSkeleton className="w-full" />;
+      if (value === undefined) return <TableCellSkeleton width="full" />;
       return (
         <TableCellDate
           value={

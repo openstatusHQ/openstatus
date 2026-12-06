@@ -60,7 +60,7 @@
   "scripts": {
     "build": "echo '@openstatus/ui has no build step (registry builds separately)'",
     "registry:build": "node scripts/transform-imports.mjs && shadcn build --cwd dist --output public/r registry.json && node scripts/copy-to-web.mjs",
-    "lint": "oxlint",
+    "check": "tsc --noEmit",
     "tsc": "tsc --noEmit"
   },
   "dependencies": {

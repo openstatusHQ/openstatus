@@ -5,7 +5,6 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -16,7 +15,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -25,7 +25,8 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 
 const schema = z.object({
   homepageUrl: z.string().optional(),
@@ -75,7 +76,7 @@ export function FormLinks({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="links">
           <FormCardHeader>
             <FormCardTitle>Links</FormCardTitle>
@@ -83,12 +84,12 @@ export function FormLinks({
               Configure the links for the status page.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="homepageUrl"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Homepage URL</FormLabel>
                   <FormControl>
                     <Input placeholder="https://acme.com" {...field} />
@@ -97,14 +98,14 @@ export function FormLinks({
                   <FormDescription>
                     What URL should the logo link to? Leave empty to hide.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
             <FormField
               control={form.control}
               name="contactUrl"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Contact URL</FormLabel>
                   <FormControl>
                     <Input placeholder="https://acme.com/contact" {...field} />
@@ -112,12 +113,10 @@ export function FormLinks({
                   <FormMessage />
                   <FormDescription>
                     Enter the URL for your contact page. Or start with{" "}
-                    <code className="bg-muted rounded-md px-1 py-0.5">
-                      mailto:
-                    </code>{" "}
-                    to open the email client. Leave empty to hide.
+                    <InlineCode variant="chip">mailto:</InlineCode> to open the
+                    email client. Leave empty to hide.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -138,7 +137,7 @@ export function FormLinks({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

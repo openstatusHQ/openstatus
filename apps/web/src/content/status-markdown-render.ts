@@ -2,7 +2,7 @@ import {
   formatDuration,
   getStatusAnswer,
   summarizeHistory,
-} from "../app/(landing)/status/utils";
+} from "@/app/(landing)/status/utils";
 
 export type MdStatus = { indicator: string; status: string };
 

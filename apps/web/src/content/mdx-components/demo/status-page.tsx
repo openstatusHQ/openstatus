@@ -87,7 +87,7 @@ export function StatusPageDemo() {
                     alt={demo.company.name}
                     width={32}
                     height={32}
-                    className="size-8"
+                    className="size-full"
                   />
                 </span>
               </StatusPageHeaderBrandButton>

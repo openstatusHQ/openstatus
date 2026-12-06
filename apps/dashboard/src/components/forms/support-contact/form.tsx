@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
@@ -17,14 +19,19 @@ import {
   SelectContent,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@openstatus/ui/components/ui/select";
 import { Select } from "@openstatus/ui/components/ui/select";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+
+import {
+  FormCardItem,
+  FormRoot,
+  SelectTriggerFull,
+} from "@/components/content/form/layout";
+import { FormOptionLabel } from "@/components/content/form/parts";
 
 export const types = [
   {
@@ -66,14 +73,9 @@ export type FormValues = z.infer<typeof schema>;
 interface ContactFormProps {
   defaultValues?: Partial<FormValues>;
   onSubmit: (data: FormValues) => Promise<void>;
-  className?: string;
 }
 
-export function ContactForm({
-  defaultValues,
-  onSubmit,
-  className,
-}: ContactFormProps) {
+export function ContactForm({ defaultValues, onSubmit }: ContactFormProps) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -107,10 +109,7 @@ export function ContactForm({
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(submitAction)}
-        className={cn("grid gap-4 sm:grid-cols-2", className)}
-      >
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} layout="grid-2">
         <FormField
           control={form.control}
           name="name"
@@ -141,13 +140,13 @@ export function ContactForm({
           control={form.control}
           name="type"
           render={({ field }) => (
-            <FormItem className="sm:col-span-full">
+            <FormCardItem span="sm:full">
               <FormLabel>Type</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
-                  <SelectTrigger className="w-full">
+                  <SelectTriggerFull>
                     <SelectValue placeholder="What you need help with" />
-                  </SelectTrigger>
+                  </SelectTriggerFull>
                 </FormControl>
                 <SelectContent>
                   {types.map((type) => (
@@ -158,7 +157,7 @@ export function ContactForm({
                 </SelectContent>
               </Select>
               <FormMessage />
-            </FormItem>
+            </FormCardItem>
           )}
         />
         {watchType ? (
@@ -166,13 +165,13 @@ export function ContactForm({
             control={form.control}
             name="message"
             render={({ field }) => (
-              <FormItem className="sm:col-span-full">
+              <FormCardItem span="sm:full">
                 <FormLabel>Message</FormLabel>
                 <FormControl>
                   <Textarea placeholder="Tell us about it..." {...field} />
                 </FormControl>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         ) : null}
@@ -181,28 +180,28 @@ export function ContactForm({
             control={form.control}
             name="blocker"
             render={({ field }) => (
-              <FormItem className="flex flex-row items-start sm:col-span-full">
+              <FormCardItem span="sm:full" layout="row-start">
                 <FormControl>
                   <Checkbox
                     checked={field.value}
                     onCheckedChange={field.onChange}
                   />
                 </FormControl>
-                <FormLabel className="leading-none font-normal">
+                <FormOptionLabel>
                   This bug prevents me from using the product.
-                </FormLabel>
-              </FormItem>
+                </FormOptionLabel>
+              </FormCardItem>
             )}
           />
         ) : null}
-        <Button
-          type="submit"
-          className="w-full sm:col-span-full"
-          disabled={isPending}
-        >
-          {isPending ? "Submitting..." : "Submit"}
-        </Button>
-      </form>
+        <GridItem span={{ sm: "full" }}>
+          <Stack>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Submitting..." : "Submit"}
+            </Button>
+          </Stack>
+        </GridItem>
+      </FormRoot>
     </Form>
   );
 }

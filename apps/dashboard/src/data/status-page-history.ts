@@ -1,45 +1,29 @@
+import { TZDate } from "@date-fns/tz";
 import type { RouterOutputs } from "@openstatus/api";
 import { format } from "date-fns";
 
-import { formatDurationShort, formatNumber } from "@/lib/formatter";
-
-// single client-side source for the window set; the server keeps its own
-// WINDOWS tuple (services can't be imported into client bundles)
-export const HISTORY_WINDOWS = [6, 12, 24] as const;
-export type HistoryWindow = (typeof HISTORY_WINDOWS)[number];
-
-// safe because callers only pass values rendered from HISTORY_WINDOWS tabs;
-// anything else falls back to the default window
-export function parseWindow(value: string): HistoryWindow {
-  const window = Number(value);
-  return (HISTORY_WINDOWS as readonly number[]).includes(window)
-    ? (window as HistoryWindow)
-    : HISTORY_WINDOWS[0];
-}
-
-export type UptimeStatus =
-  | "operational"
-  | "degraded"
-  | "down"
-  | "in-progress"
-  | "no-data";
-
-export type MonthCell = {
-  percentage: number | null;
-  status: UptimeStatus;
-};
-
 // wire types inferred from the endpoint so server shape changes surface here
-type HistoryWireRow = RouterOutputs["page"]["getUptimeHistory"]["rows"][number];
+type HistoryWire = RouterOutputs["page"]["getUptimeHistory"];
+type HistoryWireRow = HistoryWire["rows"][number];
 export type HistoryUnit = HistoryWireRow["unit"] | "runs";
 export type HistoryRow = Omit<HistoryWireRow, "unit" | "runs"> & {
   unit: HistoryUnit;
 };
 export type HistoryEvent = HistoryRow["events"][number];
+export type HistoryMaintenanceWindow = HistoryRow["maintenanceWindows"][number];
+export type HistoryExcusedOutage = HistoryRow["excusedOutages"][number];
 export type HistoryValue = NonNullable<HistoryRow["months"][string]>;
 
 export const HISTORY_METRICS = ["requests", "runs"] as const;
 export type HistoryMetric = (typeof HISTORY_METRICS)[number];
+
+/** The URL's metric, else runs on a runs page and requests otherwise. */
+export function historyMetric(
+  param: HistoryMetric | null,
+  mode: HistoryWire["mode"],
+): HistoryMetric {
+  return param ?? (mode === "runs" ? "runs" : "requests");
+}
 
 /** Rows as `metric` counts them; rows without runs keep their own unit. */
 export function historyRows(
@@ -51,73 +35,18 @@ export function historyRows(
   );
 }
 
-export type BreakdownRow = {
-  key: "ok" | "degraded" | "error";
-  label: string;
-  value: string;
-};
-
-/** Rows of a month's or window's card; time units have no degraded duration. */
-export function historyBreakdown(
-  value: HistoryValue,
-  unit: HistoryUnit,
-): { rows: BreakdownRow[]; total: { value: string; unit: string | null } } {
-  if (unit === "time") {
-    return {
-      rows: [
-        { key: "ok", label: "Success", value: formatDurationShort(value.ok) },
-        {
-          key: "error",
-          label: "Error",
-          value: formatDurationShort(value.error),
-        },
-      ],
-      total: {
-        value: formatDurationShort(value.ok + value.error),
-        unit: null,
-      },
-    };
-  }
-  const total = value.ok + value.degraded + value.error;
-  return {
-    rows: [
-      { key: "ok", label: "Success", value: formatNumber(value.ok) },
-      {
-        key: "degraded",
-        label: "Degraded",
-        value: formatNumber(value.degraded),
-      },
-      { key: "error", label: "Error", value: formatNumber(value.error) },
-    ],
-    total: {
-      value: formatNumber(total),
-      unit: total === 1 ? unit.slice(0, -1) : unit,
-    },
-  };
-}
-
-/** "Last 6 months", the header of the window total's card. */
-export function windowLabel(window: HistoryWindow): string {
-  return `Last ${window} months`;
-}
-
-// safe because HistoryRow.rolling keys are exactly the string forms of HistoryWindow
-export function windowKey(window: HistoryWindow): keyof HistoryRow["rolling"] {
-  return String(window) as keyof HistoryRow["rolling"];
-}
-
 /**
- * Events overlapping the month; open-ended events count up to now.
- * UTC boundaries — the server buckets months in UTC, so local boundaries
- * would list an event under a neighboring month for non-UTC users.
+ * Events overlapping the month in the page time zone, which is how the server
+ * buckets months; open-ended events count up to now.
  */
-export function eventsForMonth(
-  events: HistoryEvent[],
+export function eventsForMonth<T extends Pick<HistoryEvent, "from" | "to">>(
+  events: T[],
   key: string,
-): HistoryEvent[] {
+  timeZone = "UTC",
+): T[] {
   const [year, month] = key.split("-").map(Number);
-  const start = Date.UTC(year, month - 1, 1);
-  const end = Date.UTC(year, month, 1);
+  const start = new TZDate(year, month - 1, 1, timeZone).getTime();
+  const end = new TZDate(year, month, 1, timeZone).getTime();
   const now = Date.now();
   return events.filter((e) => {
     const from = e.from.getTime();
@@ -126,31 +55,9 @@ export function eventsForMonth(
   });
 }
 
-// presentational thresholds only — the verb owns the uptime math
-export function cellFromPercentage(
-  percentage: number | null,
-  isCurrent = false,
-): MonthCell {
-  if (percentage === null) return { percentage, status: "no-data" };
-  if (isCurrent) return { percentage, status: "in-progress" };
-  return {
-    percentage,
-    status:
-      percentage >= 99.9
-        ? "operational"
-        : percentage >= 99
-          ? "degraded"
-          : "down",
-  };
-}
-
-function monthKeyToDate(key: string): Date {
+export function monthKeyToDate(key: string): Date {
   const [year, month] = key.split("-").map(Number);
   return new Date(year, month - 1, 1);
-}
-
-export function monthKeyToLabel(key: string): string {
-  return format(monthKeyToDate(key), "MMM yy");
 }
 
 /** Full month + year, e.g. "October 2025". */
@@ -158,16 +65,128 @@ export function monthKeyToFullLabel(key: string): string {
   return format(monthKeyToDate(key), "MMMM yyyy");
 }
 
-/** Show slots 1…window; hide the rest of the served months. */
-export function getColumnVisibility(
-  window: HistoryWindow,
-  monthCount: number,
-): Record<string, boolean> {
-  if (window >= monthCount) return {};
-  return Object.fromEntries(
-    Array.from({ length: monthCount - window }, (_, i) => [
-      String(i + window + 1),
-      false,
-    ]),
+/** The page's uptime for a month: the mean of the rows that have a value. */
+export function pageMonthUptime(
+  rows: Pick<HistoryRow, "months">[],
+  key: string,
+): number | null {
+  const values = rows.flatMap((row) => {
+    const value = row.months[key];
+    return value ? [value.percentage] : [];
+  });
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+/** Minutes the month has run in `timeZone`; the current month counts up to `now`. */
+export function monthMinutes(key: string, timeZone = "UTC", now = new Date()) {
+  const [year, month] = key.split("-").map(Number);
+  const start = new TZDate(year, month - 1, 1, timeZone).getTime();
+  const end = Math.min(
+    new TZDate(year, month, 1, timeZone).getTime(),
+    now.getTime(),
+  );
+  return Math.max(0, (end - start) / 60_000);
+}
+
+/** Downtime as the share of the month the percentage leaves down. */
+export function downtimeMinutes(
+  percentage: number | null | undefined,
+  key: string,
+  timeZone = "UTC",
+  now = new Date(),
+): number | null {
+  if (percentage === null || percentage === undefined) return null;
+  return (monthMinutes(key, timeZone, now) * (100 - percentage)) / 100;
+}
+
+type Span = { from: Date; to: Date | null; components: string[] };
+
+/** Everything the history lists: public events and dashboard-only annotations. */
+export type HistoryItem = Span &
+  (
+    | { kind: "event"; event: HistoryEvent; monitorId: number | null }
+    | { kind: "window"; window: HistoryMaintenanceWindow }
+    | {
+        kind: "excused";
+        outage: HistoryExcusedOutage;
+        monitorId: number | null;
+      }
+  );
+
+export type HistoryItemKind = HistoryEvent["type"] | "window" | "excused";
+
+export function historyItemKind(item: HistoryItem): HistoryItemKind {
+  return item.kind === "event" ? item.event.type : item.kind;
+}
+
+export function historyItemKey(item: HistoryItem): string {
+  if (item.kind === "event") return `${item.event.type}-${item.event.id}`;
+  if (item.kind === "window") return `window-${item.window.id}`;
+  return `excused-${item.outage.id}`;
+}
+
+/**
+ * One item per event, window or excused outage, newest first. Rows share a
+ * report or window when it covers several components, so items merge by id.
+ */
+export function historyItems(rows: HistoryRow[]): HistoryItem[] {
+  const items = new Map<string, HistoryItem>();
+  // names can repeat across components, so merge by component id
+  const seen = new Map<string, Set<number>>();
+  const add = (item: HistoryItem, componentId: number) => {
+    const key = historyItemKey(item);
+    const ids = seen.get(key);
+    if (!ids) {
+      seen.set(key, new Set([componentId]));
+      items.set(key, item);
+    } else if (!ids.has(componentId)) {
+      ids.add(componentId);
+      items.get(key)?.components.push(...item.components);
+    }
+  };
+  for (const row of rows) {
+    const { id, name, monitorId } = row.component;
+    for (const event of row.events) {
+      add(
+        {
+          kind: "event",
+          event,
+          monitorId,
+          from: event.from,
+          to: event.to,
+          components: [name],
+        },
+        id,
+      );
+    }
+    for (const window of row.maintenanceWindows) {
+      add(
+        {
+          kind: "window",
+          window,
+          from: window.from,
+          to: window.to,
+          components: [name],
+        },
+        id,
+      );
+    }
+    for (const outage of row.excusedOutages) {
+      add(
+        {
+          kind: "excused",
+          outage,
+          monitorId,
+          from: outage.from,
+          to: outage.to,
+          components: [name],
+        },
+        id,
+      );
+    }
+  }
+  return [...items.values()].sort(
+    (a, b) => b.from.getTime() - a.from.getTime(),
   );
 }

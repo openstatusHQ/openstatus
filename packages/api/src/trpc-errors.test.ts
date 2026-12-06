@@ -1,9 +1,21 @@
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalServiceError,
+  LimitExceededError,
+  NotFoundError,
+  PreconditionFailedError,
+  UnauthorizedError,
+  ValidationError,
+} from "@openstatus/services";
 import { TRPCError } from "@trpc/server";
 import { describe, expect, test } from "vitest";
 
 import {
   EXPECTED_TRPC_CODES,
   createTRPCOnError,
+  isExpectedError,
+  isExpectedServiceError,
   isExpectedTRPCError,
   isExpectedTRPCErrorCode,
 } from "./trpc-errors";
@@ -77,6 +89,48 @@ describe("isExpectedTRPCError", () => {
     expect(isExpectedTRPCError(undefined)).toBe(false);
     expect(isExpectedTRPCError("NOT_FOUND")).toBe(false);
     expect(isExpectedTRPCError({ code: "NOT_FOUND" })).toBe(false);
+  });
+});
+
+describe("isExpectedServiceError", () => {
+  test("true for every client-side service error", () => {
+    for (const err of [
+      new NotFoundError("monitor", 1),
+      new ForbiddenError("no plan"),
+      new UnauthorizedError("no session"),
+      new ConflictError("taken"),
+      new ValidationError("bad input"),
+      new LimitExceededError("monitors", 1),
+      new PreconditionFailedError("active subscription"),
+    ]) {
+      expect(isExpectedServiceError(err)).toBe(true);
+    }
+  });
+
+  test("true when the error name was lost in the bundle", () => {
+    const err = Object.assign(new Error("no plan"), { code: "FORBIDDEN" });
+    expect(isExpectedServiceError(err)).toBe(true);
+  });
+
+  test("false for an internal service error", () => {
+    expect(isExpectedServiceError(new InternalServiceError("boom"))).toBe(
+      false,
+    );
+  });
+
+  test("false for errors with other codes and non-errors", () => {
+    const sys = Object.assign(new Error("reset"), { code: "ECONNRESET" });
+    expect(isExpectedServiceError(sys)).toBe(false);
+    expect(isExpectedServiceError(new Error("FORBIDDEN"))).toBe(false);
+    expect(isExpectedServiceError({ code: "FORBIDDEN" })).toBe(false);
+  });
+});
+
+describe("isExpectedError", () => {
+  test("covers both tRPC and service errors", () => {
+    expect(isExpectedError(fakeTRPCError("NOT_FOUND"))).toBe(true);
+    expect(isExpectedError(new ForbiddenError("no plan"))).toBe(true);
+    expect(isExpectedError(new Error("boom"))).toBe(false);
   });
 });
 

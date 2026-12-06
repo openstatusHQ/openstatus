@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Add, Delete } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -12,14 +13,18 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import React, { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+import {
+  ColorSwatchInput,
+  ColorSwatchItem,
+} from "@/components/common/picker/color-swatch";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { useTRPC } from "@/lib/trpc/client";
 
 const tagSchema = z.object({
@@ -37,7 +42,6 @@ export type FormValues = z.infer<typeof schema>;
 // FIXME: rename, its not monitor specfic, its all the tags
 export function FormMonitorTag({
   defaultValues,
-  className,
   onSubmit,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -89,8 +93,7 @@ export function FormMonitorTag({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
+      <FormRoot
         onSubmit={(e) => {
           // NOTE: we use the form nested within another form, so we need to prevent the default behavior
           // and stop the propagation to avoid double submission
@@ -100,8 +103,8 @@ export function FormMonitorTag({
         }}
         {...props}
       >
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
+        <Stack gap="4">
+          <Stack direction="row" align="center" justify="between">
             <FormLabel>Tags</FormLabel>
             <Button
               type="button"
@@ -109,40 +112,37 @@ export function FormMonitorTag({
               size="sm"
               onClick={() => append({ name: "", color: "#00008B" })}
             >
-              <Add className="mr-2 h-4 w-4" />
+              <Add />
               Add Tag
             </Button>
-          </div>
+          </Stack>
 
           {fields.map((field, index) => (
-            <div key={field.id} className="flex items-start gap-4">
+            <Stack key={field.id} direction="row" align="start" gap="4">
               <FormField
                 control={form.control}
                 name={`tags.${index}.color`}
                 render={({ field }) => (
-                  <FormItem className="p-1">
+                  <ColorSwatchItem>
                     <FormControl>
-                      <Input
-                        type="color"
-                        className="size-7 overflow-hidden rounded-full p-0"
-                        style={{ backgroundColor: field.value }}
-                        {...field}
-                      />
+                      <ColorSwatchInput {...field} />
                     </FormControl>
                     <FormMessage />
-                  </FormItem>
+                  </ColorSwatchItem>
                 )}
               />
               <FormField
                 control={form.control}
                 name={`tags.${index}.name`}
                 render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormControl>
-                      <Input placeholder="Tag name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                  <Stack grow>
+                    <FormItem>
+                      <FormControl>
+                        <Input placeholder="Tag name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  </Stack>
                 )}
               />
               <Button
@@ -151,12 +151,12 @@ export function FormMonitorTag({
                 size="icon"
                 onClick={() => remove(index)}
               >
-                <Delete className="h-4 w-4" />
+                <Delete />
               </Button>
-            </div>
+            </Stack>
           ))}
-        </div>
-      </form>
+        </Stack>
+      </FormRoot>
     </Form>
   );
 }

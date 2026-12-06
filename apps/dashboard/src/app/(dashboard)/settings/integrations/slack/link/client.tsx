@@ -1,22 +1,24 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
 
 import {
+  EmptyStateActions,
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { useTRPC } from "@/lib/trpc/client";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
@@ -35,12 +37,12 @@ function Message({
     <EmptyStateContainer>
       <EmptyStateTitle>{title}</EmptyStateTitle>
       <EmptyStateDescription>{description}</EmptyStateDescription>
-      <div className="mt-2 flex gap-2">
+      <EmptyStateActions>
         {children}
         <Button size="sm" variant="outline" asChild>
-          <Link href="/settings/integrations#slack">Back to integrations</Link>
+          <Link href="/agents/slack#slack">Back to Slack agent</Link>
         </Button>
-      </div>
+      </EmptyStateActions>
     </EmptyStateContainer>
   );
 }
@@ -65,7 +67,11 @@ export function Client() {
 
   const body = (() => {
     if (previewQuery.isPending) {
-      return <p className="text-muted-foreground text-sm">Checking link…</p>;
+      return (
+        <Text as="p" tone="muted" size="sm">
+          Checking link…
+        </Text>
+      );
     }
     if (previewQuery.isError || !preview) {
       return (

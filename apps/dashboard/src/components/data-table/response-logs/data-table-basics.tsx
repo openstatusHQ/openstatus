@@ -2,28 +2,27 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import type { PrivateLocation } from "@openstatus/db/src/schema";
-import { Api, TableProperties } from "@openstatus/icons";
 import { getRegionInfo } from "@openstatus/regions";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 
-import { IconCloudProvider } from "@/components/common/icon-cloud-provider";
-import { BlockWrapper } from "@/components/content/block-wrapper";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { getStatusCodeVariant, textColors } from "@/data/status-codes";
+import { IconCloudProvider } from "@/components/common/monitor/icon-cloud-provider";
+import { StatusSquare } from "@/components/common/status/square";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { BlockWrapper } from "@/components/content/layout/block-wrapper";
+import {
+  KeyValueTable,
+  KeyValueTableBlock,
+  KeyValueTableNote,
+  KeyValueTablePre,
+  KeyValueTableRow,
+  KeyValueTableSection,
+  KeyValueTableShare,
+  KeyValueTableTabs,
+  KeyValueTableTabsPanel,
+} from "@/components/content/table/key-value-table";
+import { getStatusCodeVariant } from "@/data/status-codes";
 import { formatMilliseconds, formatPercentage } from "@/lib/formatter";
 
 type StoredResponseLog = RouterOutputs["tinybird"]["get"]["data"][number];
@@ -95,275 +94,91 @@ export function DataTableBasicsHTTP({
     location: privateLocataion?.name,
   });
   return (
-    <Table className="table-fixed">
-      <colgroup>
-        <col className="w-1/3" />
-        <col className="w-2/3" />
-      </colgroup>
-      <TableBody>
-        <TableRow>
-          <TableHead colSpan={2}>Request</TableHead>
-        </TableRow>
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Result
-          </TableHead>
-          {/* TODO: add colored square like list (see columns) */}
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            <div className="flex items-center gap-2">
-              <div
-                className={cn("bg-muted h-2.5 w-2.5 rounded-xs", {
-                  "bg-destructive": data?.requestStatus === "error",
-                  "bg-warning": data?.requestStatus === "degraded",
-                  "bg-success": data?.requestStatus === "success",
-                })}
-              />
-              <div className="capitalize">
-                {data?.requestStatus ?? "unknown"}
-              </div>
-            </div>
-          </TableCell>
-        </TableRow>
-        {data.id ? (
-          <TableRow className="[&>:not(:last-child)]:border-r">
-            <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-              ID
-            </TableHead>
-            <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-              {data.id}
-            </TableCell>
-          </TableRow>
-        ) : null}
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Timestamp
-          </TableHead>
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            <TableCellDate
-              value={new Date(data.cronTimestamp)}
-              className="text-foreground"
-            />
-          </TableCell>
-        </TableRow>
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            URL
-          </TableHead>
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            {data.url}
-          </TableCell>
-        </TableRow>
-        {/* TODO: store method in TB 🤦 */}
-        {/* <TableRow className="[&>:not(:last-child)]:border-r">
-        <TableHead className="bg-muted/50 font-normal text-muted-foreground">
-            Method
-        </TableHead>
-        <TableCell className="whitespace-normal font-mono">
-            {data?.method}
-        </TableCell>
-        </TableRow> */}
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Status
-          </TableHead>
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            <TableCellNumber
-              value={data.statusCode}
-              className={textColors[getStatusCodeVariant(data.statusCode)]}
-            />
-          </TableCell>
-        </TableRow>
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Latency
-          </TableHead>
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            <TableCellNumber value={data?.latency} unit="ms" />
-          </TableCell>
-        </TableRow>
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Region
-          </TableHead>
-          <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-            {regionConfig?.code}{" "}
-            <span className="text-muted-foreground text-xs">
-              {regionConfig?.location} {regionConfig?.flag}
-            </span>
-          </TableCell>
-        </TableRow>
-        <TableRow className="[&>:not(:last-child)]:border-r">
-          <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-            Cloud Provider
-          </TableHead>
-          <TableCell className="inline-flex max-w-full overflow-x-auto font-mono whitespace-normal">
-            <IconCloudProvider
-              provider={regionConfig?.provider}
-              className="mt-0.5"
-            />
-            <span className="text-muted-foreground ml-1">
-              {regionConfig?.provider}
-            </span>
-          </TableCell>
-        </TableRow>
-        {data.trigger ? (
-          <TableRow className="[&>:not(:last-child)]:border-r">
-            <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-              Trigger
-            </TableHead>
-            <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-              {data?.trigger}
-            </TableCell>
-          </TableRow>
-        ) : null}
-        {data.attempts !== undefined ? (
-          <TableRow className="[&>:not(:last-child)]:border-r">
-            <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-              Attempts
-            </TableHead>
-            <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-              {data.attempts}
-            </TableCell>
-          </TableRow>
-        ) : null}
-        {data.headers ? (
-          <>
-            <TableRow>
-              <TableHead colSpan={2}>Headers</TableHead>
-            </TableRow>
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={2} className="p-0">
-                <Tabs defaultValue="table" className="w-full gap-0">
-                  <TabsList className="w-full justify-start rounded-none border-b px-2">
-                    <TabsTrigger value="table">
-                      <TableProperties className="size-3 rotate-180" />
-                    </TabsTrigger>
-                    <TabsTrigger value="raw">
-                      <Api className="size-3" />
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="table">
-                    <Table className="table-fixed">
-                      <colgroup>
-                        <col className="w-1/3" />
-                        <col className="w-2/3" />
-                      </colgroup>
-                      <TableBody>
-                        {Object.entries(data?.headers ?? {}).map(
-                          ([key, value]) => (
-                            <TableRow
-                              key={key}
-                              className="[&>:not(:last-child)]:border-r"
-                            >
-                              <TableHead className="bg-muted/50 text-muted-foreground overflow-x-auto font-normal">
-                                {key}
-                              </TableHead>
-                              <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-                                {value}
-                              </TableCell>
-                            </TableRow>
-                          ),
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TabsContent>
-                  <TabsContent value="raw">
-                    <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-4 font-mono text-sm whitespace-pre-wrap">
-                      {JSON.stringify(data?.headers, null, 2)}
-                    </pre>
-                  </TabsContent>
-                </Tabs>
-              </TableCell>
-            </TableRow>
-          </>
-        ) : null}
-        {data.timing ? (
-          <>
-            <TableRow>
-              <TableHead colSpan={2}>Timing</TableHead>
-            </TableRow>
-            {Object.entries(data?.timing ?? {}).map(([key, value], index) => (
-              <TableRow key={key} className="[&>:not(:last-child)]:border-r">
-                <TableHead className="bg-muted/50 text-muted-foreground font-normal">
-                  <span className="uppercase">{key}</span>
-                </TableHead>
-                <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex-1">
-                      <span className="text-muted-foreground">
-                        {formatPercentage(value / (data?.latency || 100))}
-                      </span>
-                    </div>
-                    <div className="flex w-full flex-1 items-center justify-end gap-2">
-                      <span className="text-muted-foreground text-nowrap">
-                        {formatMilliseconds(value)}
-                      </span>
-                      <div
-                        className="h-4"
-                        style={{
-                          width: `${(value / (data?.latency || 100)) * 100}%`,
-                          backgroundColor: `var(--chart-${index + 1})`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </>
-        ) : null}
-        {data?.message ? (
-          <>
-            <TableRow>
-              <TableHead colSpan={2}>Message</TableHead>
-            </TableRow>
-            <TableRow>
-              <TableCell colSpan={2} className="p-0">
-                <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                  {data.message}
-                </pre>
-              </TableCell>
-            </TableRow>
-          </>
-        ) : null}
-        {data.body ? (
-          <>
-            <TableRow>
-              <TableHead colSpan={2}>Body</TableHead>
-            </TableRow>
-            <TableRow>
-              <TableCell colSpan={2} className="p-0">
-                <BlockWrapper autoOpen>
-                  <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                    {data.body}
-                  </pre>
-                </BlockWrapper>
-              </TableCell>
-            </TableRow>
-          </>
-        ) : null}
-        {data.assertions ? (
-          <>
-            <TableRow>
-              <TableHead colSpan={2}>Assertions</TableHead>
-            </TableRow>
-            <TableRow>
-              <TableCell colSpan={2} className="p-0">
-                {!data.assertions || data.assertions === "[]" ? (
-                  <div className="text-muted-foreground p-2 font-mono text-sm">
-                    Default status code 2xx assertion
-                  </div>
-                ) : (
-                  <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                    {JSON.stringify(data.assertions, null, 2)}
-                  </pre>
-                )}
-              </TableCell>
-            </TableRow>
-          </>
-        ) : null}
-      </TableBody>
-    </Table>
+    <KeyValueTable>
+      <KeyValueTableSection>Request</KeyValueTableSection>
+      {/* TODO: add colored square like list (see columns) */}
+      <KeyValueTableRow label="Result">
+        <BasicsResult status={data?.requestStatus} />
+      </KeyValueTableRow>
+      {data.id ? (
+        <KeyValueTableRow label="ID">{data.id}</KeyValueTableRow>
+      ) : null}
+      <KeyValueTableRow label="Timestamp">
+        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
+      </KeyValueTableRow>
+      <KeyValueTableRow label="URL">{data.url}</KeyValueTableRow>
+      {/* TODO: store method in TB 🤦 */}
+      <KeyValueTableRow label="Status">
+        <TableCellNumber
+          value={data.statusCode}
+          variant={getStatusCodeVariant(data.statusCode)}
+        />
+      </KeyValueTableRow>
+      <KeyValueTableRow label="Latency">
+        <TableCellNumber value={data?.latency} unit="ms" />
+      </KeyValueTableRow>
+      <KeyValueTableRow label="Region">
+        {regionConfig?.code}{" "}
+        <Text tone="muted" size="xs">
+          {regionConfig?.location} {regionConfig?.flag}
+        </Text>
+      </KeyValueTableRow>
+      <KeyValueTableRow label="Cloud Provider" inline>
+        <IconCloudProvider provider={regionConfig?.provider} nudge />
+        <Text tone="muted">{regionConfig?.provider}</Text>
+      </KeyValueTableRow>
+      {data.trigger ? (
+        <KeyValueTableRow label="Trigger">{data?.trigger}</KeyValueTableRow>
+      ) : null}
+      {data.attempts !== undefined ? (
+        <KeyValueTableRow label="Attempts">{data.attempts}</KeyValueTableRow>
+      ) : null}
+      {data.headers ? (
+        <BasicsRecordRows
+          title="Headers"
+          records={Object.entries(data?.headers ?? {})}
+          raw={data?.headers}
+        />
+      ) : null}
+      {data.timing ? (
+        <>
+          <KeyValueTableSection>Timing</KeyValueTableSection>
+          {Object.entries(data?.timing ?? {}).map(([key, value], index) => {
+            const share = value / (data?.latency || 100);
+            return (
+              <KeyValueTableRow
+                key={key}
+                label={<Text transform="uppercase">{key}</Text>}
+              >
+                <KeyValueTableShare
+                  share={share}
+                  percentage={formatPercentage(share)}
+                  value={formatMilliseconds(value)}
+                  index={index}
+                />
+              </KeyValueTableRow>
+            );
+          })}
+        </>
+      ) : null}
+      {data?.message ? (
+        <BasicsPreRows title="Message">{data.message}</BasicsPreRows>
+      ) : null}
+      {data.body ? (
+        <>
+          <KeyValueTableSection>Body</KeyValueTableSection>
+          <KeyValueTableBlock>
+            <BlockWrapper autoOpen>
+              <KeyValueTablePre>{data.body}</KeyValueTablePre>
+            </BlockWrapper>
+          </KeyValueTableBlock>
+        </>
+      ) : null}
+      <BasicsAssertionRows
+        assertions={data.assertions}
+        empty="Default status code 2xx assertion"
+      />
+    </KeyValueTable>
   );
 }
 
@@ -383,47 +198,119 @@ type BasicsLocationFields = {
 
 function BasicsTable({ children }: { children: React.ReactNode }) {
   return (
-    <Table className="table-fixed">
-      <colgroup>
-        <col className="w-1/3" />
-        <col className="w-2/3" />
-      </colgroup>
-      <TableBody>
-        <TableRow>
-          <TableHead colSpan={2}>Request</TableHead>
-        </TableRow>
-        {children}
-      </TableBody>
-    </Table>
+    <KeyValueTable>
+      <KeyValueTableSection>Request</KeyValueTableSection>
+      {children}
+    </KeyValueTable>
   );
 }
 
 function BasicsRow({
   label,
   children,
-  cellClassName,
+  inline,
 }: {
   label: string;
   children: React.ReactNode;
-  cellClassName?: string;
+  inline?: boolean;
 }) {
   return (
-    <TableRow className="[&>:not(:last-child)]:border-r">
-      <TableHead
-        className="bg-muted/50 text-muted-foreground truncate font-normal"
-        title={label}
-      >
-        {label}
-      </TableHead>
-      <TableCell
-        className={cn(
-          "max-w-full overflow-x-auto font-mono whitespace-normal",
-          cellClassName,
+    <KeyValueTableRow label={label} labelOverflow="truncate" inline={inline}>
+      {children}
+    </KeyValueTableRow>
+  );
+}
+
+function BasicsResult({
+  status,
+  label,
+}: {
+  status?: string | null;
+  label?: string;
+}) {
+  return (
+    <Stack direction="row" align="center" gap="2">
+      <StatusSquare status={status} />
+      <Text as="div" transform="capitalize">
+        {label ?? status ?? "unknown"}
+      </Text>
+    </Stack>
+  );
+}
+
+function BasicsPreRows({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <KeyValueTableSection>{title}</KeyValueTableSection>
+      <KeyValueTableBlock>
+        <KeyValueTablePre>{children}</KeyValueTablePre>
+      </KeyValueTableBlock>
+    </>
+  );
+}
+
+function BasicsRecordRows({
+  title,
+  records,
+  raw,
+}: {
+  title: string;
+  records: [string, React.ReactNode][];
+  raw: unknown;
+}) {
+  return (
+    <>
+      <KeyValueTableSection>{title}</KeyValueTableSection>
+      <KeyValueTableBlock hover={false}>
+        <KeyValueTableTabs>
+          <KeyValueTableTabsPanel value="table">
+            <KeyValueTable>
+              {records.map(([key, value]) => (
+                <KeyValueTableRow key={key} label={key} labelOverflow="scroll">
+                  {value}
+                </KeyValueTableRow>
+              ))}
+            </KeyValueTable>
+          </KeyValueTableTabsPanel>
+          <KeyValueTableTabsPanel value="raw">
+            <KeyValueTablePre padding="md">
+              {JSON.stringify(raw, null, 2)}
+            </KeyValueTablePre>
+          </KeyValueTableTabsPanel>
+        </KeyValueTableTabs>
+      </KeyValueTableBlock>
+    </>
+  );
+}
+
+function BasicsAssertionRows({
+  assertions,
+  empty,
+}: {
+  assertions?: string | null;
+  empty: string;
+}) {
+  if (!assertions) return null;
+
+  return (
+    <>
+      <KeyValueTableSection>Assertions</KeyValueTableSection>
+      <KeyValueTableBlock>
+        {assertions === "[]" ? (
+          <KeyValueTableNote>{empty}</KeyValueTableNote>
+        ) : (
+          <KeyValueTablePre>
+            {JSON.stringify(assertions, null, 2)}
+          </KeyValueTablePre>
         )}
-      >
-        {children}
-      </TableCell>
-    </TableRow>
+      </KeyValueTableBlock>
+    </>
   );
 }
 
@@ -432,25 +319,11 @@ function BasicsRequestRows({ data }: { data: BasicsRequestFields }) {
     <>
       {/* TODO: add colored square like list (see columns) */}
       <BasicsRow label="Result">
-        <div className="flex items-center gap-2">
-          <div
-            className={cn("bg-muted h-2.5 w-2.5 rounded-xs", {
-              "bg-destructive": data?.requestStatus === "error",
-              "bg-warning": data?.requestStatus === "degraded",
-              "bg-success": data?.requestStatus === "success",
-            })}
-          />
-          <div className="capitalize">
-            {data.resultLabel ?? data?.requestStatus ?? "unknown"}
-          </div>
-        </div>
+        <BasicsResult status={data?.requestStatus} label={data.resultLabel} />
       </BasicsRow>
       {data.id ? <BasicsRow label="ID">{data.id}</BasicsRow> : null}
       <BasicsRow label="Timestamp">
-        <TableCellDate
-          value={new Date(data.cronTimestamp)}
-          className="text-foreground"
-        />
+        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
       </BasicsRow>
     </>
   );
@@ -474,19 +347,11 @@ function BasicsLocationRows({
     <>
       <BasicsRow label="Region">
         {regionConfig?.flag} {regionConfig?.code}{" "}
-        <span className="text-muted-foreground">{regionConfig?.location}</span>
+        <Text tone="muted">{regionConfig?.location}</Text>
       </BasicsRow>
-      <BasicsRow
-        label="Cloud Provider"
-        cellClassName="inline-flex whitespace-normal"
-      >
-        <IconCloudProvider
-          provider={regionConfig?.provider}
-          className="mt-0.5"
-        />
-        <span className="text-muted-foreground ml-1">
-          {regionConfig?.provider}
-        </span>
+      <BasicsRow label="Cloud Provider" inline>
+        <IconCloudProvider provider={regionConfig?.provider} nudge />
+        <Text tone="muted">{regionConfig?.provider}</Text>
       </BasicsRow>
       {data.trigger ? (
         <BasicsRow label="Trigger">{data?.trigger}</BasicsRow>
@@ -505,20 +370,7 @@ function BasicsErrorMessageRows({
 }) {
   if (!errorMessage) return null;
 
-  return (
-    <>
-      <TableRow>
-        <TableHead colSpan={2}>Error Message</TableHead>
-      </TableRow>
-      <TableRow>
-        <TableCell colSpan={2} className="p-0">
-          <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-            {errorMessage}
-          </pre>
-        </TableCell>
-      </TableRow>
-    </>
-  );
+  return <BasicsPreRows title="Error Message">{errorMessage}</BasicsPreRows>;
 }
 
 export function DataTableBasicsTCP({
@@ -558,16 +410,14 @@ export function DataTableBasicsHeartbeat({ data }: { data: HeartbeatPing }) {
       />
       <BasicsRow label="Method">{data.method}</BasicsRow>
       <BasicsRow label="IP">
-        {data.ip ?? <span className="text-muted-foreground">Unknown</span>}
+        {data.ip ?? <Text tone="muted">Unknown</Text>}
       </BasicsRow>
       <BasicsRow label="User agent">
-        {data.userAgent ?? <span className="text-muted-foreground">None</span>}
+        {data.userAgent ?? <Text tone="muted">None</Text>}
       </BasicsRow>
       {headers.length > 0 ? (
         <>
-          <TableRow>
-            <TableHead colSpan={2}>Headers</TableHead>
-          </TableRow>
+          <KeyValueTableSection>Headers</KeyValueTableSection>
           {headers.map(([name, value]) => (
             <BasicsRow key={name} label={name}>
               {value}
@@ -576,20 +426,11 @@ export function DataTableBasicsHeartbeat({ data }: { data: HeartbeatPing }) {
         </>
       ) : null}
       {data.body ? (
-        <>
-          <TableRow>
-            <TableHead colSpan={2}>
-              {data.bodyTruncated ? "Body (truncated at 10 KB)" : "Body"}
-            </TableHead>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={2} className="p-0">
-              <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                {data.body}
-              </pre>
-            </TableCell>
-          </TableRow>
-        </>
+        <BasicsPreRows
+          title={data.bodyTruncated ? "Body (truncated at 10 KB)" : "Body"}
+        >
+          {data.body}
+        </BasicsPreRows>
       ) : null}
     </BasicsTable>
   );
@@ -647,16 +488,14 @@ export function DataTableBasicsGRPC({
         {data.service ? (
           data.service
         ) : (
-          <span className="text-muted-foreground">overall server health</span>
+          <Text tone="muted">overall server health</Text>
         )}
       </BasicsRow>
       <BasicsRow label="Serving Status">
-        {data.servingStatus ?? (
-          <span className="text-muted-foreground">no answer</span>
-        )}
+        {data.servingStatus ?? <Text tone="muted">no answer</Text>}
       </BasicsRow>
       <BasicsRow label="gRPC Code">
-        {data.grpcCode ?? <span className="text-muted-foreground">N/A</span>}
+        {data.grpcCode ?? <Text tone="muted">N/A</Text>}
       </BasicsRow>
       <BasicsRow label="Latency">
         <TableCellNumber value={data?.latency} unit="ms" />
@@ -685,90 +524,17 @@ export function DataTableBasicsDNS({
       </BasicsRow>
       <BasicsLocationRows data={data} privateLocations={privateLocations} />
       {data?.records ? (
-        <>
-          <TableRow>
-            <TableHead colSpan={2}>Records</TableHead>
-          </TableRow>
-          <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={2} className="p-0">
-              <Tabs defaultValue="table" className="w-full gap-0">
-                <TabsList className="w-full justify-start rounded-none border-b px-2">
-                  <TabsTrigger value="table">
-                    <TableProperties className="size-3 rotate-180" />
-                  </TabsTrigger>
-                  <TabsTrigger value="raw">
-                    <Api className="size-3" />
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="table">
-                  <Table className="table-fixed">
-                    <colgroup>
-                      <col className="w-1/3" />
-                      <col className="w-2/3" />
-                    </colgroup>
-                    <TableBody>
-                      {Object.entries(data?.records ?? {}).map(
-                        ([key, value]) => (
-                          <TableRow
-                            key={key}
-                            className="[&>:not(:last-child)]:border-r"
-                          >
-                            <TableHead className="bg-muted/50 text-muted-foreground overflow-x-auto font-normal">
-                              {key.toUpperCase()}
-                            </TableHead>
-                            <TableCell className="max-w-full overflow-x-auto font-mono whitespace-normal">
-                              {Array.isArray(value) ? value.join(", ") : value}
-                            </TableCell>
-                          </TableRow>
-                        ),
-                      )}
-                    </TableBody>
-                  </Table>
-                </TabsContent>
-                <TabsContent value="raw">
-                  <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-4 font-mono text-sm whitespace-pre-wrap">
-                    {JSON.stringify(data?.records, null, 2)}
-                  </pre>
-                </TabsContent>
-              </Tabs>
-            </TableCell>
-          </TableRow>
-        </>
+        <BasicsRecordRows
+          title="Records"
+          records={Object.entries(data?.records ?? {}).map(([key, value]) => [
+            key.toUpperCase(),
+            Array.isArray(value) ? value.join(", ") : value,
+          ])}
+          raw={data?.records}
+        />
       ) : null}
-      {data?.errorMessage ? (
-        <>
-          <TableRow>
-            <TableHead colSpan={2}>Error Message</TableHead>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={2} className="p-0">
-              <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                {data.errorMessage}
-              </pre>
-            </TableCell>
-          </TableRow>
-        </>
-      ) : null}
-      {data.assertions ? (
-        <>
-          <TableRow>
-            <TableHead colSpan={2}>Assertions</TableHead>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={2} className="p-0">
-              {!data.assertions || data.assertions === "[]" ? (
-                <div className="text-muted-foreground p-2 font-mono text-sm">
-                  No assertions
-                </div>
-              ) : (
-                <pre className="bg-muted/50 max-w-full overflow-x-auto rounded-none p-2 font-mono text-sm whitespace-pre-wrap">
-                  {JSON.stringify(data.assertions, null, 2)}
-                </pre>
-              )}
-            </TableCell>
-          </TableRow>
-        </>
-      ) : null}
+      <BasicsErrorMessageRows errorMessage={data?.errorMessage} />
+      <BasicsAssertionRows assertions={data.assertions} empty="No assertions" />
     </BasicsTable>
   );
 }

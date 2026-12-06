@@ -1,0 +1,64 @@
+---
+category: Reference
+title: Plan Limits Reference
+description: Hobby (free) limits for monitors, check frequency, regions, notification channels, and data retention, and where each limit applies.
+---
+
+Plans set limits per workspace. The free plan is **Hobby**, which costs nothing and needs no credit card. Paid plans and add-ons are listed on [pricing](https://www.openstatus.dev/pricing); this page covers what Hobby includes and where each limit is enforced.
+
+## Hobby (free)
+
+| Limit | Hobby |
+|---|---|
+| Monitors | 1, of any type |
+| Check frequency | `10m`, `30m`, `1h` |
+| Regions | 6 available, up to 6 per monitor |
+| Manual synthetic checks | 30 per rolling month |
+| Notification channels | 1 |
+| Notification types | Email, Slack, Discord, Microsoft Teams, Google Chat, Telegram, ntfy, webhook |
+| Response log retention | 14 days |
+| Uptime history | Not included |
+| Status pages | 1, with 3 components |
+| Workspace members | 1 |
+
+### Monitors
+
+Hobby includes one monitor. The limit counts every monitor type — HTTP, TCP, DNS, ICMP, gRPC and [heartbeat](/docs/reference/heartbeat-monitor) — so a custom heartbeat uses the slot. Deleted monitors do not consume quota; a second monitor is refused until you delete the first or upgrade.
+
+### Check frequency
+
+Hobby runs scheduled checks every `10m`, `30m` or `1h`. `1m` and `5m` start on Starter; `30s` needs Pro or Scale. Heartbeat monitors use their own **Expected every** and **Grace period** settings, but still consume the single monitor slot.
+
+### Regions
+
+Hobby can check from six regions, and a monitor can use up to all six:
+
+| Region | Location |
+|---|---|
+| `iad` | Ashburn, Virginia, USA |
+| `ams` | Amsterdam, Netherlands |
+| `gru` | Sao Paulo, Brazil |
+| `syd` | Sydney, Australia |
+| `sin` | Singapore |
+| `jnb` | Johannesburg, South Africa |
+
+Paid plans unlock every public region. See the [location reference](/docs/reference/location) for the full list.
+
+### Notifications
+
+Hobby includes one notification channel for the whole workspace, and it can be attached to the single monitor. It supports email, Slack, Discord, Microsoft Teams, Google Chat, Telegram, ntfy and generic webhooks. PagerDuty, OpsGenie, Grafana OnCall and WhatsApp channels need a paid plan; SMS is deprecated in favour of WhatsApp.
+
+### Data retention
+
+Response logs are retained for 14 days on Hobby. The **Logs** tab and the log API require a paid plan, so on Hobby you still see per-region latency and uptime on the monitor overview, but not the individual request logs. Uptime history is not included on Hobby. See [response logs and data retention](/docs/concept/response-logs-and-retention).
+
+### Status pages and members
+
+Hobby includes one status page with up to 3 components and one workspace member. Status page subscribers, custom domains, password protection, custom themes, i18n, white label, audit log, SSO and the Slack agent are not included.
+
+## Get started
+
+- **[Create your account](/docs/tutorial/create-your-first-monitor#create-your-account)** — sign in with GitHub, Google or an email link.
+- **[Install the CLI](/docs/tutorial/get-started-with-openstatus-cli)** — Homebrew, install script or PowerShell.
+- **[Verify an email alert](/docs/tutorial/your-first-notification)** — create an email channel and confirm an alert lands.
+- **[Configure assertions](/docs/reference/http-monitor#configuring-assertions-in-the-dashboard)** — add status, header and body checks while creating a monitor.

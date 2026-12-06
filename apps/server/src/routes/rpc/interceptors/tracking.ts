@@ -133,6 +133,12 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.status_report.v1.StatusReportService/AddStatusReportUpdate": {
     event: Events.CreateReportUpdate,
   },
+  "openstatus.status_report.v1.StatusReportService/UpdateStatusReportUpdate": {
+    event: Events.UpdateReportUpdate,
+  },
+  "openstatus.status_report.v1.StatusReportService/DeleteStatusReportUpdate": {
+    event: Events.DeleteReportUpdate,
+  },
 
   // StatusPageService
   "openstatus.status_page.v1.StatusPageService/CreateStatusPage": {
@@ -146,6 +152,9 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
     event: Events.DeletePage,
   },
   "openstatus.status_page.v1.StatusPageService/SubscribeToPage": {
+    event: Events.SubscribePage,
+  },
+  "openstatus.status_page.v1.StatusPageService/CreatePageSubscription": {
     event: Events.SubscribePage,
   },
 
@@ -169,6 +178,17 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
     event: Events.DeleteMaintenanceUpdate,
   },
 
+  // PlaybookService
+  "openstatus.playbook.v1.PlaybookService/CreatePlaybook": {
+    event: Events.CreatePlaybook,
+  },
+  "openstatus.playbook.v1.PlaybookService/UpdatePlaybook": {
+    event: Events.UpdatePlaybook,
+  },
+  "openstatus.playbook.v1.PlaybookService/DeletePlaybook": {
+    event: Events.DeletePlaybook,
+  },
+
   // NotificationService
   "openstatus.notification.v1.NotificationService/CreateNotification": {
     event: Events.CreateNotification,
@@ -179,6 +199,9 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   },
   "openstatus.notification.v1.NotificationService/DeleteNotification": {
     event: Events.DeleteNotification,
+  },
+  "openstatus.notification.v1.NotificationService/SendTestNotification": {
+    event: Events.TestNotification,
   },
 
   // PrivateLocationService
@@ -233,6 +256,23 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
     props: incidentProps,
   },
 };
+
+/**
+ * Mutating methods that send no event. Listed so the gap is a decision:
+ * `pnpm check:rpc` wants every mutating method here or in `RPC_EVENT_MAP`.
+ */
+export const RPC_UNTRACKED_METHODS = new Set([
+  "openstatus.incident.v1.IncidentService/UnlinkStatusReport",
+  "openstatus.monitor.v1.MonitorService/TriggerMonitor",
+  "openstatus.status_page.v1.StatusPageService/AddMonitorComponent",
+  "openstatus.status_page.v1.StatusPageService/AddStaticComponent",
+  "openstatus.status_page.v1.StatusPageService/UpdateComponent",
+  "openstatus.status_page.v1.StatusPageService/RemoveComponent",
+  "openstatus.status_page.v1.StatusPageService/CreateComponentGroup",
+  "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup",
+  "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup",
+  "openstatus.status_page.v1.StatusPageService/UnsubscribeFromPage",
+]);
 
 /**
  * Tracking interceptor for ConnectRPC.

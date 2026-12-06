@@ -1,11 +1,9 @@
 import { resolveChatModel } from "@openstatus/ai";
 import { Events } from "@openstatus/analytics";
-import { incidentStatus } from "@openstatus/db/src/schema/incidents/constants";
 import { sendIncidentCommander } from "@openstatus/emails";
 import {
   AddIncidentNoteInput,
   ApprovePostmortemInput,
-  BindIncidentSlackChannelInput,
   CloseIncidentInput,
   DeclareIncidentInput,
   DraftPostmortemInput,
@@ -13,18 +11,19 @@ import {
   LinkIncidentStatusReportInput,
   SetIncidentStatusInput,
   UpdateIncidentInput,
+  acknowledgeIncident,
   addIncidentNote,
   approvePostmortem,
   draftPostmortem,
   generatePostmortemDraft,
   getPostmortem,
+  afterIncidentAcknowledged,
   afterIncidentClosed,
   afterIncidentDeclared,
   afterIncidentDeleted,
   afterIncidentStatusChanged,
   afterIncidentUpdated,
   afterPostmortemApproved,
-  bindIncidentSlackChannel,
   closeIncident,
   declareIncident,
   deleteIncident,
@@ -38,9 +37,9 @@ import {
   listLinkedStatusReportIds,
   type IncidentEffects,
   incidentEffects,
+  incidentStatus,
   resolveDashboardUrl,
   setIncidentStatus,
-  unbindIncidentSlackChannel,
   unlinkIncidentStatusReport,
   updateIncident,
 } from "@openstatus/services/incident";
@@ -212,6 +211,28 @@ export const incidentRouter = createTRPCRouter({
       }
     }),
 
+  acknowledge: protectedProcedure
+    .meta({ track: Events.AcknowledgeManagedIncident })
+    .input(IncidentIdInput)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        const row = await acknowledgeIncident({
+          ctx: toServiceCtx(ctx),
+          input,
+        });
+        afterResponse(() =>
+          afterIncidentAcknowledged({
+            ctx: toServiceCtx(ctx),
+            effects: effectsFor(ctx),
+            incidentId: row.id,
+          }),
+        );
+        return row;
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
   addNote: protectedProcedure
     .meta({ track: Events.AddManagedIncidentNote })
     // `createdBy` is for trusted callers copying a note in (Slack pins).
@@ -243,32 +264,6 @@ export const incidentRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         return await unlinkIncidentStatusReport({
-          ctx: toServiceCtx(ctx),
-          input,
-        });
-      } catch (err) {
-        toTRPCError(err);
-      }
-    }),
-
-  bindSlackChannel: protectedProcedure
-    .input(BindIncidentSlackChannelInput)
-    .mutation(async ({ ctx, input }) => {
-      try {
-        return await bindIncidentSlackChannel({
-          ctx: toServiceCtx(ctx),
-          input,
-        });
-      } catch (err) {
-        toTRPCError(err);
-      }
-    }),
-
-  unbindSlackChannel: protectedProcedure
-    .input(IncidentIdInput)
-    .mutation(async ({ ctx, input }) => {
-      try {
-        return await unbindIncidentSlackChannel({
           ctx: toServiceCtx(ctx),
           input,
         });

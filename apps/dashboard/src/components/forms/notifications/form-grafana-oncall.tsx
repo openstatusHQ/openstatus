@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
@@ -12,7 +13,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
@@ -24,11 +24,11 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { useFormSheetDirty } from "../form-sheet";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -42,7 +42,6 @@ type FormValues = z.infer<typeof schema>;
 export function FormGrafanaOncall({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -136,12 +135,8 @@ export function FormGrafanaOncall({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -178,7 +173,7 @@ export function FormGrafanaOncall({
               </FormItem>
             )}
           />
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
@@ -187,7 +182,7 @@ export function FormGrafanaOncall({
             >
               Send Test
             </Button>
-          </div>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -221,7 +216,7 @@ export function FormGrafanaOncall({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

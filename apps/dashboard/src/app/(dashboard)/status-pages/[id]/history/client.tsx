@@ -1,239 +1,261 @@
 "use client";
 
 import { Calendar, Info, Lock } from "@openstatus/icons";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
-import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { Text } from "@openstatus/ui/components/custom/text";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@openstatus/ui/components/ui/alert-dialog";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
-import { Link } from "@/components/common/link";
-import { Note, NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { InlineButton } from "@/components/common/button/inline-button";
+import { Link } from "@/components/common/link/link";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { Note, NoteButton } from "@/components/common/note/note";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
 import {
+  FormCard,
+  FormCardContent,
+  FormCardDescription,
+  FormCardFooter,
+  FormCardFooterInfo,
+  FormCardHeader,
+  FormCardSeparator,
+  FormCardTitle,
+} from "@/components/content/form/card";
+import {
+  EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  HintCollapsible,
-  HintCollapsibleContent,
-  HintCollapsibleDescription,
-  HintCollapsibleTitle,
-  HintCollapsibleTrigger,
-} from "@/components/content/hint-collapsible";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
-  SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
-import { getColumns } from "@/components/data-table/status-page-history/columns";
+} from "@/components/content/layout/section";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
-import { configurationLabels } from "@/components/forms/status-page/form-configuration";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
+import { CalculationSelect } from "@/components/status-page-history/calculation-select";
+import { HistoryOverview } from "@/components/status-page-history/history-overview";
+import { PeriodSelect } from "@/components/status-page-history/period-select";
+import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
+import { historyMetric, historyRows } from "@/data/status-page-history";
 import {
-  MetricCard,
-  MetricCardGroup,
-  MetricCardHeader,
-  MetricCardTitle,
-  MetricCardValue,
-} from "@/components/metric/metric-card";
-import { UptimeMetricTabs } from "@/components/metric/uptime-metric-tabs";
-import { DataTable } from "@/components/ui/data-table/data-table";
-import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
-import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
-import {
-  HISTORY_WINDOWS,
-  getColumnVisibility,
-  historyRows,
-  parseWindow,
-  windowKey,
-} from "@/data/status-page-history";
+  UPTIME_DOCS_URL,
+  UPTIME_MODES,
+} from "@/data/uptime-calculation.client";
+import { defaultHistoryPeriod } from "@/data/uptime-history.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { buildExampleHistory } from "./examples";
 import { searchParamsParsers } from "./search-params";
 
-const UPTIME_DOCS_URL =
-  "https://www.openstatus.dev/docs/concept/uptime-calculation-and-values";
-
-const MODE_LABELS = {
-  requests: configurationLabels.value.requests,
-  duration: configurationLabels.value.duration,
-  manual: configurationLabels.type.manual,
-} as const;
+const formatUptime = (value: number | null | undefined) =>
+  typeof value === "number" ? `${value}%` : "…";
 
 export function Client() {
   const { id } = useParams<{ id: string }>();
   const trpc = useTRPC();
-  const [{ window, metric }, setSearchParams] =
+  const [{ calculation, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
   const [openDialog, setOpenDialog] = useState(false);
+  const [openConfirm, setOpenConfirm] = useState(false);
+  const queryClient = useQueryClient();
 
+  const { data: page } = useQuery(
+    trpc.page.get.queryOptions({ id: Number.parseInt(id) }),
+  );
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
-  const isLimited = workspace?.limits["uptime-history"] === false;
+  const historyLimit = workspace?.limits["uptime-history"] ?? 0;
+  const isLimited = workspace?.limits["uptime-history"] === 0;
 
-  // one 24-month fetch; the window tabs only toggle column visibility
-  const { data: liveHistory } = useQuery({
-    ...trpc.page.getUptimeHistory.queryOptions({ id: Number.parseInt(id) }),
+  const { data: liveHistory, isPlaceholderData } = useQuery({
+    ...trpc.page.getUptimeHistory.queryOptions({
+      id: Number.parseInt(id),
+      mode: calculation ?? undefined,
+      months: period ?? undefined,
+    }),
+    enabled: !!workspace && !isLimited,
+    // switching calculation or period keeps the last numbers until the new ones land
+    placeholderData: keepPreviousData,
+  });
+
+  // same key as the history above until another calculation is previewed
+  const { data: publicHistory } = useQuery({
+    ...trpc.page.getUptimeHistory.queryOptions({
+      id: Number.parseInt(id),
+      months: period ?? undefined,
+    }),
     enabled: !!workspace && !isLimited,
   });
+  const updateConfiguration = useMutation(
+    trpc.page.updatePageConfiguration.mutationOptions({
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({
+          queryKey: trpc.page.pathKey(),
+        });
+        await setSearchParams({ calculation: null });
+        setOpenConfirm(false);
+      },
+    }),
+  );
 
   const exampleHistory = useMemo(
     () => (isLimited ? buildExampleHistory() : null),
     [isLimited],
   );
   const history = isLimited ? exampleHistory : liveHistory;
+  const metric = historyMetric(null, history?.mode ?? "requests");
   const rows = useMemo(
     () => historyRows(history?.rows ?? [], metric),
     [history?.rows, metric],
   );
 
-  const columns = useMemo(
-    () => getColumns(history?.months ?? [], window),
-    [history?.months, window],
-  );
-  const columnVisibility = useMemo(
-    () => getColumnVisibility(window, history?.months.length ?? 0),
-    [window, history?.months.length],
-  );
-
   if (!history) return null;
 
-  const summary = history.summary[windowKey(window)];
-  const showMetric = !isLimited && history.mode === "requests";
-  const showRuns = showMetric && metric === "runs";
-  const uptime = showRuns ? summary.runsUptime : summary.uptime;
+  const configured =
+    UPTIME_MODES.find((m) => m.value === history.configuredMode) ??
+    UPTIME_MODES[0];
+  const current =
+    UPTIME_MODES.find((m) => m.value === history.mode) ?? configured;
+  const isPreview = current.value !== configured.value;
+  // the tab follows the click; `current` lags until its numbers land
+  const selected =
+    UPTIME_MODES.find((m) => m.value === calculation) ?? configured;
+  // placeholder data is the previous calculation or period, not the selected one
+  const isSettled = !isPlaceholderData && current.value === selected.value;
+  const configurationHref = `/status-pages/${id}/components#components-configuration`;
+  const countsRequests =
+    current.value === "requests" || current.value === "runs";
+  const showRuns = metric === "runs";
+  const uptime = showRuns ? history.summary.runsUptime : history.summary.uptime;
+  const publicSummary = publicHistory?.summary;
+  const publicUptime =
+    configured.value === "runs"
+      ? publicSummary?.runsUptime
+      : publicSummary?.uptime;
+  const delta =
+    isSettled && typeof uptime === "number" && typeof publicUptime === "number"
+      ? uptime - publicUptime
+      : null;
   const partial = showRuns ? history.runsPartial : history.partial;
-  // rows without a value in the window are left out of the page average
-  const averaged = rows.filter(
-    (row) => row.rolling[windowKey(window)] !== null,
-  ).length;
   const hasAnyData = rows.some((row) =>
     Object.values(row.months).some((value) => value !== null),
+  );
+
+  const overview = (
+    <HistoryOverview
+      rows={rows}
+      months={history.months}
+      month={month}
+      onMonthChange={(next) => setSearchParams({ month: next })}
+      timeZone={history.timeZone}
+      uptime={uptime}
+      mode={current.value}
+      isPreview={isPreview}
+    />
   );
 
   return (
     <SectionGroup>
       <Section id="history">
         <SectionHeader>
-          <SectionHeaderRow>
-            <div>
-              <SectionTitle>History</SectionTitle>
-              <SectionDescription>
-                {isLimited
-                  ? "Example data. Upgrade to see your page's long-term uptime."
-                  : "Long-term uptime, built from your page's components."}
-              </SectionDescription>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              {showMetric ? (
-                <UptimeMetricTabs
-                  value={metric}
-                  onValueChange={(m) => setSearchParams({ metric: m })}
-                />
-              ) : null}
-              <Tabs
-                value={String(window)}
-                onValueChange={(v) =>
-                  setSearchParams({ window: parseWindow(v) })
-                }
-              >
-                <TabsList>
-                  {HISTORY_WINDOWS.map((w) => (
-                    <TabsTrigger key={w} value={String(w)}>
-                      {w} months
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            </div>
-          </SectionHeaderRow>
+          <SectionTitle>{page?.title}</SectionTitle>
+          <SectionDescription>
+            {isLimited
+              ? "Example data. Upgrade to see your page's long-term uptime."
+              : `Downtime per month, built from your page's components. Months and days in ${history.timeZone}.`}
+          </SectionDescription>
         </SectionHeader>
+        {!isLimited ? (
+          <Text as="div">
+            {isPreview ? "Previewing" : "Uptime counted by"}{" "}
+            <CalculationSelect
+              value={current.value}
+              configured={configured.value}
+              onValueChange={(mode) => setSearchParams({ calculation: mode })}
+            />{" "}
+            over the{" "}
+            <PeriodSelect
+              value={Math.min(
+                period ?? defaultHistoryPeriod(historyLimit),
+                historyLimit,
+              )}
+              limit={historyLimit}
+              onValueChange={(next) => setSearchParams({ period: next })}
+            />{" "}
+            {isPreview ? (
+              <>
+                <Text tone="muted">Visitors see {configured.label}.</Text>{" "}
+                <InlineButton
+                  onClick={() => setSearchParams({ calculation: null })}
+                >
+                  Back to public
+                </InlineButton>
+              </>
+            ) : (
+              "like your public page."
+            )}
+          </Text>
+        ) : null}
+        {!isLimited ? (
+          <NoteDismissible cookieKey="note_reports_global_status_pages">
+            <Info />
+            Need one report across all your status pages? Let us know.
+            <FormDialogSupportContact
+              defaultValues={{
+                type: "feature",
+                message:
+                  "I'm interested in a report across all my status pages. What I need: ",
+              }}
+            >
+              <NoteButton variant="default">Tell us what you need</NoteButton>
+            </FormDialogSupportContact>
+          </NoteDismissible>
+        ) : null}
         {!isLimited && partial ? (
           <Note color="warning" size="sm">
             <Info />
             Recent{" "}
             {showRuns
               ? "runs"
-              : history.mode === "requests"
+              : countsRequests
                 ? "requests"
                 : "uptime data"}{" "}
             couldn&apos;t be loaded, so the latest months may be incomplete.
           </Note>
         ) : null}
       </Section>
-      <Section id="history-metrics">
-        <MetricCardGroup
-          aria-hidden={isLimited}
-          className={cn(
-            "md:grid-cols-4 lg:grid-cols-4",
-            isLimited && "pointer-events-none blur-sm select-none",
-          )}
-        >
-          <MetricCard variant="success">
-            <MetricCardHeader>
-              <MetricCardTitle className="uppercase">
-                Page Uptime
-              </MetricCardTitle>
-            </MetricCardHeader>
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <MetricCardValue>
-                {uptime === null ? "—" : `${uptime.toFixed(3)}%`}
-              </MetricCardValue>
-              {averaged > 0 && averaged < rows.length ? (
-                <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                  {averaged} of {rows.length} components
-                </span>
-              ) : null}
-            </div>
-          </MetricCard>
-          <MetricCard>
-            <MetricCardHeader>
-              <MetricCardTitle className="uppercase">Reports</MetricCardTitle>
-            </MetricCardHeader>
-            <MetricCardValue>{summary.reports}</MetricCardValue>
-          </MetricCard>
-          <MetricCard>
-            <MetricCardHeader>
-              <MetricCardTitle className="uppercase">
-                Components
-              </MetricCardTitle>
-            </MetricCardHeader>
-            <MetricCardValue>{rows.length}</MetricCardValue>
-          </MetricCard>
-          <MetricCard>
-            <MetricCardHeader>
-              <MetricCardTitle className="uppercase">
-                Created At
-              </MetricCardTitle>
-            </MetricCardHeader>
-            <MetricCardValue>
-              {history.createdAt ? format(history.createdAt, "MMM yy") : "—"}
-            </MetricCardValue>
-          </MetricCard>
-        </MetricCardGroup>
+      <Section id="history-overview">
         {isLimited ? (
           <BillingOverlayContainer>
-            <div className="overflow-x-auto">
-              <DataTable
-                paginationComponent={DataTablePaginationSimple}
-                columns={columns}
-                data={rows}
-                columnVisibility={columnVisibility}
-              />
-            </div>
+            <Section aria-hidden inert>
+              {overview}
+            </Section>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"
@@ -244,7 +266,7 @@ export function Client() {
                 Upgrade
               </BillingOverlayButton>
               <BillingOverlayDescription>
-                Keep an overview of your uptime history for the last 24 months.
+                Keep an overview of your uptime history for up to 24 months.
               </BillingOverlayDescription>
             </BillingOverlay>
             <UpgradeDialog
@@ -253,113 +275,126 @@ export function Client() {
               limit="uptime-history"
             />
           </BillingOverlayContainer>
+        ) : hasAnyData ? (
+          overview
         ) : (
-          <div className="overflow-x-auto">
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              // rows without a single value are not history yet
-              data={hasAnyData ? rows : []}
-              columnVisibility={columnVisibility}
-              emptyState={
-                <DataTableEmpty>
-                  <EmptyStateMedia>
-                    <Calendar />
-                  </EmptyStateMedia>
-                  <EmptyStateTitle>No history yet</EmptyStateTitle>
-                  <EmptyStateDescription>
-                    Each month is frozen early in the following month. Until
-                    then, it is served live.
-                  </EmptyStateDescription>
-                </DataTableEmpty>
-              }
-            />
-          </div>
+          <EmptyStateContainer>
+            <EmptyStateMedia>
+              <Calendar />
+            </EmptyStateMedia>
+            <EmptyStateTitle>No history yet</EmptyStateTitle>
+            <EmptyStateDescription>
+              Each month is frozen early in the following month. Until then, it
+              is served live.
+            </EmptyStateDescription>
+          </EmptyStateContainer>
         )}
-        <HintCollapsible>
-          <HintCollapsibleTrigger>
-            <HintCollapsibleTitle>
-              How uptime is calculated
-            </HintCollapsibleTitle>
-            <HintCollapsibleDescription>
-              {isLimited
-                ? "Each percentage depends on the page's calculation mode and the component type."
-                : `This page uses ${MODE_LABELS[history.mode]}. Each percentage also depends on the component type.`}
-            </HintCollapsibleDescription>
-          </HintCollapsibleTrigger>
-          <HintCollapsibleContent>
-            <p className="text-muted-foreground">
-              The calculation mode is set page-wide in the status page settings
-              and applies to every month shown here. What is frozen monthly are
-              the raw daily check counts — changing the mode re-renders all
-              months from those immutable counts. See{" "}
-              <Link href={UPTIME_DOCS_URL}>uptime calculation</Link> for the
-              details.
-            </p>
-            <ul className="space-y-2.5">
-              <li>
-                <span className="text-foreground font-medium">
-                  {MODE_LABELS.requests}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  — Monitor components, counted in requests or runs.{" "}
-                  <span className="text-foreground font-medium">Requests</span>{" "}
-                  counts each region&apos;s result.{" "}
-                  <span className="text-foreground font-medium">Runs</span>{" "}
-                  counts each scheduled check once across its cloud regions: a
-                  run is down when at least half of the regions that reported
-                  fail. Uptime is (ok + degraded) / total; degraded still counts
-                  as up. Monitors with only private locations have no runs and
-                  show no data in runs; Page Uptime then averages the components
-                  that have data.
-                </span>
-              </li>
-              <li>
-                <span className="text-foreground font-medium">
-                  {MODE_LABELS.duration}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  — Monitor components. Downtime is measured from incident and
-                  status-report intervals, weighted by impact (major outage
-                  counts fully, partial outage at half) and merged so
-                  overlapping events are never double-counted.
-                </span>
-              </li>
-              <li>
-                <span className="text-foreground font-medium">
-                  {MODE_LABELS.manual}
-                </span>{" "}
-                <span className="text-muted-foreground">
-                  — No probe data is considered; uptime is derived entirely from
-                  reported incidents. Static components always work this way,
-                  with their full history kept — reports never expire.
-                </span>
-              </li>
-            </ul>
-            <p className="text-muted-foreground">
-              Heartbeat monitors receive pings, not checks. With{" "}
-              {MODE_LABELS.requests} or {MODE_LABELS.duration}, their uptime is
-              the time since the first day with a ping minus incidents from
-              missed or failed pings and impact-weighted status reports — a
-              silent month still counts. With {MODE_LABELS.manual}, only status
-              reports count.
-            </p>
-            <p className="text-muted-foreground">
-              Months without recorded checks are shown as{" "}
-              <span className="text-foreground font-medium">no data</span> and
-              excluded from totals — they are never counted as downtime.
-            </p>
-          </HintCollapsibleContent>
-        </HintCollapsible>
-        {!isLimited ? (
-          <NoteDismissible cookieKey="note_status_page_history_missing_months">
-            <Info />
-            Is a month missing that your monitors were running? Let us know.
-            <FormDialogSupportContact>
-              <NoteButton variant="default">Contact us</NoteButton>
-            </FormDialogSupportContact>
-          </NoteDismissible>
-        ) : null}
+      </Section>
+      <Section id="uptime-calculation">
+        <FormCard id="how-uptime-is-calculated">
+          <FormCardHeader>
+            <FormCardTitle>How uptime is calculated</FormCardTitle>
+            <FormCardDescription>
+              This page counts{" "}
+              <Text tone="foreground" weight="medium">
+                {configured.label}
+              </Text>
+              . Open another tab to preview what would change, here and in the
+              history above. <Link href={UPTIME_DOCS_URL}>Learn more</Link>
+            </FormCardDescription>
+          </FormCardHeader>
+          <FormCardSeparator />
+          <FormCardContent>
+            <UptimeCalculation
+              mode={selected.value}
+              configured={configured.value}
+              onModeChange={(mode) =>
+                setSearchParams({
+                  calculation: mode === configured.value ? null : mode,
+                })
+              }
+            >
+              {selected.value !== configured.value ? (
+                <Note size="sm">
+                  <Info />
+                  <Text>
+                    Page uptime, {(publicHistory ?? history).months.length}{" "}
+                    months:{" "}
+                    <Text font="mono">{formatUptime(publicUptime)}</Text>
+                    {" → "}
+                    <Text font="mono">
+                      {formatUptime(isSettled ? uptime : undefined)}
+                      {delta !== null
+                        ? ` (${delta >= 0 ? "+" : "−"}${Math.abs(delta).toFixed(3)})`
+                        : null}
+                    </Text>
+                  </Text>
+                  <NoteButton
+                    variant="default"
+                    onClick={() => setOpenConfirm(true)}
+                  >
+                    Use {selected.label}
+                  </NoteButton>
+                </Note>
+              ) : null}
+            </UptimeCalculation>
+          </FormCardContent>
+          <FormCardFooter wrap justify="start">
+            <FormCardFooterInfo>
+              Also in{" "}
+              <Link href={configurationHref}>
+                Components &gt; Components Configuration
+              </Link>
+              . Months follow{" "}
+              <Link href={`/status-pages/${id}/edit#timezone`}>
+                Settings &gt; Timezone
+              </Link>
+              .
+            </FormCardFooterInfo>
+          </FormCardFooter>
+        </FormCard>
+        <AlertDialog open={openConfirm} onOpenChange={setOpenConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Use {selected.label}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Your public status page switches from {configured.label} to{" "}
+                {selected.label}. The uptime visitors see changes right away.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={updateConfiguration.isPending}
+                onClick={(event) => {
+                  // stay open on error so it can be retried
+                  event.preventDefault();
+                  const manual = selected.value === "manual";
+                  toast.promise(
+                    updateConfiguration.mutateAsync({
+                      id: Number.parseInt(id),
+                      configuration: {
+                        ...page?.configuration,
+                        type: manual ? "manual" : "absolute",
+                        value: selected.value,
+                      },
+                    }),
+                    {
+                      loading: "Saving...",
+                      success: "Saved",
+                      error: (error) =>
+                        isTRPCClientError(error)
+                          ? error.message
+                          : "Failed to save",
+                    },
+                  );
+                }}
+              >
+                Use {selected.label}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Section>
     </SectionGroup>
   );

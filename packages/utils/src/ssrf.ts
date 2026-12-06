@@ -113,15 +113,6 @@ export async function assertSafeUrl(urlString: string): Promise<void> {
 
 const MAX_REDIRECTS = 3;
 
-function isSameService(from: URL, to: URL): boolean {
-  return (
-    to.hostname === from.hostname &&
-    to.port === from.port &&
-    (to.protocol === from.protocol ||
-      (from.protocol === "http:" && to.protocol === "https:"))
-  );
-}
-
 function isSafeRedirect(from: URL, to: URL): boolean {
   return (
     to.hostname === from.hostname &&

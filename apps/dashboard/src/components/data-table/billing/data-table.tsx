@@ -8,25 +8,31 @@ import type { WorkspacePlan } from "@openstatus/db/src/schema";
 import type {
   Addons,
   BillingInterval,
+  Limits,
 } from "@openstatus/db/src/schema/plan/schema";
 import {
   getAddonPackSize,
   getAddonPriceConfig,
+  getPlansForLimit,
   getPriceConfig,
 } from "@openstatus/db/src/schema/plan/utils";
 import { Check } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@openstatus/ui/components/ui/alert-dialog";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TableBody, TableRow } from "@openstatus/ui/components/ui/table";
+import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -34,9 +40,27 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { config as featureGroups, plans } from "@/data/plans";
+import {
+  PricingTable,
+  PricingTableCaption,
+  PricingTableFeatureCell,
+  PricingTableFeatureHead,
+  PricingTableGroupRow,
+  PricingTableGroupTrigger,
+  PricingTableHeader,
+  PricingTableHeaderRow,
+  PricingTablePinnedRow,
+  PricingTablePlanHead,
+  PricingTablePlanNote,
+  PricingTablePlanSummary,
+  PricingTableRoot,
+  PricingTableTabBadge,
+  PricingTableTabs,
+  PricingTableValueCell,
+  PricingTableValueNone,
+} from "@/components/content/billing/pricing-table";
+import { config as featureGroups, planOrder, plans } from "@/data/plans";
 import { useTRPC } from "@/lib/trpc/client";
-import { cn } from "@/lib/utils";
 
 const BASE_URL =
   process.env.NODE_ENV === "production"
@@ -53,14 +77,201 @@ function getQuantitySuffix(addon: keyof Addons, interval: BillingInterval) {
   return packSize > 1 ? `${period}/${packSize}` : `${period}/each`;
 }
 
+type Plan = (typeof plans)[WorkspacePlan];
+type PlanChange = {
+  id: WorkspacePlan;
+  kind: "upgrade" | "downgrade" | "interval";
+};
+type Feature = (typeof featureGroups)[string]["features"][number];
+
+const allFeatures = Object.values(featureGroups).flatMap(
+  ({ features }) => features,
+);
+
+function FeatureValue({
+  plan,
+  feature,
+  currency,
+  interval,
+}: {
+  plan: Plan;
+  feature: Feature;
+  currency: string | undefined;
+  interval: BillingInterval;
+}) {
+  const limitValue = plan.limits[feature.value];
+
+  if (feature.value in plan.addons) {
+    const addon = feature.value as keyof Addons;
+    const price = getAddonPriceConfig(plan.id, addon, currency, interval);
+    if (!price) return null;
+
+    const isNumber = typeof limitValue === "number";
+    return (
+      <Text as="div">
+        <Text>
+          {isNumber ? new Intl.NumberFormat("us").format(limitValue) : null}
+        </Text>
+        <Text>
+          <Text tone="muted">{isNumber ? " + " : ""}</Text>
+          <Text>
+            {new Intl.NumberFormat(price.locale, {
+              style: "currency",
+              currency: price.currency,
+            }).format(price.value)}
+            {isNumber
+              ? getQuantitySuffix(addon, interval)
+              : getPeriodSuffix(interval)}
+          </Text>
+        </Text>
+      </Text>
+    );
+  }
+  if (typeof limitValue === "boolean") {
+    return limitValue ? (
+      <Icon icon={Check} size="4" tone="foreground" />
+    ) : (
+      <PricingTableValueNone />
+    );
+  }
+  if (feature.value === "uptime-history") {
+    const months = plan.limits["uptime-history"];
+    return months > 0 ? `${months} months` : <PricingTableValueNone />;
+  }
+  if (typeof limitValue === "number") {
+    return new Intl.NumberFormat("us").format(limitValue);
+  }
+  if (feature.value === "regions" && Array.isArray(limitValue)) {
+    return limitValue.length;
+  }
+  if (Array.isArray(limitValue)) return limitValue[0] ?? null;
+  return limitValue ?? null;
+}
+
+function FeatureCells({
+  feature,
+  plans: columns,
+  recommended,
+  currency,
+  interval,
+}: {
+  feature: Feature;
+  plans: Plan[];
+  recommended?: WorkspacePlan;
+  currency: string | undefined;
+  interval: BillingInterval;
+}) {
+  return (
+    <>
+      <PricingTableFeatureCell>
+        {feature.label}{" "}
+        {feature.badge ? (
+          <Badge variant="outline">{feature.badge}</Badge>
+        ) : null}
+      </PricingTableFeatureCell>
+      {columns.map((plan) => (
+        <PricingTableValueCell
+          key={plan.id}
+          recommended={plan.id === recommended}
+        >
+          <FeatureValue
+            plan={plan}
+            feature={feature}
+            currency={currency}
+            interval={interval}
+          />
+          {feature.monthly ? "/mo." : ""}
+        </PricingTableValueCell>
+      ))}
+    </>
+  );
+}
+
+function ConfirmPlanChangeDialog({
+  change,
+  currentPlan,
+  interval,
+  currency,
+  isTrialing,
+  onOpenChange,
+  onConfirm,
+}: {
+  change: PlanChange | null;
+  currentPlan: WorkspacePlan;
+  interval: BillingInterval;
+  currency: string;
+  isTrialing: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (id: WorkspacePlan) => void;
+}) {
+  // Keep the last change while the dialog animates out.
+  const [last, setLast] = useState(change);
+  if (change && change !== last) setLast(change);
+  const shown = change ?? last;
+  if (!shown) return null;
+
+  const target = plans[shown.id];
+  const price = getPriceConfig(shown.id, currency, interval);
+  const formatted = `${new Intl.NumberFormat(price.locale, {
+    style: "currency",
+    currency: price.currency,
+  }).format(price.value)}${interval === "yearly" ? "/year" : "/month"}`;
+
+  const title =
+    shown.kind === "interval"
+      ? `Switch to ${interval} billing?`
+      : shown.kind === "upgrade"
+        ? `Upgrade to ${target.title}?`
+        : `Downgrade to ${target.title}?`;
+  const description = isTrialing
+    ? `Your trial ends now and your card is charged ${formatted} today.`
+    : shown.kind === "downgrade"
+      ? `You move to ${target.title} at ${formatted} right away and lose the higher limits of ${plans[currentPlan].title}. The unused time is credited to your next invoice.`
+      : `Your subscription changes to ${target.title} at ${formatted} right away. The difference is prorated on your next invoice.`;
+  const action =
+    shown.kind === "interval"
+      ? `Switch to ${interval}`
+      : shown.kind === "upgrade"
+        ? "Upgrade"
+        : "Downgrade";
+
+  return (
+    <AlertDialog open={change !== null} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onConfirm(shown.id)}>
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function DataTable({
   restrictTo,
   surface = "plan_table",
+  highlight,
+  collapsed = false,
+  fill,
 }: {
   restrictTo?: WorkspacePlan[];
   surface?: TrialSurface;
+  /** Limit whose row is pinned under the plan header. */
+  highlight?: string | null;
+  /** Start with only the highlighted (or first) group expanded. */
+  collapsed?: boolean;
+  /** Take the remaining height of a flex column and scroll inside it. */
+  fill?: boolean;
 }) {
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [interval, setInterval] = useState<BillingInterval>("monthly");
+  const [confirm, setConfirm] = useState<PlanChange | null>(null);
   const [currency] = useCookieState("x-currency", "USD");
   const trpc = useTRPC();
   const router = useRouter();
@@ -121,22 +332,82 @@ export function DataTable({
   const filteredPlans = Object.values(plans).filter((plan) =>
     restrictTo ? restrictTo.includes(plan.id) : true,
   );
+  const pinned = allFeatures.find((feature) => feature.value === highlight);
+  // Some limits have no row but still decide the plan.
+  const upgrades =
+    highlight && highlight in workspace.limits
+      ? getPlansForLimit(workspace.plan, highlight as keyof Limits)
+      : planOrder.slice(planOrder.indexOf(workspace.plan) + 1);
+  const recommended = upgrades.find((id) =>
+    filteredPlans.some((plan) => plan.id === id),
+  );
+  const defaultOpenGroup = pinned
+    ? Object.entries(featureGroups).find(([, group]) =>
+        group.features.includes(pinned),
+      )?.[0]
+    : Object.keys(featureGroups)[0];
+
+  // A paid workspace has its subscription re-priced in place, with no Stripe
+  // checkout in between to confirm the charge.
+  const isPaidWorkspace = workspace.plan !== "free";
+
+  function choosePlan(id: WorkspacePlan, trial = false) {
+    if (!workspace) return;
+    startTransition(async () => {
+      try {
+        if (trial) {
+          await checkoutSessionMutation.mutateAsync({
+            trial: true,
+            plan: "starter",
+            interval: "monthly",
+            surface,
+            currency: currency || "USD",
+            workspaceSlug: workspace.slug,
+            successUrl: `${BASE_URL}/settings/billing?trial=true`,
+            cancelUrl: `${BASE_URL}/settings/billing`,
+          });
+          return;
+        }
+        if (id === "free") {
+          await customerPortalMutation.mutateAsync({
+            workspaceSlug: workspace.slug,
+            returnUrl: `${BASE_URL}/settings/billing`,
+          });
+          return;
+        }
+        await checkoutSessionMutation.mutateAsync({
+          currency: currency || "USD",
+          plan: id,
+          interval,
+          workspaceSlug: workspace.slug,
+          successUrl: `${BASE_URL}/settings/billing?success=true`,
+          cancelUrl: `${BASE_URL}/settings/billing`,
+        });
+      } catch (error) {
+        toast.error(
+          isTRPCClientError(error)
+            ? error.message
+            : "Failed to update your plan",
+        );
+      }
+    });
+  }
 
   return (
-    <div className="min-w-0 space-y-4">
-      <Tabs
+    <PricingTableRoot fill={fill}>
+      <PricingTableTabs
         value={interval}
         onValueChange={(v) => setInterval(v as BillingInterval)}
       >
         <TabsList>
           <TabsTrigger value="monthly">Monthly</TabsTrigger>
           <TabsTrigger value="yearly">
-            Yearly <Badge className="ml-1.5 text-[10px]">2 months free</Badge>
+            Yearly <PricingTableTabBadge>2 months free</PricingTableTabBadge>
           </TabsTrigger>
         </TabsList>
-      </Tabs>
-      <Table className="relative">
-        <TableCaption>
+      </PricingTableTabs>
+      <PricingTable>
+        <PricingTableCaption>
           {isTrialing
             ? "Upgrading ends your trial and charges your card today."
             : canTrial &&
@@ -144,12 +415,12 @@ export function DataTable({
                 filteredPlans.some(({ id }) => id === "starter")
               ? `Starter can be tried free for ${TRIAL_DAYS} days, no credit card needed.`
               : "A list to compare the different features by plan."}
-        </TableCaption>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="min-w-40 p-2 align-bottom">
+        </PricingTableCaption>
+        <PricingTableHeader>
+          <PricingTableHeaderRow>
+            <PricingTableFeatureHead>
               Features comparison
-            </TableHead>
+            </PricingTableFeatureHead>
             {filteredPlans.map(({ id, ...plan }) => {
               const isFreePlan = id === "free";
               const isSamePlan = workspace.plan === id;
@@ -175,231 +446,150 @@ export function DataTable({
               const isTrialOffer =
                 canTrial && id === "starter" && interval === "monthly";
               return (
-                <TableHead
-                  key={id}
-                  className={cn(
-                    "text-foreground h-auto min-w-40 p-2 align-bottom",
-                    id === "starter" ? "bg-muted/30" : "",
-                  )}
-                >
-                  <div className="flex h-full flex-col justify-between gap-1">
-                    <div className="flex flex-1 flex-col gap-1">
-                      <p className="font-cal text-lg">{plan.title}</p>
-                      <p className="text-muted-foreground text-xs font-normal text-wrap">
-                        {plan.description}
-                      </p>
-                      {isTrialOffer ? (
-                        <p className="text-xs font-normal text-wrap">
-                          Free for {TRIAL_DAYS} days. No credit card needed.
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="text-right">
-                      {isFreePlan ? (
-                        <p className="font-mono text-lg">Free</p>
-                      ) : (
-                        <p>
-                          <span className="font-mono text-lg">
-                            {new Intl.NumberFormat(price.locale, {
-                              style: "currency",
-                              currency: price.currency,
-                            }).format(price.value)}
-                          </span>
-                          <span className="text-muted-foreground text-sm">
-                            {interval === "yearly" ? "/year" : "/month"}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant={id === "starter" ? "default" : "outline"}
-                      onClick={() => {
-                        startTransition(async () => {
-                          try {
-                            if (isTrialOffer) {
-                              await checkoutSessionMutation.mutateAsync({
-                                trial: true,
-                                plan: "starter",
-                                interval: "monthly",
-                                surface,
-                                currency: currency || "USD",
-                                workspaceSlug: workspace.slug,
-                                successUrl: `${BASE_URL}/settings/billing?trial=true`,
-                                cancelUrl: `${BASE_URL}/settings/billing`,
-                              });
-                              return;
-                            }
-                            if (id === "free") {
-                              await customerPortalMutation.mutateAsync({
-                                workspaceSlug: workspace.slug,
-                                returnUrl: `${BASE_URL}/settings/billing`,
-                              });
-                              return;
-                            }
-                            await checkoutSessionMutation.mutateAsync({
-                              currency: currency || "USD",
-                              plan: id,
-                              interval,
-                              workspaceSlug: workspace.slug,
-                              successUrl: `${BASE_URL}/settings/billing?success=true`,
-                              cancelUrl: `${BASE_URL}/settings/billing`,
-                            });
-                          } catch (error) {
-                            toast.error(
-                              isTRPCClientError(error)
-                                ? error.message
-                                : "Failed to update your plan",
-                            );
-                          }
-                        });
-                      }}
-                      disabled={isPending || isCurrentPlan || isIntervalLoading}
-                    >
-                      {isIntervalLoading
-                        ? "Loading..."
-                        : isCurrentPlan
-                          ? isTrialing
-                            ? "On Trial"
-                            : "Current Plan"
-                          : pendingPlan === id
-                            ? "Choosing..."
-                            : isIntervalSwitch
-                              ? `Switch to ${interval}`
-                              : isTrialOffer
-                                ? `Start ${TRIAL_DAYS}-day trial`
-                                : isTrialing && !isFreePlan
-                                  ? "Upgrade now"
-                                  : "Choose"}
-                    </Button>
-                  </div>
-                </TableHead>
+                <PricingTablePlanHead key={id} recommended={id === recommended}>
+                  <PricingTablePlanSummary>
+                    <Text as="p" font="cal" size="lg">
+                      {plan.title}
+                    </Text>
+                    <PricingTablePlanNote>
+                      {plan.description}
+                    </PricingTablePlanNote>
+                    {isTrialOffer ? (
+                      <PricingTablePlanNote variant="offer">
+                        Free for {TRIAL_DAYS} days. No credit card needed.
+                      </PricingTablePlanNote>
+                    ) : null}
+                  </PricingTablePlanSummary>
+                  <Text as="div" align="right">
+                    {isFreePlan ? (
+                      <Text as="p" font="mono" size="lg">
+                        Free
+                      </Text>
+                    ) : (
+                      <Text as="p">
+                        <Text font="mono" size="lg">
+                          {new Intl.NumberFormat(price.locale, {
+                            style: "currency",
+                            currency: price.currency,
+                          }).format(price.value)}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                          {interval === "yearly" ? "/year" : "/month"}
+                        </Text>
+                      </Text>
+                    )}
+                  </Text>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant={id === recommended ? "default" : "outline"}
+                    onClick={() => {
+                      if (isTrialOffer || isFreePlan || !isPaidWorkspace) {
+                        choosePlan(id, isTrialOffer);
+                        return;
+                      }
+                      setConfirm({
+                        id,
+                        kind: isSamePlan
+                          ? "interval"
+                          : planOrder.indexOf(id) >
+                              planOrder.indexOf(workspace.plan)
+                            ? "upgrade"
+                            : "downgrade",
+                      });
+                    }}
+                    disabled={isPending || isCurrentPlan || isIntervalLoading}
+                  >
+                    {isIntervalLoading
+                      ? "Loading..."
+                      : isCurrentPlan
+                        ? isTrialing
+                          ? "On Trial"
+                          : "Current Plan"
+                        : pendingPlan === id
+                          ? "Choosing..."
+                          : isIntervalSwitch
+                            ? `Switch to ${interval}`
+                            : isTrialOffer
+                              ? `Start ${TRIAL_DAYS}-day trial`
+                              : isTrialing && !isFreePlan
+                                ? "Upgrade now"
+                                : "Choose"}
+                  </Button>
+                </PricingTablePlanHead>
               );
             })}
-          </TableRow>
-        </TableHeader>
+          </PricingTableHeaderRow>
+          {pinned ? (
+            <PricingTablePinnedRow>
+              <FeatureCells
+                feature={pinned}
+                plans={filteredPlans}
+                currency={currency}
+                interval={interval}
+              />
+            </PricingTablePinnedRow>
+          ) : null}
+        </PricingTableHeader>
         <TableBody>
           {Object.entries(featureGroups).map(
-            ([groupKey, { label, features }]) => (
-              <Fragment key={groupKey}>
-                <TableRow className="bg-muted/50">
-                  <TableCell
-                    colSpan={filteredPlans.length + 1}
-                    className="font-medium"
-                  >
-                    {label}
-                  </TableCell>
-                </TableRow>
-                {features.map(
-                  ({ value, label: featureLabel, monthly, badge }) => (
-                    <TableRow key={groupKey + value}>
-                      <TableCell>
-                        <div className="flex items-center gap-2 text-wrap">
-                          {featureLabel}{" "}
-                          {badge ? (
-                            <Badge variant="outline">{badge}</Badge>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      {filteredPlans.map((plan) => {
-                        const limitValue =
-                          plan.limits[value as keyof typeof plan.limits];
-                        const isAddon = value in plan.addons;
-
-                        function renderContent() {
-                          if (isAddon) {
-                            const price = getAddonPriceConfig(
-                              plan.id,
-                              value as keyof typeof plan.addons,
-                              currency,
-                              interval,
-                            );
-                            if (!price) return null;
-
-                            const isNumber = typeof limitValue === "number";
-                            return (
-                              <div>
-                                <span>
-                                  {isNumber
-                                    ? new Intl.NumberFormat("us")
-                                        .format(limitValue)
-                                        .toString()
-                                    : null}
-                                </span>
-                                <span>
-                                  <span className="text-muted-foreground">
-                                    {isNumber ? " + " : ""}
-                                  </span>
-                                  <span>
-                                    {new Intl.NumberFormat(price.locale, {
-                                      style: "currency",
-                                      currency: price.currency,
-                                    }).format(price.value)}
-                                    {isNumber
-                                      ? getQuantitySuffix(
-                                          value as keyof typeof plan.addons,
-                                          interval,
-                                        )
-                                      : getPeriodSuffix(interval)}
-                                  </span>
-                                </span>
-                              </div>
-                            );
-                          }
-                          if (typeof limitValue === "boolean") {
-                            return limitValue ? (
-                              <Check className="text-foreground h-4 w-4" />
-                            ) : (
-                              <span className="text-muted-foreground/50">
-                                &#8208;
-                              </span>
-                            );
-                          }
-                          if (typeof limitValue === "number") {
-                            return new Intl.NumberFormat("us")
-                              .format(limitValue)
-                              .toString();
-                          }
-
-                          // TODO: create a format function for this in @data/plans
-                          if (
-                            value === "regions" &&
-                            Array.isArray(limitValue)
-                          ) {
-                            return limitValue?.length ?? 0;
-                          }
-
-                          if (
-                            Array.isArray(limitValue) &&
-                            limitValue.length > 0
-                          ) {
-                            return limitValue[0];
-                          }
-                          return limitValue;
-                        }
-
-                        return (
-                          <TableCell
-                            key={plan.id + value}
-                            className={cn(
-                              "font-mono",
-                              plan.id === "starter" && "bg-muted/30",
-                            )}
-                          >
-                            {renderContent()}
-                            {monthly ? "/mo." : ""}
-                          </TableCell>
-                        );
-                      })}
-                    </TableRow>
-                  ),
-                )}
-              </Fragment>
-            ),
+            ([groupKey, { label, features }]) => {
+              const rows = features.filter((feature) => feature !== pinned);
+              const isOpen =
+                openGroups[groupKey] ??
+                (!collapsed || groupKey === defaultOpenGroup);
+              if (rows.length === 0) return null;
+              return (
+                <Fragment key={groupKey}>
+                  <PricingTableGroupRow colSpan={filteredPlans.length + 1}>
+                    <PricingTableGroupTrigger
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenGroups((prev) => ({
+                          ...prev,
+                          [groupKey]: !isOpen,
+                        }))
+                      }
+                    >
+                      {label}
+                      <Text tone="muted" font="mono" size="xs" weight="normal">
+                        {rows.length}
+                      </Text>
+                    </PricingTableGroupTrigger>
+                  </PricingTableGroupRow>
+                  {isOpen
+                    ? rows.map((feature) => (
+                        <TableRow key={groupKey + feature.value}>
+                          <FeatureCells
+                            feature={feature}
+                            plans={filteredPlans}
+                            recommended={recommended}
+                            currency={currency}
+                            interval={interval}
+                          />
+                        </TableRow>
+                      ))
+                    : null}
+                </Fragment>
+              );
+            },
           )}
         </TableBody>
-      </Table>
-    </div>
+      </PricingTable>
+      <ConfirmPlanChangeDialog
+        change={confirm}
+        currentPlan={workspace.plan}
+        interval={interval}
+        currency={currency || "USD"}
+        isTrialing={isTrialing}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+        onConfirm={(id) => {
+          setConfirm(null);
+          choosePlan(id);
+        }}
+      />
+    </PricingTableRoot>
   );
 }

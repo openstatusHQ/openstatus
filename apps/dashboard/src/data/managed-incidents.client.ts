@@ -3,8 +3,8 @@ import type {
   IncidentStatus,
 } from "@openstatus/db/src/schema/incidents/constants";
 
-import type { StatusVariant } from "@/components/common/status-dot";
-import type { ActivityMark } from "@/components/content/activity";
+import type { StatusVariant } from "@/components/common/status/dot";
+import type { ActivityMark } from "@/components/content/detail/activity";
 
 export const severityConfig = {
   critical: { label: "Critical", variant: "destructive" },
@@ -80,5 +80,33 @@ export function incidentActivity(incident: {
     scale: "failure",
     level: severityLevels[incident.severity],
     label: severityConfig[incident.severity].label,
+  };
+}
+
+type ResponseTimeFields = {
+  status: IncidentStatus;
+  declaredAt: Date;
+  acknowledgedAt: Date | null;
+  mitigatedAt: Date | null;
+  resolvedAt: Date | null;
+};
+
+type ResponseStep = "acknowledge" | "mitigate" | "resolve";
+
+const since = (from: Date, to: Date | null) =>
+  to ? to.getTime() - from.getTime() : null;
+
+/** Milliseconds from the declare to each step; `null` when unknown. */
+export function incidentResponseTimes(
+  incident: ResponseTimeFields,
+): Record<ResponseStep, number | null> {
+  return {
+    acknowledge: since(incident.declaredAt, incident.acknowledgedAt),
+    mitigate: since(incident.declaredAt, incident.mitigatedAt),
+    // a reopened incident keeps its old resolvedAt
+    resolve:
+      incident.status === "resolved"
+        ? since(incident.declaredAt, incident.resolvedAt)
+        : null,
   };
 }

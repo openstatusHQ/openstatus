@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // ICON_SET=nucleo swaps the icon set at resolution time (see packages/icons)
@@ -36,7 +36,7 @@ const nextConfig: NextConfig = {
       fullUrl: true,
     },
   },
-  // moved under /settings — keep old links working
+  // moved routes — keep old links working
   async redirects() {
     return [
       {
@@ -45,13 +45,45 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
-        source: "/private-locations",
-        destination: "/settings/private-locations",
-        permanent: false,
+        source: "/settings/private-locations",
+        destination: "/private-locations",
+        permanent: true,
+      },
+      {
+        source: "/agents/cli",
+        destination: "/developers/cli",
+        permanent: true,
+      },
+      {
+        source: "/cli",
+        destination: "/developers/cli",
+        permanent: true,
       },
       {
         source: "/audit-logs",
         destination: "/settings/audit-logs",
+        permanent: false,
+      },
+      {
+        source: "/monitors/:id/incidents",
+        destination: "/monitors/:id/outages",
+        permanent: false,
+      },
+      {
+        source: "/monitors/:id/downtime",
+        destination: "/monitors/:id/outages",
+        permanent: false,
+      },
+      {
+        source: "/monitors/:id/uptime",
+        destination: "/monitors/:id/history",
+        permanent: false,
+      },
+      // browsers cached the earlier permanent redirects to /report, so it
+      // stays a target; /status-pages/:id/report redirects on the client for the same reason
+      {
+        source: "/monitors/:id/report",
+        destination: "/monitors/:id/history",
         permanent: false,
       },
     ];
@@ -70,9 +102,6 @@ const sentryConfig = {
 
   // Upload a larger set of source maps for improved stack trace accuracy (increases build time)
   widenClientFileUpload: true,
-
-  // If set to true, transpiles Sentry SDK to be compatible with IE11 (increases bundle size)
-  transpileClientSDK: false,
 
   // Tree-shake Sentry logger statements to reduce bundle size
   webpack: {

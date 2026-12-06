@@ -34,7 +34,7 @@ export function useCookieState<T extends string>(
       const value = cookie.split("=")[1] as T;
       setState(value);
     }
-  }, []);
+  }, [name, defaultValue]);
 
   return [state, handleChange] as const;
 }

@@ -14,8 +14,6 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     FLY_REGION: z.enum(monitorRegions),
     CRON_SECRET: z.string(),
-    SCREENSHOT_SERVICE_URL: z.string(),
-    QSTASH_TOKEN: z.string(),
     NODE_ENV: z.string().prefault("development"),
     SUPER_ADMIN_TOKEN: z.string(),
     RESEND_API_KEY: z.string(),
@@ -25,6 +23,7 @@ export const env = createEnv({
     SLACK_CLIENT_ID: z.string().optional(),
     SLACK_CLIENT_SECRET: z.string().optional(),
     SLACK_REDIRECT_URI: z.string().optional(),
+    SLACK_FEEDBACK_WEBHOOK_URL: z.url().optional(),
     AI_GATEWAY_API_KEY: z.string().optional(),
     // Fixed, not derived from the request host, so OAuth metadata is stable
     // behind proxies. Defaults resolve in `routes/oauth/config.ts`.

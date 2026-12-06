@@ -2,7 +2,7 @@
 
 import { Monitor } from "@openstatus/icons";
 
-import { NavBreadcrumb } from "@/components/nav/nav-breadcrumb";
+import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 
 export function Breadcrumb() {
   return (

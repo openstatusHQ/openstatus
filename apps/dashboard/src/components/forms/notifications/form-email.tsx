@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
   FormDescription,
@@ -11,7 +13,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
+import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -21,9 +23,11 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -42,7 +46,6 @@ export function FormEmail({
   monitors,
   defaultValues,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
@@ -60,6 +63,11 @@ export function FormEmail({
   });
   const [isPending, startTransition] = useTransition();
   const { setIsDirty } = useFormSheetDirty();
+  const trpc = useTRPC();
+
+  const sendTestMutation = useMutation(
+    trpc.notification.sendTest.mutationOptions(),
+  );
 
   const formIsDirty = form.formState.isDirty;
   React.useEffect(() => {
@@ -89,14 +97,39 @@ export function FormEmail({
     });
   }
 
+  async function testAction() {
+    if (isPending) return;
+
+    if (!(await form.trigger("data"))) return;
+    const email = form.getValues("data").trim();
+
+    startTransition(async () => {
+      try {
+        const promise = sendTestMutation.mutateAsync({
+          provider: "email",
+          data: { email },
+        });
+        toast.promise(promise, {
+          loading: "Sending test...",
+          success: "Test sent",
+          error: (error) => {
+            if (error instanceof Error) {
+              return error.message;
+            }
+            return "Failed to send test";
+          },
+        });
+        await promise;
+      } catch (error) {
+        console.error(error);
+      }
+    });
+  }
+
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -133,6 +166,17 @@ export function FormEmail({
               </FormItem>
             )}
           />
+          <Stack direction="row">
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={testAction}
+              disabled={isPending}
+            >
+              Send Test
+            </Button>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -166,7 +210,7 @@ export function FormEmail({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

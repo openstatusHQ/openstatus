@@ -1,6 +1,7 @@
 import { getLogger } from "@logtape/logtape";
 import { monitorRegions } from "@openstatus/db/src/schema/constants";
 import { monitorStatusSchema } from "@openstatus/db/src/schema/monitors/validation";
+import { isMonitorInMaintenanceWindow } from "@openstatus/services/maintenance-window";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -131,6 +132,20 @@ checkerRoute.post("/updateStatus", async (c) => {
     return c.json({ success: true }, 200);
   }
 
+  // No alerts during maintenance. Leaving monitor_status untouched makes the
+  // next check after the window report again, so a lasting failure still alerts.
+  // A recovery passes, or an outage open before the window would outlast it.
+  if (
+    status !== "active" &&
+    (await isMonitorInMaintenanceWindow({
+      monitorId: monitorIdNumber,
+      at: new Date(cronTimestamp),
+    }))
+  ) {
+    statusUpdate.maintenance_skipped = true;
+    return c.json({ success: true }, 200);
+  }
+
   const transition = await applyStatusTransition({
     monitorId: monitorIdNumber,
     region,
@@ -158,6 +173,9 @@ checkerRoute.post("/updateStatus", async (c) => {
   statusUpdate.region_count = transition.regionCount;
   statusUpdate.transition_applied = transition.transitioned;
   statusUpdate.outbox_rows = transition.outboxRows.length;
+  // not `incidentId`: that is read off the outbox, empty without subscribers
+  statusUpdate.incident_id =
+    transition.incidentCreatedId ?? transition.incidentResolvedIds[0] ?? null;
 
   await publishStatusAudit(result.data);
 

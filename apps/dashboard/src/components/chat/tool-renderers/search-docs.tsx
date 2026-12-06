@@ -1,9 +1,8 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-
-import type { ResultTableData } from "./result-table";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 
 type Output = AgentToolOutput<"search_docs">;
 
@@ -21,9 +20,7 @@ export function searchDocsTable(
       id: r.path,
       cells: {
         title: <TableCellLink href={r.url} value={r.title} />,
-        snippet: (
-          <TableCellText value={r.snippet} className="text-muted-foreground" />
-        ),
+        snippet: <TableCellText value={r.snippet} tone="muted" />,
       },
     })),
   };

@@ -10,34 +10,37 @@ import { useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 
 import {
+  MetricStrip,
+  MetricStripButton,
+  MetricStripLabel,
+  MetricStripRow,
+  MetricStripSkeleton,
+  MetricStripUnit,
+  MetricStripValue,
+} from "@/components/content/chart/metric-strip";
+import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/monitors/columns";
 import { MonitorDataTableActionBar } from "@/components/data-table/monitors/data-table-action-bar";
 import { MonitorDataTableToolbar } from "@/components/data-table/monitors/data-table-toolbar";
-import {
-  MetricCardButton,
-  MetricCardGroup,
-  MetricCardHeader,
-  MetricCardSkeleton,
-  MetricCardTitle,
-  MetricCardValue,
-} from "@/components/metric/metric-card";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
 import { getMonitorListMetrics } from "@/data/metrics.client";
+import { splitUnit } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { CreateMonitorButton } from "./create-monitor-button";
@@ -147,61 +150,75 @@ export function Client() {
               Create and manage your monitors.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <CreateMonitorButton />
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
-        <MetricCardGroup>
-          {metrics.map((metric) => {
-            const statusArray = columnFilters.find((f) => f.id === "status")
-              ?.value as string[] | undefined;
+        <MetricStrip>
+          <MetricStripRow>
+            {metrics.map((metric) => {
+              const statusArray = columnFilters.find((f) => f.id === "status")
+                ?.value as string[] | undefined;
 
-            let isActive = false;
-            if (metric.key === "p95") {
-              isActive = !!sorting.find((s) => s.id === "p95" && s.desc);
-            } else {
-              isActive =
-                Array.isArray(statusArray) && statusArray.includes(metric.key);
-            }
+              let isActive = false;
+              if (metric.key === "p95") {
+                isActive = !!sorting.find((s) => s.id === "p95" && s.desc);
+              } else {
+                isActive =
+                  Array.isArray(statusArray) &&
+                  statusArray.includes(metric.key);
+              }
 
-            const iconGroup = metric.key === "p95" ? icons.p95 : icons.default;
-            const Icon = iconGroup[isActive ? "active" : "inactive"];
+              const iconGroup =
+                metric.key === "p95" ? icons.p95 : icons.default;
+              const Icon = iconGroup[isActive ? "active" : "inactive"];
+              const isAlarm =
+                metric.key === "degraded" || metric.key === "error";
+              const { value, unit } = splitUnit(String(metric.value ?? "—"));
 
-            return (
-              <MetricCardButton
-                key={metric.title}
-                variant={metric.variant}
-                onClick={() => {
-                  if (metric.key === "p95") {
-                    onSortingChange(
-                      sorting.length === 0 || !isActive
-                        ? [{ id: "p95", desc: true }]
-                        : [],
-                    );
-                  } else {
-                    onColumnFiltersChange(
-                      columnFilters.length === 0 || !isActive
-                        ? [{ id: "status", value: [metric.key] }]
-                        : [],
-                    );
+              return (
+                <MetricStripButton
+                  key={metric.title}
+                  status={metric.status}
+                  active={
+                    isAlarm
+                      ? typeof metric.value === "number" && metric.value > 0
+                      : undefined
                   }
-                }}
-              >
-                <MetricCardHeader className="flex w-full items-center justify-between gap-2">
-                  <MetricCardTitle className="truncate">
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    if (metric.key === "p95") {
+                      onSortingChange(
+                        sorting.length === 0 || !isActive
+                          ? [{ id: "p95", desc: true }]
+                          : [],
+                      );
+                    } else {
+                      onColumnFiltersChange(
+                        columnFilters.length === 0 || !isActive
+                          ? [{ id: "status", value: [metric.key] }]
+                          : [],
+                      );
+                    }
+                  }}
+                >
+                  <MetricStripLabel>
                     {metric.title}
-                  </MetricCardTitle>
-                  <Icon className="size-4" />
-                </MetricCardHeader>
-                {metric.key === "p95" && isLoadingMetrics ? (
-                  <MetricCardSkeleton className="h-6 w-12" />
-                ) : (
-                  <MetricCardValue>{metric.value}</MetricCardValue>
-                )}
-              </MetricCardButton>
-            );
-          })}
-        </MetricCardGroup>
+                    <Icon aria-hidden />
+                  </MetricStripLabel>
+                  {metric.key === "p95" && isLoadingMetrics ? (
+                    <MetricStripSkeleton />
+                  ) : (
+                    <MetricStripValue>
+                      {value}
+                      {unit ? <MetricStripUnit>{unit}</MetricStripUnit> : null}
+                    </MetricStripValue>
+                  )}
+                </MetricStripButton>
+              );
+            })}
+          </MetricStripRow>
+        </MetricStrip>
       </Section>
       <Section id="monitors-table">
         <DataTable
@@ -234,7 +251,7 @@ export function Client() {
                   <NextLink href="/monitors/create">Create monitor</NextLink>
                 </Button>
                 <Button size="sm" variant="outline" asChild>
-                  <NextLink href="/agents/cli">Import via CLI</NextLink>
+                  <NextLink href="/developers/cli">Import via CLI</NextLink>
                 </Button>
               </EmptyStateActions>
             </DataTableEmpty>

@@ -29,14 +29,12 @@ import {
   updateMonitorGeneral,
   updateMonitorNotifiers,
   updateMonitorOtel,
-  updateMonitorPublic,
   updateMonitorResponseTime,
   updateMonitorRetry,
   updateMonitorSchedulingRegions,
   updateMonitorTags,
 } from "@openstatus/services/monitor";
 import { headerPairSchema } from "@openstatus/utils";
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { env } from "../env";
@@ -258,20 +256,6 @@ export const monitorRouter = createTRPCRouter({
             otelEndpoint: input.otelEndpoint,
             otelHeaders: input.otelHeaders,
           },
-        });
-      } catch (err) {
-        toTRPCError(err);
-      }
-    }),
-
-  updatePublic: protectedProcedure
-    .meta({ track: Events.UpdateMonitor })
-    .input(z.object({ id: z.number(), public: z.boolean() }))
-    .mutation(async ({ ctx, input }) => {
-      try {
-        await updateMonitorPublic({
-          ctx: toServiceCtx(ctx),
-          input: { id: input.id, public: input.public },
         });
       } catch (err) {
         toTRPCError(err);

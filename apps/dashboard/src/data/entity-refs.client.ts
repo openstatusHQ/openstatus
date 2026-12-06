@@ -1,5 +1,6 @@
 import type { AuditEntityType } from "@openstatus/db/src/schema/audit_logs/validation";
 import {
+  BookOpen,
   Components,
   Incident,
   type IconType,
@@ -69,12 +70,20 @@ export const entityKinds = {
     auditType: "incident",
     href: (incident: { id: number }) => `/incidents/${incident.id}`,
   },
+  monitorIncident: {
+    label: "Outage",
+    icon: Monitor,
+    fields: [],
+    auditType: "monitor_incident",
+    href: (incident: { monitorId: number }) =>
+      `/monitors/${incident.monitorId}/outages`,
+  },
   privateLocation: {
     label: "Private location",
     icon: PrivateLocation,
     fields: ["privateLocationId", "privateLocationIds"],
     auditType: "private_location",
-    href: () => "/settings/private-locations",
+    href: () => "/private-locations",
   },
   notification: {
     label: "Notification",
@@ -83,6 +92,20 @@ export const entityKinds = {
     auditType: "notification",
     // Notifiers are edited in a sheet on the list; there is no detail page.
     href: () => "/notifications",
+  },
+  maintenanceWindow: {
+    label: "Maintenance window",
+    icon: Maintenance,
+    fields: [],
+    auditType: "monitor_maintenance_window",
+    href: () => "/maintenance-windows",
+  },
+  playbook: {
+    label: "Playbook",
+    icon: BookOpen,
+    fields: [],
+    auditType: "playbook",
+    href: (playbook: { slug: string }) => `/agents/playbooks/${playbook.slug}`,
   },
 } as const satisfies Record<string, EntityKindConfig>;
 

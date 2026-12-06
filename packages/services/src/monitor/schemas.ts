@@ -10,6 +10,7 @@ import {
   grpcTlsModes,
   monitorJobTypes,
   monitorMethods,
+  monitorStatus,
 } from "@openstatus/db/src/schema/monitors/constants";
 import {
   HEARTBEAT_GRACE_RANGE,
@@ -209,12 +210,6 @@ export const UpdateMonitorOtelInput = z.object({
 });
 export type UpdateMonitorOtelInput = z.infer<typeof UpdateMonitorOtelInput>;
 
-export const UpdateMonitorPublicInput = z.object({
-  id: z.number().int(),
-  public: z.boolean(),
-});
-export type UpdateMonitorPublicInput = z.infer<typeof UpdateMonitorPublicInput>;
-
 export const UpdateMonitorResponseTimeInput = z.object({
   id: z.number().int(),
   timeout: timeoutMs,
@@ -256,6 +251,12 @@ export const BulkUpdateMonitorsInput = z.object({
 });
 export type BulkUpdateMonitorsInput = z.infer<typeof BulkUpdateMonitorsInput>;
 
+export const SetMonitorStatusInput = z.object({
+  id: z.number().int(),
+  status: z.enum(monitorStatus),
+});
+export type SetMonitorStatusInput = z.infer<typeof SetMonitorStatusInput>;
+
 export const DeleteMonitorInput = z.object({ id: z.number().int() });
 export type DeleteMonitorInput = z.infer<typeof DeleteMonitorInput>;
 
@@ -279,6 +280,12 @@ export const ListMonitorsInput = z.object({
   order: z.enum(["asc", "desc"]).default("desc"),
 });
 export type ListMonitorsInput = z.infer<typeof ListMonitorsInput>;
+
+export const ListMonitorRowsInput = ListMonitorsInput.pick({
+  limit: true,
+  offset: true,
+});
+export type ListMonitorRowsInput = z.input<typeof ListMonitorRowsInput>;
 
 export const monitorTimeRange = ["1d", "7d", "14d"] as const;
 export type MonitorTimeRange = (typeof monitorTimeRange)[number];

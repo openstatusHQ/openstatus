@@ -30,7 +30,6 @@ import { providerToFunction } from "./utils";
 
 // Stub the singleton the drainer resolves at call time, as alerting.test.ts
 // does.
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 
@@ -43,7 +42,10 @@ const PAYLOAD: NotificationOutboxPayload = { regions: ["ams"] };
 beforeAll(async () => {
   const { workspace } = await createTestWorkspace();
   workspaceId = workspace.id;
-  const monitorRow = await createMonitor(workspaceId, { regions: "ams" });
+  const monitorRow = await createMonitor(workspaceId, {
+    regions: "ams",
+    active: true,
+  });
   monitorId = monitorRow.id;
   const notif = await createNotification(workspaceId, { provider: "email" });
   notificationId = notif.id;
@@ -273,6 +275,7 @@ describe("drainOutbox", () => {
     });
     const smsMonitor = await createMonitor(smsWorkspace.id, {
       regions: "ams",
+      active: true,
     });
     const smsNotification = await createNotification(smsWorkspace.id, {
       provider: "sms",

@@ -2,9 +2,9 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Close } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   ComponentList,
   ComponentListActions,
@@ -12,7 +12,8 @@ import {
   ComponentListEmpty,
   ComponentListItem,
   ComponentListName,
-} from "@/components/content/component-list";
+  ComponentListRemove,
+} from "@/components/content/detail/component-list";
 import { toGroupNameLookup } from "@/data/page-components.client";
 
 import { useUpdateMaintenance } from "./use-update-maintenance";
@@ -37,7 +38,7 @@ export function MaintenanceComponents({
   const groupOf = toGroupNameLookup(components, groups);
 
   return (
-    <div className="flex flex-col gap-1">
+    <Stack gap="1">
       {selected.length ? (
         <ComponentList>
           {selected.map((component) => (
@@ -47,10 +48,7 @@ export function MaintenanceComponents({
                 {component.name}
               </ComponentListName>
               <ComponentListActions>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground size-7"
+                <ComponentListRemove
                   aria-label={`Remove ${component.name}`}
                   disabled={isPending}
                   onClick={() =>
@@ -62,7 +60,7 @@ export function MaintenanceComponents({
                   }
                 >
                   <Close />
-                </Button>
+                </ComponentListRemove>
               </ComponentListActions>
             </ComponentListItem>
           ))}
@@ -81,6 +79,6 @@ export function MaintenanceComponents({
           update({ pageComponents: [...maintenance.pageComponentIds, id] })
         }
       />
-    </div>
+    </Stack>
   );
 }

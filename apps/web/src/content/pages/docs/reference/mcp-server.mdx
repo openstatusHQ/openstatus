@@ -47,7 +47,7 @@ Send an openstatus API key in the `x-openstatus-key` header. This is the same ke
 x-openstatus-key: os_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-Get a key from the dashboard's [**Settings > General**](https://app.openstatus.dev/settings/general#api-keys), in the **API Keys** card. When both credentials are present, the header wins.
+Get a key from the dashboard's [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys), in the **API Keys** card. When both credentials are present, the header wins.
 
 ### Scopes
 
@@ -57,7 +57,7 @@ Both credentials carry a list of scopes. A scope is a resource group plus `:read
 |---|---|
 | `monitors` | monitors, tags, private locations, monitor incidents, on-demand checks, linking notification channels |
 | `pages` | status pages, components, component groups, provider import (which also needs `monitors:write` and `incidents:write`) |
-| `incidents` | status reports and their updates, managed incidents, postmortems, maintenance |
+| `incidents` | status reports and their updates, managed incidents, postmortems, maintenance, playbooks |
 | `notifications` | notification channels |
 | `subscribers` | `:read` lists subscribers, `:write` subscribes, imports and unsubscribes |
 
@@ -72,22 +72,22 @@ The consent screen offers presets, plus a **Custom** grid with one row per group
 
 A client may request any of the twelve values in a space-separated `scope` string; what you grant can only be narrower than what it asked for, and a request without `scope` means Read & write. The API key form offers the same three choices. On a key the scopes are set at creation and **immutable**: to change them, revoke the key and issue a new one.
 
-The server only advertises tools the credential can call. Read only sees `list_*` and `get_*`; `incidents:write` adds the status report, incident and maintenance tools, `update_maintenance` included; `monitors:write` adds `create_monitor` and `update_monitor` (which also pauses a monitor and links notification channels); `pages:write` adds `create_status_page`, `update_status_page`, `add_page_component`, `update_page_component`, `create_component_group` and `update_component_group`. Read & write gets all of them. The `tools/list` filter is the visible UX, the service-layer scope check is the boundary, so a misconfigured client can't accidentally mutate. The [content tools](#content) and `get_workspace` work with any scope; the audit tools need `read` or `write`.
+The server only advertises tools the credential can call. Read only sees `list_*` and `get_*`; `incidents:write` adds the status report, incident and maintenance tools, `update_maintenance` included; `monitors:write` adds `create_monitor` and `update_monitor` (which also pauses a monitor and links notification channels); `pages:write` adds `create_status_page`, `update_status_page`, `add_page_component`, `update_page_component`, `create_component_group` and `update_component_group`. Read & write gets all of them. The `tools/list` filter is the visible UX, the service-layer scope check is the boundary, so a misconfigured client can't accidentally mutate. The [content tools](#content), `get_workspace` and `submit_feedback` work with any scope; the audit tools need `read` or `write`.
 
 ## Tools
 
-The server exposes 50 tools (48 on plans without the `audit-log` feature), grouped by resource: 46 scoped to the workspace tied to your credential, plus 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
+The server exposes 55 tools (53 on plans without the `audit-log` feature), grouped by resource: 50 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
 
 ### Pages
 
 | Tool                   | Scope | Purpose |
 |------------------------|------|---------|
 | `list_status_pages`    | `pages:read` | List public status pages with their slug and id. Used to discover the `pageId` required by mutation tools. |
-| `list_page_components` | `pages:read` | List components on a status page with their id, name, type (`monitor` / `static`), linked monitor, `groupId` and `groupName`, plus a top-level `groups` array with every component group on the page, empty ones included. Used to discover the `pageComponentIds` accepted by `create_status_report`, `update_status_report`, `create_maintenance` and `update_maintenance`, and the `groupId` for `update_page_component` and `update_component_group`. |
+| `list_page_components` | `pages:read` | List components on a status page with their id, name, type (`monitor` / `static`), linked monitor, `groupId`, `groupName` and `public`, plus a top-level `groups` array with every component group on the page, empty ones included. Used to discover the `pageComponentIds` accepted by `create_status_report`, `update_status_report`, `create_maintenance` and `update_maintenance`, and the `groupId` for `update_page_component` and `update_component_group`. |
 | `create_status_page`   | `pages:write` | Create a public status page from `title`, `slug` and an optional `description`. Returns `id`, `slug`, `title`, `url` (`https://<slug>.openstatus.dev`) and `dashboardUrl`. Fails when the slug is taken. Custom domain, access control and theme stay in the dashboard. |
 | `update_status_page`   | `pages:write` | Change a page's basics: `pageId` plus any of `title`, `slug`, `description`, `icon`, `homepageUrl`, `contactUrl`. Only the fields sent change; an empty string clears a field. Custom domain, access control and theme stay in the dashboard. |
-| `add_page_component`   | `pages:write` | Append a monitor to a status page as a component: `pageId`, `monitorId`, `name` (defaults to the monitor name), `description`. One component per monitor per page. |
-| `update_page_component` | `pages:write` | Rename, reorder, describe or regroup a component: `componentId` plus any of `name`, `description`, `order`, `groupId` (a group on the same page; `null` ungroups). The linked monitor cannot change. |
+| `add_page_component`   | `pages:write` | Append a monitor to a status page as a component: `pageId`, `monitorId`, `name` (defaults to the monitor name), `description`, `public` (show the monitor's stats on this page, defaults to `false`). One component per monitor per page. |
+| `update_page_component` | `pages:write` | Rename, reorder, describe, regroup or change the visibility of a component: `componentId` plus any of `name`, `description`, `order`, `groupId` (a group on the same page; `null` ungroups), `public` (monitor components only, not heartbeats). The linked monitor cannot change. |
 | `create_component_group` | `pages:write` | Create an empty component group on a page, shown as a collapsible heading: `pageId`, `name`, optional `defaultOpen`. Move components in with `update_page_component`. The description tells the model to check `groups` from `list_page_components` first and reuse a group with the same name. |
 | `update_component_group` | `pages:write` | Rename a group or change whether it starts expanded: `groupId` plus `name` or `defaultOpen`. |
 
@@ -132,6 +132,19 @@ These tools act on declared incidents, not on monitor downtime, and are internal
 | `get_postmortem`      | `incidents:read` | Read the incident's postmortem (markdown), if one was drafted. |
 | `draft_postmortem`    | `incidents:write` | Save a postmortem draft for a resolved incident. Replaces an existing draft; an approved postmortem can't be redrafted. |
 | `approve_postmortem`  | `incidents:write` | Approve the draft and, by default, close the incident. Only an owner, an admin or the incident's commander can approve. |
+
+### Playbooks
+
+The team's own rules for incidents, status page updates, maintenance and postmortems. See the [Playbooks reference](/docs/reference/playbooks).
+
+| Tool              | Scope | Purpose |
+|-------------------|----------|---------|
+| `list_playbooks`  | `incidents:read` | Which playbooks the workspace has written (the built-in `incident-response`, `status-page`, `maintenance-windows`, `postmortem` and any custom ones), each with `slug`, `title`, `description` and `updatedAt`. Never returns their text. |
+| `get_playbook`    | `incidents:read` | One playbook's text by `slug`, with its variables filled in. With `forEdit: true` it also returns `source` (the text as written, which is what an edit starts from) and, when the text uses `{{name}}` variables, `variables` (the values set). Fails with `NOT_FOUND` when the workspace has no playbook for that slug. |
+| `create_playbook` | `incidents:write` | Create a playbook the workspace has not written yet, under a built-in slug or one of your own: `slug`, `title`, `description`, the `content` in markdown and optional `variables`. Fails when the slug is taken. |
+| `update_playbook` | `incidents:write` | Rewrite an existing playbook: `slug`, the complete `content` in markdown (it replaces the whole text) and optional `variables`, `title` and `description`. `variables` replaces the stored values: one left out is unset. Fails with `NOT_FOUND` when the workspace has no playbook for that slug. |
+
+There is no delete tool: a playbook is deleted in the dashboard. The server instructions tell the model to read the relevant playbook before it drafts a status report, a maintenance notice or a postmortem, and the description of each of those tools says the same.
 
 ### Monitors
 
@@ -183,6 +196,14 @@ Public openstatus.dev content — no workspace data, available on any credential
 | `get_doc_page`     | any | Full markdown of one docs, guide, or changelog page by `path`. |
 | `search_content`   | any | Search every public page — product/pricing, blog, comparisons, use cases, customer stories, tooling, plus docs/guides/changelog. `type` defaults to `all`. Returns title, type, snippet, url, and a `path` for `get_content_page`. |
 | `get_content_page` | any | Full markdown of any public page by `path` (e.g. `pricing`, `blog/…`, `compare/…`). |
+
+### Feedback
+
+Lets the assistant tell the openstatus team when something did not work: a tool that failed, a confusing result, a missing capability. It changes nothing in your workspace and is not audit-logged.
+
+| Tool              | Scope | Purpose |
+|-------------------|------|---------|
+| `submit_feedback` | any | Send a `message` to the openstatus team, with an optional `type` (`bug`, `feature`, `question`, `security`, `demo`), the `tool` it is about and a `blocker` flag. Stored with the workspace and the user behind the credential, so it needs OAuth or an API key created in the dashboard. Capped at 10 submissions per credential per hour. |
 
 The MCP client gates every tool call behind your approval — the server does not gate again. Each tool also carries [MCP annotations](https://modelcontextprotocol.io/specification/server/tools#tool-annotations) (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so well-behaved clients can decide whether to confirm, cache, or surface differently.
 

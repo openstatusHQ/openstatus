@@ -1,16 +1,16 @@
 "use client";
 
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import {
   Property,
   PropertyLabel,
   PropertyList,
+  PropertySkeleton,
   PropertyValue,
-} from "@/components/content/property-list";
-import { TableCellEmpty } from "@/components/data-table/table-cell-empty";
+} from "@/components/content/detail/property-list";
 import { useTRPC } from "@/lib/trpc/client";
 
 /** Who gets told when something is published on the page. */
@@ -32,14 +32,11 @@ export function Notifications({ pageId }: { pageId: number }) {
         <PropertyLabel>Subscribers</PropertyLabel>
         <PropertyValue>
           {isPending ? (
-            <Skeleton className="h-4 w-8" />
+            <PropertySkeleton />
           ) : isError ? (
             <TableCellEmpty>Unavailable</TableCellEmpty>
           ) : active.length > 0 ? (
-            <Link
-              href={`/status-pages/${pageId}/subscribers`}
-              className="font-normal"
-            >
+            <Link href={`/status-pages/${pageId}/subscribers`} weight="normal">
               {active.length.toLocaleString()}
             </Link>
           ) : (

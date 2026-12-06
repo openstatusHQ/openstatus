@@ -197,7 +197,13 @@ export function isTimeoutError(e: unknown): boolean {
 export async function checkRegion(
   props: CheckRegionRequest,
 ): Promise<RegionCheckerResponse> {
-  const { url, region, method, headers, body, signal } = props;
+  const { url, method, headers, body, signal } = props;
+  // The region ends up in the request URL: take it from the known set, never
+  // from the caller's string.
+  const region = (Object.keys(regionDict) as Region[]).find(
+    (known) => known === props.region,
+  );
+  if (!region) throw new Error("Unknown region");
   const regionInfo = regionDict[region];
 
   let endpoint = "";

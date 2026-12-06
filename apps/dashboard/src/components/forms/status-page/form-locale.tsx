@@ -1,6 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock } from "@openstatus/icons";
 import { type Locale, localeDetails, locales } from "@openstatus/locales";
+import { GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
@@ -8,7 +10,6 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -16,7 +17,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { isTRPCClientError } from "@trpc/client";
@@ -26,7 +26,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -37,7 +37,16 @@ import {
   FormCardSeparator,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  CheckboxLabel,
+  CheckboxNested,
+} from "@/components/content/form/controls";
+import {
+  FormCardItem,
+  FormRoot,
+  SelectTriggerFull,
+} from "@/components/content/form/layout";
 
 const AVAILABLE_LOCALES = locales.map((code) => ({
   value: code,
@@ -137,7 +146,7 @@ export function FormLocale({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="locales">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
@@ -147,21 +156,21 @@ export function FormLocale({
             </FormCardDescription>
           </FormCardHeader>
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="defaultLocale"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Default Locale</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
                   >
                     <FormControl>
-                      <SelectTrigger className="w-full">
+                      <SelectTriggerFull>
                         <SelectValue placeholder="Select default locale" />
-                      </SelectTrigger>
+                      </SelectTriggerFull>
                     </FormControl>
                     <SelectContent>
                       {AVAILABLE_LOCALES.map((locale) => (
@@ -175,50 +184,48 @@ export function FormLocale({
                     The fallback language for your status page.
                   </FormDescription>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
-            <div className="col-span-full space-y-3">
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="multi-locale"
-                  checked={isMultiLocaleEnabled}
-                  onCheckedChange={(checked) =>
-                    toggleMultiLocale(checked === true)
-                  }
-                />
-                <label
-                  htmlFor="multi-locale"
-                  className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                >
-                  Enable locale switcher
-                </label>
-              </div>
-              {isMultiLocaleEnabled ? (
-                <div className="ml-6 space-y-2">
-                  {AVAILABLE_LOCALES.map((locale) => (
-                    <div
-                      key={locale.value}
-                      className="flex items-center space-x-2"
-                    >
-                      <Checkbox
-                        id={`locale-${locale.value}`}
-                        checked={selectedLocales?.includes(locale.value)}
-                        onCheckedChange={(checked) =>
-                          toggleLocale(locale.value, checked === true)
-                        }
-                      />
-                      <label
-                        htmlFor={`locale-${locale.value}`}
-                        className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+            <GridItem span="full">
+              <Stack gap="3">
+                <Stack direction="row" align="center" gap="2">
+                  <Checkbox
+                    id="multi-locale"
+                    checked={isMultiLocaleEnabled}
+                    onCheckedChange={(checked) =>
+                      toggleMultiLocale(checked === true)
+                    }
+                  />
+                  <CheckboxLabel htmlFor="multi-locale" weight="medium">
+                    Enable locale switcher
+                  </CheckboxLabel>
+                </Stack>
+                {isMultiLocaleEnabled ? (
+                  <CheckboxNested>
+                    {AVAILABLE_LOCALES.map((locale) => (
+                      <Stack
+                        key={locale.value}
+                        direction="row"
+                        align="center"
+                        gap="2"
                       >
-                        {locale.label} ({locale.value})
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+                        <Checkbox
+                          id={`locale-${locale.value}`}
+                          checked={selectedLocales?.includes(locale.value)}
+                          onCheckedChange={(checked) =>
+                            toggleLocale(locale.value, checked === true)
+                          }
+                        />
+                        <CheckboxLabel htmlFor={`locale-${locale.value}`}>
+                          {locale.label} ({locale.value})
+                        </CheckboxLabel>
+                      </Stack>
+                    ))}
+                  </CheckboxNested>
+                ) : null}
+              </Stack>
+            </GridItem>
           </FormCardContent>
           <FormCardFooter>
             <FormCardFooterInfo>
@@ -236,8 +243,8 @@ export function FormLocale({
                 type="button"
                 asChild
               >
-                <NextLink href="/settings/billing#plans">
-                  <Lock className="size-4" />
+                <NextLink href="/settings/billing?highlight=i18n#plans">
+                  <Lock />
                   Upgrade
                 </NextLink>
               </Button>
@@ -248,7 +255,7 @@ export function FormLocale({
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

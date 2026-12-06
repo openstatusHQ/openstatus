@@ -1,14 +1,20 @@
 import {
   createSearchParamsCache,
   parseAsNumberLiteral,
+  parseAsString,
   parseAsStringLiteral,
 } from "nuqs/server";
 
-import { HISTORY_METRICS, HISTORY_WINDOWS } from "@/data/status-page-history";
+import { UPTIME_MODE_VALUES } from "@/data/uptime-calculation.client";
+import { HISTORY_PERIODS } from "@/data/uptime-history.client";
 
 export const searchParamsParsers = {
-  window: parseAsNumberLiteral(HISTORY_WINDOWS).withDefault(6),
-  metric: parseAsStringLiteral(HISTORY_METRICS).withDefault("requests"),
+  // no default: an absent calculation is the page's own (configuredMode)
+  calculation: parseAsStringLiteral(UPTIME_MODE_VALUES),
+  // no default: an absent period is a year, or all the plan keeps
+  period: parseAsNumberLiteral(HISTORY_PERIODS),
+  // YYYY-MM; absent or outside the period, the month in progress
+  month: parseAsString,
 };
 
 export const searchParamsCache = createSearchParamsCache(searchParamsParsers);

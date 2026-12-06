@@ -9,6 +9,9 @@ import {
   StatuspageIcon,
 } from "@openstatus/icons/brand";
 import type { ImportSummary } from "@openstatus/importers/types";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
@@ -21,10 +24,6 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
 import { Switch } from "@openstatus/ui/components/ui/switch";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -33,8 +32,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
 import {
   FormCard,
   FormCardContent,
@@ -43,7 +42,15 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import {
+  FormRadioCard,
+  FormRadioCardInput,
+  FormRadioCardLabel,
+  FormRadioCards,
+  FormRadioCardsContact,
+} from "@/components/content/form/parts";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -187,7 +194,7 @@ export function FormImport({
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="import">
           <FormCardHeader>
             <FormCardTitle>Import</FormCardTitle>
@@ -205,73 +212,45 @@ export function FormImport({
                 <FormItem>
                   <FormLabel>Provider</FormLabel>
                   <FormControl>
-                    <RadioGroup
+                    <FormRadioCards
+                      cols="4"
                       onValueChange={field.onChange}
                       defaultValue={field.value}
-                      className="grid grid-cols-2 gap-4 sm:grid-cols-4"
                     >
-                      <FormItem className="border-input has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]">
+                      <FormRadioCard>
                         <FormControl>
-                          <RadioGroupItem
-                            value="statuspage"
-                            className="sr-only"
-                          />
+                          <FormRadioCardInput value="statuspage" />
                         </FormControl>
-                        <StatuspageIcon
-                          className="text-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
+                        <Icon icon={StatuspageIcon} tone="foreground" />
+                        <FormRadioCardLabel>
                           Atlassian Statuspage
-                        </FormLabel>
-                      </FormItem>
-                      <FormItem className="border-input has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]">
+                        </FormRadioCardLabel>
+                      </FormRadioCard>
+                      <FormRadioCard>
                         <FormControl>
-                          <RadioGroupItem
-                            value="betterstack"
-                            className="sr-only"
-                          />
+                          <FormRadioCardInput value="betterstack" />
                         </FormControl>
-                        <BetterstackIcon
-                          className="text-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
-                          Better Stack
-                        </FormLabel>
-                      </FormItem>
-                      <FormItem className="border-input has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]">
+                        <Icon icon={BetterstackIcon} tone="foreground" />
+                        <FormRadioCardLabel>Better Stack</FormRadioCardLabel>
+                      </FormRadioCard>
+                      <FormRadioCard>
                         <FormControl>
-                          <RadioGroupItem
-                            value="instatus"
-                            className="sr-only"
-                          />
+                          <FormRadioCardInput value="instatus" />
                         </FormControl>
-                        <InstatusIcon
-                          className="text-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
-                          Instatus
-                        </FormLabel>
-                      </FormItem>
-                      <FormItem className="border-input has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]">
+                        <Icon icon={InstatusIcon} tone="foreground" />
+                        <FormRadioCardLabel>Instatus</FormRadioCardLabel>
+                      </FormRadioCard>
+                      <FormRadioCard>
                         <FormControl>
-                          <RadioGroupItem value="checkly" className="sr-only" />
+                          <FormRadioCardInput value="checkly" />
                         </FormControl>
-                        <ChecklyIcon
-                          className="text-foreground size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
-                          Checkly
-                        </FormLabel>
-                      </FormItem>
-                      <div className="text-muted-foreground col-span-full text-xs">
-                        Missing a provider?{" "}
-                        <a href="mailto:ping@openstatus.dev">Contact us</a>
-                      </div>
-                    </RadioGroup>
+                        <Icon icon={ChecklyIcon} tone="foreground" />
+                        <FormRadioCardLabel>Checkly</FormRadioCardLabel>
+                      </FormRadioCard>
+                      <FormRadioCardsContact>
+                        Missing a provider?
+                      </FormRadioCardsContact>
+                    </FormRadioCards>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -281,12 +260,12 @@ export function FormImport({
           {watchProvider ? (
             <>
               <FormCardSeparator />
-              <FormCardContent className="grid gap-4 sm:grid-cols-3">
+              <FormCardContent grid="3">
                 <FormField
                   control={form.control}
                   name="apiKey"
                   render={({ field }) => (
-                    <FormItem className="sm:col-span-2">
+                    <FormCardItem span="sm:2">
                       <FormLabel>API Key</FormLabel>
                       <FormControl>
                         <Input
@@ -326,7 +305,7 @@ export function FormImport({
                           Full migration guide.
                         </Link>
                       </FormDescription>
-                    </FormItem>
+                    </FormCardItem>
                   )}
                 />
                 {watchProvider === "statuspage" ? (
@@ -334,7 +313,7 @@ export function FormImport({
                     control={form.control}
                     name="statuspagePageId"
                     render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
+                      <FormCardItem span="sm:2">
                         <FormLabel>Page ID (optional)</FormLabel>
                         <FormControl>
                           <Input placeholder="e.g. abc123def456" {...field} />
@@ -343,7 +322,7 @@ export function FormImport({
                           Import a specific page. Leave empty to import across
                           pages.
                         </FormDescription>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 ) : null}
@@ -352,7 +331,7 @@ export function FormImport({
                     control={form.control}
                     name="betterstackStatusPageId"
                     render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
+                      <FormCardItem span="sm:2">
                         <FormLabel>Status Page ID (optional)</FormLabel>
                         <FormControl>
                           <Input placeholder="e.g. 123456789" {...field} />
@@ -361,7 +340,7 @@ export function FormImport({
                           Import a specific status page. Leave empty to use the
                           first available.
                         </FormDescription>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 ) : null}
@@ -370,7 +349,7 @@ export function FormImport({
                     control={form.control}
                     name="instatusPageId"
                     render={({ field }) => (
-                      <FormItem className="sm:col-span-2">
+                      <FormCardItem span="sm:2">
                         <FormLabel>Page ID (optional)</FormLabel>
                         <FormControl>
                           <Input placeholder="e.g. clx1abc2def3" {...field} />
@@ -379,7 +358,7 @@ export function FormImport({
                           Import a specific page. Leave empty to import all
                           pages.
                         </FormDescription>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 ) : null}
@@ -389,7 +368,7 @@ export function FormImport({
                       control={form.control}
                       name="checklyAccountId"
                       render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
+                        <FormCardItem span="sm:2">
                           <FormLabel>Account ID</FormLabel>
                           <FormControl>
                             <Input placeholder="e.g. 1a2b3c4d-..." {...field} />
@@ -399,14 +378,14 @@ export function FormImport({
                             Your Checkly account ID. Found in Checkly under
                             Account Settings &gt; General.
                           </FormDescription>
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                     <FormField
                       control={form.control}
                       name="checklyStatusPageId"
                       render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
+                        <FormCardItem span="sm:2">
                           <FormLabel>Status Page ID (optional)</FormLabel>
                           <FormControl>
                             <Input placeholder="e.g. 1a2b3c4d-..." {...field} />
@@ -415,7 +394,7 @@ export function FormImport({
                             Import a specific status page. Leave empty to use
                             the first available.
                           </FormDescription>
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                   </>
@@ -436,10 +415,10 @@ export function FormImport({
           {previewMutation.data ? (
             <>
               <FormCardSeparator />
-              <FormCardContent className="grid gap-4">
-                <div>
+              <FormCardContent grid="1">
+                <Stack gap="2">
                   <FormLabel>Preview</FormLabel>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <Stack direction="row" wrap gap="2">
                     {Object.entries(PHASE_LABELS).map(([key, label]) => {
                       const count = getPhaseCount(previewMutation.data, key);
                       if (count === 0) return null;
@@ -449,14 +428,14 @@ export function FormImport({
                         </Badge>
                       );
                     })}
-                  </div>
-                </div>
+                  </Stack>
+                </Stack>
                 {previewMutation.data.errors.length > 0 ? (
                   <Note color="error" size="sm">
                     <Warning />
-                    <p className="text-sm">
+                    <Text as="p" size="sm">
                       {previewMutation.data.errors.join(" ")}
-                    </p>
+                    </Text>
                   </Note>
                 ) : null}
                 {watchProvider === "betterstack" ||
@@ -465,21 +444,21 @@ export function FormImport({
                     control={form.control}
                     name="includeMonitors"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between">
-                        <div className="space-y-0.5">
+                      <FormCardItem layout="row">
+                        <Stack gap="0.5">
                           <FormLabel>Monitors</FormLabel>
                           <FormDescription>
                             Import monitors with their URL, frequency, and
                             regions.
                           </FormDescription>
-                        </div>
+                        </Stack>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
                           />
                         </FormControl>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 ) : null}
@@ -487,41 +466,41 @@ export function FormImport({
                   control={form.control}
                   name="includeStatusReports"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between">
-                      <div className="space-y-0.5">
+                    <FormCardItem layout="row">
+                      <Stack gap="0.5">
                         <FormLabel>Status Reports & Maintenances</FormLabel>
                         <FormDescription>
                           Import incidents as status reports and scheduled
                           maintenances.
                         </FormDescription>
-                      </div>
+                      </Stack>
                       <FormControl>
                         <Switch
                           checked={field.value}
                           onCheckedChange={field.onChange}
                         />
                       </FormControl>
-                    </FormItem>
+                    </FormCardItem>
                   )}
                 />
                 <FormField
                   control={form.control}
                   name="includeComponents"
                   render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between">
-                      <div className="space-y-0.5">
+                    <FormCardItem layout="row">
+                      <Stack gap="0.5">
                         <FormLabel>Components</FormLabel>
                         <FormDescription>
                           Import components and groups.
                         </FormDescription>
-                      </div>
+                      </Stack>
                       <FormControl>
                         <Switch
                           checked={field.value}
                           onCheckedChange={field.onChange}
                         />
                       </FormControl>
-                    </FormItem>
+                    </FormCardItem>
                   )}
                 />
                 {watchProvider !== "betterstack" &&
@@ -530,20 +509,20 @@ export function FormImport({
                     control={form.control}
                     name="includeSubscribers"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between">
-                        <div className="space-y-0.5">
+                      <FormCardItem layout="row">
+                        <Stack gap="0.5">
                           <FormLabel>Subscribers</FormLabel>
                           <FormDescription>
                             Import email subscribers.
                           </FormDescription>
-                        </div>
+                        </Stack>
                         <FormControl>
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
                           />
                         </FormControl>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 ) : null}
@@ -563,7 +542,7 @@ export function FormImport({
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

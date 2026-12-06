@@ -2,22 +2,21 @@
 
 import { TRIAL_DAYS } from "@openstatus/api/src/router/stripe/trial-config";
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
-import { Clock, Close, Globe, Notification, Team } from "@openstatus/icons";
+import { Clock, Globe, Notification, Team } from "@openstatus/icons";
 import { SlackIcon } from "@openstatus/icons/brand";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@openstatus/ui/components/ui/sidebar";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { SidebarMenu } from "@openstatus/ui/components/ui/sidebar";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
+import {
+  SidebarBanner,
+  SidebarBannerHeader,
+  SidebarBannerItem,
+} from "@/components/content/nav/sidebar-nav";
 import { useTRPC } from "@/lib/trpc/client";
 
-import { UpgradeDialog } from "../dialogs/upgrade";
+import { NavBannerUpgradeAction } from "./nav-banner-upgrade-action";
 
 const plan = allPlans.starter;
 
@@ -35,51 +34,25 @@ const features = [
 export function NavBannerUpgrade({ handleClose }: { handleClose: () => void }) {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
-  const [open, setOpen] = useState(false);
 
   if (!workspace) return null;
 
   return (
-    <SidebarGroup className="bg-background rounded-lg border px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel className="flex h-7 items-center justify-between pr-0 pl-0">
-        <span>
-          {workspace?.trial.eligible
-            ? `Try ${plan.title} free for ${TRIAL_DAYS} days`
-            : `Upgrade to ${plan.title}`}
-        </span>
-        <SidebarMenuAction
-          onClick={handleClose}
-          className="relative top-0 right-0"
-        >
-          <Close className="text-muted-foreground" size={16} />
-        </SidebarMenuAction>
-      </SidebarGroupLabel>
+    <SidebarBanner>
+      <SidebarBannerHeader onClose={handleClose}>
+        {workspace.trial.eligible
+          ? `Try ${plan.title} free for ${TRIAL_DAYS} days`
+          : `Upgrade to ${plan.title}`}
+      </SidebarBannerHeader>
       <SidebarMenu>
         {features.map((feature) => (
-          <SidebarMenuItem
-            key={feature.title}
-            className="flex items-center gap-2 text-sm"
-          >
-            <feature.icon className="text-muted-foreground size-3 shrink-0" />
-            <span>{feature.title}</span>
-          </SidebarMenuItem>
+          <SidebarBannerItem key={feature.title}>
+            <Icon icon={feature.icon} size="3" tone="muted" />
+            <Text>{feature.title}</Text>
+          </SidebarBannerItem>
         ))}
-        <SidebarMenuItem className="pt-1">
-          <SidebarMenuButton
-            className="justify-center border"
-            data-active="true"
-            onClick={() => setOpen(true)}
-          >
-            {workspace?.trial.eligible ? "Start trial" : "Upgrade"}
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-        {workspace?.trial.eligible ? (
-          <SidebarMenuItem className="text-muted-foreground text-center text-[10px]">
-            No credit card needed
-          </SidebarMenuItem>
-        ) : null}
+        <NavBannerUpgradeAction trialEligible={workspace.trial.eligible} />
       </SidebarMenu>
-      <UpgradeDialog open={open} onOpenChange={setOpen} />
-    </SidebarGroup>
+    </SidebarBanner>
   );
 }
