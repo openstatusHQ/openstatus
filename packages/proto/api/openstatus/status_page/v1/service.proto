@@ -834,5 +834,5 @@ message GetPageComponentDailySummaryResponse {
   // Per-component daily summaries, in page order.
   repeated PageComponentDailySummary components = 1;
   // IANA time zone the days are grouped in: the page's time zone, or UTC as fallback.
-  string time_zone = 2;
+  string timezone = 2;
 }

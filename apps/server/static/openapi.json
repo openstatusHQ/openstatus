@@ -6221,9 +6221,9 @@
             "title": "components",
             "description": "Per-component daily summaries, in page order."
           },
-          "timeZone": {
+          "timezone": {
             "type": "string",
-            "title": "time_zone",
+            "title": "timezone",
             "description": "IANA time zone the days are grouped in: the page's time zone, or UTC as fallback."
           }
         },

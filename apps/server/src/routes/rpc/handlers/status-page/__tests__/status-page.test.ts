@@ -4933,3 +4933,23 @@ describe("StatusPageService - strict id parsing", () => {
     }
   });
 });
+
+describe("StatusPageService.GetPageComponentDailySummary", () => {
+  test("returns the zone the days are grouped in as timezone", async () => {
+    const { workspace: ws } = await createTestWorkspace();
+    const tokyoPage = await createPage(ws.id, {
+      defaultTimezone: "Asia/Tokyo",
+    });
+
+    const res = await connectRequest(
+      "GetPageComponentDailySummary",
+      { id: String(tokyoPage.id) },
+      { "x-openstatus-key": String(ws.id) },
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.timezone).toBe("Asia/Tokyo");
+    expect(data).not.toHaveProperty("timeZone");
+  });
+});
