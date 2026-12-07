@@ -103,3 +103,7 @@ skills-lock.json
 tmp
 
 .tinyb
+
+# Stitch 
+.stitch/*
+opencode.json
