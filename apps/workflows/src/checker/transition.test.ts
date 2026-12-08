@@ -237,7 +237,7 @@ describe("regions changed while the monitor is down", () => {
     ]);
   });
 
-  test("a region whose code is a prefix of a configured one is not configured", async () => {
+  test("a region whose code is only part of a configured one is not configured", async () => {
     const row = await createMonitor(workspaceId, {
       regions: "koyeb_fra",
       active: true,
