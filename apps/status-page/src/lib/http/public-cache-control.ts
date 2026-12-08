@@ -1,6 +1,6 @@
-/** One minute at the CDN: pollers hit feeds and badges every few seconds. */
+/** 30s at the CDN: pollers hit feeds and badges every few seconds. */
 export const PUBLIC_CACHE_CONTROL =
-  "public, max-age=60, s-maxage=60, stale-while-revalidate=300";
+  "public, max-age=30, s-maxage=30, stale-while-revalidate=60";
 
 /**
  * Cache-Control for a feed. Only a PUBLIC page is edge-cacheable; a gated page

@@ -5,7 +5,7 @@ import { PUBLIC_CACHE_CONTROL, feedCacheControl } from "./public-cache-control";
 describe("feedCacheControl", () => {
   test("a public page is cached at the CDN", () => {
     expect(feedCacheControl("public")).toBe(PUBLIC_CACHE_CONTROL);
-    expect(PUBLIC_CACHE_CONTROL).toContain("s-maxage=60");
+    expect(PUBLIC_CACHE_CONTROL).toContain("s-maxage=30");
   });
 
   test.each(["password", "email-domain", "ip-restriction", null, undefined])(
