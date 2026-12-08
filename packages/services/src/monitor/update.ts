@@ -13,6 +13,7 @@ import {
   getMonitorInWorkspace,
   headersToDbJson,
   monitorAuditSnapshot,
+  pruneRegionStatuses,
   serialiseAssertions,
   resetMonitorsForPause,
 } from "./internal";
@@ -120,6 +121,7 @@ export async function updateMonitorConfig(args: {
       .where(eq(monitor.id, existing.id))
       .returning()
       .get();
+    await pruneRegionStatuses({ tx, before: existing, after: updated });
 
     if (!existing.active && updated.active) {
       await syncHeartbeatDeadline({ tx, row: updated, anchor: "now" });

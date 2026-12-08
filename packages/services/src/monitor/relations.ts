@@ -14,6 +14,7 @@ import {
   assertSchedulingWithinPlan,
   getMonitorInWorkspace,
   monitorAuditSnapshot,
+  pruneRegionStatuses,
   validateNotificationIds,
   validatePrivateLocationIds,
   validateTagIds,
@@ -66,6 +67,7 @@ export async function updateMonitorSchedulingRegions(args: {
       .where(eq(monitor.id, existing.id))
       .returning()
       .get();
+    await pruneRegionStatuses({ tx, before: existing, after: updated });
 
     await tx
       .delete(privateLocationToMonitors)
