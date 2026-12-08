@@ -12,6 +12,7 @@ import { detectMarkdown } from "./lib/proxy/detect-markdown";
 import { gatePasswordAttempt } from "./lib/proxy/gate-password-attempt";
 import { resolveUnresolvedHostAction } from "./lib/proxy/resolve-unresolved-host-action";
 import { sanitizeRedirectParam } from "./lib/proxy/sanitize-redirect-param";
+import { viewerSession } from "./lib/proxy/viewer-session";
 import { resolveRoute } from "./lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
@@ -104,7 +105,7 @@ export default async function proxy(req: NextRequest) {
       limiter: pagePasswordRateLimit(),
     });
 
-  const session = await viewerSession(req, _page.accessType);
+  const session = await viewerSession(auth, req, _page.accessType);
 
   const action = composePageAction({
     route,
@@ -149,21 +150,6 @@ export default async function proxy(req: NextRequest) {
   }
   if (clearCookie) response.cookies.delete(cookieKey);
   return response;
-}
-
-// Only an email-domain page reads the viewer session, so only it pays for one.
-// The session cookies Auth.js refreshes are handed back for the real response.
-async function viewerSession(
-  req: NextRequest,
-  accessType: string,
-): Promise<{ email: string | null | undefined; setCookies: string[] }> {
-  if (accessType !== "email-domain")
-    return { email: undefined, setCookies: [] };
-  let email: string | null | undefined;
-  const sessionResponse = await auth((authReq) => {
-    email = authReq.auth?.user?.email;
-  })(req, { params: Promise.resolve({}) });
-  return { email, setCookies: sessionResponse?.headers.getSetCookie() ?? [] };
 }
 
 function withPasswordCookie(headers: Headers, slug: string, password: string) {

@@ -2,7 +2,7 @@ import type { Status } from "@openstatus/react";
 import { getStatus } from "@openstatus/react";
 import type { NextRequest } from "next/server";
 
-import { PUBLIC_CACHE_CONTROL } from "@/lib/http/public-cache-control";
+import { badgeCacheControl } from "@/lib/http/public-cache-control";
 
 const statusDictionary: Record<Status, { label: string; hexColor: string }> = {
   operational: {
@@ -93,8 +93,7 @@ export async function GET(
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml",
-      // The status comes from the public API, so it is public for any page.
-      "Cache-Control": PUBLIC_CACHE_CONTROL,
+      "Cache-Control": badgeCacheControl(status),
     },
   });
 }

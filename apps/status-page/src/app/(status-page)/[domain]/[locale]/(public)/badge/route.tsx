@@ -3,7 +3,7 @@ import { getStatus } from "@openstatus/react";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 
-import { PUBLIC_CACHE_CONTROL } from "@/lib/http/public-cache-control";
+import { badgeCacheControl } from "@/lib/http/public-cache-control";
 
 // Keep the `label` size within a maximum of 'Operational' to stay within the `SIZE` restriction
 const statusDictionary: Record<Status, { label: string; color: string }> = {
@@ -77,8 +77,7 @@ export async function GET(
     </div>,
     {
       ...s,
-      // The status comes from the public API, so it is public for any page.
-      headers: { "Cache-Control": PUBLIC_CACHE_CONTROL },
+      headers: { "Cache-Control": badgeCacheControl(status) },
     },
   );
 }
