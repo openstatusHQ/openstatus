@@ -53,8 +53,9 @@ export function cachedPipe<Params, Result>(
   };
 }
 
-// External-status snapshots are polled by a cron every few minutes.
-const EXTERNAL_STATUS_TTL = 60;
+// Half of the 60s a `/status` page may lag: the CDN holds the page for the
+// other half (`STATUS_CDN_CACHE` in apps/web/next.config.ts).
+const EXTERNAL_STATUS_TTL = 30;
 
 export const cachedExternalStatusLatest = cachedPipe(
   "externalStatusLatest",

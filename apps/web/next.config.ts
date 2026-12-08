@@ -50,6 +50,13 @@ const agentDiscoveryHeaders = [
   },
 ];
 
+// `/status` pages render on demand, so the CDN is their only cache: 30s, with
+// no stale window, so a rarely visited page is never served older than that.
+// The reads behind them are cached for another 30s (`EXTERNAL_STATUS_TTL`).
+const STATUS_CDN_CACHE = [
+  { key: "CDN-Cache-Control", value: "public, s-maxage=30" },
+];
+
 // ICON_SET=nucleo swaps the icon set at resolution time (see packages/icons)
 const useNucleoIcons = process.env.ICON_SET === "nucleo";
 
@@ -123,6 +130,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       { source: "/", headers: agentDiscoveryHeaders },
+      { source: "/status/:path*", headers: STATUS_CDN_CACHE },
     ];
   },
   async redirects() {
