@@ -26,6 +26,8 @@ describe("badgeCacheControl", () => {
   test("a known status is cached at the CDN", () => {
     expect(badgeCacheControl("operational")).toBe(BADGE_CACHE_CONTROL);
     expect(badgeCacheControl("major_outage")).toBe(BADGE_CACHE_CONTROL);
+    expect(BADGE_CACHE_CONTROL).toContain("s-maxage=15");
+    expect(BADGE_CACHE_CONTROL).not.toContain("stale-while-revalidate");
   });
 
   test("the failure fallback is never cached", () => {
