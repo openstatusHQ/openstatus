@@ -5,8 +5,7 @@
 export const FEED_CACHE_CONTROL = "public, max-age=0, s-maxage=30";
 
 /**
- * 15s at the CDN. A badge's status comes from the public API, which keeps it
- * for another 15s (`PAGE_STATUS_TTL` in apps/server), so 30s in total.
+ * 15s at the CDN, on top of the 60s the public API keeps a page's status.
  */
 export const BADGE_CACHE_CONTROL = "public, max-age=0, s-maxage=15";
 

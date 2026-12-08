@@ -11,10 +11,6 @@ import { redis } from "../../libs/clients";
 
 // TODO: include ratelimiting
 
-// Half of the 30s a status-page badge may lag; the CDN holds the other half
-// (`BADGE_CACHE_CONTROL` in apps/status-page).
-const PAGE_STATUS_TTL = 15;
-
 export const status = new Hono();
 
 status.get("/:slug", async (c) => {
@@ -22,7 +18,7 @@ status.get("/:slug", async (c) => {
     const { slug } = c.req.param();
 
     // Only public pages are ever written under this prefix, so a hit needs no
-    // access check; a page made private can stay cached for up to the TTL.
+    // access check; a page made private can stay cached for up to the 60s TTL.
     const cache = await redis.get(cacheKeys.pageStatus(slug));
 
     if (cache) {
@@ -43,9 +39,7 @@ status.get("/:slug", async (c) => {
     const tracker = new Tracker(inputs);
 
     const status = tracker.currentStatus;
-    await redis.set(cacheKeys.pageStatus(slug), status, {
-      ex: PAGE_STATUS_TTL,
-    });
+    await redis.set(cacheKeys.pageStatus(slug), status, { ex: 60 }); // 1m cache
 
     return c.json({ status });
   } catch (e) {
