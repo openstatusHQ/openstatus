@@ -1,7 +1,7 @@
 import { pagePasswordRateLimit } from "@openstatus/api/src/lib/page-password-rate-limit";
 import { resolveClientIp } from "@openstatus/services/page-access";
 import { getPublicStatusPageRow } from "@openstatus/services/public-status-page";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
 import { createProtectedCookieKey } from "./lib/protected";
@@ -12,11 +12,19 @@ import { detectMarkdown } from "./lib/proxy/detect-markdown";
 import { gatePasswordAttempt } from "./lib/proxy/gate-password-attempt";
 import { resolveUnresolvedHostAction } from "./lib/proxy/resolve-unresolved-host-action";
 import { sanitizeRedirectParam } from "./lib/proxy/sanitize-redirect-param";
+import { ttlCache } from "./lib/proxy/ttl-cache";
 import { resolveRoute } from "./lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
 
-export default auth(async (req) => {
+// Pollers hit one page every few seconds. The proxy only routes on this row:
+// the tRPC procedures and feeds behind it gate on a fresh read.
+const getPageRow = ttlCache(
+  (slug) => getPublicStatusPageRow({ input: { slug } }),
+  { ttlMs: 30_000, max: 1000 },
+);
+
+export default async function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   const passthroughResponse = NextResponse.next();
 
@@ -79,9 +87,7 @@ export default auth(async (req) => {
     });
   }
 
-  const _page = await getPublicStatusPageRow({
-    input: { slug: initialRoute.prefix },
-  });
+  const _page = await getPageRow(initialRoute.prefix);
 
   // No page for this host/slug — never fall through to the theme explorer.
   if (!_page) {
@@ -104,17 +110,7 @@ export default auth(async (req) => {
       limiter: pagePasswordRateLimit(),
     });
 
-  console.log("[proxy] request", {
-    host,
-    pathname: url.pathname,
-    slug: _page.slug,
-    customDomain: _page.customDomain || null,
-    accessType: _page.accessType,
-    route,
-    authEmailPresent: !!req.auth?.user?.email,
-    clientIp: clientIp ?? null,
-    isSelfHosted,
-  });
+  const session = await viewerSession(req, _page.accessType);
 
   const action = composePageAction({
     route,
@@ -129,14 +125,8 @@ export default auth(async (req) => {
     cookiePassword,
     queryPassword,
     redirectParam: sanitizeRedirectParam(url.searchParams.get("redirect")),
-    authEmail: req.auth?.user?.email,
+    authEmail: session.email,
     clientIp,
-  });
-
-  console.log("[proxy] action", {
-    type: action.type,
-    reason: action.reason,
-    url: action.url?.toString() ?? null,
   });
 
   // A `?pw=` link carries no cookie yet, and the tRPC gate downstream only
@@ -160,9 +150,27 @@ export default auth(async (req) => {
       }
     }
   })();
+  for (const cookie of session.setCookies) {
+    response.headers.append("set-cookie", cookie);
+  }
   if (clearCookie) response.cookies.delete(cookieKey);
   return response;
-});
+}
+
+// Only an email-domain page reads the viewer session, so only it pays for one.
+// The session cookies Auth.js refreshes are handed back for the real response.
+async function viewerSession(
+  req: NextRequest,
+  accessType: string,
+): Promise<{ email: string | null | undefined; setCookies: string[] }> {
+  if (accessType !== "email-domain")
+    return { email: undefined, setCookies: [] };
+  let email: string | null | undefined;
+  const sessionResponse = await auth((authReq) => {
+    email = authReq.auth?.user?.email;
+  })(req, { params: Promise.resolve({}) });
+  return { email, setCookies: sessionResponse?.headers.getSetCookie() ?? [] };
+}
 
 function withPasswordCookie(headers: Headers, slug: string, password: string) {
   const next = new Headers(headers);
