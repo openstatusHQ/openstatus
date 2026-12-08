@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vitest";
 
 import {
-  PUBLIC_CACHE_CONTROL,
+  BADGE_CACHE_CONTROL,
+  FEED_CACHE_CONTROL,
   badgeCacheControl,
   feedCacheControl,
 } from "./public-cache-control";
 
 describe("feedCacheControl", () => {
   test("a public page is cached at the CDN", () => {
-    expect(feedCacheControl("public")).toBe(PUBLIC_CACHE_CONTROL);
-    expect(PUBLIC_CACHE_CONTROL).toContain("s-maxage=30");
+    expect(feedCacheControl("public")).toBe(FEED_CACHE_CONTROL);
+    expect(FEED_CACHE_CONTROL).toContain("s-maxage=30");
+    expect(FEED_CACHE_CONTROL).not.toContain("stale-while-revalidate");
   });
 
   test.each(["password", "email-domain", "ip-restriction", null, undefined])(
@@ -22,8 +24,8 @@ describe("feedCacheControl", () => {
 
 describe("badgeCacheControl", () => {
   test("a known status is cached at the CDN", () => {
-    expect(badgeCacheControl("operational")).toBe(PUBLIC_CACHE_CONTROL);
-    expect(badgeCacheControl("major_outage")).toBe(PUBLIC_CACHE_CONTROL);
+    expect(badgeCacheControl("operational")).toBe(BADGE_CACHE_CONTROL);
+    expect(badgeCacheControl("major_outage")).toBe(BADGE_CACHE_CONTROL);
   });
 
   test("the failure fallback is never cached", () => {

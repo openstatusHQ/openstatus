@@ -12,7 +12,7 @@ vi.mock("@openstatus/upstash", async () => {
     await import("@openstatus/upstash/src/redis/cache-through");
   return {
     cacheThrough,
-    cacheRedis: {
+    redis: {
       get: async (key: string) => {
         const raw = store.get(key);
         return raw === undefined ? null : JSON.parse(raw);

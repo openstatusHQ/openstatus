@@ -1,4 +1,4 @@
-import { cacheRedis, cacheThrough } from "@openstatus/upstash";
+import { cacheThrough, redis } from "@openstatus/upstash";
 import superjson, { type SuperJSONResult } from "superjson";
 
 import { TINYBIRD_FALLBACK_TIMEOUT_MS } from "./router/statusPage.utils";
@@ -41,7 +41,7 @@ export function cachedPipe<Params, Result>(
     // leaves data at most one TTL stale, which these public reads tolerate.
     const promise = (
       process.env.UPSTASH_REDIS_REST_URL
-        ? cacheThrough<SuperJSONResult>(cacheRedis, key, ttlSeconds, async () =>
+        ? cacheThrough<SuperJSONResult>(redis, key, ttlSeconds, async () =>
             superjson.serialize(await pipe(params)),
           ).then((stored) => superjson.deserialize<Result>(stored))
         : pipe(params)
@@ -53,8 +53,9 @@ export function cachedPipe<Params, Result>(
   };
 }
 
-// External-status snapshots are polled by a cron every few minutes.
-const EXTERNAL_STATUS_TTL = 60;
+// Half of the 60s a `/status` page may lag: the CDN holds the page for the
+// other half (`STATUS_CDN_CACHE` in apps/web/next.config.ts).
+const EXTERNAL_STATUS_TTL = 30;
 
 export const cachedExternalStatusLatest = cachedPipe(
   "externalStatusLatest",

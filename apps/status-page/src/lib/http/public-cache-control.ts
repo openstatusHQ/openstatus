@@ -1,9 +1,14 @@
+// Feeds and badges are polled every few seconds, so the CDN answers for them.
+// No stale window and no browser cache: nothing is served older than the limit.
+
+/** 30s at the CDN. A feed reads the page fresh, so that is its whole lag. */
+export const FEED_CACHE_CONTROL = "public, max-age=0, s-maxage=30";
+
 /**
- * 30s at the CDN: pollers hit feeds and badges every few seconds. Shorter than
- * the markdown pages' 60s on purpose, since a feed carries incident updates.
+ * 15s at the CDN. A badge's status comes from the public API, which keeps it
+ * for another 15s (`PAGE_STATUS_TTL` in apps/server), so 30s in total.
  */
-export const PUBLIC_CACHE_CONTROL =
-  "public, max-age=30, s-maxage=30, stale-while-revalidate=60";
+export const BADGE_CACHE_CONTROL = "public, max-age=0, s-maxage=15";
 
 /**
  * Cache-Control for a feed. Only a PUBLIC page is edge-cacheable; a gated page
@@ -13,7 +18,7 @@ export const PUBLIC_CACHE_CONTROL =
 export function feedCacheControl(
   accessType: string | null | undefined,
 ): string {
-  return accessType === "public" ? PUBLIC_CACHE_CONTROL : "private, no-store";
+  return accessType === "public" ? FEED_CACHE_CONTROL : "private, no-store";
 }
 
 /**
@@ -22,5 +27,5 @@ export function feedCacheControl(
  * a failure must not stick at the CDN.
  */
 export function badgeCacheControl(status: string): string {
-  return status === "unknown" ? "no-store" : PUBLIC_CACHE_CONTROL;
+  return status === "unknown" ? "no-store" : BADGE_CACHE_CONTROL;
 }

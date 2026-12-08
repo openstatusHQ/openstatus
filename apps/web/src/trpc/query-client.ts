@@ -8,9 +8,7 @@ export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // At least the 60s ISR window: hydrated data from a cached page is up
-        // to that old, and a shorter staleTime refetches it all on mount.
-        staleTime: 60 * 1000,
+        staleTime: 30 * 1000,
       },
       dehydrate: {
         serializeData: superjson.serialize,
