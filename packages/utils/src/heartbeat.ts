@@ -40,3 +40,17 @@ export function statusRegions<R extends string>(monitor: {
     ? [HEARTBEAT_REGION]
     : uniqueRegions(monitor.regions);
 }
+
+/**
+ * The status a region's check is told it resumes from. A region reports back
+ * only when its result differs from this, and it has no `monitor_status` row
+ * until it first reports, so a region without one stands at the monitor's own
+ * status: assuming "active" would leave a monitor that is down silent forever
+ * once its regions are swapped for ones that never failed.
+ */
+export function regionResumeStatus<S extends string>(
+  monitorStatus: S,
+  regionStatus: S | null | undefined,
+): S {
+  return regionStatus || monitorStatus;
+}

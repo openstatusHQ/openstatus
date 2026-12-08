@@ -170,6 +170,32 @@ describe("buildTaskInputs", () => {
     ]);
   });
 
+  // A region reports only a change from the status it is sent. Sending "active"
+  // to a region added while the monitor was down kept that monitor down.
+  test("a region without a status row resumes from the monitor's status", () => {
+    const row = monitorRow({ regions: "fra,ams", status: "error" });
+    const inputs = buildTaskInputs({
+      monitors: [row],
+      // koyeb_fra is the row of a region the monitor no longer runs in
+      statusesByMonitor: new Map([
+        [
+          42,
+          [
+            { region: "koyeb_fra", status: "error" },
+            { region: "ams", status: "active" },
+          ],
+        ],
+      ]),
+      periodicity: "1m",
+      timestamp,
+    });
+
+    expect(inputs).toEqual([
+      { row, timestamp, status: "error", region: "fra" },
+      { row, timestamp, status: "active", region: "ams" },
+    ]);
+  });
+
   test("a 30s monitor gets a second task half a minute later", () => {
     const inputs = buildTaskInputs({
       monitors: [monitorRow({ periodicity: "30s" })],

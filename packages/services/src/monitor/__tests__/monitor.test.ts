@@ -1869,3 +1869,85 @@ describe("pausing or deleting a monitor resolves its open outage", () => {
     });
   });
 });
+
+describe("region status rows follow the monitor's regions", () => {
+  async function createWithStatuses(ctx: ServiceContext, tx: DrizzleTx) {
+    const row = await createMonitor({
+      ctx,
+      input: {
+        name: `${TEST_PREFIX}-region-status`,
+        jobType: "http",
+        url: "https://example.com",
+        method: "GET",
+        headers: [],
+        assertions: [],
+        active: true,
+        regions: ["ams", "iad"],
+      },
+    });
+    await tx
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: row.id, region: "ams", status: "error" },
+        { monitorId: row.id, region: "iad", status: "error" },
+      ])
+      .run();
+    return row;
+  }
+
+  async function statusRegionsOf(tx: DrizzleTx, id: number) {
+    const rows = await tx
+      .select({ region: monitorStatusTable.region })
+      .from(monitorStatusTable)
+      .where(eq(monitorStatusTable.monitorId, id))
+      .all();
+    return rows.map((r) => r.region).sort();
+  }
+
+  test("updateMonitorSchedulingRegions drops the rows of removed regions", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["iad", "gru"],
+          periodicity: "10m",
+          privateLocations: [],
+        },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual(["iad"]);
+    });
+  });
+
+  test("updateMonitorConfig drops the rows of removed regions", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["gru"] },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual([]);
+    });
+  });
+
+  test("an update that leaves the regions alone keeps every row", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, timeout: 20_000 },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual(["ams", "iad"]);
+    });
+  });
+});

@@ -163,6 +163,95 @@ describe("a result that was queued before the monitor stopped", () => {
   });
 });
 
+describe("regions changed while the monitor is down", () => {
+  async function swapRegion(monitorId: number, region: string) {
+    await db
+      .update(monitor)
+      .set({ regions: region })
+      .where(eq(monitor.id, monitorId))
+      .run();
+  }
+
+  async function regionRows(monitorId: number) {
+    const rows = await db
+      .select({
+        region: monitorStatusTable.region,
+        status: monitorStatusTable.status,
+      })
+      .from(monitorStatusTable)
+      .where(eq(monitorStatusTable.monitorId, monitorId))
+      .all();
+    return rows.sort((a, b) => a.region.localeCompare(b.region));
+  }
+
+  test("the first success from the new region recovers the monitor", async () => {
+    const { monitorId, regions } = await makeMonitor(1);
+    const down = Date.now();
+    await applyStatusTransition(transitionInput(monitorId, regions[0], down));
+    await swapRegion(monitorId, "arn");
+
+    const recovery = await applyStatusTransition({
+      ...transitionInput(monitorId, "arn", down + 60_000),
+      status: "active",
+    });
+
+    expect(recovery.kind).toBe("evaluated");
+    if (recovery.kind !== "evaluated") return;
+    expect(recovery.transitioned).toBe(true);
+    expect(recovery.incidentResolvedIds).toHaveLength(1);
+    expect(recovery.outboxRows).toHaveLength(1);
+
+    const row = await db
+      .select({ status: monitor.status })
+      .from(monitor)
+      .where(eq(monitor.id, monitorId))
+      .get();
+    expect(row?.status).toBe("active");
+  });
+
+  test("a late result from the dropped region writes nothing", async () => {
+    const { monitorId, regions } = await makeMonitor(1, false);
+    await swapRegion(monitorId, "arn");
+
+    const late = await applyStatusTransition(
+      transitionInput(monitorId, regions[0], Date.now()),
+    );
+
+    expect(late.kind).toBe("unchanged");
+    expect(await regionRows(monitorId)).toEqual([]);
+  });
+
+  test("a region stored with stray whitespace still reports", async () => {
+    const row = await createMonitor(workspaceId, {
+      regions: "ams, arn",
+      active: true,
+    });
+
+    const result = await applyStatusTransition(
+      transitionInput(row.id, "arn", Date.now()),
+    );
+
+    expect(result.kind).toBe("evaluated");
+    expect(await regionRows(row.id)).toEqual([
+      { region: "arn", status: "error" },
+    ]);
+  });
+
+  test("a region whose code is a prefix of a configured one is not configured", async () => {
+    const row = await createMonitor(workspaceId, {
+      regions: "koyeb_fra",
+      active: true,
+    });
+
+    const result = await applyStatusTransition(
+      transitionInput(row.id, "fra", Date.now()),
+    );
+
+    expect(result.kind).toBe("unchanged");
+    expect(await regionRows(row.id)).toEqual([]);
+  });
+});
+
 describe("fast path", () => {
   test("an unchanged region status writes nothing and short-circuits", async () => {
     const { monitorId, regions } = await makeMonitor(1);

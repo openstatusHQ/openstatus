@@ -19,12 +19,12 @@ import {
 } from "@openstatus/db/src/schema";
 import { withBusyRetry } from "@openstatus/services";
 import { monitorIncidentAuditStatement } from "@openstatus/services/monitor-incident";
-import { statusRegions } from "@openstatus/utils";
+import { HEARTBEAT_REGION, statusRegions } from "@openstatus/utils";
 
 import { checkerAudit } from "../utils/audit-log";
 
 const logger = getLogger(["workflow"]);
-import { quorumCountSql, quorumGuardSql } from "./quorum";
+import { csvRegionMemberSql, quorumCountSql, quorumGuardSql } from "./quorum";
 
 export type EventType = (typeof notificationOutboxEventType)[number];
 
@@ -264,6 +264,9 @@ export async function applyStatusTransition(
       WHERE ${monitor.id} = ${input.monitorId}
         AND ${monitor.active} = 1
         AND ${monitor.deletedAt} IS NULL
+        -- nor may one for a region the monitor has since dropped bring its row back
+        AND (${csvRegionMemberSql(sql`${input.region}`)}
+          OR (${monitor.jobType} = 'heartbeat' AND ${input.region} = ${HEARTBEAT_REGION}))
       ON CONFLICT (monitor_id, region) DO UPDATE
         SET status = excluded.status,
             cron_timestamp = excluded.cron_timestamp,
