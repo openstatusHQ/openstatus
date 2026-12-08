@@ -42,11 +42,8 @@ export function statusRegions<R extends string>(monitor: {
 }
 
 /**
- * The status a region's check is told it resumes from. A region reports back
- * only when its result differs from this, and it has no `monitor_status` row
- * until it first reports, so a region without one stands at the monitor's own
- * status: assuming "active" would leave a monitor that is down silent forever
- * once its regions are swapped for ones that never failed.
+ * A region reports only when its result differs from the status it was sent,
+ * so one without a `monitor_status` row must start at the monitor's status.
  */
 export function regionResumeStatus<S extends string>(
   monitorStatus: S,

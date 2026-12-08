@@ -133,9 +133,8 @@ export async function resetMonitorsForPause(args: {
 }
 
 /**
- * Run after an update that may have changed the monitor's regions: a status
- * row of a region the monitor no longer runs in is nobody's to update, and
- * would be picked up as that region's last word if it were ever added back.
+ * Run after an update that may have changed the monitor's regions: a removed
+ * region's row would be read as its last status if the region were added back.
  */
 export async function pruneRegionStatuses(args: {
   tx: DB;

@@ -13,8 +13,8 @@ import { ValidationError } from "../errors";
 import {
   assertSchedulingWithinPlan,
   getMonitorInWorkspace,
-  pruneRegionStatuses,
   monitorAuditSnapshot,
+  pruneRegionStatuses,
   validateNotificationIds,
   validatePrivateLocationIds,
   validateTagIds,
