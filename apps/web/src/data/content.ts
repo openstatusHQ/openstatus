@@ -127,6 +127,10 @@ const companySection = {
       href: "/privacy",
     },
     {
+      label: "DPA",
+      href: "/dpa",
+    },
+    {
       label: "Subprocessors",
       href: "/subprocessors",
     },

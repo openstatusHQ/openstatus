@@ -72,5 +72,8 @@ jobs:
       - name: 🖼️ Image compression
         run: pnpm check:images
 
+      - name: 📄 DPA template
+        run: pnpm check:dpa
+
       - name: 🔍 Check
         run: pnpm check

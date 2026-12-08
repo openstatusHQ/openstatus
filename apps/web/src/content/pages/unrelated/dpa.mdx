@@ -1,0 +1,118 @@
+---
+title: "Data Processing Agreement"
+publishedAt: "2026-12-08"
+author: "openstatus"
+description: "How openstatus processes personal data on behalf of its customers, under Art. 28 GDPR."
+category: "company"
+---
+
+This Data Processing Agreement ("DPA") is between OpenStatus SAS, 122 Rue Amelot, 75011 Paris, France ("openstatus", "we") and the customer using openstatus ("you"). It is part of our [Terms](/terms) and applies automatically when you use the hosted product. You do not need to sign anything for it to apply.
+
+If your compliance process needs a signed copy, [request one](mailto:ping@openstatus.dev?subject=Signed%20DPA) at ping@openstatus.dev with your company name, address and the name of the person signing. We send back a PDF of this page, signed by us, for you to countersign.
+
+## 1. Roles
+
+For the personal data you put into openstatus or collect through it ("Customer Data"), you are the controller and we are the processor. If you act as a processor for someone else, we are your sub-processor.
+
+For your account, billing and product usage data we are a controller ourselves. That data is covered by our [privacy policy](/privacy), not by this DPA.
+
+This DPA covers the hosted product only. If you self-host openstatus, you run it yourself and we process nothing on your behalf.
+
+## 2. What we process
+
+- **Subject matter**: running uptime monitoring, status pages, incident response and alert notifications for you.
+- **Duration**: as long as you have a workspace, plus the deletion period in section 9.
+- **People concerned**: your team members and people you invite, subscribers and visitors to your status pages, people who sign in to a private status page, and the people your alerts are sent to.
+- **Data**: names, email addresses, profile pictures and roles; subscriber email addresses and webhook URLs; phone numbers used for SMS or WhatsApp alerts; IP addresses and user agents; audit log entries; messages sent to the in-app assistant; and whatever you choose to put into monitor requests, heartbeat payloads and status reports.
+- **Sensitive data**: openstatus is not built for special categories of personal data (Art. 9 GDPR) or data about criminal convictions (Art. 10 GDPR). Do not put any into it.
+
+## 3. Your instructions
+
+We process Customer Data only to provide the product, as described in the Terms, this DPA and the way you configure your workspace. Those are your instructions. Providing the product includes keeping it secure and preventing abuse. If we think an instruction breaks data protection law, we will tell you. If EU or member state law requires us to process Customer Data in another way, we tell you first, unless that law forbids it.
+
+You are responsible for the data you give us, for having a legal basis for it, for example the consent of the people who subscribe to your status page, and for keeping secrets and sensitive data out of monitor requests, responses and heartbeat payloads.
+
+## 4. Confidentiality
+
+Everyone at openstatus with access to Customer Data is bound by confidentiality.
+
+## 5. Security
+
+We protect Customer Data with technical and organisational measures appropriate to the risk, described in [Annex 2](#annex-2-security-measures). We may change them over time as long as the overall level of protection does not materially decrease.
+
+## 6. Sub-processors
+
+You agree that we may use sub-processors to run the product. The current list, with purpose and location, is on the [sub-processors page](/subprocessors).
+
+- We tell you before a new sub-processor starts processing Customer Data, by updating that page or by email.
+- You can object on data protection grounds before the change takes effect. If we cannot offer a way around the new sub-processor, you can cancel your subscription.
+- We put data protection obligations on our sub-processors as the law requires.
+
+Notification channels you connect yourself, such as Slack, Discord, PagerDuty or a webhook, receive data on your instruction. They are not our sub-processors.
+
+## 7. International transfers
+
+Some sub-processors process data outside the European Economic Area. For those transfers we rely on a mechanism the GDPR recognises, such as an adequacy decision or the European Commission's Standard Contractual Clauses.
+
+Uptime checks run from the regions you select, worldwide, on your instruction.
+
+## 8. Helping you
+
+- **Requests from individuals**: if someone contacts us about their data in your workspace, we do not answer the request ourselves. We point them to you and let you know. Where you cannot handle a request yourself from the dashboard, email us and we give you reasonable help.
+- **Breaches**: if we become aware of a personal data breach affecting Customer Data, we notify you without undue delay, with the information we have at that point. We follow up as we learn more. The notice goes to the email addresses of the workspace owners, and it is not an admission of fault.
+- **Assessments**: we give you reasonable help with data protection impact assessments and questions from supervisory authorities that concern our processing.
+
+## 9. Deletion and return
+
+You can remove data from the dashboard and the API. Some records, such as deleted monitors and audit log entries, stay in our database until the workspace is erased.
+
+To have a workspace and its Customer Data erased, email [ping@openstatus.dev](mailto:ping@openstatus.dev). We erase it within a reasonable time after your request, unless the law requires or allows us to keep it. Copies in backups expire on their normal schedule. If you want a copy first, say so in the request.
+
+Check results are available in the product for the retention period of your plan. The underlying records are erased with the workspace.
+
+## 10. Audits
+
+The code is [open source](https://github.com/openstatushq/openstatus), and our [security page](/security) and this DPA describe how the hosted product is run. If you have questions about how we process your data, email us and we answer them.
+
+If that is not enough for you to check that we meet this DPA, you or an independent auditor bound by confidentiality may audit how we process your data, at most **once every 12 months**, with **30 days' notice**, during business hours and at your own cost. We may charge for our time beyond one working day, unless the audit finds that we materially broke this DPA.
+
+## 11. General
+
+This DPA does not add penalties, service levels or indemnities. All liability between you and us that arises from or in connection with this DPA or the processing of Customer Data, on any legal basis, including a claim to recover compensation paid to individuals (Art. 82(5) GDPR), is subject to the exclusions and limits in the Terms, and counts towards them: the DPA does not create a second, separate allowance. Each party pays the fines a supervisory authority imposes on it for its own conduct. Nothing here limits liability that the law does not allow to be limited, or the rights individuals have under data protection law. If this DPA and the Terms disagree on data protection, this DPA wins, except on liability, where the Terms apply. It is governed by the same law and courts as the Terms.
+
+If we can no longer meet this DPA, we tell you, and you can stop the processing by cancelling your subscription.
+
+We may update this DPA when the product or the law changes. We tell you before a change that materially reduces your protection takes effect.
+
+## Annex 1: Sub-processors
+
+See the [sub-processors page](/subprocessors).
+
+## Annex 2: Security measures
+
+**Access**
+
+- Account sign-in uses OAuth, an email magic link or SSO.
+- Workspaces have roles, and API keys can be scoped.
+- Customer Data is separated by workspace.
+- Access to production systems is limited to the people who operate the service.
+
+**Data protection**
+
+- Traffic to openstatus and its API is encrypted in transit.
+- Our database and hosting providers encrypt data at rest.
+- The primary database is backed up by its provider.
+- Credentials we recognise as such are kept out of audit log entries.
+- Monitor responses and heartbeat payloads can contain secrets. We filter common patterns on a best-effort basis and cannot recognise every secret. What your endpoints return is your responsibility.
+
+**Operations**
+
+- Changes to the codebase go through pull requests, where automated checks run.
+- Changes to workspace resources are recorded in an audit log.
+- Rate limits protect the API and sign-in.
+- Errors and logs are monitored.
+
+**Your options**
+
+- Private status pages can be restricted, for example by password, email domain, SSO or IP range, depending on your plan.
+- If you do not want your data on our infrastructure, you can [self-host](https://www.openstatus.dev/docs/guides/self-hosting-openstatus) openstatus.
