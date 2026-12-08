@@ -73,6 +73,8 @@ describe("assertSafeUrlSync", () => {
       "http://LOCALHOST/", // case insensitive
       "http://metadata.google.internal/computeMetadata/v1/",
       "http://metadata.internal/",
+      "http://localhost./", // trailing dot is the same host
+      "http://metadata.google.internal./",
     ];
 
     for (const url of blocked) {
