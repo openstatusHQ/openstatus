@@ -26,7 +26,7 @@ export function StatusMonitorTabsList({
   return (
     <TabsList
       className={cn(
-        "flex h-auto min-h-fit w-full",
+        "flex h-auto min-h-fit w-full items-stretch",
         cols === "3" && "grid grid-cols-3",
         className,
       )}
@@ -42,7 +42,10 @@ export function StatusMonitorTabsTrigger({
   return (
     <TabsTrigger
       className={cn(
-        "text-foreground dark:text-foreground min-w-0 flex-1 flex-col items-start gap-0.5",
+        // h-auto: the stock trigger's percentage height has no definite
+        // containing height in this auto-height list, and Safari 17 resolves
+        // it against the wrong box, blowing the trigger up past the page.
+        "text-foreground dark:text-foreground h-auto min-w-0 flex-1 flex-col items-start gap-0.5",
         className,
       )}
       {...props}
