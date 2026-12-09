@@ -17,6 +17,7 @@ import { FormGeneral } from "./form-general";
 import { FormLinks } from "./form-links";
 import { FormLocale } from "./form-locale";
 import { FormPageAccess } from "./form-page-access";
+import { FormSubscriptionChannels } from "./form-subscription-channels";
 import { FormTimezone } from "./form-timezone";
 
 export function FormStatusPageUpdate() {
@@ -93,6 +94,12 @@ export function FormStatusPageUpdate() {
 
   const updateTimezoneMutation = useMutation(
     trpc.page.updateTimezone.mutationOptions({
+      onSuccess: () => refetch(),
+    }),
+  );
+
+  const updateSubscriptionChannelsMutation = useMutation(
+    trpc.page.updateSubscriptionChannels.mutationOptions({
       onSuccess: () => refetch(),
     }),
   );
@@ -204,6 +211,18 @@ export function FormStatusPageUpdate() {
           await updateTimezoneMutation.mutateAsync({
             id: Number.parseInt(id),
             defaultTimezone: values.defaultTimezone,
+          });
+        }}
+      />
+      <FormSubscriptionChannels
+        emailLocked={workspace.limits["status-subscribers"] === false}
+        defaultValues={{
+          subscriptionChannels: statusPage.subscriptionChannels,
+        }}
+        onSubmit={async (values) => {
+          await updateSubscriptionChannelsMutation.mutateAsync({
+            id: Number.parseInt(id),
+            subscriptionChannels: values.subscriptionChannels,
           });
         }}
       />
