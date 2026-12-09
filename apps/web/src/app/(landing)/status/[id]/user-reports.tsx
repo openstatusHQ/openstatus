@@ -8,6 +8,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
+import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, XAxis } from "recharts";
 
 import { StatusSection } from "@/components/content/status/directory";
@@ -17,7 +18,7 @@ import {
   StatusNotice,
   StatusReportsChart,
 } from "@/components/content/status/service";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 const chartConfig = {
   total: { label: "Reports", color: "var(--color-warning)" },
@@ -52,7 +53,11 @@ export function UserReports({
   serviceName: string;
   days: number;
 }) {
-  const [data] = api.externalService.reports.useSuspenseQuery({ slug, days });
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.reports.queryOptions({ slug, days }),
+  );
+  if (!data) return null;
   const { window: win, threshold, daily, topCountries } = data;
 
   const series = buildSeries(daily, days);

@@ -11,10 +11,11 @@ import {
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { cn } from "@openstatus/ui/lib/utils";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { Caret } from "./caret";
 
@@ -55,7 +56,8 @@ export function CopyDropdownButton({
   const { copy, isCopied } = useCopyToClipboard();
   const [isMarkdownCopied, setIsMarkdownCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const track = api.track.contentCopied.useMutation();
+  const trpc = useTRPC();
+  const track = useMutation(trpc.track.contentCopied.mutationOptions());
 
   useEffect(() => () => clearTimeout(resetTimer.current), []);
 

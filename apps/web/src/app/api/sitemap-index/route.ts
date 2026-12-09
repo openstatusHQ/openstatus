@@ -4,6 +4,9 @@ import {
   sitemapIndexXml,
 } from "@/lib/sitemap";
 
+// The component list is read through uncached fetches (Redis, Tinybird), which
+// would otherwise turn this prerendered route into an on-demand one.
+export const dynamic = "force-static";
 export const revalidate = 3600;
 
 export async function GET() {

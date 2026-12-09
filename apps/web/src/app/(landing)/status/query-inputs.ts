@@ -12,3 +12,6 @@ export const POPULAR_COMPONENTS_INPUT = {
     "component" in e ? [{ service: e.service, component: e.component }] : [],
   ),
 };
+
+// Days of history on the service and component pages.
+export const HISTORY_DAYS = 45;

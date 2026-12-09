@@ -3,19 +3,12 @@ import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
 
 import { getComponentFullName, isStale } from "@/app/(landing)/status/utils";
-import {
-  getComponentEscalation,
-  getServiceEscalation,
-} from "@/lib/external-report-escalation";
-import {
-  cachedGetExternalComponentBySlug,
-  cachedGetExternalServiceBySlug,
-  cachedListExternalServices,
-} from "@/lib/external-service-cache";
+import { isNotFound } from "@/lib/trpc/error";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 import { cn } from "@/lib/utils";
 
-// nodejs (not edge): this route pulls in the service reads + Effect retry, which
-// push the bundle past the 2 MB edge limit. Node has no such cap.
+// nodejs (not edge): this route pulls in the tRPC router, which pushes the
+// bundle past the 2 MB edge limit. Node has no such cap.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -125,53 +118,67 @@ export async function GET(req: Request) {
   let footer: string;
   let isDetail = false;
 
+  const queryClient = getQueryClient();
   const componentResult =
     slug && componentParam
-      ? await cachedGetExternalComponentBySlug(slug, componentParam)
+      ? await queryClient.fetchQuery(
+          trpc.externalService.component.queryOptions({
+            serviceSlug: slug,
+            componentSlug: componentParam,
+            days: 1,
+          }),
+        )
       : null;
 
   if (componentResult?.service && componentResult.component) {
     const { service, component } = componentResult;
     isDetail = true;
     const fullName = getComponentFullName(service.name, component.name);
-    const esc = await getComponentEscalation({
-      serviceId: service.id,
-      componentId: component.id,
-      indicator: component.indicator,
-      status: component.status,
-    });
     const content = component.stale
       ? UNKNOWN
-      : getStatus({ indicator: esc.indicator, status: esc.status });
+      : getStatus({ indicator: component.indicator, status: component.status });
     category = content.label;
     categoryDot = content.bg;
-    title = esc.escalated
+    title = component.escalated
       ? `Users reporting issues with ${fullName}`
       : `Is ${fullName} down?`;
     description = "";
     footer = `${FOOTER}/${service.slug}/${component.slug}`;
   } else {
-    const service = slug
-      ? await cachedGetExternalServiceBySlug(slug)
-      : undefined;
+    const detail = slug
+      ? await queryClient
+          .fetchQuery(
+            trpc.externalService.detail.queryOptions({ slug, days: 1 }),
+          )
+          .catch((err: unknown) => {
+            if (isNotFound(err)) return null;
+            throw err;
+          })
+      : null;
 
-    if (!service) {
-      const services = await cachedListExternalServices();
+    if (!detail) {
+      const services = await queryClient.fetchQuery(
+        trpc.externalService.grid.queryOptions(),
+      );
       category = "external status";
       title = INDEX_TITLE;
       description = `${services.length} providers monitored. ${INDEX_DESCRIPTION}`;
       footer = FOOTER;
     } else {
       isDetail = true;
-      const esc = await getServiceEscalation(service);
-      const stale = esc.lastFetchedAt === 0 || isStale(esc.lastFetchedAt);
+      const { service, effective, latest } = detail;
+      const lastFetchedAt = latest?.lastFetchedAt ?? 0;
+      const stale = lastFetchedAt === 0 || isStale(lastFetchedAt);
       const content = stale
         ? UNKNOWN
-        : getStatus({ indicator: esc.indicator, status: esc.status });
+        : getStatus({
+            indicator: effective.indicator,
+            status: effective.status,
+          });
 
       category = content.label;
       categoryDot = content.bg;
-      title = esc.escalated
+      title = effective.escalated
         ? `Users reporting issues with ${service.name}`
         : `Is ${service.name} down?`;
       description = "";

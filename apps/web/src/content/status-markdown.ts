@@ -1,37 +1,14 @@
-import {
-  cachedExternalStatusComponentHistory,
-  cachedExternalStatusHistory,
-  cachedExternalStatusLatest,
-} from "@openstatus/api/src/tb-cache";
-import { listExternalComponentsBySlug } from "@openstatus/services/external-service-component";
-import {
-  type ExternalIncidentListItem,
-  listExternalIncidentsByComponent,
-  listExternalIncidentsByServiceId,
-  listExternalIncidentsBySlug,
-} from "@openstatus/services/external-service-incident";
-import {
-  getComponentReportWindows,
-  getServiceReportCountries,
-  getServiceReportDaily,
-  getServiceReportWindows,
-} from "@openstatus/services/external-service-report";
+import type { RouterOutputs } from "@openstatus/api";
 import {
   REPORT_THRESHOLD,
   REPORT_WINDOW_MINUTES,
-  REPORT_WINDOW_MS,
-  computeEffectiveStatus,
   isFresh,
 } from "@openstatus/services/external-service-status/effective";
-import { safePipeData } from "@openstatus/tinybird";
 
 import { getComponentFullName } from "@/app/(landing)/status/utils";
 import { POPULAR_STATUS_SLUGS } from "@/data/popular-status";
-import {
-  cachedGetExternalComponentBySlug,
-  cachedGetExternalServiceBySlug,
-  cachedListExternalServices,
-} from "@/lib/external-service-cache";
+import { isNotFound } from "@/lib/trpc/error";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 import { canonicalUrl, frontmatter } from "./frontmatter";
 import { sections } from "./sections";
@@ -42,67 +19,34 @@ import {
   renderServiceMarkdown,
 } from "./status-markdown-render";
 
-type LatestRow = {
-  id: string;
-  indicator: string;
-  status: string;
-  status_message: string;
-  last_fetched_at: number;
-};
+// Every read goes through the procedures the pages use, so the markdown and
+// the HTML of a URL agree on status, staleness and user reports.
+
+type Incident =
+  RouterOutputs["externalService"]["incidents"]["incidents"][number];
+type Reports = RouterOutputs["externalService"]["reports"];
 
 const HISTORY_DAYS = 45;
-const REPORT_COUNTRIES_LIMIT = 5;
 
 function countryCount(n: number): string {
   if (n <= 0) return "";
   return ` from ${n} ${n === 1 ? "country" : "countries"}`;
 }
 
-function settledRows<T>(result: PromiseSettledResult<T[]>): T[] {
-  if (result.status === "fulfilled") return result.value;
-  console.warn("[status markdown] report query failed:", result.reason);
-  return [];
-}
-
-async function generateReportsMarkdown(args: {
-  serviceId: number;
-  serviceName: string;
-}): Promise<string> {
-  const now = Date.now();
-  const since = new Date(now - REPORT_WINDOW_MS);
-  const dailySince = new Date(now - HISTORY_DAYS * 24 * 60 * 60 * 1000);
-
-  const [windowRes, dailyRes, countryRes] = await Promise.allSettled([
-    getServiceReportWindows({ serviceIds: [args.serviceId], since }),
-    getServiceReportDaily({ serviceId: args.serviceId, since: dailySince }),
-    getServiceReportCountries({
-      serviceId: args.serviceId,
-      since,
-      limit: REPORT_COUNTRIES_LIMIT,
-    }),
-  ]);
-
-  const windowRows = settledRows(windowRes);
-  const dailyRows = settledRows(dailyRes);
-  const countryRows = settledRows(countryRes);
-
-  const windowOk = windowRes.status === "fulfilled";
-  const reporters = windowRows[0]?.reporters ?? 0;
-  const countries = windowRows[0]?.countries ?? 0;
-  const dailyWithReports = dailyRows.filter((r) => r.total > 0);
+function renderReportsMarkdown(serviceName: string, reports: Reports): string {
+  const { reporters, countries } = reports.window;
+  const dailyWithReports = reports.daily.filter((r) => r.total > 0);
   if (reporters === 0 && dailyWithReports.length === 0) return "";
 
-  let md = `## ${args.serviceName} user reports\n\n`;
-  if (windowOk) {
-    if (reporters >= REPORT_THRESHOLD) {
-      md += `Users are reporting problems with ${args.serviceName}: ${reporters} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
-    } else {
-      md += `${reporters} user ${reporters === 1 ? "report" : "reports"} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
-    }
+  let md = `## ${serviceName} user reports\n\n`;
+  if (reporters >= REPORT_THRESHOLD) {
+    md += `Users are reporting problems with ${serviceName}: ${reporters} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
+  } else {
+    md += `${reporters} user ${reporters === 1 ? "report" : "reports"} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
   }
 
-  if (countryRows.length > 0) {
-    md += `Top countries: ${countryRows.map((c) => `${c.country} (${c.total})`).join(", ")}\n\n`;
+  if (reports.topCountries.length > 0) {
+    md += `Top countries: ${reports.topCountries.map((c) => `${c.country} (${c.total})`).join(", ")}\n\n`;
   }
 
   if (dailyWithReports.length > 0) {
@@ -117,7 +61,6 @@ async function generateReportsMarkdown(args: {
   return md;
 }
 
-const RECENT_INCIDENTS = 5;
 const GENERIC_MESSAGES = new Set(["", "all systems operational"]);
 
 function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
@@ -126,46 +69,22 @@ function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
   return fallback;
 }
 
-function toMdIncident(
-  i: ExternalIncidentListItem,
-  statusPageUrl: string,
-): MdIncident {
+function toMdIncident(i: Incident, statusPageUrl: string): MdIncident {
   return {
     name: i.name,
     status: i.status,
-    impact: i.impact,
-    url: i.shortlink ?? `${statusPageUrl}/incidents/${i.providerIncidentId}`,
-    startedAt: i.startedAt,
-    createdAt: i.createdAt,
-    resolvedAt: i.resolvedAt,
+    impact: i.impact ?? null,
+    url: i.shortlink ?? `${statusPageUrl}/incidents/${i.id}`,
+    startedAt: i.startedAt ? new Date(i.startedAt) : null,
+    createdAt: new Date(i.createdAt),
+    resolvedAt: i.resolvedAt ? new Date(i.resolvedAt) : null,
   };
 }
 
 export async function generateStatusIndexMarkdown(): Promise<string> {
-  const services = (await cachedListExternalServices()).filter(
-    (s) => s.deletedAt == null,
+  const services = await getQueryClient().fetchQuery(
+    trpc.externalService.grid.queryOptions(),
   );
-  const [latestRes, windowRes] = await Promise.all([
-    safePipeData(
-      cachedExternalStatusLatest({}),
-      "externalStatusLatest (markdown index)",
-    ),
-    getServiceReportWindows({
-      serviceIds: services.map((s) => s.id),
-      since: new Date(Date.now() - REPORT_WINDOW_MS),
-    }).catch((err) => {
-      console.warn("[status markdown] index report windows failed:", err);
-      return [];
-    }),
-  ]);
-  const reportersById = new Map(
-    windowRes.map((w) => [w.externalServiceId, w.reporters]),
-  );
-  const latestRows: LatestRow[] = Array.isArray(latestRes.data)
-    ? latestRes.data
-    : [];
-  const latestById = new Map<string, LatestRow>();
-  for (const row of latestRows) latestById.set(row.id, row);
 
   const md = frontmatter({
     title: sections.status.title,
@@ -178,23 +97,16 @@ export async function generateStatusIndexMarkdown(): Promise<string> {
       description: sections.status.description,
       popularSlugs: POPULAR_STATUS_SLUGS,
       services: services.map((s) => {
-        const snap = latestById.get(s.slug);
-        // Same rules as the pages: a reading older than 2 hours
-        // is not "now", and enough user reports escalate a calm status.
-        const fresh = snap != null && isFresh(snap.last_fetched_at);
-        const effective = computeEffectiveStatus({
-          providerIndicator: fresh ? snap.indicator : "",
-          providerStatus: fresh ? snap.status : "",
-          reporters: reportersById.get(s.id) ?? 0,
-          threshold: REPORT_THRESHOLD,
-        });
+        // The grid blanks a reading older than 2 hours, so an empty status
+        // means there is nothing current to show.
+        const hasData = s.indicator !== "" || s.status !== "";
         return {
           slug: s.slug,
           name: s.name,
-          indicator: effective.indicator,
-          status: effective.status,
-          statusMessage: fresh ? snap.status_message : null,
-          hasData: fresh || effective.escalated,
+          indicator: s.indicator,
+          status: s.status,
+          statusMessage: hasData ? s.statusMessage : null,
+          hasData,
         };
       }),
     })
@@ -204,8 +116,17 @@ export async function generateStatusIndexMarkdown(): Promise<string> {
 export async function generateStatusDetailMarkdown(
   slug: string,
 ): Promise<string | null> {
-  const service = await cachedGetExternalServiceBySlug(slug);
-  if (!service) return null;
+  const queryClient = getQueryClient();
+  const detail = await queryClient
+    .fetchQuery(
+      trpc.externalService.detail.queryOptions({ slug, days: HISTORY_DAYS }),
+    )
+    .catch((err: unknown) => {
+      if (isNotFound(err)) return null;
+      throw err;
+    });
+  if (!detail) return null;
+  const { service, latest, effective } = detail;
   if (service.slug !== slug) {
     const canonical = `/status/${service.slug}`;
     return `${frontmatter({
@@ -215,63 +136,24 @@ export async function generateStatusDetailMarkdown(
     })}# Redirect\n\nThis service moved. Canonical: [${canonical}.md](${canonical}.md)\n`;
   }
 
-  const aliasSlugs = Array.isArray(service.aliases) ? service.aliases : [];
-  const slugChain = [service.slug, ...aliasSlugs];
-  const since = new Date(Date.now() - REPORT_WINDOW_MS);
+  const [recentRes, compRes, reportsRes] = await Promise.allSettled([
+    queryClient.fetchQuery(
+      trpc.externalService.incidents.queryOptions({ slug }),
+    ),
+    // One day of history: only the current status of each component is shown.
+    queryClient.fetchQuery(
+      trpc.externalService.components.queryOptions({ slug, days: 1 }),
+    ),
+    queryClient.fetchQuery(
+      trpc.externalService.reports.queryOptions({ slug, days: HISTORY_DAYS }),
+    ),
+  ]);
+  const recent = settled(recentRes, { supported: false, incidents: [] });
+  const comps = settled(compRes, { supported: false, components: [] });
+  const reports = settled(reportsRes, null);
 
-  const [latestRes, historyRes, windowRes, recentRes, activeRes, compRes] =
-    await Promise.allSettled([
-      safePipeData(
-        cachedExternalStatusLatest({ ids: slugChain }),
-        "externalStatusLatest (markdown detail)",
-      ),
-      safePipeData(
-        cachedExternalStatusHistory({ ids: slugChain, days: HISTORY_DAYS }),
-        "externalStatusHistory (markdown detail)",
-      ),
-      getServiceReportWindows({ serviceIds: [service.id], since }),
-      listExternalIncidentsBySlug({ slug, limit: RECENT_INCIDENTS }),
-      // `since: now` keeps only incidents that are still open.
-      listExternalIncidentsByServiceId({
-        externalServiceId: service.id,
-        since: new Date(),
-      }),
-      listExternalComponentsBySlug({ slug }),
-    ]);
-
-  const latestData = settled(latestRes, { data: [] as LatestRow[] }).data;
-  const latestRows: LatestRow[] = Array.isArray(latestData)
-    ? [...latestData]
-    : [];
-  latestRows.sort((a, b) => b.last_fetched_at - a.last_fetched_at);
-  const latest = latestRows[0];
-  const historyData = settled(historyRes, { data: [] }).data;
-  const history = (Array.isArray(historyData) ? historyData : []).map((r) => ({
-    day: r.day,
-    worstIndicator: r.worst_indicator,
-    hadMaintenance: r.had_maintenance,
-  }));
-  const reporters = settled(windowRes, [])[0]?.reporters ?? 0;
-  const recent = settled(recentRes, {
-    service: null,
-    supported: false,
-    incidents: [],
-  });
-  const active = settled(activeRes, []).filter((i) => i.resolvedAt == null);
-  const comps = settled(compRes, {
-    service: null,
-    supported: false,
-    components: [],
-  });
-
-  const effective = computeEffectiveStatus({
-    providerIndicator: latest?.indicator ?? "",
-    providerStatus: latest?.status ?? "",
-    reporters,
-    threshold: REPORT_THRESHOLD,
-  });
-  const checkedAt = latest?.last_fetched_at ?? 0;
-  const message = latest?.status_message?.trim() ?? "";
+  const checkedAt = latest?.lastFetchedAt ?? 0;
+  const message = latest?.statusMessage.trim() ?? "";
 
   let md = frontmatter({
     title: `Is ${service.name} down? ${service.name} status`,
@@ -290,28 +172,20 @@ export async function generateStatusDetailMarkdown(
     providerMessage: GENERIC_MESSAGES.has(message.toLowerCase())
       ? null
       : message,
-    reporters,
+    reporters: detail.reports.reporters,
     windowMinutes: REPORT_WINDOW_MINUTES,
-    activeIncidents: active.map((i) => toMdIncident(i, service.statusPageUrl)),
+    activeIncidents: detail.overlayIncidents
+      .filter((i) => i.resolvedAt == null)
+      .map((i) => toMdIncident(i, service.statusPageUrl)),
     recentIncidents: recent.supported
       ? recent.incidents.map((i) => toMdIncident(i, service.statusPageUrl))
       : null,
-    // A component reading older than 2 hours is not "affected right now".
-    components: comps.supported
-      ? comps.components.map((c) =>
-          isFresh(c.lastFetchedAt ?? 0)
-            ? c
-            : { ...c, indicator: "", status: "" },
-        )
-      : null,
-    history,
+    components: comps.supported ? comps.components : null,
+    history: detail.history,
     historyDays: HISTORY_DAYS,
   });
 
-  md += await generateReportsMarkdown({
-    serviceId: service.id,
-    serviceName: service.name,
-  });
+  if (reports) md += renderReportsMarkdown(service.name, reports);
 
   md += "## Links\n\n";
   md += `- HTML page: /status/${service.slug}\n`;
@@ -325,10 +199,14 @@ export async function generateStatusComponentMarkdown(
   serviceSlug: string,
   componentSlug: string,
 ): Promise<string | null> {
-  const { service, component } = await cachedGetExternalComponentBySlug(
-    serviceSlug,
-    componentSlug,
-  );
+  const { service, component, history, incidents } =
+    await getQueryClient().fetchQuery(
+      trpc.externalService.component.queryOptions({
+        serviceSlug,
+        componentSlug,
+        days: HISTORY_DAYS,
+      }),
+    );
   if (!service || !component) return null;
   const canonical = `/status/${service.slug}/${component.slug}`;
   if (service.slug !== serviceSlug || component.slug !== componentSlug) {
@@ -339,41 +217,10 @@ export async function generateStatusComponentMarkdown(
     })}# Redirect\n\nThis component moved. Canonical: [${canonical}.md](${canonical}.md)\n`;
   }
 
-  const since = new Date(Date.now() - REPORT_WINDOW_MS);
-  const [historyRes, incidentsRes, windowRes] = await Promise.allSettled([
-    safePipeData(
-      cachedExternalStatusComponentHistory({
-        component_ids: [String(component.id)],
-        days: HISTORY_DAYS,
-      }),
-      "externalStatusComponentHistory (markdown)",
-    ),
-    listExternalIncidentsByComponent({
-      externalServiceId: service.id,
-      upstreamComponentId: component.upstreamComponentId,
-      limit: RECENT_INCIDENTS,
-    }),
-    getComponentReportWindows({ serviceId: service.id, since }),
-  ]);
-
-  const historyData = settled(historyRes, { data: [] }).data;
-  const history = (Array.isArray(historyData) ? historyData : []).map((r) => ({
-    day: r.day,
-    worstIndicator: r.worst_indicator,
-    hadMaintenance: r.had_maintenance,
-  }));
-  const reporters =
-    settled(windowRes, []).find((r) => r.componentId === component.id)
-      ?.reporters ?? 0;
   const fullName = getComponentFullName(service.name, component.name);
-  const checkedAt = component.lastFetchedAt ?? 0;
+  const checkedAt = component.lastFetchedAt;
+  // A reading older than 2 hours is not "now": show unknown, not a past status.
   const fresh = isFresh(checkedAt);
-  const effective = computeEffectiveStatus({
-    providerIndicator: fresh ? component.indicator : "",
-    providerStatus: fresh ? component.status : "",
-    reporters,
-    threshold: REPORT_THRESHOLD,
-  });
 
   let md = frontmatter({
     title: `Is ${fullName} down? ${fullName} status`,
@@ -387,17 +234,15 @@ export async function generateStatusComponentMarkdown(
     fullName,
     component: {
       ...component,
-      indicator: effective.indicator,
-      status: effective.status,
+      indicator: fresh ? component.indicator : "",
+      status: fresh ? component.status : "",
     },
-    escalated: effective.escalated,
+    escalated: fresh && component.escalated,
     checkedAt,
     stale: checkedAt > 0 && !fresh,
-    reporters,
+    reporters: component.reporters,
     windowMinutes: REPORT_WINDOW_MINUTES,
-    incidents: settled(incidentsRes, []).map((i) =>
-      toMdIncident(i, service.statusPageUrl),
-    ),
+    incidents: incidents.map((i) => toMdIncident(i, service.statusPageUrl)),
     history,
     historyDays: HISTORY_DAYS,
   });

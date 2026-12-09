@@ -10,6 +10,7 @@ import {
   SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { buildSections } from "@/app/(landing)/status/external-service-components";
@@ -18,7 +19,7 @@ import {
   StatusReportBox,
   StatusReportSelectTrigger,
 } from "@/components/content/status/service";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 const WHOLE_SERVICE = "all";
 
@@ -35,20 +36,35 @@ export function ReportIssue({
   componentSlug?: string;
   allowComponentSelect?: boolean;
 }) {
-  const utils = api.useUtils();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string>(WHOLE_SERVICE);
-  const mutation = api.externalService.report.useMutation({
-    onSuccess: () => {
-      utils.externalService.reports.invalidate({ slug });
-      utils.externalService.detail.invalidate({ slug });
-      utils.externalService.component.invalidate({ serviceSlug: slug });
-      utils.externalService.grid.invalidate();
-    },
-  });
+  const mutation = useMutation(
+    trpc.externalService.report.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.externalService.reports.queryKey({ slug }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.externalService.detail.queryKey({ slug }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.externalService.component.queryKey({
+            serviceSlug: slug,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.externalService.grid.queryKey(),
+        });
+      },
+    }),
+  );
 
-  const components = api.externalService.components.useQuery(
-    { slug, days },
-    { enabled: Boolean(allowComponentSelect) },
+  const components = useQuery(
+    trpc.externalService.components.queryOptions(
+      { slug, days },
+      { enabled: Boolean(allowComponentSelect) },
+    ),
   );
   const componentOptions =
     allowComponentSelect && components.data?.supported
