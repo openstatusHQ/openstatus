@@ -62,7 +62,7 @@ export const config: Record<
       { value: "page-components", label: "Number of components" },
       { value: "maintenance", label: "Maintenance status" },
       { value: "uptime-history", label: "Uptime history" },
-      { value: "status-subscribers", label: "Email subscribers" },
+      { value: "status-subscribers", label: "Subscribers" },
       { value: "slack-agent", label: "Slack Agent" },
       {
         value: "monitor-values-visibility",
