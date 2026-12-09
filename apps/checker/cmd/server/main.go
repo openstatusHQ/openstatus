@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
 
 	"github.com/openstatushq/openstatus/apps/checker/pkg/gcp"
@@ -211,6 +212,11 @@ func main() {
 		log.Fatal().Msgf("unsupported cloud provider: %s", cloudProvider)
 	}
 	logger.Configure(logLevel)
+
+	// Probes refuse private and internal addresses unless told otherwise: this
+	// binary runs next to our own services. Self-hosted deployments that
+	// monitor their own network set ALLOW_PRIVATE_TARGETS=true.
+	checker.BlockPrivateTargets(env("ALLOW_PRIVATE_TARGETS", "false") != "true")
 
 	// Define resource with service name, version, and environment
 	res := resource.NewWithAttributes(
