@@ -188,7 +188,7 @@ describe("statusPage access gate", () => {
     });
     expect(enabledResult?.statusUpdateTypes).toEqual([
       "email",
-      "slack",
+      "slack-feed",
       "rss",
       "json",
     ]);
@@ -198,7 +198,23 @@ describe("statusPage access gate", () => {
     const disabledResult = await caller().statusPage.get({
       slug: disabledPage.slug,
     });
-    expect(disabledResult?.statusUpdateTypes).toEqual(["slack", "rss", "json"]);
+    expect(disabledResult?.statusUpdateTypes).toEqual([
+      "slack-feed",
+      "rss",
+      "json",
+    ]);
+  });
+
+  test("public page only offers the channels the page keeps", async () => {
+    const { workspace } = await createTestWorkspace({
+      plan: "free",
+      limits: JSON.stringify({ "status-subscribers": true }),
+    });
+    const p = await createPage(workspace.id, {
+      subscriptionChannels: ["slack-feed", "rss", "json"],
+    });
+    const result = await caller().statusPage.get({ slug: p.slug });
+    expect(result?.statusUpdateTypes).toEqual(["slack-feed", "rss", "json"]);
   });
 
   for (const accessType of Object.keys(authorized) as (keyof typeof slugs)[]) {

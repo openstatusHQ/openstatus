@@ -9,7 +9,11 @@ import { pageComponent } from "../page_components";
 import { pageSubscriber } from "../page_subscribers";
 import { statusReport } from "../status_reports";
 import { workspace } from "../workspaces";
-import { pageAccessTypes } from "./constants";
+import {
+  pageAccessTypes,
+  type SubscriptionChannel,
+  subscriptionChannels,
+} from "./constants";
 
 export const page = sqliteTable(
   "page",
@@ -67,6 +71,11 @@ export const page = sqliteTable(
     allowIndex: integer("allow_index", { mode: "boolean" })
       .notNull()
       .default(true),
+
+    subscriptionChannels: text("subscription_channels", { mode: "json" })
+      .$type<SubscriptionChannel[]>()
+      .notNull()
+      .default([...subscriptionChannels]),
 
     /**
      * Displays the total and failed request numbers for each monitor

@@ -94,8 +94,8 @@ export function StatusUpdates({
             {types.includes("email") ? (
               <TabsTrigger value="email">{t("Email")}</TabsTrigger>
             ) : null}
-            {types.includes("slack") ? (
-              <TabsTrigger value="slack">{t("Slack")}</TabsTrigger>
+            {types.includes("slack-feed") ? (
+              <TabsTrigger value="slack-feed">{t("Slack")}</TabsTrigger>
             ) : null}
             {types.includes("rss") ? (
               <TabsTrigger value="rss">{t("RSS")}</TabsTrigger>
@@ -136,7 +136,7 @@ export function StatusUpdates({
           <TabsContent value="json">
             <StatusUpdatesJson url={jsonUrl} />
           </TabsContent>
-          <TabsContent value="slack">
+          <TabsContent value="slack-feed">
             <StatusUpdatesSlack rssUrl={rssUrl} />
           </TabsContent>
         </Tabs>

@@ -34,6 +34,7 @@ import {
   updatePageCustomTheme,
   updatePageGeneral,
   updatePageLocales,
+  updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "../update";
 
@@ -1348,6 +1349,50 @@ describe("group scopes", () => {
       await expect(
         listPages({ ctx, input: { order: "desc" } }),
       ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+});
+
+describe("updatePageSubscriptionChannels", () => {
+  test("stores the channels + audit", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Channels", slug: uniqueSlug("channels") },
+      });
+      await updatePageSubscriptionChannels({
+        ctx,
+        input: { id: p.id, subscriptionChannels: ["slack-feed", "rss"] },
+      });
+      const row = await tx
+        .select()
+        .from(pageTable)
+        .where(eq(pageTable.id, p.id))
+        .get();
+      expect(row?.subscriptionChannels).toEqual(["slack-feed", "rss"]);
+      await expectAuditRow({
+        workspaceId: teamCtx.workspace.id,
+        action: "page.update",
+        entityType: "page",
+        entityId: p.id,
+        db: tx,
+      });
+    });
+  });
+
+  test("cross-workspace → NotFoundError", async () => {
+    await withTestTransaction(async (tx) => {
+      const p = await newPage({
+        ctx: { ...teamCtx, db: tx },
+        input: { title: "Channels", slug: uniqueSlug("channels-iso") },
+      });
+      await expect(
+        updatePageSubscriptionChannels({
+          ctx: { ...otherTeamCtx, db: tx },
+          input: { id: p.id, subscriptionChannels: [] },
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

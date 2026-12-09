@@ -1,0 +1,1 @@
+ALTER TABLE `page` ADD `subscription_channels` text DEFAULT '["email","slack-feed","rss","json"]' NOT NULL;
