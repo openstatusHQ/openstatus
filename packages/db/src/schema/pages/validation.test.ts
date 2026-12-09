@@ -29,6 +29,17 @@ describe("selectPageSchema defaultTimezone", () => {
   });
 });
 
+describe("selectPageSchema subscriptionChannels", () => {
+  const channels = selectPageSchema.shape.subscriptionChannels;
+
+  it("drops channels this release does not know", () => {
+    expect(channels.parse(["email", "webhook", "rss"])).toEqual([
+      "email",
+      "rss",
+    ]);
+  });
+});
+
 describe("pageConfigurationSchema value", () => {
   const value = pageConfigurationSchema.shape.value;
 
