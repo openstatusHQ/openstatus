@@ -111,6 +111,16 @@ TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 OPENSTATUS_INGEST_URL=https://openstatus-private-location.fly.dev
 ```
 
+### **Checker (Optional)**
+```bash
+# The checker refuses private and internal addresses (loopback, 10.x,
+# 172.16-31.x, 192.168.x, 169.254.x, IPv6 fc00::/7 and fe80::/10), including
+# names that resolve to one. Set to true only if dashboard test runs must
+# reach your own network; that also lets them reach the other containers in
+# the stack. Private-location probes are not affected.
+ALLOW_PRIVATE_TARGETS=false
+```
+
 ### **Development & Testing (Optional)**
 ```bash
 TURBO_ENV_MODE=loose

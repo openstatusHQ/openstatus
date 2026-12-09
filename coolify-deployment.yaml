@@ -285,6 +285,8 @@ services:
       - DATABASE_URL=${DATABASE_URL:-http://libsql:8080}
       - DATABASE_AUTH_TOKEN=${DATABASE_AUTH_TOKEN:-}
       - PORT=${CHECKER_PORT:-8080}
+      # Refuses private and internal addresses unless set to true.
+      - ALLOW_PRIVATE_TARGETS=${ALLOW_PRIVATE_TARGETS:-false}
     depends_on:
       server:
         condition: service_healthy
