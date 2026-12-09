@@ -511,7 +511,7 @@ describe("upsertSelfSignupSubscriber", () => {
     });
   });
 
-  test("rejects when the page does not offer email", async () => {
+  test("rejects a visitor when the page does not offer email", async () => {
     await withTestTransaction(async (tx) => {
       const closedPage = await tx
         .insert(page)
@@ -527,7 +527,7 @@ describe("upsertSelfSignupSubscriber", () => {
         .get();
       await expect(
         upsertSelfSignupSubscriber({
-          visitor: null,
+          visitor: {},
           input: { email: EMAILS.emailOff, pageId: closedPage.id },
           db: tx,
         }),

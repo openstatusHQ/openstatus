@@ -81,7 +81,8 @@ export async function upsertSelfSignupSubscriber(args: {
   // dashboard `createPageSubscriber` path. Free-plan pages don't
   // accept self-signups; the row never exists.
   assertSubscribersAllowed(workspace);
-  if (!pageData.subscriptionChannels.includes("email")) {
+  // The page's channels are what it offers visitors; an owner can still add one.
+  if (args.visitor && !pageData.subscriptionChannels.includes("email")) {
     throw new PreconditionFailedError(
       "This page does not accept email subscriptions.",
     );
