@@ -8,7 +8,7 @@ test("public pages include Email when subscriptions are enabled", () => {
       accessType: "public",
       emailSubscriptionsEnabled: true,
     }),
-  ).toEqual(["email", "slack", "rss", "json"]);
+  ).toEqual(["email", "slack-feed", "rss", "json"]);
 });
 
 test("public pages omit Email when subscriptions are disabled", () => {
@@ -17,7 +17,7 @@ test("public pages omit Email when subscriptions are disabled", () => {
       accessType: "public",
       emailSubscriptionsEnabled: false,
     }),
-  ).toEqual(["slack", "rss", "json"]);
+  ).toEqual(["slack-feed", "rss", "json"]);
 });
 
 test("email-domain pages only include Email when subscriptions are enabled", () => {

@@ -2,7 +2,7 @@ import type { pageAccessTypes } from "@openstatus/db/src/schema/pages/constants"
 
 type PageAccessType = (typeof pageAccessTypes)[number];
 
-export type StatusUpdateType = "email" | "slack" | "rss" | "json";
+export type StatusUpdateType = "email" | "slack-feed" | "rss" | "json";
 
 export function getStatusUpdateTypes(args: {
   accessType: PageAccessType;
@@ -14,6 +14,6 @@ export function getStatusUpdateTypes(args: {
   }
 
   return args.emailSubscriptionsEnabled
-    ? ["email", "slack", "rss", "json"]
-    : ["slack", "rss", "json"];
+    ? ["email", "slack-feed", "rss", "json"]
+    : ["slack-feed", "rss", "json"];
 }

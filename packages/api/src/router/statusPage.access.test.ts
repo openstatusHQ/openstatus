@@ -188,7 +188,7 @@ describe("statusPage access gate", () => {
     });
     expect(enabledResult?.statusUpdateTypes).toEqual([
       "email",
-      "slack",
+      "slack-feed",
       "rss",
       "json",
     ]);
@@ -198,7 +198,11 @@ describe("statusPage access gate", () => {
     const disabledResult = await caller().statusPage.get({
       slug: disabledPage.slug,
     });
-    expect(disabledResult?.statusUpdateTypes).toEqual(["slack", "rss", "json"]);
+    expect(disabledResult?.statusUpdateTypes).toEqual([
+      "slack-feed",
+      "rss",
+      "json",
+    ]);
   });
 
   for (const accessType of Object.keys(authorized) as (keyof typeof slugs)[]) {
