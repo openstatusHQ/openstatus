@@ -249,7 +249,7 @@ function decorate({
       <p>The parties agree to this Data Processing Agreement as of the dates signed.</p>
       <div class="dpa-sign-grid">
         <div>
-          <p><strong>OpenStatus SAS</strong></p>
+          <p><strong>OpenStatus SARL</strong></p>
           <div class="dpa-line">${signature ? `<img src="${signature}" alt="">` : ""}</div>
           ${field("Name", name)}${field("Title", title)}${field("Date", "")}
         </div>
