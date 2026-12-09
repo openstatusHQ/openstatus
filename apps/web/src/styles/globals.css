@@ -122,6 +122,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* The UA focus ring is `outline-style: auto`, which Safari paints in the
+     system accent and Chrome rounds; solid matches the kit's `ring-[3px]`. */
+  :focus-visible {
+    @apply outline-[3px] outline-solid;
+  }
   body {
     @apply bg-background text-foreground;
   }
