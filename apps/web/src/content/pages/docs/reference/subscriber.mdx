@@ -26,7 +26,7 @@ Every method delivers the same events: status report updates and scheduled maint
 
 ## Subscription channels
 
-Each status page chooses which ways visitors can follow it. The status page only shows a subscribe tab for the channels it offers. New pages offer all four, and so do pages created before the setting existed.
+Each status page chooses which ways visitors can follow it. The status page only shows a subscribe tab for the channels it offers. New pages offer all four by default, and so do pages created before the setting existed. The plan and the page's access type can still keep a channel from visitors (see below).
 
 | Channel | What the visitor gets | When turned off |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Each status page chooses which ways visitors can follow it. The status page only
 
 Set them in the [**Subscription channels**](https://app.openstatus.dev/status-pages/_/edit#subscription-channels) card in your status page settings.
 
-- **Email only blocks visitors.** You can still add email subscribers from the dashboard, by import or with `POST /v1/page_subscribers`. Existing email subscribers keep receiving updates.
+- **Email only blocks visitors.** You can still add email subscribers from the dashboard, by import or through the API. Existing email subscribers keep receiving updates.
 - **Email needs a plan with subscribers.** On a plan without them the box is locked and the page offers no email form.
 - **The access type limits what a visitor can reach.** A page limited to email domains only offers email, since a feed reader cannot sign in. A page limited to IP ranges offers no Slack feed, since Slack fetches from its own servers; RSS and JSON readers have to run inside an allowed range. A locked box keeps its stored state and comes back when the access type allows it.
 - **Slack subscribers are separate.** The `/openstatus subscribe` command and Slack subscribers added from the dashboard are not covered by the Slack feed channel (see [Slack subscribers](#slack-subscribers)).
