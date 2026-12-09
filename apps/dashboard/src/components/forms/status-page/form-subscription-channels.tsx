@@ -112,14 +112,13 @@ export function FormSubscriptionChannels({
                 <FormCardItem>
                   <Stack gap="2">
                     {subscriptionChannels.map((channel) => {
-                      // Kept in the stored selection, so it returns when the
-                      // access type changes back.
-                      const unreachable =
+                      // A locked box keeps its stored state: what the page
+                      // offers again once the plan or access type allows it.
+                      const locked =
                         !reachableSubscriptionChannels[accessType].includes(
                           channel,
-                        );
-                      const locked =
-                        unreachable || (channel === "email" && emailLocked);
+                        ) ||
+                        (channel === "email" && emailLocked);
                       return (
                         <Stack
                           key={channel}
@@ -129,9 +128,7 @@ export function FormSubscriptionChannels({
                         >
                           <Checkbox
                             id={`channel-${channel}`}
-                            checked={
-                              !unreachable && field.value.includes(channel)
-                            }
+                            checked={field.value.includes(channel)}
                             disabled={locked}
                             onCheckedChange={(checked) =>
                               field.onChange(
@@ -158,10 +155,15 @@ export function FormSubscriptionChannels({
           </FormCardContent>
           <FormCardFooter>
             <FormCardFooterInfo>
-              {emailLocked
-                ? "Email subscriptions need a plan with subscribers."
-                : (ACCESS_NOTES[accessType] ??
-                  "Turning off Email stops visitors from signing up by email.")}
+              {[
+                emailLocked
+                  ? "Email subscriptions need a plan with subscribers."
+                  : null,
+                ACCESS_NOTES[accessType],
+              ]
+                .filter(Boolean)
+                .join(" ") ||
+                "Turning off Email stops visitors from signing up by email."}
             </FormCardFooterInfo>
             <Stack direction="row" align="center" gap="2">
               {emailLocked ? (
