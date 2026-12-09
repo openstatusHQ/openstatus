@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"net/http"
 	"net/netip"
 	"testing"
 )
@@ -31,6 +32,10 @@ func TestIsPublicAddr(t *testing.T) {
 		{"::ffff:10.0.0.1", false},
 		{"64:ff9b::a00:1", false},
 		{"2002:a00:1::1", false},
+		{"192.0.2.1", false},
+		{"198.51.100.1", false},
+		{"203.0.113.1", false},
+		{"2001:db8::1", false},
 		{"224.0.0.1", false},
 		{"255.255.255.255", false},
 	}
@@ -40,6 +45,24 @@ func TestIsPublicAddr(t *testing.T) {
 				t.Errorf("isPublicAddr(%s) = %v, want %v", tt.addr, got, tt.want)
 			}
 		})
+	}
+}
+
+// http.ProxyFromEnvironment reads the environment once per process, so the
+// proxy it would pick cannot be set up here; what matters is that a guarded
+// probe never asks it.
+func TestGuardProxyConnectsDirectlyWhenGuardIsOn(t *testing.T) {
+	transport := NewHTTPClient(0, true).Transport.(*http.Transport)
+	req, err := http.NewRequest(http.MethodGet, "http://example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	BlockPrivateTargetsForTest(t)
+
+	proxy, err := transport.Proxy(req)
+	if err != nil || proxy != nil {
+		t.Errorf("Proxy() = %v, %v, want no proxy while the guard is on", proxy, err)
 	}
 }
 

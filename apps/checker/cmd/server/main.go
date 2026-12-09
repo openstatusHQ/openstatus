@@ -216,7 +216,9 @@ func main() {
 	// Probes refuse private and internal addresses unless told otherwise: this
 	// binary runs next to our own services. Self-hosted deployments that
 	// monitor their own network set ALLOW_PRIVATE_TARGETS=true.
-	checker.BlockPrivateTargets(env("ALLOW_PRIVATE_TARGETS", "false") != "true")
+	allowPrivateTargets := env("ALLOW_PRIVATE_TARGETS", "false") == "true"
+	checker.BlockPrivateTargets(!allowPrivateTargets)
+	log.Info().Bool("allow_private_targets", allowPrivateTargets).Msg("private target guard configured")
 
 	// Define resource with service name, version, and environment
 	res := resource.NewWithAttributes(

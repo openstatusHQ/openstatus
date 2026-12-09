@@ -48,3 +48,19 @@ fly scale count 35 --region   ams,arn,atl,bog,bom,bos,cdg,den,dfw,ewr,eze,fra,gd
 Use our docker image
 
 <https://github.com/openstatusHQ/openstatus/pkgs/container/checker>
+
+### Private and internal targets
+
+The checker refuses to connect to private and internal addresses: loopback,
+RFC 1918, carrier-grade NAT, link-local (including `169.254.169.254`), IPv6
+unique-local and link-local, and other reserved ranges. The check runs on the
+address actually dialled, so a hostname that resolves to one of them, or a
+redirect to one, is refused too. A blocked probe reports "Target resolves to a
+private or internal address".
+
+Set `ALLOW_PRIVATE_TARGETS=true` to probe your own network. That lets a probe
+reach anything the checker itself can reach, so leave it off where people you
+do not fully trust can create monitors.
+
+While the guard is on, HTTP probes ignore `HTTP_PROXY` and `HTTPS_PROXY` and
+connect directly: the address check cannot see past a proxy.

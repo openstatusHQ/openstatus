@@ -116,7 +116,7 @@ func NewHTTPClient(timeout time.Duration, followRedirects bool) *http.Client {
 	// Dial and TLS get the monitor's whole timeout: http.DefaultTransport caps
 	// them at 30s and 10s, which cut a check short of what the user set.
 	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
+		Proxy:                 guardProxy,
 		DialContext:           (&net.Dialer{Timeout: timeout, Control: guardControl}).DialContext,
 		TLSHandshakeTimeout:   timeout,
 		ExpectContinueTimeout: time.Second,

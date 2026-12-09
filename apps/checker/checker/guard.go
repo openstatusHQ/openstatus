@@ -3,7 +3,9 @@ package checker
 import (
 	"errors"
 	"net"
+	"net/http"
 	"net/netip"
+	"net/url"
 	"sync/atomic"
 	"syscall"
 )
@@ -35,6 +37,12 @@ var nonPublicPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("64:ff9b::/96"),  // NAT64: an IPv4 address in disguise
 	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("2002::/16"), // 6to4, likewise
+	// Documentation ranges: never routed publicly, so anything answering on
+	// one is an internal network that borrowed it.
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("2001:db8::/32"),
 }
 
 func isPublicAddr(addr netip.Addr) bool {
@@ -66,6 +74,16 @@ func guardAddr(addr netip.Addr) error {
 		return ErrPrivateTarget
 	}
 	return nil
+}
+
+// guardProxy is http.ProxyFromEnvironment while the guard is off. With it on,
+// probes connect directly: through a proxy the dialer only ever sees the
+// proxy's address, and the proxy would resolve and reach the target unchecked.
+func guardProxy(req *http.Request) (*url.URL, error) {
+	if blockPrivateTargets.Load() {
+		return nil, nil
+	}
+	return http.ProxyFromEnvironment(req)
 }
 
 // guardIP is guardAddr for the net.IP the ICMP path resolves to.
