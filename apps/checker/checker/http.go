@@ -116,8 +116,8 @@ func NewHTTPClient(timeout time.Duration, followRedirects bool) *http.Client {
 	// Dial and TLS get the monitor's whole timeout: http.DefaultTransport caps
 	// them at 30s and 10s, which cut a check short of what the user set.
 	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           (&net.Dialer{Timeout: timeout}).DialContext,
+		Proxy:                 guardProxy,
+		DialContext:           (&net.Dialer{Timeout: timeout, Control: guardControl}).DialContext,
 		TLSHandshakeTimeout:   timeout,
 		ExpectContinueTimeout: time.Second,
 		ForceAttemptHTTP2:     true,
@@ -155,6 +155,10 @@ func httpErrorMessage(err error, latency int64) string {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) && urlErr.Timeout() {
 		return fmt.Sprintf("Timeout after %d ms", latency)
+	}
+
+	if errors.Is(err, ErrPrivateTarget) {
+		return "Target resolves to a private or internal address"
 	}
 
 	var dnsErr *net.DNSError
