@@ -1,8 +1,6 @@
 /**
- * IPv4 only, on purpose. Fly's edge reaches a machine over IPv4 and stamps
- * `fly-client-ip` on the way in; the organisation's private network (6PN,
- * `<app>.internal`) is IPv6 and skips the edge, so a caller there could set
- * that header to anything. Node's default (`::`) listens on both.
+ * IPv4 only: Fly's edge arrives over IPv4 and sets `fly-client-ip`. The private
+ * IPv6 network (6PN) skips the edge, so a caller there could forge that header.
  */
 export const LISTEN_HOSTNAME = "0.0.0.0";
 

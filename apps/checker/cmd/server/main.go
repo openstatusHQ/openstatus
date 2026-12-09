@@ -213,10 +213,8 @@ func main() {
 	}
 	logger.Configure(logLevel)
 
-	// Probes refuse private and internal addresses unless told otherwise: this
-	// binary runs next to our own services. Self-hosted deployments that
-	// monitor their own network set ALLOW_PRIVATE_TARGETS=true.
-	allowPrivateTargets := env("ALLOW_PRIVATE_TARGETS", "false") == "true"
+	// On unless opted out: this binary runs next to our own services.
+	allowPrivateTargets, _ := strconv.ParseBool(env("ALLOW_PRIVATE_TARGETS", "false"))
 	checker.BlockPrivateTargets(!allowPrivateTargets)
 	log.Info().Bool("allow_private_targets", allowPrivateTargets).Msg("private target guard configured")
 

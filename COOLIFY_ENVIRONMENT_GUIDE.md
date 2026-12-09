@@ -115,9 +115,11 @@ OPENSTATUS_INGEST_URL=https://openstatus-private-location.fly.dev
 ```bash
 # The checker refuses private and internal addresses (loopback, 10.x,
 # 172.16-31.x, 192.168.x, 169.254.x, IPv6 fc00::/7 and fe80::/10), including
-# names that resolve to one. Set to true only if dashboard test runs must
-# reach your own network; that also lets them reach the other containers in
-# the stack. Private-location probes are not affected.
+# names that resolve to one. Dashboard test runs go to the checker at
+# CHECKER_URL (openstatus Cloud when unset), so this matters once you point
+# CHECKER_URL at this stack's checker. Set to true only if that checker must
+# reach your own network; it can then also reach the other containers in the
+# stack. Private-location probes are not affected.
 ALLOW_PRIVATE_TARGETS=false
 ```
 
