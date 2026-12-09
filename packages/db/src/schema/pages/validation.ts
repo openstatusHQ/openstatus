@@ -86,6 +86,8 @@ export const insertPageSchema = createInsertSchema(page, {
   accessType: z.enum(pageAccessTypes).prefault("public"),
   icon: z.string().optional(),
   slug: slugSchema,
+  // The column's zod type is any json; a stored non-array breaks every read.
+  subscriptionChannels: z.array(z.enum(subscriptionChannels)).optional(),
 })
   .extend({
     password: z.string().nullable().prefault(""),
