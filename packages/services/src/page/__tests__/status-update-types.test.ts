@@ -64,3 +64,23 @@ test("email-domain pages have no subscription options when the page turns off Em
     }),
   ).toEqual([]);
 });
+
+test("password pages keep every channel", () => {
+  expect(
+    getStatusUpdateTypes({
+      accessType: "password",
+      emailSubscriptionsEnabled: true,
+      subscriptionChannels: ALL,
+    }),
+  ).toEqual(["email", "slack-feed", "rss", "json"]);
+});
+
+test("ip-restriction pages omit the Slack feed", () => {
+  expect(
+    getStatusUpdateTypes({
+      accessType: "ip-restriction",
+      emailSubscriptionsEnabled: true,
+      subscriptionChannels: ALL,
+    }),
+  ).toEqual(["email", "rss", "json"]);
+});

@@ -215,6 +215,7 @@ export function FormStatusPageUpdate() {
         }}
       />
       <FormSubscriptionChannels
+        accessType={statusPage.accessType}
         emailLocked={workspace.limits["status-subscribers"] === false}
         defaultValues={{
           subscriptionChannels: statusPage.subscriptionChannels,

@@ -1,5 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  type pageAccessTypes,
+  reachableSubscriptionChannels,
   type SubscriptionChannel,
   subscriptionChannels,
 } from "@openstatus/db/src/schema/pages/constants";
@@ -34,6 +36,16 @@ const CHANNELS: Record<SubscriptionChannel, string> = {
   json: "JSON",
 };
 
+type PageAccessType = (typeof pageAccessTypes)[number];
+
+// Shown when the access type leaves channels out.
+const ACCESS_NOTES: Partial<Record<PageAccessType, string>> = {
+  "email-domain":
+    "Only Email is available while access is limited to email domains: a feed reader cannot sign in.",
+  "ip-restriction":
+    "Slack feed is unavailable while access is limited to IP ranges: Slack fetches from its own servers. RSS and JSON readers must run inside an allowed range.",
+};
+
 const schema = z.object({
   subscriptionChannels: z.array(z.enum(subscriptionChannels)),
 });
@@ -41,10 +53,12 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export function FormSubscriptionChannels({
+  accessType = "public",
   emailLocked,
   defaultValues,
   onSubmit,
 }: {
+  accessType?: PageAccessType;
   emailLocked?: boolean;
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
@@ -98,7 +112,14 @@ export function FormSubscriptionChannels({
                 <FormCardItem>
                   <Stack gap="2">
                     {subscriptionChannels.map((channel) => {
-                      const locked = channel === "email" && emailLocked;
+                      // Kept in the stored selection, so it returns when the
+                      // access type changes back.
+                      const unreachable =
+                        !reachableSubscriptionChannels[accessType].includes(
+                          channel,
+                        );
+                      const locked =
+                        unreachable || (channel === "email" && emailLocked);
                       return (
                         <Stack
                           key={channel}
@@ -108,7 +129,9 @@ export function FormSubscriptionChannels({
                         >
                           <Checkbox
                             id={`channel-${channel}`}
-                            checked={field.value.includes(channel)}
+                            checked={
+                              !unreachable && field.value.includes(channel)
+                            }
                             disabled={locked}
                             onCheckedChange={(checked) =>
                               field.onChange(
@@ -137,7 +160,8 @@ export function FormSubscriptionChannels({
             <FormCardFooterInfo>
               {emailLocked
                 ? "Email subscriptions need a plan with subscribers."
-                : "Turning off Email stops visitors from signing up by email."}
+                : (ACCESS_NOTES[accessType] ??
+                  "Turning off Email stops visitors from signing up by email.")}
             </FormCardFooterInfo>
             <Stack direction="row" align="center" gap="2">
               {emailLocked ? (

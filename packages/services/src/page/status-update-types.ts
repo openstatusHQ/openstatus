@@ -1,7 +1,7 @@
 import {
   type pageAccessTypes,
+  reachableSubscriptionChannels,
   type SubscriptionChannel,
-  subscriptionChannels,
 } from "@openstatus/db/src/schema/pages/constants";
 
 type PageAccessType = (typeof pageAccessTypes)[number];
@@ -13,11 +13,7 @@ export function getStatusUpdateTypes(args: {
   emailSubscriptionsEnabled: boolean;
   subscriptionChannels: readonly SubscriptionChannel[];
 }): StatusUpdateType[] {
-  const offered: readonly StatusUpdateType[] =
-    // Feeds cannot authenticate visitors to email-domain pages.
-    args.accessType === "email-domain" ? ["email"] : subscriptionChannels;
-
-  return offered.filter(
+  return reachableSubscriptionChannels[args.accessType].filter(
     (type) =>
       args.subscriptionChannels.includes(type) &&
       (type !== "email" || args.emailSubscriptionsEnabled),
