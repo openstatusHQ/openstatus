@@ -3,6 +3,7 @@ package checker_test
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"io"
 	"net"
@@ -286,4 +287,80 @@ func TestTruncateBody(t *testing.T) {
 		assert.Empty(t, checker.TruncateBody("abc", 0))
 		assert.Empty(t, checker.TruncateBody("abc", -5))
 	})
+}
+
+func Test_HttpRedirectResetsTimingBetweenHops(t *testing.T) {
+	hop2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("final"))
+	}))
+	defer hop2.Close()
+
+	hop1 := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, hop2.URL, http.StatusFound)
+	}))
+	defer hop1.Close()
+
+	client := &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			DisableKeepAlives: true,
+			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
+		},
+	}
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    hop1.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.Equal(t, "final", res.Body)
+	assert.Zero(t, res.Timing.TlsHandshakeStart, "TLS timing from HTTPS hop 1 must not leak into plain HTTP hop 2")
+	assert.Zero(t, res.Timing.TlsHandshakeDone, "TLS timing from HTTPS hop 1 must not leak into plain HTTP hop 2")
+	assert.NotZero(t, res.Timing.ConnectStart)
+	assert.NotZero(t, res.Timing.FirstByteDone)
+}
+
+func Test_HttpLatencyIncludesBodyTransfer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		time.Sleep(50 * time.Millisecond)
+		_, _ = w.Write([]byte("delayed-body"))
+	}))
+	defer srv.Close()
+
+	client := checker.NewHTTPClient(5*time.Second, false)
+	defer client.CloseIdleConnections()
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    srv.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.GreaterOrEqual(t, res.Latency, int64(45))
+	assert.GreaterOrEqual(t, res.Timing.TransferDone-res.Timing.TransferStart, int64(40))
+}
+
+func Test_HttpPreservesMultiValueHeaders(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Add("Set-Cookie", "a=1")
+		w.Header().Add("Set-Cookie", "b=2")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	client := checker.NewHTTPClient(5*time.Second, false)
+	defer client.CloseIdleConnections()
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    srv.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "a=1, b=2", res.Headers["Set-Cookie"])
 }
