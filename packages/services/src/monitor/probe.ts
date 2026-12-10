@@ -4,6 +4,13 @@ const FLY_CHECKER_URL = "https://openstatus-checker.fly.dev/ping";
 const KOYEB_CHECKER_URL = "https://openstatus-checker.koyeb.app/ping";
 const RAILWAY_CHECKER_URL =
   "https://railway-proxy-production-9cb1.up.railway.app/ping";
+const DEFAULT_GCP_CHECKER_URL = "https://gcp-checker.openstatus.dev";
+
+function getGcpCheckerBaseUrl(): string {
+  return (process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL)
+    .replace(/\/+$/, "")
+    .replace(/\/ping$/, "");
+}
 
 export const REGION_TIMEOUT_MS = 10_000;
 
@@ -40,7 +47,7 @@ export type CheckResultError = {
 
 export type CheckResult = CheckResultSuccess | CheckResultError;
 
-function getCheckerEndpoint(region: Region): {
+export function getCheckerEndpoint(region: Region): {
   endpoint: string;
   regionHeader: Record<string, string>;
 } {
@@ -62,6 +69,11 @@ function getCheckerEndpoint(region: Region): {
       return {
         endpoint: `${RAILWAY_CHECKER_URL}/${region}`,
         regionHeader: { "railway-region": region.replace("railway_", "") },
+      };
+    case "gcp":
+      return {
+        endpoint: `${getGcpCheckerBaseUrl()}/ping/${region}`,
+        regionHeader: { "gcp-region": region.replace("gcp_", "") },
       };
     default:
       return {

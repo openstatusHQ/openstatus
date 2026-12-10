@@ -12,6 +12,7 @@ const FLY_CHECKER_URL = "https://checker.openstatus.dev/ping";
 const KOYEB_CHECKER_URL = "https://openstatus-checker.koyeb.app/ping";
 const RAILWAY_CHECKER_URL =
   "https://railway-proxy-production-9cb1.up.railway.app/ping";
+const DEFAULT_GCP_CHECKER_URL = "https://gcp-checker.openstatus.dev";
 
 // ============================================================================
 // Formatters
@@ -223,6 +224,14 @@ export async function checkRegion(
       endpoint = `${RAILWAY_CHECKER_URL}/${region}`;
       regionHeader = { "railway-region": region.replace("railway_", "") };
       break;
+    case "gcp": {
+      const gcpBase = (process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL)
+        .replace(/\/+$/, "")
+        .replace(/\/ping$/, "");
+      endpoint = `${gcpBase}/ping/${region}`;
+      regionHeader = { "gcp-region": region.replace("gcp_", "") };
+      break;
+    }
     default:
       break;
   }

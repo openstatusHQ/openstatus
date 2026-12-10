@@ -192,24 +192,15 @@ func main() {
 	}()
 
 	// environment variables.
-	var region string
 	cronSecret := env("CRON_SECRET", "")
 	tinyBirdToken := env("TINYBIRD_TOKEN", "")
 	logLevel := env("LOG_LEVEL", "info")
 	cloudProvider := env("CLOUD_PROVIDER", "fly")
 	axiomToken := env("AXIOM_TOKEN", "")
 	axiomDataset := env("AXIOM_DATASET", "dev")
-	switch cloudProvider {
-	case "fly":
-		region = env("FLY_REGION", env("REGION", "local"))
-
-	case "koyeb":
-		region = fmt.Sprintf("koyeb_%s", env("KOYEB_REGION", env("REGION", "local")))
-
-	case "railway":
-		region = fmt.Sprintf("railway_%s", env("RAILWAY_REPLICA_REGION", env("REGION", "local")))
-	default:
-		log.Fatal().Msgf("unsupported cloud provider: %s", cloudProvider)
+	region, err := resolveRegion(cloudProvider)
+	if err != nil {
+		log.Fatal().Err(err).Msg("failed to resolve region")
 	}
 	logger.Configure(logLevel)
 
@@ -454,6 +445,21 @@ func envInt(key string, fallback int) int {
 	}
 
 	return value
+}
+
+func resolveRegion(cloudProvider string) (string, error) {
+	switch cloudProvider {
+	case "fly":
+		return env("FLY_REGION", env("REGION", "local")), nil
+	case "koyeb":
+		return fmt.Sprintf("koyeb_%s", env("KOYEB_REGION", env("REGION", "local"))), nil
+	case "railway":
+		return fmt.Sprintf("railway_%s", env("RAILWAY_REPLICA_REGION", env("REGION", "local"))), nil
+	case "gcp":
+		return fmt.Sprintf("gcp_%s", env("GCP_REGION", env("REGION", "local"))), nil
+	default:
+		return "", fmt.Errorf("unsupported cloud provider: %s", cloudProvider)
+	}
 }
 
 func env(key, fallback string) string {

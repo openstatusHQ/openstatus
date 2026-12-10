@@ -52,6 +52,25 @@ export const RAILWAY_REGIONS = [
   "railway_us-west2",
 ] as const;
 
+export const GCP_REGIONS = [
+  "gcp_africa-south1",
+  "gcp_asia-east2",
+  "gcp_asia-northeast3",
+  "gcp_asia-south1",
+  "gcp_australia-southeast1",
+  "gcp_europe-north2",
+  "gcp_europe-west4",
+  "gcp_europe-west6",
+  "gcp_europe-west9",
+  "gcp_me-central1",
+  "gcp_me-west1",
+  "gcp_northamerica-northeast2",
+  "gcp_southamerica-east1",
+  "gcp_us-central1",
+  "gcp_us-south1",
+  "gcp_us-west2",
+] as const;
+
 export const FREE_FLY_REGIONS = [
   "iad",
   "ams",
@@ -65,6 +84,7 @@ export const ALL_REGIONS = [
   ...FLY_REGIONS,
   ...KOYEB_REGIONS,
   ...RAILWAY_REGIONS,
+  ...GCP_REGIONS,
 ] as const;
 
 export type Region = (typeof ALL_REGIONS)[number];
@@ -74,6 +94,7 @@ export type Continent =
   | "North America"
   | "South America"
   | "Asia"
+  | "Middle East"
   | "Africa"
   | "Oceania";
 
@@ -83,7 +104,7 @@ export type RegionInfo = {
   flag: string;
   continent: Continent;
   deprecated: boolean;
-  provider: "fly" | "koyeb" | "railway" | "private";
+  provider: "fly" | "koyeb" | "railway" | "gcp" | "private";
 };
 
 // TODO: we could think of doing the inverse and use "EU" as key
@@ -92,6 +113,7 @@ export const continentDict: Record<Continent, { code: string }> = {
   "North America": { code: "NA" },
   "South America": { code: "SA" },
   Asia: { code: "AS" },
+  "Middle East": { code: "ME" },
   Africa: { code: "AF" },
   Oceania: { code: "OC" },
 };
@@ -458,6 +480,134 @@ export const regionDict: Record<Region, RegionInfo> = {
     deprecated: false,
     provider: "railway",
   },
+  "gcp_africa-south1": {
+    code: "gcp_africa-south1",
+    location: "Johannesburg, South Africa",
+    flag: "🇿🇦",
+    continent: "Africa",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_asia-east2": {
+    code: "gcp_asia-east2",
+    location: "Hong Kong, Hong Kong",
+    flag: "🇭🇰",
+    continent: "Asia",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_asia-northeast3": {
+    code: "gcp_asia-northeast3",
+    location: "Seoul, South Korea",
+    flag: "🇰🇷",
+    continent: "Asia",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_asia-south1": {
+    code: "gcp_asia-south1",
+    location: "Mumbai, India",
+    flag: "🇮🇳",
+    continent: "Asia",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_australia-southeast1": {
+    code: "gcp_australia-southeast1",
+    location: "Sydney, Australia",
+    flag: "🇦🇺",
+    continent: "Oceania",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_europe-north2": {
+    code: "gcp_europe-north2",
+    location: "Stockholm, Sweden",
+    flag: "🇸🇪",
+    continent: "Europe",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_europe-west4": {
+    code: "gcp_europe-west4",
+    location: "Eemshaven, Netherlands",
+    flag: "🇳🇱",
+    continent: "Europe",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_europe-west6": {
+    code: "gcp_europe-west6",
+    location: "Zurich, Switzerland",
+    flag: "🇨🇭",
+    continent: "Europe",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_europe-west9": {
+    code: "gcp_europe-west9",
+    location: "Paris, France",
+    flag: "🇫🇷",
+    continent: "Europe",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_me-central1": {
+    code: "gcp_me-central1",
+    location: "Doha, Qatar",
+    flag: "🇶🇦",
+    continent: "Middle East",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_me-west1": {
+    code: "gcp_me-west1",
+    location: "Tel Aviv, Israel",
+    flag: "🇮🇱",
+    continent: "Middle East",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_northamerica-northeast2": {
+    code: "gcp_northamerica-northeast2",
+    location: "Toronto, Canada",
+    flag: "🇨🇦",
+    continent: "North America",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_southamerica-east1": {
+    code: "gcp_southamerica-east1",
+    location: "São Paulo, Brazil",
+    flag: "🇧🇷",
+    continent: "South America",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_us-central1": {
+    code: "gcp_us-central1",
+    location: "Council Bluffs, Iowa, USA",
+    flag: "🇺🇸",
+    continent: "North America",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_us-south1": {
+    code: "gcp_us-south1",
+    location: "Dallas, Texas, USA",
+    flag: "🇺🇸",
+    continent: "North America",
+    deprecated: false,
+    provider: "gcp",
+  },
+  "gcp_us-west2": {
+    code: "gcp_us-west2",
+    location: "Los Angeles, California, USA",
+    flag: "🇺🇸",
+    continent: "North America",
+    deprecated: false,
+    provider: "gcp",
+  },
 } as const;
 
 export const AVAILABLE_REGIONS = ALL_REGIONS.filter(
@@ -466,7 +616,7 @@ export const AVAILABLE_REGIONS = ALL_REGIONS.filter(
 
 export function formatRegionCode(region: RegionInfo | Region | string) {
   const r = typeof region === "string" ? getRegionInfo(region) : region;
-  const suffix = r.code.replace(/(koyeb_|railway_|fly_)/g, "");
+  const suffix = r.code.replace(/(koyeb_|railway_|fly_|gcp_)/g, "");
 
   if (r.provider === "railway") {
     return suffix.replace(/(-eqdc4a|-eqsg3a|-drams3a)/g, "");
@@ -512,6 +662,7 @@ export const groupByContinent = Object.entries(regionDict).reduce<
     "South America": [],
     Oceania: [],
     Asia: [],
+    "Middle East": [],
     Africa: [],
   },
 );

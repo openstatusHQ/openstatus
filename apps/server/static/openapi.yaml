@@ -3021,6 +3021,22 @@ components:
         - REGION_RAILWAY_US_EAST4
         - REGION_RAILWAY_EUROPE_WEST4
         - REGION_RAILWAY_ASIA_SOUTHEAST1
+        - REGION_GCP_AFRICA_SOUTH1
+        - REGION_GCP_ASIA_EAST2
+        - REGION_GCP_ASIA_NORTHEAST3
+        - REGION_GCP_ASIA_SOUTH1
+        - REGION_GCP_AUSTRALIA_SOUTHEAST1
+        - REGION_GCP_EUROPE_NORTH2
+        - REGION_GCP_EUROPE_WEST4
+        - REGION_GCP_EUROPE_WEST6
+        - REGION_GCP_EUROPE_WEST9
+        - REGION_GCP_ME_CENTRAL1
+        - REGION_GCP_ME_WEST1
+        - REGION_GCP_NORTHAMERICA_NORTHEAST2
+        - REGION_GCP_SOUTHAMERICA_EAST1
+        - REGION_GCP_US_CENTRAL1
+        - REGION_GCP_US_SOUTH1
+        - REGION_GCP_US_WEST2
       description: |-
         Geographic regions where monitors can run checks from.
          REGION_FLY_BOM is deprecated and rejected on create/update; use REGION_FLY_SIN.
