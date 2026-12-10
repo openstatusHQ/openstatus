@@ -4,6 +4,7 @@ import {
   maintenance,
   monitor,
   monitorMaintenanceWindow,
+  monitorStatusTable,
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
@@ -14,9 +15,13 @@ import {
   createPageMaintenance,
   createTestWorkspace,
 } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
-import { countPausedMonitors, listMonitorsToCheck } from "../dispatch";
+import {
+  countPausedMonitors,
+  listMonitorRegionStatuses,
+  listMonitorsToCheck,
+} from "../dispatch";
 
 const HOUR_MS = 3_600_000;
 
@@ -155,5 +160,93 @@ describe("listMonitorsToCheck during maintenance", () => {
     });
 
     expect(await dispatchedIds(new Date(now))).toContain(m.id);
+  });
+
+  test("soft-deleted monitors remain excluded even if active is true", async () => {
+    const deleted = await createMonitor(workspaceId, {
+      ...base,
+      deletedAt: new Date(),
+    });
+    const now = Date.UTC(2101, 0, 1);
+    await createMaintenanceWindow(workspaceId, {
+      monitorIds: [deleted.id],
+      mode: "pause",
+      from: new Date(now - HOUR_MS),
+      to: new Date(now + HOUR_MS),
+    });
+
+    expect(await dispatchedIds(new Date(now))).not.toContain(deleted.id);
+    expect(
+      await countPausedMonitors({ db, periodicity: "1h", now: new Date(now) }),
+    ).toBe(0);
+  });
+});
+
+describe("listMonitorRegionStatuses", () => {
+  test("returns empty array without querying when monitorIds is empty", async () => {
+    const throwingDb = {
+      select: () => {
+        throw new Error("listMonitorRegionStatuses must not query for []");
+      },
+    } as unknown as typeof db;
+
+    expect(
+      await listMonitorRegionStatuses({ db: throwingDb, monitorIds: [] }),
+    ).toEqual([]);
+  });
+
+  test("chunks monitorIds across multiple queries and returns all matching rows", async () => {
+    const m1 = await createMonitor(workspaceId, {
+      periodicity: "1h",
+      active: true,
+      regions: "ams",
+    });
+    const m2 = await createMonitor(workspaceId, {
+      periodicity: "1h",
+      active: true,
+      regions: "iad",
+    });
+    const m3 = await createMonitor(workspaceId, {
+      periodicity: "1h",
+      active: true,
+      regions: "fra",
+    });
+
+    await db
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: m1.id, region: "ams", status: "error", cronTimestamp: 1 },
+        { monitorId: m2.id, region: "iad", status: "active", cronTimestamp: 1 },
+        {
+          monitorId: m3.id,
+          region: "fra",
+          status: "degraded",
+          cronTimestamp: 1,
+        },
+      ])
+      .run();
+
+    const selectSpy = vi.spyOn(db, "select");
+    let rows: Awaited<ReturnType<typeof listMonitorRegionStatuses>>;
+    try {
+      rows = await listMonitorRegionStatuses({
+        db,
+        monitorIds: [m1.id, m2.id, m3.id],
+        chunkSize: 2,
+      });
+      // 3 ids at chunkSize 2 → [m1, m2] then [m3]
+      expect(selectSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      selectSpy.mockRestore();
+    }
+
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { monitorId: m1.id, region: "ams", status: "error" },
+        { monitorId: m2.id, region: "iad", status: "active" },
+        { monitorId: m3.id, region: "fra", status: "degraded" },
+      ]),
+    );
+    expect(rows).toHaveLength(3);
   });
 });

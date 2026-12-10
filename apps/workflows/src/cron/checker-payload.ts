@@ -1,6 +1,8 @@
 import { getLogger } from "@logtape/logtape";
-import type { MonitorStatus } from "@openstatus/db/src/schema";
-import type { selectMonitorSchema } from "@openstatus/db/src/schema";
+import {
+  type MonitorStatus,
+  selectMonitorSchema,
+} from "@openstatus/db/src/schema";
 import type {
   Region,
   monitorPeriodicitySchema,
@@ -11,19 +13,67 @@ import {
   buildCheckerPayload,
   regionResumeStatus,
 } from "@openstatus/utils";
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import type { z } from "zod";
 
 const logger = getLogger("workflow");
 
 export type Periodicity = z.infer<typeof monitorPeriodicitySchema>;
 
+export const dispatchMonitorSchema = selectMonitorSchema.pick({
+  id: true,
+  workspaceId: true,
+  jobType: true,
+  status: true,
+  regions: true,
+  url: true,
+  method: true,
+  body: true,
+  headers: true,
+  timeout: true,
+  degradedAfter: true,
+  assertions: true,
+  otelEndpoint: true,
+  otelHeaders: true,
+  retry: true,
+  followRedirects: true,
+  grpcService: true,
+  grpcTls: true,
+});
+
+export type DispatchMonitor = z.infer<typeof dispatchMonitorSchema>;
+
 export type TaskInput = {
-  row: z.infer<typeof selectMonitorSchema>;
+  row: DispatchMonitor;
   timestamp: number;
   status: MonitorStatus;
   region: Region;
 };
+
+export function parseDispatchMonitors(rawRows: readonly unknown[]): {
+  monitors: DispatchMonitor[];
+  invalidCount: number;
+} {
+  const monitors: DispatchMonitor[] = [];
+  let invalidCount = 0;
+
+  for (const raw of rawRows) {
+    const parsed = dispatchMonitorSchema.safeParse(raw);
+    if (!parsed.success) {
+      invalidCount++;
+      const monitorId =
+        raw && typeof raw === "object" && "id" in raw ? raw.id : undefined;
+      logger.error("Failed to parse monitor row", {
+        monitor_id: monitorId,
+        error_message: parsed.error.message,
+      });
+      continue;
+    }
+    monitors.push(parsed.data);
+  }
+
+  return { monitors, invalidCount };
+}
 
 // timestamp needs to be in ms
 export function buildCronCheckerPayload({
@@ -52,7 +102,11 @@ export function buildTaskInputs(args: {
   const { monitors, statusesByMonitor, periodicity, timestamp } = args;
   const inputs: TaskInput[] = [];
   for (const row of monitors) {
-    const statuses = statusesByMonitor.get(row.id) ?? [];
+    const statuses = statusesByMonitor.get(row.id);
+    const statusByRegion =
+      statuses && statuses.length > 0
+        ? new Map(statuses.map((s) => [s.region, s.status]))
+        : null;
     for (const region of row.regions) {
       const info = regionDict[region as keyof typeof regionDict];
       if (!info) {
@@ -65,7 +119,7 @@ export function buildTaskInputs(args: {
       }
       const status = regionResumeStatus(
         row.status,
-        statuses.find((s) => s.region === region)?.status,
+        statusByRegion?.get(region),
       );
       inputs.push({ row, timestamp, status, region });
       if (periodicity === "30s") {
@@ -95,20 +149,67 @@ export type PublishResult = {
   errors: string[];
 };
 
+const DEFAULT_PUBLISH_CONCURRENCY = 250;
+const MAX_UNIQUE_ERRORS = 20;
+
 export async function publishCheckerTasks(
   inputs: TaskInput[],
   periodicity: Periodicity,
   publisher: CheckerPublisher,
+  options?: { concurrency?: number },
 ): Promise<PublishResult> {
-  const results = await Effect.runPromise(
+  const result: PublishResult = {
+    success: 0,
+    failed: 0,
+    failedByRegion: {},
+    errors: [],
+  };
+  if (inputs.length === 0) return result;
+
+  const uniqueErrors = new Set<string>();
+  const payloadBuffers = new Map<string, Buffer | Error>();
+  const concurrency = Math.max(
+    1,
+    options?.concurrency ?? DEFAULT_PUBLISH_CONCURRENCY,
+  );
+
+  const getPayloadBuffer = (input: TaskInput): Buffer | Error => {
+    const key = `${input.row.id}:${input.status}:${input.timestamp}`;
+    const cached = payloadBuffers.get(key);
+    if (cached) return cached;
+    try {
+      const buf = Buffer.from(JSON.stringify(buildCronCheckerPayload(input)));
+      payloadBuffers.set(key, buf);
+      return buf;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      payloadBuffers.set(key, error);
+      return error;
+    }
+  };
+
+  const recordFailure = (region: Region, message: string) => {
+    result.failed++;
+    result.failedByRegion[region] = (result.failedByRegion[region] ?? 0) + 1;
+    if (uniqueErrors.size < MAX_UNIQUE_ERRORS) {
+      uniqueErrors.add(message);
+    }
+  };
+
+  await Effect.runPromise(
     Effect.forEach(
       inputs,
-      (input) =>
-        Effect.tryPromise({
+      (input) => {
+        const payload = getPayloadBuffer(input);
+        if (payload instanceof Error) {
+          recordFailure(input.region, payload.message);
+          return Effect.void;
+        }
+        return Effect.tryPromise({
           try: () =>
             publisher.publish(
               checkerTopic(input.region, periodicity),
-              Buffer.from(JSON.stringify(buildCronCheckerPayload(input))),
+              payload,
               {
                 jobType: input.row.jobType,
                 periodicity,
@@ -121,29 +222,21 @@ export async function publishCheckerTasks(
           // dedupes on its name (ALREADY_EXISTS), but every publishMessage is
           // a new message. The client already retries the batch RPC itself, so
           // a rejection here is final and counts as a missed check.
-        }).pipe(Effect.result),
-      // Unbounded so every publish lands in the client's batch window at once;
-      // the Pub/Sub client does the batching, not us.
-      { concurrency: "unbounded" },
+        }).pipe(
+          Effect.match({
+            onSuccess: () => {
+              result.success++;
+            },
+            onFailure: (err) => {
+              recordFailure(input.region, err.message);
+            },
+          }),
+        );
+      },
+      { concurrency, discard: true },
     ),
   );
 
-  const result: PublishResult = {
-    success: 0,
-    failed: 0,
-    failedByRegion: {},
-    errors: [],
-  };
-  results.forEach((outcome, i) => {
-    if (Result.isSuccess(outcome)) {
-      result.success++;
-      return;
-    }
-    const region = inputs[i].region;
-    result.failed++;
-    result.failedByRegion[region] = (result.failedByRegion[region] ?? 0) + 1;
-    result.errors.push(outcome.failure.message);
-  });
-
+  result.errors = [...uniqueErrors];
   return result;
 }
