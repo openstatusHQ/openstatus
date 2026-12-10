@@ -305,4 +305,56 @@ describe("assertion schema", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("fails closed on unknown comparators", () => {
+    expect(
+      new StatusAssertion({
+        version: "v1",
+        type: "status",
+        compare: "invalid" as never,
+        target: 200,
+      }).assert(http()),
+    ).toEqual({
+      success: false,
+      message: "Status: Unknown comparator: invalid",
+    });
+
+    expect(
+      new TextBodyAssertion({
+        version: "v1",
+        type: "textBody",
+        compare: "invalid" as never,
+        target: "ok",
+      }).assert(http()),
+    ).toEqual({
+      success: false,
+      message: "Body: Unknown comparator: invalid",
+    });
+
+    expect(
+      new HeaderAssertion({
+        version: "v1",
+        type: "header",
+        key: "content-type",
+        compare: "invalid" as never,
+        target: "application/json",
+      }).assert(http()),
+    ).toEqual({
+      success: false,
+      message: "Header content-type: Unknown comparator: invalid",
+    });
+
+    expect(
+      new DnsRecordAssertion({
+        version: "v1",
+        type: "dnsRecord",
+        key: "A",
+        compare: "invalid" as never,
+        target: "1.1.1.1",
+      }).assert({ records: { A: ["1.1.1.1"] } }),
+    ).toEqual({
+      success: false,
+      message: "DNS Record A: Unknown comparator: invalid",
+    });
+  });
 });
