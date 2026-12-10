@@ -1,8 +1,14 @@
 "use client";
 
 import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Suspense } from "react";
+import { useQuery } from "@tanstack/react-query";
 
+import { AffectedNow } from "@/app/(landing)/status/[id]/affected-now";
+import { HistoryBars } from "@/app/(landing)/status/[id]/history-bars";
+import { Incidents } from "@/app/(landing)/status/[id]/incidents";
+import { ReportIssue } from "@/app/(landing)/status/[id]/report-issue";
+import { ServiceComponents } from "@/app/(landing)/status/[id]/service-components";
+import { UserReports } from "@/app/(landing)/status/[id]/user-reports";
 import {
   getCheckerHref,
   getHost,
@@ -13,7 +19,7 @@ import {
 import { JsonLd } from "@/components/common/json-ld";
 import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
-  StatusLead,
+  StatusPageLoading,
   StatusSection,
   StatusTitle,
 } from "@/components/content/status/directory";
@@ -25,14 +31,7 @@ import {
   getJsonLDService,
   getJsonLDWebPage,
 } from "@/lib/metadata/structured-data";
-import { api } from "@/trpc/rq-client";
-
-import { AffectedNow } from "./affected-now";
-import { HistoryBars } from "./history-bars";
-import { Incidents } from "./incidents";
-import { ReportIssue } from "./report-issue";
-import { ServiceComponents } from "./service-components";
-import { UserReports } from "./user-reports";
+import { useTRPC } from "@/lib/trpc/client";
 
 function jsonLd(args: {
   serviceName: string;
@@ -63,7 +62,11 @@ const GENERIC_MESSAGES = new Set([
 ]);
 
 export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
-  const [data] = api.externalService.detail.useSuspenseQuery({ slug, days });
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.detail.queryOptions({ slug, days }),
+  );
+  if (!data) return <StatusPageLoading>Loading status…</StatusPageLoading>;
   const { service, latest, history, effective, overlayIncidents, reports } =
     data;
 
@@ -124,14 +127,12 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
         />
       </Stack>
 
-      <Suspense fallback={null}>
-        <AffectedNow
-          slug={service.slug}
-          serviceName={service.name}
-          statusPageUrl={service.statusPageUrl}
-          days={days}
-        />
-      </Suspense>
+      <AffectedNow
+        slug={service.slug}
+        serviceName={service.name}
+        statusPageUrl={service.statusPageUrl}
+        days={days}
+      />
 
       <StatusSection
         id="history"
@@ -145,35 +146,19 @@ export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
         <HistoryBars daily={history} days={days} incidents={overlayIncidents} />
       </StatusSection>
 
-      <Suspense fallback={null}>
-        <UserReports
-          slug={service.slug}
-          serviceName={service.name}
-          days={days}
-        />
-      </Suspense>
+      <UserReports slug={service.slug} serviceName={service.name} days={days} />
 
-      <Suspense fallback={null}>
-        <ServiceComponents
-          slug={service.slug}
-          serviceName={service.name}
-          days={days}
-        />
-      </Suspense>
+      <ServiceComponents
+        slug={service.slug}
+        serviceName={service.name}
+        days={days}
+      />
 
-      <Suspense
-        fallback={
-          <StatusLead tone="muted">
-            Loading recent {service.name} incidents…
-          </StatusLead>
-        }
-      >
-        <Incidents
-          slug={service.slug}
-          serviceName={service.name}
-          statusPageUrl={service.statusPageUrl}
-        />
-      </Suspense>
+      <Incidents
+        slug={service.slug}
+        serviceName={service.name}
+        statusPageUrl={service.statusPageUrl}
+      />
     </Stack>
   );
 }

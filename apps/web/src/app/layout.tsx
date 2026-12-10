@@ -18,7 +18,7 @@ import {
   ogMetadata,
   twitterMetadata,
 } from "@/lib/metadata/shared-metadata";
-import { TRPCReactQueryProvider } from "@/trpc/rq-client";
+import { TRPCReactProvider } from "@/lib/trpc/client";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -63,7 +63,7 @@ export default function RootLayout({
         <PlausibleProvider domain="openstatus.dev">
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
             <NuqsAdapter>
-              <TRPCReactQueryProvider>{children}</TRPCReactQueryProvider>
+              <TRPCReactProvider>{children}</TRPCReactProvider>
               <TailwindIndicator />
               <WebMcpProvider />
               <Attribution />

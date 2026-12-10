@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 
+import { getPrefetchedGrid } from "@/app/(landing)/status/prefetch";
+import { searchParamsCache } from "@/app/(landing)/status/search-params";
+import { statusHref } from "@/app/(landing)/status/status-href";
+import { buildStatusIndex } from "@/app/(landing)/status/status-index";
 import {
   AgentHint,
-  StatusSkeleton,
   StatusCallout,
   StatusCalloutDescription,
   StatusCalloutLink,
@@ -20,13 +22,8 @@ import {
   defaultMetadata,
   getListingMetadata,
 } from "@/lib/metadata/shared-metadata";
-import { HydrateClient } from "@/trpc/rq-server";
 
 import { Client } from "./client";
-import { getPrefetchedGrid, prefetchPopularStatus } from "./prefetch";
-import { searchParamsCache } from "./search-params";
-import { statusHref } from "./status-href";
-import { buildStatusIndex } from "./status-index";
 
 export const dynamic = "force-dynamic";
 
@@ -69,12 +66,8 @@ export default async function Page(props: PageProps) {
   const params = await searchParamsCache.parse(props.searchParams);
   const query = params.q.trim();
   const letter = query === "" ? params.letter : null;
-  // Popular only renders on the bare index, so only prefetch it there.
-  const landing = query === "" && letter === null && params.page <= 1;
-  const [services] = await Promise.all([
-    getPrefetchedGrid(),
-    landing ? prefetchPopularStatus() : null,
-  ]);
+  // Already fetched by the layout.
+  const services = await getPrefetchedGrid();
   const index = buildStatusIndex({
     services,
     q: query,
@@ -93,11 +86,7 @@ export default async function Page(props: PageProps) {
         Catch downtime instantly and keep your users in the loop with openstatus
       </StatusBanner>
 
-      <HydrateClient>
-        <Suspense fallback={<StatusSkeleton />}>
-          <Client />
-        </Suspense>
-      </HydrateClient>
+      <Client />
 
       <AgentHint markdownPath="/status.md" />
 

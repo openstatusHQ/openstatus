@@ -1,10 +1,9 @@
+import {
+  cachedExternalServices,
+  cachedRecentlyFetchedServiceIds,
+} from "@openstatus/api/src/external-service-cache";
 import { listLiveComponentSlugs } from "@openstatus/services/external-service-component";
 import type { MetadataRoute } from "next";
-
-import {
-  cachedListExternalServices,
-  cachedListRecentlyFetchedServiceIds,
-} from "./external-service-cache";
 
 export const SITE_URL = "https://www.openstatus.dev";
 
@@ -46,18 +45,18 @@ export function sitemapIndexXml(ids: string[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>\n`;
 }
 
-export async function listLiveServices() {
-  const services = await cachedListExternalServices();
-  return services
-    .filter((s) => s.deletedAt == null)
-    .sort((a, b) => a.slug.localeCompare(b.slug));
+// Read directly, not through tRPC: its context needs request headers, which a
+// prerendered route does not have.
+export async function listLiveServiceSlugs(): Promise<string[]> {
+  const services = await cachedExternalServices();
+  return services.map((s) => s.slug).sort((a, b) => a.localeCompare(b));
 }
 
 // Sorted by service, so a component stays in the same file between rebuilds.
 export async function listComponentEntries(): Promise<MetadataRoute.Sitemap> {
   const today = new Date().toISOString().slice(0, 10);
   const components = await listLiveComponentSlugs({
-    externalServiceIds: await cachedListRecentlyFetchedServiceIds(),
+    externalServiceIds: await cachedRecentlyFetchedServiceIds(),
   });
   return components.map((c) => ({
     url: `${SITE_URL}/status/${c.serviceSlug}/${c.componentSlug}`,

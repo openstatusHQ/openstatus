@@ -4,8 +4,8 @@ import { ImageResponse } from "next/og";
 
 import { SIZE } from "@/app/api/og/utils";
 import { DESCRIPTION, TITLE } from "@/lib/metadata/shared-metadata";
+import { api } from "@/lib/trpc/http";
 import { cn } from "@/lib/utils";
-import { api } from "@/trpc/server";
 
 export const runtime = "edge";
 
