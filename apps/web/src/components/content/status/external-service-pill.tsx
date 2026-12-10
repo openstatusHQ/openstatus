@@ -149,8 +149,8 @@ export function ServiceStatusLabel({
       )}
       title={escalated ? ESCALATED_TITLE : undefined}
     >
-      <span aria-hidden="true" className={cn("size-2 shrink-0", pill.dot)} />
       <span className={quiet ? "sr-only" : undefined}>{label}</span>
+      <span aria-hidden="true" className={cn("size-2 shrink-0", pill.dot)} />
     </span>
   );
 }
