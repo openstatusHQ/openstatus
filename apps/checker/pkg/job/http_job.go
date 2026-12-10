@@ -197,6 +197,10 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			}
 		}
 
+		if res.Error != "" {
+			isSuccessful = false
+		}
+
 		requestStatus := "success"
 		if !isSuccessful {
 			requestStatus = "error"
