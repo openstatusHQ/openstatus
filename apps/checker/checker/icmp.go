@@ -1,8 +1,10 @@
 package checker
 
 import (
+	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"sync/atomic"
 	"time"
@@ -72,7 +74,9 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 		timeoutMs = icmpDefaultTimeout
 	}
 
-	dst, err := net.ResolveIPAddr("ip", hostname)
+	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
+
+	dst, err := resolveICMPTarget(deadline, hostname)
 	if err != nil {
 		return ICMPResult{}, fmt.Errorf("resolve error: %w", err)
 	}
@@ -98,7 +102,6 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 	}
 	defer conn.Close()
 
-	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
 	id := nextEchoID()
 
 	timing := ICMPResponseTiming{RTTs: make([]int64, 0, icmpPacketCount)}
@@ -218,15 +221,7 @@ func sendEcho(conn *icmp.PacketConn, isRaw bool, proto int, echoType icmp.Type, 
 
 		switch body := rm.Body.(type) {
 		case *icmp.Echo:
-			// A reply to our probe can only come from the target. A raw socket
-			// is not demultiplexed the way the datagram path is, so without
-			// this it also sees replies belonging to other probes.
-			if !addrIP(peer).Equal(dst.IP) {
-				continue
-			}
-			// The kernel rewrites the Echo ID on datagram sockets, so only raw
-			// sockets can trust it; datagram replies are matched on Seq alone.
-			if body.Seq != seq || (isRaw && body.ID != id) {
+			if !matchEchoReply(rm, proto, peer, dst.IP, id, seq, isRaw) {
 				continue
 			}
 			return time.Since(start).Milliseconds(), nil
@@ -291,4 +286,50 @@ func provokedByProbe(data []byte, proto, id, seq int, isRaw bool) bool {
 	// Same asymmetry as the echo path: the kernel owns the id on datagram
 	// sockets, so only raw probes can match on it.
 	return echo.Seq == seq && (!isRaw || echo.ID == id)
+}
+
+func resolveICMPTarget(deadline time.Time, hostname string) (*net.IPAddr, error) {
+	if addr, err := netip.ParseAddr(hostname); err == nil {
+		return &net.IPAddr{IP: net.IP(addr.AsSlice()), Zone: addr.Zone()}, nil
+	}
+
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+
+	addrs, err := resolver.LookupIPAddr(ctx, hostname)
+	if err != nil {
+		return nil, err
+	}
+	if len(addrs) == 0 {
+		return nil, fmt.Errorf("no such host %s", hostname)
+	}
+	for i := range addrs {
+		if addrs[i].IP.To4() != nil {
+			return &addrs[i], nil
+		}
+	}
+	return &addrs[0], nil
+}
+
+// matchEchoReply verifies that an incoming *icmp.Echo message is an Echo Reply
+// (not an Echo Request seen on a raw socket) from dstIP for this probe's seq/id.
+func matchEchoReply(rm *icmp.Message, proto int, peer net.Addr, dstIP net.IP, id, seq int, isRaw bool) bool {
+	if proto == ipv4.ICMPTypeEcho.Protocol() {
+		if rm.Type != ipv4.ICMPTypeEchoReply {
+			return false
+		}
+	} else if rm.Type != ipv6.ICMPTypeEchoReply {
+		return false
+	}
+
+	body, ok := rm.Body.(*icmp.Echo)
+	if !ok {
+		return false
+	}
+
+	if !addrIP(peer).Equal(dstIP) {
+		return false
+	}
+
+	return body.Seq == seq && (!isRaw || body.ID == id)
 }

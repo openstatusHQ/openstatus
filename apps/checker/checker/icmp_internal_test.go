@@ -1,10 +1,14 @@
 package checker
 
 import (
+	"context"
 	"net"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"golang.org/x/net/dns/dnsmessage"
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
@@ -146,4 +150,133 @@ func TestProvokedByProbe(t *testing.T) {
 			t.Error("provokedByProbe() accepted another v6 probe's error")
 		}
 	})
+}
+
+func TestMatchEchoReply(t *testing.T) {
+	const (
+		v4proto = 1
+		v6proto = 58
+		id      = 4242
+		seq     = 1
+	)
+
+	v4Dst := net.ParseIP("192.0.2.1")
+	v4Peer := &net.IPAddr{IP: v4Dst}
+	v4OtherPeer := &net.IPAddr{IP: net.ParseIP("192.0.2.2")}
+
+	v6Dst := net.ParseIP("2001:db8::1")
+	v6Peer := &net.IPAddr{IP: v6Dst}
+	v6OtherPeer := &net.IPAddr{IP: net.ParseIP("2001:db8::2")}
+
+	t.Run("ipv4 accepts matching echo reply", func(t *testing.T) {
+		rm := &icmp.Message{Type: ipv4.ICMPTypeEchoReply, Body: &icmp.Echo{ID: id, Seq: seq}}
+		if !matchEchoReply(rm, v4proto, v4Peer, v4Dst, id, seq, true) {
+			t.Error("matchEchoReply() rejected a valid IPv4 echo reply")
+		}
+	})
+
+	t.Run("ipv4 rejects echo request even with matching peer id and seq", func(t *testing.T) {
+		rm := &icmp.Message{Type: ipv4.ICMPTypeEcho, Body: &icmp.Echo{ID: id, Seq: seq}}
+		if matchEchoReply(rm, v4proto, v4Peer, v4Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted an IPv4 echo request as a reply")
+		}
+	})
+
+	t.Run("ipv4 rejects mismatched peer id or seq", func(t *testing.T) {
+		rm := &icmp.Message{Type: ipv4.ICMPTypeEchoReply, Body: &icmp.Echo{ID: id, Seq: seq}}
+		if matchEchoReply(rm, v4proto, v4OtherPeer, v4Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted a reply from another peer")
+		}
+		rmWrongID := &icmp.Message{Type: ipv4.ICMPTypeEchoReply, Body: &icmp.Echo{ID: id + 1, Seq: seq}}
+		if matchEchoReply(rmWrongID, v4proto, v4Peer, v4Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted a reply with a different id on raw socket")
+		}
+		rmWrongSeq := &icmp.Message{Type: ipv4.ICMPTypeEchoReply, Body: &icmp.Echo{ID: id, Seq: seq + 1}}
+		if matchEchoReply(rmWrongSeq, v4proto, v4Peer, v4Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted a reply with a different seq")
+		}
+	})
+
+	t.Run("ipv6 accepts matching echo reply and rejects echo request", func(t *testing.T) {
+		reply := &icmp.Message{Type: ipv6.ICMPTypeEchoReply, Body: &icmp.Echo{ID: id, Seq: seq}}
+		if !matchEchoReply(reply, v6proto, v6Peer, v6Dst, id, seq, true) {
+			t.Error("matchEchoReply() rejected a valid IPv6 echo reply")
+		}
+		req := &icmp.Message{Type: ipv6.ICMPTypeEchoRequest, Body: &icmp.Echo{ID: id, Seq: seq}}
+		if matchEchoReply(req, v6proto, v6Peer, v6Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted an IPv6 echo request as a reply")
+		}
+		if matchEchoReply(reply, v6proto, v6OtherPeer, v6Dst, id, seq, true) {
+			t.Error("matchEchoReply() accepted an IPv6 reply from another peer")
+		}
+	})
+}
+
+func TestResolveICMPTarget_PrefersIPv4OverIPv6(t *testing.T) {
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatalf("listen udp: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+
+	go func() {
+		buf := make([]byte, 512)
+		for {
+			n, peer, err := conn.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			var p dnsmessage.Parser
+			hdr, err := p.Start(buf[:n])
+			if err != nil {
+				continue
+			}
+			q, err := p.Question()
+			if err != nil {
+				continue
+			}
+			qname := strings.TrimSuffix(strings.ToLower(q.Name.String()), ".")
+			b := dnsmessage.NewBuilder(nil, dnsmessage.Header{
+				ID: hdr.ID, Response: true, Authoritative: true, RecursionAvailable: true, RCode: dnsmessage.RCodeSuccess,
+			})
+			_ = b.StartQuestions()
+			_ = b.Question(q)
+			_ = b.StartAnswers()
+			rh := dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60}
+			switch {
+			case qname == "dualstack.example" && q.Type == dnsmessage.TypeA:
+				_ = b.AResource(rh, dnsmessage.AResource{A: [4]byte{192, 0, 2, 1}})
+			case (qname == "dualstack.example" || qname == "v6only.example") && q.Type == dnsmessage.TypeAAAA:
+				_ = b.AAAAResource(rh, dnsmessage.AAAAResource{AAAA: [16]byte{0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}})
+			}
+			if reply, err := b.Finish(); err == nil {
+				_, _ = conn.WriteToUDP(reply, peer)
+			}
+		}
+	}()
+
+	serverAddr := conn.LocalAddr().String()
+	SetResolverForTest(t, &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "udp", serverAddr)
+		},
+	})
+
+	dual, err := resolveICMPTarget(time.Now().Add(time.Second), "dualstack.example")
+	if err != nil {
+		t.Fatalf("resolveICMPTarget(dualstack) error = %v", err)
+	}
+	if !dual.IP.Equal(net.ParseIP("192.0.2.1")) {
+		t.Fatalf("resolveICMPTarget(dualstack) = %s, want 192.0.2.1", dual.IP)
+	}
+
+	v6Only, err := resolveICMPTarget(time.Now().Add(time.Second), "v6only.example")
+	if err != nil {
+		t.Fatalf("resolveICMPTarget(v6only) error = %v", err)
+	}
+	if !v6Only.IP.Equal(net.ParseIP("2001:db8::1")) {
+		t.Fatalf("resolveICMPTarget(v6only) = %s, want 2001:db8::1", v6Only.IP)
+	}
 }
