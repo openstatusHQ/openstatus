@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/health/grpc_health_v1"
 
+	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/job"
 	v1 "github.com/openstatushq/openstatus/apps/checker/proto/private_location/v1"
 )
@@ -107,4 +108,145 @@ func TestICMPJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, data.Attempts)
+}
+
+func TestGRPCJob_InvalidTargetDoesNotRetry(t *testing.T) {
+	for _, target := range []string{"no-port.example.com", "ho%zzst:443"} {
+		t.Run(target, func(t *testing.T) {
+			data, err := job.NewJobRunner().GRPCJob(context.Background(), &v1.GRPCMonitor{
+				Uri:     target,
+				TlsMode: "plaintext",
+				Timeout: 500,
+				Retry:   3,
+			}, "test-region")
+			require.NoError(t, err)
+			assert.Equal(t, 1, data.Attempts)
+		})
+	}
+}
+
+func TestJobs_PrivateTargetDoesNotRetry(t *testing.T) {
+	block := func(t *testing.T) {
+		t.Helper()
+		checker.BlockPrivateTargets(true)
+		t.Cleanup(func() { checker.BlockPrivateTargets(false) })
+	}
+
+	t.Run("http", func(t *testing.T) {
+		block(t)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		t.Cleanup(srv.Close)
+
+		data, err := job.NewJobRunner().HTTPJob(context.Background(), &v1.HTTPMonitor{
+			Url:     srv.URL,
+			Method:  http.MethodGet,
+			Timeout: 500,
+			Retry:   3,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 1, data.Attempts)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, uint8(1), data.Error)
+	})
+
+	t.Run("tcp", func(t *testing.T) {
+		block(t)
+		data, err := job.NewJobRunner().TCPJob(context.Background(), &v1.TCPMonitor{
+			Uri:     closedGRPCPort(t),
+			Timeout: 500,
+			Retry:   3,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 1, data.Attempts)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, 1, data.Error)
+	})
+
+	t.Run("icmp", func(t *testing.T) {
+		block(t)
+		data, err := job.NewJobRunner().ICMPJob(context.Background(), &v1.ICMPMonitor{
+			Uri:     "127.0.0.1",
+			Timeout: 500,
+			Retry:   3,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 1, data.Attempts)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, 1, data.Error)
+	})
+
+	t.Run("grpc", func(t *testing.T) {
+		block(t)
+		data, err := job.NewJobRunner().GRPCJob(context.Background(), &v1.GRPCMonitor{
+			Uri:     closedGRPCPort(t),
+			TlsMode: "plaintext",
+			Timeout: 500,
+			Retry:   3,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 1, data.Attempts)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, 1, data.Error)
+	})
+}
+
+func TestJobs_NegativeRetryFallsBackToDefaultThree(t *testing.T) {
+	t.Run("http", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		t.Cleanup(srv.Close)
+
+		data, err := job.NewJobRunner().HTTPJob(context.Background(), &v1.HTTPMonitor{
+			Url:     srv.URL,
+			Method:  http.MethodGet,
+			Timeout: 500,
+			Retry:   -1,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 3, data.Attempts)
+	})
+
+	t.Run("tcp", func(t *testing.T) {
+		data, err := job.NewJobRunner().TCPJob(context.Background(), &v1.TCPMonitor{
+			Uri:     closedGRPCPort(t),
+			Timeout: 50,
+			Retry:   -1,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 3, data.Attempts)
+	})
+
+	t.Run("icmp", func(t *testing.T) {
+		data, err := job.NewJobRunner().ICMPJob(context.Background(), &v1.ICMPMonitor{
+			Uri:     "nonexistent-host-openstatus-test.invalid",
+			Timeout: 200,
+			Retry:   -1,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 3, data.Attempts)
+	})
+
+	t.Run("dns", func(t *testing.T) {
+		data, err := job.NewJobRunner().DNSJob(context.Background(), &v1.DNSMonitor{
+			Uri:     "openstatus-does-not-resolve.invalid",
+			Timeout: 5000,
+			Retry:   -1,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, 3, data.Attempts)
+	})
+
+	t.Run("grpc", func(t *testing.T) {
+		data, err := job.NewJobRunner().GRPCJob(context.Background(), &v1.GRPCMonitor{
+			Uri:     closedGRPCPort(t),
+			TlsMode: "plaintext",
+			Timeout: 200,
+			Retry:   -1,
+		}, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, 3, data.Attempts)
+	})
 }
