@@ -219,11 +219,13 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			log.Ctx(ctx).Error().Err(e).Msg("failed to send event to tinybird")
 			return response, e
 		}
+		now := time.Now().UTC().UnixMilli()
 		data := ICMPData{
 			Attempts:      called,
 			ID:            id.String(),
 			WorkspaceID:   workspaceId,
 			CronTimestamp: req.CronTimestamp,
+			Timestamp:     now,
 			ErrorMessage:  err.Error(),
 			Region:        h.Region,
 			MonitorID:     monitorId,
@@ -249,6 +251,8 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 		// with an empty jobType and region — a shape no caller can parse.
 		response.JobType = "icmp"
 		response.Region = h.Region
+		response.Timestamp = now
+		response.ErrorMessage = err.Error()
 		response.Error = 1
 	}
 
