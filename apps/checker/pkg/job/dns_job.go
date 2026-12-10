@@ -61,7 +61,11 @@ func evaluateRecordAssertions(recordAssertions []*v1.RecordAssertion, res *check
 		case request.RecordAAAA:
 			isSuccessful = assert.RecordEvaluate(res.AAAA)
 		case request.RecordCNAME:
-			isSuccessful = assert.RecordEvaluate([]string{res.CNAME})
+			var cnames []string
+			if res.CNAME != "" {
+				cnames = []string{res.CNAME}
+			}
+			isSuccessful = assert.RecordEvaluate(cnames)
 		case request.RecordMX:
 			isSuccessful = assert.RecordEvaluate(res.MX)
 		case request.RecordNS:
