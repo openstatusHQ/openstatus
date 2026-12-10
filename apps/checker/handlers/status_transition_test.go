@@ -220,12 +220,88 @@ func TestRunDNSCheck_PreCancelledContextIsNotReportedHealthy(t *testing.T) {
 	calls := recordStatusUpdates(t)
 	h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
 
-	data, err := h.RunDNSCheck(ctx, request.DNSCheckerRequest{
+	_, err := h.RunDNSCheck(ctx, request.DNSCheckerRequest{
 		URI: "openstatus.dev", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
 	})
-	require.NoError(t, err)
-	assert.Equal(t, uint8(1), data.Error)
-	assert.Equal(t, "error", data.RequestStatus)
-	require.Len(t, *calls, 1)
-	assert.Equal(t, "error", (*calls)[0].Status)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, sent)
+	assert.Empty(t, *calls)
+}
+
+func TestRunHTTPCheck_CancelledContextSkipsRecording(t *testing.T) {
+	t.Run("pre-cancelled context skips tinybird and status updates", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		var sent [][]byte
+		calls := recordStatusUpdates(t)
+		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
+
+		_, err := h.RunHTTPCheck(ctx, request.HttpCheckerRequest{
+			URL: "https://openstat.us", Method: http.MethodGet, WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Empty(t, sent)
+		assert.Empty(t, *calls)
+	})
+
+	t.Run("mid-attempt cancellation returning nil error skips recording", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		prevHTTP := httpCheck
+		httpCheck = func(_ context.Context, _ *http.Client, _ request.HttpCheckerRequest) (checker.Response, error) {
+			cancel()
+			return checker.Response{Error: "context canceled"}, nil
+		}
+		t.Cleanup(func() { httpCheck = prevHTTP })
+
+		var sent [][]byte
+		calls := recordStatusUpdates(t)
+		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
+
+		_, err := h.RunHTTPCheck(ctx, request.HttpCheckerRequest{
+			URL: "https://openstat.us", Method: http.MethodGet, WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Empty(t, sent)
+		assert.Empty(t, *calls)
+	})
+}
+
+func TestRunTCPCheck_CancelledContextSkipsRecording(t *testing.T) {
+	t.Run("pre-cancelled context skips tinybird and status updates", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		var sent [][]byte
+		calls := recordStatusUpdates(t)
+		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
+
+		_, err := h.RunTCPCheck(ctx, request.TCPCheckerRequest{
+			URI: "example.com:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Empty(t, sent)
+		assert.Empty(t, *calls)
+	})
+
+	t.Run("mid-attempt cancellation skips tinybird and status updates", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		prevTCP := pingTCP
+		pingTCP = func(c context.Context, _ int64, _ string) (checker.TCPResponseTiming, error) {
+			cancel()
+			return checker.TCPResponseTiming{}, c.Err()
+		}
+		t.Cleanup(func() { pingTCP = prevTCP })
+
+		var sent [][]byte
+		calls := recordStatusUpdates(t)
+		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
+
+		_, err := h.RunTCPCheck(ctx, request.TCPCheckerRequest{
+			URI: "example.com:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+		})
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Empty(t, sent)
+		assert.Empty(t, *calls)
+	})
 }

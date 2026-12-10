@@ -2,6 +2,7 @@ package checker_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ func skipIfNoICMP(t *testing.T, err error) {
 }
 
 func TestPingICMP_Loopback(t *testing.T) {
-	res, err := checker.PingICMP(2000, "127.0.0.1")
+	res, err := checker.PingICMP(context.Background(), 2000, "127.0.0.1")
 	skipIfNoICMP(t, err)
 	if err != nil {
 		t.Fatalf("PingICMP() error = %v", err)
@@ -40,7 +41,7 @@ func TestPingICMP_Loopback(t *testing.T) {
 }
 
 func TestPingICMP_ResolveError(t *testing.T) {
-	_, err := checker.PingICMP(1000, "nonexistent-host-openstatus-test.invalid")
+	_, err := checker.PingICMP(context.Background(), 1000, "nonexistent-host-openstatus-test.invalid")
 	if err == nil {
 		t.Fatal("PingICMP() expected a resolve error, got nil")
 	}
@@ -48,10 +49,13 @@ func TestPingICMP_ResolveError(t *testing.T) {
 
 func TestPingICMP_Timeout(t *testing.T) {
 	// 192.0.2.1 is TEST-NET-1 (RFC 5737): routable-looking but never answers.
-	res, err := checker.PingICMP(1000, "192.0.2.1")
+	res, err := checker.PingICMP(context.Background(), 1000, "192.0.2.1")
 	skipIfNoICMP(t, err)
 	if err == nil {
 		t.Fatalf("PingICMP() expected timeout error, got %+v", res)
+	}
+	if err.Error() != "timeout" {
+		t.Fatalf("PingICMP() error = %q, want %q", err.Error(), "timeout")
 	}
 }
 
@@ -59,7 +63,7 @@ func TestPingICMP_Timeout(t *testing.T) {
 // broke before the first packet and every check reported "no reply" without
 // probing. Callers that omit the field must still get a real check.
 func TestPingICMP_ZeroTimeoutStillProbes(t *testing.T) {
-	res, err := checker.PingICMP(0, "127.0.0.1")
+	res, err := checker.PingICMP(context.Background(), 0, "127.0.0.1")
 	skipIfNoICMP(t, err)
 	if err != nil {
 		t.Fatalf("PingICMP() with a zero timeout must still probe, got %v", err)
@@ -82,7 +86,7 @@ func TestPingICMP_RespectsTimeoutDuringDNSResolution(t *testing.T) {
 	})
 
 	start := time.Now()
-	_, err := checker.PingICMP(150, "slow.invalid")
+	_, err := checker.PingICMP(context.Background(), 150, "slow.invalid")
 	elapsed := time.Since(start)
 
 	if err == nil {
@@ -93,5 +97,46 @@ func TestPingICMP_RespectsTimeoutDuringDNSResolution(t *testing.T) {
 	}
 	if elapsed > 1000*time.Millisecond {
 		t.Errorf("PingICMP() took %v, expected DNS resolution to stop near the 150ms timeout", elapsed)
+	}
+}
+
+func TestPingICMP_CancelsInFlightOnContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+
+	start := time.Now()
+	_, err := checker.PingICMP(ctx, 5000, "192.0.2.1")
+	elapsed := time.Since(start)
+	skipIfNoICMP(t, err)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if elapsed >= 500*time.Millisecond {
+		t.Fatalf("PingICMP() took %v after context cancellation, expected <500ms", elapsed)
+	}
+}
+
+func TestPingICMP_CallerCancelAfterReplyReturnsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+
+	_, err := checker.PingICMP(ctx, 2000, "127.0.0.1")
+	skipIfNoICMP(t, err)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled when caller cancels mid-probe, got %v", err)
+	}
+}
+
+func TestPingICMP_ProbeTimeoutDuringInterPacketWaitKeepsReplies(t *testing.T) {
+	res, err := checker.PingICMP(context.Background(), 50, "127.0.0.1")
+	skipIfNoICMP(t, err)
+
+	if err != nil {
+		t.Fatalf("expected per-probe timeout after at least one reply to succeed, got %v", err)
+	}
+	if res.PacketsReceived == 0 {
+		t.Fatalf("expected at least 1 received packet, got %+v", res)
 	}
 }

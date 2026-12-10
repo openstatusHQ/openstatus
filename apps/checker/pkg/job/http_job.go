@@ -127,6 +127,9 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 	op := func() (*HttpPrivateRegionData, error) {
 		called++
 		res, err := checker.Http(ctx, requestClient, req)
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		if err != nil {
 			return nil, fmt.Errorf("unable to ping: %w", err)
 		}
@@ -240,7 +243,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 
 	resp, err := backoff.Retry(ctx, op, backoff.WithMaxTries(uint(retry)), backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxElapsedTime(httpJobRetryBudget))
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		if err != nil && lastRes.Error == "" {
 			lastRes.Error = err.Error()
 		}

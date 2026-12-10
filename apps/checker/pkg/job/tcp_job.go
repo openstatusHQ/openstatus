@@ -57,6 +57,9 @@ func (jobRunner) TCPJob(ctx context.Context, monitor *v1.TCPMonitor, region stri
 		called++
 		res, err := checker.PingTCP(ctx, monitor.Timeout, monitor.Uri)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, backoff.Permanent(ctx.Err())
+			}
 			if called < int(retry) {
 				return nil, fmt.Errorf("TCP connection failed: %w", err)
 			}
@@ -121,7 +124,9 @@ func (jobRunner) TCPJob(ctx context.Context, monitor *v1.TCPMonitor, region stri
 		backoff.WithBackOff(backoff.NewExponentialBackOff()),
 	)
 
-	recordTCPOtel(ctx, req, lastResult, region, err != nil)
+	if ctx.Err() == nil {
+		recordTCPOtel(ctx, req, lastResult, region, err != nil)
+	}
 
 	if err != nil {
 		return nil, fmt.Errorf("TCP job failed after %d retries: %w", retry, err)

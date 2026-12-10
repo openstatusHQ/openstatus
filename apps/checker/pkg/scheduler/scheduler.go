@@ -28,6 +28,7 @@ type MonitorManager struct {
 	Client    v1.PrivateLocationServiceClient
 	JobRunner job.JobRunner
 	Scheduler *tasks.Scheduler
+	Ctx       context.Context
 	mu        sync.Mutex
 	configs   map[string][]byte
 }
@@ -73,6 +74,11 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 		return
 	}
 
+	jobCtx := mm.Ctx
+	if jobCtx == nil {
+		jobCtx = context.Background()
+	}
+
 	currentIDs := make(map[string]struct{})
 
 	// HTTP monitors: start jobs for new monitors
@@ -93,7 +99,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			},
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 				monitor := m
-				c := context.Background()
+				c := jobCtx
 				log.Printf("Starting job for monitor %s (%s)", monitor.Id, monitor.Url)
 				data, err := mm.JobRunner.HTTPJob(c, monitor, res.Msg.Region)
 
@@ -154,7 +160,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 				monitor := m
-				c := context.Background()
+				c := jobCtx
 				log.Printf("Starting TCP job for monitor %s (%s)", monitor.Id, monitor.Uri)
 				data, err := mm.JobRunner.TCPJob(c, monitor, res.Msg.Region)
 				if err != nil {
@@ -207,7 +213,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 				monitor := m
-				c := context.Background()
+				c := jobCtx
 				log.Printf("Starting DNS job for monitor %s (%s)", monitor.Id, monitor.Uri)
 				data, err := mm.JobRunner.DNSJob(c, monitor)
 				if err != nil {
@@ -258,7 +264,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 				FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 					monitor := m
-					c := context.Background()
+					c := jobCtx
 					log.Printf("Starting ICMP job for monitor %s (%s)", monitor.Id, monitor.Uri)
 					data, err := mm.JobRunner.ICMPJob(c, monitor, res.Msg.Region)
 					if err != nil {
@@ -314,7 +320,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 				FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 					monitor := m
-					c := context.Background()
+					c := jobCtx
 					log.Printf("Starting gRPC job for monitor %s (%s)", monitor.Id, monitor.Uri)
 					data, err := mm.JobRunner.GRPCJob(c, monitor, res.Msg.Region)
 					if err != nil {

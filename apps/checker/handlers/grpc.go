@@ -42,8 +42,9 @@ type GRPCData struct {
 	Error uint8 `json:"error"`
 }
 
-func grpcCheck(req request.GRPCCheckerRequest) (checker.GRPCResult, error) {
+func grpcCheck(ctx context.Context, req request.GRPCCheckerRequest) (checker.GRPCResult, error) {
 	return checker.CheckGRPC(
+		ctx,
 		req.Timeout,
 		req.URI,
 		req.Service,
@@ -132,7 +133,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 
 	op := func() (struct{}, error) {
 		called++
-		res, err := grpcCheck(req)
+		res, err := grpcCheck(ctx, req)
 		lastResult = res
 		if err != nil {
 			// Only a call that never reached the server is worth repeating. A
@@ -213,6 +214,9 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
 		// A marshal failure leaves the column empty rather than dropping the row:
 		// the rest of the failure record is still worth ingesting.
 		timingAsString, timingErr := json.Marshal(lastResult.Timing)
@@ -262,7 +266,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 		response.GRPCCode = lastResult.GRPCCode
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordGRPCMetrics(ctx, req, response, h.Region)
 	}
 
@@ -322,7 +326,7 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 
 	op := func() (struct{}, error) {
 		timestamp := time.Now().UTC().UnixMilli()
-		res, err := grpcCheck(req)
+		res, err := grpcCheck(ctx, req)
 		lastResult = res
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to check grpc %s", err)

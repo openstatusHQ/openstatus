@@ -69,15 +69,25 @@ type ICMPResponse struct {
 	Error           uint8              `json:"error,omitempty"`
 }
 
-func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
+func PingICMP(parentCtx context.Context, timeoutMs int64, hostname string) (ICMPResult, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	if parentCtx.Err() != nil {
+		return ICMPResult{}, parentCtx.Err()
+	}
 	if timeoutMs <= 0 {
 		timeoutMs = icmpDefaultTimeout
 	}
 
-	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
+	probeCtx, cancel := context.WithTimeout(parentCtx, time.Duration(timeoutMs)*time.Millisecond)
+	defer cancel()
 
-	dst, err := resolveICMPTarget(deadline, hostname)
+	dst, err := resolveICMPTarget(probeCtx, hostname)
 	if err != nil {
+		if parentCtx.Err() != nil {
+			return ICMPResult{}, parentCtx.Err()
+		}
 		return ICMPResult{}, fmt.Errorf("resolve error: %w", err)
 	}
 	if err := guardIP(dst.IP); err != nil {
@@ -96,12 +106,13 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 		udpNetwork, rawNetwork, proto, echoType = "udp6", "ip6:ipv6-icmp", ipv6.ICMPTypeEchoRequest.Protocol(), ipv6.ICMPTypeEchoRequest
 	}
 
-	conn, isRaw, err := listenICMP(udpNetwork, rawNetwork)
+	conn, isRaw, err := listenICMPFn(udpNetwork, rawNetwork)
 	if err != nil {
 		return ICMPResult{}, fmt.Errorf("icmp socket error: %w", err)
 	}
 	defer conn.Close()
 
+	deadline, _ := probeCtx.Deadline()
 	id := nextEchoID()
 
 	timing := ICMPResponseTiming{RTTs: make([]int64, 0, icmpPacketCount)}
@@ -109,9 +120,19 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 	var packetsSent uint8
 	var lastErr error
 
+sendLoop:
 	for seq := 0; seq < icmpPacketCount; seq++ {
 		if seq > 0 {
-			time.Sleep(icmpPacketInterval)
+			timer := time.NewTimer(icmpPacketInterval)
+			select {
+			case <-timer.C:
+			case <-probeCtx.Done():
+				timer.Stop()
+				if parentCtx.Err() != nil {
+					return ICMPResult{}, parentCtx.Err()
+				}
+				break sendLoop
+			}
 		}
 
 		remaining := time.Until(deadline)
@@ -119,16 +140,30 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 			break
 		}
 		perPacket := remaining / time.Duration(icmpPacketCount-seq)
+		packetDeadline := time.Now().Add(perPacket)
+		if packetDeadline.After(deadline) {
+			packetDeadline = deadline
+		}
 		packetsSent++
 
-		rtt, err := sendEcho(conn, isRaw, proto, echoType, dst, id, seq, time.Now().Add(perPacket))
+		rtt, err := sendEcho(parentCtx, conn, isRaw, proto, echoType, dst, id, seq, packetDeadline)
 		if err != nil {
+			if parentCtx.Err() != nil {
+				return ICMPResult{}, parentCtx.Err()
+			}
 			lastErr = err
 			timing.RTTs = append(timing.RTTs, -1)
+			if probeCtx.Err() != nil {
+				break sendLoop
+			}
 			continue
 		}
 		timing.RTTs = append(timing.RTTs, rtt)
 		received = append(received, rtt)
+	}
+
+	if parentCtx.Err() != nil {
+		return ICMPResult{}, parentCtx.Err()
 	}
 
 	if len(received) == 0 {
@@ -159,6 +194,10 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 	}, nil
 }
 
+var listenICMPFn = func(udpNetwork, rawNetwork string) (net.PacketConn, bool, error) {
+	return listenICMP(udpNetwork, rawNetwork)
+}
+
 // listenICMP prefers an unprivileged datagram socket and falls back to a raw
 // socket when the runtime lacks ping_group_range but holds CAP_NET_RAW.
 func listenICMP(udpNetwork, rawNetwork string) (*icmp.PacketConn, bool, error) {
@@ -179,7 +218,27 @@ func listenICMP(udpNetwork, rawNetwork string) (*icmp.PacketConn, bool, error) {
 	return rawConn, true, nil
 }
 
-func sendEcho(conn *icmp.PacketConn, isRaw bool, proto int, echoType icmp.Type, dst *net.IPAddr, id, seq int, deadline time.Time) (int64, error) {
+func resolveICMPTarget(ctx context.Context, hostname string) (*net.IPAddr, error) {
+	if addr, err := netip.ParseAddr(hostname); err == nil {
+		return &net.IPAddr{IP: net.IP(addr.AsSlice()), Zone: addr.Zone()}, nil
+	}
+
+	addrs, err := resolver.LookupIPAddr(ctx, hostname)
+	if err != nil {
+		return nil, err
+	}
+	if len(addrs) == 0 {
+		return nil, fmt.Errorf("no such host %s", hostname)
+	}
+	for i := range addrs {
+		if addrs[i].IP.To4() != nil {
+			return &addrs[i], nil
+		}
+	}
+	return &addrs[0], nil
+}
+
+func sendEcho(ctx context.Context, conn net.PacketConn, isRaw bool, proto int, echoType icmp.Type, dst *net.IPAddr, id, seq int, deadline time.Time) (int64, error) {
 	var writeAddr net.Addr = &net.UDPAddr{IP: dst.IP, Zone: dst.Zone}
 	if isRaw {
 		writeAddr = &net.IPAddr{IP: dst.IP, Zone: dst.Zone}
@@ -199,8 +258,16 @@ func sendEcho(conn *icmp.PacketConn, isRaw bool, proto int, echoType icmp.Type, 
 		return 0, err
 	}
 
+	stop := context.AfterFunc(ctx, func() {
+		_ = conn.SetDeadline(time.Now())
+	})
+	defer stop()
+
 	start := time.Now()
 	if _, err := conn.WriteTo(wb, writeAddr); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return 0, ctxErr
+		}
 		return 0, fmt.Errorf("write error: %w", err)
 	}
 
@@ -208,6 +275,9 @@ func sendEcho(conn *icmp.PacketConn, isRaw bool, proto int, echoType icmp.Type, 
 	for {
 		n, peer, err := conn.ReadFrom(rb)
 		if err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return 0, ctxErr
+			}
 			if ne, ok := err.(net.Error); ok && ne.Timeout() {
 				return 0, fmt.Errorf("timeout")
 			}
@@ -286,29 +356,6 @@ func provokedByProbe(data []byte, proto, id, seq int, isRaw bool) bool {
 	// Same asymmetry as the echo path: the kernel owns the id on datagram
 	// sockets, so only raw probes can match on it.
 	return echo.Seq == seq && (!isRaw || echo.ID == id)
-}
-
-func resolveICMPTarget(deadline time.Time, hostname string) (*net.IPAddr, error) {
-	if addr, err := netip.ParseAddr(hostname); err == nil {
-		return &net.IPAddr{IP: net.IP(addr.AsSlice()), Zone: addr.Zone()}, nil
-	}
-
-	ctx, cancel := context.WithDeadline(context.Background(), deadline)
-	defer cancel()
-
-	addrs, err := resolver.LookupIPAddr(ctx, hostname)
-	if err != nil {
-		return nil, err
-	}
-	if len(addrs) == 0 {
-		return nil, fmt.Errorf("no such host %s", hostname)
-	}
-	for i := range addrs {
-		if addrs[i].IP.To4() != nil {
-			return &addrs[i], nil
-		}
-	}
-	return &addrs[0], nil
 }
 
 // matchEchoReply verifies that an incoming *icmp.Echo message is an Echo Reply

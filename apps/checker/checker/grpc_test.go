@@ -2,6 +2,7 @@ package checker_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ func TestCheckGRPCServing(t *testing.T) {
 		},
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -48,7 +49,7 @@ func TestCheckGRPCNamedService(t *testing.T) {
 		},
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "checkout.v1.CheckoutService", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "checkout.v1.CheckoutService", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -67,7 +68,7 @@ func TestCheckGRPCNotServing(t *testing.T) {
 		delay: 30 * time.Millisecond,
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("NOT_SERVING is an answer, not a transport failure: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestCheckGRPCServiceUnknown(t *testing.T) {
 		},
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "missing.Service", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "missing.Service", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("an unknown service is an answer, not a transport failure: %v", err)
 	}
@@ -116,7 +117,7 @@ func TestCheckGRPCServiceUnknown(t *testing.T) {
 func TestCheckGRPCUnimplemented(t *testing.T) {
 	target := newHealthServer(t, healthServerOptions{omitHealthService: true})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("a reachable server without the health service still completed: %v", err)
 	}
@@ -142,7 +143,7 @@ func TestCheckGRPCUnimplemented(t *testing.T) {
 }
 
 func TestCheckGRPCConnectionRefused(t *testing.T) {
-	res, err := checker.CheckGRPC(5000, closedPort(t), "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, closedPort(t), "", checker.GRPCTLSModePlaintext, nil)
 	if err == nil {
 		t.Fatal("expected a transport failure")
 	}
@@ -168,7 +169,7 @@ func TestCheckGRPCTimeout(t *testing.T) {
 		delay: 2 * time.Second,
 	})
 
-	res, err := checker.CheckGRPC(200, target, "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 200, target, "", checker.GRPCTLSModePlaintext, nil)
 	if err == nil {
 		t.Fatal("expected a deadline failure")
 	}
@@ -181,7 +182,7 @@ func TestCheckGRPCTimeout(t *testing.T) {
 }
 
 func TestCheckGRPCInvalidTarget(t *testing.T) {
-	res, err := checker.CheckGRPC(5000, "api.example.com", "", checker.GRPCTLSModeTLS, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, "api.example.com", "", checker.GRPCTLSModeTLS, nil)
 	if err == nil {
 		t.Fatal("expected a portless target to be rejected")
 	}
@@ -196,7 +197,7 @@ func TestCheckGRPCInvalidTarget(t *testing.T) {
 // only route into the grpc.NewClient error branch: a merely unreachable target
 // constructs fine and fails later, on the call.
 func TestCheckGRPCUnparseableTarget(t *testing.T) {
-	res, err := checker.CheckGRPC(5000, "ho%zzst:443", "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, "ho%zzst:443", "", checker.GRPCTLSModePlaintext, nil)
 	if err == nil {
 		t.Fatal("expected an unparseable target to be rejected")
 	}
@@ -217,7 +218,7 @@ func TestCheckGRPCTLSInsecureAcceptsSelfSigned(t *testing.T) {
 		cert: &cert,
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModeTLSInsecure, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModeTLSInsecure, nil)
 	if err != nil {
 		t.Fatalf("tls_insecure must accept a self-signed certificate: %v", err)
 	}
@@ -238,7 +239,7 @@ func TestCheckGRPCTLSRejectsSelfSigned(t *testing.T) {
 		cert: &cert,
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModeTLS, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModeTLS, nil)
 	if err == nil {
 		t.Fatal("tls mode must reject a self-signed certificate")
 	}
@@ -260,7 +261,7 @@ func TestCheckGRPCTLSAgainstPlaintextServer(t *testing.T) {
 		},
 	})
 
-	if _, err := checker.CheckGRPC(2000, target, "", checker.GRPCTLSModeTLS, nil); err == nil {
+	if _, err := checker.CheckGRPC(context.Background(), 2000, target, "", checker.GRPCTLSModeTLS, nil); err == nil {
 		t.Fatal("expected TLS against a plaintext server to fail")
 	}
 }
@@ -272,7 +273,7 @@ func TestCheckGRPCMetadataReachesTheServer(t *testing.T) {
 		},
 	})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext,
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModePlaintext,
 		map[string]string{"authorization": "Bearer token"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -363,7 +364,7 @@ func TestCheckGRPC_DNSTimingRunsThroughDialer(t *testing.T) {
 
 	useGRPCStubDNS(t, 25*time.Millisecond, "grpc-dns.example", nil, [][4]byte{{127, 0, 0, 1}})
 
-	res, err := checker.CheckGRPC(5000, net.JoinHostPort("grpc-dns.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, net.JoinHostPort("grpc-dns.example", port), "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -393,7 +394,7 @@ func TestCheckGRPC_FallsBackAcrossResolvedIPs(t *testing.T) {
 		[][4]byte{{127, 0, 0, 1}},
 	)
 
-	res, err := checker.CheckGRPC(5000, net.JoinHostPort("grpc-dualstack.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, net.JoinHostPort("grpc-dualstack.example", port), "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("expected fallback to IPv4 loopback to succeed, got %v", err)
 	}
@@ -405,7 +406,7 @@ func TestCheckGRPC_FallsBackAcrossResolvedIPs(t *testing.T) {
 func TestCheckGRPC_UnimplementedClearsIncompleteTransferPhase(t *testing.T) {
 	target := newHealthServer(t, healthServerOptions{omitHealthService: true})
 
-	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 5000, target, "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -436,11 +437,37 @@ func TestCheckGRPC_BlackholedFirstIPFallsBackWithinTimeout(t *testing.T) {
 		return d.DialContext(attemptCtx, "tcp", addr)
 	})
 
-	res, err := checker.CheckGRPC(400, net.JoinHostPort("grpc-blackhole.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	res, err := checker.CheckGRPC(context.Background(), 400, net.JoinHostPort("grpc-blackhole.example", port), "", checker.GRPCTLSModePlaintext, nil)
 	if err != nil {
 		t.Fatalf("expected fallback within 400ms probe budget to succeed, got %v", err)
 	}
 	if !res.Completed || !res.Healthy {
 		t.Fatalf("expected healthy completed check after fallback, got %+v", res)
+	}
+}
+
+func TestCheckGRPC_CancelsInFlightOnContextCancel(t *testing.T) {
+	target := newHealthServer(t, healthServerOptions{
+		statuses: map[string]grpc_health_v1.HealthCheckResponse_ServingStatus{
+			"": grpc_health_v1.HealthCheckResponse_SERVING,
+		},
+		delay: 2 * time.Second,
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+
+	start := time.Now()
+	res, err := checker.CheckGRPC(ctx, 5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	elapsed := time.Since(start)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
+	if res.Completed {
+		t.Fatalf("expected incomplete result on cancellation, got %+v", res)
+	}
+	if elapsed >= 500*time.Millisecond {
+		t.Fatalf("CheckGRPC() took %v after context cancellation, expected <500ms", elapsed)
 	}
 }

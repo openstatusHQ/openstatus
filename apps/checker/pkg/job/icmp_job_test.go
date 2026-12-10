@@ -2,6 +2,7 @@ package job_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -122,5 +123,22 @@ func TestICMPJob_SuccessUsesTinybirdStatusVocabulary(t *testing.T) {
 
 	if data.RequestStatus != "success" {
 		t.Errorf("a healthy ping must report \"success\", got %q", data.RequestStatus)
+	}
+}
+
+func TestICMPJob_CancelledContextReturnsErrorWithSingleRetry(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	data, err := job.NewJobRunner().ICMPJob(ctx, &v1.ICMPMonitor{
+		Uri:     "192.0.2.1",
+		Timeout: 1000,
+		Retry:   1,
+	}, "test-region")
+	if data != nil {
+		t.Fatalf("expected nil data on cancelled context, got %+v", data)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }
