@@ -1,11 +1,14 @@
 package checker_test
 
 import (
+	"context"
+	"net"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
+	"golang.org/x/net/dns/dnsmessage"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health/grpc_health_v1"
 )
@@ -276,5 +279,168 @@ func TestCheckGRPCMetadataReachesTheServer(t *testing.T) {
 	}
 	if !res.Healthy {
 		t.Fatalf("expected SERVING, got %+v", res)
+	}
+}
+
+func useGRPCStubDNS(t *testing.T, delay time.Duration, host string, aaaa [][16]byte, a [][4]byte) {
+	t.Helper()
+
+	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatalf("listen udp: %v", err)
+	}
+	t.Cleanup(func() { conn.Close() })
+
+	go func() {
+		buf := make([]byte, 512)
+		for {
+			n, peer, err := conn.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			var p dnsmessage.Parser
+			hdr, err := p.Start(buf[:n])
+			if err != nil {
+				continue
+			}
+			q, err := p.Question()
+			if err != nil {
+				continue
+			}
+			if delay > 0 {
+				time.Sleep(delay)
+			}
+			qname := strings.TrimSuffix(strings.ToLower(q.Name.String()), ".")
+			rcode := dnsmessage.RCodeNameError
+			if qname == host {
+				rcode = dnsmessage.RCodeSuccess
+			}
+			b := dnsmessage.NewBuilder(nil, dnsmessage.Header{
+				ID: hdr.ID, Response: true, Authoritative: true, RecursionAvailable: true, RCode: rcode,
+			})
+			_ = b.StartQuestions()
+			_ = b.Question(q)
+			_ = b.StartAnswers()
+			if rcode == dnsmessage.RCodeSuccess {
+				rh := dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60}
+				switch q.Type {
+				case dnsmessage.TypeA:
+					for _, ip := range a {
+						_ = b.AResource(rh, dnsmessage.AResource{A: ip})
+					}
+				case dnsmessage.TypeAAAA:
+					for _, ip := range aaaa {
+						_ = b.AAAAResource(rh, dnsmessage.AAAAResource{AAAA: ip})
+					}
+				}
+			}
+			if reply, err := b.Finish(); err == nil {
+				_, _ = conn.WriteToUDP(reply, peer)
+			}
+		}
+	}()
+
+	serverAddr := conn.LocalAddr().String()
+	checker.SetResolverForTest(t, &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "udp", serverAddr)
+		},
+	})
+}
+
+func TestCheckGRPC_DNSTimingRunsThroughDialer(t *testing.T) {
+	target := newHealthServer(t, healthServerOptions{
+		statuses: map[string]grpc_health_v1.HealthCheckResponse_ServingStatus{
+			"": grpc_health_v1.HealthCheckResponse_SERVING,
+		},
+	})
+	_, port, err := net.SplitHostPort(target)
+	if err != nil {
+		t.Fatalf("split host port: %v", err)
+	}
+
+	useGRPCStubDNS(t, 25*time.Millisecond, "grpc-dns.example", nil, [][4]byte{{127, 0, 0, 1}})
+
+	res, err := checker.CheckGRPC(5000, net.JoinHostPort("grpc-dns.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.Healthy {
+		t.Fatalf("expected healthy check, got %+v", res)
+	}
+	if dnsMs := res.Timing.DnsDone - res.Timing.DnsStart; dnsMs < 20 {
+		t.Fatalf("expected DNS timing to capture resolver delay (>=20ms), got %dms (%+v)", dnsMs, res.Timing)
+	}
+}
+
+func TestCheckGRPC_FallsBackAcrossResolvedIPs(t *testing.T) {
+	target := newHealthServer(t, healthServerOptions{
+		statuses: map[string]grpc_health_v1.HealthCheckResponse_ServingStatus{
+			"": grpc_health_v1.HealthCheckResponse_SERVING,
+		},
+	})
+	_, port, err := net.SplitHostPort(target)
+	if err != nil {
+		t.Fatalf("split host port: %v", err)
+	}
+
+	// ::1 is not listening on port (health server binds 127.0.0.1), so dialing
+	// must fall back to 127.0.0.1 and succeed.
+	useGRPCStubDNS(t, 0, "grpc-dualstack.example",
+		[][16]byte{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
+		[][4]byte{{127, 0, 0, 1}},
+	)
+
+	res, err := checker.CheckGRPC(5000, net.JoinHostPort("grpc-dualstack.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	if err != nil {
+		t.Fatalf("expected fallback to IPv4 loopback to succeed, got %v", err)
+	}
+	if !res.Healthy {
+		t.Fatalf("expected healthy check after IP fallback, got %+v", res)
+	}
+}
+
+func TestCheckGRPC_UnimplementedClearsIncompleteTransferPhase(t *testing.T) {
+	target := newHealthServer(t, healthServerOptions{omitHealthService: true})
+
+	res, err := checker.CheckGRPC(5000, target, "", checker.GRPCTLSModePlaintext, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.Timing.TransferStart != 0 || res.Timing.TransferDone != 0 {
+		t.Fatalf("expected incomplete transfer phase to be cleared on UNIMPLEMENTED, got %+v", res.Timing)
+	}
+}
+
+func TestCheckGRPC_BlackholedFirstIPFallsBackWithinTimeout(t *testing.T) {
+	target := newHealthServer(t, healthServerOptions{
+		statuses: map[string]grpc_health_v1.HealthCheckResponse_ServingStatus{
+			"": grpc_health_v1.HealthCheckResponse_SERVING,
+		},
+	})
+	_, port, err := net.SplitHostPort(target)
+	if err != nil {
+		t.Fatalf("split host port: %v", err)
+	}
+
+	useGRPCStubDNS(t, 0, "grpc-blackhole.example", nil, [][4]byte{{192, 0, 2, 1}, {127, 0, 0, 1}})
+	checker.SetGRPCTCPDialForTest(t, func(attemptCtx context.Context, addr string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(addr)
+		if err == nil && host == "192.0.2.1" {
+			<-attemptCtx.Done()
+			return nil, attemptCtx.Err()
+		}
+		var d net.Dialer
+		return d.DialContext(attemptCtx, "tcp", addr)
+	})
+
+	res, err := checker.CheckGRPC(400, net.JoinHostPort("grpc-blackhole.example", port), "", checker.GRPCTLSModePlaintext, nil)
+	if err != nil {
+		t.Fatalf("expected fallback within 400ms probe budget to succeed, got %v", err)
+	}
+	if !res.Completed || !res.Healthy {
+		t.Fatalf("expected healthy completed check after fallback, got %+v", res)
 	}
 }
