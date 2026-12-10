@@ -71,6 +71,8 @@ func (h Handler) TCPHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, nil)
 }
 
+var pingTCP = checker.PingTCP
+
 // RunTCPCheck probes and records one cron TCP check. A nil error means the
 // result was recorded, whether the monitor passed or not.
 func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest) (checker.TCPResponse, error) {
@@ -105,7 +107,7 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 
 	op := func() (struct{}, error) {
 		called++
-		res, err := checker.PingTCP(ctx, req.Timeout, req.URI)
+		res, err := pingTCP(ctx, req.Timeout, req.URI)
 
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to check tcp %s", err)
@@ -117,17 +119,6 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 		}
 
 		latency := res.TCPDone - res.TCPStart
-
-		var requestStatus = ""
-		switch req.Status {
-		case "active":
-			requestStatus = "success"
-		case "error":
-			requestStatus = "error"
-
-		case "degraded":
-			requestStatus = "degraded"
-		}
 
 		id, err := uuid.NewV7()
 		if err != nil {
@@ -148,7 +139,6 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 			CronTimestamp: req.CronTimestamp,
 			Trigger:       trigger,
 			URI:           req.URI,
-			RequestStatus: requestStatus,
 		}
 
 		response = checker.TCPResponse{
@@ -162,39 +152,16 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 			JobType: "tcp",
 		}
 
-		if req.DegradedAfter == 0 && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, true, latency, req.DegradedAfter)
+		data.RequestStatus = reqStatus
+		if changed {
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "active",
+				Status:        newStatus,
 				Region:        h.Region,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       latency,
 			})
-			data.RequestStatus = "success"
-		}
-
-		if (req.DegradedAfter > 0 && latency < req.DegradedAfter) && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "success"
-
-		}
-
-		if req.DegradedAfter > 0 && latency > req.DegradedAfter && req.Status != "degraded" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "degraded"
-
 		}
 
 		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
@@ -230,13 +197,15 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
 			recordErr = err
 		}
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "error",
-			Message:       err.Error(),
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-		})
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
 
 		response.Error = 1
 	}
