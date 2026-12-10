@@ -102,12 +102,16 @@ export function MonthTableCell({
   name,
   selected,
   tone = "foreground",
+  note,
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof TableCell> & {
   name?: boolean;
   selected?: boolean;
   tone?: keyof typeof CELL_TONE;
+  /** Read out after the value: what the tone says in color, in words. */
+  note?: string;
 }) {
   return (
     <TableCell
@@ -118,6 +122,9 @@ export function MonthTableCell({
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {note ? <span className="sr-only">, {note}</span> : null}
+    </TableCell>
   );
 }

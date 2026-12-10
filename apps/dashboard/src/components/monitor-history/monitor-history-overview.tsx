@@ -54,6 +54,7 @@ import {
 } from "@/components/content/layout/empty-state";
 import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incident-row";
 import { dayKey } from "@/data/activity.client";
+import { isBelowThreshold } from "@/data/history-highlight.client";
 import {
   type CheckSource,
   type Checks,
@@ -129,9 +130,6 @@ function DayCard({
   );
 }
 
-const missedTarget = (value: number | null, target: number | null) =>
-  target !== null && value !== null && value < target;
-
 /** Red when a threshold is set and the value is under it. */
 function Judged({
   value,
@@ -142,7 +140,7 @@ function Judged({
   target: number | null;
   children: React.ReactNode;
 }) {
-  return missedTarget(value, target) ? (
+  return isBelowThreshold(value, target) ? (
     <Text tone="destructive">{children}</Text>
   ) : (
     children
@@ -256,6 +254,7 @@ export function MonitorHistoryOverview({
     [incidents, requests, runs, now],
   );
 
+  const belowNote = `below ${target}%`;
   const rows: {
     source: HistorySource;
     value: (m: HistoryMonth) => number | null;
@@ -266,7 +265,7 @@ export function MonitorHistoryOverview({
     {
       source: "outages",
       value: (m) => m.availability,
-      missed: (m) => missedTarget(m.availability, target),
+      missed: (m) => isBelowThreshold(m.availability, target),
       title: (m) =>
         m.downtimeMs > 0
           ? `${formatDurationShort(m.downtimeMs)} down`
@@ -277,7 +276,8 @@ export function MonitorHistoryOverview({
       (key) => ({
         source: key,
         value: (m: HistoryMonth) => checkSuccess(m[key]),
-        missed: (m: HistoryMonth) => missedTarget(checkSuccess(m[key]), target),
+        missed: (m: HistoryMonth) =>
+          isBelowThreshold(checkSuccess(m[key]), target),
         title: (m: HistoryMonth) => {
           const c = m[key];
           return c ? `${formatNumber(c.error)} ${key} failed` : undefined;
@@ -399,6 +399,7 @@ export function MonitorHistoryOverview({
                           ? "destructive"
                           : "foreground"
                     }
+                    note={row.missed(m) ? belowNote : undefined}
                     title={row.title(m)}
                   >
                     {formatAvailability(value)}
@@ -409,9 +410,12 @@ export function MonitorHistoryOverview({
                 tone={
                   row.total === null
                     ? "faint"
-                    : missedTarget(row.total, target)
+                    : isBelowThreshold(row.total, target)
                       ? "destructive"
                       : "foreground"
+                }
+                note={
+                  isBelowThreshold(row.total, target) ? belowNote : undefined
                 }
               >
                 {formatAvailability(row.total)}

@@ -51,6 +51,7 @@ import {
   MonthTableRow,
 } from "@/components/content/history/month-table";
 import {
+  EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
@@ -272,6 +273,7 @@ export function HistoryOverview({
   );
   const missed = (value: number | null | undefined) =>
     isBelowThreshold(value, threshold);
+  const belowNote = `below ${threshold}%`;
   const selectedValues = rows.flatMap((row) => {
     const value = row.months[selected];
     return value ? [value.percentage] : [];
@@ -324,68 +326,82 @@ export function HistoryOverview({
           components={rows.length}
         />
       </Activity>
-      <MonthTable footer={<DataTablePaginationSimple table={table} />}>
-        <TableHeader>
-          <MonthTableRow>
-            <MonthTableHead name>Component</MonthTableHead>
-            {desc.map((key, i) => (
-              <MonthTableHead key={key} selected={key === selected}>
-                <MonthTableMonth
-                  aria-label={monthKeyToFullLabel(key)}
-                  aria-pressed={key === selected}
-                  onClick={() => setSelected(key)}
-                >
-                  {monthLabel(key, i)}
-                </MonthTableMonth>
-              </MonthTableHead>
-            ))}
-            <MonthTableHead>Total</MonthTableHead>
-          </MonthTableRow>
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.map(({ original: row }) => (
-            <MonthTableRow key={row.component.id}>
-              <MonthTableCell name title={row.component.name}>
-                {row.component.name}
-              </MonthTableCell>
-              {desc.map((key) => {
-                const value = row.months[key]?.percentage ?? null;
-                return (
-                  <MonthTableCell
-                    key={key}
-                    selected={key === selected}
-                    tone={
-                      value === null
-                        ? "faint"
-                        : missed(value)
-                          ? "destructive"
-                          : "foreground"
-                    }
-                    title={
-                      value === null
-                        ? undefined
-                        : `${formatDowntime(downtimeMinutes(value, key, timeZone), row.unit !== "time")} down${missed(value) ? `, below ${threshold}%` : ""}`
-                    }
+      {rows.length === 0 ? (
+        <EmptyStateContainer>
+          <EmptyStateMedia>
+            <Calendar />
+          </EmptyStateMedia>
+          <EmptyStateTitle>No components</EmptyStateTitle>
+          <EmptyStateDescription>
+            Add components to the page to track their uptime.
+          </EmptyStateDescription>
+        </EmptyStateContainer>
+      ) : (
+        <MonthTable footer={<DataTablePaginationSimple table={table} />}>
+          <TableHeader>
+            <MonthTableRow>
+              <MonthTableHead name>Component</MonthTableHead>
+              {desc.map((key, i) => (
+                <MonthTableHead key={key} selected={key === selected}>
+                  <MonthTableMonth
+                    aria-label={monthKeyToFullLabel(key)}
+                    aria-pressed={key === selected}
+                    onClick={() => setSelected(key)}
                   >
-                    {pct(value)}
-                  </MonthTableCell>
-                );
-              })}
-              <MonthTableCell
-                tone={
-                  !row.total
-                    ? "faint"
-                    : missed(row.total.percentage)
-                      ? "destructive"
-                      : "foreground"
-                }
-              >
-                {pct(row.total?.percentage)}
-              </MonthTableCell>
+                    {monthLabel(key, i)}
+                  </MonthTableMonth>
+                </MonthTableHead>
+              ))}
+              <MonthTableHead>Total</MonthTableHead>
             </MonthTableRow>
-          ))}
-        </TableBody>
-      </MonthTable>
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map(({ original: row }) => (
+              <MonthTableRow key={row.component.id}>
+                <MonthTableCell name title={row.component.name}>
+                  {row.component.name}
+                </MonthTableCell>
+                {desc.map((key) => {
+                  const value = row.months[key]?.percentage ?? null;
+                  return (
+                    <MonthTableCell
+                      key={key}
+                      selected={key === selected}
+                      tone={
+                        value === null
+                          ? "faint"
+                          : missed(value)
+                            ? "destructive"
+                            : "foreground"
+                      }
+                      note={missed(value) ? belowNote : undefined}
+                      title={
+                        value === null
+                          ? undefined
+                          : `${formatDowntime(downtimeMinutes(value, key, timeZone), row.unit !== "time")} down${missed(value) ? `, below ${threshold}%` : ""}`
+                      }
+                    >
+                      {pct(value)}
+                    </MonthTableCell>
+                  );
+                })}
+                <MonthTableCell
+                  tone={
+                    !row.total
+                      ? "faint"
+                      : missed(row.total.percentage)
+                        ? "destructive"
+                        : "foreground"
+                  }
+                  note={missed(row.total?.percentage) ? belowNote : undefined}
+                >
+                  {pct(row.total?.percentage)}
+                </MonthTableCell>
+              </MonthTableRow>
+            ))}
+          </TableBody>
+        </MonthTable>
+      )}
       <Text as="p" tone="muted" size="sm">
         Pick a month for its days and events.
         {threshold !== null

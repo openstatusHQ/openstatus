@@ -14,10 +14,8 @@ export function useHighlightThreshold() {
   const [stored, setStored] = useLocalStorage<number | null>(STORAGE_KEY, null);
   const threshold =
     HIGHLIGHT_THRESHOLDS.find((value) => value === stored) ?? null;
-  return [
-    threshold,
-    setStored as (next: HighlightThreshold | null) => void,
-  ] as const;
+  const setThreshold: (next: HighlightThreshold | null) => void = setStored;
+  return [threshold, setThreshold] as const;
 }
 
 export function isBelowThreshold(
