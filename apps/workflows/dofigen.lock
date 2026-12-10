@@ -12,46 +12,14 @@ effective: |
   - /packages/error
   - /packages/tracker
   builders:
-    build:
-      fromImage:
-        path: node
-        digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
-      label:
-        org.opencontainers.image.stage: build
-        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
-        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
-      workdir: /app/apps/workflows
-      env:
-        NODE_ENV: production
-      copy:
-      - paths:
-        - .
-        target: /app/
-      - fromBuilder: install
-        paths:
-        - /app/node_modules
-        target: /app/node_modules
-      - fromBuilder: install
-        paths:
-        - /app/apps/workflows/node_modules
-        target: /app/apps/workflows/node_modules
-      - fromBuilder: install
-        paths:
-        - /app/packages
-        target: /app/packages
-      run:
-      - ./node_modules/.bin/tsdown
-      - mkdir -p /tmp/sc /app/data
-      - node scripts/sidecar-package.mjs /tmp/sc/package.json
-      - npm install --prefix /tmp/sc --omit=dev --no-package-lock --no-audit --no-fund
     install:
       fromImage:
         path: node
         digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       label:
-        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
-        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
         org.opencontainers.image.stage: install
+        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
+        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
       workdir: /app/
       run:
       - npm install -g corepack@0.36.0
@@ -124,18 +92,50 @@ effective: |
         source: packages/theme-store/package.json
       - target: packages/locales/package.json
         source: packages/locales/package.json
+    build:
+      fromImage:
+        path: node
+        digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
+      label:
+        org.opencontainers.image.stage: build
+        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
+        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
+      workdir: /app/apps/workflows
+      env:
+        NODE_ENV: production
+      copy:
+      - paths:
+        - .
+        target: /app/
+      - fromBuilder: install
+        paths:
+        - /app/node_modules
+        target: /app/node_modules
+      - fromBuilder: install
+        paths:
+        - /app/apps/workflows/node_modules
+        target: /app/apps/workflows/node_modules
+      - fromBuilder: install
+        paths:
+        - /app/packages
+        target: /app/packages
+      run:
+      - ./node_modules/.bin/tsdown
+      - mkdir -p /tmp/sc /app/data
+      - node scripts/sidecar-package.mjs /tmp/sc/package.json
+      - npm install --prefix /tmp/sc --omit=dev --no-package-lock --no-audit --no-fund
   fromImage:
     path: node
     digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
   label:
-    org.opencontainers.image.vendor: OpenStatus
     org.opencontainers.image.authors: OpenStatus Team
-    io.dofigen.version: 2.8.0
-    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
+    org.opencontainers.image.vendor: OpenStatus
     org.opencontainers.image.description: Background job processing and probe scheduling for OpenStatus
     org.opencontainers.image.title: OpenStatus Workflows
-    org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
     org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
+    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
+    io.dofigen.version: 2.9.0
+    org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
   user:
     user: '1000'
     group: '1000'

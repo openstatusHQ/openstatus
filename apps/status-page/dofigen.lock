@@ -3,10 +3,10 @@ effective: |
     install:
       fromImage:
         path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       label:
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
         org.opencontainers.image.base.name: docker.io/node:24-slim
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       workdir: /app
       env:
         PNPM_HOME: /pnpm
@@ -19,51 +19,35 @@ effective: |
       run:
       - corepack enable pnpm
       - pnpm install --frozen-lockfile --filter=@openstatus/status-page...
-    manifests:
-      fromImage:
-        path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
-      label:
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
-        org.opencontainers.image.base.name: docker.io/node:24-slim
-      workdir: /app
-      copy:
-      - paths:
-        - .
-        target: /app/
-      run:
-      - mkdir -p /out
-      - cp pnpm-workspace.yaml pnpm-lock.yaml package.json /out/
-      - find apps packages -name package.json -not -path '*/node_modules/*' -exec cp --parents {} /out/ \;
     builder:
       fromImage:
         path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       label:
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
         org.opencontainers.image.base.name: docker.io/node:24-slim
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       workdir: /app
       env:
-        UNKEY_TOKEN: test
+        OPENPANEL_CLIENT_SECRET: test
+        DATABASE_URL: http://libsql:8080
+        CRON_SECRET: test
+        UPSTASH_REDIS_REST_URL: https://test.upstash.io
         SELF_HOST: 'true'
         NEXT_PUBLIC_URL: http://localhost:3002
-        UNKEY_API_ID: test
-        CRON_SECRET: test
-        PATH: $PNPM_HOME:$PATH
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
-        STRIPE_SECRET_KEY: test
-        TEAM_ID_VERCEL: test
         PNPM_HOME: /pnpm
-        OPENPANEL_CLIENT_SECRET: test
-        VERCEL_AUTH_BEARER_TOKEN: test
-        UPSTASH_REDIS_REST_URL: https://test.upstash.io
-        RESEND_API_KEY: test
-        UPSTASH_REDIS_REST_TOKEN: test
         DATABASE_AUTH_TOKEN: test
-        TINY_BIRD_API_KEY: test
-        DATABASE_URL: http://libsql:8080
+        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
+        TEAM_ID_VERCEL: test
+        UNKEY_API_ID: test
         PROJECT_ID_VERCEL: test
+        STRIPE_SECRET_KEY: test
+        RESEND_API_KEY: test
         NODE_ENV: production
+        UPSTASH_REDIS_REST_TOKEN: test
+        TINY_BIRD_API_KEY: test
+        PATH: $PNPM_HOME:$PATH
+        VERCEL_AUTH_BEARER_TOKEN: test
+        UNKEY_TOKEN: test
       copy:
       - paths:
         - .
@@ -83,13 +67,29 @@ effective: |
       run:
       - corepack enable pnpm
       - pnpm turbo run build --filter=@openstatus/status-page
+    manifests:
+      fromImage:
+        path: node
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+      label:
+        org.opencontainers.image.base.name: docker.io/node:24-slim
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+      workdir: /app
+      copy:
+      - paths:
+        - .
+        target: /app/
+      run:
+      - mkdir -p /out
+      - cp pnpm-workspace.yaml pnpm-lock.yaml package.json /out/
+      - find apps packages -name package.json -not -path '*/node_modules/*' -exec cp --parents {} /out/ \;
   fromImage:
     path: node
-    digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
   label:
+    org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    io.dofigen.version: 2.9.0
     org.opencontainers.image.base.name: docker.io/node:24-slim
-    org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
-    io.dofigen.version: 2.8.0
   user:
     user: '1000'
     group: '1000'
@@ -133,7 +133,7 @@ images:
     library:
       node:
         24-slim:
-          digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+          digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
     hash: b437fe8dee3c2f2316613dddbd208efea26ed2981038fa3f94a92b5b11b7e63a
