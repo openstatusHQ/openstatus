@@ -111,6 +111,9 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
 		}
+		if r.Error != "" && r.Status != 0 {
+			return struct{}{}, fmt.Errorf("unable to ping: %s", r.Error)
+		}
 
 		timingAsString, err := json.Marshal(r.Timing)
 		if err != nil {

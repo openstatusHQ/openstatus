@@ -177,6 +177,36 @@ func Test_HttpDecodesBinaryBodyForAnyContentTypeCase(t *testing.T) {
 	assert.Equal(t, []byte("hello"), got)
 }
 
+type errReadCloser struct {
+	err error
+}
+
+func (e errReadCloser) Read([]byte) (int, error) { return 0, e.err }
+func (e errReadCloser) Close() error             { return nil }
+
+func Test_HttpBodyReadErrorReturnsResponseWithError(t *testing.T) {
+	hdr := make(http.Header)
+	hdr.Set("X-Test", "preserved")
+
+	client := NewTestClient(func(req *http.Request) *http.Response {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       errReadCloser{err: io.ErrUnexpectedEOF},
+			Header:     hdr,
+		}
+	})
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    "https://openstat.us",
+		Method: http.MethodGet,
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.Contains(t, res.Error, "Cannot read response body")
+	assert.Equal(t, "preserved", res.Headers["X-Test"])
+}
+
 func Test_HttpRequestIDHeader(t *testing.T) {
 	type customHeader = struct {
 		Key   string `json:"key"`
