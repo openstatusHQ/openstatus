@@ -1,7 +1,10 @@
 import { serve } from "@hono/node-server";
 import { dispose, getLogger } from "@logtape/logtape";
+import * as Sentry from "@sentry/node";
 
 import { shutdownOutbox, startOutboxConsumer } from "./checker/outbox";
+import { drainCheckerDispatches } from "./cron";
+import { closeCheckerPublisher } from "./cron/checker";
 import {
   drainScheduledTasks,
   startScheduler,
@@ -40,24 +43,27 @@ process.once("SIGTERM", () => {
         server.close(() => resolve()),
       );
       await stopScheduler();
-      // Requests in flight finish first, so none enqueues after the drains
-      // below. Bounded: a hung request must not eat the kill timeout.
+      // Requests in flight finish first, so none enqueues or starts a checker
+      // dispatch after the drains below. Bounded against a hung request.
       await Promise.race([
         httpClosed,
         new Promise<void>((resolve) =>
           setTimeout(resolve, HTTP_CLOSE_GRACE_MS).unref(),
         ),
       ]);
+      // Capped: a raised NOTIFICATION_TIMEOUT_MS must not outlast the kill.
+      const drainGraceMs = Math.min(
+        env().NOTIFICATION_TIMEOUT_MS + 5_000,
+        OUTBOX_STOP_GRACE_MS,
+      );
       // The generic outbox's grace fits inside Fly's kill timeout; a send still
       // in flight at the kill keeps its lease and the peer retries it, which is
       // safe because the fan-out is idempotent and deliveries carry keys.
       const stopped = await Promise.allSettled([
         shutdownOutbox(),
         outbox.stop(OUTBOX_STOP_GRACE_MS),
-        // Capped: a raised NOTIFICATION_TIMEOUT_MS must not outlast the kill.
-        drainScheduledTasks(
-          Math.min(env().NOTIFICATION_TIMEOUT_MS + 5_000, OUTBOX_STOP_GRACE_MS),
-        ),
+        drainScheduledTasks(drainGraceMs),
+        drainCheckerDispatches(drainGraceMs),
       ]);
       for (const result of stopped) {
         if (result.status === "rejected") {
@@ -74,7 +80,8 @@ process.once("SIGTERM", () => {
         error_message: error instanceof Error ? error.message : String(error),
       });
     } finally {
-      // Whatever failed above, flush the logs and exit.
+      // Whatever failed above, flush Pub/Sub, Sentry, and logs, then exit.
+      await Promise.allSettled([closeCheckerPublisher(), Sentry.flush(2_000)]);
       await dispose().catch(() => {});
       process.exit(0);
     }
