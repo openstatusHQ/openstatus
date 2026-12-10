@@ -19,7 +19,6 @@ import { pageRouter } from "./router/page";
 import { pageComponentRouter } from "./router/pageComponent";
 import { pageSubscriberRouter } from "./router/pageSubscriber";
 import { playbookRouter } from "./router/playbook";
-import { policyRouter } from "./router/policy";
 import { privateLocationRouter } from "./router/privateLocation";
 import { statusPageRouter } from "./router/statusPage";
 import { statusReportRouter } from "./router/statusReport";
@@ -49,7 +48,6 @@ export const edgeRouter = createTRPCRouter({
   maintenance: maintenanceRouter,
   maintenanceWindow: maintenanceWindowRouter,
   playbook: playbookRouter,
-  policy: policyRouter,
   member: memberRouter,
   checker: checkerRouter,
   feedback: feedbackRouter,

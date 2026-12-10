@@ -206,6 +206,5 @@ export function buildExampleHistory(now = new Date()): UptimeHistory {
     runsPartial: false,
     summary,
     rows,
-    sla: null,
   };
 }

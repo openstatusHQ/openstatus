@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
 import { FormCardGroup } from "@/components/content/form/card";
-import { FormPolicyAttach } from "@/components/forms/policy/form-attach";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormDangerZone } from "./form-danger-zone";
@@ -72,21 +71,6 @@ export function FormMonitorUpdate() {
   const regenerateHeartbeatTokenMutation = useMutation(
     trpc.monitor.regenerateHeartbeatToken.mutationOptions({
       onSuccess: () => refetchHeartbeat(),
-    }),
-  );
-  const slaEnabled = workspace?.features.includes("sla-policy") ?? false;
-  const { data: policies } = useQuery({
-    ...trpc.policy.list.queryOptions(),
-    enabled: slaEnabled,
-  });
-  const updateSlaPolicyMutation = useMutation(
-    trpc.monitor.updateSlaPolicy.mutationOptions({
-      onSuccess: async () => {
-        await refetch();
-        await queryClient.invalidateQueries({
-          queryKey: trpc.monitorIncident.report.pathKey(),
-        });
-      },
     }),
   );
   const updateFollowRedirectsMutation = useMutation(
@@ -295,19 +279,6 @@ export function FormMonitorUpdate() {
           <FormVisibility monitorId={monitor.id} />
         </>
       )}
-      {slaEnabled && policies ? (
-        <FormPolicyAttach
-          subject="monitor"
-          policies={policies.filter((policy) => policy.type === "monitor-sla")}
-          defaultValue={monitor.slaPolicyId}
-          onSubmit={async (slaPolicyId) => {
-            await updateSlaPolicyMutation.mutateAsync({
-              id: Number.parseInt(id),
-              slaPolicyId,
-            });
-          }}
-        />
-      ) : null}
       <FormDangerZone
         title={monitor.name}
         onSubmit={async () => {

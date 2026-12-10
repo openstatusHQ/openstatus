@@ -21,7 +21,6 @@ import {
   privateLocation,
   privateLocationToMonitors,
   session,
-  policy,
   statusReport,
   statusReportUpdate,
   statusReportsToPageComponents,
@@ -106,34 +105,11 @@ async function main() {
   // Older than every seeded outage and frozen month, so reports keep them.
   const monitorsCreatedAt = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000);
   await db
-    .insert(policy)
-    .values([
-      {
-        id: 1,
-        workspaceId: 1,
-        name: "Enterprise 99.9%",
-        type: "page-sla",
-        target: 99_900,
-        configuration: {},
-      },
-      {
-        id: 2,
-        workspaceId: 1,
-        name: "Monitor 99.9%",
-        type: "monitor-sla",
-        target: 99_900,
-        configuration: {},
-      },
-    ])
-    .onConflictDoNothing()
-    .run();
-  await db
     .insert(monitor)
     .values([
       {
         id: 1,
         createdAt: monitorsCreatedAt,
-        slaPolicyId: 2,
         workspaceId: 1,
         active: true,
         url: "https://www.openstatus.dev",
@@ -208,9 +184,6 @@ async function main() {
     .insert(page)
     .values({
       id: 1,
-      // as old as the monitors: closed months have an SLA report to show
-      createdAt: monitorsCreatedAt,
-      slaPolicyId: 1,
       workspaceId: 1,
       title: "Acme Inc.",
       description: "Live status of the Acme API, website and search.",
@@ -226,8 +199,6 @@ async function main() {
     .insert(page)
     .values({
       id: 2,
-      createdAt: monitorsCreatedAt,
-      slaPolicyId: 1,
       workspaceId: 1,
       title: "Acme Enterprise",
       description: "Status of the dedicated Enterprise infrastructure.",

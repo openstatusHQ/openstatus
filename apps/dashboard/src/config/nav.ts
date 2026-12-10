@@ -13,7 +13,6 @@ import {
   Overview,
   Schedule,
   Settings,
-  Shield,
   StatusPage,
   Terminal,
 } from "@openstatus/icons";
@@ -55,13 +54,6 @@ export const NAV = {
     href: "/maintenance-windows",
     icon: Maintenance,
     keywords: ["maintenance", "window", "pause", "downtime"],
-  },
-  // behind the `sla-policy` feature flag, shown as a settings tab
-  policies: {
-    label: "Policies",
-    href: "/settings/policies",
-    icon: Shield,
-    keywords: ["sla", "slo", "target", "availability", "commitment"],
   },
   privateLocations: {
     label: "Private Locations",

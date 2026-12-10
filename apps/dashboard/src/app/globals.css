@@ -109,26 +109,3 @@
     }
   }
 }
-
-/* Printing a page (a History month saved as PDF) keeps the content only. */
-@media print {
-  [data-slot="sidebar"],
-  [data-slot="sidebar-gap"],
-  [data-slot="sidebar-container"],
-  [data-slot="app-page-actions"],
-  [data-sonner-toaster],
-  body header,
-  body nav {
-    display: none !important;
-  }
-  [data-slot="sidebar-wrapper"],
-  [data-slot="sidebar-inset"],
-  [data-slot="app-page-main"] {
-    display: block !important;
-    overflow: visible !important;
-    height: auto !important;
-  }
-  [data-slot="section"] {
-    break-inside: avoid;
-  }
-}

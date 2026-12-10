@@ -19,13 +19,7 @@ import type { DB, ServiceContext } from "../context";
 import { ValidationError } from "../errors";
 import { historyStart, splitByMonth } from "../frozen-uptime/months";
 import { getMonitorInWorkspace } from "../monitor/internal";
-import { resolvePolicy } from "../policy/internal";
-import {
-  clampInterval,
-  floorPct,
-  mergedDowntimeMs,
-  slaMonth,
-} from "../status-timeline";
+import { clampInterval, floorPct, mergedDowntimeMs } from "../status-timeline";
 import {
   enrichIncidentsBatch,
   type MonitorIncidentWithRelations,
@@ -38,14 +32,6 @@ export type MonitorReportMonth = {
   availability: number;
   downtimeMs: number;
   outages: number;
-  /** judged against the policy's target on the unrounded ratio; null without a policy */
-  met: boolean | null;
-};
-
-export type MonitorReportSla = {
-  policy: { id: number; name: string; target: number; isDefault: boolean };
-  missed: number;
-  judged: number;
 };
 
 export type MonitorReport = {
@@ -60,8 +46,6 @@ export type MonitorReport = {
   mttrMs: number | null;
   /** empty when the plan has no uptime history */
   months: MonitorReportMonth[];
-  /** set when a policy applies to the monitor, its own or the workspace default */
-  sla: MonitorReportSla | null;
   /** every outage overlapping the window, excused ones included, newest first */
   incidents: MonitorIncidentWithRelations[];
 };
@@ -178,12 +162,6 @@ export async function getMonitorReport(args: {
         (part) => part.month >= firstMonth,
       )
     : [];
-  const policy = await resolvePolicy({
-    db,
-    workspaceId: ctx.workspace.id,
-    type: "monitor-sla",
-    policyId: record.slaPolicyId,
-  });
   const months = parts.map((part) => {
     const w = { start: part.start, end: part.end, now: nowMs };
     const monthIntervals = intervalsOf(counted, w);
@@ -193,24 +171,8 @@ export async function getMonitorReport(args: {
       availability: ratio(part.end - part.start, down),
       downtimeMs: down,
       outages: monthIntervals.length,
-      met: policy
-        ? (slaMonth(down, part.end - part.start, policy.target)?.met ?? null)
-        : null,
     };
   });
-  const judged = months.filter((m) => m.met !== null);
-  const sla: MonitorReportSla | null = policy
-    ? {
-        policy: {
-          id: policy.id,
-          name: policy.name,
-          target: policy.target,
-          isDefault: policy.isDefault,
-        },
-        missed: judged.filter((m) => m.met === false).length,
-        judged: judged.length,
-      }
-    : null;
 
   return {
     window: { from: new Date(window.start), to: new Date(window.end) },
@@ -226,7 +188,6 @@ export async function getMonitorReport(args: {
           )
         : null,
     months,
-    sla,
     incidents: await enrichIncidentsBatch(db, rows, ctx.workspace.id),
   };
 }

@@ -132,7 +132,7 @@ function DayCard({
 const missedTarget = (value: number | null, target: number | null) =>
   target !== null && value !== null && value < target;
 
-/** Red when a target is set and the value is under it. */
+/** Red when a threshold is set and the value is under it. */
 function Judged({
   value,
   target,
@@ -156,7 +156,7 @@ function ChecksItem({
 }: {
   label: string;
   checks: Checks | null;
-  /** SLA target in percent */
+  /** highlight threshold in percent */
   target: number | null;
 }) {
   const success = checkSuccess(checks);
@@ -226,7 +226,7 @@ export function MonitorHistoryOverview({
   onMonthChange: (month: string | null) => void;
   /** keeps an ongoing outage growing and today current */
   now: Date;
-  /** SLA target in percent; values under it read as missed */
+  /** percent under which a month reads red; null for none */
   target?: number | null;
   /** the whole period, for the Total column */
   totals: {
@@ -266,7 +266,7 @@ export function MonitorHistoryOverview({
     {
       source: "outages",
       value: (m) => m.availability,
-      missed: (m) => m.met === false,
+      missed: (m) => missedTarget(m.availability, target),
       title: (m) =>
         m.downtimeMs > 0
           ? `${formatDurationShort(m.downtimeMs)} down`
@@ -318,15 +318,11 @@ export function MonitorHistoryOverview({
               <MetricStripItem>
                 <MetricStripLabel>Availability</MetricStripLabel>
                 <MetricStripValue>
-                  {selected.met === false ? (
-                    <Text tone="destructive">
-                      {formatAvailability(selected.availability)}
-                    </Text>
-                  ) : (
-                    formatAvailability(selected.availability)
-                  )}
+                  <Judged value={selected.availability} target={target}>
+                    {formatAvailability(selected.availability)}
+                  </Judged>
                   <MetricStripAside wide below>
-                    {target !== null ? `target ${target}%` : "outages"}
+                    outages
                   </MetricStripAside>
                 </MetricStripValue>
               </MetricStripItem>

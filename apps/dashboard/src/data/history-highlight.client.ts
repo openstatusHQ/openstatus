@@ -1,0 +1,33 @@
+import { useLocalStorage } from "@openstatus/ui/hooks/use-local-storage";
+
+/** Percentages a month can be highlighted below. */
+export const HIGHLIGHT_THRESHOLDS = [99, 99.5, 99.9, 99.95, 99.99] as const;
+export type HighlightThreshold = (typeof HIGHLIGHT_THRESHOLDS)[number];
+
+const STORAGE_KEY = "history-highlight-below";
+
+/**
+ * The percentage under which History months read red. A viewing preference
+ * kept in this browser, shared by every History page; null for none.
+ */
+export function useHighlightThreshold() {
+  const [stored, setStored] = useLocalStorage<number | null>(STORAGE_KEY, null);
+  const threshold =
+    HIGHLIGHT_THRESHOLDS.find((value) => value === stored) ?? null;
+  return [
+    threshold,
+    setStored as (next: HighlightThreshold | null) => void,
+  ] as const;
+}
+
+export function isBelowThreshold(
+  value: number | null | undefined,
+  threshold: number | null,
+) {
+  return (
+    threshold !== null &&
+    value !== null &&
+    value !== undefined &&
+    value < threshold
+  );
+}

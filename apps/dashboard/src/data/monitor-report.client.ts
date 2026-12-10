@@ -51,7 +51,6 @@ export function exampleReportMonths(now = new Date()): ReportMonth[] {
       availability: ((spanMs - downtimeMs) / spanMs) * 100,
       downtimeMs,
       outages: downtimeMs > 0 ? 1 : 0,
-      met: null,
     };
   });
 }

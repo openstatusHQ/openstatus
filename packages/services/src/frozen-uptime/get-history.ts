@@ -8,7 +8,6 @@ import {
 import { requireScope } from "../auth";
 import { defaultTb, getReadDb, type ServiceContext } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
-import { resolvePolicy } from "../policy/internal";
 import {
   dayCoverage,
   dayWindow,
@@ -124,19 +123,6 @@ type UptimeHistoryResult = {
     reports: number;
   };
   rows: UptimeHistoryRow[];
-  /** set when a policy applies; clients judge each component month against its target */
-  sla: UptimeHistorySla | null;
-};
-
-/** The policy the page's components are judged against, month by month. */
-export type UptimeHistorySla = {
-  policy: {
-    id: number;
-    name: string;
-    /** thousandths of a percent */
-    target: number;
-    isDefault: boolean;
-  };
 };
 
 function monthKeys(now: Date, timeZone: string, count: number): string[] {
@@ -570,29 +556,11 @@ export async function getUptimeHistory(args: {
     reports: reports.size,
   };
 
-  const policy = await resolvePolicy({
-    db,
-    workspaceId: ctx.workspace.id,
-    type: "page-sla",
-    policyId: _page.slaPolicyId,
-  });
-  const sla: UptimeHistorySla | null = policy
-    ? {
-        policy: {
-          id: policy.id,
-          name: policy.name,
-          target: policy.target,
-          isDefault: policy.isDefault,
-        },
-      }
-    : null;
-
   return {
     mode,
     configuredMode,
     timeZone,
     months,
-    sla,
     createdAt: _page.createdAt,
     partial: liveFailed.size > 0,
     runsPartial:

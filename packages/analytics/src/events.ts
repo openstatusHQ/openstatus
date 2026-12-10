@@ -240,18 +240,6 @@ export const Events = {
     name: "playbook_deleted",
     channel: "playbook",
   },
-  CreatePolicy: {
-    name: "policy_created",
-    channel: "policy",
-  },
-  UpdatePolicy: {
-    name: "policy_updated",
-    channel: "policy",
-  },
-  DeletePolicy: {
-    name: "policy_deleted",
-    channel: "policy",
-  },
   InviteUser: {
     name: "user_invited",
     channel: "team",

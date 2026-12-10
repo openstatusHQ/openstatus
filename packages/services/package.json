@@ -109,10 +109,6 @@
       "import": "./src/sso/index.ts",
       "types": "./src/sso/index.ts"
     },
-    "./policy": {
-      "import": "./src/policy/index.ts",
-      "types": "./src/policy/index.ts"
-    },
     "./playbook": {
       "import": "./src/playbook/index.ts",
       "types": "./src/playbook/index.ts"

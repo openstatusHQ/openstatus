@@ -60,11 +60,11 @@ import {
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { CalculationSelect } from "@/components/status-page-history/calculation-select";
+import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
-import { NAV } from "@/config/nav";
-import { formatSlaTarget } from "@/data/policies.client";
+import { useHighlightThreshold } from "@/data/history-highlight.client";
 import { historyMetric, historyRows } from "@/data/status-page-history";
 import {
   UPTIME_DOCS_URL,
@@ -85,6 +85,7 @@ export function Client() {
   const [{ calculation, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
   const [openDialog, setOpenDialog] = useState(false);
+  const [threshold, setThreshold] = useHighlightThreshold();
   const [openConfirm, setOpenConfirm] = useState(false);
   const queryClient = useQueryClient();
 
@@ -178,7 +179,7 @@ export function Client() {
       timeZone={history.timeZone}
       mode={current.value}
       isPreview={isPreview}
-      sla={history.sla}
+      threshold={isLimited ? null : threshold}
     />
   );
 
@@ -224,11 +225,11 @@ export function Client() {
             )}
           </Text>
         ) : null}
-        {!isLimited && history.sla ? (
+        {!isLimited ? (
           <Text as="div" tone="muted">
-            Each component is judged per calendar month against{" "}
-            <Link href={NAV.policies.href}>{history.sla.policy.name}</Link> (
-            {formatSlaTarget(history.sla.policy.target)}).
+            {threshold === null ? null : "Highlighting component months "}
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
+            Kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (

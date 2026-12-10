@@ -57,12 +57,11 @@ import {
 } from "@/components/content/layout/empty-state";
 import { columns } from "@/components/data-table/uptime-history/columns";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
-import { formatSlaTarget, meetsSlaTarget } from "@/data/policies.client";
+import { isBelowThreshold } from "@/data/history-highlight.client";
 import {
   type HistoryEvent,
   type HistoryItem,
   type HistoryRow,
-  type HistorySla,
   downtimeMinutes,
   eventsForMonth,
   historyItemKey,
@@ -174,7 +173,7 @@ function MonthEventList({
 
 /** The figures of the selected month. */
 function HistoryFigures({
-  sla,
+  threshold,
   isPreview,
   uptime,
   missed,
@@ -183,10 +182,10 @@ function HistoryFigures({
   items,
   components,
 }: {
-  sla?: HistorySla | null;
+  threshold: number | null;
   isPreview: boolean;
   uptime: number | null;
-  /** components under the target that month, of the `judged` ones with data */
+  /** components under the threshold that month, of the `judged` ones with data */
   missed: number;
   judged: number;
   downtime: string;
@@ -202,21 +201,16 @@ function HistoryFigures({
           <MetricStripLabel>Uptime</MetricStripLabel>
           <MetricStripValue>
             {pct(uptime)}
-            {/* narrow strips truncate the label instead; the sentence above says it too */}
             <MetricStripAside wide below>
-              {sla ? (
-                `target ${formatSlaTarget(sla.policy.target)}`
-              ) : (
-                <Badge variant={isPreview ? "secondary" : "outline"}>
-                  {isPreview ? "Preview" : "Public"}
-                </Badge>
-              )}
+              <Badge variant={isPreview ? "secondary" : "outline"}>
+                {isPreview ? "Preview" : "Public"}
+              </Badge>
             </MetricStripAside>
           </MetricStripValue>
         </MetricStripItem>
-        {sla ? (
+        {threshold !== null ? (
           <MetricStripItem>
-            <MetricStripLabel>Below target</MetricStripLabel>
+            <MetricStripLabel>Below {threshold}%</MetricStripLabel>
             <MetricStripValue>
               {missed > 0 ? <Text tone="destructive">{missed}</Text> : missed}
               <MetricStripAside wide below>
@@ -252,10 +246,10 @@ export function HistoryOverview({
   timeZone,
   mode,
   isPreview,
-  sla,
+  threshold,
 }: {
-  /** with a policy each component month is judged against its target */
-  sla?: HistorySla | null;
+  /** percent under which a component month reads red; null for none */
+  threshold: number | null;
   rows: HistoryRow[];
   /** oldest first, the last one in progress */
   months: string[];
@@ -276,25 +270,19 @@ export function HistoryOverview({
   const pageDowns = desc.map((key) =>
     downtimeMinutes(pageMonthUptime(rows, key), key, timeZone),
   );
-  const target = sla?.policy.target ?? null;
   const missed = (value: number | null | undefined) =>
-    target !== null &&
-    value !== null &&
-    value !== undefined &&
-    !meetsSlaTarget(value, target);
+    isBelowThreshold(value, threshold);
   const selectedValues = rows.flatMap((row) => {
     const value = row.months[selected];
     return value ? [value.percentage] : [];
   });
-  // under the target in the selected month first, so a miss is never on a later page
+  // under the threshold in the selected month first, so a miss is never on a later page
   const ordered = useMemo(() => {
-    if (target === null) return rows;
-    const under = (row: HistoryRow) => {
-      const value = row.months[selected]?.percentage;
-      return value !== undefined && !meetsSlaTarget(value, target);
-    };
+    if (threshold === null) return rows;
+    const under = (row: HistoryRow) =>
+      isBelowThreshold(row.months[selected]?.percentage, threshold);
     return [...rows.filter(under), ...rows.filter((row) => !under(row))];
-  }, [rows, selected, target]);
+  }, [rows, selected, threshold]);
   const table = useReactTable({
     data: ordered,
     columns,
@@ -326,7 +314,7 @@ export function HistoryOverview({
           {index === 0 ? <ActivityPeriod>In progress</ActivityPeriod> : null}
         </ActivityHeader>
         <HistoryFigures
-          sla={sla}
+          threshold={threshold}
           isPreview={isPreview}
           uptime={pageMonthUptime(rows, selected)}
           missed={selectedValues.filter(missed).length}
@@ -376,7 +364,7 @@ export function HistoryOverview({
                     title={
                       value === null
                         ? undefined
-                        : `${formatDowntime(downtimeMinutes(value, key, timeZone), row.unit !== "time")} down${missed(value) ? ", target missed" : ""}`
+                        : `${formatDowntime(downtimeMinutes(value, key, timeZone), row.unit !== "time")} down${missed(value) ? `, below ${threshold}%` : ""}`
                     }
                   >
                     {pct(value)}
@@ -400,8 +388,8 @@ export function HistoryOverview({
       </MonthTable>
       <Text as="p" tone="muted" size="sm">
         Pick a month for its days and events.
-        {sla
-          ? ` A component's month under ${formatSlaTarget(sla.policy.target)} is marked red.`
+        {threshold !== null
+          ? ` A component's month under ${threshold}% is marked red.`
           : ""}
       </Text>
 
@@ -431,9 +419,6 @@ export function HistoryOverview({
           <EventGroupHint>
             {pct(pageMonthUptime(rows, selected))} ·{" "}
             {formatDowntime(pageDowns[index], estimate)} down
-            {sla && selectedValues.length > 0
-              ? ` · target ${formatSlaTarget(sla.policy.target)} ${selectedValues.some(missed) ? "missed" : "met"}`
-              : ""}
             {index === 0 ? " · in progress" : ""}
           </EventGroupHint>
         </EventGroupHeader>

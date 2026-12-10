@@ -258,12 +258,6 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
-const policyActions = [
-  action("policy.create", "policy", intId),
-  action("policy.update", "policy", intId),
-  action("policy.delete", "policy", intId),
-] as const;
-
 const privateLocationActions = [
   action("private_location.create", "private_location", intId, {
     optionalMetadata: true,
@@ -315,7 +309,6 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
-  ...policyActions,
   ...ssoActions,
 ]);
 

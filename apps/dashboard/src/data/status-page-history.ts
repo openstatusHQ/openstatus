@@ -10,7 +10,6 @@ export type HistoryRow = Omit<HistoryWireRow, "unit" | "runs"> & {
   unit: HistoryUnit;
 };
 export type HistoryEvent = HistoryRow["events"][number];
-export type HistorySla = NonNullable<HistoryWire["sla"]>;
 export type HistoryMaintenanceWindow = HistoryRow["maintenanceWindows"][number];
 export type HistoryExcusedOutage = HistoryRow["excusedOutages"][number];
 export type HistoryValue = NonNullable<HistoryRow["months"][string]>;

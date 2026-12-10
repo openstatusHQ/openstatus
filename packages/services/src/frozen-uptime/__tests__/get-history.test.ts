@@ -8,7 +8,6 @@ import {
   pageComponent,
   privateLocation,
   privateLocationToMonitors,
-  policy as policyTable,
   statusReport,
   statusReportsToPageComponents,
   statusReportUpdate,
@@ -1050,109 +1049,6 @@ describe("getUptimeHistory", () => {
           sleep: noSleep,
         }),
       ).rejects.toThrow(NotFoundError);
-    });
-  });
-});
-
-describe("getUptimeHistory with an SLA policy", () => {
-  const twoHours = 2 * 3_600_000;
-
-  async function setup(tx: Tx, slaPolicyId: number | null) {
-    const first = await insertMonitor(tx);
-    const second = await insertMonitor(tx);
-    const testPage = await insertPage(tx, {
-      slaPolicyId,
-      createdAt: new Date(now.getTime() - 120 * MS_PER_DAY),
-    });
-    const a = await insertComponent(tx, {
-      pageId: testPage.id,
-      monitorId: first.id,
-    });
-    await insertComponent(tx, { pageId: testPage.id, monitorId: second.id });
-    const base = monthStart(key(1)).getTime() + 5 * MS_PER_DAY;
-    // the two monitors are down over the same two hours, shifted by one
-    for (const [monitorId, offset] of [
-      [first.id, 0],
-      [second.id, 3_600_000],
-    ]) {
-      await tx.insert(monitorIncidentTable).values({
-        workspaceId: teamWorkspaceId,
-        monitorId,
-        startedAt: new Date(base + offset),
-        createdAt: new Date(base + offset),
-        resolvedAt: new Date(base + offset + twoHours),
-      });
-    }
-    await insertImpactReport(tx, {
-      pageId: testPage.id,
-      pageComponentId: a.id,
-      impact: "partial_outage",
-      from: new Date(base + 10 * MS_PER_DAY),
-      to: new Date(base + 10 * MS_PER_DAY + twoHours),
-    });
-    return testPage;
-  }
-
-  const read = (ctx: ServiceContext, pageId: number) =>
-    getUptimeHistory({
-      ctx,
-      input: { pageId },
-      pipes: makePipes([]),
-      runsPipes: makeRunsPipes(),
-      now,
-      sleep: noSleep,
-    });
-
-  test("no policy, no verdict", async () => {
-    await withTestTransaction(async (tx) => {
-      const testPage = await setup(tx, null);
-      const res = await read({ ...userCtx, db: tx }, testPage.id);
-      expect(res.sla).toBeNull();
-    });
-  });
-
-  test("the page's own policy comes back with its target", async () => {
-    await withTestTransaction(async (tx) => {
-      const policy = await tx
-        .insert(policyTable)
-        .values({
-          workspaceId: teamWorkspaceId,
-          name: "Enterprise",
-          type: "page-sla",
-          target: 99_500,
-          configuration: {},
-        })
-        .returning()
-        .get();
-      const testPage = await setup(tx, policy.id);
-      const res = await read({ ...userCtx, db: tx }, testPage.id);
-      expect(res.sla).toEqual({
-        policy: {
-          id: policy.id,
-          name: "Enterprise",
-          target: 99_500,
-          isDefault: false,
-        },
-      });
-    });
-  });
-
-  test("a page without its own policy takes the workspace default", async () => {
-    await withTestTransaction(async (tx) => {
-      await tx.insert(policyTable).values({
-        workspaceId: teamWorkspaceId,
-        name: "Default",
-        type: "page-sla",
-        isDefault: true,
-        target: 99_000,
-        configuration: {},
-      });
-      const testPage = await setup(tx, null);
-      const res = await read({ ...userCtx, db: tx }, testPage.id);
-      expect(res.sla?.policy).toMatchObject({
-        isDefault: true,
-        target: 99_000,
-      });
     });
   });
 });

@@ -25,8 +25,6 @@ export type HistoryMonth = {
   key: string;
   availability: number | null;
   downtimeMs: number;
-  /** against the SLA target; null without a policy */
-  met: boolean | null;
   incidents: MonitorHistoryIncident[];
   requests: Checks | null;
   runs: Checks | null;
@@ -79,7 +77,6 @@ export function historyMonths(
         key,
         availability: m.availability,
         downtimeMs: m.downtimeMs,
-        met: m.met,
         incidents: incidents.filter((i) => monthOf(i) === key),
         requests: sumChecks(requests, key),
         runs: sumChecks(runs, key),

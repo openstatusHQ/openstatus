@@ -5,8 +5,6 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
-import { requireFeature } from "../features";
-import { getAttachablePolicy } from "../policy/internal";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
@@ -22,7 +20,6 @@ import {
   UpdatePageLinksInput,
   UpdatePageLocalesInput,
   UpdatePagePasswordProtectionInput,
-  UpdatePageSlaPolicyInput,
   UpdatePageSubscriptionChannelsInput,
   UpdatePageTimezoneInput,
 } from "./schemas";
@@ -361,47 +358,6 @@ export async function updatePageTimezone(args: {
     const updated = await tx
       .update(page)
       .set({ defaultTimezone: input.defaultTimezone, updatedAt: new Date() })
-      .where(eq(page.id, existing.id))
-      .returning()
-      .get();
-
-    await emitAudit(tx, ctx, {
-      action: "page.update",
-      entityType: "page",
-      entityId: existing.id,
-      before: existing,
-      after: updated,
-    });
-  });
-}
-
-export async function updatePageSlaPolicy(args: {
-  ctx: ServiceContext;
-  input: UpdatePageSlaPolicyInput;
-}): Promise<void> {
-  const { ctx } = args;
-  requireScope(ctx, "pages:write");
-  requireFeature(ctx, "sla-policy");
-  const input = UpdatePageSlaPolicyInput.parse(args.input);
-
-  await withTransaction(ctx, async (tx) => {
-    const existing = await getPageInWorkspace({
-      tx,
-      id: input.id,
-      workspaceId: ctx.workspace.id,
-    });
-    if (input.slaPolicyId !== null) {
-      await getAttachablePolicy({
-        tx,
-        id: input.slaPolicyId,
-        workspaceId: ctx.workspace.id,
-        type: "page-sla",
-      });
-    }
-
-    const updated = await tx
-      .update(page)
-      .set({ slaPolicyId: input.slaPolicyId, updatedAt: new Date() })
       .where(eq(page.id, existing.id))
       .returning()
       .get();

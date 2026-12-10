@@ -185,13 +185,6 @@ export const UpdatePageTimezoneInput = z.object({
 });
 export type UpdatePageTimezoneInput = z.input<typeof UpdatePageTimezoneInput>;
 
-/** `null` detaches the policy. */
-export const UpdatePageSlaPolicyInput = z.object({
-  id: z.number().int(),
-  slaPolicyId: z.number().int().nullable(),
-});
-export type UpdatePageSlaPolicyInput = z.infer<typeof UpdatePageSlaPolicyInput>;
-
 export const UpdatePageSubscriptionChannelsInput = z.object({
   id: z.number().int(),
   subscriptionChannels: z.array(z.enum(subscriptionChannels)),

@@ -12,7 +12,6 @@ import { monitorIncidentTable } from "../monitor_incidents/monitor_incident";
 import { monitorStatusTable } from "../monitor_status/monitor_status";
 import { monitorTagsToMonitors } from "../monitor_tags";
 import { notificationsToMonitors } from "../notifications";
-import { policy } from "../policies/policy";
 import { privateLocationToMonitors } from "../private_locations";
 import { workspace } from "../workspaces/workspace";
 import {
@@ -88,10 +87,6 @@ export const monitor = sqliteTable(
     ),
 
     deletedAt: integer("deleted_at", { mode: "timestamp" }),
-
-    slaPolicyId: integer("sla_policy_id").references(() => policy.id, {
-      onDelete: "set null",
-    }),
   },
   (t) => [
     index("monitor_workspace_id_active_idx")

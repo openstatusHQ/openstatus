@@ -8,7 +8,6 @@ import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 
-import { Link } from "@/components/common/link/link";
 import { NoteDismissible } from "@/components/common/note/dismissible";
 import { Note, NoteButton } from "@/components/common/note/note";
 import {
@@ -27,15 +26,15 @@ import {
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { MonitorHistoryOverview } from "@/components/monitor-history/monitor-history-overview";
+import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
-import { NAV } from "@/config/nav";
+import { useHighlightThreshold } from "@/data/history-highlight.client";
 import { historyMonths, sumChecks } from "@/data/monitor-history.client";
 import {
   exampleReportMonths,
   rarelyOpensOutages,
   reportRange,
 } from "@/data/monitor-report.client";
-import { formatSlaTarget } from "@/data/policies.client";
 import {
   type CheckCounts,
   checkHistorySince,
@@ -52,6 +51,7 @@ export function Client() {
   const monitorId = Number.parseInt(id);
   const trpc = useTRPC();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [threshold, setThreshold] = useHighlightThreshold();
   const [{ source: requestedSource, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
 
@@ -104,8 +104,7 @@ export function Client() {
   const source =
     requestedSource === "runs" && !showRuns ? "requests" : requestedSource;
   const incidents = examples ? [] : report.incidents;
-  const sla = examples ? null : report.sla;
-  const target = sla ? sla.policy.target / 1000 : null;
+  const target = examples ? null : threshold;
   const months = historyMonths(reportMonths, incidents, requests, runs);
   const since = checkHistorySince(history?.days ?? []);
   const partial = source === "runs" ? history?.runsPartial : history?.partial;
@@ -165,11 +164,11 @@ export function Client() {
             . Months and days in UTC.
           </Text>
         ) : null}
-        {sla ? (
+        {!isLimited ? (
           <Text as="div" tone="muted">
-            Each month is judged against{" "}
-            <Link href={NAV.policies.href}>{sla.policy.name}</Link> (
-            {formatSlaTarget(sla.policy.target)}).
+            {threshold === null ? null : "Highlighting months "}
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
+            Kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
