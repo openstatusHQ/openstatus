@@ -113,6 +113,10 @@ func (b *Batcher) SendEvent(ctx context.Context, event any, dataSourceName strin
 		return ErrBatcherClosed
 	}
 	current, ok := b.batches[dataSourceName]
+	if ok && current.body.Len() > 0 && current.body.Len()+len(line)+1 > b.opts.MaxBytes {
+		b.detachLocked(current)
+		ok = false
+	}
 	if !ok {
 		current = &batch{dataSource: dataSourceName, startedAt: time.Now()}
 		current.timer = time.AfterFunc(b.flushDelay(), func() { b.flushOnTimer(current) })

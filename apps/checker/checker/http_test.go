@@ -3,15 +3,19 @@ package checker_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -214,4 +218,42 @@ func Test_HttpRequestIDHeader(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestTruncateBody(t *testing.T) {
+	t.Run("caps ASCII exactly at limit", func(t *testing.T) {
+		got := checker.TruncateBody(strings.Repeat("a", 20), 10)
+		assert.Equal(t, strings.Repeat("a", 10), got)
+	})
+
+	t.Run("does not split multi-byte UTF-8 rune", func(t *testing.T) {
+		// Each emoji is 4 UTF-8 bytes.
+		input := strings.Repeat("🚀", 5)
+		got := checker.TruncateBody(input, 10)
+		assert.True(t, utf8.ValidString(got))
+		assert.Equal(t, "🚀🚀", got)
+	})
+
+	t.Run("non-UTF-8 binary payload keeps bounded JSON size without walking back to empty", func(t *testing.T) {
+		input := strings.Repeat("\x80", 100)
+		got := checker.TruncateBody(input, 60)
+		assert.NotEmpty(t, got)
+		encoded, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, len(encoded)-2, 60)
+	})
+
+	t.Run("HTML escaping stays within JSON limit", func(t *testing.T) {
+		input := strings.Repeat("<>", 20)
+		got := checker.TruncateBody(input, 20)
+		assert.Equal(t, "<><", got)
+		encoded, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, len(encoded)-2, 20)
+	})
+
+	t.Run("non-positive limit returns empty string", func(t *testing.T) {
+		assert.Empty(t, checker.TruncateBody("abc", 0))
+		assert.Empty(t, checker.TruncateBody("abc", -5))
+	})
 }
