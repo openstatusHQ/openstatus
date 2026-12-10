@@ -95,3 +95,67 @@ func TestEvaluateRecordAssertions(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluateRecordAssertions_EmptyCNAME(t *testing.T) {
+	tests := []struct {
+		name       string
+		cname      string
+		comparator v1.RecordComparator
+		target     string
+		want       bool
+	}{
+		{
+			name:       "empty CNAME fails EQUAL empty string",
+			cname:      "",
+			comparator: v1.RecordComparator_RECORD_COMPARATOR_EQUAL,
+			target:     "",
+			want:       false,
+		},
+		{
+			name:       "empty CNAME passes NOT_EQUAL empty string",
+			cname:      "",
+			comparator: v1.RecordComparator_RECORD_COMPARATOR_NOT_EQUAL,
+			target:     "",
+			want:       true,
+		},
+		{
+			name:       "empty CNAME fails CONTAINS empty string",
+			cname:      "",
+			comparator: v1.RecordComparator_RECORD_COMPARATOR_CONTAINS,
+			target:     "",
+			want:       false,
+		},
+		{
+			name:       "empty CNAME passes NOT_CONTAINS empty string",
+			cname:      "",
+			comparator: v1.RecordComparator_RECORD_COMPARATOR_NOT_CONTAINS,
+			target:     "",
+			want:       true,
+		},
+		{
+			name:       "non-empty CNAME passes EQUAL target",
+			cname:      "target.example.",
+			comparator: v1.RecordComparator_RECORD_COMPARATOR_EQUAL,
+			target:     "target.example.",
+			want:       true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := evaluateRecordAssertions([]*v1.RecordAssertion{
+				{
+					Record:     "CNAME",
+					Comparator: tt.comparator,
+					Target:     tt.target,
+				},
+			}, &checker.DnsResponse{CNAME: tt.cname})
+			if err != nil {
+				t.Fatalf("evaluateRecordAssertions() error = %v", err)
+			}
+			if got != tt.want {
+				t.Fatalf("evaluateRecordAssertions() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
