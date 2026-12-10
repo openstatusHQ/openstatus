@@ -126,6 +126,9 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		called++
 		attemptCtx := log.Ctx(ctx).With().Int("attempt", called).Logger().WithContext(ctx)
 		res, err := httpCheck(attemptCtx, requestClient, req)
+		if ctx.Err() != nil {
+			return struct{}{}, backoff.Permanent(ctx.Err())
+		}
 
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
@@ -224,6 +227,9 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
 		now := time.Now().UTC().UnixMilli()
 		data := PingData{
 			Attempts:      called,
@@ -264,7 +270,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		result.Timestamp = now
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordHTTPMetrics(ctx, req, result, h.Region)
 	}
 

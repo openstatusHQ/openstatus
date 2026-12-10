@@ -51,8 +51,11 @@ func (jobRunner) ICMPJob(ctx context.Context, monitor *v1.ICMPMonitor, region st
 	op := func() (*ICMPPrivateRegionData, error) {
 		called++
 		start := time.Now().UTC().UnixMilli()
-		res, err := checker.PingICMP(monitor.Timeout, monitor.Uri)
+		res, err := checker.PingICMP(ctx, monitor.Timeout, monitor.Uri)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, backoff.Permanent(ctx.Err())
+			}
 			if called < int(retry) {
 				return nil, fmt.Errorf("ICMP check failed: %w", err)
 			}
@@ -116,7 +119,9 @@ func (jobRunner) ICMPJob(ctx context.Context, monitor *v1.ICMPMonitor, region st
 		backoff.WithBackOff(backoff.NewExponentialBackOff()),
 	)
 
-	recordICMPOtel(ctx, req, lastResult, region, err != nil)
+	if ctx.Err() == nil {
+		recordICMPOtel(ctx, req, lastResult, region, err != nil)
+	}
 
 	if err != nil {
 		return nil, fmt.Errorf("ICMP job failed after %d retries: %w", retry, err)

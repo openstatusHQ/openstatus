@@ -58,6 +58,7 @@ func (jobRunner) GRPCJob(ctx context.Context, monitor *v1.GRPCMonitor, region st
 		start := time.Now().UTC().UnixMilli()
 
 		res, err := checker.CheckGRPC(
+			ctx,
 			monitor.Timeout,
 			monitor.Uri,
 			monitor.Service,
@@ -65,6 +66,9 @@ func (jobRunner) GRPCJob(ctx context.Context, monitor *v1.GRPCMonitor, region st
 			request.WithRequestID(headersToMap(monitor.GetMetadata()), requestID),
 		)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, backoff.Permanent(ctx.Err())
+			}
 			// Only a call that never reached the server is worth repeating.
 			if called < int(retry) {
 				return nil, fmt.Errorf("gRPC check failed: %w", err)
@@ -127,7 +131,9 @@ func (jobRunner) GRPCJob(ctx context.Context, monitor *v1.GRPCMonitor, region st
 		backoff.WithBackOff(backoff.NewExponentialBackOff()),
 	)
 
-	recordGRPCOtel(ctx, req, lastResult, region, err != nil)
+	if ctx.Err() == nil {
+		recordGRPCOtel(ctx, req, lastResult, region, err != nil)
+	}
 
 	if err != nil {
 		return nil, fmt.Errorf("gRPC job failed after %d retries: %w", retry, err)

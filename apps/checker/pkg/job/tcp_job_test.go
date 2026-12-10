@@ -2,6 +2,7 @@ package job_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/openstatushq/openstatus/apps/checker/pkg/job"
@@ -44,5 +45,22 @@ func TestTCPJob_Failure(t *testing.T) {
 	}
 	if data.Error != 1 {
 		t.Errorf("expected Error 1, got %d", data.Error)
+	}
+}
+
+func TestTCPJob_CancelledContextReturnsErrorWithSingleRetry(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	data, err := job.NewJobRunner().TCPJob(ctx, &v1.TCPMonitor{
+		Uri:     "127.0.0.1:1",
+		Timeout: 5000,
+		Retry:   1,
+	}, "test-region")
+	if data != nil {
+		t.Fatalf("expected nil data on cancelled context, got %+v", data)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

@@ -48,6 +48,7 @@ func main() {
 		Client:    getClient(apiKey),
 		JobRunner: job.NewJobRunner(),
 		Scheduler: s,
+		Ctx:       ctx,
 	}
 	configTicker := time.NewTicker(configRefreshInterval)
 	defer configTicker.Stop()

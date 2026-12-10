@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -371,5 +372,59 @@ func TestHTTPJob_TransportErrorFailsDespiteAssertions(t *testing.T) {
 		assert.Equal(t, "error", data.RequestStatus)
 		assert.Equal(t, uint8(1), data.Error)
 		assert.Contains(t, data.Message, "Cannot read response body")
+	})
+}
+
+func TestHTTPJob_CancelledContextReturnsErrorWithSingleRetry(t *testing.T) {
+	t.Run("pre-cancelled context skips OTLP export", func(t *testing.T) {
+		var otlpCalls atomic.Int64
+		otlp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			otlpCalls.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer otlp.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		data, err := job.NewJobRunner().HTTPJob(ctx, &v1.HTTPMonitor{
+			Url:        "http://127.0.0.1:1",
+			Method:     "GET",
+			Timeout:    1000,
+			Retry:      1,
+			OtelConfig: &v1.OtelConfig{Endpoint: otlp.URL},
+		}, "test-region")
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Nil(t, data)
+		assert.Zero(t, otlpCalls.Load())
+	})
+
+	t.Run("mid-request cancellation skips OTLP export", func(t *testing.T) {
+		var otlpCalls atomic.Int64
+		otlp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			otlpCalls.Add(1)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer otlp.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		target := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			cancel()
+			<-r.Context().Done()
+		}))
+		defer target.Close()
+
+		data, err := job.NewJobRunner().HTTPJob(ctx, &v1.HTTPMonitor{
+			Url:        target.URL,
+			Method:     "GET",
+			Timeout:    5000,
+			Retry:      1,
+			OtelConfig: &v1.OtelConfig{Endpoint: otlp.URL},
+		}, "test-region")
+		require.ErrorIs(t, err, context.Canceled)
+		assert.Nil(t, data)
+		assert.Zero(t, otlpCalls.Load())
 	})
 }
