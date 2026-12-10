@@ -252,28 +252,9 @@ func (h Handler) TCPHandlerRegion(c *gin.Context) {
 	ctx := c.Request.Context()
 	dataSourceName := "check_response_tcp__v0"
 
-	region := c.Param("region")
-	if region == "" {
-		c.String(http.StatusBadRequest, "region is required")
-
+	region, ok := h.acceptRegion(c)
+	if !ok {
 		return
-	}
-
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-
-		return
-	}
-
-	if h.CloudProvider == "fly" {
-		// if the request has been routed to a wrong region, we forward it to the correct one.
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-
-			return
-		}
 	}
 
 	var req request.TCPCheckerRequest
@@ -340,7 +321,7 @@ func (h Handler) TCPHandlerRegion(c *gin.Context) {
 		return struct{}{}, nil
 	}
 
-	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3))
+	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3), backoff.WithMaxElapsedTime(retryBudget))
 	if err != nil {
 		response.Error = 1
 	}

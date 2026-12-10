@@ -245,7 +245,15 @@ func main() {
 		sdklog.WithResource(res),
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 	)
-	defer logProvider.Shutdown(ctx)
+	defer func() {
+		// ctx is already cancelled by the time main returns; use a fresh bounded
+		// context so final Axiom logs still flush.
+		logShutdownCtx, logShutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer logShutdownCancel()
+		if err := logProvider.Shutdown(logShutdownCtx); err != nil {
+			log.Error().Err(err).Msg("failed to shutdown log provider")
+		}
+	}()
 
 	global.SetLoggerProvider(logProvider)
 	slog.SetDefault(otelslog.NewLogger("openstatus-checker"))
@@ -293,8 +301,9 @@ func main() {
 	})
 
 	httpServer := &http.Server{
-		Addr:    fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
-		Handler: router,
+		Addr:              fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	go func() {
