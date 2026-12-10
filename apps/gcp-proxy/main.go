@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,12 +27,17 @@ import (
 )
 
 const (
-	defaultComputeBaseURL = "https://compute.googleapis.com"
-	defaultDiscoveryTTL   = 30 * time.Second
-	defaultCheckerPort    = "8080"
-	defaultInstanceLabel  = "app=openstatus-checker"
-	defaultRegionLabel    = "checker_region"
-	computeReadOnlyScope  = "https://www.googleapis.com/auth/compute.readonly"
+	defaultComputeBaseURL     = "https://compute.googleapis.com"
+	defaultDiscoveryTTL       = 30 * time.Second
+	defaultMinRefreshInterval = 2 * time.Second
+	defaultRefreshTimeout     = 10 * time.Second
+	defaultCheckerPort        = "8080"
+	defaultInstanceLabel      = "app=openstatus-checker"
+	defaultRegionLabel        = "checker_region"
+	computeReadOnlyScope      = "https://www.googleapis.com/auth/compute.readonly"
+	defaultMaxBodyBytes       = int64(4 << 20)
+	maxDiscoveryBodyBytes     = int64(4 << 20)
+	discoveryFieldsParam      = "nextPageToken,items/*/instances(name,status,labels,networkInterfaces/networkIP)"
 )
 
 type targetResolver interface {
@@ -61,32 +67,45 @@ func newStaticResolver(raw string) (*staticResolver, error) {
 		}
 		targets[region] = append(targets[region], remote)
 	}
+	for regionKey, regionTargets := range targets {
+		slices.SortFunc(regionTargets, func(a, b *url.URL) int {
+			return strings.Compare(a.String(), b.String())
+		})
+		targets[regionKey] = regionTargets
+	}
 
 	return &staticResolver{targets: targets}, nil
 }
 
 func (s *staticResolver) Resolve(_ context.Context, region string) ([]*url.URL, error) {
-	return s.targets[normalizeRegion(region)], nil
+	return slices.Clone(s.targets[normalizeRegion(region)]), nil
 }
 
 func (s *staticResolver) Invalidate() {}
 
 type gceDiscoveryConfig struct {
-	ProjectID      string
-	ComputeBaseURL string
-	CheckerPort    string
-	LabelKey       string
-	LabelValue     string
-	RegionLabel    string
-	DiscoveryTTL   time.Duration
-	HTTPClient     *http.Client
+	ProjectID          string
+	ComputeBaseURL     string
+	CheckerPort        string
+	LabelKey           string
+	LabelValue         string
+	RegionLabel        string
+	DiscoveryTTL       time.Duration
+	MinRefreshInterval time.Duration
+	RefreshTimeout     time.Duration
+	HTTPClient         *http.Client
 }
 
 type gceDiscoveryResolver struct {
-	cfg       gceDiscoveryConfig
-	mu        sync.Mutex
-	cached    map[string][]*url.URL
-	expiresAt time.Time
+	cfg                    gceDiscoveryConfig
+	mu                     sync.RWMutex
+	cached                 map[string][]*url.URL
+	expiresAt              time.Time
+	invalidated            bool
+	lastInvalidatedRefresh time.Time
+	refreshing             bool
+	refreshCh              chan struct{}
+	lastErr                error
 }
 
 func newGCEDiscoveryResolver(cfg gceDiscoveryConfig) (*gceDiscoveryResolver, error) {
@@ -105,6 +124,14 @@ func newGCEDiscoveryResolver(cfg gceDiscoveryConfig) (*gceDiscoveryResolver, err
 	}
 	if cfg.DiscoveryTTL <= 0 {
 		cfg.DiscoveryTTL = defaultDiscoveryTTL
+	}
+	if cfg.MinRefreshInterval == 0 {
+		cfg.MinRefreshInterval = defaultMinRefreshInterval
+	} else if cfg.MinRefreshInterval < 0 {
+		cfg.MinRefreshInterval = 0
+	}
+	if cfg.RefreshTimeout <= 0 {
+		cfg.RefreshTimeout = defaultRefreshTimeout
 	}
 	if cfg.HTTPClient == nil {
 		creds, err := credentials.DetectDefault(&credentials.DetectOptions{
@@ -132,32 +159,95 @@ func newGCEDiscoveryResolver(cfg gceDiscoveryConfig) (*gceDiscoveryResolver, err
 func (g *gceDiscoveryResolver) Resolve(ctx context.Context, region string) ([]*url.URL, error) {
 	region = normalizeRegion(region)
 
-	g.mu.Lock()
-	defer g.mu.Unlock()
-
+	g.mu.RLock()
 	if g.cached != nil && time.Now().Before(g.expiresAt) {
-		return slices.Clone(g.cached[region]), nil
+		targets := slices.Clone(g.cached[region])
+		g.mu.RUnlock()
+		return targets, nil
 	}
+	g.mu.RUnlock()
 
-	discovered, err := g.fetchTargets(ctx)
-	if err != nil {
+	g.mu.Lock()
+	now := time.Now()
+	if g.cached != nil && now.Before(g.expiresAt) {
+		targets := slices.Clone(g.cached[region])
+		g.mu.Unlock()
+		return targets, nil
+	}
+	if g.cached != nil && g.invalidated && g.cfg.MinRefreshInterval > 0 &&
+		!g.lastInvalidatedRefresh.IsZero() && now.Sub(g.lastInvalidatedRefresh) < g.cfg.MinRefreshInterval {
+		targets := slices.Clone(g.cached[region])
+		g.mu.Unlock()
+		return targets, nil
+	}
+	if g.refreshing {
+		waitCh := g.refreshCh
+		g.mu.Unlock()
+
+		select {
+		case <-waitCh:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+
+		g.mu.RLock()
+		defer g.mu.RUnlock()
 		if g.cached != nil {
-			log.Warn().Err(err).Msg("GCE discovery refresh failed, serving stale cache")
 			return slices.Clone(g.cached[region]), nil
 		}
+		return nil, g.lastErr
+	}
+
+	g.refreshing = true
+	waitCh := make(chan struct{})
+	g.refreshCh = waitCh
+	wasInvalidated := g.invalidated
+	g.mu.Unlock()
+
+	refreshCtx, cancel := context.WithTimeout(context.Background(), g.cfg.RefreshTimeout)
+	defer cancel()
+	discovered, err := g.fetchTargets(refreshCtx)
+
+	g.mu.Lock()
+	g.refreshing = false
+	g.invalidated = false
+	if err != nil {
+		g.lastErr = err
+		if g.cached != nil {
+			log.Warn().Err(err).Msg("GCE discovery refresh failed, serving stale cache")
+			now := time.Now()
+			if g.cfg.MinRefreshInterval > 0 {
+				g.lastInvalidatedRefresh = now
+				g.expiresAt = now.Add(g.cfg.MinRefreshInterval)
+			}
+			targets := slices.Clone(g.cached[region])
+			close(waitCh)
+			g.mu.Unlock()
+			return targets, nil
+		}
+		close(waitCh)
+		g.mu.Unlock()
 		return nil, err
 	}
 
+	g.lastErr = nil
 	g.cached = discovered
-	g.expiresAt = time.Now().Add(g.cfg.DiscoveryTTL)
-	return slices.Clone(g.cached[region]), nil
+	refreshDone := time.Now()
+	g.expiresAt = refreshDone.Add(g.cfg.DiscoveryTTL)
+	if wasInvalidated {
+		g.lastInvalidatedRefresh = refreshDone
+	}
+	targets := slices.Clone(g.cached[region])
+	close(waitCh)
+	g.mu.Unlock()
+	return targets, nil
 }
 
 func (g *gceDiscoveryResolver) Invalidate() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.cached = nil
 	g.expiresAt = time.Time{}
+	g.invalidated = true
 }
 
 type aggregatedInstancesResponse struct {
@@ -193,6 +283,7 @@ func (g *gceDiscoveryResolver) fetchTargets(ctx context.Context) (map[string][]*
 		}
 		q := endpoint.Query()
 		q.Set("filter", filter)
+		q.Set("fields", discoveryFieldsParam)
 		if pageToken != "" {
 			q.Set("pageToken", pageToken)
 		}
@@ -208,13 +299,16 @@ func (g *gceDiscoveryResolver) fetchTargets(ctx context.Context) (map[string][]*
 			return nil, fmt.Errorf("query GCE instances: %w", err)
 		}
 
-		bodyBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		bodyBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, maxDiscoveryBodyBytes+1))
 		resp.Body.Close()
 		if readErr != nil {
 			return nil, fmt.Errorf("read GCE response: %w", readErr)
 		}
 		if resp.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf("GCE instances API returned %d: %s", resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
+		}
+		if int64(len(bodyBytes)) > maxDiscoveryBodyBytes {
+			return nil, fmt.Errorf("GCE instances response exceeded %d bytes", maxDiscoveryBodyBytes)
 		}
 
 		var page aggregatedInstancesResponse
@@ -249,6 +343,13 @@ func (g *gceDiscoveryResolver) fetchTargets(ctx context.Context) (map[string][]*
 		pageToken = page.NextPageToken
 	}
 
+	for regionKey, targets := range result {
+		slices.SortFunc(targets, func(a, b *url.URL) int {
+			return strings.Compare(a.String(), b.String())
+		})
+		result[regionKey] = targets
+	}
+
 	return result, nil
 }
 
@@ -278,24 +379,41 @@ func normalizeRegion(region string) string {
 // a dial failure also invalidates the cache and refreshes targets (e.g. after a
 // MIG rolling replace rotates the VM IP).
 type retryTransport struct {
-	base       http.RoundTripper
-	resolver   targetResolver
-	maxRetries int
-	backoff    time.Duration
+	base         http.RoundTripper
+	resolver     targetResolver
+	maxRetries   int
+	backoff      time.Duration
+	maxBodyBytes int64
 }
 
 func (rt *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	maxBytes := rt.maxBodyBytes
+	if maxBytes <= 0 {
+		maxBytes = defaultMaxBodyBytes
+	}
+
 	var body []byte
+	hasBody := false
 	if req.Body != nil && req.Body != http.NoBody {
-		b, err := io.ReadAll(req.Body)
+		b, err := io.ReadAll(io.LimitReader(req.Body, maxBytes+1))
 		req.Body.Close()
 		if err != nil {
 			return nil, err
 		}
+		if int64(len(b)) > maxBytes {
+			return nil, &http.MaxBytesError{Limit: maxBytes}
+		}
 		body = b
+		hasBody = true
 	}
 
 	region := normalizeRegion(req.Header.Get("gcp-region"))
+	currentTarget := &url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host}
+	tried := map[string]struct{}{}
+	if currentTarget.Host != "" {
+		tried[currentTarget.Host] = struct{}{}
+	}
+
 	var lastErr error
 	for attempt := 0; attempt <= rt.maxRetries; attempt++ {
 		if attempt > 0 {
@@ -306,20 +424,35 @@ func (rt *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			}
 			rt.resolver.Invalidate()
 			if targets, resolveErr := rt.resolver.Resolve(req.Context(), region); resolveErr == nil && len(targets) > 0 {
-				nextTarget := targets[attempt%len(targets)]
-				cloned := *req.URL
-				cloned.Scheme = nextTarget.Scheme
-				cloned.Host = nextTarget.Host
-				req.URL = &cloned
-				req.Host = nextTarget.Host
+				var nextTarget *url.URL
+				for _, t := range targets {
+					if _, seen := tried[t.Host]; !seen {
+						nextTarget = t
+						break
+					}
+				}
+				if nextTarget == nil {
+					nextTarget = targets[attempt%len(targets)]
+				}
+				currentTarget = nextTarget
+				tried[currentTarget.Host] = struct{}{}
 			}
 		}
 
-		if body != nil {
-			req.Body = io.NopCloser(bytes.NewReader(body))
+		attemptReq := req.Clone(req.Context())
+		attemptReq.URL.Scheme = currentTarget.Scheme
+		attemptReq.URL.Host = currentTarget.Host
+		attemptReq.Host = currentTarget.Host
+		if hasBody {
+			bodyBytes := body
+			attemptReq.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			attemptReq.ContentLength = int64(len(bodyBytes))
+			attemptReq.GetBody = func() (io.ReadCloser, error) {
+				return io.NopCloser(bytes.NewReader(bodyBytes)), nil
+			}
 		}
 
-		resp, err := rt.base.RoundTrip(req)
+		resp, err := rt.base.RoundTrip(attemptReq)
 		if err == nil {
 			return resp, nil
 		}
@@ -333,7 +466,7 @@ func (rt *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			Err(err).
 			Int("attempt", attempt+1).
 			Str("region", region).
-			Str("url", req.URL.String()).
+			Str("url", attemptReq.URL.String()).
 			Msg("retrying after dial failure")
 	}
 	return nil, lastErr
@@ -391,7 +524,9 @@ func requestLogger() gin.HandlerFunc {
 	}
 }
 
-func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.HandlerFunc {
+func proxyHandler(resolver targetResolver, transport http.RoundTripper, maxBodyBytes int64) gin.HandlerFunc {
+	var rr atomic.Uint64
+
 	return func(c *gin.Context) {
 		region := normalizeRegion(c.Request.Header.Get("gcp-region"))
 		if region == "" {
@@ -400,6 +535,17 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.Hand
 				Str("path", c.Request.URL.Path).
 				Msg("unknown or missing gcp-region header")
 			c.JSON(http.StatusBadGateway, gin.H{"error": "unknown region", "region": region})
+			return
+		}
+
+		if maxBodyBytes > 0 && c.Request.ContentLength > maxBodyBytes {
+			log.Warn().
+				Str("region", region).
+				Str("path", c.Request.URL.Path).
+				Int64("content_length", c.Request.ContentLength).
+				Int64("max_body_bytes", maxBodyBytes).
+				Msg("request body exceeded maximum allowed size")
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "request body too large"})
 			return
 		}
 
@@ -422,7 +568,11 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.Hand
 			return
 		}
 
-		remote := targets[0]
+		if maxBodyBytes > 0 && c.Request.Body != nil && c.Request.Body != http.NoBody {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
+		}
+
+		remote := targets[(rr.Add(1)-1)%uint64(len(targets))]
 		proxy := &httputil.ReverseProxy{
 			Transport: transport,
 			Rewrite: func(r *httputil.ProxyRequest) {
@@ -430,20 +580,43 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.Hand
 				r.Out.Host = remote.Host
 			},
 			ErrorHandler: func(rw http.ResponseWriter, req *http.Request, err error) {
+				target := remote.String()
+				if req.URL != nil && req.URL.Host != "" {
+					target = req.URL.Scheme + "://" + req.URL.Host
+				}
+				var maxBytesErr *http.MaxBytesError
+				if errors.As(err, &maxBytesErr) {
+					log.Warn().
+						Err(err).
+						Str("region", region).
+						Str("target", target).
+						Str("method", req.Method).
+						Str("path", req.URL.Path).
+						Int64("max_body_bytes", maxBytesErr.Limit).
+						Msg("request body exceeded maximum allowed size")
+					rw.Header().Set("Content-Type", "application/json")
+					rw.WriteHeader(http.StatusRequestEntityTooLarge)
+					_, _ = rw.Write([]byte(`{"error":"request body too large"}`))
+					return
+				}
 				log.Error().
 					Err(err).
 					Str("region", region).
-					Str("target", remote.String()).
+					Str("target", target).
 					Str("method", req.Method).
 					Str("path", req.URL.Path).
 					Msg("reverse proxy transport error")
 				rw.WriteHeader(http.StatusBadGateway)
 			},
 			ModifyResponse: func(resp *http.Response) error {
+				target := remote.String()
+				if resp.Request != nil && resp.Request.URL != nil && resp.Request.URL.Host != "" {
+					target = resp.Request.URL.Scheme + "://" + resp.Request.URL.Host
+				}
 				if resp.StatusCode >= 500 {
 					log.Error().
 						Str("region", region).
-						Str("target", remote.String()).
+						Str("target", target).
 						Str("method", resp.Request.Method).
 						Str("path", resp.Request.URL.Path).
 						Int("status", resp.StatusCode).
@@ -451,7 +624,7 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.Hand
 				} else if resp.StatusCode >= 400 {
 					log.Warn().
 						Str("region", region).
-						Str("target", remote.String()).
+						Str("target", target).
 						Str("method", resp.Request.Method).
 						Str("path", resp.Request.URL.Path).
 						Int("status", resp.StatusCode).
@@ -464,13 +637,13 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper) gin.Hand
 	}
 }
 
-func buildRouter(resolver targetResolver, transport http.RoundTripper, cloudProvider, region string) *gin.Engine {
+func buildRouter(resolver targetResolver, transport http.RoundTripper, cloudProvider, region string, maxBodyBytes int64) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Recovery(), requestLogger())
 	router.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"message": "pong", "region": region, "provider": cloudProvider})
 	})
-	router.NoRoute(proxyHandler(resolver, transport))
+	router.NoRoute(proxyHandler(resolver, transport, maxBodyBytes))
 	return router
 }
 
@@ -486,13 +659,15 @@ func resolverFromEnv() (targetResolver, error) {
 	}
 
 	return newGCEDiscoveryResolver(gceDiscoveryConfig{
-		ProjectID:      env("GCP_PROJECT_ID", ""),
-		ComputeBaseURL: env("GCP_COMPUTE_BASE_URL", defaultComputeBaseURL),
-		CheckerPort:    env("GCP_CHECKER_PORT", defaultCheckerPort),
-		LabelKey:       labelKey,
-		LabelValue:     labelValue,
-		RegionLabel:    env("GCP_REGION_LABEL", defaultRegionLabel),
-		DiscoveryTTL:   envDuration("GCP_DISCOVERY_TTL", defaultDiscoveryTTL),
+		ProjectID:          env("GCP_PROJECT_ID", ""),
+		ComputeBaseURL:     env("GCP_COMPUTE_BASE_URL", defaultComputeBaseURL),
+		CheckerPort:        env("GCP_CHECKER_PORT", defaultCheckerPort),
+		LabelKey:           labelKey,
+		LabelValue:         labelValue,
+		RegionLabel:        env("GCP_REGION_LABEL", defaultRegionLabel),
+		DiscoveryTTL:       envDuration("GCP_DISCOVERY_TTL", defaultDiscoveryTTL),
+		MinRefreshInterval: defaultMinRefreshInterval,
+		RefreshTimeout:     defaultRefreshTimeout,
 	})
 }
 
@@ -516,13 +691,14 @@ func main() {
 	}
 
 	transport := &retryTransport{
-		base:       newTransport(),
-		resolver:   resolver,
-		maxRetries: 2,
-		backoff:    200 * time.Millisecond,
+		base:         newTransport(),
+		resolver:     resolver,
+		maxRetries:   2,
+		backoff:      200 * time.Millisecond,
+		maxBodyBytes: defaultMaxBodyBytes,
 	}
 
-	router := buildRouter(resolver, transport, cloudProvider, region)
+	router := buildRouter(resolver, transport, cloudProvider, region, defaultMaxBodyBytes)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
@@ -533,9 +709,11 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	serverErrCh := make(chan error, 1)
 	go func() {
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Ctx(ctx).Error().Err(err).Msg("failed to start http server")
+			log.Error().Err(err).Msg("failed to start http server")
+			serverErrCh <- err
 			cancel()
 		}
 	}()
@@ -546,6 +724,14 @@ func main() {
 	defer shutdownCancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Error().Err(err).Msg("failed to shutdown http server")
+	}
+
+	select {
+	case err := <-serverErrCh:
+		if err != nil {
+			os.Exit(1)
+		}
+	default:
 	}
 }
 

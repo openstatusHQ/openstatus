@@ -1,15 +1,19 @@
 import { type Region, regionDict } from "@openstatus/regions";
 
-const FLY_CHECKER_URL = "https://openstatus-checker.fly.dev/ping";
-const KOYEB_CHECKER_URL = "https://openstatus-checker.koyeb.app/ping";
-const RAILWAY_CHECKER_URL =
-  "https://railway-proxy-production-9cb1.up.railway.app/ping";
+const DEFAULT_FLY_CHECKER_BASE_URL = "https://openstatus-checker.fly.dev";
+const KOYEB_CHECKER_BASE_URL = "https://openstatus-checker.koyeb.app";
+const RAILWAY_CHECKER_BASE_URL =
+  "https://railway-proxy-production-9cb1.up.railway.app";
 const DEFAULT_GCP_CHECKER_URL = "https://gcp-checker.openstatus.dev";
 
-function getGcpCheckerBaseUrl(): string {
-  return (process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL)
-    .replace(/\/+$/, "")
-    .replace(/\/ping$/, "");
+function normalizeCheckerBaseUrl(url: string): string {
+  return url.replace(/\/+$/, "").replace(/\/ping$/, "");
+}
+
+function getGcpCheckerBaseUrl(override?: string): string {
+  return normalizeCheckerBaseUrl(
+    override || process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL,
+  );
 }
 
 export const REGION_TIMEOUT_MS = 10_000;
@@ -47,40 +51,55 @@ export type CheckResultError = {
 
 export type CheckResult = CheckResultSuccess | CheckResultError;
 
-export function getCheckerEndpoint(region: Region): {
+export function getCheckerTarget(
+  region: Region,
+  path: string,
+  opts?: { flyBaseUrl?: string; gcpBaseUrl?: string },
+): {
   endpoint: string;
   regionHeader: Record<string, string>;
 } {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const flyBase = normalizeCheckerBaseUrl(
+    opts?.flyBaseUrl || DEFAULT_FLY_CHECKER_BASE_URL,
+  );
   const provider = regionDict[region]?.provider ?? "fly";
   switch (provider) {
     case "fly":
       return {
-        endpoint: `${FLY_CHECKER_URL}/${region}`,
+        endpoint: `${flyBase}${normalizedPath}`,
         regionHeader: { "fly-prefer-region": region },
       };
     case "koyeb":
       return {
-        endpoint: `${KOYEB_CHECKER_URL}/${region}`,
+        endpoint: `${KOYEB_CHECKER_BASE_URL}${normalizedPath}`,
         regionHeader: {
           "X-KOYEB-REGION-OVERRIDE": region.replace("koyeb_", ""),
         },
       };
     case "railway":
       return {
-        endpoint: `${RAILWAY_CHECKER_URL}/${region}`,
+        endpoint: `${RAILWAY_CHECKER_BASE_URL}${normalizedPath}`,
         regionHeader: { "railway-region": region.replace("railway_", "") },
       };
     case "gcp":
       return {
-        endpoint: `${getGcpCheckerBaseUrl()}/ping/${region}`,
+        endpoint: `${getGcpCheckerBaseUrl(opts?.gcpBaseUrl)}${normalizedPath}`,
         regionHeader: { "gcp-region": region.replace("gcp_", "") },
       };
     default:
       return {
-        endpoint: `${FLY_CHECKER_URL}/${region}`,
+        endpoint: `${flyBase}${normalizedPath}`,
         regionHeader: {},
       };
   }
+}
+
+export function getCheckerEndpoint(region: Region): {
+  endpoint: string;
+  regionHeader: Record<string, string>;
+} {
+  return getCheckerTarget(region, `/ping/${region}`);
 }
 
 /** Stored `[{key,value}]` JSON → header map; `undefined` when absent or malformed. */

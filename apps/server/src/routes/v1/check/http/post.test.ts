@@ -369,3 +369,51 @@ test("a malformed probe response fails the check instead of returning partial da
 
   expect(res.status).toBe(500);
 });
+
+test("routes gcp_* regions through GCP checker endpoint and gcp-region header", async () => {
+  mockFetch.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        status: 200,
+        latency: 42,
+        body: "Hello from gcp",
+        headers: {},
+        timestamp: 1234567890,
+        region: "gcp_me-central1",
+        timing: {
+          dnsStart: 1,
+          dnsDone: 2,
+          connectStart: 3,
+          connectDone: 4,
+          tlsHandshakeStart: 5,
+          tlsHandshakeDone: 6,
+          firstByteStart: 7,
+          firstByteDone: 8,
+          transferStart: 9,
+          transferDone: 10,
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ),
+  );
+
+  const res = await app.request("/v1/check/http", {
+    method: "POST",
+    headers: { "x-openstatus-key": "1", "content-type": "application/json" },
+    body: JSON.stringify({
+      url: "https://www.openstatus.dev",
+      regions: ["gcp_me-central1"],
+      method: "GET",
+    }),
+  });
+
+  expect(res.status).toBe(200);
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  const [endpoint, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+  expect(endpoint).toBe(
+    "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
+  );
+  expect(init.headers).toMatchObject({
+    "gcp-region": "me-central1",
+  });
+});

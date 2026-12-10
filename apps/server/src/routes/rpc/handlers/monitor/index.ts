@@ -29,6 +29,7 @@ import {
   type UpdateMonitorConfigInput,
   createMonitor,
   deleteMonitor,
+  getCheckerTarget,
   getHeartbeatState,
   getMonitorRow,
   getMonitorStatus,
@@ -48,9 +49,9 @@ import { regionResumeStatus } from "@openstatus/utils";
 
 import { env } from "../../../../env";
 import {
+  getCheckerPath,
   getCheckerPayload,
   getCheckerTimeout,
-  getCheckerUrl,
 } from "../../../../libs/checker";
 import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { type RpcContext, getRpcContext } from "../../interceptors";
@@ -806,7 +807,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     }
 
     const row = run.monitor;
-    const url = getCheckerUrl(row);
+    const checkerPath = getCheckerPath(row);
     const timeout = getCheckerTimeout(row);
 
     // Trigger checks for each region in parallel. The run is already recorded
@@ -819,11 +820,16 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           run.regionStatus.get(region),
         );
         const payload = getCheckerPayload(row, status);
+        const { endpoint, regionHeader } = getCheckerTarget(
+          region,
+          checkerPath,
+          { gcpBaseUrl: env.GCP_CHECKER_URL },
+        );
 
-        return fetch(url, {
+        return fetch(endpoint, {
           headers: {
             "Content-Type": "application/json",
-            "fly-prefer-region": region,
+            ...regionHeader,
             Authorization: `Basic ${env.CRON_SECRET}`,
           },
           method: "POST",

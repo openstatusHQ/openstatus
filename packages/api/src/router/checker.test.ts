@@ -218,3 +218,69 @@ describe("testGrpc", () => {
     ).rejects.toThrow("uri not reachable");
   });
 });
+
+describe("provider routing", () => {
+  test("routes testHttp and testTcp with gcp_* region to GCP checker endpoint and gcp-region header", async () => {
+    const captured: Array<{ url: string; headers: HeadersInit | undefined }> =
+      [];
+
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      captured.push({ url: String(input), headers: init?.headers });
+      if (String(input).includes("/ping/")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              status: 200,
+              latency: 5,
+              headers: {},
+              timestamp: 1_700_000_000_000,
+              timing,
+              region: "gcp_me-central1",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            jobType: "tcp",
+            region: "gcp_me-central1",
+            timestamp: 1_700_000_000_000,
+            timing: { tcpStart: 1, tcpDone: 6 },
+            latency: 5,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    }) as typeof globalThis.fetch;
+
+    const httpResult = await testHttp({
+      url: "https://example.com",
+      method: "GET",
+      region: "gcp_me-central1",
+      assertions: [],
+    });
+    expect(httpResult.state).toBe("success");
+
+    const tcpResult = await testTcp({
+      url: "example.com:443",
+      region: "gcp_me-central1",
+    });
+    expect(tcpResult.state).toBe("success");
+
+    expect(captured).toHaveLength(2);
+    expect(captured[0]?.url).toBe(
+      "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
+    );
+    expect(captured[0]?.headers).toMatchObject({
+      "gcp-region": "me-central1",
+    });
+    expect(captured[1]?.url).toBe(
+      "https://gcp-checker.openstatus.dev/tcp/gcp_me-central1",
+    );
+    expect(captured[1]?.headers).toMatchObject({
+      "gcp-region": "me-central1",
+    });
+  });
+});

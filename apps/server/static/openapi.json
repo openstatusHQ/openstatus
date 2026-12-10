@@ -1903,7 +1903,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Geographic regions to run checks from."
           },
           "openTelemetry": {
@@ -2038,7 +2038,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Geographic regions to run checks from."
           },
           "openTelemetry": {
@@ -2220,7 +2220,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Optional filter by regions. If empty, returns metrics for all regions."
           }
         },
@@ -2459,7 +2459,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Geographic regions to run checks from."
           },
           "openTelemetry": {
@@ -3003,7 +3003,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Geographic regions to run checks from."
           },
           "openTelemetry": {
@@ -3647,7 +3647,7 @@
               "$ref": "#/components/schemas/openstatus.monitor.v1.Region"
             },
             "title": "regions",
-            "maxItems": 28,
+            "maxItems": 43,
             "description": "Geographic regions to run checks from."
           },
           "openTelemetry": {

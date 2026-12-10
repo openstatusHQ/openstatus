@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { getCheckerEndpoint, probeRegion } from "../probe";
+import { getCheckerEndpoint, getCheckerTarget, probeRegion } from "../probe";
 
 const originalFetch = globalThis.fetch;
 const originalGcpCheckerUrl = process.env.GCP_CHECKER_URL;
@@ -68,6 +68,37 @@ describe("GCP probe routing", () => {
     expect(getCheckerEndpoint("gcp_me-central1")).toEqual({
       endpoint: "https://custom-gcp.example.com/ping/gcp_me-central1",
       regionHeader: { "gcp-region": "me-central1" },
+    });
+  });
+
+  test("getCheckerTarget routes all providers for /ping and /checker paths", () => {
+    delete process.env.GCP_CHECKER_URL;
+
+    expect(getCheckerTarget("ams", "/ping/ams")).toEqual({
+      endpoint: "https://openstatus-checker.fly.dev/ping/ams",
+      regionHeader: { "fly-prefer-region": "ams" },
+    });
+    expect(getCheckerTarget("koyeb_fra", "/checker/http?monitor_id=1")).toEqual(
+      {
+        endpoint:
+          "https://openstatus-checker.koyeb.app/checker/http?monitor_id=1",
+        regionHeader: { "X-KOYEB-REGION-OVERRIDE": "fra" },
+      },
+    );
+    expect(
+      getCheckerTarget("railway_us-west2", "/checker/tcp?monitor_id=1"),
+    ).toEqual({
+      endpoint:
+        "https://railway-proxy-production-9cb1.up.railway.app/checker/tcp?monitor_id=1",
+      regionHeader: { "railway-region": "us-west2" },
+    });
+    expect(
+      getCheckerTarget("gcp_europe-west4", "/checker/http?monitor_id=1", {
+        gcpBaseUrl: "https://gcp-override.example.com/ping/",
+      }),
+    ).toEqual({
+      endpoint: "https://gcp-override.example.com/checker/http?monitor_id=1",
+      regionHeader: { "gcp-region": "europe-west4" },
     });
   });
 });
