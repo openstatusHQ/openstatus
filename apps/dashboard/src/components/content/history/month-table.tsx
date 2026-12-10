@@ -6,12 +6,16 @@ import {
 } from "@openstatus/ui/components/ui/table";
 import { cn } from "@openstatus/ui/lib/utils";
 
-/** Rows are components, columns are months: framed like `DataTable`, scrolling sideways under a pinned name column. */
+/**
+ * Rows are components, columns are months: framed like `DataTable`, scrolling
+ * sideways under a pinned name column. `footer` sits inside the frame, for the pagination.
+ */
 export function MonthTable({
   className,
   children,
+  footer,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & { footer?: React.ReactNode }) {
   return (
     <div
       data-slot="month-table"
@@ -22,6 +26,7 @@ export function MonthTable({
       {...props}
     >
       <Table>{children}</Table>
+      {footer}
     </div>
   );
 }

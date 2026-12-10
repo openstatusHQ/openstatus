@@ -8,6 +8,11 @@ import {
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { TableBody, TableHeader } from "@openstatus/ui/components/ui/table";
+import {
+  getCoreRowModel,
+  getPaginationRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { eachDayOfInterval, format, startOfDay } from "date-fns";
 import { useMemo } from "react";
 
@@ -50,6 +55,8 @@ import {
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
+import { columns } from "@/components/data-table/uptime-history/columns";
+import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
 import { formatSlaTarget, meetsSlaTarget } from "@/data/policies.client";
 import {
   type HistoryEvent,
@@ -235,6 +242,8 @@ function HistoryFigures({
   );
 }
 
+const PAGE_SIZE = 10;
+
 export function HistoryOverview({
   rows,
   months,
@@ -277,6 +286,23 @@ export function HistoryOverview({
     const value = row.months[selected];
     return value ? [value.percentage] : [];
   });
+  // under the target in the selected month first, so a miss is never on a later page
+  const ordered = useMemo(() => {
+    if (target === null) return rows;
+    const under = (row: HistoryRow) => {
+      const value = row.months[selected]?.percentage;
+      return value !== undefined && !meetsSlaTarget(value, target);
+    };
+    return [...rows.filter(under), ...rows.filter((row) => !under(row))];
+  }, [rows, selected, target]);
+  const table = useReactTable({
+    data: ordered,
+    columns,
+    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+    getRowId: (row) => String(row.component.id),
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
   const index = desc.indexOf(selected);
   const monthItems = eventsForMonth(items, selected, timeZone);
   const estimate = rows.some((row) => row.unit !== "time");
@@ -310,7 +336,7 @@ export function HistoryOverview({
           components={rows.length}
         />
       </Activity>
-      <MonthTable>
+      <MonthTable footer={<DataTablePaginationSimple table={table} />}>
         <TableHeader>
           <MonthTableRow>
             <MonthTableHead name>Component</MonthTableHead>
@@ -329,7 +355,7 @@ export function HistoryOverview({
           </MonthTableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((row) => (
+          {table.getRowModel().rows.map(({ original: row }) => (
             <MonthTableRow key={row.component.id}>
               <MonthTableCell name title={row.component.name}>
                 {row.component.name}
