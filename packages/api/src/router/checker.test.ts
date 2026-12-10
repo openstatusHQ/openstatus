@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { testGrpc, testHttp, testTcp } from "./checker";
+import { resolveCheckerRequest, testGrpc, testHttp, testTcp } from "./checker";
 
 const originalFetch = globalThis.fetch;
 
@@ -269,18 +269,84 @@ describe("provider routing", () => {
     });
     expect(tcpResult.state).toBe("success");
 
+    const expectedHttp = resolveCheckerRequest(
+      "gcp_me-central1",
+      "/ping/gcp_me-central1",
+    );
+    const expectedTcp = resolveCheckerRequest(
+      "gcp_me-central1",
+      "/tcp/gcp_me-central1",
+    );
+
     expect(captured).toHaveLength(2);
-    expect(captured[0]?.url).toBe(
-      "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
-    );
-    expect(captured[0]?.headers).toMatchObject({
-      "gcp-region": "me-central1",
+    expect(captured[0]?.url).toBe(expectedHttp.endpoint);
+    expect(captured[0]?.headers).toMatchObject(expectedHttp.regionHeader);
+    expect(captured[1]?.url).toBe(expectedTcp.endpoint);
+    expect(captured[1]?.headers).toMatchObject(expectedTcp.regionHeader);
+  });
+});
+
+describe("resolveCheckerRequest", () => {
+  test("routes GCP region to default cloud GCP checker when SELF_HOST is false", () => {
+    expect(
+      resolveCheckerRequest("gcp_me-central1", "/ping/gcp_me-central1", {
+        checkerUrl: "https://openstatus-checker.fly.dev",
+        gcpCheckerUrl: undefined,
+        selfHost: false,
+      }),
+    ).toEqual({
+      endpoint: "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
+      regionHeader: { "gcp-region": "me-central1" },
     });
-    expect(captured[1]?.url).toBe(
-      "https://gcp-checker.openstatus.dev/tcp/gcp_me-central1",
-    );
-    expect(captured[1]?.headers).toMatchObject({
-      "gcp-region": "me-central1",
+  });
+
+  test("preserves GCP and provider routing when a custom CHECKER_URL is set without SELF_HOST", () => {
+    expect(
+      resolveCheckerRequest("ams", "/ping/ams", {
+        checkerUrl: "https://custom-fly.example.com/",
+        gcpCheckerUrl: "https://custom-gcp.example.com/",
+        selfHost: false,
+      }),
+    ).toEqual({
+      endpoint: "https://custom-fly.example.com/ping/ams",
+      regionHeader: { "fly-prefer-region": "ams" },
+    });
+
+    expect(
+      resolveCheckerRequest("gcp_me-central1", "/ping/gcp_me-central1", {
+        checkerUrl: "https://custom-fly.example.com/",
+        gcpCheckerUrl: "https://custom-gcp.example.com/",
+        selfHost: false,
+      }),
+    ).toEqual({
+      endpoint: "https://custom-gcp.example.com/ping/gcp_me-central1",
+      regionHeader: { "gcp-region": "me-central1" },
+    });
+  });
+
+  test("routes all regions through custom CHECKER_URL when SELF_HOST is true and GCP_CHECKER_URL is unset", () => {
+    expect(
+      resolveCheckerRequest("gcp_me-central1", "/ping/gcp_me-central1", {
+        checkerUrl: "http://checker:8080/",
+        gcpCheckerUrl: undefined,
+        selfHost: true,
+      }),
+    ).toEqual({
+      endpoint: "http://checker:8080/ping/gcp_me-central1",
+      regionHeader: { "fly-prefer-region": "gcp_me-central1" },
+    });
+  });
+
+  test("uses explicit GCP_CHECKER_URL when SELF_HOST is true and GCP_CHECKER_URL is configured", () => {
+    expect(
+      resolveCheckerRequest("gcp_me-central1", "/ping/gcp_me-central1", {
+        checkerUrl: "http://checker:8080",
+        gcpCheckerUrl: "https://gcp.internal/",
+        selfHost: true,
+      }),
+    ).toEqual({
+      endpoint: "https://gcp.internal/ping/gcp_me-central1",
+      regionHeader: { "gcp-region": "me-central1" },
     });
   });
 });

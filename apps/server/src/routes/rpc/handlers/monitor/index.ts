@@ -814,7 +814,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // (and the quota spent), so one unreachable region must not fail the call
     // and invite a retry that spends it again.
     const results = await Promise.allSettled(
-      row.regions.map((region) => {
+      row.regions.map(async (region) => {
         const status = regionResumeStatus(
           row.status,
           run.regionStatus.get(region),
@@ -826,7 +826,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           { gcpBaseUrl: env.GCP_CHECKER_URL },
         );
 
-        return fetch(endpoint, {
+        const res = await fetch(endpoint, {
           headers: {
             "Content-Type": "application/json",
             ...regionHeader,
@@ -836,6 +836,11 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(timeout),
         });
+        await res.body?.cancel();
+        if (!res.ok) {
+          throw new Error(`Checker returned HTTP ${res.status}`);
+        }
+        return res;
       }),
     );
 

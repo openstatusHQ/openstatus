@@ -32,24 +32,43 @@ import { createTRPCRouter, protectedProcedure } from "../trpc";
 const monitorRegionSchema = z.enum(ALL_REGIONS);
 
 const ABORT_TIMEOUT = 10000;
+function stripTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return end === url.length ? url : url.slice(0, end);
+}
+
 const DEFAULT_CHECKER_URL = "https://openstatus-checker.fly.dev";
-const CHECKER_BASE_URL = (env.CHECKER_URL || DEFAULT_CHECKER_URL).replace(
-  /\/+$/,
-  "",
+const CHECKER_BASE_URL = stripTrailingSlashes(
+  env.CHECKER_URL || DEFAULT_CHECKER_URL,
 );
 
-function resolveCheckerRequest(
+export function resolveCheckerRequest(
   region: Region,
   path: string,
+  opts?: { checkerUrl?: string; gcpCheckerUrl?: string; selfHost?: boolean },
 ): { endpoint: string; regionHeader: Record<string, string> } {
-  if (CHECKER_BASE_URL !== DEFAULT_CHECKER_URL) {
+  const checkerBaseUrl = stripTrailingSlashes(
+    opts?.checkerUrl || CHECKER_BASE_URL,
+  );
+  const gcpBaseUrl =
+    opts && "gcpCheckerUrl" in opts ? opts.gcpCheckerUrl : env.GCP_CHECKER_URL;
+  const selfHost = opts?.selfHost ?? env.SELF_HOST;
+
+  if (selfHost && !gcpBaseUrl && checkerBaseUrl !== DEFAULT_CHECKER_URL) {
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
     return {
-      endpoint: `${CHECKER_BASE_URL}${normalizedPath}`,
+      endpoint: `${checkerBaseUrl}${normalizedPath}`,
       regionHeader: { "fly-prefer-region": region },
     };
   }
-  return getCheckerTarget(region, path, { gcpBaseUrl: env.GCP_CHECKER_URL });
+
+  return getCheckerTarget(region, path, {
+    flyBaseUrl: checkerBaseUrl,
+    gcpBaseUrl,
+  });
 }
 
 // PingICMP treats its timeout as the deadline for the whole check, so omitting

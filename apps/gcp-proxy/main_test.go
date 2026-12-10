@@ -624,7 +624,7 @@ func TestGCEDiscoveryThrottlesRapidInvalidations(t *testing.T) {
 }
 
 func TestStaticProxyRoundRobin(t *testing.T) {
-	var hits1, hits2 atomic.Int32
+	var hits1, hits2, otherHits atomic.Int32
 	srv1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits1.Add(1)
 		w.WriteHeader(http.StatusOK)
@@ -637,14 +637,23 @@ func TestStaticProxyRoundRobin(t *testing.T) {
 	}))
 	defer srv2.Close()
 
+	otherSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		otherHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer otherSrv.Close()
+
 	u1, err := url.Parse(srv1.URL)
 	require.NoError(t, err)
 	u2, err := url.Parse(srv2.URL)
+	require.NoError(t, err)
+	uOther, err := url.Parse(otherSrv.URL)
 	require.NoError(t, err)
 
 	resolver := &staticResolver{
 		targets: map[string][]*url.URL{
 			"europe-west4": {u1, u2},
+			"me-central1":  {uOther},
 		},
 	}
 	proxySrv := newTestProxyServer(t, resolver)
@@ -658,10 +667,142 @@ func TestStaticProxyRoundRobin(t *testing.T) {
 		require.NoError(t, err)
 		resp.Body.Close()
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
+
+		// Interleave a request to another region between europe-west4 calls to verify
+		// traffic in other regions does not advance or skew europe-west4 round-robin.
+		otherReq, err := http.NewRequest(http.MethodPost, proxySrv.URL+"/ping/gcp_me-central1", nil)
+		require.NoError(t, err)
+		otherReq.Header.Set("gcp-region", "me-central1")
+
+		otherResp, err := http.DefaultClient.Do(otherReq)
+		require.NoError(t, err)
+		otherResp.Body.Close()
+		assert.Equal(t, http.StatusOK, otherResp.StatusCode)
 	}
 
 	assert.Equal(t, int32(2), hits1.Load())
 	assert.Equal(t, int32(2), hits2.Load())
+	assert.Equal(t, int32(4), otherHits.Load())
+}
+
+func TestGCEDiscoveryPreservesInvalidationDuringInFlightRefresh(t *testing.T) {
+	var calls atomic.Int32
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+
+	gceSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		ip := "10.0.0.1"
+		if n == 1 {
+			close(firstStarted)
+			<-releaseFirst
+		} else {
+			ip = "10.0.0.2"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": map[string]any{
+				"zones/europe-west4-a": map[string]any{
+					"instances": []map[string]any{
+						{
+							"name":   fmt.Sprintf("checker-%d", n),
+							"status": "RUNNING",
+							"labels": map[string]string{"checker_region": "europe-west4"},
+							"networkInterfaces": []map[string]string{
+								{"networkIP": ip},
+							},
+						},
+					},
+				},
+			},
+		})
+	}))
+	defer gceSrv.Close()
+
+	resolver, err := newGCEDiscoveryResolver(gceDiscoveryConfig{
+		ProjectID:          "test-proj",
+		ComputeBaseURL:     gceSrv.URL,
+		CheckerPort:        "8080",
+		LabelKey:           "app",
+		LabelValue:         "openstatus-checker",
+		RegionLabel:        "checker_region",
+		DiscoveryTTL:       5 * time.Minute,
+		MinRefreshInterval: -1,
+		HTTPClient:         gceSrv.Client(),
+	})
+	require.NoError(t, err)
+
+	errCh := make(chan error, 1)
+	go func() {
+		_, resolveErr := resolver.Resolve(t.Context(), "europe-west4")
+		errCh <- resolveErr
+	}()
+
+	<-firstStarted
+	resolver.Invalidate()
+	close(releaseFirst)
+	require.NoError(t, <-errCh)
+
+	targets, err := resolver.Resolve(t.Context(), "europe-west4")
+	require.NoError(t, err)
+	require.Len(t, targets, 1)
+	assert.Equal(t, "http://10.0.0.2:8080", targets[0].String())
+	assert.Equal(t, int32(2), calls.Load())
+}
+
+func TestGCEDiscoveryColdStartFailureCooldown(t *testing.T) {
+	var calls atomic.Int32
+	gceSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := calls.Add(1)
+		if n == 1 {
+			http.Error(w, "compute API outage", http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": map[string]any{
+				"zones/europe-west4-a": map[string]any{
+					"instances": []map[string]any{
+						{
+							"name":   "checker-1",
+							"status": "RUNNING",
+							"labels": map[string]string{"checker_region": "europe-west4"},
+							"networkInterfaces": []map[string]string{
+								{"networkIP": "10.0.0.9"},
+							},
+						},
+					},
+				},
+			},
+		})
+	}))
+	defer gceSrv.Close()
+
+	resolver, err := newGCEDiscoveryResolver(gceDiscoveryConfig{
+		ProjectID:          "test-proj",
+		ComputeBaseURL:     gceSrv.URL,
+		CheckerPort:        "8080",
+		LabelKey:           "app",
+		LabelValue:         "openstatus-checker",
+		RegionLabel:        "checker_region",
+		DiscoveryTTL:       1 * time.Minute,
+		MinRefreshInterval: 80 * time.Millisecond,
+		HTTPClient:         gceSrv.Client(),
+	})
+	require.NoError(t, err)
+
+	_, err = resolver.Resolve(t.Context(), "europe-west4")
+	require.Error(t, err)
+	assert.Equal(t, int32(1), calls.Load())
+
+	_, err = resolver.Resolve(t.Context(), "europe-west4")
+	require.Error(t, err)
+	assert.Equal(t, int32(1), calls.Load(), "cold-start discovery failures must respect MinRefreshInterval cooldown")
+
+	time.Sleep(100 * time.Millisecond)
+	targets, err := resolver.Resolve(t.Context(), "europe-west4")
+	require.NoError(t, err)
+	require.Len(t, targets, 1)
+	assert.Equal(t, "http://10.0.0.9:8080", targets[0].String())
+	assert.Equal(t, int32(2), calls.Load())
 }
 
 func TestGCEDiscoveryRejectsOversizedResponse(t *testing.T) {

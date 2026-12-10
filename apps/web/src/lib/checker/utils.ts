@@ -195,6 +195,17 @@ export function isTimeoutError(e: unknown): boolean {
   return e instanceof Error && e.name === "TimeoutError";
 }
 
+function normalizeCheckerBaseUrl(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  const trimmed = end === url.length ? url : url.slice(0, end);
+  return trimmed.endsWith("/ping")
+    ? trimmed.slice(0, -"/ping".length)
+    : trimmed;
+}
+
 export function getWebCheckerTarget(
   region: Region,
   kind: "ping" | "tcp",
@@ -230,9 +241,9 @@ export function getWebCheckerTarget(
         regionHeader: { "railway-region": known.replace("railway_", "") },
       };
     case "gcp": {
-      const gcpBase = (process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL)
-        .replace(/\/+$/, "")
-        .replace(/\/ping$/, "");
+      const gcpBase = normalizeCheckerBaseUrl(
+        process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL,
+      );
       return {
         endpoint: `${gcpBase}${path}`,
         regionHeader: { "gcp-region": known.replace("gcp_", "") },

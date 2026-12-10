@@ -7,7 +7,14 @@ const RAILWAY_CHECKER_BASE_URL =
 const DEFAULT_GCP_CHECKER_URL = "https://gcp-checker.openstatus.dev";
 
 function normalizeCheckerBaseUrl(url: string): string {
-  return url.replace(/\/+$/, "").replace(/\/ping$/, "");
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  const trimmed = end === url.length ? url : url.slice(0, end);
+  return trimmed.endsWith("/ping")
+    ? trimmed.slice(0, -"/ping".length)
+    : trimmed;
 }
 
 function getGcpCheckerBaseUrl(override?: string): string {

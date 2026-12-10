@@ -1,5 +1,7 @@
+import { getCheckerTarget } from "@openstatus/services/monitor";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { env } from "@/env";
 import { app } from "@/index";
 
 const mockFetch = vi.fn();
@@ -409,11 +411,14 @@ test("routes gcp_* regions through GCP checker endpoint and gcp-region header", 
 
   expect(res.status).toBe(200);
   expect(mockFetch).toHaveBeenCalledTimes(1);
-  const [endpoint, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-  expect(endpoint).toBe(
-    "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
+  const expected = getCheckerTarget(
+    "gcp_me-central1",
+    "/ping/gcp_me-central1",
+    {
+      gcpBaseUrl: env.GCP_CHECKER_URL,
+    },
   );
-  expect(init.headers).toMatchObject({
-    "gcp-region": "me-central1",
-  });
+  const [endpoint, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+  expect(endpoint).toBe(expected.endpoint);
+  expect(init.headers).toMatchObject(expected.regionHeader);
 });

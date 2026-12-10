@@ -101,7 +101,9 @@ type gceDiscoveryResolver struct {
 	mu                     sync.RWMutex
 	cached                 map[string][]*url.URL
 	expiresAt              time.Time
+	errExpiresAt           time.Time
 	invalidated            bool
+	invalidationGen        uint64
 	lastInvalidatedRefresh time.Time
 	refreshing             bool
 	refreshCh              chan struct{}
@@ -158,21 +160,32 @@ func newGCEDiscoveryResolver(cfg gceDiscoveryConfig) (*gceDiscoveryResolver, err
 
 func (g *gceDiscoveryResolver) Resolve(ctx context.Context, region string) ([]*url.URL, error) {
 	region = normalizeRegion(region)
+	now := time.Now()
 
 	g.mu.RLock()
-	if g.cached != nil && time.Now().Before(g.expiresAt) {
+	if g.cached != nil && now.Before(g.expiresAt) {
 		targets := slices.Clone(g.cached[region])
 		g.mu.RUnlock()
 		return targets, nil
 	}
+	if g.cached == nil && g.lastErr != nil && now.Before(g.errExpiresAt) {
+		err := g.lastErr
+		g.mu.RUnlock()
+		return nil, err
+	}
 	g.mu.RUnlock()
 
 	g.mu.Lock()
-	now := time.Now()
+	now = time.Now()
 	if g.cached != nil && now.Before(g.expiresAt) {
 		targets := slices.Clone(g.cached[region])
 		g.mu.Unlock()
 		return targets, nil
+	}
+	if g.cached == nil && g.lastErr != nil && now.Before(g.errExpiresAt) {
+		err := g.lastErr
+		g.mu.Unlock()
+		return nil, err
 	}
 	if g.cached != nil && g.invalidated && g.cfg.MinRefreshInterval > 0 &&
 		!g.lastInvalidatedRefresh.IsZero() && now.Sub(g.lastInvalidatedRefresh) < g.cfg.MinRefreshInterval {
@@ -202,6 +215,7 @@ func (g *gceDiscoveryResolver) Resolve(ctx context.Context, region string) ([]*u
 	waitCh := make(chan struct{})
 	g.refreshCh = waitCh
 	wasInvalidated := g.invalidated
+	startGen := g.invalidationGen
 	g.mu.Unlock()
 
 	refreshCtx, cancel := context.WithTimeout(context.Background(), g.cfg.RefreshTimeout)
@@ -210,20 +224,28 @@ func (g *gceDiscoveryResolver) Resolve(ctx context.Context, region string) ([]*u
 
 	g.mu.Lock()
 	g.refreshing = false
-	g.invalidated = false
+	invalidatedDuringRefresh := g.invalidationGen != startGen
+	refreshDone := time.Now()
+	if !invalidatedDuringRefresh {
+		g.invalidated = false
+	}
 	if err != nil {
 		g.lastErr = err
 		if g.cached != nil {
 			log.Warn().Err(err).Msg("GCE discovery refresh failed, serving stale cache")
-			now := time.Now()
 			if g.cfg.MinRefreshInterval > 0 {
-				g.lastInvalidatedRefresh = now
-				g.expiresAt = now.Add(g.cfg.MinRefreshInterval)
+				g.lastInvalidatedRefresh = refreshDone
+				if !invalidatedDuringRefresh {
+					g.expiresAt = refreshDone.Add(g.cfg.MinRefreshInterval)
+				}
 			}
 			targets := slices.Clone(g.cached[region])
 			close(waitCh)
 			g.mu.Unlock()
 			return targets, nil
+		}
+		if g.cfg.MinRefreshInterval > 0 {
+			g.errExpiresAt = refreshDone.Add(g.cfg.MinRefreshInterval)
 		}
 		close(waitCh)
 		g.mu.Unlock()
@@ -231,11 +253,16 @@ func (g *gceDiscoveryResolver) Resolve(ctx context.Context, region string) ([]*u
 	}
 
 	g.lastErr = nil
+	g.errExpiresAt = time.Time{}
 	g.cached = discovered
-	refreshDone := time.Now()
-	g.expiresAt = refreshDone.Add(g.cfg.DiscoveryTTL)
 	if wasInvalidated {
 		g.lastInvalidatedRefresh = refreshDone
+	}
+	if invalidatedDuringRefresh {
+		g.expiresAt = time.Time{}
+		g.invalidated = true
+	} else {
+		g.expiresAt = refreshDone.Add(g.cfg.DiscoveryTTL)
 	}
 	targets := slices.Clone(g.cached[region])
 	close(waitCh)
@@ -248,6 +275,7 @@ func (g *gceDiscoveryResolver) Invalidate() {
 	defer g.mu.Unlock()
 	g.expiresAt = time.Time{}
 	g.invalidated = true
+	g.invalidationGen++
 }
 
 type aggregatedInstancesResponse struct {
@@ -525,7 +553,26 @@ func requestLogger() gin.HandlerFunc {
 }
 
 func proxyHandler(resolver targetResolver, transport http.RoundTripper, maxBodyBytes int64) gin.HandlerFunc {
-	var rr atomic.Uint64
+	var rrMu sync.RWMutex
+	regionRRs := make(map[string]*atomic.Uint64)
+	nextTarget := func(region string, targets []*url.URL) *url.URL {
+		if len(targets) <= 1 {
+			return targets[0]
+		}
+		rrMu.RLock()
+		counter := regionRRs[region]
+		rrMu.RUnlock()
+		if counter == nil {
+			rrMu.Lock()
+			counter = regionRRs[region]
+			if counter == nil {
+				counter = &atomic.Uint64{}
+				regionRRs[region] = counter
+			}
+			rrMu.Unlock()
+		}
+		return targets[(counter.Add(1)-1)%uint64(len(targets))]
+	}
 
 	return func(c *gin.Context) {
 		region := normalizeRegion(c.Request.Header.Get("gcp-region"))
@@ -572,7 +619,7 @@ func proxyHandler(resolver targetResolver, transport http.RoundTripper, maxBodyB
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
 		}
 
-		remote := targets[(rr.Add(1)-1)%uint64(len(targets))]
+		remote := nextTarget(region, targets)
 		proxy := &httputil.ReverseProxy{
 			Transport: transport,
 			Rewrite: func(r *httputil.ProxyRequest) {
