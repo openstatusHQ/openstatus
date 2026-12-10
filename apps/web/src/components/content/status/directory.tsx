@@ -91,6 +91,7 @@ export function IssueList({ services }: { services: ServiceItem[] }) {
             indicator={s.indicator}
             status={s.status}
             escalated={s.escalated}
+            align="right"
           />
         </Link>
       ))}
@@ -153,6 +154,7 @@ export function ServiceList({
             status={s.status}
             escalated={s.escalated}
             quietWhenOk
+            align="right"
           />
         </Link>
       ))}
