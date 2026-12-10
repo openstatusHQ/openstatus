@@ -1,8 +1,11 @@
 package checker
 
 import (
+	"context"
 	"errors"
+	"net"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -96,14 +99,102 @@ func TestGRPCTimerIsSafeForConcurrentPhases(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		timer.set(func(t *GRPCResponseTiming) { t.DnsStart = 1 })
+		timer.set(func(t *GRPCResponseTiming) {
+			t.DnsStart = 1
+			t.DnsDone = 2
+		})
 		close(done)
 	}()
-	timer.set(func(t *GRPCResponseTiming) { t.ConnectStart = 2 })
+	timer.set(func(t *GRPCResponseTiming) {
+		t.ConnectStart = 3
+		t.ConnectDone = 4
+	})
 	<-done
 
 	snapshot := timer.snapshot()
-	if snapshot.DnsStart != 1 || snapshot.ConnectStart != 2 {
+	if snapshot.DnsStart != 1 || snapshot.DnsDone != 2 || snapshot.ConnectStart != 3 || snapshot.ConnectDone != 4 {
 		t.Fatalf("unexpected snapshot %+v", snapshot)
 	}
+}
+
+func TestGRPCTimerSnapshotClearsIncompletePhases(t *testing.T) {
+	timer := &grpcTimer{}
+	timer.set(func(t *GRPCResponseTiming) {
+		t.DnsStart = 100
+		t.DnsDone = 105
+		t.ConnectStart = 105
+		t.TransferStart = 200
+	})
+
+	snapshot := timer.snapshot()
+	if snapshot.DnsStart != 100 || snapshot.DnsDone != 105 {
+		t.Fatalf("complete DNS phase must survive snapshot, got %+v", snapshot)
+	}
+	if snapshot.ConnectStart != 0 || snapshot.ConnectDone != 0 {
+		t.Fatalf("incomplete Connect phase must be cleared, got %+v", snapshot)
+	}
+	if snapshot.TransferStart != 0 || snapshot.TransferDone != 0 {
+		t.Fatalf("incomplete Transfer phase must be cleared, got %+v", snapshot)
+	}
+}
+
+func TestDialWithFallback_BlackholedFirstIPFallsBack(t *testing.T) {
+	t.Run("falls back to second IP when first is blackholed", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+
+		ips := []net.IPAddr{
+			{IP: net.ParseIP("::1")},
+			{IP: net.ParseIP("127.0.0.1")},
+		}
+
+		calls := 0
+		conn, err := dialWithFallback(ctx, ips, "443", func(attemptCtx context.Context, addr string) (net.Conn, error) {
+			calls++
+			if calls == 1 {
+				<-attemptCtx.Done()
+				return nil, attemptCtx.Err()
+			}
+			c1, c2 := net.Pipe()
+			t.Cleanup(func() {
+				_ = c1.Close()
+				_ = c2.Close()
+			})
+			return c1, nil
+		})
+		if err != nil {
+			t.Fatalf("expected fallback to second IP to succeed, got %v", err)
+		}
+		if conn == nil {
+			t.Fatal("expected non-nil net.Conn")
+		}
+		if calls != 2 {
+			t.Fatalf("expected 2 dial attempts, got %d", calls)
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("expected parent ctx to remain active, got %v", ctx.Err())
+		}
+	})
+
+	t.Run("stops immediately on ErrPrivateTarget", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+
+		ips := []net.IPAddr{
+			{IP: net.ParseIP("127.0.0.1")},
+			{IP: net.ParseIP("93.184.216.34")},
+		}
+
+		calls := 0
+		_, err := dialWithFallback(ctx, ips, "443", func(context.Context, string) (net.Conn, error) {
+			calls++
+			return nil, ErrPrivateTarget
+		})
+		if !errors.Is(err, ErrPrivateTarget) {
+			t.Fatalf("expected ErrPrivateTarget, got %v", err)
+		}
+		if calls != 1 {
+			t.Fatalf("expected 1 dial attempt on ErrPrivateTarget, got %d", calls)
+		}
+	})
 }
