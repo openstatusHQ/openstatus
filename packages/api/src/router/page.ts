@@ -33,6 +33,8 @@ import {
   updatePagePasswordProtection,
   updatePageSlaPolicy,
   UpdatePageSlaPolicyInput,
+  updatePageSubscriptionChannels,
+  UpdatePageSubscriptionChannelsInput,
   updatePageTimezone,
   UpdatePageTimezoneInput,
 } from "@openstatus/services/page";
@@ -409,6 +411,20 @@ export const pageRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         await updatePageSlaPolicy({ ctx: toServiceCtx(ctx), input });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  updateSubscriptionChannels: protectedProcedure
+    .meta({ track: Events.UpdatePage })
+    .input(UpdatePageSubscriptionChannelsInput)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await updatePageSubscriptionChannels({
+          ctx: toServiceCtx(ctx),
+          input,
+        });
       } catch (err) {
         toTRPCError(err);
       }

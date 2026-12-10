@@ -10,7 +10,7 @@ import {
   interRegular,
 } from "@/app/api/og/utils";
 import { DESCRIPTION, TITLE } from "@/lib/metadata/shared-metadata";
-import { api } from "@/trpc/server";
+import { api } from "@/lib/trpc/http";
 
 export const runtime = "edge";
 

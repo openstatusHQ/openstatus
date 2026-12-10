@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4961004d-53be-47fe-80d7-d814e039e31f",
+  "id": "72c81f4a-cd68-4753-b47d-df2dd0cfb6f4",
   "prevId": "166e0047-4d3a-42c2-aaf2-fbb6dc49516a",
   "tables": {
     "workspace": {
@@ -1165,12 +1165,13 @@
           "autoincrement": false,
           "default": true
         },
-        "sla_policy_id": {
-          "name": "sla_policy_id",
-          "type": "integer",
+        "subscription_channels": {
+          "name": "subscription_channels",
+          "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[\"email\",\"slack-feed\",\"rss\",\"json\"]'"
         },
         "show_monitor_values": {
           "name": "show_monitor_values",
@@ -1239,19 +1240,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "page_sla_policy_id_sla_policy_id_fk": {
-          "name": "page_sla_policy_id_sla_policy_id_fk",
-          "tableFrom": "page",
-          "tableTo": "sla_policy",
-          "columnsFrom": [
-            "sla_policy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -1502,13 +1490,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "sla_policy_id": {
-          "name": "sla_policy_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -1541,19 +1522,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "monitor_sla_policy_id_sla_policy_id_fk": {
-          "name": "monitor_sla_policy_id_sla_policy_id_fk",
-          "tableFrom": "monitor",
-          "tableTo": "sla_policy",
-          "columnsFrom": [
-            "sla_policy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -7438,144 +7406,6 @@
         "playbook_updated_by_user_id_fk": {
           "name": "playbook_updated_by_user_id_fk",
           "tableFrom": "playbook",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "sla_policy": {
-      "name": "sla_policy",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text(256)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "is_default": {
-          "name": "is_default",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "target": {
-          "name": "target",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "configuration": {
-          "name": "configuration",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%s', 'now'))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%s', 'now'))"
-        }
-      },
-      "indexes": {
-        "sla_policy_workspace_id_idx": {
-          "name": "sla_policy_workspace_id_idx",
-          "columns": [
-            "workspace_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "sla_policy_workspace_id_workspace_id_fk": {
-          "name": "sla_policy_workspace_id_workspace_id_fk",
-          "tableFrom": "sla_policy",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sla_policy_created_by_user_id_fk": {
-          "name": "sla_policy_created_by_user_id_fk",
-          "tableFrom": "sla_policy",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "sla_policy_updated_by_user_id_fk": {
-          "name": "sla_policy_updated_by_user_id_fk",
-          "tableFrom": "sla_policy",
           "tableTo": "user",
           "columnsFrom": [
             "updated_by"

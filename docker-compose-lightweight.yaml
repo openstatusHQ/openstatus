@@ -11,7 +11,8 @@ services:
     # External services
     libsql:
         container_name: openstatus-libsql
-        image: ghcr.io/tursodatabase/libsql-server:latest
+        # Pinned so the database server never changes under an existing volume on a pull.
+        image: ghcr.io/tursodatabase/libsql-server:d6c75af
         networks:
             - openstatus
         ports:

@@ -9,6 +9,7 @@ import { getQueryClient, trpc } from "@/lib/trpc/server";
 import { adapter } from "./adapter";
 import { logger } from "./logger";
 import { ResendProvider } from "./providers";
+import { resolveRedirect } from "./redirect";
 
 export type { DefaultSession };
 
@@ -53,8 +54,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       return false;
     },
-    redirect: async (params) => {
-      return params.url;
+    redirect: async ({ url, baseUrl }) => {
+      const _headers = await headers();
+      const host = _headers.get("x-forwarded-host") ?? _headers.get("host");
+      return resolveRedirect({ url, baseUrl, host });
     },
     async session(params) {
       return params.session;

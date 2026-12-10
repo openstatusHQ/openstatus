@@ -231,7 +231,7 @@ export function FloatingButton({
     }
 
     if (configToken) setConfigToken(null);
-  }, [token]);
+  }, [token, configToken, setConfigToken]);
 
   if (!display) return null;
 

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
 
 	"github.com/openstatushq/openstatus/apps/checker/pkg/gcp"
@@ -211,6 +212,11 @@ func main() {
 		log.Fatal().Msgf("unsupported cloud provider: %s", cloudProvider)
 	}
 	logger.Configure(logLevel)
+
+	// On unless opted out: this binary runs next to our own services.
+	allowPrivateTargets, _ := strconv.ParseBool(env("ALLOW_PRIVATE_TARGETS", "false"))
+	checker.BlockPrivateTargets(!allowPrivateTargets)
+	log.Info().Bool("allow_private_targets", allowPrivateTargets).Msg("private target guard configured")
 
 	// Define resource with service name, version, and environment
 	res := resource.NewWithAttributes(

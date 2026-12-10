@@ -7,6 +7,7 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
+import { useMutation } from "@tanstack/react-query";
 
 import {
   AskAiBar,
@@ -14,7 +15,7 @@ import {
   AskAiBarLabel,
   AskAiBarLink,
 } from "@/components/content/docs/ask-ai";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { buildAskAiPrompt, type HandoffAgentId, handoffAgents } from "./ask-ai";
 
@@ -22,7 +23,8 @@ const PATH = "/";
 
 export function HomeAskAi({ title }: { title?: string }) {
   const { copy, isCopied } = useCopyToClipboard();
-  const track = api.track.contentCopied.useMutation();
+  const trpc = useTRPC();
+  const track = useMutation(trpc.track.contentCopied.mutationOptions());
   const prompt = buildAskAiPrompt({ path: PATH, title });
 
   const onHandoff = (agent: HandoffAgentId) =>

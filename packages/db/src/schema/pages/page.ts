@@ -10,7 +10,11 @@ import { pageSubscriber } from "../page_subscribers";
 import { slaPolicy } from "../sla_policies/sla_policy";
 import { statusReport } from "../status_reports";
 import { workspace } from "../workspaces";
-import { pageAccessTypes } from "./constants";
+import {
+  pageAccessTypes,
+  type SubscriptionChannel,
+  subscriptionChannels,
+} from "./constants";
 
 export const page = sqliteTable(
   "page",
@@ -68,6 +72,11 @@ export const page = sqliteTable(
     allowIndex: integer("allow_index", { mode: "boolean" })
       .notNull()
       .default(true),
+
+    subscriptionChannels: text("subscription_channels", { mode: "json" })
+      .$type<SubscriptionChannel[]>()
+      .notNull()
+      .default([...subscriptionChannels]),
 
     slaPolicyId: integer("sla_policy_id").references(() => slaPolicy.id, {
       onDelete: "set null",

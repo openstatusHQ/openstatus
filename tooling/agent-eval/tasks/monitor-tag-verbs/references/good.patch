@@ -1,0 +1,693 @@
+diff --git a/SCOPES.md b/SCOPES.md
+index 0bc806d..e55daa4 100644
+--- a/SCOPES.md
++++ b/SCOPES.md
+@@ -19,7 +19,7 @@ mount. Lint (`openstatus/services-no-legacy-scope`) rejects a bare `"read"` /
+ | Value | Settable | Satisfied by | Meaning |
+ | --- | --- | --- | --- |
+ | `monitors:read` | yes | itself, `monitors:write`, `read`, `write`, `*` | list and inspect monitors, tags, private locations, monitor incidents, response logs, uptime history, maintenance windows |
+-| `monitors:write` | yes | itself, `write`, `*` | create, update, delete monitors and private locations; link tags and notification channels; on-demand checks and probes; open, auto-resolve, acknowledge, resolve, excuse or unexcuse monitor incidents; freeze uptime; create, update, end, delete maintenance windows |
++| `monitors:write` | yes | itself, `write`, `*` | create, update, delete monitors and private locations; create, update, delete and link tags and notification channels; on-demand checks and probes; open, auto-resolve, acknowledge, resolve, excuse or unexcuse monitor incidents; freeze uptime; create, update, end, delete maintenance windows |
+ | `pages:read` | yes | itself, `pages:write`, `read`, `write`, `*` | list pages and components, slug and custom-domain lookups, import preview |
+ | `pages:write` | yes | itself, `write`, `*` | create, update, delete pages, components and groups; provider import (also needs `monitors:write` and `incidents:write`, plus `subscribers:write` when subscribers are included) |
+ | `incidents:read` | yes | itself, `incidents:write`, `read`, `write`, `*` | list status reports, managed incidents, their events, postmortems, maintenances, playbooks |
+@@ -66,7 +66,7 @@ checks `notifications:write` itself and is not a verb.
+ | Scope | Verbs |
+ | --- | --- |
+ | `monitors:read` | getMonitor, getMonitorRow, assertMonitorsInWorkspace, listMonitors, listMonitorRows, listMonitorTags, getMonitorStatus, getMonitorSummary, getResponseLog, getResponseLogFacets, listResponseLogs, listResponseLogsInfinite, getHeartbeatState, listHeartbeatStates, listHeartbeatPings, getMonitorIncident, listMonitorIncidents, getMonitorReport, getUptimeHistory, getMonitorUptimeHistory, listMaintenanceWindows, getMaintenanceWindow, listPrivateLocations, getPrivateLocation, getPrivateLocationIdsByMonitor, countScheduledMonitors |
+-| `monitors:write` | createMonitor, cloneMonitor, deleteMonitor, deleteMonitors, setMonitorStatus, bulkUpdateMonitors, updateMonitorConfig, updateMonitorGeneral, updateMonitorFollowRedirects, updateMonitorOtel, updateMonitorResponseTime, updateMonitorRetry, updateMonitorNotifiers, updateMonitorSchedulingRegions, updateMonitorTags, syncMonitorTags, updateMonitorHeartbeat, regenerateHeartbeatToken, triggerMonitorRun, runMonitorCheck, streamMonitorPreview, createPrivateLocation, updatePrivateLocation, deletePrivateLocation, setPrivateLocationStatus, createMonitorIncident, autoResolveMonitorIncidents, acknowledgeMonitorIncident, resolveMonitorIncident, excuseMonitorIncident, unexcuseMonitorIncident, freezeMonitorMonth, attachFrozenBadRanges, createMaintenanceWindow, updateMaintenanceWindow, endMaintenanceWindow, deleteMaintenanceWindow, runImport (with `pages:write`, `incidents:write`, and `subscribers:write` when subscribers are included) |
++| `monitors:write` | createMonitor, cloneMonitor, deleteMonitor, deleteMonitors, setMonitorStatus, bulkUpdateMonitors, updateMonitorConfig, updateMonitorGeneral, updateMonitorFollowRedirects, updateMonitorOtel, updateMonitorResponseTime, updateMonitorRetry, updateMonitorNotifiers, updateMonitorSchedulingRegions, updateMonitorTags, syncMonitorTags, createMonitorTag, updateMonitorTag, deleteMonitorTag, updateMonitorHeartbeat, regenerateHeartbeatToken, triggerMonitorRun, runMonitorCheck, streamMonitorPreview, createPrivateLocation, updatePrivateLocation, deletePrivateLocation, setPrivateLocationStatus, createMonitorIncident, autoResolveMonitorIncidents, acknowledgeMonitorIncident, resolveMonitorIncident, excuseMonitorIncident, unexcuseMonitorIncident, freezeMonitorMonth, attachFrozenBadRanges, createMaintenanceWindow, updateMaintenanceWindow, endMaintenanceWindow, deleteMaintenanceWindow, runImport (with `pages:write`, `incidents:write`, and `subscribers:write` when subscribers are included) |
+ | `pages:read` | listPages, getPage, getPageRow, getPageCustomDomain, assertCustomDomainInWorkspace, getSlugAvailable, listPageComponents, getPageComponent, getPageComponentDailySummary, listPageComponentGroups, previewImport |
+ | `pages:write` | createPage, newPage, deletePage, updatePageGeneral, updatePageAppearance, updatePageConfiguration, updatePageTimezone, updatePageCustomDomain, updatePageCustomTheme, updatePageLinks, updatePageLocales, updatePagePasswordProtection, createPageComponent, updatePageComponent, deletePageComponent, updatePageComponentOrder, createPageComponentGroup, updatePageComponentGroup, deletePageComponentGroup, runImport (with `monitors:write`, `incidents:write`, and `subscribers:write` when subscribers are included) |
+ | `incidents:read` | incidentSlackReady, listStatusReports, getStatusReport, listIncidents, getIncident, getIncidentBySlackChannel, getIncidentForStatusReport, listLinkedStatusReportIds, listIncidentEvents, getIncidentEvent, getPostmortem, listMaintenances, getMaintenance, getMaintenanceUpdate, listAllIncidents, getIncidentOrThrow, listPlaybooks, getPlaybook, loadPlaybookSection |
+diff --git a/packages/analytics/src/events.ts b/packages/analytics/src/events.ts
+index 7af882d..8064c8b 100644
+--- a/packages/analytics/src/events.ts
++++ b/packages/analytics/src/events.ts
+@@ -40,6 +40,18 @@ export const Events = {
+     name: "monitor_deleted",
+     channel: "monitor",
+   },
++  CreateMonitorTag: {
++    name: "monitor_tag_created",
++    channel: "monitor_tag",
++  },
++  UpdateMonitorTag: {
++    name: "monitor_tag_updated",
++    channel: "monitor_tag",
++  },
++  DeleteMonitorTag: {
++    name: "monitor_tag_deleted",
++    channel: "monitor_tag",
++  },
+   CloneMonitor: {
+     name: "monitor_cloned",
+     channel: "monitor",
+diff --git a/packages/api/src/router/monitorTag.test.ts b/packages/api/src/router/monitorTag.test.ts
+new file mode 100644
+index 0000000..75c6430
+--- /dev/null
++++ b/packages/api/src/router/monitorTag.test.ts
+@@ -0,0 +1,54 @@
++import { createTestWorkspace } from "@openstatus/db/src/test/factories";
++import { expect, test } from "vitest";
++
++import { edgeRouter } from "../edge";
++import { createInnerTRPCContext } from "../trpc";
++
++function caller(userId: number, workspaceId: number) {
++  return edgeRouter.createCaller(
++    createInnerTRPCContext({
++      req: undefined,
++      session: { user: { id: String(userId) } },
++      // @ts-expect-error - minimal user for test
++      user: { id: userId },
++      // @ts-expect-error - minimal workspace for test
++      workspace: { id: workspaceId },
++    }),
++  );
++}
++
++test("a single tag is created, updated and deleted without touching the others", async () => {
++  const f = await createTestWorkspace();
++  const own = caller(f.user.id, f.workspace.id);
++
++  const kept = await own.monitorTag.create({ name: "kept", color: "gray" });
++  const tag = await own.monitorTag.create({ name: "alpha", color: "red" });
++  if (!kept || !tag) throw new Error("create returned no tag");
++
++  const updated = await own.monitorTag.update({ id: tag.id, color: "blue" });
++  expect(updated).toMatchObject({ id: tag.id, name: "alpha", color: "blue" });
++
++  await own.monitorTag.delete({ id: tag.id });
++  const rows = await own.monitorTag.list();
++  expect(rows?.map((r) => r.id)).toEqual([kept.id]);
++  expect(rows?.[0]).toMatchObject({ name: "kept", color: "gray" });
++});
++
++test("another workspace's tag is NOT_FOUND for update and delete", async () => {
++  const a = await createTestWorkspace();
++  const b = await createTestWorkspace();
++  const owner = caller(a.user.id, a.workspace.id);
++  const other = caller(b.user.id, b.workspace.id);
++  const tag = await owner.monitorTag.create({ name: "alpha", color: "red" });
++  if (!tag) throw new Error("create returned no tag");
++
++  await expect(
++    other.monitorTag.update({ id: tag.id, name: "hijacked" }),
++  ).rejects.toMatchObject({ code: "NOT_FOUND" });
++  await expect(other.monitorTag.delete({ id: tag.id })).rejects.toMatchObject({
++    code: "NOT_FOUND",
++  });
++
++  const rows = await owner.monitorTag.list();
++  expect(rows?.map((r) => r.name)).toEqual(["alpha"]);
++});
+diff --git a/packages/api/src/router/monitorTag.ts b/packages/api/src/router/monitorTag.ts
+index 44a2b29..d682f1f 100644
+--- a/packages/api/src/router/monitorTag.ts
++++ b/packages/api/src/router/monitorTag.ts
+@@ -1,7 +1,14 @@
++import { Events } from "@openstatus/analytics";
+ import {
++  CreateMonitorTagInput,
++  DeleteMonitorTagInput,
+   ListMonitorTagsInput,
++  UpdateMonitorTagInput,
++  createMonitorTag,
++  deleteMonitorTag,
+   listMonitorTags,
+   syncMonitorTags,
++  updateMonitorTag,
+ } from "@openstatus/services/monitor-tag";
+ import { z } from "zod";
+ 
+@@ -25,6 +32,39 @@ export const monitorTagRouter = createTRPCRouter({
+       }
+     }),
+ 
++  create: protectedProcedure
++    .meta({ track: Events.CreateMonitorTag })
++    .input(CreateMonitorTagInput)
++    .mutation(async ({ ctx, input }) => {
++      try {
++        return await createMonitorTag({ ctx: toServiceCtx(ctx), input });
++      } catch (err) {
++        toTRPCError(err);
++      }
++    }),
++
++  update: protectedProcedure
++    .meta({ track: Events.UpdateMonitorTag })
++    .input(UpdateMonitorTagInput)
++    .mutation(async ({ ctx, input }) => {
++      try {
++        return await updateMonitorTag({ ctx: toServiceCtx(ctx), input });
++      } catch (err) {
++        toTRPCError(err);
++      }
++    }),
++
++  delete: protectedProcedure
++    .meta({ track: Events.DeleteMonitorTag })
++    .input(DeleteMonitorTagInput)
++    .mutation(async ({ ctx, input }) => {
++      try {
++        await deleteMonitorTag({ ctx: toServiceCtx(ctx), input });
++      } catch (err) {
++        toTRPCError(err);
++      }
++    }),
++
+   syncTags: protectedProcedure
+     .input(z.array(tagSchema))
+     .mutation(async ({ ctx, input }) => {
+diff --git a/packages/services/src/monitor-tag/__tests__/monitor-tag.test.ts b/packages/services/src/monitor-tag/__tests__/monitor-tag.test.ts
+index 4f983ff..8c0511a 100644
+--- a/packages/services/src/monitor-tag/__tests__/monitor-tag.test.ts
++++ b/packages/services/src/monitor-tag/__tests__/monitor-tag.test.ts
+@@ -1,18 +1,34 @@
+ import { eq } from "@openstatus/db";
+-import { monitorTag, workspace } from "@openstatus/db/src/schema";
++import {
++  monitorTag,
++  monitorTagsToMonitors,
++  workspace,
++} from "@openstatus/db/src/schema";
++import {
++  createMonitor,
++  createWorkspace,
++} from "@openstatus/db/src/test/factories";
+ import { beforeAll, describe, expect, test } from "vitest";
++import { ZodError } from "zod";
+ 
+ import {
+   clearAuditLog,
+   createWorkspaceFixture,
++  expectAuditRow,
+   makeApiKeyCtx,
+   makeUserCtx,
+   readAuditLog,
+   withTestTransaction,
+ } from "../../../test/helpers";
+-import type { ServiceContext } from "../../context";
+-import { ForbiddenError } from "../../errors";
+-import { listMonitorTags, syncMonitorTags } from "../index.ts";
++import type { DrizzleTx, ServiceContext } from "../../context";
++import { ForbiddenError, NotFoundError } from "../../errors";
++import {
++  createMonitorTag,
++  deleteMonitorTag,
++  listMonitorTags,
++  syncMonitorTags,
++  updateMonitorTag,
++} from "../index.ts";
+ 
+ let teamCtx: ServiceContext;
+ 
+@@ -264,3 +280,242 @@ describe("listMonitorTags", () => {
+     });
+   });
+ });
++
++async function insertForeignTag(tx: DrizzleTx): Promise<number> {
++  const foreign = await createWorkspace({}, tx);
++  const row = await tx
++    .insert(monitorTag)
++    .values({ workspaceId: foreign.id, name: "foreign-tag", color: "blue" })
++    .returning()
++    .get();
++  return row.id;
++}
++
++function readOnlyCtx(tx: DrizzleTx): ServiceContext {
++  return {
++    ...makeApiKeyCtx(teamCtx.workspace, {
++      keyId: "k-read",
++      userId: 1,
++      scopes: ["read"],
++    }),
++    db: tx,
++  };
++}
++
++describe("createMonitorTag", () => {
++  test("adds one tag and leaves the others in place", async () => {
++    await withTestTransaction(async (tx) => {
++      const ctx = { ...teamCtx, db: tx };
++      const first = await createMonitorTag({
++        ctx,
++        input: { name: "alpha", color: "red" },
++      });
++      const second = await createMonitorTag({
++        ctx,
++        input: { name: "  beta  ", color: "blue" },
++      });
++
++      expect(second.name).toBe("beta");
++      expect(second.workspaceId).toBe(teamCtx.workspace.id);
++      const rows = await listMonitorTags({ ctx });
++      expect(rows.map((r) => r.id).sort()).toEqual(
++        [first.id, second.id].sort(),
++      );
++
++      await expectAuditRow({
++        workspaceId: teamCtx.workspace.id,
++        action: "monitor_tag.create",
++        entityType: "monitor_tag",
++        entityId: second.id,
++        actorType: "user",
++        db: tx,
++      });
++    });
++  });
++
++  test("rejects an empty name", async () => {
++    await withTestTransaction(async (tx) => {
++      await expect(
++        createMonitorTag({
++          ctx: { ...teamCtx, db: tx },
++          input: { name: "   ", color: "red" },
++        }),
++      ).rejects.toBeInstanceOf(ZodError);
++    });
++  });
++
++  test("rejects read-only actor", async () => {
++    await withTestTransaction(async (tx) => {
++      await expect(
++        createMonitorTag({
++          ctx: readOnlyCtx(tx),
++          input: { name: "alpha", color: "red" },
++        }),
++      ).rejects.toBeInstanceOf(ForbiddenError);
++    });
++  });
++});
++
++describe("updateMonitorTag", () => {
++  test("changes only the fields passed and audits the change", async () => {
++    await withTestTransaction(async (tx) => {
++      const ctx = { ...teamCtx, db: tx };
++      const tag = await createMonitorTag({
++        ctx,
++        input: { name: "alpha", color: "red" },
++      });
++      const other = await createMonitorTag({
++        ctx,
++        input: { name: "beta", color: "blue" },
++      });
++
++      const updated = await updateMonitorTag({
++        ctx,
++        input: { id: tag.id, name: "alpha-renamed" },
++      });
++      expect(updated.name).toBe("alpha-renamed");
++      expect(updated.color).toBe("red");
++
++      const rows = await listMonitorTags({ ctx });
++      expect(rows.find((r) => r.id === other.id)).toMatchObject({
++        name: "beta",
++        color: "blue",
++      });
++
++      await expectAuditRow({
++        workspaceId: teamCtx.workspace.id,
++        action: "monitor_tag.update",
++        entityType: "monitor_tag",
++        entityId: tag.id,
++        actorType: "user",
++        db: tx,
++      });
++    });
++  });
++
++  test("an unchanged tag writes no audit row", async () => {
++    await withTestTransaction(async (tx) => {
++      const ctx = { ...teamCtx, db: tx };
++      const tag = await createMonitorTag({
++        ctx,
++        input: { name: "alpha", color: "red" },
++      });
++
++      const same = await updateMonitorTag({
++        ctx,
++        input: { id: tag.id, name: "alpha", color: "red" },
++      });
++      expect(same).toEqual(tag);
++
++      const auditRows = await readAuditLog({
++        workspaceId: teamCtx.workspace.id,
++        entityType: "monitor_tag",
++        entityId: tag.id,
++        db: tx,
++      });
++      expect(
++        auditRows.filter((r) => r.action === "monitor_tag.update"),
++      ).toHaveLength(0);
++    });
++  });
++
++  test("a tag of another workspace reads as missing and is not changed", async () => {
++    await withTestTransaction(async (tx) => {
++      const foreignId = await insertForeignTag(tx);
++
++      await expect(
++        updateMonitorTag({
++          ctx: { ...teamCtx, db: tx },
++          input: { id: foreignId, name: "hijacked" },
++        }),
++      ).rejects.toBeInstanceOf(NotFoundError);
++
++      const row = await tx
++        .select()
++        .from(monitorTag)
++        .where(eq(monitorTag.id, foreignId))
++        .get();
++      expect(row?.name).toBe("foreign-tag");
++    });
++  });
++
++  test("rejects read-only actor", async () => {
++    await withTestTransaction(async (tx) => {
++      await expect(
++        updateMonitorTag({
++          ctx: readOnlyCtx(tx),
++          input: { id: 1, name: "alpha" },
++        }),
++      ).rejects.toBeInstanceOf(ForbiddenError);
++    });
++  });
++});
++
++describe("deleteMonitorTag", () => {
++  test("removes the tag and its monitor links, and nothing else", async () => {
++    await withTestTransaction(async (tx) => {
++      const ctx = { ...teamCtx, db: tx };
++      const tag = await createMonitorTag({
++        ctx,
++        input: { name: "alpha", color: "red" },
++      });
++      const other = await createMonitorTag({
++        ctx,
++        input: { name: "beta", color: "blue" },
++      });
++      const mon = await createMonitor(teamCtx.workspace.id, {}, tx);
++      await tx.insert(monitorTagsToMonitors).values([
++        { monitorId: mon.id, monitorTagId: tag.id },
++        { monitorId: mon.id, monitorTagId: other.id },
++      ]);
++
++      await deleteMonitorTag({ ctx, input: { id: tag.id } });
++
++      const rows = await listMonitorTags({ ctx });
++      expect(rows.map((r) => r.id)).toEqual([other.id]);
++      const links = await tx
++        .select()
++        .from(monitorTagsToMonitors)
++        .where(eq(monitorTagsToMonitors.monitorId, mon.id))
++        .all();
++      expect(links.map((l) => l.monitorTagId)).toEqual([other.id]);
++
++      await expectAuditRow({
++        workspaceId: teamCtx.workspace.id,
++        action: "monitor_tag.delete",
++        entityType: "monitor_tag",
++        entityId: tag.id,
++        actorType: "user",
++        db: tx,
++      });
++    });
++  });
++
++  test("a tag of another workspace reads as missing and survives", async () => {
++    await withTestTransaction(async (tx) => {
++      const foreignId = await insertForeignTag(tx);
++
++      await expect(
++        deleteMonitorTag({
++          ctx: { ...teamCtx, db: tx },
++          input: { id: foreignId },
++        }),
++      ).rejects.toBeInstanceOf(NotFoundError);
++
++      const row = await tx
++        .select()
++        .from(monitorTag)
++        .where(eq(monitorTag.id, foreignId))
++        .get();
++      expect(row).toBeDefined();
++    });
++  });
++
++  test("rejects read-only actor", async () => {
++    await withTestTransaction(async (tx) => {
++      await expect(
++        deleteMonitorTag({ ctx: readOnlyCtx(tx), input: { id: 1 } }),
++      ).rejects.toBeInstanceOf(ForbiddenError);
++    });
++  });
++});
+diff --git a/packages/services/src/monitor-tag/create.ts b/packages/services/src/monitor-tag/create.ts
+new file mode 100644
+index 0000000..6cb7854
+--- /dev/null
++++ b/packages/services/src/monitor-tag/create.ts
+@@ -0,0 +1,37 @@
++import { monitorTag, selectMonitorTagSchema } from "@openstatus/db/src/schema";
++
++import { emitAudit } from "../audit";
++import { requireScope } from "../auth";
++import { type ServiceContext, withTransaction } from "../context";
++import type { MonitorTag } from "../types";
++import { CreateMonitorTagInput } from "./schemas";
++
++export async function createMonitorTag(args: {
++  ctx: ServiceContext;
++  input: CreateMonitorTagInput;
++}): Promise<MonitorTag> {
++  const { ctx } = args;
++  requireScope(ctx, "monitors:write");
++  const input = CreateMonitorTagInput.parse(args.input);
++
++  return withTransaction(ctx, async (tx) => {
++    const row = await tx
++      .insert(monitorTag)
++      .values({
++        name: input.name,
++        color: input.color,
++        workspaceId: ctx.workspace.id,
++      })
++      .returning()
++      .get();
++    const created = selectMonitorTagSchema.parse(row);
++
++    await emitAudit(tx, ctx, {
++      action: "monitor_tag.create",
++      entityType: "monitor_tag",
++      entityId: created.id,
++      after: created,
++    });
++    return created;
++  });
++}
+diff --git a/packages/services/src/monitor-tag/delete.ts b/packages/services/src/monitor-tag/delete.ts
+new file mode 100644
+index 0000000..f63fde5
+--- /dev/null
++++ b/packages/services/src/monitor-tag/delete.ts
+@@ -0,0 +1,47 @@
++import { and, eq } from "@openstatus/db";
++import { monitorTag, monitorTagsToMonitors } from "@openstatus/db/src/schema";
++
++import { emitAudit } from "../audit";
++import { requireScope } from "../auth";
++import { type ServiceContext, withTransaction } from "../context";
++import { getMonitorTagInWorkspace } from "./internal";
++import { DeleteMonitorTagInput } from "./schemas";
++
++/** Deletes one tag and unlinks it from every monitor that carried it. */
++export async function deleteMonitorTag(args: {
++  ctx: ServiceContext;
++  input: DeleteMonitorTagInput;
++}): Promise<void> {
++  const { ctx } = args;
++  requireScope(ctx, "monitors:write");
++  const input = DeleteMonitorTagInput.parse(args.input);
++  const workspaceId = ctx.workspace.id;
++
++  await withTransaction(ctx, async (tx) => {
++    const existing = await getMonitorTagInWorkspace({
++      tx,
++      id: input.id,
++      workspaceId,
++    });
++
++    // the link table has no workspace column; `existing` proved ownership
++    await tx
++      .delete(monitorTagsToMonitors)
++      .where(eq(monitorTagsToMonitors.monitorTagId, existing.id));
++    await tx
++      .delete(monitorTag)
++      .where(
++        and(
++          eq(monitorTag.id, existing.id),
++          eq(monitorTag.workspaceId, workspaceId),
++        ),
++      );
++
++    await emitAudit(tx, ctx, {
++      action: "monitor_tag.delete",
++      entityType: "monitor_tag",
++      entityId: existing.id,
++      before: existing,
++    });
++  });
++}
+diff --git a/packages/services/src/monitor-tag/index.ts b/packages/services/src/monitor-tag/index.ts
+index 336bf7e..0f4af2f 100644
+--- a/packages/services/src/monitor-tag/index.ts
++++ b/packages/services/src/monitor-tag/index.ts
+@@ -1,3 +1,12 @@
++export { createMonitorTag } from "./create";
++export { deleteMonitorTag } from "./delete";
+ export { listMonitorTags } from "./list";
+ export { syncMonitorTags } from "./sync";
+-export { ListMonitorTagsInput, SyncMonitorTagsInput } from "./schemas";
++export {
++  CreateMonitorTagInput,
++  DeleteMonitorTagInput,
++  ListMonitorTagsInput,
++  SyncMonitorTagsInput,
++  UpdateMonitorTagInput,
++} from "./schemas";
++export { updateMonitorTag } from "./update";
+diff --git a/packages/services/src/monitor-tag/internal.ts b/packages/services/src/monitor-tag/internal.ts
+new file mode 100644
+index 0000000..21d44d6
+--- /dev/null
++++ b/packages/services/src/monitor-tag/internal.ts
+@@ -0,0 +1,22 @@
++import { and, eq } from "@openstatus/db";
++import { monitorTag, selectMonitorTagSchema } from "@openstatus/db/src/schema";
++
++import type { DB } from "../context";
++import { NotFoundError } from "../errors";
++import type { MonitorTag } from "../types";
++
++/** Load a monitor tag by id, scoped to the workspace. Throws on miss. */
++export async function getMonitorTagInWorkspace(args: {
++  tx: DB;
++  id: number;
++  workspaceId: number;
++}): Promise<MonitorTag> {
++  const { tx, id, workspaceId } = args;
++  const row = await tx
++    .select()
++    .from(monitorTag)
++    .where(and(eq(monitorTag.id, id), eq(monitorTag.workspaceId, workspaceId)))
++    .get();
++  if (!row) throw new NotFoundError("monitor_tag", id);
++  return selectMonitorTagSchema.parse(row);
++}
+diff --git a/packages/services/src/monitor-tag/schemas.ts b/packages/services/src/monitor-tag/schemas.ts
+index 70abfb0..9202d83 100644
+--- a/packages/services/src/monitor-tag/schemas.ts
++++ b/packages/services/src/monitor-tag/schemas.ts
+@@ -3,13 +3,34 @@ import { z } from "zod";
+ export const ListMonitorTagsInput = z.object({}).strict();
+ export type ListMonitorTagsInput = z.infer<typeof ListMonitorTagsInput>;
+ 
++const tagName = z.string().trim().min(1);
++const tagColor = z.string();
++
+ const tagInput = z.object({
+   id: z.number().int().optional(),
+-  name: z.string().trim().min(1),
+-  color: z.string(),
++  name: tagName,
++  color: tagColor,
+ });
+ 
+ export const SyncMonitorTagsInput = z.object({
+   tags: z.array(tagInput),
+ });
+ export type SyncMonitorTagsInput = z.infer<typeof SyncMonitorTagsInput>;
++
++export const CreateMonitorTagInput = z.object({
++  name: tagName,
++  color: tagColor,
++});
++export type CreateMonitorTagInput = z.infer<typeof CreateMonitorTagInput>;
++
++export const UpdateMonitorTagInput = z.object({
++  id: z.number().int(),
++  /** Omitted keeps the stored name. */
++  name: tagName.optional(),
++  /** Omitted keeps the stored color. */
++  color: tagColor.optional(),
++});
++export type UpdateMonitorTagInput = z.infer<typeof UpdateMonitorTagInput>;
++
++export const DeleteMonitorTagInput = z.object({ id: z.number().int() });
++export type DeleteMonitorTagInput = z.infer<typeof DeleteMonitorTagInput>;
+diff --git a/packages/services/src/monitor-tag/update.ts b/packages/services/src/monitor-tag/update.ts
+new file mode 100644
+index 0000000..88477a6
+--- /dev/null
++++ b/packages/services/src/monitor-tag/update.ts
+@@ -0,0 +1,54 @@
++import { and, eq } from "@openstatus/db";
++import { monitorTag, selectMonitorTagSchema } from "@openstatus/db/src/schema";
++
++import { emitAudit } from "../audit";
++import { requireScope } from "../auth";
++import { type ServiceContext, withTransaction } from "../context";
++import type { MonitorTag } from "../types";
++import { getMonitorTagInWorkspace } from "./internal";
++import { UpdateMonitorTagInput } from "./schemas";
++
++/** Changes one tag's name and/or color; its monitor links are untouched. */
++export async function updateMonitorTag(args: {
++  ctx: ServiceContext;
++  input: UpdateMonitorTagInput;
++}): Promise<MonitorTag> {
++  const { ctx } = args;
++  requireScope(ctx, "monitors:write");
++  const input = UpdateMonitorTagInput.parse(args.input);
++  const workspaceId = ctx.workspace.id;
++
++  return withTransaction(ctx, async (tx) => {
++    const existing = await getMonitorTagInWorkspace({
++      tx,
++      id: input.id,
++      workspaceId,
++    });
++
++    const name = input.name ?? existing.name;
++    const color = input.color ?? existing.color;
++    if (existing.name === name && existing.color === color) return existing;
++
++    const row = await tx
++      .update(monitorTag)
++      .set({ name, color, updatedAt: new Date() })
++      .where(
++        and(
++          eq(monitorTag.id, existing.id),
++          eq(monitorTag.workspaceId, workspaceId),
++        ),
++      )
++      .returning()
++      .get();
++    const updated = selectMonitorTagSchema.parse(row);
++
++    await emitAudit(tx, ctx, {
++      action: "monitor_tag.update",
++      entityType: "monitor_tag",
++      entityId: updated.id,
++      before: existing,
++      after: updated,
++    });
++    return updated;
++  });
++}

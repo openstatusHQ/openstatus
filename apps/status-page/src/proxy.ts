@@ -1,7 +1,7 @@
 import { pagePasswordRateLimit } from "@openstatus/api/src/lib/page-password-rate-limit";
 import { resolveClientIp } from "@openstatus/services/page-access";
 import { getPublicStatusPageRow } from "@openstatus/services/public-status-page";
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 import { auth } from "./lib/auth";
 import { createProtectedCookieKey } from "./lib/protected";
@@ -12,11 +12,12 @@ import { detectMarkdown } from "./lib/proxy/detect-markdown";
 import { gatePasswordAttempt } from "./lib/proxy/gate-password-attempt";
 import { resolveUnresolvedHostAction } from "./lib/proxy/resolve-unresolved-host-action";
 import { sanitizeRedirectParam } from "./lib/proxy/sanitize-redirect-param";
+import { viewerSession } from "./lib/proxy/viewer-session";
 import { resolveRoute } from "./lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
 
-export default auth(async (req) => {
+export default async function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   const passthroughResponse = NextResponse.next();
 
@@ -104,17 +105,7 @@ export default auth(async (req) => {
       limiter: pagePasswordRateLimit(),
     });
 
-  console.log("[proxy] request", {
-    host,
-    pathname: url.pathname,
-    slug: _page.slug,
-    customDomain: _page.customDomain || null,
-    accessType: _page.accessType,
-    route,
-    authEmailPresent: !!req.auth?.user?.email,
-    clientIp: clientIp ?? null,
-    isSelfHosted,
-  });
+  const session = await viewerSession(auth, req, _page.accessType);
 
   const action = composePageAction({
     route,
@@ -129,14 +120,8 @@ export default auth(async (req) => {
     cookiePassword,
     queryPassword,
     redirectParam: sanitizeRedirectParam(url.searchParams.get("redirect")),
-    authEmail: req.auth?.user?.email,
+    authEmail: session.email,
     clientIp,
-  });
-
-  console.log("[proxy] action", {
-    type: action.type,
-    reason: action.reason,
-    url: action.url?.toString() ?? null,
   });
 
   // A `?pw=` link carries no cookie yet, and the tRPC gate downstream only
@@ -160,9 +145,12 @@ export default auth(async (req) => {
       }
     }
   })();
+  for (const cookie of session.setCookies) {
+    response.headers.append("set-cookie", cookie);
+  }
   if (clearCookie) response.cookies.delete(cookieKey);
   return response;
-});
+}
 
 function withPasswordCookie(headers: Headers, slug: string, password: string) {
   const next = new Headers(headers);

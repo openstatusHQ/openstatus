@@ -2,13 +2,16 @@
 
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { HistoryBars } from "@/app/(landing)/status/[id]/history-bars";
 import { IncidentRows } from "@/app/(landing)/status/[id]/incidents";
 import { ReportIssue } from "@/app/(landing)/status/[id]/report-issue";
 import {
+  getCheckerHref,
   getComponentFullName,
+  getHost,
   getStatusAnswer,
   isFresh,
   isStale,
@@ -20,6 +23,7 @@ import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
   ServiceList,
   StatusLead,
+  StatusPageLoading,
   StatusSection,
   StatusTitle,
   StatusTitleGroup,
@@ -31,7 +35,7 @@ import {
   getJsonLDFAQPage,
   getJsonLDWebPage,
 } from "@/lib/metadata/structured-data";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 const SIBLINGS_SHOWN = 12;
 
@@ -72,11 +76,14 @@ function OtherComponents({
   currentSlug: string;
 }) {
   // days:1 keeps history minimal; this sibling list only needs name and status.
-  const [data] = api.externalService.components.useSuspenseQuery({
-    slug: serviceSlug,
-    days: 1,
-  });
-  const others = data.components
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.components.queryOptions({
+      slug: serviceSlug,
+      days: 1,
+    }),
+  );
+  const others = (data?.components ?? [])
     .filter((c) => c.slug !== currentSlug)
     .sort((a, b) => problemRank(b) - problemRank(a) || a.position - b.position);
   if (others.length === 0) return null;
@@ -109,21 +116,24 @@ export function ComponentDetail({
   serviceSlug,
   componentSlug,
   days,
-  checker,
 }: {
   serviceSlug: string;
   componentSlug: string;
   days: number;
-  checker?: { href: string; host: string } | null;
 }) {
-  const [data] = api.externalService.component.useSuspenseQuery({
-    serviceSlug,
-    componentSlug,
-    days,
-  });
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.component.queryOptions({
+      serviceSlug,
+      componentSlug,
+      days,
+    }),
+  );
 
+  if (!data) return <StatusPageLoading>Loading status…</StatusPageLoading>;
   if (!data.found || !data.service || !data.component) return null;
   const { service, component, history, incidents, overlayIncidents } = data;
+  const checkerHref = getCheckerHref(service.url);
 
   const fullName = getComponentFullName(service.name, component.name);
   // `component.stale` is the 24h hide-from-index window; "live" is STALE_THRESHOLD_MS (2h).
@@ -179,9 +189,9 @@ export function ComponentDetail({
               <AnswerLink href={service.statusPageUrl} external>
                 Official status page
               </AnswerLink>
-              {checker ? (
-                <AnswerLink href={checker.href}>
-                  Test {checker.host} from 28 regions
+              {checkerHref ? (
+                <AnswerLink href={checkerHref}>
+                  Test {getHost(service.url)} from 28 regions
                 </AnswerLink>
               ) : null}
             </>

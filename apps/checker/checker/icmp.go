@@ -76,6 +76,9 @@ func PingICMP(timeoutMs int64, hostname string) (ICMPResult, error) {
 	if err != nil {
 		return ICMPResult{}, fmt.Errorf("resolve error: %w", err)
 	}
+	if err := guardIP(dst.IP); err != nil {
+		return ICMPResult{}, err
+	}
 
 	var (
 		udpNetwork string

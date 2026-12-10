@@ -105,7 +105,8 @@ volumes:
 services:
   # External Dependencies
   libsql:
-    image: ghcr.io/tursodatabase/libsql-server:latest
+    # Pinned so the database server never changes under an existing volume on a pull.
+    image: ghcr.io/tursodatabase/libsql-server:d6c75af
     container_name: openstatus-libsql
     networks:
       - openstatus
@@ -155,6 +156,7 @@ services:
     pull_policy: always
 
   tinybird:
+    # Tinybird publishes no versioned tags, so this one floats.
     image: tinybirdco/tinybird-local:latest
     container_name: openstatus-tinybird
     networks:
@@ -283,6 +285,8 @@ services:
       - DATABASE_URL=${DATABASE_URL:-http://libsql:8080}
       - DATABASE_AUTH_TOKEN=${DATABASE_AUTH_TOKEN:-}
       - PORT=${CHECKER_PORT:-8080}
+      # Refuses private and internal addresses unless set to true.
+      - ALLOW_PRIVATE_TARGETS=${ALLOW_PRIVATE_TARGETS:-false}
     depends_on:
       server:
         condition: service_healthy

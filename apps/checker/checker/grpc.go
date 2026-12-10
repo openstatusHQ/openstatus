@@ -248,6 +248,8 @@ func grpcTransportMessage(code codes.Code, err error, timeoutMs int64) string {
 	switch {
 	case isTLSFailure(raw):
 		return "certificate verification failed"
+	case strings.Contains(raw, ErrPrivateTarget.Error()):
+		return ErrPrivateTarget.Error()
 	case strings.Contains(raw, "connection refused"):
 		return "connection refused"
 	case strings.Contains(raw, "no such host"):
@@ -323,7 +325,7 @@ func grpcDialer(timer *grpcTimer) func(context.Context, string) (net.Conn, error
 		timer.set(func(t *GRPCResponseTiming) { t.DnsDone = grpcNow() })
 
 		timer.set(func(t *GRPCResponseTiming) { t.ConnectStart = grpcNow() })
-		var dialer net.Dialer
+		dialer := net.Dialer{Control: guardControl}
 		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ips[0].String(), port))
 		if err != nil {
 			return nil, err

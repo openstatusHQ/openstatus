@@ -53,6 +53,8 @@ A self-hosted instance ships **no public probes**. Every check comes from a priv
 
 The probe is not part of Compose; the `private-location` service in Compose is the ingest server that receives its results. See **Deploy a probe** in Part 3 and the [private location reference](/docs/reference/private-location).
 
+Probes reach private addresses, since that is what they are for. The `checker` service does not. It runs the test requests you trigger from the dashboard when `CHECKER_URL` points at it: the Helm chart sets that for you, `docker-compose.github-packages.yaml` ships the container, and the default `docker-compose.yaml` has no checker, so test runs there go to openstatus Cloud. The checker refuses loopback, private, link-local and other internal addresses, including a hostname that resolves to one, and reports "Target resolves to a private or internal address". Set `ALLOW_PRIVATE_TARGETS=true` on the checker if test runs must reach your own network. That also lets them reach the other containers in the stack, so leave it off when people you do not fully trust can sign in.
+
 ### Email notifications
 
 Both deployments send email through Resend, and an email notification channel delivers alert, degraded and recovery messages. Hosted openstatus supplies its own Resend account; a self-hosted instance reads `RESEND_API_KEY` from `.env.docker`.

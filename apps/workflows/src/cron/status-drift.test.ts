@@ -180,6 +180,33 @@ describe("repairStatusDrift", () => {
     expect(after[0]?.status).toBe("active");
   });
 
+  test("a monitor left down after its failing regions were removed recovers", async () => {
+    const monitorRow = await createMonitor(workspaceId, {
+      regions: "fra",
+      active: true,
+      status: "error",
+    });
+
+    await db
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: monitorRow.id, region: "fra", status: "active" },
+        // rows of regions the monitor no longer runs in
+        { monitorId: monitorRow.id, region: "ams", status: "error" },
+        { monitorId: monitorRow.id, region: "arn", status: "error" },
+      ])
+      .run();
+
+    await repairStatusDrift(workspaceId);
+
+    const after = await db
+      .select({ status: monitor.status })
+      .from(monitor)
+      .where(eq(monitor.id, monitorRow.id))
+      .all();
+    expect(after[0]?.status).toBe("active");
+  });
+
   test("a duplicated region counts once towards quorum", async () => {
     const monitorRow = await createMonitor(workspaceId, {
       regions: "ams,ams,fra",

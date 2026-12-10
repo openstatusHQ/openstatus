@@ -44,6 +44,7 @@ import {
   triggerMonitorRun,
   updateMonitorConfig,
 } from "@openstatus/services/monitor";
+import { regionResumeStatus } from "@openstatus/utils";
 
 import { env } from "../../../../env";
 import {
@@ -813,7 +814,10 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
     // and invite a retry that spends it again.
     const results = await Promise.allSettled(
       row.regions.map((region) => {
-        const status = run.regionStatus.get(region) || "active";
+        const status = regionResumeStatus(
+          row.status,
+          run.regionStatus.get(region),
+        );
         const payload = getCheckerPayload(row, status);
 
         return fetch(url, {

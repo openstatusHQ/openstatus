@@ -52,5 +52,6 @@ export function csvRegionCountSql(): SQL {
 }
 
 export function csvRegionMemberSql(region: SQL): SQL {
-  return sql`instr(',' || ${monitor.regions} || ',', ',' || ${region} || ',') > 0`;
+  // spaces stripped, like uniqueRegions: older rows can hold "ams, fra"
+  return sql`instr(',' || replace(${monitor.regions}, ' ', '') || ',', ',' || ${region} || ',') > 0`;
 }

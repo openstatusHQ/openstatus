@@ -18,6 +18,7 @@ import { FormGeneral } from "./form-general";
 import { FormLinks } from "./form-links";
 import { FormLocale } from "./form-locale";
 import { FormPageAccess } from "./form-page-access";
+import { FormSubscriptionChannels } from "./form-subscription-channels";
 import { FormTimezone } from "./form-timezone";
 
 export function FormStatusPageUpdate() {
@@ -111,6 +112,12 @@ export function FormStatusPageUpdate() {
           queryKey: trpc.page.getUptimeHistory.pathKey(),
         });
       },
+    }),
+  );
+
+  const updateSubscriptionChannelsMutation = useMutation(
+    trpc.page.updateSubscriptionChannels.mutationOptions({
+      onSuccess: () => refetch(),
     }),
   );
 
@@ -237,6 +244,19 @@ export function FormStatusPageUpdate() {
           }}
         />
       ) : null}
+      <FormSubscriptionChannels
+        accessType={statusPage.accessType}
+        emailLocked={workspace.limits["status-subscribers"] === false}
+        defaultValues={{
+          subscriptionChannels: statusPage.subscriptionChannels,
+        }}
+        onSubmit={async (values) => {
+          await updateSubscriptionChannelsMutation.mutateAsync({
+            id: Number.parseInt(id),
+            subscriptionChannels: values.subscriptionChannels,
+          });
+        }}
+      />
       <FormPageAccess
         lockedMap={
           new Map([

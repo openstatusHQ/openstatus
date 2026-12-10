@@ -1,4 +1,3 @@
-import { sql } from "@openstatus/db";
 import {
   frozenMonitorUptime,
   monitorIncidentTable,

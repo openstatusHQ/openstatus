@@ -31,8 +31,8 @@ jobs:
         run: pnpm install
 
       # Blocking, unlike autofix.ci, which only commits formatting back.
-      - name: 🔬 Lint
-        run: pnpm lint
+      - name: 🔬 Format and lint
+        run: pnpm format:check
 
       - name: 🔗 Doc references
         run: pnpm check:docs
@@ -52,12 +52,28 @@ jobs:
       - name: 📦 Blocks registry
         run: pnpm check:registry
 
+      - name: 📌 Toolchain pins
+        run: pnpm check:pins
+
+      # The clone is shallow, so fetch the base tip under a ref of its own;
+      # `origin/main` stays absent for the image check below.
+      - name: 🗃️ One migration per pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/check/base"
+          pnpm check:migrations --base refs/check/base
+
       - name: 🪤 Ratchet
         run: pnpm check:ratchet
 
       # Shallow clone: no origin/main, so this checks every image in apps/web/public.
       - name: 🖼️ Image compression
         run: pnpm check:images
+
+      - name: 📄 DPA template
+        run: pnpm check:dpa
 
       - name: 🔍 Check
         run: pnpm check

@@ -1,5 +1,8 @@
 import { insertPageSchema, timeZoneSchema } from "@openstatus/db/src/schema";
-import { pageAccessTypes } from "@openstatus/db/src/schema/pages/constants";
+import {
+  pageAccessTypes,
+  subscriptionChannels,
+} from "@openstatus/db/src/schema/pages/constants";
 import {
   customDomainSchema,
   customThemeWriteSchema,
@@ -188,6 +191,14 @@ export const UpdatePageSlaPolicyInput = z.object({
   slaPolicyId: z.number().int().nullable(),
 });
 export type UpdatePageSlaPolicyInput = z.infer<typeof UpdatePageSlaPolicyInput>;
+
+export const UpdatePageSubscriptionChannelsInput = z.object({
+  id: z.number().int(),
+  subscriptionChannels: z.array(z.enum(subscriptionChannels)),
+});
+export type UpdatePageSubscriptionChannelsInput = z.infer<
+  typeof UpdatePageSubscriptionChannelsInput
+>;
 
 // Match undefined before the read validators can fill in defaults.
 export const UpdatePageConfigurationInput = z.object({

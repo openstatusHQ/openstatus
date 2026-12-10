@@ -46,5 +46,6 @@ export {
   formatHeartbeatSeconds,
   HEARTBEAT_REGION,
   heartbeatExpectation,
+  regionResumeStatus,
   statusRegions,
 } from "./heartbeat";

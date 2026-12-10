@@ -33,6 +33,7 @@ import {
 import type { DB } from "../../context";
 import {
   ForbiddenError,
+  PreconditionFailedError,
   UnauthorizedError,
   ValidationError,
 } from "../../errors";
@@ -290,6 +291,23 @@ describe("getPublicSubscriptionPage", () => {
           db: tx,
         }),
       ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+
+  test("rejects a page that does not offer email", async () => {
+    await withTestTransaction(async (tx) => {
+      const page = await createPage(
+        teamWorkspaceId,
+        { subscriptionChannels: ["slack-feed", "rss", "json"] },
+        tx,
+      );
+      await expect(
+        getPublicSubscriptionPage({
+          input: { slug: page.slug },
+          visitor: anonymous,
+          db: tx,
+        }),
+      ).rejects.toBeInstanceOf(PreconditionFailedError);
     });
   });
 });

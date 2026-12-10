@@ -35,6 +35,18 @@ describe("cacheThrough", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it("returns but does not store a value shouldCache rejects", async () => {
+    const redis = fakeRedis();
+    const load = vi.fn(async () => null);
+
+    const value = await cacheThrough(redis as never, "k", 60, load, {
+      shouldCache: (v) => v !== null,
+    });
+
+    expect(value).toBeNull();
+    expect(redis.set).not.toHaveBeenCalled();
+  });
+
   it("falls through to load when redis fails", async () => {
     const redis = {
       get: vi.fn(async () => {

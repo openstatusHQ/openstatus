@@ -24,7 +24,6 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "oxlint",
     "tsc": "tsc --noEmit"
   },
   "dependencies": {

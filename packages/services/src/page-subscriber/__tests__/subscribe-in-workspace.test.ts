@@ -42,6 +42,21 @@ describe("subscribeEmailInWorkspace", () => {
     });
   });
 
+  test("still subscribes on a page that does not offer email to visitors", async () => {
+    await withTestTransaction(async (tx) => {
+      const p = await createPage(
+        team.id,
+        { subscriptionChannels: ["slack-feed", "rss", "json"] },
+        tx,
+      );
+      const { row } = await subscribeEmailInWorkspace({
+        ctx: keyCtx(team, tx),
+        input: { email: "owner-added@acme.com", pageId: p.id },
+      });
+      expect(row.pageId).toBe(p.id);
+    });
+  });
+
   test("returns the existing row when the email is already subscribed", async () => {
     await withTestTransaction(async (tx) => {
       const p = await createPage(team.id, {}, tx);

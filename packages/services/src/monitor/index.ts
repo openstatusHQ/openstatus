@@ -33,6 +33,7 @@ export {
   quorumGuardSql,
   quorumMetSql,
 } from "./quorum";
+export { pruneRegionStatuses } from "./internal";
 export {
   listResponseLogs,
   type ListResponseLogsResult,

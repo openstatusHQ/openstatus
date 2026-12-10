@@ -23,6 +23,7 @@ import {
   UpdatePageLocalesInput,
   UpdatePagePasswordProtectionInput,
   UpdatePageSlaPolicyInput,
+  UpdatePageSubscriptionChannelsInput,
   UpdatePageTimezoneInput,
 } from "./schemas";
 
@@ -401,6 +402,41 @@ export async function updatePageSlaPolicy(args: {
     const updated = await tx
       .update(page)
       .set({ slaPolicyId: input.slaPolicyId, updatedAt: new Date() })
+      .where(eq(page.id, existing.id))
+      .returning()
+      .get();
+
+    await emitAudit(tx, ctx, {
+      action: "page.update",
+      entityType: "page",
+      entityId: existing.id,
+      before: existing,
+      after: updated,
+    });
+  });
+}
+
+export async function updatePageSubscriptionChannels(args: {
+  ctx: ServiceContext;
+  input: UpdatePageSubscriptionChannelsInput;
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "pages:write");
+  const input = UpdatePageSubscriptionChannelsInput.parse(args.input);
+
+  await withTransaction(ctx, async (tx) => {
+    const existing = await getPageInWorkspace({
+      tx,
+      id: input.id,
+      workspaceId: ctx.workspace.id,
+    });
+
+    const updated = await tx
+      .update(page)
+      .set({
+        subscriptionChannels: input.subscriptionChannels,
+        updatedAt: new Date(),
+      })
       .where(eq(page.id, existing.id))
       .returning()
       .get();

@@ -4,6 +4,7 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
+import { type VariantProps, cva } from "class-variance-authority";
 
 export type ExternalServicePillProps = {
   indicator: string;
@@ -123,11 +124,27 @@ export function ExternalServicePill({
   );
 }
 
+const serviceStatusLabelVariants = cva(
+  "inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap",
+  {
+    variants: {
+      // `right`: label before the square, so squares line up on the row's
+      // right edge. `left` (default): square first, aligned on the left.
+      align: {
+        left: "",
+        right: "flex-row-reverse",
+      },
+    },
+    defaultVariants: { align: "left" },
+  },
+);
+
 export function ServiceStatusLabel({
   indicator,
   status,
   escalated,
   quietWhenOk,
+  align,
   className,
 }: {
   indicator: string;
@@ -136,14 +153,14 @@ export function ServiceStatusLabel({
   // In long lists only problems carry a visible label; "ok" is just the dot.
   quietWhenOk?: boolean;
   className?: string;
-}) {
+} & VariantProps<typeof serviceStatusLabelVariants>) {
   const pill = getPillStyle({ indicator, status });
   const label = escalated ? "User-reported" : pill.label;
   const quiet = quietWhenOk && !escalated && pill.label === "Operational";
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap",
+        serviceStatusLabelVariants({ align }),
         pill.text,
         className,
       )}

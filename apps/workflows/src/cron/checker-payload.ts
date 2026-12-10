@@ -6,7 +6,11 @@ import type {
   monitorPeriodicitySchema,
 } from "@openstatus/db/src/schema/constants";
 import { regionDict } from "@openstatus/regions";
-import { type CheckerPayload, buildCheckerPayload } from "@openstatus/utils";
+import {
+  type CheckerPayload,
+  buildCheckerPayload,
+  regionResumeStatus,
+} from "@openstatus/utils";
 import { Effect, Result } from "effect";
 import type { z } from "zod";
 
@@ -36,7 +40,7 @@ export function buildCronCheckerPayload({
 }
 
 /**
- * One task per monitor and region, carrying that region's last known status.
+ * One task per monitor and region, carrying the status that region resumes from.
  * 30s monitors get a second task half a minute later, the scheduler ticks per minute.
  */
 export function buildTaskInputs(args: {
@@ -59,8 +63,10 @@ export function buildTaskInputs(args: {
         logger.error(`Deprecated region ${region}`);
         continue;
       }
-      const status =
-        statuses.find((s) => s.region === region)?.status || "active";
+      const status = regionResumeStatus(
+        row.status,
+        statuses.find((s) => s.region === region)?.status,
+      );
       inputs.push({ row, timestamp, status, region });
       if (periodicity === "30s") {
         inputs.push({ row, timestamp: timestamp + 30_000, status, region });

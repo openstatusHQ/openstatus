@@ -43,13 +43,16 @@ func PingTCP(ctx context.Context, timeoutMs int64, url string) (TCPResponseTimin
 		timeoutMs = tcpDefaultTimeout
 	}
 
-	dialer := net.Dialer{Timeout: time.Duration(timeoutMs) * time.Millisecond}
+	dialer := net.Dialer{Timeout: time.Duration(timeoutMs) * time.Millisecond, Control: guardControl}
 
 	start := time.Now().UTC().UnixMilli()
 	conn, err := dialer.DialContext(ctx, "tcp", url)
 	stop := time.Now().UTC().UnixMilli()
 
 	if err != nil {
+		if errors.Is(err, ErrPrivateTarget) {
+			return TCPResponseTiming{}, ErrPrivateTarget
+		}
 		var netErr net.Error
 		if errors.As(err, &netErr) && netErr.Timeout() {
 			return TCPResponseTiming{}, fmt.Errorf("timeout after %d ms", timeoutMs)

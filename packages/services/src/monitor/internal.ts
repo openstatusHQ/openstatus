@@ -7,7 +7,7 @@ import {
   TextBodyAssertion,
   serialize,
 } from "@openstatus/assertions";
-import { and, eq, inArray, isNull } from "@openstatus/db";
+import { and, eq, inArray, isNull, notInArray } from "@openstatus/db";
 import {
   monitor,
   monitorStatusTable,
@@ -21,6 +21,7 @@ import {
   monitorRegions,
 } from "@openstatus/db/src/schema/constants";
 import { regionDict } from "@openstatus/regions";
+import { statusRegions, uniqueRegions } from "@openstatus/utils";
 
 import { auditFingerprint } from "../audit/redact";
 import type { DB, ServiceContext } from "../context";
@@ -129,6 +130,32 @@ export async function resetMonitorsForPause(args: {
     .where(inArray(privateLocationMonitorStatus.monitorId, monitorIds))
     .run();
   await resolveOpenMonitorIncidents({ tx, ctx, monitorIds });
+}
+
+/**
+ * Run after an update that may have changed the monitor's regions: a removed
+ * region's row would be read as its last status if the region were added back.
+ */
+export async function pruneRegionStatuses(args: {
+  tx: DB;
+  before: { regions: string };
+  after: { id: number; jobType: string; regions: string };
+}): Promise<void> {
+  const { tx, before, after } = args;
+  if (before.regions === after.regions) return;
+  const kept = statusRegions({
+    jobType: after.jobType,
+    regions: uniqueRegions(after.regions),
+  });
+  await tx
+    .delete(monitorStatusTable)
+    .where(
+      and(
+        eq(monitorStatusTable.monitorId, after.id),
+        notInArray(monitorStatusTable.region, kept),
+      ),
+    )
+    .run();
 }
 
 /** Validate that tag ids exist and belong to the workspace. */

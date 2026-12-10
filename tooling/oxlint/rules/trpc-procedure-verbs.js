@@ -4,7 +4,7 @@ const DRIFT = /^(?:new|save|upsert|set|clear)(?=[A-Z]|$)/;
 
 /**
  * Create and update are separate at every layer, and named the same at every
- * layer (AGENTS.md "One resource, one shape").
+ * layer.
  */
 export default {
   meta: {

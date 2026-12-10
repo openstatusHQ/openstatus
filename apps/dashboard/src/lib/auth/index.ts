@@ -6,6 +6,7 @@ import {
 import type { User } from "@openstatus/db/src/schema";
 import { WelcomeEmail, sendEmail } from "@openstatus/emails";
 import { syncUserProfile } from "@openstatus/services/user";
+import * as Sentry from "@sentry/nextjs";
 import type { DefaultSession } from "next-auth";
 import NextAuth from "next-auth";
 import { headers } from "next/headers";
@@ -224,8 +225,13 @@ const {
   debug: process.env.NODE_ENV === "development",
 });
 
-// The root layout and the tRPC RSC context both need the session; `cache`
-// collapses them into a single lookup per render. Outside a React render
-// (the proxy's `auth(handler)` form, route handlers) it is a pass-through.
-export const auth = cache(nextAuth);
+// The single server-side session lookup, so it also tags the request's Sentry
+// scope. `cache` dedupes it within a render; outside one it is a pass-through.
+export const auth = cache(async () => {
+  const session = await nextAuth();
+  Sentry.setUser(session?.user?.id ? { id: session.user.id } : null);
+  return session;
+});
+
+export { nextAuth as withAuth };
 export { handlers, signIn, signOut };

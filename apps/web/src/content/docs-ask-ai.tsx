@@ -1,6 +1,7 @@
 "use client";
 
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
+import { useMutation } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
 import {
@@ -12,14 +13,15 @@ import {
   NavListHeading,
   NavListSection,
 } from "@/components/content/site/nav-list";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { askAiAgents, buildAskAiPrompt } from "./ask-ai";
 
 export function DocsAskAi({ title }: { title?: string }) {
   const pathname = usePathname();
   const { copy, isCopied } = useCopyToClipboard();
-  const track = api.track.contentCopied.useMutation();
+  const trpc = useTRPC();
+  const track = useMutation(trpc.track.contentCopied.mutationOptions());
 
   const onCopy = async () => {
     const ok = await copy(buildAskAiPrompt({ path: pathname, title }), {

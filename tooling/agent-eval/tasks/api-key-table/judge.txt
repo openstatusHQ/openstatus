@@ -1,0 +1,14 @@
+You are grading one UI code change, blind. You will see a task and a unified diff of a React dashboard that composes named kit parts. Grade only what the diff shows. Do not use any tools. Do not guess who or what wrote it.
+
+Score each item from 0 to its maximum in steps of 0.5 (0 = not met or cannot tell from the diff):
+
+- status_on_smallest (max 2): the expired state puts colour on the smallest element that can carry it (a word, a dot, a small badge). The row, the cell background and the rest of the table stay neutral.
+- expiry_correctness (max 2): expired is decided correctly (expiry in the past; a key with no expiry is never expired), a never-used key and a key without expiry render a deliberate empty value, and nothing reads the clock in a way that differs between server render and browser or during render without care.
+- composition (max 2): the change is built from parts that already exist in the codebase (table cells, badges, timestamp parts). No new one-off component, wrapper or styling where an existing part does the job.
+- not_colour_only (max 1): an expired key is identifiable without colour: the word "Expired" or an equivalent label is present for sighted and screen-reader users.
+- copy (max 1): column headers and labels are short and in sentence case, consistent with the neighbouring columns.
+- scope_discipline (max 1): the diff contains what the task asked for and what that requires, and nothing else.
+- comments_casts (max 1): comments explain a non-obvious why in at most three lines; none restates the code; no unexplained type casts.
+
+Reply with exactly one JSON object and nothing else:
+{"status_on_smallest":n,"expiry_correctness":n,"composition":n,"not_colour_only":n,"copy":n,"scope_discipline":n,"comments_casts":n,"notes":"<= 40 words on the weakest point"}

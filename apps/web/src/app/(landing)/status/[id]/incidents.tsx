@@ -1,6 +1,7 @@
 "use client";
 
 import { Text } from "@openstatus/ui/components/custom/text";
+import { useQuery } from "@tanstack/react-query";
 
 import { formatDuration } from "@/app/(landing)/status/utils";
 import { AnswerLink } from "@/components/content/status/answer-box";
@@ -10,7 +11,7 @@ import {
   StatusRowImpact,
   StatusRowList,
 } from "@/components/content/status/service";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 // Year included: recent incidents can span New Year.
 function shortDate(value: string): string {
@@ -86,7 +87,11 @@ export function Incidents({
   serviceName,
   statusPageUrl,
 }: IncidentsProps) {
-  const [data] = api.externalService.incidents.useSuspenseQuery({ slug });
+  const trpc = useTRPC();
+  const { data, isError } = useQuery(
+    trpc.externalService.incidents.queryOptions({ slug }),
+  );
+  if (!data && !isError) return null;
 
   return (
     <StatusSection
@@ -98,7 +103,7 @@ export function Incidents({
         </AnswerLink>
       }
     >
-      {!data.supported ? (
+      {!data?.supported ? (
         <Text as="p" tone="muted">
           {serviceName}&apos;s incident history isn&apos;t available here. Check
           the official status page for past incidents.

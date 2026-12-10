@@ -21,10 +21,11 @@ export default function VerifyPage() {
   const verifyEmailMutation = useMutation(
     trpc.statusPage.verifyEmail.mutationOptions({}),
   );
+  const { mutate: verifyEmail } = verifyEmailMutation;
 
   useEffect(() => {
-    verifyEmailMutation.mutate({ slug: domain, token });
-  }, [domain, token]);
+    verifyEmail({ slug: domain, token });
+  }, [domain, token, verifyEmail]);
 
   const title = verifyEmailMutation.isSuccess
     ? t("All set to receive updates to {email}!", {

@@ -46,6 +46,7 @@ export {
   updatePageLocales,
   updatePagePasswordProtection,
   updatePageSlaPolicy,
+  updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "./update";
 
@@ -67,5 +68,6 @@ export {
   UpdatePageLocalesInput,
   UpdatePagePasswordProtectionInput,
   UpdatePageSlaPolicyInput,
+  UpdatePageSubscriptionChannelsInput,
   UpdatePageTimezoneInput,
 } from "./schemas";

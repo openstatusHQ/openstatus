@@ -1,6 +1,7 @@
 "use client";
 
 import { Text } from "@openstatus/ui/components/custom/text";
+import { useQuery } from "@tanstack/react-query";
 
 import {
   formatRelative,
@@ -17,7 +18,7 @@ import {
   StatusRowGroup,
   StatusRowList,
 } from "@/components/content/status/service";
-import { api } from "@/trpc/rq-client";
+import { useTRPC } from "@/lib/trpc/client";
 
 const AFFECTED_SHOWN = 8;
 
@@ -32,11 +33,17 @@ export function AffectedNow({
   statusPageUrl: string;
   days: number;
 }) {
-  const [components] = api.externalService.components.useSuspenseQuery({
-    slug,
-    days,
-  });
-  const [incidents] = api.externalService.incidents.useSuspenseQuery({ slug });
+  const trpc = useTRPC();
+  const { data: components } = useQuery(
+    trpc.externalService.components.queryOptions({
+      slug,
+      days,
+    }),
+  );
+  const { data: incidents } = useQuery(
+    trpc.externalService.incidents.queryOptions({ slug }),
+  );
+  if (!components || !incidents) return null;
 
   // Only fresh readings count as "right now"; the list keeps components
   // seen in the last 24h, so an old outage could otherwise linger here.
@@ -87,7 +94,11 @@ export function AffectedNow({
                   {c.name}
                 </Text>
               </Text>
-              <ServiceStatusLabel indicator={c.indicator} status={c.status} />
+              <ServiceStatusLabel
+                indicator={c.indicator}
+                status={c.status}
+                align="right"
+              />
             </StatusRow>
           ))}
         </StatusRowList>

@@ -6,7 +6,6 @@
     "dev": "PORT=${PORT:-3001} next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
     "check": "tsc --noEmit",
     "tsc": "tsc --noEmit",
     "test": "vitest run"

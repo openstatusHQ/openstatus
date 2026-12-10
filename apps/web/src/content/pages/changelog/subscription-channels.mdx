@@ -1,0 +1,25 @@
+---
+title: "Subscription channels"
+description: "Choose which ways visitors can follow your status page."
+image: "/assets/changelog/subscription-channels.png"
+publishedAt: "2026-12-09"
+category: "statuspage"
+author: "openstatus"
+---
+
+Every status page used to offer the same ways to subscribe, and paid pages always collected subscriber emails. Some teams would rather not hold those addresses. You can now choose which subscription channels each page offers:
+
+- **Email.** Visitors sign up with their email address.
+- **Slack feed.** Visitors add the page's feed to a Slack channel.
+- **RSS and Atom.** The page's RSS and Atom feeds.
+- **JSON.** The page's JSON feed.
+
+The status page only shows the tabs for the channels you keep. A page without email also rejects email sign-ups on the server, not just in the form. Existing pages keep all four channels.
+
+Turning off email only stops visitors from signing up themselves. You can still add email subscribers from the dashboard, by import or through the API. Turning off RSS or JSON only hides the tab.
+
+Pick the channels under [**Status Pages > Settings**](https://app.openstatus.dev/status-pages/_/edit#subscription-channels).
+
+Read the [subscription channels reference](/docs/reference/subscriber#subscription-channels) for the details.
+
+Thanks to [@abnoumaru](https://github.com/abnoumaru) for the contribution.

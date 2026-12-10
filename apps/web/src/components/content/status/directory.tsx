@@ -1,3 +1,4 @@
+import { Button } from "@openstatus/ui/components/ui/button";
 import {
   InputGroup,
   InputGroupAddon,
@@ -90,6 +91,7 @@ export function IssueList({ services }: { services: ServiceItem[] }) {
             indicator={s.indicator}
             status={s.status}
             escalated={s.escalated}
+            align="right"
           />
         </Link>
       ))}
@@ -152,6 +154,7 @@ export function ServiceList({
             status={s.status}
             escalated={s.escalated}
             quietWhenOk
+            align="right"
           />
         </Link>
       ))}
@@ -327,6 +330,24 @@ export function StatusPage({
       )}
       {...props}
     />
+  );
+}
+
+/** Shown when a page's main read failed; `onRetry` runs the read again. */
+export function StatusPageError({
+  children,
+  onRetry,
+}: {
+  children: React.ReactNode;
+  onRetry: () => void;
+}) {
+  return (
+    <section className="prose dark:prose-invert mb-12 max-w-none" role="alert">
+      <p className="text-muted-foreground">{children}</p>
+      <Button variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </section>
   );
 }
 
