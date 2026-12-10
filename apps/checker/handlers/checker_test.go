@@ -1,6 +1,8 @@
 package handlers_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/openstatushq/openstatus/apps/checker/checker"
@@ -16,6 +19,7 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/pkg/tinybird"
 	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestHandler_HTTPCheckerHandler(t *testing.T) {
@@ -258,5 +262,165 @@ func TestEvaluateAssertions_raw(t *testing.T) {
 		ok, err := handlers.EvaluateHTTPAssertions(raw, data, res)
 		assert.True(t, ok) // Should not fail, just skip
 		assert.NoError(t, err)
+	})
+}
+
+func TestRunHTTPCheck_BodyCapAndRetryError(t *testing.T) {
+	const fiveMiB = 5 << 20
+
+	t.Run("failing check caps stored body at 5 MiB", func(t *testing.T) {
+		payload := bytes.Repeat([]byte("a"), 6<<20)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write(payload)
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+		_, err := h.RunHTTPCheck(context.Background(), request.HttpCheckerRequest{
+			URL:         srv.URL,
+			Method:      http.MethodGet,
+			WorkspaceID: "1",
+			MonitorID:   "1",
+			Status:      "error",
+			Timeout:     5000,
+			Retry:       1,
+		})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+
+		var row struct {
+			Body string `json:"body"`
+		}
+		require.NoError(t, json.Unmarshal(sent[0], &row))
+		assert.Len(t, row.Body, fiveMiB)
+	})
+
+	t.Run("failing check under 5 MiB stores full body", func(t *testing.T) {
+		payload := bytes.Repeat([]byte("b"), 4<<20)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write(payload)
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+		_, err := h.RunHTTPCheck(context.Background(), request.HttpCheckerRequest{
+			URL:         srv.URL,
+			Method:      http.MethodGet,
+			WorkspaceID: "1",
+			MonitorID:   "1",
+			Status:      "error",
+			Timeout:     5000,
+			Retry:       1,
+		})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+
+		var row struct {
+			Body string `json:"body"`
+		}
+		require.NoError(t, json.Unmarshal(sent[0], &row))
+		assert.Len(t, row.Body, 4<<20)
+	})
+
+	t.Run("body assertion still evaluates beyond 5 MiB", func(t *testing.T) {
+		marker := "TAIL_MARKER_PAST_5MIB"
+		payload := append(bytes.Repeat([]byte("c"), fiveMiB+1024), []byte(marker)...)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(payload)
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+		_, err := h.RunHTTPCheck(context.Background(), request.HttpCheckerRequest{
+			URL:           srv.URL,
+			Method:        http.MethodGet,
+			WorkspaceID:   "1",
+			MonitorID:     "1",
+			Status:        "active",
+			Timeout:       5000,
+			Retry:         1,
+			RawAssertions: []json.RawMessage{json.RawMessage(`{"type":"textBody","compare":"contains","target":"` + marker + `"}`)},
+		})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+
+		var row struct {
+			Error uint8 `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal(sent[0], &row))
+		assert.Equal(t, uint8(0), row.Error)
+	})
+
+	t.Run("retry error on budget expiry does not embed response body", func(t *testing.T) {
+		const secretMarker = "SECRET_LARGE_BODY_MARKER"
+		handlers.SetRetryBudgetForTest(t, 50*time.Millisecond)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(secretMarker))
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+		_, err := h.RunHTTPCheck(context.Background(), request.HttpCheckerRequest{
+			URL:         srv.URL,
+			Method:      http.MethodGet,
+			WorkspaceID: "1",
+			MonitorID:   "1",
+			Status:      "error",
+			Timeout:     5000,
+			Retry:       3,
+		})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+
+		var row struct {
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal(sent[0], &row))
+		assert.Contains(t, row.Message, "status 503")
+		assert.NotContains(t, row.Message, secretMarker)
+	})
+
+	t.Run("degraded check caps stored body at 5 MiB", func(t *testing.T) {
+		payload := bytes.Repeat([]byte("d"), 6<<20)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			time.Sleep(15 * time.Millisecond)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(payload)
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+		_, err := h.RunHTTPCheck(context.Background(), request.HttpCheckerRequest{
+			URL:           srv.URL,
+			Method:        http.MethodGet,
+			WorkspaceID:   "1",
+			MonitorID:     "1",
+			Status:        "degraded",
+			DegradedAfter: 1,
+			Timeout:       5000,
+			Retry:         1,
+		})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+
+		var row struct {
+			Body string `json:"body"`
+		}
+		require.NoError(t, json.Unmarshal(sent[0], &row))
+		assert.Len(t, row.Body, fiveMiB)
 	})
 }

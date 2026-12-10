@@ -18,7 +18,7 @@ import (
 // retryBudget plus one monitor timeout (max 5m): 20m, inside both the 30m Cloud
 // Tasks dispatch deadline and the 25m Pub/Sub lease extension (pkg/queue).
 // Past either, the check is redelivered and recorded twice.
-const retryBudget = 15 * time.Minute
+var retryBudget = 15 * time.Minute
 
 type Handler struct {
 	TbClient      tinybird.Client

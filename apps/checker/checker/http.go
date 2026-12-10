@@ -16,6 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/rs/zerolog/log"
@@ -89,6 +90,56 @@ type Response struct {
 // maxResponseBodyBytes caps the read of a probed response body so a large body
 // cannot OOM the 512 MB checker machines (exit 137 waves).
 const maxResponseBodyBytes = 10 << 20 // 10 MiB
+
+// MaxStoredBodyBytes caps the JSON-encoded size of a stored HTTP response body.
+const MaxStoredBodyBytes = 5 << 20 // 5 MiB
+
+// TruncateBody trims body so its JSON-encoded representation fits within limit
+// bytes without splitting a multi-byte UTF-8 rune.
+func TruncateBody(body string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(body)*6 <= limit {
+		return body
+	}
+	used := 0
+	for i := 0; i < len(body); {
+		var width, jsonBytes int
+		if b := body[i]; b < utf8.RuneSelf {
+			width = 1
+			switch b {
+			case '"', '\\', '\n', '\r', '\t':
+				jsonBytes = 2
+			case '<', '>', '&':
+				jsonBytes = 6
+			default:
+				if b < 0x20 {
+					jsonBytes = 6
+				} else {
+					jsonBytes = 1
+				}
+			}
+		} else {
+			r, size := utf8.DecodeRuneInString(body[i:])
+			width = size
+			switch {
+			case r == utf8.RuneError && size == 1:
+				jsonBytes = 3 // encoding/json replaces invalid bytes with U+FFFD
+			case r == '\u2028' || r == '\u2029':
+				jsonBytes = 6
+			default:
+				jsonBytes = size
+			}
+		}
+		if used+jsonBytes > limit {
+			return body[:i]
+		}
+		used += jsonBytes
+		i += width
+	}
+	return body
+}
 
 // decodeBase64Body decodes a data URL base64 body if needed
 func decodeBase64Body(body string) ([]byte, error) {

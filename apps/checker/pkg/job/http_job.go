@@ -15,6 +15,8 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/request"
 )
 
+var httpJobRetryBudget = backoff.DefaultMaxElapsedTime
+
 func ProtoNumberAssertionToComparator(assertion v1.NumberComparator) (request.NumberComparator, error) {
 	switch assertion {
 	case v1.NumberComparator_NUMBER_COMPARATOR_EQUAL:
@@ -220,7 +222,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 
 		if isSuccessful {
 			if req.DegradedAfter != 0 && res.Latency > req.DegradedAfter {
-				data.Body = res.Body
+				data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
 			}
 		} else {
 			data.Error = 1
@@ -229,14 +231,14 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			// for non-2xx / failed assertions, matching the public checker.
 			lastRes.Error = "Error"
 			if called < int(retry) {
-				return nil, fmt.Errorf("unable to ping: %v with status %v", res, res.Status)
+				return nil, fmt.Errorf("unable to ping %s: %s", req.URL, data.Message)
 			}
 		}
 
 		return &data, nil
 	}
 
-	resp, err := backoff.Retry(ctx, op, backoff.WithMaxTries(uint(retry)), backoff.WithBackOff(backoff.NewExponentialBackOff()))
+	resp, err := backoff.Retry(ctx, op, backoff.WithMaxTries(uint(retry)), backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxElapsedTime(httpJobRetryBudget))
 
 	if req.OtelConfig.Endpoint != "" {
 		if err != nil && lastRes.Error == "" {
