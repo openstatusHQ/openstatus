@@ -56,10 +56,10 @@ export const NAV = {
     icon: Maintenance,
     keywords: ["maintenance", "window", "pause", "downtime"],
   },
-  // behind the `sla-policy` feature flag: reachable by URL, in no nav group yet
-  slaPolicies: {
-    label: "SLA Policies",
-    href: "/sla-policies",
+  // behind the `sla-policy` feature flag, shown as a settings tab
+  policies: {
+    label: "Policies",
+    href: "/settings/policies",
     icon: Shield,
     keywords: ["sla", "slo", "target", "availability", "commitment"],
   },

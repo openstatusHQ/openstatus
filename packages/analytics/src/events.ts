@@ -240,33 +240,17 @@ export const Events = {
     name: "playbook_deleted",
     channel: "playbook",
   },
-  CreateSlaPolicy: {
-    name: "sla_policy_created",
-    channel: "sla_policy",
+  CreatePolicy: {
+    name: "policy_created",
+    channel: "policy",
   },
-  UpdateSlaPolicy: {
-    name: "sla_policy_updated",
-    channel: "sla_policy",
+  UpdatePolicy: {
+    name: "policy_updated",
+    channel: "policy",
   },
-  DeleteSlaPolicy: {
-    name: "sla_policy_deleted",
-    channel: "sla_policy",
-  },
-  CreateSlaReport: {
-    name: "sla_report_created",
-    channel: "sla_report",
-  },
-  UpdateSlaReport: {
-    name: "sla_report_updated",
-    channel: "sla_report",
-  },
-  DeleteSlaReport: {
-    name: "sla_report_deleted",
-    channel: "sla_report",
-  },
-  PublishSlaReport: {
-    name: "sla_report_published",
-    channel: "sla_report",
+  DeletePolicy: {
+    name: "policy_deleted",
+    channel: "policy",
   },
   InviteUser: {
     name: "user_invited",

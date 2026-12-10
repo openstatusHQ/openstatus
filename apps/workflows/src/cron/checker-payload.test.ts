@@ -50,6 +50,7 @@ const monitorRow = (
     createdAt: new Date(0),
     updatedAt: new Date(0),
     deletedAt: null,
+    slaPolicyId: null,
     ...overrides,
   });
 

@@ -1,6 +1,5 @@
 import {
   LEGACY_IMPACT_WEIGHT,
-  type PageComponentImpact,
   impactUptimeWeight,
 } from "@openstatus/db/src/schema";
 
@@ -114,7 +113,6 @@ export function downtimeIntervals(
   events: Event[],
   window: UptimeWindow,
   reportsOnly: boolean,
-  impactWeight: (impact: PageComponentImpact) => number = impactUptimeWeight,
 ): WeightedInterval[] {
   return events.flatMap((e) => {
     if (e.type === "incident") {
@@ -128,7 +126,12 @@ export function downtimeIntervals(
     if (e.impactIntervals?.length) {
       return e.impactIntervals.flatMap(
         (iv) =>
-          clampInterval(iv.from, iv.to, impactWeight(iv.impact), window) ?? [],
+          clampInterval(
+            iv.from,
+            iv.to,
+            impactUptimeWeight(iv.impact),
+            window,
+          ) ?? [],
       );
     }
     // legacy report (no impact rows): counts full-duration in reports-only

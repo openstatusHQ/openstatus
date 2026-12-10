@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
 import { FormCardGroup } from "@/components/content/form/card";
-import { FormSlaPolicyAttach } from "@/components/forms/sla-policy/form-attach";
+import { FormPolicyAttach } from "@/components/forms/policy/form-attach";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormDangerZone } from "./form-danger-zone";
@@ -75,8 +75,8 @@ export function FormMonitorUpdate() {
     }),
   );
   const slaEnabled = workspace?.features.includes("sla-policy") ?? false;
-  const { data: slaPolicies } = useQuery({
-    ...trpc.slaPolicy.list.queryOptions(),
+  const { data: policies } = useQuery({
+    ...trpc.policy.list.queryOptions(),
     enabled: slaEnabled,
   });
   const updateSlaPolicyMutation = useMutation(
@@ -295,10 +295,10 @@ export function FormMonitorUpdate() {
           <FormVisibility monitorId={monitor.id} />
         </>
       )}
-      {slaEnabled && slaPolicies ? (
-        <FormSlaPolicyAttach
+      {slaEnabled && policies ? (
+        <FormPolicyAttach
           subject="monitor"
-          policies={slaPolicies.filter((policy) => policy.type === "monitor")}
+          policies={policies.filter((policy) => policy.type === "monitor-sla")}
           defaultValue={monitor.slaPolicyId}
           onSubmit={async (slaPolicyId) => {
             await updateSlaPolicyMutation.mutateAsync({

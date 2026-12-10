@@ -239,15 +239,6 @@ export const selectPublicPageSchemaWithRelation = selectPageSchema
       .transform((val) => val ?? "free"),
     statusUpdateTypes: z.array(z.enum(subscriptionChannels)),
     whiteLabel: z.boolean().prefault(false),
-    // the page's SLA target and the month in progress; null without a policy
-    sla: z
-      .object({
-        target: z.number(),
-        percentage: z.number(),
-        met: z.boolean(),
-      })
-      .nullable()
-      .prefault(null),
   })
   .omit({ password: true });
 

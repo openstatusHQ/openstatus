@@ -7,7 +7,7 @@ import { maintenance } from "../maintenances";
 import { pageComponentGroup } from "../page_component_groups";
 import { pageComponent } from "../page_components";
 import { pageSubscriber } from "../page_subscribers";
-import { slaPolicy } from "../sla_policies/sla_policy";
+import { policy } from "../policies/policy";
 import { statusReport } from "../status_reports";
 import { workspace } from "../workspaces";
 import {
@@ -78,7 +78,7 @@ export const page = sqliteTable(
       .notNull()
       .default([...subscriptionChannels]),
 
-    slaPolicyId: integer("sla_policy_id").references(() => slaPolicy.id, {
+    slaPolicyId: integer("sla_policy_id").references(() => policy.id, {
       onDelete: "set null",
     }),
 

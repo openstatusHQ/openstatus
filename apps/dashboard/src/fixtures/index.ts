@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { EmptyStateFixture } from "./empty-state";
 import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
+import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
 import { PrimitivesFixture } from "./primitives";
 import { SectionFixture } from "./section";
@@ -14,6 +15,7 @@ export const fixtures: Record<string, ComponentType> = {
   "empty-state": EmptyStateFixture,
   "form-card": FormCardFixture,
   inline: InlineFixture,
+  "month-table": MonthTableFixture,
   note: NoteFixture,
   primitives: PrimitivesFixture,
   section: SectionFixture,

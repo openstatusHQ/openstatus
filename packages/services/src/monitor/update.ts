@@ -6,7 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
 import { requireFeature } from "../features";
-import { getAttachablePolicy } from "../sla-policy/internal";
+import { getAttachablePolicy } from "../policy/internal";
 import type { Monitor } from "../types";
 import { heartbeatConfigChanged, syncHeartbeatDeadline } from "./heartbeat";
 import {
@@ -277,7 +277,7 @@ export async function updateMonitorSlaPolicy(args: {
         tx,
         id: input.slaPolicyId,
         workspaceId: ctx.workspace.id,
-        type: "monitor",
+        type: "monitor-sla",
       });
     }
     const updated = await tx

@@ -1,4 +1,4 @@
-import { type SQL, and, eq, inArray, isNull, sql } from "@openstatus/db";
+import { and, inArray, isNull, sql } from "@openstatus/db";
 import {
   notExcused,
   page,
@@ -18,16 +18,8 @@ export function findPageBySlug(db: DB, slug: string) {
 
 /** Everything a rendered status page shows, ordered for display. */
 export function findPageTree(db: DB, slug: string) {
-  return pageTree(db, bySlugOrDomain(slug));
-}
-
-export function findPageTreeById(db: DB, id: number) {
-  return pageTree(db, eq(page.id, id));
-}
-
-function pageTree(db: DB, where: SQL) {
   return db.query.page.findFirst({
-    where,
+    where: bySlugOrDomain(slug),
     with: {
       workspace: true,
       statusReports: {

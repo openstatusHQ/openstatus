@@ -1,36 +1,4 @@
-import type { PageComponentImpact } from "@openstatus/db/src/schema/page_components/constants";
-import type { ImpactWeights } from "@openstatus/db/src/schema/sla_policies/validation";
-
-import { mergedDowntimeMs } from "./downtime";
-import type { Event } from "./events";
-import { downtimeIntervals, floorPct, type UptimeWindow } from "./uptime";
-
-export function policyImpactWeight(weights: ImpactWeights) {
-  return (impact: PageComponentImpact): number => {
-    if (impact === "major_outage") return weights.majorOutage / 100;
-    if (impact === "partial_outage") return weights.partialOutage / 100;
-    if (impact === "degraded_performance") return weights.degraded / 100;
-    return 0;
-  };
-}
-
-/**
- * Time any component was down: every component's outages (always in full) and
- * status-report impacts (by `weights`) on one timeline, the worst weight per
- * slice counted once.
- */
-export function combinedDowntimeMs(
-  components: { events: Event[]; reportsOnly: boolean }[],
-  window: UptimeWindow,
-  weights: ImpactWeights,
-): number {
-  const impactWeight = policyImpactWeight(weights);
-  return mergedDowntimeMs(
-    components.flatMap((c) =>
-      downtimeIntervals(c.events, window, c.reportsOnly, impactWeight),
-    ),
-  );
-}
+import { floorPct } from "./uptime";
 
 export type SlaMonth = {
   /** floored to three decimals, for display only */

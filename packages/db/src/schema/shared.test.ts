@@ -37,6 +37,7 @@ describe("selectPublicMonitorSchema", () => {
       createdAt: new Date(0),
       updatedAt: new Date(0),
       deletedAt: null,
+      slaPolicyId: null,
     });
 
     expect(parsed).not.toHaveProperty("heartbeatToken");

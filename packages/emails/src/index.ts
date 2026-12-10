@@ -32,6 +32,5 @@ export {
 } from "./billing";
 
 export { sendIncidentCommander } from "./incident";
-export { sendSlaMonthReport, sendSlaReport } from "./sla";
 
 export { EmailClient } from "./client";

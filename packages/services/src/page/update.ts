@@ -6,7 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
 import { requireFeature } from "../features";
-import { getAttachablePolicy } from "../sla-policy/internal";
+import { getAttachablePolicy } from "../policy/internal";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
@@ -395,7 +395,7 @@ export async function updatePageSlaPolicy(args: {
         tx,
         id: input.slaPolicyId,
         workspaceId: ctx.workspace.id,
-        type: "page",
+        type: "page-sla",
       });
     }
 

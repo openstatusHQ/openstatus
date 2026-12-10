@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
 import { FormCardGroup } from "@/components/content/form/card";
-import { FormSlaPolicyAttach } from "@/components/forms/sla-policy/form-attach";
+import { FormPolicyAttach } from "@/components/forms/policy/form-attach";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormAppearance } from "./form-appearance";
@@ -100,8 +100,8 @@ export function FormStatusPageUpdate() {
   );
 
   const slaEnabled = workspace?.features.includes("sla-policy") ?? false;
-  const { data: slaPolicies } = useQuery({
-    ...trpc.slaPolicy.list.queryOptions(),
+  const { data: policies } = useQuery({
+    ...trpc.policy.list.queryOptions(),
     enabled: slaEnabled,
   });
   const updateSlaPolicyMutation = useMutation(
@@ -231,10 +231,10 @@ export function FormStatusPageUpdate() {
           });
         }}
       />
-      {slaEnabled && slaPolicies ? (
-        <FormSlaPolicyAttach
+      {slaEnabled && policies ? (
+        <FormPolicyAttach
           subject="status page"
-          policies={slaPolicies.filter((policy) => policy.type === "page")}
+          policies={policies.filter((policy) => policy.type === "page-sla")}
           defaultValue={statusPage.slaPolicyId}
           onSubmit={async (slaPolicyId) => {
             await updateSlaPolicyMutation.mutateAsync({

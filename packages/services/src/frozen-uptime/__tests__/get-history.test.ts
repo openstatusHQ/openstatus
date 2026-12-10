@@ -8,7 +8,7 @@ import {
   pageComponent,
   privateLocation,
   privateLocationToMonitors,
-  slaPolicy,
+  policy as policyTable,
   statusReport,
   statusReportsToPageComponents,
   statusReportUpdate,
@@ -461,7 +461,7 @@ describe("getUptimeHistory", () => {
       });
 
       expect(res.mode).toBe("requests");
-      expect(res.months.length).toBe(12);
+      expect(res.months.length).toBe(6);
       expect(res.months[res.months.length - 1]).toBe(key(0));
       const row = res.rows[0];
       expect(row.component.type).toBe("monitor");
@@ -1111,63 +1111,48 @@ describe("getUptimeHistory with an SLA policy", () => {
     });
   });
 
-  test("combined downtime merges components and applies the policy's impact weights", async () => {
+  test("the page's own policy comes back with its target", async () => {
     await withTestTransaction(async (tx) => {
       const policy = await tx
-        .insert(slaPolicy)
+        .insert(policyTable)
         .values({
           workspaceId: teamWorkspaceId,
           name: "Enterprise",
-          type: "page",
+          type: "page-sla",
           target: 99_500,
-          configuration: {
-            impactWeights: {
-              degraded: 0,
-              partialOutage: 100,
-              majorOutage: 100,
-            },
-          },
+          configuration: {},
         })
         .returning()
         .get();
       const testPage = await setup(tx, policy.id);
       const res = await read({ ...userCtx, db: tx }, testPage.id);
-
-      // 3h of overlapping outages once, plus the partial outage in full
-      const month = res.sla?.months[key(1)];
-      expect(month?.downtimeMs).toBe(3 * 3_600_000 + twoHours);
-      expect(month?.totalMs).toBe(
-        monthDays(`${key(1)}-01`).length * MS_PER_DAY,
-      );
-      // 5h is under the 3.6h a 30-day month allows at 99.5%
-      expect(month?.met).toBe(false);
-      expect(res.sla?.missed).toBe(1);
-      expect(res.sla?.policy.target).toBe(99_500);
-      // months before the page existed carry no verdict
-      expect(res.sla?.months[key(6)]).toBeNull();
-      // nothing down this month, so the whole month's allowance is left
-      expect(res.sla?.budgetLeftMs).toBe(
-        Math.round(monthDays(`${key(0)}-01`).length * MS_PER_DAY * 0.005),
-      );
+      expect(res.sla).toEqual({
+        policy: {
+          id: policy.id,
+          name: "Enterprise",
+          target: 99_500,
+          isDefault: false,
+        },
+      });
     });
   });
 
   test("a page without its own policy takes the workspace default", async () => {
     await withTestTransaction(async (tx) => {
-      await tx.insert(slaPolicy).values({
+      await tx.insert(policyTable).values({
         workspaceId: teamWorkspaceId,
         name: "Default",
-        type: "page",
+        type: "page-sla",
         isDefault: true,
         target: 99_000,
         configuration: {},
       });
       const testPage = await setup(tx, null);
       const res = await read({ ...userCtx, db: tx }, testPage.id);
-      expect(res.sla?.policy.isDefault).toBe(true);
-      // default weights: the partial outage counts half, 4h in total
-      expect(res.sla?.months[key(1)]?.downtimeMs).toBe(4 * 3_600_000);
-      expect(res.sla?.months[key(1)]?.met).toBe(true);
+      expect(res.sla?.policy).toMatchObject({
+        isDefault: true,
+        target: 99_000,
+      });
     });
   });
 });

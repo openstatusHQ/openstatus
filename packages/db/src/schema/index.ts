@@ -33,5 +33,4 @@ export * from "./slack_users";
 export * from "./monitor_heartbeat_state";
 export * from "./monitor_maintenance_windows";
 export * from "./playbooks";
-export * from "./sla_policies";
-export * from "./sla_reports";
+export * from "./policies";

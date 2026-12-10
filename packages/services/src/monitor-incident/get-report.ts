@@ -17,10 +17,9 @@ import {
 import { requireScope } from "../auth";
 import type { DB, ServiceContext } from "../context";
 import { ValidationError } from "../errors";
-import { monthRange } from "../frozen-uptime/compute";
 import { historyStart, splitByMonth } from "../frozen-uptime/months";
 import { getMonitorInWorkspace } from "../monitor/internal";
-import { resolveSlaPolicy } from "../sla-policy/internal";
+import { resolvePolicy } from "../policy/internal";
 import {
   clampInterval,
   floorPct,
@@ -47,8 +46,6 @@ export type MonitorReportSla = {
   policy: { id: number; name: string; target: number; isDefault: boolean };
   missed: number;
   judged: number;
-  /** downtime the month in progress can still take, negative once over; null outside it */
-  budgetLeftMs: number | null;
 };
 
 export type MonitorReport = {
@@ -181,10 +178,10 @@ export async function getMonitorReport(args: {
         (part) => part.month >= firstMonth,
       )
     : [];
-  const policy = await resolveSlaPolicy({
+  const policy = await resolvePolicy({
     db,
     workspaceId: ctx.workspace.id,
-    type: "monitor",
+    type: "monitor-sla",
     policyId: record.slaPolicyId,
   });
   const months = parts.map((part) => {
@@ -202,9 +199,6 @@ export async function getMonitorReport(args: {
     };
   });
   const judged = months.filter((m) => m.met !== null);
-  // the budget is the whole calendar month's allowance, not just the days so far
-  const current = months.at(-1);
-  const currentRange = current ? monthRange(current.month) : null;
   const sla: MonitorReportSla | null = policy
     ? {
         policy: {
@@ -215,15 +209,6 @@ export async function getMonitorReport(args: {
         },
         missed: judged.filter((m) => m.met === false).length,
         judged: judged.length,
-        budgetLeftMs:
-          current && currentRange && nowMs < currentRange.end
-            ? Math.round(
-                ((currentRange.end - currentRange.start) *
-                  (100_000 - policy.target)) /
-                  100_000 -
-                  current.downtimeMs,
-              )
-            : null,
       }
     : null;
 

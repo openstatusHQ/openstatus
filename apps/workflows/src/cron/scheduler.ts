@@ -7,7 +7,6 @@ import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
 import { runOAuthPruneTick } from "./oauth-prune";
 import { handleOutboxDrainCron, handleOutboxRetentionCron } from "./outbox";
-import { runSlaMonthReportTick } from "./sla-month-report";
 import { handleStatusDriftCron } from "./status-drift";
 import { runUptimeFreezeTick } from "./uptime-freeze";
 
@@ -64,9 +63,8 @@ type ScheduledTask = {
  * schedule added outside this repo. Every task is safe to run on both machines
  * at once: the outbox claim is atomic, drift repair is guarded by the same
  * compare-and-swap as a live check, retention deletes are idempotent, each
- * incident reminder window is claimed in Redis before it is sent, the
- * uptime freeze writes one write-once row per monitor and month, and the SLA
- * month report sends under one idempotency key per page and month.
+ * incident reminder window is claimed in Redis before it is sent, and the
+ * uptime freeze writes one write-once row per monitor and month.
  */
 export const SCHEDULED_TASKS: ScheduledTask[] = [
   {
@@ -109,20 +107,6 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     // A month not frozen within 45 days of its start is lost for good.
     timeoutMs: 30 * 60_000,
     checkIn: true,
-  },
-  {
-    // noon UTC on the 1st: the month has closed in every time zone
-    name: "sla-month-report",
-    expression: "0 12 1 * *",
-    run: () => runSlaMonthReportTick(),
-    timeoutMs: 10 * 60_000,
-  },
-  {
-    // five days before the 15th, for reports still unpublished
-    name: "sla-month-report-reminder",
-    expression: "0 12 10 * *",
-    run: () => runSlaMonthReportTick({ reminder: true }),
-    timeoutMs: 10 * 60_000,
   },
 ];
 

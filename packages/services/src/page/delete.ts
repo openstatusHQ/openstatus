@@ -1,5 +1,5 @@
-import { and, eq, isNull } from "@openstatus/db";
-import { page, slaReport } from "@openstatus/db/src/schema";
+import { eq } from "@openstatus/db";
+import { page } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
@@ -23,16 +23,6 @@ export async function deletePage(args: {
       workspaceId: ctx.workspace.id,
     });
 
-    // published SLA reports are records and stay; a draft needs its page
-    await tx
-      .delete(slaReport)
-      .where(
-        and(
-          eq(slaReport.type, "page"),
-          eq(slaReport.entityId, existing.id),
-          isNull(slaReport.publishedAt),
-        ),
-      );
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {

@@ -1,0 +1,98 @@
+"use client";
+
+import { Shield } from "@openstatus/icons";
+import { Button } from "@openstatus/ui/components/ui/button";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notFound } from "next/navigation";
+
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { columns } from "@/components/data-table/policies/columns";
+import {
+  FormSheetPolicy,
+  toPolicyInput,
+} from "@/components/forms/policy/sheet";
+import { DataTable } from "@/components/ui/data-table/data-table";
+import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
+import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { useTRPC } from "@/lib/trpc/client";
+
+export function Client() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const { data: policies } = useQuery(trpc.policy.list.queryOptions());
+  const createMutation = useMutation(
+    trpc.policy.create.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: trpc.policy.pathKey() });
+        // a new default applies to pages and monitors right away
+        queryClient.invalidateQueries({ queryKey: trpc.page.pathKey() });
+        queryClient.invalidateQueries({ queryKey: trpc.monitor.pathKey() });
+      },
+    }),
+  );
+
+  if (!policies || !workspace) return null;
+  if (!workspace.features.includes("sla-policy")) notFound();
+
+  const create = (
+    <FormSheetPolicy
+      onSubmit={async (values) => {
+        await createMutation.mutateAsync(toPolicyInput(values));
+      }}
+    >
+      <Button data-section="action" size="sm">
+        Create policy
+      </Button>
+    </FormSheetPolicy>
+  );
+
+  return (
+    <SectionGroup>
+      <SectionHeaderRow>
+        <SectionHeader>
+          <SectionTitle>Policies</SectionTitle>
+          <SectionDescription>
+            An availability target, defined once and attached to status pages or
+            monitors.
+          </SectionDescription>
+        </SectionHeader>
+        <SectionHeaderActions>{create}</SectionHeaderActions>
+      </SectionHeaderRow>
+      <Section id="policies-table">
+        <DataTable
+          paginationComponent={DataTablePaginationSimple}
+          columns={columns}
+          data={policies}
+          emptyState={
+            <DataTableEmpty>
+              <EmptyStateMedia>
+                <Shield />
+              </EmptyStateMedia>
+              <EmptyStateTitle>No policies</EmptyStateTitle>
+              <EmptyStateDescription>
+                Set a monthly availability target, then attach it to a status
+                page to see each month as met or missed.
+              </EmptyStateDescription>
+              <EmptyStateActions>{create}</EmptyStateActions>
+            </DataTableEmpty>
+          }
+        />
+      </Section>
+    </SectionGroup>
+  );
+}

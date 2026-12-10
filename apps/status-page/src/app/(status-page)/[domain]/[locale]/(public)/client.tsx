@@ -188,14 +188,6 @@ export function Client() {
           <StatusHeader>
             <StatusTitle>{page.title}</StatusTitle>
             <StatusDescription>{page.description}</StatusDescription>
-            {page.sla ? (
-              <StatusDescription>
-                {t("SLA {target}% · this month {value}%", {
-                  target: String(page.sla.target / 1000),
-                  value: String(page.sla.percentage),
-                })}
-              </StatusDescription>
-            ) : null}
           </StatusHeader>
         </EmbedHidden>
         {events.length > 0 ? (
