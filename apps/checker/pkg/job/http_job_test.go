@@ -3,6 +3,7 @@ package job_test
 import (
 	"bytes"
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -308,5 +309,67 @@ func TestHTTPJob_BodyCapAndRetryError(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "Request failed with status code 500")
 		assert.NotContains(t, err.Error(), secretMarker)
+	})
+}
+
+func TestHTTPJob_TransportErrorFailsDespiteAssertions(t *testing.T) {
+	t.Run("connection refused fails despite matching assertions", func(t *testing.T) {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		addr := ln.Addr().String()
+		require.NoError(t, ln.Close())
+
+		monitor := &v1.HTTPMonitor{
+			Url:     "http://" + addr,
+			Method:  "GET",
+			Timeout: 1000,
+			Retry:   1,
+			StatusCodeAssertions: []*v1.StatusCodeAssertion{
+				{Comparator: v1.NumberComparator_NUMBER_COMPARATOR_NOT_EQUAL, Target: 500},
+			},
+			BodyAssertions: []*v1.BodyAssertion{
+				{Comparator: v1.StringComparator_STRING_COMPARATOR_NOT_CONTAINS, Target: "error"},
+			},
+		}
+
+		data, err := job.NewJobRunner().HTTPJob(context.Background(), monitor, "test-region")
+		require.NoError(t, err)
+		require.NotNil(t, data)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, uint8(1), data.Error)
+		assert.NotEmpty(t, data.Message)
+	})
+
+	t.Run("truncated 200 OK body read error fails despite status and body assertions", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			hj, ok := w.(http.Hijacker)
+			require.True(t, ok)
+			conn, bufrw, err := hj.Hijack()
+			require.NoError(t, err)
+			_, _ = bufrw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\npartial")
+			_ = bufrw.Flush()
+			_ = conn.Close()
+		}))
+		defer srv.Close()
+
+		monitor := &v1.HTTPMonitor{
+			Url:     srv.URL,
+			Method:  "GET",
+			Timeout: 1000,
+			Retry:   1,
+			StatusCodeAssertions: []*v1.StatusCodeAssertion{
+				{Comparator: v1.NumberComparator_NUMBER_COMPARATOR_EQUAL, Target: 200},
+			},
+			BodyAssertions: []*v1.BodyAssertion{
+				{Comparator: v1.StringComparator_STRING_COMPARATOR_NOT_CONTAINS, Target: "error"},
+			},
+		}
+
+		data, err := job.NewJobRunner().HTTPJob(context.Background(), monitor, "test-region")
+		require.NoError(t, err)
+		require.NotNil(t, data)
+		assert.Equal(t, "error", data.RequestStatus)
+		assert.Equal(t, uint8(1), data.Error)
+		assert.Contains(t, data.Message, "Cannot read response body")
 	})
 }
