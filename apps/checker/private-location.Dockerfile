@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine as builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine as builder
 
 WORKDIR /go/src/app
 

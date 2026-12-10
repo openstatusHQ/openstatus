@@ -3,10 +3,10 @@
 # See https://github.com/lenra-io/dofigen
 
 # builder
-FROM golang@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0 AS builder
+FROM golang@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS builder
 LABEL \
-    org.opencontainers.image.base.digest="sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0" \
-    org.opencontainers.image.base.name="docker.io/golang:1.27.3-bookworm" \
+    org.opencontainers.image.base.digest="sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f" \
+    org.opencontainers.image.base.name="docker.io/golang:1.27.5-bookworm" \
     org.opencontainers.image.stage="builder"
 ENV \
     TZ="UTC" \
@@ -32,9 +32,9 @@ LABEL \
     org.opencontainers.image.title="OpenStatus Private Location" \
     org.opencontainers.image.vendor="OpenStatus"
 ENV \
-    GIN_MODE="release" \
+    TZ="UTC" \
     USER="1000" \
-    TZ="UTC"
+    GIN_MODE="release"
 WORKDIR /opt/bin
 COPY \
     --from=builder \

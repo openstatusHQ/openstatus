@@ -1,4 +1,4 @@
-FROM golang:1.27.3-alpine
+FROM golang:1.27.5-alpine
 
 # Set the working directory
 WORKDIR /app
