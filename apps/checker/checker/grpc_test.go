@@ -198,8 +198,8 @@ func TestCheckGRPCInvalidTarget(t *testing.T) {
 // constructs fine and fails later, on the call.
 func TestCheckGRPCUnparseableTarget(t *testing.T) {
 	res, err := checker.CheckGRPC(context.Background(), 5000, "ho%zzst:443", "", checker.GRPCTLSModePlaintext, nil)
-	if err == nil {
-		t.Fatal("expected an unparseable target to be rejected")
+	if !errors.Is(err, checker.ErrInvalidTarget) {
+		t.Fatalf("expected ErrInvalidTarget for unparseable target, got %v", err)
 	}
 	if res.Completed {
 		t.Fatal("expected Completed to be false")

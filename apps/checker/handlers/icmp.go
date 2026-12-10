@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -100,7 +101,7 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 	var recordErr error
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -112,7 +113,11 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 		called++
 		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
+			wrapped := fmt.Errorf("unable to check icmp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		timingAsString, err := json.Marshal(res.Timing)
@@ -280,7 +285,11 @@ func (h Handler) ICMPHandlerRegion(c *gin.Context) {
 		timestamp := time.Now().UTC().UnixMilli()
 		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
+			wrapped := fmt.Errorf("unable to check icmp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		response = checker.ICMPResponse{

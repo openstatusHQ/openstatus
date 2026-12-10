@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -33,7 +34,7 @@ type GRPCPrivateRegionData struct {
 
 func (jobRunner) GRPCJob(ctx context.Context, monitor *v1.GRPCMonitor, region string) (*GRPCPrivateRegionData, error) {
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -70,7 +71,7 @@ func (jobRunner) GRPCJob(ctx context.Context, monitor *v1.GRPCMonitor, region st
 				return nil, backoff.Permanent(ctx.Err())
 			}
 			// Only a call that never reached the server is worth repeating.
-			if called < int(retry) {
+			if called < int(retry) && !errors.Is(err, checker.ErrInvalidTarget) && !errors.Is(err, checker.ErrPrivateTarget) {
 				return nil, fmt.Errorf("gRPC check failed: %w", err)
 			}
 

@@ -111,7 +111,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 	var recordErr error
 
 	retry := defaultRetry
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	}
 
@@ -131,7 +131,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		}
 
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
+			return struct{}{}, backoff.Permanent(fmt.Errorf("unable to ping: %w", err))
 		}
 
 		// In TB we need to store them as string
@@ -167,11 +167,11 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		var isSuccessfull bool = true
 		isSuccessfull, err = EvaluateHTTPAssertions(req.RawAssertions, data, res)
 		if err != nil {
-			return struct{}{}, err
+			return struct{}{}, backoff.Permanent(err)
 		}
 
 		// let's retry at least once if the status code is not successful.
-		if !isSuccessfull && called < retry {
+		if !isSuccessfull && called < retry && !res.Permanent {
 			if res.Error != "" {
 				return struct{}{}, fmt.Errorf("unable to ping %s: %s", req.URL, res.Error)
 			}

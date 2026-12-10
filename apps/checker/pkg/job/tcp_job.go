@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -39,7 +40,7 @@ type TCPPrivateRegionData struct {
 
 func (jobRunner) TCPJob(ctx context.Context, monitor *v1.TCPMonitor, region string) (*TCPPrivateRegionData, error) {
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -60,7 +61,7 @@ func (jobRunner) TCPJob(ctx context.Context, monitor *v1.TCPMonitor, region stri
 			if ctx.Err() != nil {
 				return nil, backoff.Permanent(ctx.Err())
 			}
-			if called < int(retry) {
+			if called < int(retry) && !errors.Is(err, checker.ErrPrivateTarget) {
 				return nil, fmt.Errorf("TCP connection failed: %w", err)
 			}
 			// On final attempt, return the error in the result
