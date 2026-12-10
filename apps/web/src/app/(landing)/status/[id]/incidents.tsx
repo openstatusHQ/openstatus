@@ -88,10 +88,10 @@ export function Incidents({
   statusPageUrl,
 }: IncidentsProps) {
   const trpc = useTRPC();
-  const { data } = useQuery(
+  const { data, isError } = useQuery(
     trpc.externalService.incidents.queryOptions({ slug }),
   );
-  if (!data) return null;
+  if (!data && !isError) return null;
 
   return (
     <StatusSection
@@ -103,7 +103,7 @@ export function Incidents({
         </AnswerLink>
       }
     >
-      {!data.supported ? (
+      {!data?.supported ? (
         <Text as="p" tone="muted">
           {serviceName}&apos;s incident history isn&apos;t available here. Check
           the official status page for past incidents.

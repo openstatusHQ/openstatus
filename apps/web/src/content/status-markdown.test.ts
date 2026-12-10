@@ -118,6 +118,7 @@ function component(
 
 const noReports: Ext["reports"] = {
   window: { reporters: 0, countries: 0, total: 0 },
+  windowOk: true,
   threshold: 7,
   daily: [],
   topCountries: [],
@@ -208,6 +209,7 @@ describe("generateStatusDetailMarkdown", () => {
       });
     answers.current.reports = (): Ext["reports"] => ({
       window: { reporters: 9, countries: 2, total: 12 },
+      windowOk: true,
       threshold: 7,
       daily: [{ day: "2026-11-06", reporters: 9, total: 12 }],
       topCountries: [{ country: "DE", total: 8 }],
@@ -223,6 +225,20 @@ describe("generateStatusDetailMarkdown", () => {
       "Users are reporting problems with Acme: 9 in the last 15 minutes from 2 countries.",
     );
     expect(md).toContain("Top countries: DE (8)");
+  });
+
+  test("states no report count when the window read failed", async () => {
+    answers.current.detail = () => detail();
+    answers.current.reports = (): Ext["reports"] => ({
+      ...noReports,
+      windowOk: false,
+      daily: [{ day: "2026-11-06", reporters: 3, total: 4 }],
+    });
+
+    const md = await generateStatusDetailMarkdown("acme");
+
+    expect(md).toContain("| 2026-11-06 | 4 | 3 |");
+    expect(md).not.toContain("0 user reports");
   });
 
   test("still renders when a secondary read fails", async () => {

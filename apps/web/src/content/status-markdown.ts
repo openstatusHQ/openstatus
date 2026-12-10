@@ -39,10 +39,12 @@ function renderReportsMarkdown(serviceName: string, reports: Reports): string {
   if (reporters === 0 && dailyWithReports.length === 0) return "";
 
   let md = `## ${serviceName} user reports\n\n`;
-  if (reporters >= REPORT_THRESHOLD) {
-    md += `Users are reporting problems with ${serviceName}: ${reporters} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
-  } else {
-    md += `${reporters} user ${reporters === 1 ? "report" : "reports"} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
+  // A failed window read has no count to state.
+  if (reports.windowOk) {
+    md +=
+      reporters >= REPORT_THRESHOLD
+        ? `Users are reporting problems with ${serviceName}: ${reporters} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`
+        : `${reporters} user ${reporters === 1 ? "report" : "reports"} in the last ${REPORT_WINDOW_MINUTES} minutes${countryCount(countries)}.\n\n`;
   }
 
   if (reports.topCountries.length > 0) {

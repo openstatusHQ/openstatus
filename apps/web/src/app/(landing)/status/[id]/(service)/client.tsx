@@ -19,6 +19,7 @@ import {
 import { JsonLd } from "@/components/common/json-ld";
 import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
+  StatusPageError,
   StatusPageLoading,
   StatusSection,
   StatusTitle,
@@ -63,9 +64,16 @@ const GENERIC_MESSAGES = new Set([
 
 export function ServiceDetail({ slug, days }: { slug: string; days: number }) {
   const trpc = useTRPC();
-  const { data } = useQuery(
+  const { data, isError, refetch } = useQuery(
     trpc.externalService.detail.queryOptions({ slug, days }),
   );
+  if (!data && isError) {
+    return (
+      <StatusPageError onRetry={() => refetch()}>
+        The status could not be loaded.
+      </StatusPageError>
+    );
+  }
   if (!data) return <StatusPageLoading>Loading status…</StatusPageLoading>;
   const { service, latest, history, effective, overlayIncidents, reports } =
     data;

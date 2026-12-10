@@ -12,11 +12,8 @@ const inflight = new Map<
 >();
 
 /**
- * Wrap a read so identical calls share one query: concurrent calls in this
- * instance join the in-flight request, later ones read Redis for `ttlSeconds`.
- * Only for reads whose result doesn't depend on the viewer. Values go through
- * superjson so a hit keeps `Date`s exactly like a miss. A result `shouldCache`
- * rejects is returned but not stored.
+ * Share one read between identical calls: in flight within this instance, then
+ * in Redis for `ttlSeconds`. Viewer-independent reads only; `Date`s survive a hit.
  */
 export function cachedRead<Params, Result>(
   keyPrefix: string,
@@ -28,14 +25,14 @@ export function cachedRead<Params, Result>(
     const key = `${keyPrefix}:${JSON.stringify(params)}`;
     const now = Date.now();
     const pending = inflight.get(key);
+    // A hung read that is replaced may still finish and overwrite a fresher
+    // entry: at most one TTL stale, which these public reads tolerate.
     if (pending && now - pending.startedAt < INFLIGHT_MAX_AGE_MS) {
       // safe because every promise under `key` comes from this read with these params
       return pending.promise as Promise<Result>;
     }
 
-    // A replaced hung read can still finish and overwrite a fresher entry; that
-    // leaves data at most one TTL stale, which these public reads tolerate.
-    // The loader's verdict, read by cacheThrough once the load has finished.
+    // Set by the loader; cacheThrough reads it only after the load resolves.
     let cacheable = true;
     const promise = (
       process.env.UPSTASH_REDIS_REST_URL

@@ -28,9 +28,18 @@ function componentOptions(params: RouteParams) {
 export async function generateMetadata(args: {
   params: Promise<RouteParams>;
 }): Promise<Metadata> {
-  const { service, component } = await getQueryClient().fetchQuery(
-    componentOptions(await args.params),
-  );
+  const params = await args.params;
+  const result = await getQueryClient()
+    .fetchQuery(componentOptions(params))
+    .catch((err: unknown) => {
+      console.warn(
+        `[status metadata] fallback for ${params.id}/${params.component}:`,
+        err,
+      );
+      return null;
+    });
+  if (!result) return defaultMetadata;
+  const { service, component } = result;
   if (!service || !component) {
     return { ...defaultMetadata, title: "Not Found" };
   }

@@ -2,8 +2,10 @@ import { db, eq, like } from "@openstatus/db";
 import {
   externalService,
   externalServiceComponent,
+  externalServiceIncident,
 } from "@openstatus/db/src/schema";
 import { getExternalComponentBySlug } from "@openstatus/services/external-service-component";
+import { getServiceReportWindows } from "@openstatus/services/external-service-report";
 import { NextRequest } from "next/server.js";
 import {
   afterAll,
@@ -32,6 +34,20 @@ vi.mock(
   },
 );
 
+vi.mock(
+  "@openstatus/services/external-service-report",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@openstatus/services/external-service-report")
+      >();
+    return {
+      ...actual,
+      getServiceReportWindows: vi.fn(actual.getServiceReportWindows),
+    };
+  },
+);
+
 const TEST_PREFIX = "api-extservice-test";
 const LIVE = `${TEST_PREFIX}-live`;
 const ALIAS = `${TEST_PREFIX}-old-name`;
@@ -56,6 +72,10 @@ async function cleanup() {
     .where(like(externalService.slug, `${TEST_PREFIX}-%`))
     .all();
   for (const { id } of ids) {
+    await db
+      .delete(externalServiceIncident)
+      .where(eq(externalServiceIncident.externalServiceId, id))
+      .run();
     await db
       .delete(externalServiceComponent)
       .where(eq(externalServiceComponent.externalServiceId, id))
@@ -116,10 +136,43 @@ beforeAll(async () => {
       status: "operational",
     })
     .run();
+  const hour = 60 * 60 * 1000;
+  await db
+    .insert(externalServiceIncident)
+    .values([
+      {
+        externalServiceId: serviceId,
+        providerIncidentId: "inc-open",
+        name: "API errors",
+        status: "investigating",
+        createdAt: new Date(Date.now() - hour),
+        affectedComponentIds: ["cmp-api"],
+      },
+      {
+        externalServiceId: serviceId,
+        providerIncidentId: "inc-other",
+        name: "Billing delays",
+        status: "resolved",
+        createdAt: new Date(Date.now() - 3 * hour),
+        resolvedAt: new Date(Date.now() - 2 * hour),
+        affectedComponentIds: ["cmp-billing"],
+      },
+      {
+        externalServiceId: serviceId,
+        providerIncidentId: "inc-old",
+        name: "Last quarter's outage",
+        status: "resolved",
+        createdAt: new Date(Date.now() - 91 * 24 * hour),
+        resolvedAt: new Date(Date.now() - 90 * 24 * hour),
+      },
+    ])
+    .run();
 });
 
 afterEach(() => {
   vi.mocked(getExternalComponentBySlug).mockClear();
+  vi.mocked(getServiceReportWindows).mockClear();
+  vi.unstubAllEnvs();
 });
 
 afterAll(async () => {
@@ -213,5 +266,77 @@ describe("externalService.component", () => {
         componentSlug: COMPONENT,
       }),
     ).rejects.toThrow("database unavailable");
+  });
+});
+
+describe("externalService incident reads", () => {
+  const ids = (incidents: { id: string }[]) => incidents.map((i) => i.id);
+
+  test("detail overlays the incidents inside the history window", async () => {
+    const { overlayIncidents } = await caller().externalService.detail({
+      slug: LIVE,
+      days: 45,
+    });
+
+    expect(ids(overlayIncidents)).toEqual(["inc-open", "inc-other"]);
+  });
+
+  test("incidents lists the recent ones, newest first", async () => {
+    const result = await caller().externalService.incidents({ slug: LIVE });
+
+    expect(result.supported).toBe(true);
+    expect(ids(result.incidents)).toEqual(["inc-open", "inc-other", "inc-old"]);
+    expect(result.incidents[0]?.resolvedAt).toBeNull();
+  });
+
+  test("incidents answers supported: false for an unknown slug", async () => {
+    const result = await caller().externalService.incidents({
+      slug: `${TEST_PREFIX}-nope`,
+    });
+
+    expect(result).toEqual({ supported: false, incidents: [] });
+  });
+
+  test("components attaches only the incidents that name the component", async () => {
+    // Without a Tinybird token the list keeps components it has no reading for.
+    vi.stubEnv("TINY_BIRD_API_KEY", "");
+    const { supported, components } = await caller().externalService.components(
+      { slug: LIVE, days: 45 },
+    );
+
+    expect(supported).toBe(true);
+    expect(components.map((c) => c.slug)).toEqual([COMPONENT]);
+    expect(ids(components[0]?.incidents ?? [])).toEqual(["inc-open"]);
+  });
+
+  test("component returns its own incidents for the list and the overlay", async () => {
+    const result = await caller().externalService.component({
+      serviceSlug: LIVE,
+      componentSlug: COMPONENT,
+      days: 45,
+    });
+
+    expect(ids(result.incidents)).toEqual(["inc-open"]);
+    expect(ids(result.overlayIncidents)).toEqual(["inc-open"]);
+  });
+});
+
+describe("externalService.reports", () => {
+  test("marks the window as read when the count is a real zero", async () => {
+    const result = await caller().externalService.reports({ slug: LIVE });
+
+    expect(result.windowOk).toBe(true);
+    expect(result.window).toEqual({ reporters: 0, countries: 0, total: 0 });
+  });
+
+  test("marks the window as failed instead of passing zeros off as a count", async () => {
+    vi.mocked(getServiceReportWindows).mockRejectedValueOnce(
+      new Error("database unavailable"),
+    );
+
+    const result = await caller().externalService.reports({ slug: LIVE });
+
+    expect(result.windowOk).toBe(false);
+    expect(result.daily).toEqual([]);
   });
 });

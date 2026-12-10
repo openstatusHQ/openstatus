@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { cachedExternalServices } from "@openstatus/api/src/external-service-cache";
 import { ImageResponse } from "next/og";
 
 import { getComponentFullName, isStale } from "@/app/(landing)/status/utils";
@@ -157,9 +158,7 @@ export async function GET(req: Request) {
       : null;
 
     if (!detail) {
-      const services = await queryClient.fetchQuery(
-        trpc.externalService.grid.queryOptions(),
-      );
+      const services = await cachedExternalServices();
       category = "external status";
       title = INDEX_TITLE;
       description = `${services.length} providers monitored. ${INDEX_DESCRIPTION}`;

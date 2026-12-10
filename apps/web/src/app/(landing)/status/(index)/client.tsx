@@ -9,13 +9,25 @@ import {
   StatusHeader,
   useIsStatusLanding,
 } from "@/app/(landing)/status/sections";
-import { StatusSkeleton } from "@/components/content/status/directory";
+import {
+  StatusPageError,
+  StatusSkeleton,
+} from "@/components/content/status/directory";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Client() {
   const trpc = useTRPC();
   const landing = useIsStatusLanding();
-  const { data } = useQuery(trpc.externalService.grid.queryOptions());
+  const { data, isError, refetch } = useQuery(
+    trpc.externalService.grid.queryOptions(),
+  );
+  if (!data && isError) {
+    return (
+      <StatusPageError onRetry={() => refetch()}>
+        The service list could not be loaded.
+      </StatusPageError>
+    );
+  }
   if (!data) return <StatusSkeleton />;
   return (
     <>

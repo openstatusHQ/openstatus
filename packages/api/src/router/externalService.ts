@@ -2,16 +2,8 @@ import {
   type listExternalServices,
   listExternalServicesBySlugs,
 } from "@openstatus/services/external-service";
-import {
-  listExternalComponentsByRefs,
-  listExternalComponentsBySlug,
-} from "@openstatus/services/external-service-component";
-import {
-  type ExternalIncidentListItem,
-  listExternalIncidentsByComponent,
-  listExternalIncidentsByServiceId,
-  listExternalIncidentsBySlug,
-} from "@openstatus/services/external-service-incident";
+import { listExternalComponentsByRefs } from "@openstatus/services/external-service-component";
+import type { ExternalIncidentListItem } from "@openstatus/services/external-service-incident";
 import {
   getComponentReportWindows,
   getComponentReportWindowsByIds,
@@ -27,6 +19,10 @@ import { z } from "zod";
 import { env } from "../env";
 import {
   cachedExternalComponentBySlug,
+  cachedExternalComponentsBySlug,
+  cachedExternalIncidentsByComponent,
+  cachedExternalIncidentsBySlug,
+  cachedExternalOverlayIncidents,
   cachedExternalServiceBySlug,
   cachedExternalServices,
 } from "../external-service-cache";
@@ -146,6 +142,8 @@ const reportsSummarySchema = z.object({
     countries: z.number(),
     total: z.number(),
   }),
+  // False when the window read failed: its zeros are then not a count.
+  windowOk: z.boolean(),
   threshold: z.number(),
   daily: z.array(
     z.object({
@@ -269,12 +267,6 @@ function toIncidentDTO(i: ExternalIncidentListItem) {
     createdAt: i.createdAt.toISOString(),
     resolvedAt: i.resolvedAt?.toISOString() ?? null,
   };
-}
-
-// Window for overlaying incidents onto the bars: the visible `days` plus a
-// one-day pad so an incident starting just before the first bar still buckets.
-function overlaySince(days: number): Date {
-  return new Date(Date.now() - (days + 1) * 24 * 60 * 60 * 1000);
 }
 
 // An untagged incident (empty affected_component_ids) is service-wide, so it
@@ -476,11 +468,11 @@ export const externalServiceRouter = createTRPCRouter({
             "getServiceReportWindows (detail)",
           ),
           safeRows(
-            listExternalIncidentsByServiceId({
+            cachedExternalOverlayIncidents({
               externalServiceId: service.id,
-              since: overlaySince(days),
+              days,
             }),
-            "listExternalIncidentsByServiceId (detail)",
+            "overlay incidents (detail)",
           ),
         ]);
 
@@ -536,7 +528,7 @@ export const externalServiceRouter = createTRPCRouter({
     )
     .query(async ({ input }) => {
       try {
-        const { supported, incidents } = await listExternalIncidentsBySlug({
+        const { supported, incidents } = await cachedExternalIncidentsBySlug({
           slug: input.slug,
           limit: INCIDENTS_LIMIT,
         });
@@ -575,7 +567,7 @@ export const externalServiceRouter = createTRPCRouter({
     .query(async ({ input }) => {
       try {
         const { supported, components, service } =
-          await listExternalComponentsBySlug({ slug: input.slug });
+          await cachedExternalComponentsBySlug(input.slug);
         if (!supported || !service || components.length === 0) {
           return { supported, components: [] };
         }
@@ -591,11 +583,11 @@ export const externalServiceRouter = createTRPCRouter({
             "externalStatusComponentHistory",
           ),
           safeRows(
-            listExternalIncidentsByServiceId({
+            cachedExternalOverlayIncidents({
               externalServiceId: service.id,
-              since: overlaySince(days),
+              days,
             }),
-            "listExternalIncidentsByServiceId (components)",
+            "overlay incidents (components)",
           ),
           safeRows(
             getComponentReportWindows({
@@ -699,23 +691,23 @@ export const externalServiceRouter = createTRPCRouter({
             "externalStatusComponentHistory (component)",
           ),
           safeRows(
-            listExternalIncidentsByComponent({
+            cachedExternalIncidentsByComponent({
               externalServiceId: service.id,
               upstreamComponentId: component.upstreamComponentId,
               limit: INCIDENTS_LIMIT,
             }),
-            "listExternalIncidentsByComponent (component)",
+            "component incidents (component)",
           ),
           safeRows(
             getComponentReportWindows({ serviceId: service.id, since }),
             "getComponentReportWindows (component)",
           ),
           safeRows(
-            listExternalIncidentsByServiceId({
+            cachedExternalOverlayIncidents({
               externalServiceId: service.id,
-              since: overlaySince(days),
+              days,
             }),
-            "listExternalIncidentsByServiceId (component)",
+            "overlay incidents (component)",
           ),
         ]);
 
@@ -824,9 +816,11 @@ export const externalServiceRouter = createTRPCRouter({
       const threshold = REPORT_THRESHOLD;
 
       const [windowRows, dailyRows, countryRows] = await Promise.all([
-        safeRows(
-          getServiceReportWindows({ serviceIds: [service.id], since }),
-          "getServiceReportWindows (reports)",
+        getServiceReportWindows({ serviceIds: [service.id], since }).catch(
+          (err) => {
+            console.error("[external-service] reports window failed:", err);
+            return null;
+          },
         ),
         safeRows(
           getServiceReportDaily({ serviceId: service.id, since: dailySince }),
@@ -842,13 +836,14 @@ export const externalServiceRouter = createTRPCRouter({
         ),
       ]);
 
-      const win = windowRows[0];
+      const win = windowRows?.[0];
       return {
         window: {
           reporters: win?.reporters ?? 0,
           countries: win?.countries ?? 0,
           total: win?.total ?? 0,
         },
+        windowOk: windowRows !== null,
         threshold,
         daily: dailyRows.map((r) => ({
           day: r.day,
