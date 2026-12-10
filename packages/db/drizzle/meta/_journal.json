@@ -708,6 +708,13 @@
       "when": 1796805777840,
       "tag": "0100_lumpy_iron_lad",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1796927403923,
+      "tag": "0101_brave_monster_badoon",
+      "breakpoints": true
     }
   ]
 }

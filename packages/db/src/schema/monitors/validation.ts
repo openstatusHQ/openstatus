@@ -26,9 +26,10 @@ const regionsToArraySchema = z.preprocess(
   z.array(monitorRegionSchema),
 );
 
-const bodyToStringSchema = z.preprocess((val) => {
-  return String(val);
-}, z.string());
+const bodyToStringSchema = z.preprocess(
+  (val) => (val == null ? "" : String(val)),
+  z.string(),
+);
 
 const headersToArraySchema = z.preprocess(
   (val) => {
@@ -36,8 +37,12 @@ const headersToArraySchema = z.preprocess(
     if (Array.isArray(val)) {
       return val;
     }
-    if (typeof val === "string" && String(val).length > 0) {
-      return JSON.parse(String(val));
+    if (typeof val === "string" && val.length > 0) {
+      try {
+        return JSON.parse(val);
+      } catch {
+        return val;
+      }
     }
     return [];
   },
