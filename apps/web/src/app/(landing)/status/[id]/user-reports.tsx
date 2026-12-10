@@ -58,7 +58,7 @@ export function UserReports({
     trpc.externalService.reports.queryOptions({ slug, days }),
   );
   if (!data) return null;
-  const { window: win, threshold, daily, topCountries } = data;
+  const { window: win, windowOk, threshold, daily, topCountries } = data;
 
   const series = buildSeries(daily, days);
   const hasDaily = daily.some((d) => d.total > 0);
@@ -74,7 +74,7 @@ export function UserReports({
       aside={`Last ${days} days`}
     >
       <Stack gap="3">
-        {active ? (
+        {!windowOk ? null : active ? (
           <StatusNotice>
             Users are reporting problems with {serviceName}: {win.reporters} in
             the last {REPORT_WINDOW_MINUTES} minutes{countries(win.countries)}.

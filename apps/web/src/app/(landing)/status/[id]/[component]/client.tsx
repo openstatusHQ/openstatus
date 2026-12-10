@@ -23,7 +23,6 @@ import { AnswerBox, AnswerLink } from "@/components/content/status/answer-box";
 import {
   ServiceList,
   StatusLead,
-  StatusPageError,
   StatusPageLoading,
   StatusSection,
   StatusTitle,
@@ -123,7 +122,7 @@ export function ComponentDetail({
   days: number;
 }) {
   const trpc = useTRPC();
-  const { data, isError, refetch } = useQuery(
+  const { data } = useQuery(
     trpc.externalService.component.queryOptions({
       serviceSlug,
       componentSlug,
@@ -131,13 +130,6 @@ export function ComponentDetail({
     }),
   );
 
-  if (!data && isError) {
-    return (
-      <StatusPageError onRetry={() => refetch()}>
-        The status could not be loaded.
-      </StatusPageError>
-    );
-  }
   if (!data) return <StatusPageLoading>Loading status…</StatusPageLoading>;
   if (!data.found || !data.service || !data.component) return null;
   const { service, component, history, incidents, overlayIncidents } = data;
