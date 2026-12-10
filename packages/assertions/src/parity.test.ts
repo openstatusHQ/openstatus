@@ -23,7 +23,13 @@ type Case = {
     records?: string[];
   };
   want: boolean;
+  unvalidated?: boolean;
 };
+
+// safe because unvalidated parity cases intentionally bypass Zod enums to test fail-closed evaluation
+function asUnvalidatedSchema<T>(raw: unknown): T {
+  return raw as T;
+}
 
 // The Go checker runs the same file in apps/checker/pkg/assertions.
 const { cases } = JSON.parse(
@@ -34,12 +40,18 @@ const { cases } = JSON.parse(
 ) as { cases: Case[] };
 
 function evaluate(c: Case): boolean {
-  const schema = assertion.parse({
+  const raw = {
     type: c.type,
     compare: c.compare,
     target: c.target,
     key: c.key,
-  });
+  };
+  const schema = c.unvalidated
+    ? asUnvalidatedSchema<ReturnType<typeof assertion.parse>>({
+        version: "v1",
+        ...raw,
+      })
+    : assertion.parse(raw);
   const http = {
     status: c.input.status ?? 200,
     body: c.input.body ?? "",

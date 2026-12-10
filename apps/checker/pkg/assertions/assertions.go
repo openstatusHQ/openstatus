@@ -84,58 +84,37 @@ func (target HeaderTarget) HeaderEvaluate(s string) bool {
 }
 
 func (target StatusTarget) StatusEvaluate(value int64) bool {
-
 	switch target.Comparator {
 	case request.NumberEquals:
-		if target.Target != value {
-			return false
-		}
+		return target.Target == value
 	case request.NumberNotEquals:
-		if target.Target == value {
-			return false
-		}
-
+		return target.Target != value
 	case request.NumberGreaterThan:
-		if target.Target >= value {
-			return false
-		}
+		return value > target.Target
 	case request.NumberGreaterThanEqual:
-		if target.Target > value {
-			return false
-		}
+		return value >= target.Target
 	case request.NumberLowerThan:
-		if target.Target <= value {
-			return false
-		}
+		return value < target.Target
 	case request.NumberLowerThanEqual:
-		if target.Target < value {
-			return false
-		}
+		return value <= target.Target
 	default:
-		fmt.Println("something strange ", target)
+		return false
 	}
-	return true
 }
 
 func (target RecordTarget) RecordEvaluate(s []string) bool {
 	switch target.Comparator {
 	case request.RecordEquals:
-		if !slices.Contains(s, target.Target) {
-			return false
-		}
-
+		return slices.Contains(s, target.Target)
 	case request.RecordNotEquals:
-		if slices.Contains(s, target.Target) {
-			return false
-		}
-
+		return !slices.Contains(s, target.Target)
 	case request.RecordContains:
-	for _, record := range s {
+		for _, record := range s {
 			if strings.Contains(record, target.Target) {
 				return true
 			}
 		}
-	return false
+		return false
 	case request.RecordNotContains:
 		for _, record := range s {
 			if strings.Contains(record, target.Target) {
@@ -143,7 +122,7 @@ func (target RecordTarget) RecordEvaluate(s []string) bool {
 			}
 		}
 		return true
+	default:
+		return false
 	}
-
-	return true
 }
