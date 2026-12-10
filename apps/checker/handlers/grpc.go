@@ -146,15 +146,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 		}
 
 		timestamp := time.Now().UTC().UnixMilli()
-		degraded := res.Healthy && req.DegradedAfter > 0 && res.Latency > req.DegradedAfter
-
-		requestStatus := "success"
-		switch {
-		case !res.Healthy:
-			requestStatus = "error"
-		case degraded:
-			requestStatus = "degraded"
-		}
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, res.Healthy, res.Latency, req.DegradedAfter)
 
 		errorFlag := uint8(0)
 		errorMessage := ""
@@ -180,7 +172,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			CronTimestamp: req.CronTimestamp,
 			Trigger:       trigger,
 			URI:           req.URI,
-			RequestStatus: requestStatus,
+			RequestStatus: reqStatus,
 		}
 
 		response = checker.GRPCResponse{
@@ -197,28 +189,15 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			JobType:       "grpc",
 		}
 
-		switch {
-		case !res.Healthy && req.Status != "error":
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		if changed {
+			var message string
+			if !res.Healthy {
+				message = res.Message
+			}
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "error",
-				Message:       res.Message,
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-		case degraded && req.Status != "degraded":
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-		case res.Healthy && !degraded && req.Status != "active":
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
+				Status:        newStatus,
+				Message:       message,
 				Region:        h.Region,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       res.Latency,
@@ -262,13 +241,15 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
 			recordErr = err
 		}
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "error",
-			Message:       err.Error(),
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-		})
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
 
 		// Only the success path inside op() fills these in, so a check that
 		// exhausted its retries would otherwise be returned under `?data=true`
