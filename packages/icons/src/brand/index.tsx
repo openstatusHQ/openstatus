@@ -8,6 +8,7 @@ export * from "./opsgenie";
 export * from "./fly";
 export * from "./railway";
 export * from "./koyeb";
+export * from "./gcp";
 export * from "./telegram";
 export * from "./whatsapp";
 export * from "./markdown";

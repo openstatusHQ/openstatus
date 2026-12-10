@@ -8,10 +8,11 @@ import { z } from "zod";
 // Constants
 // ============================================================================
 
-const FLY_CHECKER_URL = "https://checker.openstatus.dev/ping";
-const KOYEB_CHECKER_URL = "https://openstatus-checker.koyeb.app/ping";
-const RAILWAY_CHECKER_URL =
-  "https://railway-proxy-production-9cb1.up.railway.app/ping";
+const FLY_CHECKER_BASE_URL = "https://checker.openstatus.dev";
+const KOYEB_CHECKER_BASE_URL = "https://openstatus-checker.koyeb.app";
+const RAILWAY_CHECKER_BASE_URL =
+  "https://railway-proxy-production-9cb1.up.railway.app";
+const DEFAULT_GCP_CHECKER_URL = "https://gcp-checker.openstatus.dev";
 
 // ============================================================================
 // Formatters
@@ -194,38 +195,73 @@ export function isTimeoutError(e: unknown): boolean {
   return e instanceof Error && e.name === "TimeoutError";
 }
 
+function normalizeCheckerBaseUrl(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  const trimmed = end === url.length ? url : url.slice(0, end);
+  return trimmed.endsWith("/ping")
+    ? trimmed.slice(0, -"/ping".length)
+    : trimmed;
+}
+
+export function getWebCheckerTarget(
+  region: Region,
+  kind: "ping" | "tcp",
+): {
+  endpoint: string;
+  regionHeader: Record<string, string>;
+} {
+  // The region ends up in the request URL: take it from the known set, never
+  // from the caller's string.
+  const known = (Object.keys(regionDict) as Region[]).find(
+    (candidate) => candidate === region,
+  );
+  if (!known) throw new Error("Unknown region");
+  const regionInfo = regionDict[known];
+  const path = `/${kind}/${known}`;
+
+  switch (regionInfo.provider) {
+    case "fly":
+      return {
+        endpoint: `${FLY_CHECKER_BASE_URL}${path}`,
+        regionHeader: { "fly-prefer-region": known },
+      };
+    case "koyeb":
+      return {
+        endpoint: `${KOYEB_CHECKER_BASE_URL}${path}`,
+        regionHeader: {
+          "X-KOYEB-REGION-OVERRIDE": known.replace("koyeb_", ""),
+        },
+      };
+    case "railway":
+      return {
+        endpoint: `${RAILWAY_CHECKER_BASE_URL}${path}`,
+        regionHeader: { "railway-region": known.replace("railway_", "") },
+      };
+    case "gcp": {
+      const gcpBase = normalizeCheckerBaseUrl(
+        process.env.GCP_CHECKER_URL || DEFAULT_GCP_CHECKER_URL,
+      );
+      return {
+        endpoint: `${gcpBase}${path}`,
+        regionHeader: { "gcp-region": known.replace("gcp_", "") },
+      };
+    }
+    default:
+      return {
+        endpoint: `${FLY_CHECKER_BASE_URL}${path}`,
+        regionHeader: {},
+      };
+  }
+}
+
 export async function checkRegion(
   props: CheckRegionRequest,
 ): Promise<RegionCheckerResponse> {
-  const { url, method, headers, body, signal } = props;
-  // The region ends up in the request URL: take it from the known set, never
-  // from the caller's string.
-  const region = (Object.keys(regionDict) as Region[]).find(
-    (known) => known === props.region,
-  );
-  if (!region) throw new Error("Unknown region");
-  const regionInfo = regionDict[region];
-
-  let endpoint = "";
-  let regionHeader = {};
-  switch (regionInfo.provider) {
-    case "fly":
-      endpoint = `${FLY_CHECKER_URL}/${region}`;
-      regionHeader = { "fly-prefer-region": region };
-      break;
-    case "koyeb":
-      endpoint = `${KOYEB_CHECKER_URL}/${region}`;
-      regionHeader = {
-        "X-KOYEB-REGION-OVERRIDE": region.replace("koyeb_", ""),
-      };
-      break;
-    case "railway":
-      endpoint = `${RAILWAY_CHECKER_URL}/${region}`;
-      regionHeader = { "railway-region": region.replace("railway_", "") };
-      break;
-    default:
-      break;
-  }
+  const { url, method, headers, body, signal, region } = props;
+  const { endpoint, regionHeader } = getWebCheckerTarget(region, "ping");
 
   // A caller-supplied signal is the caller's to interpret (it inspects the raw
   // TimeoutError); only our own default bound maps to TargetUnreachableError.

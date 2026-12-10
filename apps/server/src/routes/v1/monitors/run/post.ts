@@ -5,8 +5,8 @@ import { and, eq, gte, isNull, sql } from "@openstatus/db";
 import { env } from "@/env";
 import {
   getCheckerPayload,
+  getCheckerRequest,
   getCheckerTimeout,
-  getCheckerUrl,
 } from "@/libs/checker";
 import { openApiErrorResponses } from "@/libs/errors";
 
@@ -145,12 +145,15 @@ export function registerRunMonitor(api: typeof monitorsApi) {
         monitorStatus.data.find((m) => region === m.region)?.status,
       );
       const payload = getCheckerPayload(row, status);
-      const url = getCheckerUrl(row, { data: true });
+      const { endpoint, regionHeader } = getCheckerRequest(row, region, {
+        data: true,
+        gcpBaseUrl: env.GCP_CHECKER_URL,
+      });
 
-      const result = fetch(url, {
+      const result = fetch(endpoint, {
         headers: {
           "Content-Type": "application/json",
-          "fly-prefer-region": region, // Specify the region you want the request to be sent to
+          ...regionHeader,
           Authorization: `Basic ${env.CRON_SECRET}`,
         },
         method: "POST",

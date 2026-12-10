@@ -12,8 +12,8 @@ import { HTTPException } from "hono/http-exception";
 import { env } from "@/env";
 import {
   getCheckerPayload,
+  getCheckerRequest,
   getCheckerTimeout,
-  getCheckerUrl,
 } from "@/libs/checker";
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 
@@ -146,12 +146,14 @@ export function registerTriggerMonitor(api: typeof monitorsApi) {
         monitorStatus.data.find((m) => region === m.region)?.status,
       );
       const payload = getCheckerPayload(row, status);
-      const url = getCheckerUrl(row);
+      const { endpoint, regionHeader } = getCheckerRequest(row, region, {
+        gcpBaseUrl: env.GCP_CHECKER_URL,
+      });
 
-      const result = fetch(url, {
+      const result = fetch(endpoint, {
         headers: {
           "Content-Type": "application/json",
-          "fly-prefer-region": region, // Specify the region you want the request to be sent to
+          ...regionHeader,
           Authorization: `Basic ${env.CRON_SECRET}`,
         },
         method: "POST",

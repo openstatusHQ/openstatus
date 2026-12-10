@@ -36,6 +36,23 @@ const DB_TO_REGION: Record<string, Region> = {
   "railway_us-east4-eqdc4a": Region.RAILWAY_US_EAST4,
   "railway_europe-west4-drams3a": Region.RAILWAY_EUROPE_WEST4,
   "railway_asia-southeast1-eqsg3a": Region.RAILWAY_ASIA_SOUTHEAST1,
+  // GCP regions
+  "gcp_africa-south1": Region.GCP_AFRICA_SOUTH1,
+  "gcp_asia-east2": Region.GCP_ASIA_EAST2,
+  "gcp_asia-northeast3": Region.GCP_ASIA_NORTHEAST3,
+  "gcp_asia-south1": Region.GCP_ASIA_SOUTH1,
+  "gcp_australia-southeast1": Region.GCP_AUSTRALIA_SOUTHEAST1,
+  "gcp_europe-north2": Region.GCP_EUROPE_NORTH2,
+  "gcp_europe-west4": Region.GCP_EUROPE_WEST4,
+  "gcp_europe-west6": Region.GCP_EUROPE_WEST6,
+  "gcp_europe-west9": Region.GCP_EUROPE_WEST9,
+  "gcp_me-central1": Region.GCP_ME_CENTRAL1,
+  "gcp_me-west1": Region.GCP_ME_WEST1,
+  "gcp_northamerica-northeast2": Region.GCP_NORTHAMERICA_NORTHEAST2,
+  "gcp_southamerica-east1": Region.GCP_SOUTHAMERICA_EAST1,
+  "gcp_us-central1": Region.GCP_US_CENTRAL1,
+  "gcp_us-south1": Region.GCP_US_SOUTH1,
+  "gcp_us-west2": Region.GCP_US_WEST2,
 };
 
 /**
@@ -73,6 +90,23 @@ const REGION_TO_DB: Record<Region, string> = {
   [Region.RAILWAY_US_EAST4]: "railway_us-east4-eqdc4a",
   [Region.RAILWAY_EUROPE_WEST4]: "railway_europe-west4-drams3a",
   [Region.RAILWAY_ASIA_SOUTHEAST1]: "railway_asia-southeast1-eqsg3a",
+  // GCP regions
+  [Region.GCP_AFRICA_SOUTH1]: "gcp_africa-south1",
+  [Region.GCP_ASIA_EAST2]: "gcp_asia-east2",
+  [Region.GCP_ASIA_NORTHEAST3]: "gcp_asia-northeast3",
+  [Region.GCP_ASIA_SOUTH1]: "gcp_asia-south1",
+  [Region.GCP_AUSTRALIA_SOUTHEAST1]: "gcp_australia-southeast1",
+  [Region.GCP_EUROPE_NORTH2]: "gcp_europe-north2",
+  [Region.GCP_EUROPE_WEST4]: "gcp_europe-west4",
+  [Region.GCP_EUROPE_WEST6]: "gcp_europe-west6",
+  [Region.GCP_EUROPE_WEST9]: "gcp_europe-west9",
+  [Region.GCP_ME_CENTRAL1]: "gcp_me-central1",
+  [Region.GCP_ME_WEST1]: "gcp_me-west1",
+  [Region.GCP_NORTHAMERICA_NORTHEAST2]: "gcp_northamerica-northeast2",
+  [Region.GCP_SOUTHAMERICA_EAST1]: "gcp_southamerica-east1",
+  [Region.GCP_US_CENTRAL1]: "gcp_us-central1",
+  [Region.GCP_US_SOUTH1]: "gcp_us-south1",
+  [Region.GCP_US_WEST2]: "gcp_us-west2",
   // Unspecified
   [Region.UNSPECIFIED]: "",
 };
