@@ -94,7 +94,11 @@ export function AffectedNow({
                   {c.name}
                 </Text>
               </Text>
-              <ServiceStatusLabel indicator={c.indicator} status={c.status} />
+              <ServiceStatusLabel
+                indicator={c.indicator}
+                status={c.status}
+                align="right"
+              />
             </StatusRow>
           ))}
         </StatusRowList>
