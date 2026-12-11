@@ -160,34 +160,24 @@ const markerVariants = cva(
 export function RangePlotMarker({
   value,
   variant,
-  lifted,
   className,
   style,
   ...props
 }: React.ComponentProps<"div"> &
-  VariantProps<typeof markerVariants> & {
-    value: number;
-    /** Ringed and raised over a `RangePlotOverflow` it would sit under. */
-    lifted?: boolean;
-  }) {
+  VariantProps<typeof markerVariants> & { value: number }) {
   return (
     <div
       data-slot="range-plot-marker"
       data-variant={variant ?? "dot"}
       aria-hidden
-      className={cn(
-        markerVariants({ variant }),
-        AT,
-        lifted && "ring-background z-10 ring-2",
-        className,
-      )}
+      className={cn(markerVariants({ variant }), AT, className)}
       style={{ ...vars({ value }), ...style }}
       {...props}
     />
   );
 }
 
-/** Pinned to the right edge when a value runs past `max`; a narrow plot keeps only the chevron. */
+/** Pinned to the right edge when a value runs past `max`, above the markers it overlaps; a narrow plot keeps only the chevron. */
 export function RangePlotOverflow({
   className,
   children,
@@ -197,7 +187,7 @@ export function RangePlotOverflow({
     <span
       data-slot="range-plot-overflow"
       className={cn(
-        "bg-foreground text-background absolute top-1/2 right-0 flex -translate-y-1/2 items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-xs leading-none tabular-nums",
+        "bg-foreground text-background absolute top-1/2 right-0 z-10 flex -translate-y-1/2 items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-xs leading-none tabular-nums",
         className,
       )}
       {...props}
