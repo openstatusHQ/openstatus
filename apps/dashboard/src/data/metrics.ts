@@ -100,6 +100,11 @@ const periodToDays = {
 } satisfies Record<(typeof PERIODS)[number], number>;
 
 // computed per call so a tab left open past midnight keeps sliding its window
-export function periodToFromDate(period: (typeof PERIODS)[number]) {
-  return startOfDay(subDays(new Date(), periodToDays[period]));
+// `now` carries the zone the day starts in: the browser's by default, a
+// `TZDate` where the code runs elsewhere than the viewer
+export function periodToFromDate(
+  period: (typeof PERIODS)[number],
+  now = new Date(),
+) {
+  return startOfDay(subDays(now, periodToDays[period]));
 }

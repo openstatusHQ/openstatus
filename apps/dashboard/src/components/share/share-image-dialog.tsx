@@ -18,6 +18,7 @@ import {
   SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -34,7 +35,7 @@ import {
   SharePreviewLoading,
   SharePreviewMessage,
 } from "@/components/content/share/share-preview";
-import { downloadBlob } from "@/lib/share/download";
+import { downloadBlob, fetchSharePng } from "@/lib/share/download";
 import {
   SHARE_SIZES,
   SHARE_THEMES,
@@ -97,14 +98,15 @@ function ShareImageBody({
   choice = "Chart",
 }: Props) {
   const { resolvedTheme } = useTheme();
-  const [selected, setSelected] = useState(defaultValue ?? images[0].value);
+  // a default that is not on offer falls back to the first image
+  const [selected, setSelected] = useState(
+    () => (images.find((i) => i.value === defaultValue) ?? images[0]).value,
+  );
   const image = images.find((i) => i.value === selected) ?? images[0];
   const [theme, setTheme] = useState<ShareTheme>(
     resolvedTheme === "light" ? "light" : "dark",
   );
   const [size, setSize] = useState<ShareSize>("landscape");
-  // the url the preview last settled on, loaded or failed
-  const [settled, setSettled] = useState<{ url: string; ok: boolean }>();
   const [isCopied, setCopied] = useState(false);
 
   const url = `${image.url}&${new URLSearchParams({
@@ -113,21 +115,25 @@ function ShareImageBody({
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   })}`;
   const { width, height } = SHARE_SIZES[size];
-  const ready = settled?.url === url && settled.ok;
-  const failed = settled?.url === url && !settled.ok;
-
-  // the browser kept the preview's response for a minute, so this is the same image
-  async function png() {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`share image ${res.status}`);
-    return res.blob();
-  }
+  // fetched once per set of options: the preview, the copy and the download
+  // are the same response, and both buttons act inside the click
+  const {
+    data: png,
+    isPending,
+    isError,
+  } = useQuery({
+    queryKey: ["share-image", url],
+    queryFn: ({ signal }) => fetchSharePng(url, signal),
+    staleTime: 60_000,
+    gcTime: 60_000,
+    retry: false,
+  });
 
   async function copy() {
+    if (!png) return;
     try {
       await navigator.clipboard.write([
-        // a promise, not a blob: Safari only allows the write inside the click
-        new ClipboardItem({ "image/png": png() }),
+        new ClipboardItem({ "image/png": png.blob }),
       ]);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -139,15 +145,12 @@ function ShareImageBody({
     }
   }
 
-  async function download() {
-    try {
-      downloadBlob(
-        await png(),
-        `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${image.value}.png`,
-      );
-    } catch {
-      toast.error("Could not download the image");
-    }
+  function download() {
+    if (!png) return;
+    downloadBlob(
+      png.blob,
+      `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${image.value}.png`,
+    );
   }
 
   return (
@@ -187,32 +190,29 @@ function ShareImageBody({
             </Option>
           </Grid>
           <SharePreview>
-            {failed ? (
+            {isError ? (
               <SharePreviewMessage>
                 The image could not be drawn. Try again in a moment.
               </SharePreviewMessage>
-            ) : (
+            ) : png ? (
               <SharePreviewImage
-                key={url}
-                src={url}
+                src={png.src}
                 alt={`${image.label} of ${name}`}
                 width={width}
                 height={height}
-                onLoad={() => setSettled({ url, ok: true })}
-                onError={() => setSettled({ url, ok: false })}
               />
-            )}
-            {ready || failed ? null : <SharePreviewLoading />}
+            ) : null}
+            {isPending ? <SharePreviewLoading /> : null}
           </SharePreview>
         </Stack>
       </DialogShellSection>
       <DialogShellSection edge="divided">
         <Stack direction="row" gap="2" justify="end">
-          <Button variant="outline" disabled={!ready} onClick={copy}>
+          <Button variant="outline" disabled={!png} onClick={copy}>
             {isCopied ? <Check /> : <Copy />}
             Copy image
           </Button>
-          <Button disabled={!ready} onClick={download}>
+          <Button disabled={!png} onClick={download}>
             <Download />
             Download
           </Button>

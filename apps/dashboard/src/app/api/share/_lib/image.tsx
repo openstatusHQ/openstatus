@@ -55,9 +55,9 @@ export async function shareImage(
     return new Response(await image.arrayBuffer(), {
       headers: {
         "Content-Type": "image/png",
-        // workspace data, so never a shared cache; a minute in the browser, so
-        // the copy and the download are the image the preview showed
-        "Cache-Control": "private, max-age=60",
+        // workspace data: kept by no cache, so a signed-out browser cannot
+        // show it again. The dialog holds on to the response itself.
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

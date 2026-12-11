@@ -21,6 +21,13 @@ export const pick = <T extends string>(
   fallback: T,
 ): T => values.find((v) => v === value) ?? fallback;
 
+/** A route's id segment as a number; null unless it is digits only, so `12abc` is not monitor 12. */
+export const parseShareId = (value: string) =>
+  /^\d+$/.test(value) ? Number(value) : null;
+
+/** No such thing to draw: a malformed id answers like an unknown one. */
+export const shareNotFound = () => new Response("Not found", { status: 404 });
+
 /** The number of `values` the value spells, null otherwise. */
 export const pickNumber = <T extends number>(
   values: readonly T[],

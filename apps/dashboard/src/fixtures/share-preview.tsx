@@ -26,6 +26,14 @@ export function SharePreviewFixture() {
       </SharePreview>
       <SharePreview>
         <SharePreviewImage
+          src={image(1080, 1080)}
+          alt="Square"
+          width={1080}
+          height={1080}
+        />
+      </SharePreview>
+      <SharePreview>
+        <SharePreviewImage
           src={image(1080, 1350)}
           alt="Portrait"
           width={1080}

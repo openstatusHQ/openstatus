@@ -266,6 +266,7 @@ export function Client() {
                       url: shareUrl(`/api/share/monitor/${id}`, {
                         card: "uptime",
                         period: effectivePeriod,
+                        regions: selectedRegions?.join(","),
                       }),
                     },
                     {
@@ -274,6 +275,7 @@ export function Client() {
                       url: shareUrl(`/api/share/monitor/${id}`, {
                         card: "latency",
                         period: effectivePeriod,
+                        regions: selectedRegions?.join(","),
                       }),
                     },
                   ]}

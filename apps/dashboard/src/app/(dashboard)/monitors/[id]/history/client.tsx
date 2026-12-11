@@ -178,7 +178,8 @@ export function Client() {
                 images={[
                   shareImage("outages"),
                   shareImage("requests"),
-                  ...(showRuns ? [shareImage("runs")] : []),
+                  // only with runs to draw: a failed read keeps the tab, not an image
+                  ...(showRuns && runs.length > 0 ? [shareImage("runs")] : []),
                 ]}
               />
             </SectionHeaderActions>

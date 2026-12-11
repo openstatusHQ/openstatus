@@ -24,12 +24,12 @@ export function historyShareSubtitle({
   /** the months the image shows, which can be fewer than were asked for */
   months: number;
   threshold: number | null;
+  /** the zone the months are cut in */
   timeZone: string;
 }) {
   return [
-    `${lead} · Last ${months} ${months === 1 ? "month" : "months"}`,
+    `${lead} · Last ${months} ${months === 1 ? "month" : "months"} (${timeZone})`,
     ...(threshold === null ? [] : [`green at ${threshold}% or above`]),
-    `months in ${timeZone}`,
   ].join(" · ");
 }
 

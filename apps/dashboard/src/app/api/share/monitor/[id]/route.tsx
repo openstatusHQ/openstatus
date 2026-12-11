@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import { endOfDay } from "date-fns";
 
 import { type ShareCardContent, ShareEmpty } from "@/app/api/share/_lib/card";
@@ -20,7 +21,7 @@ import {
   formatNumber,
   truncatePercentage,
 } from "@/lib/formatter";
-import { pick } from "@/lib/share/options";
+import { parseShareId, pick, shareNotFound } from "@/lib/share/options";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
@@ -40,15 +41,15 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const { id } = await params;
+  const monitorId = parseShareId((await params).id);
   return shareImage(req, async ({ query, timeZone }) => {
+    if (monitorId === null) return shareNotFound();
+    const id = String(monitorId);
     const card = pick(CARDS, query.get("card"), "uptime");
     const requested = pick(PERIODS, query.get("period"), "1d");
     const client = getQueryClient();
     const [monitor, workspace] = await Promise.all([
-      client.fetchQuery(
-        trpc.monitor.get.queryOptions({ id: Number.parseInt(id) }),
-      ),
+      client.fetchQuery(trpc.monitor.get.queryOptions({ id: monitorId })),
       client.fetchQuery(trpc.workspace.get.queryOptions()),
     ]);
     if (monitor.jobType === "heartbeat") {
@@ -63,8 +64,28 @@ export async function GET(
         ? FREE_MAX_PERIOD
         : requested;
     const interval = periodToInterval[period];
-    const fromDate = periodToFromDate(period).toISOString();
-    const toDate = endOfDay(new Date()).toISOString();
+    // the window the Overview asks for: whole days in the viewer's zone, not
+    // the server's
+    const now = TZDate.tz(timeZone);
+    const fromDate = new Date(+periodToFromDate(period, now)).toISOString();
+    const toDate = new Date(+endOfDay(now)).toISOString();
+    // the Overview's region filter, passed on as the page passes it; a free
+    // workspace has none, and the procedures drop it there too
+    const picked = (query.get("regions") ?? "").split(",").filter(Boolean);
+    const regions =
+      workspace.plan !== "free" && picked.length > 0 ? picked : undefined;
+    const configured = [
+      ...monitor.regions,
+      ...(monitor.privateLocations ?? []).map((location) => `${location.id}`),
+    ];
+    // named in the subtitle only when it narrows the monitor's own regions
+    const kept = configured.filter((region) => regions?.includes(region));
+    const scope = [
+      PERIOD_LABEL[period],
+      ...(regions && kept.length < configured.length
+        ? [`${kept.length} of ${configured.length} regions`]
+        : []),
+    ].join(" · ");
     const day = (date: Date) =>
       date.toLocaleDateString("en-US", {
         timeZone,
@@ -86,7 +107,12 @@ export async function GET(
       });
 
     const metrics = await client.fetchQuery(
-      trpc.tinybird.metrics.queryOptions({ monitorId: id, period, type }),
+      trpc.tinybird.metrics.queryOptions({
+        monitorId: id,
+        period,
+        type,
+        regions,
+      }),
     );
     // only the current-window row carries a lastTimestamp
     const current = mapMetrics(metrics)?.find((row) => !!row.lastTimestamp);
@@ -98,6 +124,7 @@ export async function GET(
         await client.fetchQuery(
           trpc.tinybird.uptime.queryOptions({
             monitorId: id,
+            regions,
             fromDate,
             toDate,
             interval,
@@ -109,7 +136,7 @@ export async function GET(
       );
       return {
         title,
-        subtitle: `Uptime · ${PERIOD_LABEL[period]}`,
+        subtitle: `Uptime · ${scope}`,
         figures: [
           {
             label: "Uptime",
@@ -147,6 +174,7 @@ export async function GET(
     const response = await client.fetchQuery(
       trpc.tinybird.metricsLatency.queryOptions({
         monitorId: id,
+        regions,
         period,
         type,
         interval,
@@ -165,7 +193,7 @@ export async function GET(
     );
     return {
       title,
-      subtitle: `Latency · ${PERIOD_LABEL[period]}`,
+      subtitle: `Latency · ${scope}`,
       figures: SHARE_PERCENTILES.map((key) => ({
         label: key.toUpperCase(),
         value: current ? formatMilliseconds(current[key] ?? 0) : "—",

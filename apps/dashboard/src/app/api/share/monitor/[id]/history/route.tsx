@@ -21,7 +21,7 @@ import {
   historyShareUnavailable,
   parseHistoryShareOptions,
 } from "@/lib/share/history";
-import { pick } from "@/lib/share/options";
+import { parseShareId, pick, shareNotFound } from "@/lib/share/options";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
@@ -35,8 +35,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const monitorId = Number.parseInt((await params).id);
+  const monitorId = parseShareId((await params).id);
   return shareImage(req, async ({ query }) => {
+    if (monitorId === null) return shareNotFound();
     const { months, threshold } = parseHistoryShareOptions(query);
     // what the months are measured by, like the tab's own switch
     const source = pick(HISTORY_SOURCES, query.get("source"), "outages");
@@ -82,7 +83,8 @@ export async function GET(
                   ? formatDurationShort(month.downtimeMs)
                   : "—",
               },
-              count(month.incidents.filter((i) => !i.excusedAt).length),
+              // every outage, excused ones too, like the tab's own count
+              count(month.incidents.length),
             ],
           }
         : {

@@ -16,6 +16,7 @@ import {
   historyShareUnavailable,
   parseHistoryShareOptions,
 } from "@/lib/share/history";
+import { parseShareId, shareNotFound } from "@/lib/share/options";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
@@ -28,8 +29,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const id = Number.parseInt((await params).id);
+  const id = parseShareId((await params).id);
   return shareImage(req, async ({ query, size }) => {
+    if (id === null) return shareNotFound();
     const { months, threshold } = parseHistoryShareOptions(query);
     // a calculation being previewed on the tab; absent, the page's own
     const calculation = UPTIME_MODE_VALUES.find(
