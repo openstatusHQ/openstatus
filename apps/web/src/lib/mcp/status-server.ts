@@ -353,11 +353,13 @@ export function createStatusMcpServer(): McpServer {
       inputSchema: {
         service: z
           .string()
+          .trim()
           .min(1)
           .max(100)
           .describe('Service name or slug, e.g. "cursor" or "Epic Games".'),
         component: z
           .string()
+          .trim()
           .min(1)
           .max(100)
           .optional()
@@ -436,7 +438,12 @@ export function createStatusMcpServer(): McpServer {
       description:
         "Find tracked services by name, slug or alias. Returns each match with its slug and current status. An empty result means the service is not tracked.",
       inputSchema: {
-        query: z.string().min(1).max(100).describe("Part of a service name."),
+        query: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .describe("Part of a service name."),
         limit: z.number().int().min(1).max(25).default(10),
       },
       outputSchema: {

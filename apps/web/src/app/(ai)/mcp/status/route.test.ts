@@ -120,6 +120,18 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
 
 const NOW = Date.UTC(2026, 11, 11, 12);
 
+const UNAVAILABLE =
+  "Status data is temporarily unavailable. Try again shortly.";
+
+// Any use of the catalog throws, as a failed read would.
+function failingGrid(): unknown[] {
+  return new Proxy([], {
+    get: () => {
+      throw new Error("SQLITE_BUSY: secret-host:8080");
+    },
+  });
+}
+
 function serviceDetail(slug: string, name: string) {
   return {
     reports: null,
@@ -350,11 +362,7 @@ describe("/mcp/status transport", () => {
 describe("get_status", () => {
   test("answers a slug without reading the catalog", async () => {
     state.detail.mockResolvedValue(serviceDetail("cursor", "Cursor"));
-    state.grid = new Proxy([], {
-      get: () => {
-        throw new Error("catalog was read");
-      },
-    });
+    state.grid = failingGrid();
     const result = await callTool("get_status", { service: " Cursor " });
     expect(state.detail).toHaveBeenCalledWith("cursor");
     expect(result.isError).toBeFalsy();
@@ -493,14 +501,13 @@ describe("get_status", () => {
     state.detail.mockRejectedValue(new Error("SQLITE_BUSY: secret-host:8080"));
     const result = await callTool("get_status", { service: "cursor" });
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toBe(
-      "Status data is temporarily unavailable. Try again shortly.",
-    );
+    expect(result.content[0].text).toBe(UNAVAILABLE);
   });
 
-  test("rejects an empty service name", async () => {
-    const result = await callTool("get_status", { service: "" });
+  test.each(["", "   "])("rejects a blank service name %j", async (service) => {
+    const result = await callTool("get_status", { service });
     expect(result.isError).toBe(true);
+    expect(state.detail).not.toHaveBeenCalled();
   });
 });
 
@@ -525,6 +532,19 @@ describe("search_services", () => {
     expect(result.content[0].text).toContain("showing 1");
   });
 
+  test("rejects a blank query instead of matching every service", async () => {
+    const result = await callTool("search_services", { query: "   " });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  test("hides the cause when the catalog read fails", async () => {
+    state.grid = failingGrid();
+    const result = await callTool("search_services", { query: "epic" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe(UNAVAILABLE);
+  });
+
   test("reports no match as an empty list, not an error", async () => {
     const result = await callTool("search_services", { query: "zzz" });
     expect(result.structuredContent).toEqual({ total: 0, services: [] });
@@ -541,6 +561,13 @@ describe("list_current_outages", () => {
       "mangadex",
     ]);
     expect(result.content[0].text).toContain("12 user reports");
+  });
+
+  test("hides the cause when the catalog read fails", async () => {
+    state.grid = failingGrid();
+    const result = await callTool("list_current_outages");
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe(UNAVAILABLE);
   });
 
   test("says so when nothing is wrong", async () => {
