@@ -6,10 +6,10 @@ import {
   incidentAwaitsAcknowledgement,
   incidentSeverity,
 } from "@openstatus/db/src/schema/incidents/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { personName } from "@openstatus/utils";
@@ -22,16 +22,17 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { HoverCardTimestamp } from "@/components/common/hover-card-timestamp";
-import { StatusDot } from "@/components/common/status-dot";
+import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
+import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   Property,
   PropertyLabel,
   PropertyList,
+  PropertySelectItem,
   PropertySelectTrigger,
   PropertyValue,
-} from "@/components/content/property-list";
+} from "@/components/content/detail/property-list";
 import {
   incidentEndedAt,
   incidentResponseTimes,
@@ -107,7 +108,7 @@ export function IncidentProperties({
         <PropertyValue>
           {closed ? (
             <>
-              <StatusDot variant={severity.variant} className="rounded-xs" />
+              <StatusDot variant={severity.variant} shape="square" />
               {severity.label}
             </>
           ) : (
@@ -123,13 +124,13 @@ export function IncidentProperties({
               </PropertySelectTrigger>
               <SelectContent>
                 {incidentSeverity.map((s) => (
-                  <SelectItem key={s} value={s} className="font-mono">
+                  <PropertySelectItem key={s} value={s}>
                     <StatusDot
                       variant={severityConfig[s].variant}
-                      className="rounded-xs"
+                      shape="square"
                     />
                     {severityConfig[s].label}
-                  </SelectItem>
+                  </PropertySelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -163,10 +164,10 @@ export function IncidentProperties({
               </PropertySelectTrigger>
               <SelectContent>
                 {[incident.status, ...incident.allowedTransitions].map((s) => (
-                  <SelectItem key={s} value={s} className="font-mono">
+                  <PropertySelectItem key={s} value={s}>
                     <StatusDot variant={statusConfig[s].variant} />
                     {statusConfig[s].label}
-                  </SelectItem>
+                  </PropertySelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -183,10 +184,10 @@ export function IncidentProperties({
                   name={commander}
                   src={incident.commander?.photoUrl}
                 />
-                <span className="truncate">{commander}</span>
+                <Text truncate>{commander}</Text>
               </>
             ) : (
-              <span className="text-muted-foreground">No commander</span>
+              <Text tone="muted">No commander</Text>
             )
           ) : (
             <Select
@@ -202,21 +203,20 @@ export function IncidentProperties({
                 <SelectValue />
               </PropertySelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE} className="font-mono">
-                  <span className="text-muted-foreground">No commander</span>
-                </SelectItem>
+                <PropertySelectItem value={NONE}>
+                  <Text tone="muted">No commander</Text>
+                </PropertySelectItem>
                 {(members ?? []).map((member) => {
                   const name =
                     personName(member.user) ?? `User ${member.user.id}`;
                   return (
-                    <SelectItem
+                    <PropertySelectItem
                       key={member.user.id}
                       value={String(member.user.id)}
-                      className="font-mono"
                     >
                       <UserAvatar name={name} src={member.user.photoUrl} />
-                      <span className="truncate">{name}</span>
-                    </SelectItem>
+                      <Text truncate>{name}</Text>
+                    </PropertySelectItem>
                   );
                 })}
               </SelectContent>
@@ -228,7 +228,7 @@ export function IncidentProperties({
         <PropertyLabel>Started at</PropertyLabel>
         <PropertyValue>
           <HoverCardTimestamp date={incident.startedAt} side="left">
-            <span>{format(incident.startedAt, "LLL dd, y HH:mm")}</span>
+            <Text>{format(incident.startedAt, "LLL dd, y HH:mm")}</Text>
           </HoverCardTimestamp>
         </PropertyValue>
       </Property>
@@ -238,8 +238,8 @@ export function IncidentProperties({
           {formatDistanceStrict(incident.startedAt, endedAt ?? new Date())}
           {endedAt ? null : (
             <>
-              <StatusDot variant="destructive" className="size-1.5" />
-              <span className="sr-only">ongoing</span>
+              <StatusDot variant="destructive" size="sm" />
+              <Text srOnly>ongoing</Text>
             </>
           )}
         </PropertyValue>
@@ -253,9 +253,9 @@ export function IncidentProperties({
       ).map(([label, ms]) => (
         <Property key={label}>
           <PropertyLabel>{label}</PropertyLabel>
-          <PropertyValue className="tabular-nums">
+          <PropertyValue tabular>
             {ms === null ? (
-              <span className="text-muted-foreground">—</span>
+              <Text tone="muted">—</Text>
             ) : (
               formatDurationShort(ms)
             )}
@@ -267,9 +267,9 @@ export function IncidentProperties({
           <PropertyLabel>Last update</PropertyLabel>
           <PropertyValue>
             <HoverCardTimestamp date={lastUpdateAt} side="left">
-              <span>
+              <Text>
                 {formatDistanceToNowStrict(lastUpdateAt, { addSuffix: true })}
-              </span>
+              </Text>
             </HoverCardTimestamp>
           </PropertyValue>
         </Property>
@@ -277,9 +277,9 @@ export function IncidentProperties({
       <Property>
         <PropertyLabel>Declared by</PropertyLabel>
         <PropertyValue>
-          <span className="truncate">
+          <Text truncate>
             {personName(incident.declaredByUser) ?? "System"}
-          </span>
+          </Text>
         </PropertyValue>
       </Property>
       <Property>
@@ -293,19 +293,19 @@ export function IncidentProperties({
                     name={acknowledgedBy}
                     src={incident.acknowledgedByUser?.photoUrl}
                   />
-                  <span className="truncate">{acknowledgedBy}</span>
+                  <Text truncate>{acknowledgedBy}</Text>
                 </>
               ) : null}
               <HoverCardTimestamp date={incident.acknowledgedAt} side="left">
-                <span className={acknowledgedBy ? "text-muted-foreground" : ""}>
+                <Text tone={acknowledgedBy ? "muted" : undefined}>
                   {format(incident.acknowledgedAt, "LLL dd, HH:mm")}
-                </span>
+                </Text>
               </HoverCardTimestamp>
             </>
           ) : (
-            <span className="text-muted-foreground">
+            <Text tone="muted">
               {incidentAwaitsAcknowledgement(incident) ? "Not yet" : "—"}
-            </span>
+            </Text>
           )}
         </PropertyValue>
       </Property>

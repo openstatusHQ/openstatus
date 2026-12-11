@@ -15,6 +15,10 @@ import { FreezeMonitorMonthInput } from "./schemas";
  * Freeze one (monitor, month). Write-once by default: returns null when the
  * month was already frozen; `replace` overwrites it in the same statement.
  * Deliberately no audit row — system cron writes would be pure volume.
+ *
+ * Tinybird drops the source after 76 days, so past that a wrong row stays
+ * wrong: refreeze wrong counts before then (`refreezeMonitorMonths`); runbook
+ * in `packages/tinybird/README.md`.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- system cron write, deliberately not audited (see above)
 export async function freezeMonitorMonth(args: {

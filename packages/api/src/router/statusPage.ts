@@ -574,6 +574,7 @@ export const statusPageRouter = createTRPCRouter({
         workspacePlan: _page.workspace.plan,
         statusUpdateTypes: getStatusUpdateTypes({
           accessType: _page.accessType ?? "public",
+          subscriptionChannels: _page.subscriptionChannels,
           emailSubscriptionsEnabled:
             ws.data?.limits["status-subscribers"] ?? false,
         }),

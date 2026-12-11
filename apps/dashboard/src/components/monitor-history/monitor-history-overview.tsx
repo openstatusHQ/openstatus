@@ -3,22 +3,26 @@
 import { Calendar } from "@openstatus/icons";
 import { StatusBarEvent } from "@openstatus/ui/components/blocks/status-bar";
 import { StatusCalendar } from "@openstatus/ui/components/blocks/status-calendar";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { TableBody, TableHeader } from "@openstatus/ui/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
 import { format } from "date-fns";
 import { useMemo } from "react";
 
+import {
+  MetricStrip,
+  MetricStripAside,
+  MetricStripItem,
+  MetricStripLabel,
+  MetricStripRow,
+  MetricStripValue,
+} from "@/components/content/chart/metric-strip";
 import {
   Activity,
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
-import {
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity";
 import {
   EventGroup,
   EventGroupCount,
@@ -26,20 +30,38 @@ import {
   EventGroupHeader,
   EventGroupHint,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
 import {
-  MetricStrip,
-  MetricStripAside,
-  MetricStripButton,
-  MetricStripLabel,
-  MetricStripRow,
-  MetricStripValue,
-} from "@/components/metric/metric-strip";
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  DayBreakdown,
+  DayBreakdownRow,
+  MonthStripYear,
+} from "@/components/content/history/history";
+import {
+  MonthTable,
+  MonthTableCell,
+  MonthTableHead,
+  MonthTableMonth,
+  MonthTableRow,
+} from "@/components/content/history/month-table";
+import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incident-row";
 import { dayKey } from "@/data/activity.client";
 import {
+  isBelowThreshold,
+  thresholdNote,
+  thresholdTone,
+} from "@/data/history-highlight.client";
+import {
   type CheckSource,
+  type Checks,
   type HistoryDay,
   type HistoryMonth,
   type HistorySource,
@@ -47,7 +69,6 @@ import {
   checkMarkers,
   checkSuccess,
   checksTotal,
-  failedShare,
   historyDays,
   historySourceLabel,
   isCheckMarker,
@@ -99,22 +120,62 @@ function DayCard({
   ];
   if (showRuns) rows.push(["runs", checksLine(day.runs, "runs")]);
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+    <DayBreakdown>
       {rows.map(([key, value]) => (
-        <div
+        <DayBreakdownRow
           key={key}
-          className={cn(
-            "col-span-2 grid grid-cols-subgrid",
-            key !== source && "text-muted-foreground",
-          )}
+          label={historySourceLabel[key]}
+          active={key === source}
         >
-          <dt className={cn(key === source && "font-medium")}>
-            {historySourceLabel[key]}
-          </dt>
-          <dd className="text-right font-mono tabular-nums">{value}</dd>
-        </div>
+          {value}
+        </DayBreakdownRow>
       ))}
-    </dl>
+    </DayBreakdown>
+  );
+}
+
+/** Red when a threshold is set and the value is under it. */
+function Judged({
+  value,
+  target,
+  children,
+}: {
+  value: number | null;
+  target: number | null;
+  children: React.ReactNode;
+}) {
+  return isBelowThreshold(value, target) ? (
+    <Text tone="destructive">{children}</Text>
+  ) : (
+    children
+  );
+}
+
+function ChecksItem({
+  label,
+  checks,
+  target,
+}: {
+  label: string;
+  checks: Checks | null;
+  /** highlight threshold in percent */
+  target: number | null;
+}) {
+  const success = checkSuccess(checks);
+  return (
+    <MetricStripItem>
+      <MetricStripLabel>{label}</MetricStripLabel>
+      <MetricStripValue>
+        <Judged value={success} target={target}>
+          {formatAvailability(success)}
+        </Judged>
+        {checks && checks.error > 0 ? (
+          <MetricStripAside wide below>
+            {formatNumber(checks.error)} failed
+          </MetricStripAside>
+        ) : null}
+      </MetricStripValue>
+    </MetricStripItem>
   );
 }
 
@@ -149,6 +210,9 @@ export function MonitorHistoryOverview({
   month,
   onMonthChange,
   now,
+  target = null,
+  totals,
+  showChecks = true,
 }: {
   title: string;
   /** newest first, the first one in progress */
@@ -164,6 +228,16 @@ export function MonitorHistoryOverview({
   onMonthChange: (month: string | null) => void;
   /** keeps an ongoing outage growing and today current */
   now: Date;
+  /** percent under which a month reads red; null for none */
+  target?: number | null;
+  /** the whole period, for the Total column */
+  totals: {
+    availability: number | null;
+    requests: Checks | null;
+    runs: Checks | null;
+  };
+  /** false hides the requests and runs figures of the selected month */
+  showChecks?: boolean;
 }) {
   const selected = months.find((m) => m.key === month) ?? months[0];
   const index = months.indexOf(selected);
@@ -184,11 +258,33 @@ export function MonitorHistoryOverview({
     [incidents, requests, runs, now],
   );
 
-  const maxDown = Math.max(1, ...months.map((m) => m.downtimeMs));
-  const maxFailed = Math.max(
-    Number.EPSILON,
-    ...months.map((m) => (source === "outages" ? 0 : failedShare(m[source]))),
-  );
+  const rows: {
+    source: HistorySource;
+    value: (m: HistoryMonth) => number | null;
+    title: (m: HistoryMonth) => string | undefined;
+    total: number | null;
+  }[] = [
+    {
+      source: "outages",
+      value: (m) => m.availability,
+      title: (m) =>
+        m.downtimeMs > 0
+          ? `${formatDurationShort(m.downtimeMs)} down`
+          : undefined,
+      total: totals.availability,
+    },
+    ...(["requests", ...(showRuns ? ["runs" as const] : [])] as const).map(
+      (key) => ({
+        source: key,
+        value: (m: HistoryMonth) => checkSuccess(m[key]),
+        title: (m: HistoryMonth) => {
+          const c = m[key];
+          return c ? `${formatNumber(c.error)} ${key} failed` : undefined;
+        },
+        total: checkSuccess(totals[key]),
+      }),
+    ),
+  ];
   // the active check source, or requests on the outages tab
   const emptySource: CheckSource = source === "runs" ? "runs" : "requests";
   const emptyChecks = selected?.[emptySource];
@@ -210,116 +306,133 @@ export function MonitorHistoryOverview({
 
   return (
     <>
-      <Activity>
-        <ActivityHeader>
-          <ActivityTitle>
-            {source === "outages"
-              ? "Downtime by month"
-              : `Failed ${source} by month`}
-          </ActivityTitle>
-          <Tabs
-            value={source}
-            onValueChange={(v) => onSourceChange(v as HistorySource)}
-          >
-            <TabsList>
-              <TabsTrigger value="outages">Outages</TabsTrigger>
-              <TabsTrigger value="requests">Requests</TabsTrigger>
-              {showRuns ? <TabsTrigger value="runs">Runs</TabsTrigger> : null}
-            </TabsList>
-          </Tabs>
-        </ActivityHeader>
-        <MetricStrip>
-          <MetricStripRow
-            className={cn(
-              months.length > 12 && "@3xl:grid-flow-row @3xl:grid-cols-12",
-            )}
-          >
+      {selected ? (
+        <Activity>
+          <ActivityHeader>
+            <ActivityTitle>{monthKeyToFullLabel(selected.key)}</ActivityTitle>
+            {index === 0 ? <ActivityPeriod>In progress</ActivityPeriod> : null}
+          </ActivityHeader>
+          <MetricStrip>
+            <MetricStripRow>
+              <MetricStripItem>
+                <MetricStripLabel>Availability</MetricStripLabel>
+                <MetricStripValue>
+                  <Judged value={selected.availability} target={target}>
+                    {formatAvailability(selected.availability)}
+                  </Judged>
+                  <MetricStripAside wide below>
+                    outages
+                  </MetricStripAside>
+                </MetricStripValue>
+              </MetricStripItem>
+              {showChecks ? (
+                <>
+                  <ChecksItem
+                    label="Requests"
+                    checks={selected.requests}
+                    target={target}
+                  />
+                  {showRuns ? (
+                    <ChecksItem
+                      label="Runs"
+                      checks={selected.runs}
+                      target={target}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              <MetricStripItem>
+                <MetricStripLabel>Downtime</MetricStripLabel>
+                <MetricStripValue>
+                  {formatDowntime(selected.downtimeMs)}
+                </MetricStripValue>
+              </MetricStripItem>
+              <MetricStripItem>
+                <MetricStripLabel>Outages</MetricStripLabel>
+                <MetricStripValue>{selected.incidents.length}</MetricStripValue>
+              </MetricStripItem>
+            </MetricStripRow>
+          </MetricStrip>
+        </Activity>
+      ) : null}
+      <MonthTable>
+        <TableHeader>
+          <MonthTableRow>
+            <MonthTableHead name>Measure</MonthTableHead>
             {months.map((m, i) => {
               const year = m.key.slice(0, 4);
-              // only where the strip crosses into an older year
+              // only where the months cross into an older year
               const showYear = i > 0 && months[i - 1].key.slice(0, 4) !== year;
-              const c = source === "outages" ? null : m[source];
-              const ratio =
-                source === "outages"
-                  ? m.downtimeMs / maxDown
-                  : failedShare(c) / maxFailed;
-              const value =
-                source === "outages"
-                  ? formatDowntime(m.downtimeMs)
-                  : formatAvailability(checkSuccess(c));
               return (
-                <MetricStripButton
-                  key={m.key}
-                  aria-pressed={m === selected}
-                  aria-label={`${monthKeyToFullLabel(m.key)}: ${value}`}
-                  onClick={() => setSelected(m.key)}
-                  className="flex-wrap"
-                >
-                  <MetricStripLabel>
-                    {format(monthKeyToDate(m.key), "MMM")}
-                    {showYear ? (
-                      <span className="ml-1 text-xs">{year}</span>
-                    ) : null}
-                  </MetricStripLabel>
-                  <span
-                    aria-hidden
-                    className="hidden h-8 w-full items-end border-b @3xl:flex"
+                <MonthTableHead key={m.key} selected={m === selected}>
+                  <MonthTableMonth
+                    aria-label={monthKeyToFullLabel(m.key)}
+                    aria-pressed={m === selected}
+                    onClick={() => setSelected(m.key)}
                   >
-                    {ratio > 0 ? (
-                      <span
-                        className={cn(
-                          "w-full rounded-t-xs",
-                          m === selected
-                            ? "bg-foreground/70"
-                            : "bg-foreground/15",
-                        )}
-                        style={{ height: `${Math.max(6, ratio * 100)}%` }}
-                      />
-                    ) : null}
-                  </span>
-                  <MetricStripValue className="text-sm">
-                    {value}
-                    {c && c.error > 0 ? (
-                      <MetricStripAside className="hidden @3xl:inline">
-                        {formatNumber(c.error)}
-                      </MetricStripAside>
-                    ) : null}
-                  </MetricStripValue>
-                  {source === "outages" ? (
-                    <span
-                      aria-hidden
-                      className="order-last flex h-1.5 basis-full flex-wrap gap-0.5 overflow-hidden @3xl:basis-auto"
-                    >
-                      {m.incidents.map((incident) => (
-                        <span
-                          key={incident.id}
-                          className={cn(
-                            "size-1.5 rounded-lg",
-                            incident.excusedAt
-                              ? "bg-muted-foreground/50"
-                              : "bg-destructive",
-                          )}
-                        />
-                      ))}
-                    </span>
-                  ) : null}
-                </MetricStripButton>
+                    {format(monthKeyToDate(m.key), "MMM")}
+                    {showYear ? <MonthStripYear>{year}</MonthStripYear> : null}
+                  </MonthTableMonth>
+                </MonthTableHead>
               );
             })}
-          </MetricStripRow>
-        </MetricStrip>
-      </Activity>
+            <MonthTableHead>Total</MonthTableHead>
+          </MonthTableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <MonthTableRow key={row.source}>
+              <MonthTableCell name>
+                {historySourceLabel[row.source]}
+              </MonthTableCell>
+              {months.map((m) => {
+                const value = row.value(m);
+                return (
+                  <MonthTableCell
+                    key={m.key}
+                    selected={m === selected}
+                    tone={thresholdTone(value, target)}
+                    note={thresholdNote(value, target)}
+                    title={row.title(m)}
+                  >
+                    {formatAvailability(value)}
+                  </MonthTableCell>
+                );
+              })}
+              <MonthTableCell
+                tone={thresholdTone(row.total, target)}
+                note={thresholdNote(row.total, target)}
+              >
+                {formatAvailability(row.total)}
+              </MonthTableCell>
+            </MonthTableRow>
+          ))}
+        </TableBody>
+      </MonthTable>
+      <Text as="p" tone="muted" size="sm">
+        Pick a month for its days and outages.
+        {target !== null
+          ? ` A month reads green at ${target}% or above, red below.`
+          : ""}
+      </Text>
 
       {selected ? (
         <>
           <Activity>
             <ActivityHeader>
               <ActivityTitle>Activity</ActivityTitle>
-              {source !== "outages" ? (
-                <ActivityPeriod>
-                  Amber: some failed · Red: over 5% failed
-                </ActivityPeriod>
-              ) : null}
+              <Tabs
+                value={source}
+                onValueChange={(v) => onSourceChange(v as HistorySource)}
+              >
+                <TabsList>
+                  <TabsTrigger value="outages">Outages</TabsTrigger>
+                  <TabsTrigger value="requests">Requests</TabsTrigger>
+                  {showRuns ? (
+                    <TabsTrigger value="runs">Runs</TabsTrigger>
+                  ) : null}
+                </TabsList>
+              </Tabs>
             </ActivityHeader>
             <StatusCalendar
               markers={markers}
@@ -354,6 +467,11 @@ export function MonitorHistoryOverview({
                 );
               }}
             />
+            {source !== "outages" ? (
+              <Text as="p" tone="muted" size="sm">
+                Amber: some failed · Red: over 5% failed
+              </Text>
+            ) : null}
           </Activity>
 
           <EventGroup>

@@ -4,6 +4,7 @@ import {
   missingSlackScopes,
   uninstallSlackTeam,
 } from "@openstatus/services/integration";
+import { loadPlaybookSection } from "@openstatus/services/playbook";
 import { WebClient } from "@slack/web-api";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -20,7 +21,6 @@ import {
   buildLinkAccountBlocks,
   getConfirmationText,
   LINK_ACCOUNT_TEXT,
-  type RefResolvers,
 } from "./blocks";
 import {
   channelContextTooling,
@@ -45,11 +45,7 @@ import {
 import type { PendingPayload } from "./confirmation-store";
 import { homeIncidents, publishHomeView, publishLinkAccountView } from "./home";
 import { handleChannelGone, handlePinReaction } from "./incident-events";
-import {
-  getComponentNames,
-  getPageDashboardLink,
-  getStatusReportLink,
-} from "./page-urls";
+import { getStatusReportLink } from "./page-urls";
 import {
   getRegistryTool,
   isSlackToolDraft,
@@ -900,6 +896,13 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
       teamId,
       channelId: isAgentThread ? contextChannel : event.channel,
     });
+    // A failed lookup costs the agent its playbooks, never the turn.
+    const playbookNote = await loadPlaybookSection({
+      ctx: { workspace: resolved.workspace, actor },
+    }).catch((error) => {
+      logger.warn("slack playbook section failed", { teamId, error });
+      return "";
+    });
 
     logger.info("slack agent invoked", {
       teamId,
@@ -926,6 +929,7 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
             linksNote,
             memoryNote,
             incidentNote,
+            playbookNote,
           ]
             .filter(Boolean)
             .join("\n\n") || undefined,
@@ -1510,6 +1514,7 @@ async function handleConfirmation(
       actionId: existing.id,
       tool,
       input: draft.displayInput,
+      changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
     });
     await reply.send({ text, blocks });
@@ -1538,6 +1543,7 @@ async function handleConfirmation(
       actionId,
       tool,
       input: draft.displayInput,
+      changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
     });
     await slack.chat.update({ channel, ts: messageTs, text, blocks });

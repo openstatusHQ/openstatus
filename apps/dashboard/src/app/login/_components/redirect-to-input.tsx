@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@openstatus/ui/components/ui/input";
 import { useEffect, useState } from "react";
 
 // The proxy's login redirect can't see `#section`; the browser keeps it on
@@ -23,5 +24,5 @@ export function RedirectToInput({ redirectTo }: { redirectTo?: string }) {
   }, [redirectTo]);
 
   if (!value) return null;
-  return <input type="hidden" name="redirectTo" value={value} />;
+  return <Input type="hidden" name="redirectTo" value={value} />;
 }

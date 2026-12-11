@@ -2,6 +2,8 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { detectWebhookFlavor } from "@openstatus/subscriptions/client";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
   Tooltip,
@@ -10,9 +12,10 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellText } from "@/components/common/table-cell/text";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Subscriber = RouterOutputs["pageSubscriber"]["list"][number];
@@ -47,14 +50,10 @@ export const columns: ColumnDef<Subscriber>[] = [
             : null;
 
       return (
-        <div className="flex items-center gap-2">
-          <span className="max-w-[280px] truncate">{display}</span>
-          {flavor ? (
-            <Badge variant="outline" className="text-xs">
-              {flavor}
-            </Badge>
-          ) : null}
-        </div>
+        <Stack direction="row" align="center" gap="2">
+          {display ? <TableCellText value={display} clamp /> : null}
+          {flavor ? <Badge variant="outline">{flavor}</Badge> : null}
+        </Stack>
       );
     },
   },
@@ -76,11 +75,7 @@ export const columns: ColumnDef<Subscriber>[] = [
           : source === "import"
             ? "Import"
             : "Self-signup";
-      return (
-        <Badge variant="outline" className="text-xs">
-          {label}
-        </Badge>
-      );
+      return <Badge variant="outline">{label}</Badge>;
     },
   },
   {
@@ -92,13 +87,15 @@ export const columns: ColumnDef<Subscriber>[] = [
       const { components, isEntirePage } = row.original;
       if (isEntirePage) {
         return (
-          <span className="text-muted-foreground text-xs">Entire page</span>
+          <Text tone="muted" size="xs">
+            Entire page
+          </Text>
         );
       }
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-xs">{components.length} components</span>
+            <Text size="xs">{components.length} components</Text>
           </TooltipTrigger>
           <TooltipContent>
             {components.map((c) => c.name).join(", ")}

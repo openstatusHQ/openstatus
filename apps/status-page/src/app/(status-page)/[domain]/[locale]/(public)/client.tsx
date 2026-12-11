@@ -10,7 +10,6 @@ import {
   StatusComponentHeaderRight,
   StatusComponentIcon,
   StatusComponentLatency,
-  StatusComponentLatencySkeleton,
   StatusComponentStatus,
   StatusComponentTitle,
   StatusComponentUptime,
@@ -23,16 +22,26 @@ import {
   StatusHeader,
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Separator } from "@openstatus/ui/components/ui/separator";
-import { cn } from "@openstatus/ui/lib/utils";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { notFound, useParams } from "next/navigation";
 import { useMemo } from "react";
 
-import { Link } from "../../../../../components/common/link";
-import { StatusBlocksProvider } from "../../../../../components/i18n/status-blocks-provider";
-import { useStatusPage } from "../../../../../components/status-page/floating-button";
+import { Link } from "@/components/common/link";
+import { EmbedHidden } from "@/components/content/layout/embed-shell";
+import {
+  StatusBannerTabsEdgeTrigger,
+  StatusContentStack,
+  StatusLatencyLabel,
+  StatusLatencyLink,
+  StatusLatencySkeleton,
+} from "@/components/content/status/blocks";
+import { StatusComponentGroup } from "@/components/content/status/component-group";
+import { StatusBlocksProvider } from "@/components/i18n/status-blocks-provider";
+import { useStatusPage } from "@/components/status-page/floating-button";
 import {
   StatusBanner,
   StatusBannerContainer,
@@ -40,25 +49,23 @@ import {
   StatusBannerTabs,
   StatusBannerTabsContent,
   StatusBannerTabsList,
-  StatusBannerTabsTrigger,
-} from "../../../../../components/status-page/status-banner";
+} from "@/components/status-page/status-banner";
 import {
   StatusBar,
   StatusBarSkeleton,
-} from "../../../../../components/status-page/status-bar";
-import { StatusComponentGroup } from "../../../../../components/status-page/status-component-group";
+} from "@/components/status-page/status-bar";
 import {
   StatusEventAffected,
   StatusEventAffectedBadge,
   StatusEventTimelineMaintenance,
   StatusEventTimelineReportUpdate,
-} from "../../../../../components/status-page/status-events";
-import { StatusFeed } from "../../../../../components/status-page/status-feed";
-import { latencyByMonitorId } from "../../../../../data/metrics.client";
-import { useEmbed } from "../../../../../hooks/use-embed";
-import { usePathnamePrefix } from "../../../../../hooks/use-pathname-prefix";
-import { updatesWithImpactChanges } from "../../../../../lib/report-impacts";
-import { useTRPC } from "../../../../../lib/trpc/client";
+} from "@/components/status-page/status-events";
+import { StatusFeed } from "@/components/status-page/status-feed";
+import { latencyByMonitorId } from "@/data/metrics.client";
+import { useEmbed } from "@/hooks/use-embed";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
+import { updatesWithImpactChanges } from "@/lib/report-impacts";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function Client() {
   const prefix = usePathnamePrefix();
@@ -175,253 +182,262 @@ export function Client() {
   if (!page) return null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <Stack gap="6">
       <Status variant={page.status}>
-        <StatusHeader className="group-data-[hide-title=true]/embed:hidden">
-          <StatusTitle>{page.title}</StatusTitle>
-          <StatusDescription>{page.description}</StatusDescription>
-        </StatusHeader>
+        <EmbedHidden when="title">
+          <StatusHeader>
+            <StatusTitle>{page.title}</StatusTitle>
+            <StatusDescription>{page.description}</StatusDescription>
+          </StatusHeader>
+        </EmbedHidden>
         {events.length > 0 ? (
-          <StatusContent className="group-data-[hide-banner=true]/embed:hidden">
-            {/* key remounts the tabs: defaultValue only applies on mount */}
-            <StatusBannerTabs
-              key={events.map((e) => `${e.type}-${e.id}`).join()}
-              defaultValue={`${events[0].type}-${events[0].id}`}
-            >
-              <StatusBannerTabsList>
-                {events.map((e, i) => {
-                  return (
-                    <StatusBannerTabsTrigger
-                      value={`${e.type}-${e.id}`}
-                      status={e.status}
-                      key={`${e.type}-${e.id}`}
-                      className={cn(
-                        i === 0 && "rounded-ss-lg",
-                        i === events.length - 1 && "rounded-se-lg",
-                      )}
-                    >
-                      {e.name}
-                    </StatusBannerTabsTrigger>
-                  );
+          <EmbedHidden when="banner">
+            <StatusContent>
+              {/* key remounts the tabs: defaultValue only applies on mount */}
+              <StatusBannerTabs
+                key={events.map((e) => `${e.type}-${e.id}`).join()}
+                defaultValue={`${events[0].type}-${events[0].id}`}
+              >
+                <StatusBannerTabsList>
+                  {events.map((e, i) => {
+                    return (
+                      <StatusBannerTabsEdgeTrigger
+                        value={`${e.type}-${e.id}`}
+                        status={e.status}
+                        key={`${e.type}-${e.id}`}
+                        first={i === 0}
+                        last={i === events.length - 1}
+                      >
+                        {e.name}
+                      </StatusBannerTabsEdgeTrigger>
+                    );
+                  })}
+                </StatusBannerTabsList>
+                {events.map((e) => {
+                  if (e.type === "report") {
+                    const report = page.statusReports.find(
+                      (report) => report.id === e.id,
+                    );
+                    if (!report) return null;
+                    const lastUpdate = report.statusReportUpdates.sort(
+                      (a, b) => b.date.getTime() - a.date.getTime(),
+                    )[0];
+                    if (!lastUpdate) return null;
+                    return (
+                      <StatusBannerTabsContent
+                        value={`${e.type}-${e.id}`}
+                        key={`${e.type}-${e.id}`}
+                      >
+                        <Link
+                          variant="unstyled"
+                          href={`${prefix ? `/${prefix}` : ""}/events/report/${report.id}`}
+                          rounded="lg"
+                        >
+                          <StatusBannerContainer status={e.status}>
+                            <StatusBannerContent>
+                              <StatusEventTimelineReportUpdate
+                                report={lastUpdate}
+                                withDot={false}
+                                isLast={true}
+                                withSeparator={false}
+                              />
+                              {report.statusReportsToPageComponents.length >
+                              0 ? (
+                                <StatusEventAffected>
+                                  {report.statusReportsToPageComponents.map(
+                                    (affected) => (
+                                      <StatusEventAffectedBadge
+                                        key={affected.pageComponent.id}
+                                      >
+                                        {affected.pageComponent.name}
+                                      </StatusEventAffectedBadge>
+                                    ),
+                                  )}
+                                </StatusEventAffected>
+                              ) : null}
+                            </StatusBannerContent>
+                          </StatusBannerContainer>
+                        </Link>
+                      </StatusBannerTabsContent>
+                    );
+                  }
+                  if (e.type === "maintenance") {
+                    const maintenance = page.maintenances.find(
+                      (maintenance) => maintenance.id === e.id,
+                    );
+                    if (!maintenance) return null;
+                    // banner shows only the newest update; the block renders a
+                    // single update as the body under the title
+                    const lastUpdate = [
+                      ...(maintenance.maintenanceUpdates ?? []),
+                    ].sort(
+                      (a, b) =>
+                        b.date.getTime() - a.date.getTime() || b.id - a.id,
+                    )[0];
+                    return (
+                      <StatusBannerTabsContent
+                        value={`${e.type}-${e.id}`}
+                        key={e.id}
+                      >
+                        <Link
+                          variant="unstyled"
+                          href={`${prefix ? `/${prefix}` : ""}/events/maintenance/${maintenance.id}`}
+                          rounded="lg"
+                        >
+                          <StatusBannerContainer status={e.status}>
+                            <StatusBannerContent>
+                              <StatusEventTimelineMaintenance
+                                maintenance={{
+                                  ...maintenance,
+                                  maintenanceUpdates: lastUpdate
+                                    ? [lastUpdate]
+                                    : [],
+                                }}
+                                withDot={false}
+                              />
+                              {maintenance.maintenancesToPageComponents.length >
+                              0 ? (
+                                <StatusEventAffected>
+                                  {maintenance.maintenancesToPageComponents.map(
+                                    (affected) => (
+                                      <StatusEventAffectedBadge
+                                        key={affected.pageComponent.id}
+                                      >
+                                        {affected.pageComponent.name}
+                                      </StatusEventAffectedBadge>
+                                    ),
+                                  )}
+                                </StatusEventAffected>
+                              ) : null}
+                            </StatusBannerContent>
+                          </StatusBannerContainer>
+                        </Link>
+                      </StatusBannerTabsContent>
+                    );
+                  }
+                  if (e.type === "incident") {
+                    return (
+                      <StatusBannerTabsContent
+                        value={`${e.type}-${e.id}`}
+                        key={e.id}
+                      >
+                        <StatusBanner status={e.status} />
+                      </StatusBannerTabsContent>
+                    );
+                  }
+                  return null;
                 })}
-              </StatusBannerTabsList>
-              {events.map((e) => {
-                if (e.type === "report") {
-                  const report = page.statusReports.find(
-                    (report) => report.id === e.id,
-                  );
-                  if (!report) return null;
-                  const lastUpdate = report.statusReportUpdates.sort(
-                    (a, b) => b.date.getTime() - a.date.getTime(),
-                  )[0];
-                  if (!lastUpdate) return null;
-                  return (
-                    <StatusBannerTabsContent
-                      value={`${e.type}-${e.id}`}
-                      key={`${e.type}-${e.id}`}
-                    >
-                      <Link
-                        variant="unstyled"
-                        href={`${prefix ? `/${prefix}` : ""}/events/report/${report.id}`}
-                        className="rounded-lg"
-                      >
-                        <StatusBannerContainer status={e.status}>
-                          <StatusBannerContent>
-                            <StatusEventTimelineReportUpdate
-                              report={lastUpdate}
-                              withDot={false}
-                              isLast={true}
-                              withSeparator={false}
-                            />
-                            {report.statusReportsToPageComponents.length > 0 ? (
-                              <StatusEventAffected>
-                                {report.statusReportsToPageComponents.map(
-                                  (affected) => (
-                                    <StatusEventAffectedBadge
-                                      key={affected.pageComponent.id}
-                                    >
-                                      {affected.pageComponent.name}
-                                    </StatusEventAffectedBadge>
-                                  ),
-                                )}
-                              </StatusEventAffected>
-                            ) : null}
-                          </StatusBannerContent>
-                        </StatusBannerContainer>
-                      </Link>
-                    </StatusBannerTabsContent>
-                  );
-                }
-                if (e.type === "maintenance") {
-                  const maintenance = page.maintenances.find(
-                    (maintenance) => maintenance.id === e.id,
-                  );
-                  if (!maintenance) return null;
-                  // banner shows only the newest update; the block renders a
-                  // single update as the body under the title
-                  const lastUpdate = [
-                    ...(maintenance.maintenanceUpdates ?? []),
-                  ].sort(
-                    (a, b) =>
-                      b.date.getTime() - a.date.getTime() || b.id - a.id,
-                  )[0];
-                  return (
-                    <StatusBannerTabsContent
-                      value={`${e.type}-${e.id}`}
-                      key={e.id}
-                    >
-                      <Link
-                        variant="unstyled"
-                        href={`${prefix ? `/${prefix}` : ""}/events/maintenance/${maintenance.id}`}
-                        className="rounded-lg"
-                      >
-                        <StatusBannerContainer status={e.status}>
-                          <StatusBannerContent>
-                            <StatusEventTimelineMaintenance
-                              maintenance={{
-                                ...maintenance,
-                                maintenanceUpdates: lastUpdate
-                                  ? [lastUpdate]
-                                  : [],
-                              }}
-                              withDot={false}
-                            />
-                            {maintenance.maintenancesToPageComponents.length >
-                            0 ? (
-                              <StatusEventAffected>
-                                {maintenance.maintenancesToPageComponents.map(
-                                  (affected) => (
-                                    <StatusEventAffectedBadge
-                                      key={affected.pageComponent.id}
-                                    >
-                                      {affected.pageComponent.name}
-                                    </StatusEventAffectedBadge>
-                                  ),
-                                )}
-                              </StatusEventAffected>
-                            ) : null}
-                          </StatusBannerContent>
-                        </StatusBannerContainer>
-                      </Link>
-                    </StatusBannerTabsContent>
-                  );
-                }
-                if (e.type === "incident") {
-                  return (
-                    <StatusBannerTabsContent
-                      value={`${e.type}-${e.id}`}
-                      key={e.id}
-                    >
-                      <StatusBanner status={e.status} />
-                    </StatusBannerTabsContent>
-                  );
-                }
-                return null;
-              })}
-            </StatusBannerTabs>
-          </StatusContent>
+              </StatusBannerTabs>
+            </StatusContent>
+          </EmbedHidden>
         ) : (
-          <StatusBanner
-            status={page.status}
-            className="group-data-[hide-banner=true]/embed:hidden"
-          />
+          <EmbedHidden when="banner">
+            <StatusBanner status={page.status} />
+          </EmbedHidden>
         )}
         {/* NOTE: check what gap feels right */}
         {page.trackers.length > 0 ? (
-          <StatusContent className="gap-5 group-data-[hide-components=true]/embed:hidden">
-            {page.trackers.map((tracker) => {
-              if (tracker.type === "component") {
-                const component = tracker.component;
-                const uptimeRow = uptimeData?.find(
-                  (u) => u.pageComponentId === component.id,
-                );
-                const { data, uptime, timeZone } = uptimeRow ?? {};
+          <EmbedHidden when="components">
+            <StatusContentStack gap="5">
+              {page.trackers.map((tracker) => {
+                if (tracker.type === "component") {
+                  const component = tracker.component;
+                  const uptimeRow = uptimeData?.find(
+                    (u) => u.pageComponentId === component.id,
+                  );
+                  const { data, uptime, timeZone } = uptimeRow ?? {};
+
+                  return (
+                    <ComponentCard
+                      key={`component-${component.id}`}
+                      name={component.name}
+                      description={component.description}
+                      status={component.status}
+                      data={data}
+                      uptime={uptime}
+                      timeZone={timeZone}
+                      showUptime={showUptime}
+                      isLoading={isLoading}
+                      latency={buildLatency(uptimeRow)}
+                    />
+                  );
+                }
 
                 return (
-                  <ComponentCard
-                    key={`component-${component.id}`}
-                    name={component.name}
-                    description={component.description}
-                    status={component.status}
-                    data={data}
-                    uptime={uptime}
-                    timeZone={timeZone}
-                    showUptime={showUptime}
-                    isLoading={isLoading}
-                    latency={buildLatency(uptimeRow)}
-                  />
+                  <StatusComponentGroup
+                    key={`group-${tracker.groupId}`}
+                    title={tracker.groupName}
+                    status={tracker.status}
+                    defaultOpen={tracker.defaultOpen}
+                  >
+                    {tracker.components.map((component) => {
+                      const uptimeRow = uptimeData?.find(
+                        (u) => u.pageComponentId === component.id,
+                      );
+                      const { data, uptime, timeZone } = uptimeRow ?? {};
+
+                      return (
+                        <ComponentCard
+                          key={`component-${component.id}`}
+                          name={component.name}
+                          description={component.description}
+                          status={component.status}
+                          data={data}
+                          uptime={uptime}
+                          timeZone={timeZone}
+                          showUptime={showUptime}
+                          isLoading={isLoading}
+                          latency={buildLatency(uptimeRow)}
+                        />
+                      );
+                    })}
+                  </StatusComponentGroup>
                 );
-              }
-
-              return (
-                <StatusComponentGroup
-                  key={`group-${tracker.groupId}`}
-                  title={tracker.groupName}
-                  status={tracker.status}
-                  defaultOpen={tracker.defaultOpen}
-                >
-                  {tracker.components.map((component) => {
-                    const uptimeRow = uptimeData?.find(
-                      (u) => u.pageComponentId === component.id,
-                    );
-                    const { data, uptime, timeZone } = uptimeRow ?? {};
-
-                    return (
-                      <ComponentCard
-                        key={`component-${component.id}`}
-                        name={component.name}
-                        description={component.description}
-                        status={component.status}
-                        data={data}
-                        uptime={uptime}
-                        timeZone={timeZone}
-                        showUptime={showUptime}
-                        isLoading={isLoading}
-                        latency={buildLatency(uptimeRow)}
-                      />
-                    );
-                  })}
-                </StatusComponentGroup>
-              );
-            })}
-          </StatusContent>
+              })}
+            </StatusContentStack>
+          </EmbedHidden>
         ) : null}
-        <Separator className="group-data-[hide-components=true]/embed:hidden group-data-[hide-feed=true]/embed:hidden" />
-        <StatusContent className="group-data-[hide-feed=true]/embed:hidden">
-          <StatusFeed
-            statusReports={page.statusReports
-              .filter(
-                (report) =>
-                  report.statusReportUpdates.length > 0 &&
+        <EmbedHidden when={["components", "feed"]}>
+          <Separator />
+        </EmbedHidden>
+        <EmbedHidden when="feed">
+          <StatusContent>
+            <StatusFeed
+              statusReports={page.statusReports
+                .filter(
+                  (report) =>
+                    report.statusReportUpdates.length > 0 &&
+                    page.lastEvents.some(
+                      (event) =>
+                        event.id === report.id && event.type === "report",
+                    ),
+                )
+                .map((report) => ({
+                  ...report,
+                  affected: report.statusReportsToPageComponents.map(
+                    (component) => component.pageComponent.name,
+                  ),
+                  updates: updatesWithImpactChanges(report),
+                }))}
+              maintenances={page.maintenances
+                .filter((maintenance) =>
                   page.lastEvents.some(
                     (event) =>
-                      event.id === report.id && event.type === "report",
+                      event.id === maintenance.id &&
+                      event.type === "maintenance",
                   ),
-              )
-              .map((report) => ({
-                ...report,
-                affected: report.statusReportsToPageComponents.map(
-                  (component) => component.pageComponent.name,
-                ),
-                updates: updatesWithImpactChanges(report),
-              }))}
-            maintenances={page.maintenances
-              .filter((maintenance) =>
-                page.lastEvents.some(
-                  (event) =>
-                    event.id === maintenance.id && event.type === "maintenance",
-                ),
-              )
-              .map((maintenance) => ({
-                ...maintenance,
-                affected: maintenance.maintenancesToPageComponents.map(
-                  (component) => component.pageComponent.name,
-                ),
-              }))}
-          />
-        </StatusContent>
+                )
+                .map((maintenance) => ({
+                  ...maintenance,
+                  affected: maintenance.maintenancesToPageComponents.map(
+                    (component) => component.pageComponent.name,
+                  ),
+                }))}
+            />
+          </StatusContent>
+        </EmbedHidden>
       </Status>
-    </div>
+    </Stack>
   );
 }
 
@@ -457,21 +473,15 @@ function ComponentCard({
           <StatusComponentDescription>{description}</StatusComponentDescription>
           {latency ? (
             latency.value ? (
-              <Link
-                href={latency.href}
-                variant="unstyled"
-                className="shrink-0 rounded-md focus-visible:ring-inset"
-              >
+              <StatusLatencyLink href={latency.href}>
                 <StatusComponentLatency>
-                  <span className="text-muted-foreground/70">
-                    {latency.label}
-                  </span>
-                  <span className="text-foreground">{latency.value}</span>
-                  <span>p75</span>
+                  <StatusLatencyLabel>{latency.label}</StatusLatencyLabel>
+                  <Text tone="foreground">{latency.value}</Text>
+                  <Text>p75</Text>
                 </StatusComponentLatency>
-              </Link>
+              </StatusLatencyLink>
             ) : latency.isLoading ? (
-              <StatusComponentLatencySkeleton className="shrink-0" />
+              <StatusLatencySkeleton />
             ) : null
           ) : null}
         </StatusComponentHeaderLeft>

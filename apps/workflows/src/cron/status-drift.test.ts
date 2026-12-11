@@ -38,7 +38,6 @@ import { providerToFunction } from "../checker/utils";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { repairStatusDrift } from "./status-drift";
 
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 let workspaceId: number;
@@ -169,6 +168,33 @@ describe("repairStatusDrift", () => {
         status: "error",
         cronTimestamp: Date.now(),
       })
+      .run();
+
+    await repairStatusDrift(workspaceId);
+
+    const after = await db
+      .select({ status: monitor.status })
+      .from(monitor)
+      .where(eq(monitor.id, monitorRow.id))
+      .all();
+    expect(after[0]?.status).toBe("active");
+  });
+
+  test("a monitor left down after its failing regions were removed recovers", async () => {
+    const monitorRow = await createMonitor(workspaceId, {
+      regions: "fra",
+      active: true,
+      status: "error",
+    });
+
+    await db
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: monitorRow.id, region: "fra", status: "active" },
+        // rows of regions the monitor no longer runs in
+        { monitorId: monitorRow.id, region: "ams", status: "error" },
+        { monitorId: monitorRow.id, region: "arn", status: "error" },
+      ])
       .run();
 
     await repairStatusDrift(workspaceId);

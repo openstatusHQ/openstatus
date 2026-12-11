@@ -3,7 +3,7 @@ import type {
   AgentToolOutput,
 } from "@openstatus/services/agent-tools";
 
-import type { ChangeRow } from "@/components/common/changes-table";
+import type { ChangeRow } from "@/components/common/table/changes-table";
 
 type Input = AgentToolInput<"add_page_component">;
 type Output = AgentToolOutput<"add_page_component">;

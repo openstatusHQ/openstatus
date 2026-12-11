@@ -30,7 +30,6 @@ import {
 import { StatusComponentGroup } from "@openstatus/ui/components/blocks/status-component-group";
 import { StatusFeed } from "@openstatus/ui/components/blocks/status-feed";
 import {
-  Status,
   StatusContent,
   StatusDescription,
   StatusHeader,
@@ -42,7 +41,12 @@ import type {
   StatusReport,
   StatusType,
 } from "@openstatus/ui/components/blocks/status.types";
-import { Separator } from "@openstatus/ui/components/ui/separator";
+
+import {
+  StatusExampleFrame,
+  StatusExampleSection,
+  StatusExampleSeparator,
+} from "@/components/content/status/example";
 
 /**
  * Generates realistic mock uptime data for the last 45 days
@@ -367,10 +371,7 @@ export function StatusPageExample() {
       : "success";
 
   return (
-    <Status
-      variant={systemStatus}
-      className="mx-auto max-w-[800px] px-2 py-2 sm:px-4 md:px-[125px]"
-    >
+    <StatusExampleFrame variant={systemStatus}>
       <StatusHeader>
         <StatusTitle>System Status</StatusTitle>
         <StatusDescription>
@@ -427,15 +428,14 @@ export function StatusPageExample() {
             </StatusComponent>
           ))}
         </StatusComponentGroup>
-        <Separator className="my-6" />
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Recent Events</h2>
+        <StatusExampleSeparator />
+        <StatusExampleSection title="Recent Events">
           <StatusFeed
             statusReports={statusReports}
             maintenances={maintenances}
           />
-        </div>
+        </StatusExampleSection>
       </StatusContent>
-    </Status>
+    </StatusExampleFrame>
   );
 }

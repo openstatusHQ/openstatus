@@ -32,8 +32,19 @@ rule, and the exception is in review.
 | shadcn primitives | `packages/ui/src/components/ui/` | Stock. Edited only as a documented last resort, see `packages/ui/AGENTS.md`. |
 | Public blocks | `packages/ui/src/components/blocks/` | Published registry. Imports nothing from an app; apps import them freely. |
 | Shared custom | `packages/ui/src/components/custom/` | Ours, used by more than one app. |
-| App kits | `apps/*/src/components/content/`, `common/` | Compound kits a whole app composes from. |
+| App kits | `apps/*/src/components/content/`, `common/`, `ui/`; `apps/web/src/content/mdx-components/` | Compound kits a whole app composes from. |
 | Feature rows | `apps/*/src/components/<feature>/` | What a feature renders with the kits. |
+| Routes | `apps/*/src/app/` | Pages and layouts, composed from the kits. |
+
+The first four rows are **kits**: raw HTML tags, `className` and `cn` / `cva`
+live there. Feature rows and routes are **locked**: they compose components and
+pass no `className` or `style`. Layout in a locked file comes from `Stack`,
+`Grid`, `Text` and `Icon` in `@openstatus/ui/components/custom`, whose props
+are enums from the token scale. The kit list is closed; adding a folder to it
+is a change to `oxlint.config.ts`.
+
+Reach for an existing part first. A new kit part is for a visual no part has,
+and in the dashboard it comes with a fixture, served at `/kit/<name>`.
 
 A repeated visual is a new part in a kit, never a copied class stack. A
 feature-specific row (an incident event, a report update) lives in the feature
@@ -66,24 +77,57 @@ export function TimelineItem({ children, className, ...props }: React.ComponentP
 - Children, not render props, for layout. Slot props (`renderMessage`,
   `asChild`) only where a block must stay free of app dependencies.
 
+### Data attributes
+
+A part publishes what it is as attributes, and CSS reads them. A ternary in
+`className` is the last choice, not the first.
+
+```tsx
+<Button
+  data-slot="button-limited"
+  data-limited={limited}
+  className={cn("data-[limited=true]:opacity-80", className)}
+/>
+```
+
+- `data-slot` names the part: `<kit>-<part>` in kebab case, the root is the
+  kit name alone (`timeline`, `timeline-item`). It is unique across kits and a
+  contract: parent-context styles and screenshot selectors read it, so a rename
+  is a search across the repo.
+- `data-variant` and `data-size` mirror the part's `cva` axes, with the same
+  values. `cva` styles the part itself; the attribute is for everything else:
+  a child (`group-data-[variant=completed]:bg-success`), a descendant
+  (`in-data-[size=lg]:min-h-96`), a parent (`has-data-[variant=…]:`).
+- A domain flag gets its own attribute, named for the state and not the look:
+  `data-limited`, `data-empty`, `data-locked`, `data-dragging`. Not
+  `data-faded`.
+- Match the value: `data-[limited=true]:`. React renders a `false` boolean as
+  `data-limited="false"`, which the bare `data-limited:` variant still matches.
+- An attribute the browser or Radix already sets wins over a custom one:
+  `aria-pressed`, `aria-invalid`, `disabled`, `data-state`, `data-disabled`.
+  Never duplicate one of those as `data-*`.
+- No new prop to pass a parent's state down to a part for styling. Set the
+  attribute on the parent and read it from the child.
+
 ### Variants
 
 - `cva` for the visual axes of a part, `VariantProps` for the type. Status
   variants are `default | success | warning | destructive | info`, pinned with
   `satisfies Record<StatusVariant, string>` so a missing one fails typecheck.
-- `className` is for layout (margin, width, grid placement). It is not for
-  restyling a part's colors or type; add a variant instead.
+- Inside a kit, `className` is for layout (margin, width, grid placement). It
+  is not for restyling a part's colors or type; add a variant instead. A
+  locked file passes no `className` at all.
 - Prefer a boolean switch (`dot`, `plain`) over a new variant when it only
   removes chrome.
-- `gap-*` on flex and grid, never `space-x-*` / `space-y-*`. `size-*` when
-  width equals height. `truncate` plus `min-w-0` on the flex child.
+- `size-*` when width equals height. `truncate` plus `min-w-0` on the flex
+  child.
 
 ### Primitives
 
-When a shadcn primitive is not enough, in order: pass `className`, wrap it in
-a kit part, add a variant to the wrapper. Editing `ui/` is a last resort with a
-comment saying why. Shared UI comes from `@openstatus/ui`; an app never forks a
-primitive (`docs/adr/0003`).
+When a shadcn primitive is not enough, in a kit, in order: pass `className`,
+wrap it in a kit part, add a variant to the wrapper. A locked file skips the
+first step: it gets a prop, a part or a layout primitive. Editing `ui/` is a last resort with a
+comment saying why.
 
 ## Hierarchy and layout
 
@@ -130,19 +174,13 @@ primitive (`docs/adr/0003`).
 
 ## Color
 
-- Tokens only: `background`, `foreground`, `muted`, `muted-foreground`,
-  `border`, `ring`, `success`, `warning`, `info`, `destructive`. They are OKLCH in
-  `packages/ui/src/globals.css`. Never a raw palette class (`text-emerald-600`).
-- Dark mode comes from the tokens. No `dark:` color overrides in components.
-  Images in content pages get a `.dark` sibling file.
+- Tokens only (`packages/ui/src/globals.css`); dark mode comes from them.
 - Status color sits on the smallest element that can carry it: a `StatusDot`,
   the word in a sentence, the icon in a disc. Chrome stays neutral.
 - Tinted chrome is one recipe: `border-{token}/20 bg-{token}/10 text-{token}`.
   Inside a sentence use `StatusBadge plain` (dot and mono text, no border).
   Bordered badges belong in cards and tables.
 - Impact and status labels on the status page are colored text only.
-- A new token goes into `registry.json` `cssVars` too, or it is undefined for
-  everyone who installs a block.
 - Contrast: 4.5:1 for text, 3:1 for icons, focus rings and borders that
   carry meaning. Muted text on a muted fill is the usual offender; check it in
   both themes.
@@ -156,24 +194,19 @@ primitive (`docs/adr/0003`).
   before size: `font-medium text-foreground` for the lifted word, size only
   for the page title.
 - Relative time in the row (`2d ago`), absolute time with timezone in a hover
-  card. Both from `HoverCardTimestamp`; never format a date inline.
+  card, both from `HoverCardTimestamp`.
 - Wrapped sentences are allowed. Icons top-align (`items-start`) so a two-line
   row still reads.
-- Sentence case everywhere. Brand is `openstatus`, lowercase, except at the
-  start of a sentence. Click paths use `>`: `Settings > Integrations`.
+- Sentence case everywhere.
 
 ## Radius
 
-The scale is proportional to the themed `--radius` (`xs` 0.2, `sm` 0.6, `md`
-0.8, `lg` 1.0, `xl` 1.4). Prefer `rounded-lg`. Never hard-code a pixel radius.
-`rounded-full` only wraps a glyph. The status page and the marketing site set
-`--radius` to 0, so a radius in a demo is dead code. Details in
-`packages/ui/AGENTS.md`.
+The scale follows the themed `--radius`; the status page and the marketing
+site set it to 0. Prefer `rounded-lg`. `rounded-full` only wraps a glyph.
 
 ## Motion
 
-CSS transitions only. There is no animation library in this repo and none is
-planned.
+CSS transitions only.
 
 - **Ask first whether it should move.** Something seen a hundred times a day
   (command menu, keyboard shortcuts, list navigation) does not animate.
@@ -183,9 +216,8 @@ planned.
   selects 150–250ms. Modals and drawers 200–300ms. Nothing in the UI over
   300ms.
 - **Easing.** `ease-out` for anything entering or leaving. `ease-in-out` for
-  movement on screen. `ease` for color and hover. Never `ease-in`.
-- **Transition named properties**, never `transition-all`. Prefer
-  `transform` and `opacity`; they do not trigger layout.
+  movement on screen. `ease` for color and hover.
+- Prefer transitioning `transform` and `opacity`; they do not trigger layout.
 - **Press feedback** on pressables we own (kit parts, blocks, custom):
   `active:scale-[0.97]` with the press duration above, on press rather than
   release. The stock `ui/button` stays untouched; add it through a wrapper
@@ -201,8 +233,7 @@ planned.
 
 ## Interaction and accessibility
 
-- **Native elements.** A `button` acts, a link navigates. No `div` with
-  `role="button"`. Space and Enter both work on a button because it is one.
+- **Native elements.** A `button` acts, a link navigates.
 - **Every icon-only control has a label**: `aria-label` plus a tooltip that
   shows the same text and the shortcut if there is one. Decorative glyphs
   (`StatusDot`, rail icons) are `aria-hidden`.
@@ -282,13 +313,10 @@ lines, and a last row clipped mid-glyph.
 
 ## Verify by looking
 
-An agent cannot judge rendering from a diff. For any visible change,
-`scripts/screenshot.mjs` (the `screenshot` skill) shoots the element, not the
-viewport, on desktop and mobile (light; dark on request) on the local dev server of the dashboard, the
-marketing site or the status page, logging in with a seeded session where
-needed. Selectors differ per app: `[data-slot=timeline]` and the other
-dashboard slots, `main` or a section on the marketing site, the block slots
-from `packages/ui/src/components/blocks/` on the status page. Compare against the previous state. Feedback
-goes back the same way: a screenshot with the problem boxed and one sentence.
-Marketing and docs pages render every component on `/kitchen-sink` so drift
-is visible there first.
+An agent cannot judge rendering from a diff. For any visible change, shoot the
+element (not the viewport) with `scripts/screenshot.mjs` and compare it with
+the previous state; the `screenshot` skill has the flags. Feedback goes back
+the same way: a screenshot with the problem boxed and one sentence. A change
+inside a dashboard kit is diffed against its fixtures (`node scripts/kit-shots.mjs`
+before and after, then `node scripts/screenshot-diff.mjs`); CI runs the same comparison and fails until the
+pull request carries the `ui-change` label, which says a person looked at it.

@@ -31,7 +31,7 @@ export default {
     },
     messages: {
       missing:
-        "`{{name}}` writes to the database but never calls {{missing}}. Every mutation in @openstatus/services must check the actor's scope and emit an audit row — see packages/services/AGENTS.md. If this verb genuinely needs neither, disable this rule inline with the reason above it.",
+        "`{{name}}` writes to the database but never calls {{missing}}. Every mutation in @openstatus/services must check the actor's scope and emit an audit row. If this verb genuinely needs neither, disable this rule inline with the reason above it.",
       late: "`{{name}}` runs code before `requireScope`. Check the scope first, before parsing input or reading anything; only destructuring the arguments may precede it.",
     },
   },

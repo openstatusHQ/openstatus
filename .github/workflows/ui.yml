@@ -1,0 +1,92 @@
+name: UI
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "apps/dashboard/**"
+      - "packages/ui/**"
+      - "scripts/screenshot.mjs"
+      - "scripts/screenshot-diff.mjs"
+      - "scripts/kit-shots.mjs"
+      - ".github/workflows/ui.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    name: 🖼️ Kit screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHOTS: .screenshots/ci
+      SHOT_FLAGS: --user max@openstatus.dev --theme both
+    steps:
+      - name: ⬇️ Checkout repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: ⎔ Setup node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 26.8.1
+          cache: "pnpm"
+
+      - name: 📥 Download deps
+        run: pnpm install
+
+      - name: 📸 Shoot the pull request
+        run: |
+          node scripts/dev-stack.mjs up --warm /kit
+          node scripts/kit-shots.mjs $SHOT_FLAGS --out $SHOTS/after
+          node scripts/dev-stack.mjs down
+
+      # Both sides are shot on this runner, so fonts and anti-aliasing match
+      # and no screenshot is committed. The scripts stay the pull request's.
+      - name: 📸 Shoot the base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git checkout --force "$(git merge-base "$BASE" "$HEAD")"
+          git checkout "$HEAD" -- scripts
+          if [ ! -d apps/dashboard/src/fixtures ]; then
+            echo "The base has no fixtures; every shot is new."
+            exit 0
+          fi
+          pnpm install
+          node scripts/dev-stack.mjs up --warm /kit
+          node scripts/kit-shots.mjs $SHOT_FLAGS --out $SHOTS/before
+          node scripts/dev-stack.mjs down
+
+      - name: 🔍 Compare
+        id: diff
+        run: |
+          set +e
+          node scripts/screenshot-diff.mjs $SHOTS/before $SHOTS/after --out $SHOTS/diff
+          echo "changed=$?" >> "$GITHUB_OUTPUT"
+          cat $SHOTS/diff/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 📦 Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-screenshots
+          path: .screenshots/ci
+          retention-days: 14
+
+      # A visual change is fine once someone looked at it: the label says so.
+      - name: 🚦 Require the ui-change label for a visual change
+        if: steps.diff.outputs.changed != '0' && !contains(github.event.pull_request.labels.*.name, 'ui-change')
+        run: |
+          echo "::error::Kit screenshots changed. Open the kit-screenshots artifact, then add the ui-change label."
+          exit 1

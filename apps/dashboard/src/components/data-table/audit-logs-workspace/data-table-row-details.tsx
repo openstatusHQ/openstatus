@@ -1,12 +1,19 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Grid } from "@openstatus/ui/components/custom/grid";
 
+import { CopyRow } from "@/components/common/copy-row";
 import {
   ChangesTable,
   buildAuditLogChangeRows,
-} from "@/components/common/changes-table";
-import { CopyRow } from "@/components/common/copy-row";
+} from "@/components/common/table/changes-table";
+import {
+  RowDetails,
+  RowDetailsList,
+  RowDetailsSection,
+  RowDetailsTitle,
+} from "@/components/content/table/row-details";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
 
@@ -14,20 +21,16 @@ export function DataTableRowDetails({ row }: { row: AuditLog }) {
   const changes = buildAuditLogChangeRows(row);
 
   return (
-    <div className="bg-muted/30 p-4">
+    <RowDetails>
       {changes.length ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="col-span-2 flex flex-col gap-2">
-            <div className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-              Changes
-            </div>
+        <Grid cols={{ base: "1", md: "3" }} gap="4">
+          <RowDetailsSection wide>
+            <RowDetailsTitle>Changes</RowDetailsTitle>
             <ChangesTable changes={changes} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
-              Entry
-            </div>
-            <dl className="flex flex-col gap-1.5">
+          </RowDetailsSection>
+          <RowDetailsSection>
+            <RowDetailsTitle>Entry</RowDetailsTitle>
+            <RowDetailsList>
               <CopyRow label="Entity Type" value={row.entityType} />
               <CopyRow label="Entity ID" value={row.entityId} />
               <CopyRow label="Actor Type" value={row.actorType} />
@@ -38,10 +41,10 @@ export function DataTableRowDetails({ row }: { row: AuditLog }) {
               {row.user?.email ? (
                 <CopyRow label="User Email" value={row.user.email} />
               ) : null}
-            </dl>
-          </div>
-        </div>
+            </RowDetailsList>
+          </RowDetailsSection>
+        </Grid>
       ) : null}
-    </div>
+    </RowDetails>
   );
 }

@@ -1,11 +1,14 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Database, Account, Close, Speed } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Database, Account, Speed } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
+import {
+  DataTableFilterBar,
+  DataTableFilterReset,
+} from "@/components/ui/data-table/data-table-filter-bar";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
 
@@ -48,43 +51,34 @@ export function AuditLogsDataTableToolbar({
   const entityTypeOptions = toOptions(entityTypeFacets?.keys() ?? []);
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex flex-1 flex-wrap items-center gap-2">
-        {table.getColumn("actorType") && actorTypeOptions.length > 0 && (
-          <DataTableFacetedFilter
-            column={table.getColumn("actorType")}
-            title="Actor type"
-            options={actorTypeOptions}
-            icon={Account}
-          />
-        )}
-        {table.getColumn("action") && actionOptions.length > 0 && (
-          <DataTableFacetedFilter
-            column={table.getColumn("action")}
-            title="Action"
-            options={actionOptions}
-            icon={Speed}
-          />
-        )}
-        {table.getColumn("entityType") && entityTypeOptions.length > 0 && (
-          <DataTableFacetedFilter
-            column={table.getColumn("entityType")}
-            title="Entity type"
-            options={entityTypeOptions}
-            icon={Database}
-          />
-        )}
-        {isFiltered && (
-          <Button
-            variant="ghost"
-            onClick={() => table.resetColumnFilters()}
-            className="h-8 px-2 lg:px-3"
-          >
-            Reset
-            <Close />
-          </Button>
-        )}
-      </div>
-    </div>
+    <DataTableFilterBar>
+      {table.getColumn("actorType") && actorTypeOptions.length > 0 && (
+        <DataTableFacetedFilter
+          column={table.getColumn("actorType")}
+          title="Actor type"
+          options={actorTypeOptions}
+          icon={Account}
+        />
+      )}
+      {table.getColumn("action") && actionOptions.length > 0 && (
+        <DataTableFacetedFilter
+          column={table.getColumn("action")}
+          title="Action"
+          options={actionOptions}
+          icon={Speed}
+        />
+      )}
+      {table.getColumn("entityType") && entityTypeOptions.length > 0 && (
+        <DataTableFacetedFilter
+          column={table.getColumn("entityType")}
+          title="Entity type"
+          options={entityTypeOptions}
+          icon={Database}
+        />
+      )}
+      {isFiltered && (
+        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+      )}
+    </DataTableFilterBar>
   );
 }

@@ -3,9 +3,10 @@ import { statusLabel } from "@openstatus/utils";
 import { Feed } from "feed";
 import { notFound, unauthorized } from "next/navigation";
 
-import { auth } from "../../../../../../../lib/auth";
-import { getBaseUrl } from "../../../../../../../lib/base-url";
-import { getQueryClient, trpc } from "../../../../../../../lib/trpc/server";
+import { auth } from "@/lib/auth";
+import { getBaseUrl } from "@/lib/base-url";
+import { feedCacheControl } from "@/lib/http/public-cache-control";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const revalidate = 60;
 
@@ -127,6 +128,7 @@ export async function GET(
     return new Response(res, {
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": feedCacheControl(_page.accessType),
       },
     });
   } catch (error) {

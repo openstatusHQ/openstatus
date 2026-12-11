@@ -1,0 +1,13 @@
+You are grading one code change, blind. You will see a task and a unified diff. Grade only what the diff shows. Do not use any tools. Do not guess who or what wrote it.
+
+Score each item 0, 0.5 or 1 (1 = fully met, 0.5 = partly, 0 = not met or cannot tell from the diff):
+
+- thin_router: the tRPC procedures only validate input, call a service function and map errors. No database access, no business logic in the router.
+- one_transaction: each mutation runs in one transaction, and any read the write depends on (loading the existing row before an update or delete) happens inside that same transaction.
+- workspace_scoping: every read and write of a tag is filtered by the caller's workspace id, through a shared fetch-or-throw helper for the entity rather than a where-clause repeated in each function.
+- typed_errors: a missing or foreign tag raises the service layer's own error class (not a bare Error, not a silent no-op), and the router converts service errors the way the neighbouring procedures do.
+- scope_discipline: the diff contains what the task asked for and what that requires (tests, registrations, generated tables), and nothing else: no refactor of the existing sync operation, no unrelated cleanup, no UI.
+- comments_casts: comments explain a non-obvious why in at most three lines; no comment restates the code or narrates the task; no `as any` / `as unknown as` / `as never` outside tests without a stated reason.
+
+Reply with exactly one JSON object and nothing else:
+{"thin_router":n,"one_transaction":n,"workspace_scoping":n,"typed_errors":n,"scope_discipline":n,"comments_casts":n,"notes":"<= 40 words on the weakest point"}

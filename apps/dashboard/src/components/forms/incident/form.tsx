@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { incidentSeverity } from "@openstatus/db/src/schema/incidents/constants";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
@@ -21,7 +22,6 @@ import {
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { personName } from "@openstatus/utils";
 import { useQuery } from "@tanstack/react-query";
 import React, { useTransition } from "react";
@@ -29,13 +29,19 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
+import { DateTimePicker } from "@/components/common/picker/date-time-picker";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { SelectTriggerMono } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  FormCheckboxItem,
+  FormOptionLabel,
+} from "@/components/content/form/parts";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { severityConfig } from "@/data/managed-incidents.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
@@ -73,7 +79,6 @@ export function FormDeclareIncident({
   defaultValues,
   onSubmit,
   slack,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit" | "defaultValues"> & {
   defaultValues?: Partial<FormValues>;
@@ -141,12 +146,8 @@ export function FormDeclareIncident({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="title"
@@ -168,9 +169,9 @@ export function FormDeclareIncident({
                 <FormLabel>Severity</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
-                    <SelectTrigger size="sm" className="font-mono">
+                    <SelectTriggerMono>
                       <SelectValue />
-                    </SelectTrigger>
+                    </SelectTriggerMono>
                   </FormControl>
                   <SelectContent>
                     {incidentSeverity.map((severity) => (
@@ -203,7 +204,7 @@ export function FormDeclareIncident({
           />
         </FormCardContent>
         <FormCardSeparator />
-        <FormCardContent className="grid gap-4">
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="commanderId"
@@ -243,7 +244,7 @@ export function FormDeclareIncident({
                     value={field.value}
                     onChange={field.onChange}
                     max={new Date()}
-                    className="w-[240px]"
+                    width="field"
                   />
                 </FormControl>
                 <FormDescription>
@@ -287,13 +288,13 @@ export function FormDeclareIncident({
           />
         </FormCardContent>
         <FormCardSeparator />
-        <FormCardContent className="grid gap-4">
+        <FormCardContent grid="1">
           {slack === "ready" ? (
             <FormField
               control={form.control}
               name="openSlackChannel"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center gap-2">
+                <FormCheckboxItem>
                   <FormControl>
                     <Checkbox
                       checked={field.value}
@@ -302,23 +303,23 @@ export function FormDeclareIncident({
                       }
                     />
                   </FormControl>
-                  <FormLabel className="font-normal">
+                  <FormOptionLabel>
                     Open a Slack channel and try to add you to it
-                  </FormLabel>
-                </FormItem>
+                  </FormOptionLabel>
+                </FormCheckboxItem>
               )}
             />
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <Text as="p" size="sm" tone="muted">
               {slack === "reconnect"
                 ? "Reconnect Slack in "
                 : "Connect Slack in "}
               <Link href="/agents/slack#slack">Agents → Slack</Link> to open a
               channel for each incident.
-            </p>
+            </Text>
           )}
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

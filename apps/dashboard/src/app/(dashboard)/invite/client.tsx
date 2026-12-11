@@ -1,5 +1,6 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -8,18 +9,7 @@ import { useQueryStates } from "nuqs";
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import {
-  EmptyStateContainer,
-  EmptyStateDescription,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
+import { WorkspaceSummary } from "@/components/common/workspace-summary";
 import {
   FormCard,
   FormCardContent,
@@ -28,7 +18,20 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  EmptyStateContainer,
+  EmptyStateDescription,
+  EmptyStateTitle,
+  EmptyStateActions,
+} from "@/components/content/layout/empty-state";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 import { switchWorkspace } from "@/lib/workspace-cookie";
@@ -65,12 +68,12 @@ export function Client() {
           </SectionHeader>
           <EmptyStateContainer>
             <EmptyStateTitle>Invitation unavailable</EmptyStateTitle>
-            <EmptyStateDescription className="font-mono">
-              {error.message}
-            </EmptyStateDescription>
-            <Button size="sm" variant="outline" className="mt-2" asChild>
-              <Link href="/overview">Back to overview</Link>
-            </Button>
+            <EmptyStateDescription mono>{error.message}</EmptyStateDescription>
+            <EmptyStateActions>
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/overview">Back to overview</Link>
+              </Button>
+            </EmptyStateActions>
           </EmptyStateContainer>
         </Section>
       </SectionGroup>
@@ -97,38 +100,22 @@ export function Client() {
             <FormCardTitle>Join workspace</FormCardTitle>
             <FormCardDescription>
               You were invited as{" "}
-              <span className="text-foreground font-mono">
+              <Text tone="foreground" font="mono">
                 {invitation.role}
-              </span>{" "}
+              </Text>{" "}
               via{" "}
-              <span className="text-foreground font-mono">
+              <Text tone="foreground" font="mono">
                 {invitation.email}
-              </span>
+              </Text>
               .
             </FormCardDescription>
           </FormCardHeader>
           <FormCardContent>
-            <div className="flex items-center gap-3">
-              <div className="size-8 shrink-0 overflow-hidden rounded-lg">
-                <img
-                  src={`https://api.dicebear.com/9.x/glass/svg?seed=${workspace.slug}`}
-                  alt=""
-                />
-              </div>
-              <div className="grid min-w-0 text-sm leading-tight">
-                <div className="truncate font-medium">
-                  {workspace.name || "Untitled Workspace"}
-                </div>
-                <div className="truncate text-xs">
-                  <span className="font-commit-mono tracking-tight">
-                    {workspace.slug}
-                  </span>{" "}
-                  <span className="text-muted-foreground">
-                    {workspace.plan === "team" ? "pro" : workspace.plan}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <WorkspaceSummary
+              slug={workspace.slug}
+              name={workspace.name}
+              plan={workspace.plan}
+            />
           </FormCardContent>
           <FormCardFooter>
             <FormCardFooterInfo>

@@ -33,7 +33,7 @@ import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 
 import type { DataTableActionBarProps } from "./data-table-action-bar";
 import {

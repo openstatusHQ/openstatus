@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { statusRegions } from "./heartbeat";
+import { regionResumeStatus, statusRegions } from "./heartbeat";
 import { uniqueRegions } from "./regions";
 
 describe("uniqueRegions", () => {
@@ -30,5 +30,17 @@ describe("statusRegions", () => {
     expect(statusRegions({ jobType: "heartbeat", regions: ["ams"] })).toEqual([
       "heartbeat",
     ]);
+  });
+});
+
+describe("regionResumeStatus", () => {
+  test("a region that has reported keeps its own status", () => {
+    expect(regionResumeStatus("error", "active")).toBe("active");
+    expect(regionResumeStatus("active", "error")).toBe("error");
+  });
+
+  test("a region that never reported stands at the monitor's status", () => {
+    expect(regionResumeStatus("error", undefined)).toBe("error");
+    expect(regionResumeStatus("active", undefined)).toBe("active");
   });
 });

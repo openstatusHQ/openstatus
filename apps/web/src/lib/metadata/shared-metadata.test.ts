@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { describe, expect, test } from "vitest";
 
-import { type MDXData, getHomePage } from "../../content/utils";
+import { type MDXData, getHomePage } from "@/content/utils";
+
 import {
   BASE_URL,
   DESCRIPTION,
@@ -172,7 +173,9 @@ describe("getListingMetadata", () => {
 describe("markdown alternate", () => {
   test("pages, listings and home point at their .md twin", () => {
     const types = (meta: Metadata) =>
-      (meta.alternates?.types as Record<string, string>)["text/markdown"];
+      (meta.alternates?.types as Record<string, string> | undefined)?.[
+        "text/markdown"
+      ];
     expect(types(getPageMetadata(page(), "blog"))).toBe(
       `${BASE_URL}/blog/my-post.md`,
     );

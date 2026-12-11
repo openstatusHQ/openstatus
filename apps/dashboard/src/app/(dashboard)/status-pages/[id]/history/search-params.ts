@@ -11,9 +11,9 @@ import { HISTORY_PERIODS } from "@/data/uptime-history.client";
 export const searchParamsParsers = {
   // no default: an absent calculation is the page's own (configuredMode)
   calculation: parseAsStringLiteral(UPTIME_MODE_VALUES),
-  // no default: an absent period is a year, or all the plan keeps
+  // no default: an absent period is six months, or all the plan keeps
   period: parseAsNumberLiteral(HISTORY_PERIODS),
-  // YYYY-MM; absent or outside the period, the month in progress
+  // YYYY-MM zoomed into; absent or outside the period, the month in progress
   month: parseAsString,
 };
 

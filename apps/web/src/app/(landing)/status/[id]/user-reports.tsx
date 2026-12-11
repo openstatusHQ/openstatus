@@ -1,16 +1,24 @@
 "use client";
 
 import { REPORT_WINDOW_MINUTES } from "@openstatus/api/src/router/effective-status";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   type ChartConfig,
-  ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
+import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, XAxis } from "recharts";
 
-import { api } from "../../../../trpc/rq-client";
-import { StatusSection } from "../service-blocks";
+import { StatusSection } from "@/components/content/status/directory";
+import {
+  StatusChip,
+  StatusChipList,
+  StatusNotice,
+  StatusReportsChart,
+} from "@/components/content/status/service";
+import { useTRPC } from "@/lib/trpc/client";
 
 const chartConfig = {
   total: { label: "Reports", color: "var(--color-warning)" },
@@ -45,8 +53,12 @@ export function UserReports({
   serviceName: string;
   days: number;
 }) {
-  const [data] = api.externalService.reports.useSuspenseQuery({ slug, days });
-  const { window: win, threshold, daily, topCountries } = data;
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.reports.queryOptions({ slug, days }),
+  );
+  if (!data) return null;
+  const { window: win, windowOk, threshold, daily, topCountries } = data;
 
   const series = buildSeries(daily, days);
   const hasDaily = daily.some((d) => d.total > 0);
@@ -61,21 +73,21 @@ export function UserReports({
       title="User reports"
       aside={`Last ${days} days`}
     >
-      <div className="flex flex-col gap-3">
-        {active ? (
-          <div className="border-warning/30 bg-warning/10 text-warning border px-3 py-2 text-sm">
+      <Stack gap="3">
+        {!windowOk ? null : active ? (
+          <StatusNotice>
             Users are reporting problems with {serviceName}: {win.reporters} in
             the last {REPORT_WINDOW_MINUTES} minutes{countries(win.countries)}.
-          </div>
+          </StatusNotice>
         ) : (
-          <p className="text-muted-foreground m-0! text-sm">
+          <Text as="p" tone="muted" size="sm">
             {win.reporters} user {win.reporters === 1 ? "report" : "reports"} in
             the last {REPORT_WINDOW_MINUTES} minutes{countries(win.countries)}.
-          </p>
+          </Text>
         )}
 
         {hasDaily ? (
-          <ChartContainer config={chartConfig} className="h-9 w-full">
+          <StatusReportsChart config={chartConfig}>
             <BarChart
               accessibilityLayer
               data={series}
@@ -109,19 +121,19 @@ export function UserReports({
               />
               <XAxis dataKey="day" hide />
             </BarChart>
-          </ChartContainer>
+          </StatusReportsChart>
         ) : null}
 
         {topCountries.length > 0 ? (
-          <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
+          <StatusChipList>
             {topCountries.map((c) => (
-              <span key={c.country} className="inline-flex border px-2 py-0.5">
+              <StatusChip key={c.country}>
                 {c.country} · {c.total}
-              </span>
+              </StatusChip>
             ))}
-          </div>
+          </StatusChipList>
         ) : null}
-      </div>
+      </Stack>
     </StatusSection>
   );
 }

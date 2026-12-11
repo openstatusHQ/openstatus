@@ -3,7 +3,7 @@
 import { Code } from "@openstatus/icons";
 import { usePathname } from "next/navigation";
 
-import { NavBreadcrumb } from "@/components/nav/nav-breadcrumb";
+import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 
 import { DEVELOPER_TABS } from "./constants";
 

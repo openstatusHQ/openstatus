@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 
 import { MONITOR_TABS } from "./constants";
 

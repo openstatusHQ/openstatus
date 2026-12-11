@@ -1,20 +1,13 @@
 import type { PageComponentImpact } from "@openstatus/db/src/schema";
-import {
-  impactToStatusType,
-  impactUptimeWeight,
-  LEGACY_IMPACT_WEIGHT,
-  worstImpact,
-} from "@openstatus/db/src/schema";
+import { impactToStatusType, worstImpact } from "@openstatus/db/src/schema";
 import {
   clipToCoverage,
-  type CoverageSegment,
   type DayWindow,
   downtimeIntervals,
   type Event,
   probeDowntimeIntervals,
   type StatusData,
   type UptimeWindow,
-  type WeightedInterval,
   dayCoverage,
   dayWindow,
   durationDowntimeMs,

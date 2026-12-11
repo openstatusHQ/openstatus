@@ -2,6 +2,11 @@ import { TRPCError } from "@trpc/server";
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
 
+import {
+  AuthPanel,
+  AuthPanelDescription,
+  AuthPanelTitle,
+} from "@/components/content/layout/auth-panel";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
 import { Client } from "./client";
@@ -14,13 +19,13 @@ export const metadata: Metadata = {
 
 function Unavailable() {
   return (
-    <div className="my-16 grid w-full max-w-lg gap-6 text-center">
-      <h1 className="font-cal text-3xl tracking-tight">Start again</h1>
-      <p className="font-commit-mono text-muted-foreground text-sm text-pretty">
+    <AuthPanel align="center">
+      <AuthPanelTitle>Start again</AuthPanelTitle>
+      <AuthPanelDescription>
         This authorization request has expired or was already answered. Go back
         to your client and connect again.
-      </p>
-    </div>
+      </AuthPanelDescription>
+    </AuthPanel>
   );
 }
 

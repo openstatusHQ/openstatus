@@ -15,7 +15,7 @@ import {
   Delete,
 } from "@openstatus/icons";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 
 export const monitorTypes = [
   {

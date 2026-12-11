@@ -1,4 +1,4 @@
-import "../styles/globals.css";
+import "@/styles/globals.css";
 import { OpenPanelComponent } from "@openpanel/nextjs";
 import { Toaster } from "@openstatus/ui/components/ui/sonner";
 import type { Metadata } from "next";
@@ -8,46 +8,31 @@ import LocalFont from "next/font/local";
 import Script from "next/script";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
-import { Attribution } from "../components/attribution";
-import { TailwindIndicator } from "../components/tailwind-indicator";
-import { ThemeProvider } from "../components/theme-provider";
-import { WebMcpProvider } from "../components/webmcp-provider";
-import { env } from "../env";
+import { Attribution } from "@/components/attribution";
+import { TailwindIndicator } from "@/components/common/tailwind-indicator";
+import { ThemeProvider } from "@/components/theme-provider";
+import { WebMcpProvider } from "@/components/webmcp-provider";
+import { env } from "@/env";
 import {
   defaultMetadata,
   ogMetadata,
   twitterMetadata,
-} from "../lib/metadata/shared-metadata";
-import { TRPCReactQueryProvider } from "../trpc/rq-client";
+} from "@/lib/metadata/shared-metadata";
+import { TRPCReactProvider } from "@/lib/trpc/client";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const calSans = LocalFont({
-  src: "../public/fonts/CalSans-SemiBold.ttf",
-  variable: "--font-cal",
-});
 
 const commitMono = LocalFont({
   src: [
     {
-      path: "../public/fonts/CommitMono-400-Regular.otf",
+      path: "../public/fonts/CommitMono-400-Regular.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../public/fonts/CommitMono-400-Italic.otf",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../public/fonts/CommitMono-700-Regular.otf",
+      path: "../public/fonts/CommitMono-700-Regular.woff2",
       weight: "700",
       style: "normal",
-    },
-    {
-      path: "../public/fonts/CommitMono-700-Italic.otf",
-      weight: "700",
-      style: "italic",
     },
   ],
   variable: "--font-commit-mono",
@@ -73,12 +58,12 @@ export default function RootLayout({
       <body
         className={`${
           inter.className
-        } ${inter.variable} ${calSans.variable} ${commitMono.variable} antialiased`}
+        } ${inter.variable} ${commitMono.variable} antialiased`}
       >
         <PlausibleProvider domain="openstatus.dev">
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
             <NuqsAdapter>
-              <TRPCReactQueryProvider>{children}</TRPCReactQueryProvider>
+              <TRPCReactProvider>{children}</TRPCReactProvider>
               <TailwindIndicator />
               <WebMcpProvider />
               <Attribution />
@@ -115,7 +100,9 @@ export default function RootLayout({
           }}
           richColors
         />
-        <Script src="https://ui.sh/ui-picker.js" />
+        {process.env.NODE_ENV === "development" ? (
+          <Script src="https://ui.sh/ui-picker.js" />
+        ) : null}
       </body>
     </html>
   );

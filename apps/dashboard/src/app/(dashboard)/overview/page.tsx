@@ -1,22 +1,25 @@
 "use client";
 
-import { Agent, Clock, Maintenance, Success } from "@openstatus/icons";
+import { Clock, Maintenance, Success } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 
-import { AgentPromptButton } from "@/components/common/agent-prompt-button";
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
+import {
+  NoteDismissible,
+  NoteDismissibleGroup,
+} from "@/components/common/note/dismissible";
+import { NoteButton } from "@/components/common/note/note";
 import {
   Activity,
   ActivityHeader,
   type ActivityMark,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
+} from "@/components/content/detail/activity";
 import {
   ActivityCalendar,
   ActivityCalendarCell,
@@ -25,13 +28,7 @@ import {
   ActivityCalendarLegendItem,
   ActivityCalendarLegendSeparator,
   type ActivityLink,
-} from "@/components/content/activity-calendar";
-import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity-calendar";
 import {
   EventGroup,
   EventGroupCount,
@@ -39,8 +36,17 @@ import {
   EventGroupHeader,
   EventGroupHint,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -48,7 +54,7 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
 import {
   type ActivitySpan,
@@ -301,27 +307,22 @@ export default function Page() {
 
   return (
     <SectionGroup>
-      <NoteDismissible cookieKey="note_overview_maintenance_windows">
-        <Maintenance />
-        Schedule maintenance windows to pause checks or mute alerts during
-        planned work.
-        <NoteButton variant="default" asChild>
-          <Link
-            href="https://www.openstatus.dev/changelog/maintenance-windows"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Learn more
-          </Link>
-        </NoteButton>
-      </NoteDismissible>
-      <NoteDismissible cookieKey="note_overview_slack_agent">
-        <Agent />
-        Use our Slack agent to manage your status pages and incidents.
-        <NoteButton variant="default" asChild>
-          <Link href="/agents">Learn more</Link>
-        </NoteButton>
-      </NoteDismissible>
+      <NoteDismissibleGroup>
+        <NoteDismissible cookieKey="note_overview_maintenance_windows">
+          <Maintenance />
+          Schedule maintenance windows to pause checks or mute alerts during
+          planned work.
+          <NoteButton variant="default" asChild>
+            <Link
+              href="https://www.openstatus.dev/changelog/maintenance-windows"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Learn more
+            </Link>
+          </NoteButton>
+        </NoteDismissible>
+      </NoteDismissibleGroup>
       <Section id="overview">
         <SectionHeaderRow>
           <SectionHeader>

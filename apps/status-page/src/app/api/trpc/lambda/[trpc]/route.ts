@@ -4,8 +4,8 @@ import { createTRPCOnError } from "@openstatus/api/src/trpc-errors";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import type { NextRequest } from "next/server";
 
-import { auth } from "../../../../../lib/auth";
-import { guardTRPCSource } from "../../../../../lib/trpc/shared";
+import { auth } from "@/lib/auth";
+import { guardTRPCSource } from "@/lib/trpc/shared";
 
 // Only the statusPage router is mounted: this app is public, so dashboard
 // procedures must not be reachable from it.

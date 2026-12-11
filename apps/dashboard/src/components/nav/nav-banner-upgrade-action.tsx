@@ -1,10 +1,12 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
-import { SidebarMenuItem } from "@openstatus/ui/components/ui/sidebar";
 import { useState } from "react";
 
-import { UpgradeDialog } from "../dialogs/upgrade";
+import {
+  SidebarBannerButton,
+  SidebarBannerItem,
+} from "@/components/content/nav/sidebar-nav";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
 
 export function NavBannerUpgradeAction({
   trialEligible,
@@ -15,15 +17,15 @@ export function NavBannerUpgradeAction({
 
   return (
     <>
-      <SidebarMenuItem className="pt-1">
-        <Button size="sm" className="w-full" onClick={() => setOpen(true)}>
+      <SidebarBannerItem look="action">
+        <SidebarBannerButton onClick={() => setOpen(true)}>
           {trialEligible ? "Start trial" : "Upgrade"}
-        </Button>
-      </SidebarMenuItem>
+        </SidebarBannerButton>
+      </SidebarBannerItem>
       {trialEligible ? (
-        <SidebarMenuItem className="text-muted-foreground text-center text-[10px]">
+        <SidebarBannerItem look="footnote">
           No credit card needed
-        </SidebarMenuItem>
+        </SidebarBannerItem>
       ) : null}
       <UpgradeDialog open={open} onOpenChange={setOpen} />
     </>

@@ -6,6 +6,7 @@ import { dispose, getLogger } from "@logtape/logtape";
 import { env } from "./env";
 import { app } from "./index";
 import { settleBackgroundTasks } from "./libs/background";
+import { listenOptions } from "./libs/listen";
 import { heartbeatBatcher } from "./routes/heartbeat";
 
 const port = 3000;
@@ -27,7 +28,7 @@ getLogger("api-server").info("Starting server", {
   environment: env.NODE_ENV,
 });
 
-const server = serve({ fetch: app.fetch, port });
+const server = serve({ fetch: app.fetch, ...listenOptions(port) });
 
 // Fly sends kill_signal (SIGTERM, see fly.toml) on deploy and stop, then
 // SIGKILLs after kill_timeout. Stop accepting connections, let in-flight

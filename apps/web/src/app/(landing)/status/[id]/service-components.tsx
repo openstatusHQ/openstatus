@@ -1,8 +1,10 @@
 "use client";
 
-import { api } from "../../../../trpc/rq-client";
-import { ExternalServiceComponents } from "../external-service-components";
-import { StatusSection } from "../service-blocks";
+import { useQuery } from "@tanstack/react-query";
+
+import { ExternalServiceComponents } from "@/app/(landing)/status/external-service-components";
+import { StatusSection } from "@/components/content/status/directory";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function ServiceComponents({
   slug,
@@ -12,12 +14,15 @@ export function ServiceComponents({
   serviceName: string;
   days: number;
 }) {
-  const [data] = api.externalService.components.useSuspenseQuery({
-    slug,
-    days,
-  });
+  const trpc = useTRPC();
+  const { data } = useQuery(
+    trpc.externalService.components.queryOptions({
+      slug,
+      days,
+    }),
+  );
 
-  if (!data.supported || data.components.length === 0) return null;
+  if (!data?.supported || data.components.length === 0) return null;
 
   return (
     <StatusSection

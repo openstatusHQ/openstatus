@@ -22,13 +22,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * Read `key`, or run `load` and store its result for `ttlSeconds`. Fails open:
  * a slow or failing Redis falls through to `load`, and `load` errors are not cached.
  * `T` must be JSON-safe (no `Date`, `Map`, …): a hit returns the JSON round-trip.
+ * A value `shouldCache` rejects is returned but not stored.
  */
 export async function cacheThrough<T>(
   client: Pick<Redis, "get" | "set">,
   key: string,
   ttlSeconds: number,
   load: () => Promise<T>,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; shouldCache?: (value: T) => boolean } = {},
 ): Promise<T> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
@@ -40,6 +41,7 @@ export async function cacheThrough<T>(
   }
 
   const value = await load();
+  if (opts.shouldCache && !opts.shouldCache(value)) return value;
 
   try {
     await withTimeout(client.set(key, value, { ex: ttlSeconds }), timeoutMs);

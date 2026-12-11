@@ -2,34 +2,38 @@
 
 import type { Limits } from "@openstatus/db/src/schema/plan/schema";
 import { ExternalLink, Notification } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useQueryStates } from "nuqs";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   ActionCard,
   ActionCardDescription,
   ActionCardGroup,
   ActionCardHeader,
   ActionCardTitle,
+  ActionCardButton,
+  ActionCardIcon,
 } from "@/components/content/action-card";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/notifications/columns";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormSheetNotifier } from "@/components/forms/notifications/sheet";
@@ -69,19 +73,20 @@ function isPlanGated(
 // Spreads its props: `FormSheetTrigger asChild` hands the click handler to it.
 function NotifierCard({
   provider,
-  className,
   ...props
-}: React.ComponentProps<typeof ActionCard> & { provider: NotifierProvider }) {
-  const { icon: Icon, label } = config[provider];
+}: Omit<React.ComponentProps<typeof ActionCard>, "className"> & {
+  provider: NotifierProvider;
+}) {
+  const { icon, label } = config[provider];
   return (
-    <ActionCard className={cn("h-full w-full", className)} {...props}>
+    <ActionCard fill {...props}>
       <ActionCardHeader>
-        <div className="flex items-center gap-2">
-          <div className="border-border bg-muted flex size-6 items-center justify-center rounded-md border">
-            <Icon className="size-3" />
-          </div>
+        <Stack direction="row" align="center" gap="2">
+          <ActionCardIcon>
+            <Icon icon={icon} size="3" />
+          </ActionCardIcon>
           <ActionCardTitle>{label}</ActionCardTitle>
-        </div>
+        </Stack>
         <ActionCardDescription>
           Send notifications to {label}
         </ActionCardDescription>
@@ -136,7 +141,9 @@ export function Client() {
               </EmptyStateDescription>
               <EmptyStateActions>
                 <Button size="sm" asChild>
-                  <a href="#notifier-channels">Choose a channel</a>
+                  <NextLink href="#notifier-channels">
+                    Choose a channel
+                  </NextLink>
                 </Button>
                 <Button size="sm" variant="outline" asChild>
                   <NextLink
@@ -153,7 +160,7 @@ export function Client() {
           }
         />
       </Section>
-      <Section id="notifier-channels" className="scroll-mt-20">
+      <Section id="notifier-channels" scrollOffset="header">
         <SectionHeader>
           <SectionTitle>Create a new notifier</SectionTitle>
           <SectionDescription>
@@ -168,7 +175,7 @@ export function Client() {
             .
           </SectionDescription>
         </SectionHeader>
-        <ActionCardGroup className="grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+        <ActionCardGroup cols="3">
           {Object.keys(config).map((notifier) => {
             const key = notifier as NotifierProvider;
             if (hiddenProviders.has(key)) return null;
@@ -176,25 +183,23 @@ export function Client() {
 
             if (locked || limitReached) {
               return (
-                <button
+                <ActionCardButton
                   key={key}
-                  type="button"
-                  className="cursor-pointer text-left"
                   onClick={() =>
                     setPaywall(locked ? key : "notification-channels")
                   }
                 >
                   <NotifierCard provider={key} />
-                </button>
+                </ActionCardButton>
               );
             }
 
             if (!searchParams.channel && key === "pagerduty") {
               const PAGERDUTY_URL = `https://app.pagerduty.com/install/integration?app_id=${process.env.NEXT_PUBLIC_PAGERDUTY_APP_ID}&redirect_url=${BASE_URL}/api/callback/pagerduty?workspace=${workspace.slug}&version=2`;
               return (
-                <a key={key} href={PAGERDUTY_URL}>
+                <NextLink key={key} href={PAGERDUTY_URL}>
                   <NotifierCard provider={key} />
-                </a>
+                </NextLink>
               );
             }
 
@@ -217,14 +222,14 @@ export function Client() {
               </FormSheetNotifier>
             );
           })}
-          <ActionCard className="border-dashed">
+          <ActionCard dashed>
             <ActionCardHeader>
-              <div className="flex items-center gap-2">
-                <div className="border-border bg-muted flex size-6 items-center justify-center rounded-md border" />
-                <ActionCardTitle className="text-muted-foreground">
-                  Your Notifier
+              <Stack direction="row" align="center" gap="2">
+                <ActionCardIcon />
+                <ActionCardTitle>
+                  <Text tone="muted">Your Notifier</Text>
                 </ActionCardTitle>
-              </div>
+              </Stack>
               <ActionCardDescription>
                 Missing a channel?{" "}
                 <Link href="mailto:ping@openstatus.dev">Contact us</Link>

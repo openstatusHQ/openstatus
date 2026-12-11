@@ -7,7 +7,7 @@ import {
   getToolingPages,
   getToolsPages,
   getUseCasePages,
-} from "../content/utils";
+} from "@/content/utils";
 
 const products = getProductPages();
 
@@ -125,6 +125,10 @@ const companySection = {
     {
       label: "Privacy",
       href: "/privacy",
+    },
+    {
+      label: "DPA",
+      href: "/dpa",
     },
     {
       label: "Subprocessors",

@@ -1,8 +1,10 @@
 import { Bell, Settings2, Tag, TriangleAlert } from "lucide-react";
 
 import { MONITOR_TABS } from "@/app/(dashboard)/monitors/[id]/constants";
-
-import type { CommandMenuGroup, CommandPage } from "../types";
+import type {
+  CommandMenuGroup,
+  CommandPage,
+} from "@/components/command-menu/types";
 
 // Cards every monitor type renders on the edit page.
 export const MONITOR_EDIT_ANCHORS = [

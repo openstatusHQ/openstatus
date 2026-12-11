@@ -1,6 +1,7 @@
 "use client";
 
 import { Success } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
@@ -11,33 +12,36 @@ import {
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
+} from "@/components/content/detail/activity";
 import {
   ActivityCalendar,
   ActivityCalendarCell,
   ActivityCalendarGrid,
   ActivityCalendarLegend,
   ActivityCalendarLegendItem,
-} from "@/components/content/activity-calendar";
-import {
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity-calendar";
 import {
   EventGroup,
   EventGroupCount,
   EventGroupHeader,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incident-row";
 import {
   activityPeriod,
@@ -128,7 +132,7 @@ export function Client() {
               </ActivityCalendarLegend>
             </ActivityCalendar>
           </Activity>
-          <div className="flex flex-col gap-6">
+          <Stack gap="6">
             {ongoing.length > 0 ? (
               <EventGroup>
                 <EventGroupHeader>
@@ -162,7 +166,7 @@ export function Client() {
                 ) : null}
               </EventList>
             </EventGroup>
-          </div>
+          </Stack>
           <ActivityEmpty>
             <EmptyStateMedia variant="success">
               <Success />

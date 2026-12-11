@@ -1,6 +1,6 @@
 "use client";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 import { SETTINGS_TABS } from "@/config/settings";
 
 export function Tabs() {

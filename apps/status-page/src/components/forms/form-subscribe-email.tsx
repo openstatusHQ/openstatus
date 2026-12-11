@@ -11,7 +11,6 @@ import {
   FormLabel,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import { useExtracted } from "next-intl";
 import { useTransition } from "react";
@@ -20,10 +19,17 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
+  FormCheckboxGroup,
+  FormCheckboxItem,
+  FormLabelHidden,
+  FormOptionsBox,
+  FormRoot,
+} from "@/components/content/form/fields";
+import {
   StatusBlankContainer,
   StatusBlankDescription,
   StatusBlankTitle,
-} from "../status-page/status-blank";
+} from "@/components/content/status/blank";
 
 type Page = NonNullable<RouterOutputs["statusPage"]["get"]>;
 
@@ -38,9 +44,8 @@ export type FormValues = z.infer<typeof schema>;
 export function FormSubscribeEmail({
   page,
   onSubmit,
-  className,
   ...props
-}: Omit<React.ComponentProps<"form">, "onSubmit"> & {
+}: Omit<React.ComponentProps<"form">, "onSubmit" | "className" | "style"> & {
   onSubmit: (values: FormValues) => Promise<void>;
   onSubmitCallback?: () => void;
   page?: Page | null;
@@ -81,17 +86,13 @@ export function FormSubscribeEmail({
 
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(submitAction)}
-        className={cn("flex flex-col gap-2", className)}
-        {...props}
-      >
+      <FormRoot stacked onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="sr-only">{t("Email")}</FormLabel>
+              <FormLabelHidden>{t("Email")}</FormLabelHidden>
               <FormControl>
                 <Input placeholder="subscribe@me.com" {...field} />
               </FormControl>
@@ -103,7 +104,7 @@ export function FormSubscribeEmail({
           control={form.control}
           name="subscribeComponents"
           render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
+            <FormCheckboxItem>
               <FormControl>
                 <Checkbox
                   checked={field.value}
@@ -111,17 +112,17 @@ export function FormSubscribeEmail({
                 />
               </FormControl>
               <FormLabel>{t("Subscribe to specific components")}</FormLabel>
-            </FormItem>
+            </FormCheckboxItem>
           )}
         />
         {form.watch("subscribeComponents") && (
-          <div className="border-border bg-muted flex max-h-56 flex-col gap-2 overflow-y-auto rounded-md border p-2">
+          <FormOptionsBox>
             {page?.trackers && page.trackers.length > 0 ? (
               page.trackers.map((tracker) => {
                 if (tracker.type === "group") {
                   const groupIds = tracker.components.map((c) => c.id);
                   return (
-                    <div key={tracker.groupId} className="flex flex-col gap-2">
+                    <FormCheckboxGroup key={tracker.groupId}>
                       <FormField
                         control={form.control}
                         name="pageComponents"
@@ -133,7 +134,7 @@ export function FormSubscribeEmail({
                             field.value?.includes(id),
                           );
                           return (
-                            <FormItem className="flex items-center gap-2">
+                            <FormCheckboxItem>
                               <FormControl>
                                 <Checkbox
                                   checked={
@@ -160,7 +161,7 @@ export function FormSubscribeEmail({
                                 />
                               </FormControl>
                               <FormLabel>{tracker.groupName}</FormLabel>
-                            </FormItem>
+                            </FormCheckboxItem>
                           );
                         }}
                       />
@@ -170,7 +171,7 @@ export function FormSubscribeEmail({
                           control={form.control}
                           name="pageComponents"
                           render={({ field }) => (
-                            <FormItem className="flex items-center gap-2 ps-6">
+                            <FormCheckboxItem indent="nested">
                               <FormControl>
                                 <Checkbox
                                   checked={field.value?.includes(component.id)}
@@ -189,11 +190,11 @@ export function FormSubscribeEmail({
                                 />
                               </FormControl>
                               <FormLabel>{component.name}</FormLabel>
-                            </FormItem>
+                            </FormCheckboxItem>
                           )}
                         />
                       ))}
-                    </div>
+                    </FormCheckboxGroup>
                   );
                 }
                 return (
@@ -202,7 +203,7 @@ export function FormSubscribeEmail({
                     control={form.control}
                     name="pageComponents"
                     render={({ field }) => (
-                      <FormItem className="flex items-center gap-2">
+                      <FormCheckboxItem>
                         <FormControl>
                           <Checkbox
                             checked={field.value?.includes(
@@ -226,7 +227,7 @@ export function FormSubscribeEmail({
                           />
                         </FormControl>
                         <FormLabel>{tracker.component.name}</FormLabel>
-                      </FormItem>
+                      </FormCheckboxItem>
                     )}
                   />
                 );
@@ -241,9 +242,9 @@ export function FormSubscribeEmail({
                 </StatusBlankDescription>
               </StatusBlankContainer>
             )}
-          </div>
+          </FormOptionsBox>
         )}
-      </form>
+      </FormRoot>
     </Form>
   );
 }

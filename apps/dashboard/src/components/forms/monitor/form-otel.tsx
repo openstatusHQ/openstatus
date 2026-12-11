@@ -2,12 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, Add, Close } from "@openstatus/icons";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormControl,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -19,7 +20,7 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -29,7 +30,8 @@ import {
   FormCardHeader,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 
 // TODO: add headers
 
@@ -82,7 +84,11 @@ export function FormOtel({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="opentelemetry">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
@@ -91,12 +97,12 @@ export function FormOtel({
               Configure your OpenTelemetry Exporter.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="endpoint"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Endpoint</FormLabel>
                   <FormControl>
                     <Input
@@ -106,18 +112,18 @@ export function FormOtel({
                     />
                   </FormControl>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
-            <FormItem className="col-span-full">
+            <FormCardItem span="full">
               <FormLabel>Request Headers</FormLabel>
               {headerFields.map((row, index) => (
-                <div key={row.id} className="grid gap-2 sm:grid-cols-5">
+                <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                   <FormField
                     control={form.control}
                     name={`headers.${index}.key`}
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
+                      <FormCardItem span="2">
                         <FormControl>
                           <Input
                             placeholder="Key"
@@ -126,14 +132,14 @@ export function FormOtel({
                           />
                         </FormControl>
                         <FormMessage />
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                   <FormField
                     control={form.control}
                     name={`headers.${index}.value`}
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
+                      <FormCardItem span="2">
                         <FormControl>
                           <Input
                             placeholder="Value"
@@ -141,7 +147,7 @@ export function FormOtel({
                             disabled={locked}
                           />
                         </FormControl>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                   <Button
@@ -154,9 +160,9 @@ export function FormOtel({
                   >
                     <Close />
                   </Button>
-                </div>
+                </Grid>
               ))}
-              <div>
+              <Stack direction="row">
                 <Button
                   size="sm"
                   variant="outline"
@@ -167,8 +173,8 @@ export function FormOtel({
                   <Add />
                   Add Header
                 </Button>
-              </div>
-            </FormItem>
+              </Stack>
+            </FormCardItem>
           </FormCardContent>
           <FormCardFooter>
             <FormCardFooterInfo>
@@ -185,7 +191,7 @@ export function FormOtel({
             {locked ? (
               <Button data-track="paywall_viewed" data-limit="otel" asChild>
                 <NextLink href="/settings/billing?highlight=otel#plans">
-                  <Lock className="size-4" />
+                  <Lock />
                   Upgrade
                 </NextLink>
               </Button>
@@ -196,7 +202,7 @@ export function FormOtel({
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

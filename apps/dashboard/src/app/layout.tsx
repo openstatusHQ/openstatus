@@ -9,10 +9,11 @@ import { Geist, Geist_Mono, Inter } from "next/font/google";
 import LocalFont from "next/font/local";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
-import { TailwindIndicator } from "@/components/tailwind-indicator";
+import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ScrollToHash } from "@/hooks/use-scroll-to-hash";
 import { auth } from "@/lib/auth";
+import { SentryUser } from "@/lib/sentry/sentry-user";
 import { TRPCReactProvider } from "@/lib/trpc/client";
 
 import { ogMetadata, twitterMetadata } from "./metadata";
@@ -26,22 +27,22 @@ const cal = LocalFont({
 const commitMono = LocalFont({
   src: [
     {
-      path: "../../public/fonts/CommitMono-400-Regular.otf",
+      path: "../../public/fonts/CommitMono-400-Regular.woff2",
       weight: "400",
       style: "normal",
     },
     {
-      path: "../../public/fonts/CommitMono-400-Italic.otf",
+      path: "../../public/fonts/CommitMono-400-Italic.woff2",
       weight: "400",
       style: "italic",
     },
     {
-      path: "../../public/fonts/CommitMono-700-Regular.otf",
+      path: "../../public/fonts/CommitMono-700-Regular.woff2",
       weight: "700",
       style: "normal",
     },
     {
-      path: "../../public/fonts/CommitMono-700-Italic.otf",
+      path: "../../public/fonts/CommitMono-700-Italic.woff2",
       weight: "700",
       style: "italic",
     },
@@ -104,6 +105,7 @@ export default async function RootLayout({
                 enableSystem
                 disableTransitionOnChange
               >
+                <SentryUser userId={session?.user?.id} />
                 {children}
                 <ScrollToHash />
                 <TailwindIndicator />

@@ -4,7 +4,19 @@ import type { RouterOutputs } from "@openstatus/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
+import {
+  NavPeek,
+  NavPeekContent,
+  NavPeekCreate,
+  NavPeekEmpty,
+  NavPeekItem,
+  NavPeekItemMeta,
+  NavPeekItemTitle,
+  NavPeekList,
+  NavPeekSearch,
+  NavPeekTrigger,
+} from "@/components/content/nav/peek";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
 import { NAV } from "@/config/nav";
@@ -19,18 +31,6 @@ import { formatClockOrDay, formatDurationShort } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { NavGroupButton, NavGroupItem, NavGroupStatus } from "./nav-group";
-import {
-  NavPeek,
-  NavPeekContent,
-  NavPeekCreate,
-  NavPeekEmpty,
-  NavPeekItem,
-  NavPeekItemMeta,
-  NavPeekItemTitle,
-  NavPeekList,
-  NavPeekSearch,
-  NavPeekTrigger,
-} from "./nav-peek";
 
 type Monitor = RouterOutputs["monitor"]["list"][number];
 

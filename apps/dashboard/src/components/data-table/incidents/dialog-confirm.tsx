@@ -1,6 +1,7 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -95,8 +96,7 @@ export function DialogConfirmIncident({
         <AlertDialogHeader>
           <AlertDialogTitle>Confirm your action</AlertDialogTitle>
           <AlertDialogDescription>
-            You are about to <span className="font-semibold">{type}</span> this
-            outage.
+            You are about to <Text weight="semibold">{type}</Text> this outage.
             {type === "unexcuse"
               ? " It counts as downtime again and shows on your status pages."
               : null}

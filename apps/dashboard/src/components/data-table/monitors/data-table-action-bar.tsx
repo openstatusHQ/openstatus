@@ -1,28 +1,16 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Check, Success, Copy, Delete as DeleteIcon } from "@openstatus/icons";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@openstatus/ui/components/ui/alert-dialog";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
+import { Success, Delete as DeleteIcon } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { AlertDialogDescription } from "@openstatus/ui/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
   SelectGroup,
   SelectItem,
 } from "@openstatus/ui/components/ui/select";
-import { Separator } from "@openstatus/ui/components/ui/separator";
-import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { SelectTrigger } from "@radix-ui/react-select";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Table } from "@tanstack/react-table";
@@ -31,9 +19,21 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import {
+  FormAlertDialogAction,
+  FormAlertDialogCancel,
+  FormAlertDialogConfirmInput,
+  FormAlertDialogContent,
+  FormAlertDialogFooter,
+  FormAlertDialogHeader,
+  FormAlertDialogRoot,
+  FormAlertDialogTitle,
+  FormAlertDialogTrigger,
+} from "@/components/content/form/alert-dialog";
+import {
   DataTableActionBar,
   DataTableActionBarAction,
   DataTableActionBarSelection,
+  DataTableActionBarSeparator,
 } from "@/components/ui/data-table/data-table-action-bar";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -51,10 +51,6 @@ interface MonitorDataTableActionBarProps {
 export function MonitorDataTableActionBar({
   table,
 }: MonitorDataTableActionBarProps) {
-  const [open, setOpen] = React.useState(false);
-  const [isPending, startTransition] = React.useTransition();
-  const [value, setValue] = React.useState("");
-  const { copy, isCopied } = useCopyToClipboard();
   const rows = table.getFilteredSelectedRowModel().rows;
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -88,38 +84,11 @@ export function MonitorDataTableActionBar({
     [rows],
   );
 
-  const handleDelete = async () => {
-    try {
-      startTransition(async () => {
-        const promise = deleteMonitorsMutation.mutateAsync({
-          ids: rows.map((row) => row.original.id),
-        });
-        toast.promise(promise, {
-          loading: "Deleting...",
-          success: "Deleted",
-          error: (error) => {
-            if (isTRPCClientError(error)) {
-              return error.message;
-            }
-            return "Failed to delete";
-          },
-        });
-        await promise;
-        setOpen(false);
-      });
-    } catch (error) {
-      console.error("Failed to delete:", error);
-    }
-  };
-
   return (
     <DataTableActionBar table={table} visible={rows.length > 0}>
       <DataTableActionBarSelection table={table} />
-      <Separator
-        orientation="vertical"
-        className="hidden data-[orientation=vertical]:h-5 sm:block"
-      />
-      <div className="flex items-center gap-1.5">
+      <DataTableActionBarSeparator />
+      <Stack direction="row" align="center" gap="1.5">
         <Select
           onValueChange={(v) => {
             toast.promise(
@@ -148,80 +117,59 @@ export function MonitorDataTableActionBar({
           <SelectContent align="center">
             <SelectGroup>
               {ACTIVE.map((status) => (
-                <SelectItem
-                  key={status.label}
-                  value={status.label}
-                  className="capitalize"
-                >
-                  {status.label}
+                <SelectItem key={status.label} value={status.label}>
+                  <Text transform="capitalize">{status.label}</Text>
                 </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
-        <AlertDialog open={open} onOpenChange={setOpen}>
-          <AlertDialogTrigger asChild>
+        <FormAlertDialogRoot
+          confirmationValue={confirmationValue}
+          submitAction={async () => {
+            await deleteMonitorsMutation.mutateAsync({
+              ids: rows.map((row) => row.original.id),
+            });
+          }}
+        >
+          <FormAlertDialogTrigger asChild>
             <DataTableActionBarAction
               size="icon"
               tooltip="Delete monitors"
-              isPending={isPending || deleteMonitorsMutation.isPending}
+              isPending={deleteMonitorsMutation.isPending}
             >
               <DeleteIcon />
             </DataTableActionBarAction>
-          </AlertDialogTrigger>
-          <AlertDialogContent
+          </FormAlertDialogTrigger>
+          <FormAlertDialogContent
             onCloseAutoFocus={(event) => {
               // Work-around: body becomes unclickable after closing the dialog
               event.preventDefault();
               document.body.style.pointerEvents = "";
             }}
           >
-            <AlertDialogHeader>
-              <AlertDialogTitle>
+            <FormAlertDialogHeader>
+              <FormAlertDialogTitle>
                 Delete {rows.length} monitor{rows.length > 1 ? "s" : ""}?
-              </AlertDialogTitle>
+              </FormAlertDialogTitle>
               <AlertDialogDescription>
                 This action cannot be undone. This will permanently remove the
                 selected monitor(s) from the database.
               </AlertDialogDescription>
-            </AlertDialogHeader>
-            <form id="form-alert-dialog" className="space-y-1.5">
-              <p className="text-muted-foreground text-sm">
-                Type{" "}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  className="font-normal [&_svg]:size-3"
-                  onClick={() => copy(confirmationValue, { withToast: false })}
-                >
-                  {confirmationValue}
-                  {isCopied ? <Check /> : <Copy />}
-                </Button>{" "}
-                to confirm
-              </p>
-              <Input value={value} onChange={(e) => setValue(e.target.value)} />
-            </form>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={(e) => e.stopPropagation()}>
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 text-white shadow-xs"
-                disabled={value !== confirmationValue || isPending}
-                form="form-alert-dialog"
-                type="submit"
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleDelete();
-                }}
+            </FormAlertDialogHeader>
+            <FormAlertDialogConfirmInput />
+            <FormAlertDialogFooter>
+              <FormAlertDialogCancel onClick={(e) => e.stopPropagation()} />
+              <FormAlertDialogAction
+                pendingLabel="Deleting..."
+                variant="destructive"
               >
-                {isPending ? "Deleting..." : "Delete"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+                Delete
+              </FormAlertDialogAction>
+            </FormAlertDialogFooter>
+          </FormAlertDialogContent>
+        </FormAlertDialogRoot>
+      </Stack>
     </DataTableActionBar>
   );
 }

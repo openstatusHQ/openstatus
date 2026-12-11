@@ -1,19 +1,15 @@
 # AGENTS.md — apps/checker
 
-Go 1.27, the only non-TypeScript tier in the repo along with
-`apps/private-location`. It probes customer endpoints from ~35 fly.io regions on
-512 MB VMs and writes results straight to Tinybird.
+Go, probing customer endpoints from ~35 fly.io regions on 512 MB VMs and
+writing results straight to Tinybird. `pnpm verify` does not cover it: run
+`go test ./...` here.
 
-Constraints:
-
-- **Keep Go scoped to probing.** Product and workspace logic belongs in
-  `packages/services`. The two sides talk through data contracts only — Tinybird
-  rows and protobuf (`packages/proto`) — never shared in-process code.
-- **Assertion evaluation exists twice**: `apps/checker/pkg/assertions` (Go) and
-  `packages/assertions` (TypeScript). So do region codes. Changing one without
-  the other silently diverges what the probe checks from what the dashboard
-  shows — move both in the same PR and say so in the description.
-- `pnpm verify` does not cover this app. Run `go test ./...` from
-  `apps/checker`; CI runs it in `.github/workflows/go-tests.yml`.
-- Per-phase timings (DNS, connect, TLS, TTFB, transfer) come from `httptrace`.
-  They are a product surface, not diagnostics — do not drop or rename fields.
+- **Keep Go scoped to probing.** The two sides talk through data contracts only
+  (Tinybird rows, protobuf in `packages/proto`), never shared in-process code.
+- **Assertion evaluation exists twice**: `apps/checker/pkg/assertions` and
+  `packages/assertions`. Add a case to `packages/assertions/parity-cases.json`
+  when either changes, and run the Go side with `-count=1`. A missing header is
+  not covered: Go fails every comparator, TypeScript compares against an empty
+  string.
+- Per-phase timings (DNS, connect, TLS, TTFB, transfer) are a product surface,
+  not diagnostics. Do not drop or rename fields.

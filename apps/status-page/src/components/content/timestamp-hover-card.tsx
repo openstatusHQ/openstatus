@@ -16,8 +16,8 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { useExtracted } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { formatTimestamp } from "../../lib/formatter";
-import { useStatusPage } from "../status-page/floating-button";
+import { useStatusPage } from "@/components/status-page/floating-button";
+import { formatTimestamp } from "@/lib/formatter";
 
 export function TimestampHoverCard({
   date,

@@ -1,4 +1,5 @@
-import { customers, getCustomer } from "../data/customers";
+import { customers, getCustomer } from "@/data/customers";
+
 import { canonicalUrl, frontmatter } from "./frontmatter";
 import type { MDXData } from "./utils";
 

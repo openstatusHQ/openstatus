@@ -1,11 +1,12 @@
 import { Info } from "@openstatus/icons";
 import type { ThemeKey } from "@openstatus/theme-store";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
-import { FormCardGroup } from "@/components/forms/form-card";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
+import { FormCardGroup } from "@/components/content/form/card";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormAppearance } from "./form-appearance";
@@ -16,6 +17,7 @@ import { FormGeneral } from "./form-general";
 import { FormLinks } from "./form-links";
 import { FormLocale } from "./form-locale";
 import { FormPageAccess } from "./form-page-access";
+import { FormSubscriptionChannels } from "./form-subscription-channels";
 import { FormTimezone } from "./form-timezone";
 
 export function FormStatusPageUpdate() {
@@ -96,16 +98,22 @@ export function FormStatusPageUpdate() {
     }),
   );
 
+  const updateSubscriptionChannelsMutation = useMutation(
+    trpc.page.updateSubscriptionChannels.mutationOptions({
+      onSuccess: () => refetch(),
+    }),
+  );
+
   if (!statusPage || !monitors || !workspace) return null;
 
   return (
     <FormCardGroup>
       <Note color="info">
         <Info />
-        <p>
+        <Text as="p">
           Looking to connect monitors to your status page? Configure them on the{" "}
           <Link href={`/status-pages/${id}/components`}>Components</Link> page.
-        </p>
+        </Text>
       </Note>
       <FormGeneral
         defaultValues={{
@@ -203,6 +211,19 @@ export function FormStatusPageUpdate() {
           await updateTimezoneMutation.mutateAsync({
             id: Number.parseInt(id),
             defaultTimezone: values.defaultTimezone,
+          });
+        }}
+      />
+      <FormSubscriptionChannels
+        accessType={statusPage.accessType}
+        emailLocked={workspace.limits["status-subscribers"] === false}
+        defaultValues={{
+          subscriptionChannels: statusPage.subscriptionChannels,
+        }}
+        onSubmit={async (values) => {
+          await updateSubscriptionChannelsMutation.mutateAsync({
+            id: Number.parseInt(id),
+            subscriptionChannels: values.subscriptionChannels,
           });
         }}
       />

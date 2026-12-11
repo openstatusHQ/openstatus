@@ -3,8 +3,8 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,7 +12,7 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import { config } from "@/data/notifications.client";
 
 import type { FormValues } from "./form";
@@ -40,44 +40,41 @@ export function FormSheetNotifier({
       <FormSheetTrigger {...props} asChild>
         {children}
       </FormSheetTrigger>
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Notifier</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the notifier.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            {Form && (
-              <Form
-                id={`notifier-form-${provider}`}
-                className="my-4"
-                onSubmit={async (values) => {
-                  await onSubmit?.(values);
-                  setOpen(false);
-                }}
-                // @ts-expect-error - defaultValues is not defined in the form component
-                defaultValues={
-                  defaultValues
-                    ? {
-                        ...defaultValues,
-                        data:
-                          typeof defaultValues?.data === "string"
-                            ? defaultValues?.data
-                            : defaultValues?.data &&
-                                typeof defaultValues.data === "object" &&
-                                provider in defaultValues.data
-                              ? defaultValues.data[provider]
-                              : defaultValues?.data,
-                      }
-                    : undefined
-                }
-                monitors={monitors}
-              />
-            )}
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          {Form && (
+            <Form
+              id={`notifier-form-${provider}`}
+              onSubmit={async (values) => {
+                await onSubmit?.(values);
+                setOpen(false);
+              }}
+              // @ts-expect-error - defaultValues is not defined in the form component
+              defaultValues={
+                defaultValues
+                  ? {
+                      ...defaultValues,
+                      data:
+                        typeof defaultValues?.data === "string"
+                          ? defaultValues?.data
+                          : defaultValues?.data &&
+                              typeof defaultValues.data === "object" &&
+                              provider in defaultValues.data
+                            ? defaultValues.data[provider]
+                            : defaultValues?.data,
+                    }
+                  : undefined
+              }
+              monitors={monitors}
+            />
+          )}
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form={`notifier-form-${provider}`}>
             Submit

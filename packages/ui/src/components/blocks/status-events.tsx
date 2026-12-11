@@ -359,7 +359,7 @@ export function StatusEventAside({
   return (
     <div
       data-slot="status-event-aside"
-      className="border border-transparent lg:absolute lg:-start-32 lg:top-0 lg:h-full"
+      className="border border-transparent lg:absolute lg:end-full lg:top-0 lg:me-4 lg:h-full lg:w-max lg:min-w-28"
     >
       <div
         className={cn("lg:sticky lg:start-0 lg:top-0", className)}

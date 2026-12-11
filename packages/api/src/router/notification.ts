@@ -1,6 +1,7 @@
 import { Events } from "@openstatus/analytics";
 import {
   discordDataSchema,
+  emailDataSchema,
   googleChatDataSchema,
   grafanaOncallDataSchema,
   msTeamsDataSchema,
@@ -16,6 +17,10 @@ import {
 import { SchemaError } from "@openstatus/error";
 import { sendTest as sendWhatsAppTest } from "@openstatus/notification-bird-whatsapp";
 import { sendTestDiscordMessage as sendDiscordTest } from "@openstatus/notification-discord";
+import {
+  TestEmailRateLimitError,
+  sendTest as sendEmailTest,
+} from "@openstatus/notification-emails";
 import { sendTest as sendGoogleChatTest } from "@openstatus/notification-google-chat";
 import { sendTest as sendGrafanaTest } from "@openstatus/notification-grafana-oncall";
 import { sendTest as sendMsTeamsTest } from "@openstatus/notification-ms-teams";
@@ -146,6 +151,31 @@ export const notificationRouter = createTRPCRouter({
       }),
     )
     .mutation(async (opts) => {
+      if (opts.input.provider === "email") {
+        const _data = emailDataSchema.safeParse(opts.input.data);
+        if (!_data.success) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: SchemaError.fromZod(_data.error, opts.input).message,
+          });
+        }
+
+        try {
+          await sendEmailTest({
+            email: _data.data.email,
+            workspaceId: opts.ctx.workspace.id,
+          });
+        } catch (err) {
+          if (err instanceof TestEmailRateLimitError) {
+            throw new TRPCError({
+              code: "TOO_MANY_REQUESTS",
+              message: err.message,
+            });
+          }
+          throw err;
+        }
+        return;
+      }
       if (opts.input.provider === "telegram") {
         const _data = telegramDataSchema.safeParse(opts.input.data);
         if (!_data.success) {

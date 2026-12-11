@@ -43,8 +43,14 @@
       ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
-    "lint": {},
     "check": {},
+    // `@openstatus/react` resolves to its built `dist` types.
+    "@openstatus/status-page#check": {
+      "dependsOn": ["@openstatus/react#build"]
+    },
+    "@openstatus/web#check": {
+      "dependsOn": ["@openstatus/react#build"]
+    },
     "dev": {
       "cache": false
     },

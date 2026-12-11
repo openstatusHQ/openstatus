@@ -1,8 +1,15 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import { TextShimmer } from "@openstatus/ui/components/custom/text-shimmer";
 import { type UIMessage, isToolUIPart } from "ai";
 import { useEffect } from "react";
 
-import { Message, MessageContent, MessageMarkdown } from "./chat-message";
+import { ChatThread } from "@/components/content/chat/chat";
+import {
+  Message,
+  MessageContent,
+  MessageMarkdown,
+} from "@/components/content/chat/message";
+
 import { ChatToolPart } from "./chat-tool-part";
 
 type Props = {
@@ -30,47 +37,43 @@ export function ChatConversation({ messages, status }: Props) {
     : messages;
 
   return (
-    <div className="flex-1">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
-        {visibleMessages.map((m, mIdx) => {
-          const createdAt = (m as { createdAt?: number }).createdAt;
-          const tooltip =
-            createdAt != null
-              ? new Date(createdAt).toLocaleString()
-              : undefined;
-          return (
-            // Older persisted rows can have `id: ""` (pre-`generateMessageId`).
-            <Message key={m.id || `msg-${mIdx}`} from={m.role} title={tooltip}>
-              <MessageContent>
-                {(m.parts ?? []).map((part, idx) => {
-                  if (part.type === "text") {
-                    if (m.role === "user") {
-                      return (
-                        <span key={idx} className="whitespace-pre-wrap">
-                          {part.text}
-                        </span>
-                      );
-                    }
+    <ChatThread>
+      {visibleMessages.map((m, mIdx) => {
+        const createdAt = (m as { createdAt?: number }).createdAt;
+        const tooltip =
+          createdAt != null ? new Date(createdAt).toLocaleString() : undefined;
+        return (
+          // Older persisted rows can have `id: ""` (pre-`generateMessageId`).
+          <Message key={m.id || `msg-${mIdx}`} from={m.role} title={tooltip}>
+            <MessageContent>
+              {(m.parts ?? []).map((part, idx) => {
+                if (part.type === "text") {
+                  if (m.role === "user") {
                     return (
-                      <MessageMarkdown key={idx}>{part.text}</MessageMarkdown>
+                      <Text key={idx} wrap="pre">
+                        {part.text}
+                      </Text>
                     );
                   }
-                  if (isToolUIPart(part)) {
-                    return <ChatToolPart key={idx} part={part} />;
-                  }
-                  return null;
-                })}
-              </MessageContent>
-            </Message>
-          );
-        })}
-        {showThinking ? (
-          <p>
-            <TextShimmer>Thinking…</TextShimmer>
-          </p>
-        ) : null}
-      </div>
-    </div>
+                  return (
+                    <MessageMarkdown key={idx}>{part.text}</MessageMarkdown>
+                  );
+                }
+                if (isToolUIPart(part)) {
+                  return <ChatToolPart key={idx} part={part} />;
+                }
+                return null;
+              })}
+            </MessageContent>
+          </Message>
+        );
+      })}
+      {showThinking ? (
+        <Text as="p">
+          <TextShimmer>Thinking…</TextShimmer>
+        </Text>
+      ) : null}
+    </ChatThread>
   );
 }
 

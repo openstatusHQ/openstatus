@@ -1,12 +1,15 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Tag, Close } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
+import { Tag } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
+import {
+  DataTableFilterBar,
+  DataTableFilterInput,
+  DataTableFilterReset,
+} from "@/components/ui/data-table/data-table-filter-bar";
 
 type Monitor = RouterOutputs["monitor"]["list"][number];
 type MonitorTag = RouterOutputs["monitorTag"]["list"][number];
@@ -23,36 +26,26 @@ export function MonitorDataTableToolbar({
   const isFiltered = table.getState().columnFilters.length > 0;
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex flex-1 flex-wrap items-center space-x-2">
-        <Input
-          placeholder="Filter by name, url, type..."
-          value={(table.getState().globalFilter as string) ?? ""}
-          onChange={(event) => table.setGlobalFilter(event.target.value)}
-          className="h-8 w-[150px] shadow-none lg:w-[250px]"
+    <DataTableFilterBar>
+      <DataTableFilterInput
+        placeholder="Filter by name, url, type..."
+        value={(table.getState().globalFilter as string) ?? ""}
+        onChange={(event) => table.setGlobalFilter(event.target.value)}
+      />
+      {table.getColumn("tags") && (
+        <DataTableFacetedFilter
+          column={table.getColumn("tags")}
+          title="Tags"
+          options={tags.map((tag) => ({
+            label: tag.name,
+            value: tag.id,
+          }))}
+          icon={Tag}
         />
-        {table.getColumn("tags") && (
-          <DataTableFacetedFilter
-            column={table.getColumn("tags")}
-            title="Tags"
-            options={tags.map((tag) => ({
-              label: tag.name,
-              value: tag.id,
-            }))}
-            icon={Tag}
-          />
-        )}
-        {isFiltered && (
-          <Button
-            variant="ghost"
-            onClick={() => table.resetColumnFilters()}
-            className="h-8 px-2 lg:px-3"
-          >
-            Reset
-            <Close />
-          </Button>
-        )}
-      </div>
-    </div>
+      )}
+      {isFiltered && (
+        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+      )}
+    </DataTableFilterBar>
   );
 }

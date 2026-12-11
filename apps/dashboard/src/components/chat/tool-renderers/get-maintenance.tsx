@@ -1,16 +1,16 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 
 import {
   EntityRef,
   EntityRefList,
 } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { DetailsTableData } from "@/components/common/table/details-table";
 import { entityKinds } from "@/data/entity-refs.client";
-
-import type { DetailsTableData } from "./details-table";
 
 export function getMaintenanceDetails(
   output: AgentToolOutput<"get_maintenance">,
@@ -67,10 +67,10 @@ export function getMaintenanceDetails(
         rows: output.updates.map((u) => ({
           label: `#${u.id}`,
           value: (
-            <div className="flex flex-col gap-1">
+            <Stack gap="1">
               <TableCellDate value={new Date(u.date)} />
               <TableCellText value={u.message} />
-            </div>
+            </Stack>
           ),
         })),
       },

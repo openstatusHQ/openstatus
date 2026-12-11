@@ -172,7 +172,6 @@ export function MonitorDemo() {
         <ChartPlot>
           <div className="flex h-16 items-end gap-px" aria-hidden>
             {uptime.map((b, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed series
               <span key={i} className="flex h-full flex-1 flex-col">
                 <span
                   className="bg-destructive"

@@ -1,0 +1,101 @@
+import { Button } from "@openstatus/ui/components/ui/button";
+import { DialogContent } from "@openstatus/ui/components/ui/dialog";
+import { Input } from "@openstatus/ui/components/ui/input";
+import { Label } from "@openstatus/ui/components/ui/label";
+import { SelectTrigger } from "@openstatus/ui/components/ui/select";
+import { cn } from "@openstatus/ui/lib/utils";
+
+/** The rendered side of a Writing / Preview tab pair. */
+export function FormMarkdownPreview({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="form-markdown-preview"
+      className={cn("grid gap-2", className)}
+      {...props}
+    >
+      <Label>Preview</Label>
+      <div className="prose prose-sm dark:prose-invert text-foreground rounded-md border px-3 py-2 text-sm">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Description text that an inline badge follows. */
+export function FormDescriptionLead({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="form-description-lead"
+      className={cn("mr-0.5", className)}
+      {...props}
+    />
+  );
+}
+
+/** A text-like action inside a `FormCardFooterInfo` sentence. */
+export function FormFooterAction({
+  className,
+  ...props
+}: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className={cn(
+        "text-accent-foreground px-0 py-0 hover:bg-transparent dark:hover:bg-transparent",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** An input for slugs and other machine names. */
+export function InputMono({
+  className,
+  ...props
+}: React.ComponentProps<typeof Input>) {
+  return <Input className={cn("font-mono", className)} {...props} />;
+}
+
+const SELECT_WIDTH = {
+  auto: "",
+  fixed: "w-[180px]",
+} as const;
+
+/** A small select trigger for enum values; `width="fixed"` lines triggers up in a list. */
+export function SelectTriggerMono({
+  className,
+  width = "auto",
+  ...props
+}: React.ComponentProps<typeof SelectTrigger> & {
+  width?: keyof typeof SELECT_WIDTH;
+}) {
+  return (
+    <SelectTrigger
+      size="sm"
+      className={cn(SELECT_WIDTH[width], "font-mono", className)}
+      {...props}
+    />
+  );
+}
+
+/** A dialog whose form can outgrow the viewport. */
+export function FormDialogContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogContent>) {
+  return (
+    <DialogContent
+      className={cn("max-h-[80vh] overflow-y-auto", className)}
+      {...props}
+    />
+  );
+}

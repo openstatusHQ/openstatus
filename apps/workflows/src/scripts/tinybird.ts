@@ -80,6 +80,7 @@ async function deleteLogs(
   return json;
 }
 
+// oxlint-disable-next-line no-unused-vars -- run by hand: uncomment the call at the bottom and delete this directive
 async function main() {
   // check if the script is running in production
   console.log(`DATABASE_URL: ${env().DATABASE_URL}`);

@@ -1,11 +1,16 @@
 import { OSTinybird } from "@openstatus/tinybird";
 import { ImageResponse } from "next/og";
 
-import { env } from "../../../../env";
-import { DESCRIPTION, TITLE } from "../../../../lib/metadata/shared-metadata";
-import { BasicLayout } from "../_components/basic-layout";
-import { Tracker } from "../_components/tracker";
-import { SIZE, calSemiBold, interLight, interRegular } from "../utils";
+import { BasicLayout } from "@/app/api/og/_components/basic-layout";
+import { Tracker } from "@/app/api/og/_components/tracker";
+import {
+  SIZE,
+  calSemiBold,
+  interLight,
+  interRegular,
+} from "@/app/api/og/utils";
+import { env } from "@/env";
+import { DESCRIPTION, TITLE } from "@/lib/metadata/shared-metadata";
 
 const tb = new OSTinybird({
   token: env.TINY_BIRD_API_KEY,

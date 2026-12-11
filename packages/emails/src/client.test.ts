@@ -34,11 +34,8 @@ function baseReq(
   };
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: test doubles for the Resend batch result
 const ok = { data: { data: [] }, error: null } as any;
-// biome-ignore lint/suspicious/noExplicitAny: simulated Resend application error
 const fail = { data: null, error: { name: "application_error" } } as any;
-// biome-ignore lint/suspicious/noExplicitAny: simulated Resend 409 conflict
 const idempotencyConflict = {
   data: null,
   error: { name: "invalid_idempotent_request" },
@@ -46,7 +43,6 @@ const idempotencyConflict = {
 
 describe("EmailClient.sendPageUpdate - idempotency & chunking", () => {
   let client: EmailClient;
-  // biome-ignore lint/suspicious/noExplicitAny: stub over the Resend batch method
   let batchSend: MockInstance;
 
   beforeEach(() => {
@@ -139,7 +135,6 @@ describe("EmailClient.sendPageUpdate - idempotency & chunking", () => {
 
 describe("EmailClient.sendMonitorAlert", () => {
   let client: EmailClient;
-  // biome-ignore lint/suspicious/noExplicitAny: stub over the Resend send method
   let send: MockInstance;
 
   beforeEach(() => {
@@ -197,7 +192,6 @@ describe("EmailClient.sendMonitorAlert", () => {
 
 describe("EmailClient.sendPrivateLocationAlert", () => {
   let client: EmailClient;
-  // biome-ignore lint/suspicious/noExplicitAny: stub over the Resend batch method
   let batchSend: MockInstance;
 
   beforeEach(() => {

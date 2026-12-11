@@ -1,11 +1,12 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Label } from "@openstatus/ui/components/ui/label";
 import { Switch } from "@openstatus/ui/components/ui/switch";
 import NextLink from "next/link";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -14,7 +15,8 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { ReadOnlyLabel } from "@/components/content/form/monitor";
 import {
   formatMonitorVisibility,
   useMonitorVisibility,
@@ -33,12 +35,12 @@ export function FormVisibility({ monitorId }: { monitorId: number }) {
         </FormCardDescription>
       </FormCardHeader>
       <FormCardContent>
-        <div className="flex flex-row items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <Label htmlFor="monitor-visibility" className="opacity-50">
+        <Stack direction="row" align="center" justify="between" gap="4">
+          <Stack gap="0.5">
+            <ReadOnlyLabel htmlFor="monitor-visibility">
               Allow public access
-            </Label>
-            <p className="text-muted-foreground text-sm">
+            </ReadOnlyLabel>
+            <Text as="p" size="sm" tone="muted">
               A monitor can be attached to several status pages, so you now
               choose on each page whether its stats are public. Use the
               visibility toggle next to the component under{" "}
@@ -46,19 +48,19 @@ export function FormVisibility({ monitorId }: { monitorId: number }) {
                 Status Pages &gt; Components
               </Link>
               .
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="text-muted-foreground text-sm">
+            </Text>
+          </Stack>
+          <Stack direction="row" align="center" gap="2" shrink={false}>
+            <Text size="sm" tone="muted">
               {formatMonitorVisibility(visibility)}
-            </span>
+            </Text>
             <Switch
               id="monitor-visibility"
               checked={(visibility?.publicPages ?? 0) > 0}
               disabled
             />
-          </div>
-        </div>
+          </Stack>
+        </Stack>
       </FormCardContent>
       <FormCardFooter>
         <FormCardFooterInfo>

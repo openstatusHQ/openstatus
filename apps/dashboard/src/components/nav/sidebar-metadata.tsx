@@ -1,38 +1,28 @@
 import type { IconType } from "@openstatus/icons";
-import { ChevronRight, More } from "@openstatus/icons";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
-import {
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@openstatus/ui/components/ui/sidebar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
-import { cn } from "@openstatus/ui/lib/utils";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
-import Link from "next/link";
 import * as React from "react";
 
+import {
+  SidebarPanelEmpty,
+  SidebarPanelLabelCell,
+  SidebarPanelList,
+  SidebarPanelListAction,
+  SidebarPanelListButton,
+  SidebarPanelListItem,
+  SidebarPanelRow,
+  SidebarPanelSection,
+  SidebarPanelTable,
+  SidebarPanelValueCell,
+  SidebarPanelValueText,
+} from "@/components/content/nav/sidebar-panel";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 
 export type SidebarMetadataItem = {
@@ -93,39 +83,20 @@ export type SidebarMetadataProps =
 export function SidebarMetadata(props: SidebarMetadataProps) {
   const { label, emptyMessage = "None" } = props;
   return (
-    <SidebarGroup className="p-0">
-      <Collapsible defaultOpen className="group/collapsible border-b">
-        <SidebarGroupLabel
-          asChild
-          className="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 w-full rounded-none text-sm"
-        >
-          <CollapsibleTrigger>
-            {label}{" "}
-            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-          </CollapsibleTrigger>
-        </SidebarGroupLabel>
-        <CollapsibleContent>
-          <SidebarGroupContent className="border-t">
-            {props.type === "list" ? (
-              <SidebarMetadataList
-                items={props.items ?? []}
-                emptyMessage={emptyMessage}
-              />
-            ) : (
-              <SidebarMetadataTable
-                items={props.items ?? []}
-                emptyMessage={emptyMessage}
-              />
-            )}
-          </SidebarGroupContent>
-        </CollapsibleContent>
-      </Collapsible>
-    </SidebarGroup>
+    <SidebarPanelSection label={label}>
+      {props.type === "list" ? (
+        <SidebarMetadataList
+          items={props.items ?? []}
+          emptyMessage={emptyMessage}
+        />
+      ) : (
+        <SidebarMetadataTable
+          items={props.items ?? []}
+          emptyMessage={emptyMessage}
+        />
+      )}
+    </SidebarPanelSection>
   );
-}
-
-function SidebarMetadataEmpty({ message }: { message: string }) {
-  return <p className="text-muted-foreground px-2 py-2 text-sm">{message}</p>;
 }
 
 function SidebarMetadataTable({
@@ -141,32 +112,19 @@ function SidebarMetadataTable({
   emptyMessage: string;
 }) {
   if (items.length === 0) {
-    return <SidebarMetadataEmpty message={emptyMessage} />;
+    return <SidebarPanelEmpty>{emptyMessage}</SidebarPanelEmpty>;
   }
   return (
-    <Table>
-      <TableHeader className="sr-only">
-        <TableRow>
-          <TableHead className="w-26">Label</TableHead>
-          <TableHead>Value</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((item, index) => (
-          <TableRow key={`${item.label}-${index}`} className="group/row">
-            <TableCell className="text-muted-foreground w-26 border-r">
-              <div className="max-w-[90px] min-w-[90px] truncate">
-                {item.isNested ? "└ " : ""}
-                {item.label}
-              </div>
-            </TableCell>
-            <SidebarMetadataTableCell className="max-w-0 truncate font-mono">
-              {item.value}
-            </SidebarMetadataTableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <SidebarPanelTable>
+      {items.map((item, index) => (
+        <SidebarPanelRow key={`${item.label}-${index}`}>
+          <SidebarPanelLabelCell nested={item.isNested}>
+            {item.label}
+          </SidebarPanelLabelCell>
+          <SidebarMetadataTableCell>{item.value}</SidebarMetadataTableCell>
+        </SidebarPanelRow>
+      ))}
+    </SidebarPanelTable>
   );
 }
 
@@ -178,76 +136,43 @@ function SidebarMetadataList({
   emptyMessage: string;
 }) {
   if (items.length === 0) {
-    return <SidebarMetadataEmpty message={emptyMessage} />;
+    return <SidebarPanelEmpty>{emptyMessage}</SidebarPanelEmpty>;
   }
   return (
-    <SidebarGroup className="p-0">
-      <SidebarMenu className="gap-0">
-        {items.map((item) => {
-          const inner = (
-            <>
-              {item.icon ? <item.icon className="size-3.5 shrink-0" /> : null}
-              <span className="flex-1 truncate">{item.label}</span>
+    <SidebarPanelList>
+      {items.map((item) => {
+        const hasMenu = (item.actions?.length ?? 0) > 0 || !!item.deleteAction;
+        return (
+          <SidebarPanelListItem key={item.id}>
+            <SidebarPanelListButton href={item.href} active={item.active}>
+              {item.icon ? <Icon icon={item.icon} size="3.5" /> : null}
+              <Text grow truncate>
+                {item.label}
+              </Text>
               {item.meta != null ? (
-                <span className="text-muted-foreground ml-auto shrink-0 font-mono text-xs">
+                <Text tone="muted" font="mono" size="xs" push shrink={false}>
                   {item.meta}
-                </span>
+                </Text>
               ) : null}
-            </>
-          );
-          const hasMenu =
-            (item.actions?.length ?? 0) > 0 || !!item.deleteAction;
-          return (
-            <SidebarMenuItem key={item.id} className="border-b last:border-b-0">
-              <SidebarMenuButton
-                asChild
-                isActive={item.active}
-                // Flat row treatment to match `SidebarMetadataTable`: no
-                // rounded corners, edge-to-edge, table-cell padding.
-                className="h-9 rounded-none px-2 group-has-data-[sidebar=menu-action]/menu-item:pr-2"
+            </SidebarPanelListButton>
+            {hasMenu ? (
+              <QuickActions
+                actions={item.actions}
+                deleteAction={item.deleteAction}
+                side="right"
+                align="start"
               >
-                {item.href ? (
-                  <Link href={item.href}>{inner}</Link>
-                ) : (
-                  <button type="button">{inner}</button>
-                )}
-              </SidebarMenuButton>
-              {hasMenu ? (
-                <QuickActions
-                  actions={item.actions}
-                  deleteAction={item.deleteAction}
-                  side="right"
-                  align="start"
-                >
-                  <SidebarMenuAction
-                    showOnHover
-                    // Solid backdrop + left-side gradient so the dots cover
-                    // the meta timestamp underneath when revealed.
-                    // `ring-inset` keeps the focus ring within the button so
-                    // it doesn't bleed past the sidebar's right edge.
-                    // V-center: the default action `top` is driven by a
-                    // `peer-data-[size=...]/menu-button` variant tuned for
-                    // the shorter button sizes; we use a taller `h-9` row,
-                    // so override the variant directly and re-anchor at 50%.
-                    className="bg-sidebar-accent before:from-sidebar-accent -translate-y-1/2 peer-data-[size=default]/menu-button:top-1/2 before:absolute before:inset-y-0 before:right-full before:-left-6 before:bg-gradient-to-l before:to-transparent focus-visible:ring-inset"
-                  >
-                    <More />
-                    <span className="sr-only">More</span>
-                  </SidebarMenuAction>
-                </QuickActions>
-              ) : null}
-            </SidebarMenuItem>
-          );
-        })}
-      </SidebarMenu>
-    </SidebarGroup>
+                <SidebarPanelListAction />
+              </QuickActions>
+            ) : null}
+          </SidebarPanelListItem>
+        );
+      })}
+    </SidebarPanelList>
   );
 }
 
-function SidebarMetadataTableCell({
-  className,
-  ...props
-}: React.ComponentProps<typeof TableCell>) {
+function SidebarMetadataTableCell({ children }: { children: React.ReactNode }) {
   const ref = React.useRef<HTMLTableCellElement>(null);
   const [isTruncated, setIsTruncated] = React.useState(false);
   const { copy, isCopied } = useCopyToClipboard();
@@ -260,8 +185,8 @@ function SidebarMetadataTableCell({
   }, [ref]);
 
   const handleClick = () => {
-    if (typeof props.children === "string") {
-      copy(props.children, { withToast: false, timeout: 1000 });
+    if (typeof children === "string") {
+      copy(children, { withToast: false, timeout: 1000 });
     }
   };
 
@@ -270,13 +195,9 @@ function SidebarMetadataTableCell({
   }, [isCopied]);
 
   return (
-    <TableCell
-      {...props}
+    <SidebarPanelValueCell
       ref={ref}
-      className={cn(
-        typeof props.children === "string" && "cursor-pointer",
-        className,
-      )}
+      copyable={typeof children === "string"}
       onClick={handleClick}
     >
       <TooltipProvider>
@@ -288,19 +209,19 @@ function SidebarMetadataTableCell({
               onPointerDown={(event) => event.preventDefault()}
               asChild
             >
-              <span className="block truncate">{props.children}</span>
+              <SidebarPanelValueText>{children}</SidebarPanelValueText>
             </TooltipTrigger>
             <TooltipContent
               onPointerDownOutside={(event) => event.preventDefault()}
               side="left"
             >
-              {isCopied ? "Copied" : props.children}
+              {isCopied ? "Copied" : children}
             </TooltipContent>
           </Tooltip>
         ) : (
-          props.children
+          children
         )}
       </TooltipProvider>
-    </TableCell>
+    </SidebarPanelValueCell>
   );
 }

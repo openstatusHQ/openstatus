@@ -2,10 +2,10 @@ import type { RouterOutputs } from "@openstatus/api";
 import { format } from "date-fns";
 import { ImageResponse } from "next/og";
 
-import { DESCRIPTION, TITLE } from "../../../../lib/metadata/shared-metadata";
-import { cn } from "../../../../lib/utils";
-import { api } from "../../../../trpc/server";
-import { SIZE } from "../utils";
+import { SIZE } from "@/app/api/og/utils";
+import { DESCRIPTION, TITLE } from "@/lib/metadata/shared-metadata";
+import { api } from "@/lib/trpc/http";
+import { cn } from "@/lib/utils";
 
 export const runtime = "edge";
 

@@ -168,8 +168,18 @@ function DataTableActionBarSelection<TData>({
   );
 }
 
+function DataTableActionBarSeparator() {
+  return (
+    <Separator
+      orientation="vertical"
+      className="hidden data-[orientation=vertical]:h-5 sm:block"
+    />
+  );
+}
+
 export {
   DataTableActionBar,
   DataTableActionBarAction,
   DataTableActionBarSelection,
+  DataTableActionBarSeparator,
 };

@@ -198,7 +198,7 @@ describe("handleSlackEvent", () => {
     expect(res.status).toBe(200);
     const publish = await waitForCall("views.publish");
     expect(publish).toBeDefined();
-    expect((publish?.args.view as { type: string }).type).toBe("home");
+    expect(publish?.args.view).toMatchObject({ type: "home" });
     expect(publish?.args.user_id).toBe("U1");
   });
 
@@ -728,7 +728,9 @@ describe("handleSlackEvent", () => {
     );
     expect(welcome?.args).toMatchObject({ channel: "D1", thread_ts: "2.2" });
     expect(welcome?.args.text as string).toContain("Approve");
-    expect((welcome?.args.blocks as unknown[]).length).toBeGreaterThan(0);
+    expect(
+      (welcome?.args.blocks as unknown[] | undefined)?.length,
+    ).toBeGreaterThan(0);
   });
 
   test("ignores events without channel", async () => {
@@ -1100,7 +1102,6 @@ describe("streaming the agent's answer", () => {
     text = "All five monitors are healthy.",
   ) {
     slackTestState.runAgentOverride = async (options: unknown) => {
-      // biome-ignore lint/suspicious/noExplicitAny: test double plumbing
       await drive((options as any).events);
       return {
         text,

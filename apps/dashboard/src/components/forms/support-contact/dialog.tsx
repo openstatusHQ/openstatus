@@ -10,7 +10,7 @@ import { useIsMobile } from "@openstatus/ui/hooks/use-mobile";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ContactForm, type FormValues } from "./form";

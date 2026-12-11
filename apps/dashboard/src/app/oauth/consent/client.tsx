@@ -5,12 +5,14 @@ import {
   type SettableScope,
   scopePresets,
 } from "@openstatus/db/src/schema/api-keys/constants";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -20,6 +22,16 @@ import { useQueryStates } from "nuqs";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { InlineCode } from "@/components/common/inline/code";
+import { SelectTriggerFull } from "@/components/content/form/layout";
+import {
+  AuthPanel,
+  AuthPanelContent,
+  AuthPanelDescription,
+  AuthPanelHeader,
+  AuthPanelNote,
+  AuthPanelTitle,
+} from "@/components/content/layout/auth-panel";
 import { coversAll } from "@/components/forms/api-scopes/label";
 import {
   type ScopePresetOption,
@@ -101,75 +113,69 @@ function ConsentForm({
 
   if (workspaces.length === 0) {
     return (
-      <div className="my-16 grid w-full max-w-lg gap-6 text-center">
-        <h1 className="font-cal text-3xl tracking-tight">
-          Create your first workspace
-        </h1>
-        <p className="font-commit-mono text-muted-foreground text-sm text-pretty">
-          <strong>{clientName}</strong> needs a workspace to connect to. Create
-          one, then start the connection again from your client.
-        </p>
-        <div className="flex justify-center gap-2">
+      <AuthPanel align="center">
+        <AuthPanelTitle>Create your first workspace</AuthPanelTitle>
+        <AuthPanelDescription>
+          <Text as="strong">{clientName}</Text> needs a workspace to connect to.
+          Create one, then start the connection again from your client.
+        </AuthPanelDescription>
+        <Stack direction="row" justify="center" gap="2">
           <Button asChild>
             <Link href="/onboarding">Create workspace</Link>
           </Button>
           <Button variant="outline" onClick={deny} disabled={decide.isPending}>
             Cancel
           </Button>
-        </div>
-      </div>
+        </Stack>
+      </AuthPanel>
     );
   }
 
   return (
-    <div className="my-16 grid w-full max-w-lg gap-6">
-      <div className="flex flex-col gap-1 text-center">
-        <h1 className="font-cal text-3xl tracking-tight">
-          Connect {clientName}
-        </h1>
-        <p className="font-commit-mono text-muted-foreground text-sm text-pretty">
-          <strong>{clientName}</strong> wants to access your openstatus
+    <AuthPanel>
+      <AuthPanelHeader>
+        <AuthPanelTitle>Connect {clientName}</AuthPanelTitle>
+        <AuthPanelDescription>
+          <Text as="strong">{clientName}</Text> wants to access your openstatus
           workspace through the MCP server.
-        </p>
+        </AuthPanelDescription>
         {clientOrigin ? (
-          <p className="font-commit-mono text-muted-foreground text-xs">
-            Verified app from <strong>{clientOrigin}</strong>
-          </p>
+          <Text as="p" font="commit-mono" tone="muted" size="xs">
+            Verified app from <Text as="strong">{clientOrigin}</Text>
+          </Text>
         ) : (
-          <p className="font-commit-mono text-muted-foreground text-xs">
+          <Text as="p" font="commit-mono" tone="muted" size="xs">
             Self-registered app. Check the name matches the client you are
             using.
-          </p>
+          </Text>
         )}
-      </div>
-      <div className="grid gap-4 p-4">
-        <div className="grid gap-2">
-          <label htmlFor="workspace" className="text-sm font-medium">
+      </AuthPanelHeader>
+      <AuthPanelContent>
+        <Grid gap="2">
+          <Text as="label" htmlFor="workspace" size="sm" weight="medium">
             Workspace
-          </label>
+          </Text>
           <Select
             value={workspaceId === null ? "" : String(workspaceId)}
             onValueChange={(value) => setWorkspaceId(Number(value))}
           >
-            <SelectTrigger id="workspace" className="w-full">
+            <SelectTriggerFull id="workspace">
               <SelectValue placeholder="Select a workspace" />
-            </SelectTrigger>
+            </SelectTriggerFull>
             <SelectContent>
               {workspaces.map((ws) => (
                 <SelectItem key={ws.id} value={String(ws.id)}>
                   {ws.slug}
-                  {ws.name ? (
-                    <span className="text-muted-foreground"> ({ws.name})</span>
-                  ) : null}
+                  {ws.name ? <Text tone="muted"> ({ws.name})</Text> : null}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-2">
-          <p id="oauth-scope-label" className="text-sm font-medium">
+        </Grid>
+        <Grid gap="2">
+          <Text as="p" id="oauth-scope-label" size="sm" weight="medium">
             Access
-          </p>
+          </Text>
           <ScopePicker
             aria-labelledby="oauth-scope-label"
             value={scope}
@@ -177,8 +183,8 @@ function ConsentForm({
             presets={presets}
             allowed={requestedScope}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
+        </Grid>
+        <Grid cols="2" gap="2">
           <Button variant="outline" onClick={deny} disabled={decide.isPending}>
             {pending === false ? "Cancelling…" : "Deny"}
           </Button>
@@ -190,12 +196,12 @@ function ConsentForm({
           >
             {pending === true ? "Connecting…" : "Approve"}
           </Button>
-        </div>
-      </div>
-      <p className="text-muted-foreground mx-auto max-w-md px-8 text-center text-xs text-pretty">
+        </Grid>
+      </AuthPanelContent>
+      <AuthPanelNote>
         You can revoke this connection any time from{" "}
-        <code>{"Settings > Integrations"}</code>.
-      </p>
-    </div>
+        <InlineCode>{"Settings > Integrations"}</InlineCode>.
+      </AuthPanelNote>
+    </AuthPanel>
   );
 }

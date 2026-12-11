@@ -1,15 +1,25 @@
 "use client";
 
-import { cn } from "@openstatus/ui/lib/utils";
-import Link from "next/link";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { useQuery } from "@tanstack/react-query";
 
-import { api } from "../../../../trpc/rq-client";
-import { ServiceStatusLabel } from "../external-service-pill";
-import { StatusSection } from "../service-blocks";
-import { formatRelative, isFresh, isProblem, problemRank } from "../utils";
+import {
+  formatRelative,
+  isFresh,
+  isProblem,
+  problemRank,
+} from "@/app/(landing)/status/utils";
+import { StatusSection } from "@/components/content/status/directory";
+import { ServiceStatusLabel } from "@/components/content/status/external-service-pill";
+import {
+  StatusMoreLink,
+  StatusRow,
+  StatusRowDetail,
+  StatusRowGroup,
+  StatusRowList,
+} from "@/components/content/status/service";
+import { useTRPC } from "@/lib/trpc/client";
 
-const ROW =
-  "hover:bg-muted! grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-3 py-2 no-underline! transition-colors duration-150 motion-reduce:transition-none";
 const AFFECTED_SHOWN = 8;
 
 export function AffectedNow({
@@ -23,11 +33,17 @@ export function AffectedNow({
   statusPageUrl: string;
   days: number;
 }) {
-  const [components] = api.externalService.components.useSuspenseQuery({
-    slug,
-    days,
-  });
-  const [incidents] = api.externalService.incidents.useSuspenseQuery({ slug });
+  const trpc = useTRPC();
+  const { data: components } = useQuery(
+    trpc.externalService.components.queryOptions({
+      slug,
+      days,
+    }),
+  );
+  const { data: incidents } = useQuery(
+    trpc.externalService.incidents.queryOptions({ slug }),
+  );
+  if (!components || !incidents) return null;
 
   // Only fresh readings count as "right now"; the list keeps components
   // seen in the last 24h, so an old outage could otherwise linger here.
@@ -45,58 +61,52 @@ export function AffectedNow({
       count={affected.length > 0 ? String(affected.length) : undefined}
     >
       {active.length > 0 ? (
-        <div className="border-border bg-border [&>*]:bg-background grid grid-cols-1 gap-px border bg-clip-padding">
+        <StatusRowList>
           {active.map((inc) => (
-            <a
+            <StatusRow
               key={inc.id}
               href={inc.shortlink ?? `${statusPageUrl}/incidents/${inc.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={ROW}
+              external
             >
-              <span className="text-foreground truncate font-medium">
+              <Text tone="foreground" weight="medium" truncate>
                 {inc.name}
-              </span>
-              <span className="text-warning text-xs capitalize">
+              </Text>
+              <Text tone="warning" size="xs" transform="capitalize">
                 {inc.status.replaceAll("_", " ")}
-              </span>
-              <span className="text-muted-foreground col-span-2 text-sm">
+              </Text>
+              <StatusRowDetail>
                 Open incident on {serviceName}&apos;s status page, started{" "}
                 {formatRelative(Date.parse(inc.startedAt ?? inc.createdAt))}
-              </span>
-            </a>
+              </StatusRowDetail>
+            </StatusRow>
           ))}
-        </div>
+        </StatusRowList>
       ) : null}
       {affected.length > 0 ? (
-        <div className="border-border bg-border [&>*]:bg-background grid grid-cols-1 gap-px border bg-clip-padding">
+        <StatusRowList>
           {affected.slice(0, AFFECTED_SHOWN).map((c) => (
-            <Link
-              prefetch={false}
-              key={c.id}
-              href={`/status/${slug}/${c.slug}`}
-              className={cn(ROW)}
-            >
-              <span className="truncate">
+            <StatusRow key={c.id} href={`/status/${slug}/${c.slug}`}>
+              <Text truncate>
                 {c.groupName ? (
-                  <span className="text-muted-foreground hidden sm:inline">
-                    {c.groupName} /{" "}
-                  </span>
+                  <StatusRowGroup>{c.groupName} / </StatusRowGroup>
                 ) : null}
-                <span className="text-foreground font-medium">{c.name}</span>
-              </span>
-              <ServiceStatusLabel indicator={c.indicator} status={c.status} />
-            </Link>
+                <Text tone="foreground" weight="medium">
+                  {c.name}
+                </Text>
+              </Text>
+              <ServiceStatusLabel
+                indicator={c.indicator}
+                status={c.status}
+                align="right"
+              />
+            </StatusRow>
           ))}
-        </div>
+        </StatusRowList>
       ) : null}
       {affected.length > AFFECTED_SHOWN ? (
-        <a
-          href="#components"
-          className="text-muted-foreground hover:text-foreground m-0 text-sm underline underline-offset-4"
-        >
+        <StatusMoreLink href="#components">
           and {affected.length - AFFECTED_SHOWN} more, see all components
-        </a>
+        </StatusMoreLink>
       ) : null}
     </StatusSection>
   );

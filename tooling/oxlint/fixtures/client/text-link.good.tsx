@@ -1,6 +1,6 @@
 import NextLink from "next/link";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 
 export function Host() {
   return (

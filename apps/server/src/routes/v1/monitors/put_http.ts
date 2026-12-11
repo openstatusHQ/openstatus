@@ -3,6 +3,7 @@ import { Events } from "@openstatus/analytics";
 import { serialize } from "@openstatus/assertions";
 import { and, db, eq, isNull } from "@openstatus/db";
 import { monitor } from "@openstatus/db/src/schema";
+import { pruneRegionStatuses } from "@openstatus/services/monitor";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { trackMiddleware } from "@/libs/middlewares";
@@ -132,6 +133,7 @@ export function registerPutHTTPMonitor(api: typeof monitorsApi) {
       .where(eq(monitor.id, Number(_monitor.id)))
       .returning()
       .get();
+    await pruneRegionStatuses({ tx: db, before: _monitor, after: _newMonitor });
 
     const otelHeader = _newMonitor.otelHeaders
       ? z

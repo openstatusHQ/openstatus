@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { MONITOR_TABS } from "@/app/(dashboard)/monitors/[id]/constants";
+import { routeContext } from "@/components/command-menu/route-context";
 
-import { routeContext } from "../route-context";
 import type { CurrentPageData } from "./current-page";
 import { currentPageGroup } from "./current-page";
 import { INCIDENT_ANCHORS } from "./incident-scope";

@@ -14,17 +14,20 @@ import {
   getUnrelatedPages,
   getUseCasePages,
   isIndexable,
-} from "../content/utils";
-import type { Metadata } from "../content/utils/schema";
+} from "@/content/utils";
+import type { Metadata } from "@/content/utils/schema";
 import {
   PAGES_SITEMAP_ID,
   componentChunk,
   componentChunkIndex,
   listComponentEntries,
-  listLiveServices,
+  listLiveServiceSlugs,
   sitemapIds,
-} from "../lib/sitemap";
+} from "@/lib/sitemap";
 
+// The reads behind the service lists are uncached fetches (Redis, Tinybird),
+// which would otherwise turn this prerendered route into an on-demand one.
+export const dynamic = "force-static";
 export const revalidate = 3600;
 
 const modified = (m: Metadata) => m.updatedAt ?? m.publishedAt;
@@ -57,10 +60,10 @@ export default async function sitemap(props: {
 }
 
 async function pageEntries(): Promise<MetadataRoute.Sitemap> {
-  const externalServices = await listLiveServices();
+  const externalServices = await listLiveServiceSlugs();
   const externalServiceEntries: MetadataRoute.Sitemap = externalServices.map(
-    (s) => ({
-      url: `https://www.openstatus.dev/status/${s.slug}`,
+    (slug) => ({
+      url: `https://www.openstatus.dev/status/${slug}`,
       lastModified: new Date().toISOString().slice(0, 10),
       changeFrequency: "hourly" as const,
       priority: 0.7,
