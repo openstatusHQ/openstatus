@@ -13,10 +13,11 @@ import {
 
 import { Note, NoteButtonClose } from "@/components/common/note/note";
 
+// null outside a provider: a lone note then falls back to its own cookie
 const DismissedNotesContext = createContext<{
   dismissed: string[];
   dismiss: (cookieKey: string) => void;
-}>({ dismissed: [], dismiss: () => {} });
+} | null>(null);
 
 /** Dismissed `note_*` cookie keys, shared so a group sees a dismissal at once. */
 export function DismissedNotesProvider({
@@ -53,11 +54,14 @@ export function NoteDismissible({
   // the layout seeds dismissed state only for cookies matching this prefix
   cookieKey: `note_${string}`;
 }) {
-  const { dismissed, dismiss } = useContext(DismissedNotesContext);
+  const notes = useContext(DismissedNotesContext);
   // no config: the hook's number `expires` builds an invalid cookie (session-only); the bare setter uses a valid 1y expiry
-  const [, setCookie] = useCookieState<"true" | "false">(cookieKey);
+  const [cookie, setCookie] = useCookieState<"true" | "false">(cookieKey);
 
-  if (dismissed.includes(cookieKey)) return null;
+  const hidden = notes
+    ? notes.dismissed.includes(cookieKey)
+    : cookie === "false";
+  if (hidden) return null;
 
   return (
     <Note {...props}>
@@ -65,7 +69,7 @@ export function NoteDismissible({
       <NoteButtonClose
         onClick={() => {
           setCookie("false");
-          dismiss(cookieKey);
+          notes?.dismiss(cookieKey);
         }}
       />
     </Note>
@@ -75,13 +79,14 @@ export function NoteDismissible({
 /**
  * Shows one banner at a time: the first child `NoteDismissible` not yet
  * dismissed. Order the children by priority; dismissing one shows the next.
+ * Needs a `DismissedNotesProvider` above it to know what was dismissed.
  */
 export function NoteDismissibleGroup({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { dismissed } = useContext(DismissedNotesContext);
+  const dismissed = useContext(DismissedNotesContext)?.dismissed ?? [];
   const first = Children.toArray(children).find(
     (child) =>
       isValidElement<{ cookieKey?: unknown }>(child) &&
