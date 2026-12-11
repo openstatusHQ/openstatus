@@ -115,9 +115,21 @@ export async function generateStatusIndexMarkdown(): Promise<string> {
   );
 }
 
-export async function generateStatusDetailMarkdown(
+type ServiceArgs = Parameters<typeof renderServiceMarkdown>[0];
+type ComponentArgs = Parameters<typeof renderComponentMarkdown>[0];
+
+// `moved`: the slug asked for is an alias of the canonical one.
+export type StatusDetail =
+  | { moved: { slug: string; name: string } }
+  | { args: ServiceArgs; reports: Reports | null };
+
+export type StatusComponentDetail =
+  | { moved: { serviceSlug: string; componentSlug: string; name: string } }
+  | { args: ComponentArgs };
+
+export async function loadStatusDetail(
   slug: string,
-): Promise<string | null> {
+): Promise<StatusDetail | null> {
   const queryClient = getQueryClient();
   const detail = await queryClient
     .fetchQuery(
@@ -130,12 +142,7 @@ export async function generateStatusDetailMarkdown(
   if (!detail) return null;
   const { service, latest, effective } = detail;
   if (service.slug !== slug) {
-    const canonical = `/status/${service.slug}`;
-    return `${frontmatter({
-      title: `${service.name} Status`,
-      url: canonicalUrl(canonical),
-      description: `This service moved to ${canonical}.`,
-    })}# Redirect\n\nThis service moved. Canonical: [${canonical}.md](${canonical}.md)\n`;
+    return { moved: { slug: service.slug, name: service.name } };
   }
 
   const [recentRes, compRes, reportsRes] = await Promise.allSettled([
@@ -152,55 +159,84 @@ export async function generateStatusDetailMarkdown(
   ]);
   const recent = settled(recentRes, { supported: false, incidents: [] });
   const comps = settled(compRes, { supported: false, components: [] });
-  const reports = settled(reportsRes, null);
 
   const checkedAt = latest?.lastFetchedAt ?? 0;
   const message = latest?.statusMessage.trim() ?? "";
 
-  let md = frontmatter({
-    title: `Is ${service.name} down? ${service.name} status`,
-    url: canonicalUrl(`/status/${slug}`),
-    description: `Live ${service.name} status, what is affected right now, uptime over the last ${HISTORY_DAYS} days and recent incidents, tracked by openstatus.`,
-  });
-  md += renderServiceMarkdown({
-    name: service.name,
-    slug: service.slug,
-    url: service.url,
-    statusPageUrl: service.statusPageUrl,
-    description: service.description,
-    effective,
-    checkedAt,
-    stale: checkedAt > 0 && !isFresh(checkedAt),
-    providerMessage: GENERIC_MESSAGES.has(message.toLowerCase())
-      ? null
-      : message,
-    reporters: detail.reports.reporters,
-    windowMinutes: REPORT_WINDOW_MINUTES,
-    activeIncidents: detail.overlayIncidents
-      .filter((i) => i.resolvedAt == null)
-      .map((i) => toMdIncident(i, service.statusPageUrl)),
-    recentIncidents: recent.supported
-      ? recent.incidents.map((i) => toMdIncident(i, service.statusPageUrl))
-      : null,
-    components: comps.supported ? comps.components : null,
-    history: detail.history,
-    historyDays: HISTORY_DAYS,
-  });
+  return {
+    reports: settled(reportsRes, null),
+    args: {
+      name: service.name,
+      slug: service.slug,
+      url: service.url,
+      statusPageUrl: service.statusPageUrl,
+      description: service.description,
+      effective,
+      checkedAt,
+      stale: checkedAt > 0 && !isFresh(checkedAt),
+      providerMessage: GENERIC_MESSAGES.has(message.toLowerCase())
+        ? null
+        : message,
+      reporters: detail.reports.reporters,
+      windowMinutes: REPORT_WINDOW_MINUTES,
+      activeIncidents: detail.overlayIncidents
+        .filter((i) => i.resolvedAt == null)
+        .map((i) => toMdIncident(i, service.statusPageUrl)),
+      recentIncidents: recent.supported
+        ? recent.incidents.map((i) => toMdIncident(i, service.statusPageUrl))
+        : null,
+      components: comps.supported ? comps.components : null,
+      history: detail.history,
+      historyDays: HISTORY_DAYS,
+    },
+  };
+}
 
-  if (reports) md += renderReportsMarkdown(service.name, reports);
+/** The page without frontmatter or the site-relative links footer. */
+export function renderStatusDetailBody(
+  detail: Extract<StatusDetail, { args: unknown }>,
+): string {
+  let md = renderServiceMarkdown(detail.args);
+  if (detail.reports) {
+    md += renderReportsMarkdown(detail.args.name, detail.reports);
+  }
+  return md;
+}
+
+export async function generateStatusDetailMarkdown(
+  slug: string,
+): Promise<string | null> {
+  const detail = await loadStatusDetail(slug);
+  if (!detail) return null;
+  if ("moved" in detail) {
+    const canonical = `/status/${detail.moved.slug}`;
+    return `${frontmatter({
+      title: `${detail.moved.name} Status`,
+      url: canonicalUrl(canonical),
+      description: `This service moved to ${canonical}.`,
+    })}# Redirect\n\nThis service moved. Canonical: [${canonical}.md](${canonical}.md)\n`;
+  }
+  const { name, statusPageUrl } = detail.args;
+
+  let md = frontmatter({
+    title: `Is ${name} down? ${name} status`,
+    url: canonicalUrl(`/status/${slug}`),
+    description: `Live ${name} status, what is affected right now, uptime over the last ${HISTORY_DAYS} days and recent incidents, tracked by openstatus.`,
+  });
+  md += renderStatusDetailBody(detail);
 
   md += "## Links\n\n";
-  md += `- HTML page: /status/${service.slug}\n`;
-  md += `- Upstream: ${service.statusPageUrl}\n`;
+  md += `- HTML page: /status/${slug}\n`;
+  md += `- Upstream: ${statusPageUrl}\n`;
   md += "- All services: /status.md\n";
 
   return md;
 }
 
-export async function generateStatusComponentMarkdown(
+export async function loadStatusComponent(
   serviceSlug: string,
   componentSlug: string,
-): Promise<string | null> {
+): Promise<StatusComponentDetail | null> {
   const { service, component, history, incidents } =
     await getQueryClient().fetchQuery(
       trpc.externalService.component.queryOptions({
@@ -210,46 +246,68 @@ export async function generateStatusComponentMarkdown(
       }),
     );
   if (!service || !component) return null;
-  const canonical = `/status/${service.slug}/${component.slug}`;
   if (service.slug !== serviceSlug || component.slug !== componentSlug) {
+    return {
+      moved: {
+        serviceSlug: service.slug,
+        componentSlug: component.slug,
+        name: component.name,
+      },
+    };
+  }
+
+  const checkedAt = component.lastFetchedAt;
+  // A reading older than 2 hours is not "now": show unknown, not a past status.
+  const fresh = isFresh(checkedAt);
+
+  return {
+    args: {
+      serviceName: service.name,
+      serviceSlug: service.slug,
+      statusPageUrl: service.statusPageUrl,
+      fullName: getComponentFullName(service.name, component.name),
+      component: {
+        ...component,
+        indicator: fresh ? component.indicator : "",
+        status: fresh ? component.status : "",
+      },
+      escalated: fresh && component.escalated,
+      checkedAt,
+      stale: checkedAt > 0 && !fresh,
+      reporters: component.reporters,
+      windowMinutes: REPORT_WINDOW_MINUTES,
+      incidents: incidents.map((i) => toMdIncident(i, service.statusPageUrl)),
+      history,
+      historyDays: HISTORY_DAYS,
+    },
+  };
+}
+
+export async function generateStatusComponentMarkdown(
+  serviceSlug: string,
+  componentSlug: string,
+): Promise<string | null> {
+  const detail = await loadStatusComponent(serviceSlug, componentSlug);
+  if (!detail) return null;
+  if ("moved" in detail) {
+    const canonical = `/status/${detail.moved.serviceSlug}/${detail.moved.componentSlug}`;
     return `${frontmatter({
-      title: `${component.name} Status`,
+      title: `${detail.moved.name} Status`,
       url: canonicalUrl(canonical),
       description: `This component moved to ${canonical}.`,
     })}# Redirect\n\nThis component moved. Canonical: [${canonical}.md](${canonical}.md)\n`;
   }
-
-  const fullName = getComponentFullName(service.name, component.name);
-  const checkedAt = component.lastFetchedAt;
-  // A reading older than 2 hours is not "now": show unknown, not a past status.
-  const fresh = isFresh(checkedAt);
+  const { fullName } = detail.args;
+  const canonical = `/status/${serviceSlug}/${componentSlug}`;
 
   let md = frontmatter({
     title: `Is ${fullName} down? ${fullName} status`,
     url: canonicalUrl(canonical),
     description: `Live ${fullName} status, uptime over the last ${HISTORY_DAYS} days and recent incidents, tracked by openstatus.`,
   });
-  md += renderComponentMarkdown({
-    serviceName: service.name,
-    serviceSlug: service.slug,
-    statusPageUrl: service.statusPageUrl,
-    fullName,
-    component: {
-      ...component,
-      indicator: fresh ? component.indicator : "",
-      status: fresh ? component.status : "",
-    },
-    escalated: fresh && component.escalated,
-    checkedAt,
-    stale: checkedAt > 0 && !fresh,
-    reporters: component.reporters,
-    windowMinutes: REPORT_WINDOW_MINUTES,
-    incidents: incidents.map((i) => toMdIncident(i, service.statusPageUrl)),
-    history,
-    historyDays: HISTORY_DAYS,
-  });
+  md += renderComponentMarkdown(detail.args);
   md += "## Links\n\n";
   md += `- HTML page: ${canonical}\n`;
-  md += `- Service: /status/${service.slug}.md\n`;
+  md += `- Service: /status/${serviceSlug}.md\n`;
   return md;
 }

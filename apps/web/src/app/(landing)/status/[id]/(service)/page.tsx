@@ -9,6 +9,7 @@ import {
   StatusPage,
 } from "@/components/content/status/directory";
 import { ButtonLink } from "@/content/mdx-components/button-link";
+import { statusMcpPrompt } from "@/lib/mcp/status-prompt";
 import { APP_URL } from "@/lib/metadata/shared-metadata";
 
 import { ServiceDetail } from "./client";
@@ -28,7 +29,10 @@ export default async function Page(args: { params: Promise<{ id: string }> }) {
         limit={8}
       />
 
-      <AgentHint markdownPath={`/status/${id}.md`} />
+      <AgentHint
+        markdownPath={`/status/${id}.md`}
+        prompt={statusMcpPrompt({ service: id })}
+      />
 
       <StatusCallout>
         <StatusCalloutTitle>Looking for a status page?</StatusCalloutTitle>

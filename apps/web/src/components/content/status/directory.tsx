@@ -16,6 +16,7 @@ import {
 } from "@/components/content/listing/box";
 import { CustomLink } from "@/content/mdx-components/custom-link";
 
+import { AgentPromptCopy } from "./agent-prompt-copy";
 import { ServiceStatusLabel } from "./external-service-pill";
 
 export type ServiceItem = {
@@ -301,9 +302,19 @@ export function StatusSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function AgentHint({ markdownPath }: { markdownPath: string }) {
+export function AgentHint({
+  markdownPath,
+  prompt,
+}: {
+  markdownPath: string;
+  /** What a reader pastes into an assistant to ask about this page. */
+  prompt: string;
+}) {
   return (
-    <p className="not-prose text-muted-foreground m-0 text-sm">
+    <p
+      data-slot="agent-hint"
+      className="not-prose text-muted-foreground m-0 text-sm"
+    >
       For agents: this page as Markdown at{" "}
       <a
         className="text-foreground underline underline-offset-4"
@@ -311,7 +322,14 @@ export function AgentHint({ markdownPath }: { markdownPath: string }) {
       >
         {markdownPath}
       </a>
-      .
+      , or as tools on the MCP server at{" "}
+      <a
+        className="text-foreground underline underline-offset-4"
+        href="/mcp/status"
+      >
+        /mcp/status
+      </a>
+      . <AgentPromptCopy prompt={prompt} />
     </p>
   );
 }

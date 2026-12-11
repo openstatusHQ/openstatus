@@ -406,3 +406,25 @@ Connecting and revoking an app are audited too, as `oauth_grant.create` and `oau
 ## Rate limits
 
 MCP requests share the per-token limits of the HTTP API. A rejected request gets a plain `429` with a `Retry-After` header rather than a JSON-RPC error; see [API rate limits](/docs/reference/api-rate-limits).
+
+## Public status server
+
+A second, separate server answers "is X down?" for the 3,000+ third-party services in the [status directory](/status). It needs no account, no key and no OAuth, and it holds no workspace tools.
+
+```
+https://www.openstatus.dev/mcp/status
+```
+
+The transport is **Streamable HTTP** (stateless) and accepts `POST` only, one JSON-RPC call per request. Every tool is read-only and returns both markdown and structured content.
+
+- `get_status`: current status of one service by name or slug. It covers the answer, affected components, open and recent incidents, user reports and the last 45 days. Pass `component` for a single component. `found` is `false` for an unknown or ambiguous name, and `candidates` lists the matching slugs.
+- `search_services`: find tracked services by name, slug or alias, each with its current status.
+- `list_current_outages`: services having issues right now, worst first. It covers provider-reported outages, degradations and maintenance, plus spikes in user reports.
+
+The answers are the same ones the `/status` pages and their `.md` versions give. Requests are limited to 60 per minute and 1,000 per hour per IP address; a rejected request gets a `429` with a `Retry-After` header.
+
+Add it to Claude Code:
+
+```bash
+claude mcp add --transport http openstatus-status https://www.openstatus.dev/mcp/status
+```

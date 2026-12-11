@@ -16,6 +16,7 @@ import {
 } from "@/components/content/status/directory";
 import { ButtonLink } from "@/content/mdx-components/button-link";
 import { sections } from "@/content/sections";
+import { statusMcpPrompt } from "@/lib/mcp/status-prompt";
 import {
   APP_URL,
   BASE_URL,
@@ -88,7 +89,7 @@ export default async function Page(props: PageProps) {
 
       <Client />
 
-      <AgentHint markdownPath="/status.md" />
+      <AgentHint markdownPath="/status.md" prompt={statusMcpPrompt(null)} />
 
       <StatusCallout>
         <StatusCalloutTitle>Looking for a status page?</StatusCalloutTitle>
