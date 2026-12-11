@@ -196,7 +196,11 @@ export async function GET(
       subtitle: `Latency · ${scope}`,
       figures: SHARE_PERCENTILES.map((key) => ({
         label: key.toUpperCase(),
-        value: current ? formatMilliseconds(current[key] ?? 0) : "—",
+        // no samples is not zero latency
+        value:
+          current && current[key] !== null && current[key] !== undefined
+            ? formatMilliseconds(current[key])
+            : "—",
         dot: PERCENTILE_COLORS[key],
       })),
       plot: ({ width, height, colors }) =>

@@ -177,8 +177,12 @@ export function StatusBars({
           }
           const share = (n: number) =>
             n === 0 ? 0 : Math.max(n / total, MIN_PX / plot);
-          const error = share(bar.error);
-          const degraded = share(bar.degraded);
+          // the minimum sliver can push the two over the bar: the larger gives way
+          const over = Math.max(share(bar.error) + share(bar.degraded) - 1, 0);
+          const error =
+            share(bar.error) - (bar.error >= bar.degraded ? over : 0);
+          const degraded =
+            share(bar.degraded) - (bar.error >= bar.degraded ? 0 : over);
           const parts: [number, string][] = [
             [error, colors.destructive],
             [degraded, colors.warning],

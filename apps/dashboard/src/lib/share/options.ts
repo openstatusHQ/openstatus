@@ -21,9 +21,11 @@ export const pick = <T extends string>(
   fallback: T,
 ): T => values.find((v) => v === value) ?? fallback;
 
-/** A route's id segment as a number; null unless it is digits only, so `12abc` is not monitor 12. */
+/** A route's id segment as a number; null unless it is digits only and an exact integer, so `12abc` is not monitor 12. */
 export const parseShareId = (value: string) =>
-  /^\d+$/.test(value) ? Number(value) : null;
+  /^\d+$/.test(value) && Number.isSafeInteger(Number(value))
+    ? Number(value)
+    : null;
 
 /** No such thing to draw: a malformed id answers like an unknown one. */
 export const shareNotFound = () => new Response("Not found", { status: 404 });
