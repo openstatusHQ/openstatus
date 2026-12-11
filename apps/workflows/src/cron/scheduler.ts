@@ -42,7 +42,7 @@ function boundedResult(result: unknown): unknown {
   );
 }
 
-type ScheduledTask = {
+export type ScheduledTask = {
   name: string;
   expression: string;
   run: () => Promise<unknown>;
@@ -136,7 +136,13 @@ function startCheckIn(task: ScheduledTask) {
   });
 }
 
-function scheduleTask(task: ScheduledTask): RunningTask {
+export function scheduleTask(
+  task: ScheduledTask,
+  options?: {
+    startCheckInFn?: typeof startCheckIn;
+    schedule?: Schedule.Schedule<unknown, unknown>;
+  },
+): RunningTask {
   const attempt = Effect.tryPromise({
     try: () => track(task),
     catch: (error) =>
@@ -155,47 +161,85 @@ function scheduleTask(task: ScheduledTask): RunningTask {
           ),
         );
 
+  const checkInStarter = options?.startCheckInFn ?? startCheckIn;
+
   const body = Effect.suspend(() => {
-    const checkIn = startCheckIn(task);
+    // A throw here would be a defect that `Effect.catch` skips, ending the
+    // schedule for good, so a Sentry failure only costs this run's check-in.
+    let checkIn: ReturnType<typeof checkInStarter>;
+    try {
+      checkIn = checkInStarter(task);
+    } catch (error) {
+      logger.error("Scheduled task check-in start failed", {
+        task: task.name,
+        error_message: error instanceof Error ? error.message : String(error),
+      });
+      checkIn = undefined;
+    }
     const startedAt = Date.now();
     return bounded.pipe(
       Effect.tap((result) =>
-        Effect.promise(async () => {
-          // check-in first: if it throws, the catch below emits the only event
-          await checkIn?.cronCompleted();
-          emitTaskEvent(task, startedAt, "success", {
-            result: boundedResult(result),
-          });
+        Effect.tryPromise({
+          try: async () => {
+            // check-in first: if it throws, the catch below emits the only event
+            await checkIn?.cronCompleted();
+            emitTaskEvent(task, startedAt, "success", {
+              result: boundedResult(result),
+            });
+          },
+          catch: (error) =>
+            error instanceof Error ? error : new Error(String(error)),
         }),
       ),
       Effect.catch((error) =>
-        Effect.promise(async () => {
-          emitTaskEvent(task, startedAt, "error", {
-            error_message: error.message,
-          });
-          logger.error("Scheduled task failed", {
-            task: task.name,
-            error_message: error.message,
-          });
-          Sentry.captureException(error);
-          await checkIn?.cronFailed();
-        }),
+        Effect.tryPromise({
+          try: async () => {
+            emitTaskEvent(task, startedAt, "error", {
+              error_message: error.message,
+            });
+            logger.error("Scheduled task failed", {
+              task: task.name,
+              error_message: error.message,
+            });
+            Sentry.captureException(error);
+            await checkIn?.cronFailed();
+          },
+          catch: (checkInError) =>
+            checkInError instanceof Error
+              ? checkInError
+              : new Error(String(checkInError)),
+        }).pipe(
+          Effect.catch((checkInError) =>
+            Effect.sync(() => {
+              logger.error("Scheduled task error handler failed", {
+                task: task.name,
+                error_message: checkInError.message,
+              });
+            }),
+          ),
+        ),
       ),
     );
   });
 
   return Effect.runFork(
-    Effect.repeat(body, Schedule.cron(task.expression)).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          logger.error("Scheduled task stopped", {
-            task: task.name,
-            error_message: String(error),
-          });
-          Sentry.captureException(
-            new Error(`Scheduled task ${task.name} stopped: ${String(error)}`),
-          );
-        }),
+    Effect.schedule(
+      body,
+      options?.schedule ?? Schedule.cron(task.expression),
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.failCause(cause)
+          : Effect.sync(() => {
+              const message = Cause.pretty(cause);
+              logger.error("Scheduled task stopped", {
+                task: task.name,
+                error_message: message,
+              });
+              Sentry.captureException(
+                new Error(`Scheduled task ${task.name} stopped: ${message}`),
+              );
+            }),
       ),
     ),
   );
@@ -203,7 +247,7 @@ function scheduleTask(task: ScheduledTask): RunningTask {
 
 export function startScheduler(): void {
   if (running.length > 0) return;
-  running = SCHEDULED_TASKS.map(scheduleTask);
+  running = SCHEDULED_TASKS.map((task) => scheduleTask(task));
   logger.info("Started in-process scheduler", {
     tasks: SCHEDULED_TASKS.map((task) => `${task.name}@${task.expression}`),
   });
