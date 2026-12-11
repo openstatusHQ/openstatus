@@ -1,7 +1,7 @@
 "use client";
 
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
-import { createContext, useContext } from "react";
+import { Children, createContext, isValidElement, useContext } from "react";
 
 import { Note, NoteButtonClose } from "@/components/common/note/note";
 
@@ -45,4 +45,23 @@ export function NoteDismissible({
       <NoteButtonClose onClick={() => setOpen("false")} />
     </Note>
   );
+}
+
+/**
+ * Shows one banner at a time: the first child `NoteDismissible` not yet
+ * dismissed. Order the children by priority; the next one appears on the
+ * next page load after the current one is dismissed.
+ */
+export function NoteDismissibleGroup({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const dismissed = useContext(DismissedNotesContext);
+  const first = Children.toArray(children).find(
+    (child) =>
+      isValidElement<{ cookieKey?: string }>(child) &&
+      !dismissed.includes(child.props.cookieKey ?? ""),
+  );
+  return first ?? null;
 }

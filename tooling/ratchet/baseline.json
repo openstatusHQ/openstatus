@@ -514,7 +514,7 @@
     "apps/dashboard/src/components/common/monitor/region-label.tsx": 1,
     "apps/dashboard/src/components/common/monitor/status-dot.tsx": 1,
     "apps/dashboard/src/components/common/monitor/type-label.tsx": 1,
-    "apps/dashboard/src/components/common/note/dismissible.tsx": 2,
+    "apps/dashboard/src/components/common/note/dismissible.tsx": 1,
     "apps/dashboard/src/components/common/overlay/dialog-content.tsx": 1,
     "apps/dashboard/src/components/common/overlay/hover-card-timestamp.tsx": 1,
     "apps/dashboard/src/components/common/overlay/hover-card-timing.tsx": 2,

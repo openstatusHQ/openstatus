@@ -2,6 +2,10 @@ import { Info, Warning } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 
 import {
+  NoteDismissible,
+  NoteDismissibleGroup,
+} from "@/components/common/note/dismissible";
+import {
   Note,
   NoteButton,
   NoteButtonClose,
@@ -32,6 +36,16 @@ export function NoteFixture() {
         <NoteButton variant="outline">Upgrade</NoteButton>
         <NoteButtonClose />
       </Note>
+      <NoteDismissibleGroup>
+        <NoteDismissible cookieKey="note_kit_group_first">
+          <Info />
+          A group shows only its first note not yet dismissed.
+        </NoteDismissible>
+        <NoteDismissible cookieKey="note_kit_group_second">
+          <Info />
+          This note waits until the first one is dismissed.
+        </NoteDismissible>
+      </NoteDismissibleGroup>
     </Stack>
   );
 }
