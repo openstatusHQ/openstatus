@@ -2,6 +2,7 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { notFound } from "next/navigation";
 
 import { Link } from "@/components/common/link/link";
+import { DismissedNotesProvider } from "@/components/common/note/dismissible";
 import {
   Section,
   SectionDescription,
@@ -10,6 +11,7 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { fixtures } from "@/fixtures";
+import { getDismissedNotes } from "@/lib/dismissed-notes";
 
 export default async function Page({
   params,
@@ -47,8 +49,10 @@ export default async function Page({
   if (!Fixture) notFound();
 
   return (
-    <SectionGroup data-fixture={name}>
-      <Fixture />
-    </SectionGroup>
+    <DismissedNotesProvider dismissed={await getDismissedNotes()}>
+      <SectionGroup data-fixture={name}>
+        <Fixture />
+      </SectionGroup>
+    </DismissedNotesProvider>
   );
 }
