@@ -70,7 +70,7 @@ const PrivateLocationAlertEmail = (props: PrivateLocationAlertProps) => {
         }
       >
         {isError
-          ? "This private location hasn’t sent a result for over 15 minutes. Until it reconnects, every check scheduled on it is skipped — no data, no alerts."
+          ? "This private location hasn’t contacted openstatus for over 30 minutes. Until it reconnects, every check scheduled on it is skipped — no data, no alerts."
           : "This private location is reporting again and every check scheduled on it has resumed. No action needed."}
       </Heading>
       <KeyValue rows={rows} />

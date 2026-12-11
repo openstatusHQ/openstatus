@@ -17,7 +17,8 @@ const logger = getLogger(["workflow", "private-location-health"]);
 
 export const emailClient = new EmailClient({ apiKey: env().RESEND_API_KEY });
 
-export const STALE_THRESHOLD_MS = 15 * 60 * 1000;
+// Agents fetch their monitors every 10 min, so one missed fetch must not alert.
+export const STALE_THRESHOLD_MS = 30 * 60 * 1000;
 
 type HealthSummary = { checked: number; toError: number; toActive: number };
 
