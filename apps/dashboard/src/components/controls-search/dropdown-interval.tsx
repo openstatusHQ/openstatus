@@ -20,6 +20,7 @@ import { InlineControlButton } from "@/components/common/inline/control";
 import {
   INTERVALS,
   PERIODS,
+  clampInterval,
   periodToMaxInterval,
   periodToMinInterval,
 } from "@/data/metrics.client";
@@ -45,10 +46,7 @@ export function DropdownInterval() {
   const min = periodToMinInterval[period];
   const max = periodToMaxInterval[period];
   const options = INTERVALS.filter((item) => item >= min && item <= max);
-  const selected = Math.min(
-    Math.max(interval, min),
-    max,
-  ) as (typeof INTERVALS)[number];
+  const selected = clampInterval(period, interval);
 
   // snap an out-of-range selection into the period's bounds so the dropdown,
   // URL, and charts agree (e.g. 5min carried into 90d, or 1d carried into 1d)

@@ -7,6 +7,7 @@ import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
 import { PrimitivesFixture } from "./primitives";
 import { SectionFixture } from "./section";
+import { SharePreviewFixture } from "./share-preview";
 import { StatusFixture } from "./status";
 import { TableCellFixture } from "./table-cell";
 
@@ -19,6 +20,7 @@ export const fixtures: Record<string, ComponentType> = {
   note: NoteFixture,
   primitives: PrimitivesFixture,
   section: SectionFixture,
+  "share-preview": SharePreviewFixture,
   status: StatusFixture,
   "table-cell": TableCellFixture,
 };

@@ -55,10 +55,13 @@ import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
   SectionTitle,
 } from "@/components/content/layout/section";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
 import { CalculationSelect } from "@/components/status-page-history/calculation-select";
 import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
@@ -71,6 +74,7 @@ import {
   UPTIME_MODES,
 } from "@/data/uptime-calculation.client";
 import { defaultHistoryPeriod } from "@/data/uptime-history.client";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { buildExampleHistory } from "./examples";
@@ -186,14 +190,36 @@ export function Client() {
   return (
     <SectionGroup>
       <Section id="history">
-        <SectionHeader>
-          <SectionTitle>{page?.title}</SectionTitle>
-          <SectionDescription>
-            {isLimited
-              ? "Example data. Upgrade to see your page's long-term uptime."
-              : `Uptime per month, built from your page's components. Months and days in ${history.timeZone}.`}
-          </SectionDescription>
-        </SectionHeader>
+        <SectionHeaderRow>
+          <SectionHeader>
+            <SectionTitle>{page?.title}</SectionTitle>
+            <SectionDescription>
+              {isLimited
+                ? "Example data. Upgrade to see your page's long-term uptime."
+                : `Uptime per month, built from your page's components. Months and days in ${history.timeZone}.`}
+            </SectionDescription>
+          </SectionHeader>
+          {/* example data is not for sharing */}
+          {isLimited || !page ? null : (
+            <SectionHeaderActions>
+              <ShareImageDialog
+                name={page.title}
+                description="A table of your components' uptime per month, colored by your highlight, with the calculation this page shows."
+                images={[
+                  {
+                    value: "history",
+                    label: "History",
+                    url: shareUrl(`/api/share/status-page/${id}/history`, {
+                      months: period,
+                      threshold,
+                      calculation,
+                    }),
+                  },
+                ]}
+              />
+            </SectionHeaderActions>
+          )}
+        </SectionHeaderRow>
         {!isLimited ? (
           <Text as="div">
             {isPreview ? "Previewing" : "Uptime counted by"}{" "}

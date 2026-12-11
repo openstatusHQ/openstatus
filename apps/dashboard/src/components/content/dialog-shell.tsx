@@ -18,16 +18,19 @@ export function DialogTextarea({
 
 /**
  * A wide, unpadded dialog whose parts bring their own padding, so a table can
- * run edge to edge and scroll inside the 85vh cap.
+ * run edge to edge and scroll inside the 85vh cap. `scroll` moves the whole
+ * dialog instead, header and footer included, like `FormDialogContent`.
  */
 export function DialogShell({
   className,
+  scroll,
   ...props
-}: React.ComponentProps<typeof DialogContent>) {
+}: React.ComponentProps<typeof DialogContent> & { scroll?: boolean }) {
   return (
     <DialogContent
       className={cn(
-        "flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 outline-none sm:max-w-4xl",
+        "flex max-h-[85vh] flex-col gap-0 p-0 outline-none sm:max-w-4xl",
+        scroll ? "overflow-y-auto" : "overflow-hidden",
         className,
       )}
       {...props}

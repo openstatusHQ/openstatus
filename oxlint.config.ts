@@ -348,6 +348,7 @@ export default defineConfig({
         "apps/*/src/app/**/route.tsx",
         "apps/*/src/app/**/opengraph-image.tsx",
         "apps/web/src/app/api/og/**",
+        "apps/dashboard/src/app/api/share/**",
         "**/*.test.tsx",
         "apps/*/src/test/**",
       ],

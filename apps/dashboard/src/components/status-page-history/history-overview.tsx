@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar } from "@openstatus/icons";
+import { Calendar, ListFilter, Success } from "@openstatus/icons";
 import {
   StatusCalendar,
   type StatusCalendarMarker,
@@ -14,11 +14,12 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { eachDayOfInterval, format, startOfDay } from "date-fns";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
   MetricStrip,
   MetricStripAside,
+  MetricStripButton,
   MetricStripItem,
   MetricStripLabel,
   MetricStripRow,
@@ -183,6 +184,8 @@ function HistoryFigures({
   uptime,
   missed,
   judged,
+  filtering,
+  onFilteringChange,
   downtime,
   items,
   components,
@@ -193,6 +196,9 @@ function HistoryFigures({
   /** components under the threshold that month, of the `judged` ones with data */
   missed: number;
   judged: number;
+  /** the table shows only the components under the threshold */
+  filtering: boolean;
+  onFilteringChange: (filtering: boolean) => void;
   downtime: string;
   items: HistoryItem[];
   components: number;
@@ -213,17 +219,34 @@ function HistoryFigures({
             </MetricStripAside>
           </MetricStripValue>
         </MetricStripItem>
-        {threshold !== null ? (
+        {threshold === null ? null : missed > 0 ? (
+          // a filter like the monitor list's cards: press to keep only these rows
+          <MetricStripButton
+            aria-pressed={filtering}
+            onClick={() => onFilteringChange(!filtering)}
+          >
+            <MetricStripLabel>
+              Below {threshold}%
+              {filtering ? <Success aria-hidden /> : <ListFilter aria-hidden />}
+            </MetricStripLabel>
+            <MetricStripValue>
+              <Text tone="destructive">{missed}</Text>
+              <MetricStripAside wide below>
+                of {judged} {judged === 1 ? "component" : "components"}
+              </MetricStripAside>
+            </MetricStripValue>
+          </MetricStripButton>
+        ) : (
           <MetricStripItem>
             <MetricStripLabel>Below {threshold}%</MetricStripLabel>
             <MetricStripValue>
-              {missed > 0 ? <Text tone="destructive">{missed}</Text> : missed}
+              {missed}
               <MetricStripAside wide below>
                 of {judged} {judged === 1 ? "component" : "components"}
               </MetricStripAside>
             </MetricStripValue>
           </MetricStripItem>
-        ) : null}
+        )}
         {[
           ["Downtime", downtime],
           ["Events", String(count("event"))],
@@ -281,10 +304,23 @@ export function HistoryOverview({
     const value = row.months[selected];
     return value ? [value.percentage] : [];
   });
+  const missedCount = selectedValues.filter(missed).length;
+  const [onlyBelow, setOnlyBelow] = useState(false);
+  // a month without a miss has nothing to filter to, so it shows every row
+  const filtering = onlyBelow && missedCount > 0;
   // rows keep the page's order in every month: a miss shows as a red cell and
-  // in the "Below" tile, not by moving rows when the month changes
+  // in the "Below" tile, not by moving rows. Pressing that tile keeps only them.
+  const shown = useMemo(
+    () =>
+      filtering
+        ? rows.filter((row) =>
+            isBelowThreshold(row.months[selected]?.percentage, threshold),
+          )
+        : rows,
+    [rows, selected, threshold, filtering],
+  );
   const table = useReactTable({
-    data: rows,
+    data: shown,
     columns,
     initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
     getRowId: (row) => String(row.component.id),
@@ -317,8 +353,10 @@ export function HistoryOverview({
           threshold={threshold}
           isPreview={isPreview}
           uptime={pageMonthUptime(rows, selected)}
-          missed={selectedValues.filter(missed).length}
+          missed={missedCount}
           judged={selectedValues.length}
+          filtering={filtering}
+          onFilteringChange={setOnlyBelow}
           downtime={formatDowntime(pageDowns[index], estimate)}
           items={monthItems}
           components={rows.length}

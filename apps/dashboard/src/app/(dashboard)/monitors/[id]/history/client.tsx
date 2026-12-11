@@ -21,15 +21,23 @@ import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
   SectionTitle,
 } from "@/components/content/layout/section";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { MonitorHistoryOverview } from "@/components/monitor-history/monitor-history-overview";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
 import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import { useHighlightThreshold } from "@/data/history-highlight.client";
-import { historyMonths, sumChecks } from "@/data/monitor-history.client";
+import {
+  type HistorySource,
+  historyMonths,
+  historySourceLabel,
+  sumChecks,
+} from "@/data/monitor-history.client";
 import {
   exampleReportMonths,
   rarelyOpensOutages,
@@ -42,6 +50,7 @@ import {
   exampleUptimeCounts,
 } from "@/data/uptime-history.client";
 import { useNow } from "@/hooks/use-now";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
@@ -109,6 +118,16 @@ export function Client() {
   const since = checkHistorySince(history?.days ?? []);
   const partial = source === "runs" ? history?.runsPartial : history?.partial;
 
+  const shareImage = (value: HistorySource) => ({
+    value,
+    label: historySourceLabel[value],
+    url: shareUrl(`/api/share/monitor/${id}/history`, {
+      source: value,
+      months: periodMonths,
+      threshold,
+    }),
+  });
+
   const overview = (
     <MonitorHistoryOverview
       title={monitor.name}
@@ -137,16 +156,35 @@ export function Client() {
   return (
     <SectionGroup>
       <Section id="history">
-        <SectionHeader>
-          <SectionTitle>{monitor.name}</SectionTitle>
-          <SectionDescription>
-            {isLimited
-              ? "Example data. Upgrade to keep your monitor's history."
-              : source === "outages"
-                ? "Downtime per month from outages. Excused outages count as up."
-                : `Share of ${source} that passed, independent of outages.`}
-          </SectionDescription>
-        </SectionHeader>
+        <SectionHeaderRow>
+          <SectionHeader>
+            <SectionTitle>{monitor.name}</SectionTitle>
+            <SectionDescription>
+              {isLimited
+                ? "Example data. Upgrade to keep your monitor's history."
+                : source === "outages"
+                  ? "Downtime per month from outages. Excused outages count as up."
+                  : `Share of ${source} that passed, independent of outages.`}
+            </SectionDescription>
+          </SectionHeader>
+          {/* example data is not for sharing */}
+          {isLimited ? null : (
+            <SectionHeaderActions>
+              <ShareImageDialog
+                name={monitor.name}
+                description="A table of the months on this page by outages, requests or runs, colored by your highlight. It carries the monitor's name and figures, not its URL."
+                choice="Measured by"
+                defaultValue={source}
+                images={[
+                  shareImage("outages"),
+                  shareImage("requests"),
+                  // only with runs to draw: a failed read keeps the tab, not an image
+                  ...(showRuns && runs.length > 0 ? [shareImage("runs")] : []),
+                ]}
+              />
+            </SectionHeaderActions>
+          )}
+        </SectionHeaderRow>
         {!isLimited ? (
           <Text as="div">
             {source === "outages"
