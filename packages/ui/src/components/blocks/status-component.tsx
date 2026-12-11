@@ -267,6 +267,7 @@ export function StatusComponentTitle({
   return (
     <div
       data-slot="status-component-title"
+      dir="auto"
       className={cn(
         "text-foreground truncate font-mono text-base leading-5 font-medium",
         className,
@@ -414,7 +415,7 @@ export function StatusComponentFooter({
   return (
     <div
       data-slot="status-component-footer"
-      className="text-muted-foreground flex flex-row items-center justify-between font-mono text-xs leading-none"
+      className="text-muted-foreground flex flex-row items-center justify-between font-mono text-xs leading-none rtl:flex-row-reverse"
     >
       <div>
         {isLoading ? (

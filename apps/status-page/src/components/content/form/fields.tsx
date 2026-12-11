@@ -23,7 +23,7 @@ export function FormRoot({
 const INDENT = {
   none: "",
   inset: "px-4",
-  nested: "pl-6",
+  nested: "ps-6",
 } as const;
 
 /** A checkbox and its label on one line. */

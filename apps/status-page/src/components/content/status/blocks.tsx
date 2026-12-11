@@ -77,8 +77,8 @@ export function StatusBannerTabsEdgeTrigger({
   return (
     <StatusBannerTabsTrigger
       className={cn(
-        first && "rounded-tl-lg",
-        last && "rounded-tr-lg",
+        first && "rounded-ss-lg",
+        last && "rounded-se-lg",
         className,
       )}
       {...props}

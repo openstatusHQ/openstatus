@@ -51,6 +51,7 @@ export function FloatingPopoverContent({
 }: React.ComponentProps<typeof PopoverContent>) {
   return (
     <PopoverContent
+      dir="ltr"
       align={align}
       className={cn("w-80 p-0", className)}
       {...props}

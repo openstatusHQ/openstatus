@@ -445,7 +445,8 @@ export function StatusBar({
   return (
     <div
       ref={containerRef}
-      className="flex h-[50px] w-full items-end gap-px"
+      // time runs left to right in every locale, like the charts
+      className="flex h-[50px] w-full items-end gap-px rtl:flex-row-reverse"
       data-slot="status-bar"
       role="toolbar"
       aria-label={labels.ariaStatusTracker}
@@ -661,7 +662,7 @@ export function StatusBarCard({
           <Separator />
           <div className="text-muted-foreground flex cursor-pointer items-center p-2 text-xs">
             <span>{labels.clickAgainToUnpin}</span>
-            <kbd className="border-input bg-background text-muted-foreground ml-auto inline-flex h-5 max-h-5 min-w-5 items-center justify-center rounded-sm border px-1.5 font-mono text-[10px] font-medium">
+            <kbd className="border-input bg-background text-muted-foreground ms-auto inline-flex h-5 max-h-5 min-w-5 items-center justify-center rounded-sm border px-1.5 font-mono text-[10px] font-medium">
               Esc
             </kbd>
           </div>
@@ -743,7 +744,7 @@ function StatusBarContent({
             : labels.requestStatus[status]}
         </div>
       </div>
-      <div className="text-muted-foreground ml-auto font-mono text-xs tracking-tight">
+      <div className="text-muted-foreground ms-auto font-mono text-xs tracking-tight">
         {value}
       </div>
     </div>
@@ -838,7 +839,7 @@ export function StatusBarEvent({
       </div>
       <div className="text-muted-foreground mt-1 text-xs">
         {labels.formatDateRange(from, to ?? undefined)}{" "}
-        <span className="text-muted-foreground/70 ml-1.5 font-mono">
+        <span className="text-muted-foreground/70 ms-1.5 font-mono">
           {formatDuration({ from, to, name, type, isAggregated, labels })}
         </span>
       </div>

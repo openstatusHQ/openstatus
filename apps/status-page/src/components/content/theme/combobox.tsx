@@ -55,7 +55,7 @@ export function ComboboxItemCheck({
     <Check
       data-selected={selected}
       className={cn(
-        "ml-auto",
+        "ms-auto",
         selected ? "opacity-100" : "opacity-0",
         className,
       )}

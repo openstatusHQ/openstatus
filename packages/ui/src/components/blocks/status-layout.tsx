@@ -160,7 +160,7 @@ export function StatusTitle({
       )}
       {...props}
     >
-      {children}
+      <bdi>{children}</bdi>
     </div>
   );
 }
@@ -193,7 +193,7 @@ export function StatusDescription({
       data-slot="status-description"
       className={cn("text-muted-foreground", className)}
     >
-      {children}
+      <bdi>{children}</bdi>
     </div>
   );
 }

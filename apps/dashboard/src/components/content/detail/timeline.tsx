@@ -344,6 +344,7 @@ export function TimelineBody({
   return (
     <div
       data-slot="timeline-body"
+      dir="auto"
       className={cn(
         "prose prose-sm dark:prose-invert max-w-none px-4 pb-4 text-sm",
         className,
