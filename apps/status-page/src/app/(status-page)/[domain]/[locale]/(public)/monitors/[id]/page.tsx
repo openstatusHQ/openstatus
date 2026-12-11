@@ -43,6 +43,7 @@ import {
   StatusMonitorTabsTrigger,
   StatusMonitorTabsTriggerBadge,
   StatusMonitorTabsTriggerLabel,
+  StatusMonitorTabsTriggerRange,
   StatusMonitorTabsTriggerValue,
   StatusMonitorTabsTriggerValueSkeleton,
 } from "@/components/content/status/monitor-tabs";
@@ -246,7 +247,9 @@ export default function Page() {
                 <StatusMonitorTabsTriggerValueSkeleton />
               ) : (
                 <StatusMonitorTabsTriggerValue>
-                  {p75Range}{" "}
+                  <StatusMonitorTabsTriggerRange>
+                    {p75Range}
+                  </StatusMonitorTabsTriggerRange>{" "}
                   <StatusMonitorTabsTriggerBadge>
                     p75
                   </StatusMonitorTabsTriggerBadge>

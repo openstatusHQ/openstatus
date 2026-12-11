@@ -154,14 +154,13 @@ export function StatusTitle({
   return (
     <div
       data-slot="status-title"
-      dir="auto"
       className={cn(
         "text-foreground text-lg leading-none font-semibold",
         className,
       )}
       {...props}
     >
-      {children}
+      <bdi>{children}</bdi>
     </div>
   );
 }
@@ -192,10 +191,9 @@ export function StatusDescription({
   return (
     <div
       data-slot="status-description"
-      dir="auto"
       className={cn("text-muted-foreground", className)}
     >
-      {children}
+      <bdi>{children}</bdi>
     </div>
   );
 }

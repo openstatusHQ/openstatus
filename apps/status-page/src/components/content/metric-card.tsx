@@ -150,7 +150,7 @@ export function MetricCardBadge({
 }
 
 const metricCardButtonVariants = cva(
-  "group focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 w-full cursor-pointer rounded-md text-left transition-all outline-none focus-visible:ring-[3px]",
+  "group focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 w-full cursor-pointer rounded-md text-start transition-all outline-none focus-visible:ring-[3px]",
   // TODO: discuss if we want rings
 );
 

@@ -167,7 +167,7 @@ export function StatusEventTitle({
     <div
       data-slot="status-event-title"
       dir="auto"
-      className={cn("font-medium", className)}
+      className={cn("w-fit max-w-full font-medium", className)}
       {...props}
     >
       {children}
@@ -765,7 +765,12 @@ export function StatusEventTimelineMaintenance({
               ) : null}
             </div>
           ) : null}
-          <div className={cn(index === updates.length - 1 ? "mb-0" : "mb-2")}>
+          <div
+            className={cn(
+              "min-w-0 flex-1",
+              index === updates.length - 1 ? "mb-0" : "mb-2",
+            )}
+          >
             <StatusEventTimelineTitle>
               <span className="text-muted-foreground font-mono text-xs">
                 <StatusTimestamp date={update.date} variant="rich" asChild>
@@ -835,14 +840,14 @@ export function StatusEventTimelineMessage({
   return (
     <div
       data-slot="status-event-timeline-message"
-      dir="auto"
       className={cn(
-        "text-muted-foreground py-1.5 font-mono text-sm",
+        "text-muted-foreground py-1.5 font-mono text-sm ltr:text-left rtl:text-right",
         className,
       )}
       {...props}
     >
-      {children}
+      {/* Text order follows the content, alignment follows the page. */}
+      <div dir="auto">{children}</div>
     </div>
   );
 }

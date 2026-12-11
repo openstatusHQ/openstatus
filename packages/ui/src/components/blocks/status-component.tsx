@@ -415,7 +415,7 @@ export function StatusComponentFooter({
   return (
     <div
       data-slot="status-component-footer"
-      className="text-muted-foreground flex flex-row items-center justify-between font-mono text-xs leading-none"
+      className="text-muted-foreground flex flex-row items-center justify-between font-mono text-xs leading-none rtl:flex-row-reverse"
     >
       <div>
         {isLoading ? (

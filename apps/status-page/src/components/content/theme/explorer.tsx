@@ -106,7 +106,7 @@ export function ThemePreviewLabel({
     <div
       data-slot="theme-preview-label"
       className={cn(
-        "border-border bg-muted/50 absolute top-0 right-0 rounded-bl-lg border-b border-l px-2 py-0.5 text-[10px]",
+        "border-border bg-muted/50 absolute end-0 top-0 rounded-es-lg border-s border-b px-2 py-0.5 text-[10px]",
         className,
       )}
       {...props}

@@ -218,17 +218,7 @@ function useStatusBar({ dataLength, isTouch }: UseStatusBarProps) {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent, currentIndex: number) => {
-      // Bars run right to left in RTL, so swap the horizontal arrows to keep
-      // them moving the focus the way they point.
-      const isRtl =
-        getComputedStyle(e.currentTarget as Element).direction === "rtl";
-      const key =
-        isRtl && e.key === "ArrowLeft"
-          ? "ArrowRight"
-          : isRtl && e.key === "ArrowRight"
-            ? "ArrowLeft"
-            : e.key;
-      switch (key) {
+      switch (e.key) {
         case "Escape":
           e.preventDefault();
           setActiveIndex(null);
@@ -455,7 +445,8 @@ export function StatusBar({
   return (
     <div
       ref={containerRef}
-      className="flex h-[50px] w-full items-end gap-px"
+      // time runs left to right in every locale, like the charts
+      className="flex h-[50px] w-full items-end gap-px rtl:flex-row-reverse"
       data-slot="status-bar"
       role="toolbar"
       aria-label={labels.ariaStatusTracker}

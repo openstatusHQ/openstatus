@@ -77,6 +77,13 @@ export function StatusMonitorTabsTriggerValue({
   );
 }
 
+/** A number range, kept left to right so RTL pages do not reverse it. */
+export function StatusMonitorTabsTriggerRange(
+  props: React.ComponentProps<"span">,
+) {
+  return <span dir="ltr" {...props} />;
+}
+
 export function StatusMonitorTabsTriggerValueSkeleton({
   className,
   ...props
