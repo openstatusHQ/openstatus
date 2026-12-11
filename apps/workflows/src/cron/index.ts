@@ -1,3 +1,4 @@
+import { getLogger } from "@logtape/logtape";
 import { monitorPeriodicitySchema } from "@openstatus/db/src/schema/constants";
 import * as Sentry from "@sentry/node";
 import { Effect, Schedule } from "effect";
@@ -6,7 +7,7 @@ import { Hono } from "hono";
 import { env } from "../env";
 import type { Env } from "../index";
 import { reportBackgroundError, runSentryCron } from "../lib/sentry";
-import { sendCheckerTasks } from "./checker";
+import { isCheckerPublisherConfigured, sendCheckerTasks } from "./checker";
 import { sendFollowUpEmails } from "./emails";
 import {
   LaunchMonitorWorkflow,
@@ -29,7 +30,41 @@ import {
   handleUptimeRefreeze,
 } from "./uptime-freeze";
 
+const logger = getLogger(["workflow"]);
 const app = new Hono<Env>({ strict: false });
+
+const inFlightCheckerDispatches = new Set<Promise<unknown>>();
+
+function trackCheckerDispatch<T>(promise: Promise<T>): Promise<T> {
+  const tracked = promise.finally(() => {
+    inFlightCheckerDispatches.delete(tracked);
+  });
+  inFlightCheckerDispatches.add(tracked);
+  return tracked;
+}
+
+export async function drainCheckerDispatches(graceMs: number): Promise<void> {
+  if (inFlightCheckerDispatches.size === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const grace = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, graceMs);
+  });
+  await Promise.race([
+    Promise.allSettled(inFlightCheckerDispatches).then(() => undefined),
+    grace,
+  ]);
+  if (timer !== undefined) clearTimeout(timer);
+}
+
+async function safeSentryCall(fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    logger.warn("Sentry check-in failed", {
+      error_message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
 
 app.use("*", async (c, next) => {
   if (c.req.header("authorization") !== env().CRON_SECRET) {
@@ -48,49 +83,79 @@ app.get("/checker/:period", async (c) => {
     return c.json({ error: schema.error.issues?.[0].message }, 400);
   }
   const periodicity = schema.data;
+
+  if (!isCheckerPublisherConfigured()) {
+    logger.warn("GCP Pub/Sub not configured - skipping checker tasks", {
+      periodicity,
+    });
+    if (env().SENTRY_DSN) {
+      void safeSentryCall(() =>
+        reportBackgroundError(
+          `sendCheckerTasks for ${periodicity} skipped: GCP Pub/Sub not configured`,
+        ),
+      );
+    }
+    return c.json({ success: periodicity, skipped: true }, 200);
+  }
+
   const { cronCompleted, cronFailed } = runSentryCron(periodicity);
 
   // Background chain: must not capture `c` or anything derived from it
   // (e.g. via getSentry(c)). The handler returns 200 before this resolves, and
   // a captured per-request Sentry hub stays pinned across retries — see
   // apps/workflows/plan.md.
-  void Effect.runPromise(
-    Effect.tryPromise({
-      try: () => sendCheckerTasks(periodicity),
-      // Surface `cause` — DrizzleQueryError stringifies to "Failed query: …"
-      // without the underlying libSQL reason, so callers see no hint of *why*
-      // the query failed unless we flatten the cause into the message.
-      catch: (e) => {
-        const causeMessage =
-          e instanceof Error && e.cause instanceof Error
-            ? `\nCause: ${e.cause.message}`
-            : "";
-        return new Error(
-          `Error in /checker/${periodicity} cron: ${e}${causeMessage}`,
-          { cause: e },
-        );
-      },
-    }).pipe(
-      Effect.retry({
-        times: 3,
-        schedule: Schedule.exponential("1000 millis"),
-      }),
-      Effect.tap((result) =>
-        Effect.sync(() => {
-          if (result.failed > 0) {
-            void reportBackgroundError(
-              `sendCheckerTasks for ${periodicity} ended with ${result.failed} failed tasks`,
-            );
-          }
-          void cronCompleted();
+  void trackCheckerDispatch(
+    Effect.runPromise(
+      Effect.tryPromise({
+        try: () => sendCheckerTasks(periodicity),
+        // Surface `cause` — DrizzleQueryError stringifies to "Failed query: …"
+        // without the underlying libSQL reason, so callers see no hint of *why*
+        // the query failed unless we flatten the cause into the message.
+        catch: (e) => {
+          const causeMessage =
+            e instanceof Error && e.cause instanceof Error
+              ? `\nCause: ${e.cause.message}`
+              : "";
+          return new Error(
+            `Error in /checker/${periodicity} cron: ${e}${causeMessage}`,
+            { cause: e },
+          );
+        },
+      }).pipe(
+        Effect.retry({
+          times: 3,
+          schedule: Schedule.exponential("1000 millis"),
         }),
-      ),
-      Effect.catch((e) =>
-        Effect.sync(() => {
-          console.error(e);
-          void reportBackgroundError(e.message);
-          void cronFailed();
-        }),
+        Effect.tap((result) =>
+          Effect.promise(async () => {
+            if (result.invalid > 0) {
+              await safeSentryCall(() =>
+                reportBackgroundError(
+                  `sendCheckerTasks for ${periodicity} skipped ${result.invalid} invalid monitor rows`,
+                ),
+              );
+            }
+            if (result.failed > 0) {
+              await safeSentryCall(() =>
+                reportBackgroundError(
+                  `sendCheckerTasks for ${periodicity} ended with ${result.failed} failed tasks (${result.success} succeeded)`,
+                ),
+              );
+            }
+            if (result.failed > 0 && result.success === 0) {
+              await safeSentryCall(cronFailed);
+            } else {
+              await safeSentryCall(cronCompleted);
+            }
+          }),
+        ),
+        Effect.catch((e) =>
+          Effect.promise(async () => {
+            console.error(e);
+            await safeSentryCall(() => reportBackgroundError(e.message));
+            await safeSentryCall(cronFailed);
+          }),
+        ),
       ),
     ),
   );
