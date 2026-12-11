@@ -96,6 +96,7 @@ const CELL_TONE = {
   muted: "text-muted-foreground",
   faint: "text-muted-foreground/50",
   destructive: "text-destructive",
+  success: "text-success",
 } as const;
 
 export function MonthTableCell({

@@ -58,7 +58,10 @@ import {
 } from "@/components/content/layout/empty-state";
 import { columns } from "@/components/data-table/uptime-history/columns";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
-import { isBelowThreshold } from "@/data/history-highlight.client";
+import {
+  isBelowThreshold,
+  thresholdTone,
+} from "@/data/history-highlight.client";
 import {
   type HistoryEvent,
   type HistoryItem,
@@ -367,13 +370,7 @@ export function HistoryOverview({
                     <MonthTableCell
                       key={key}
                       selected={key === selected}
-                      tone={
-                        value === null
-                          ? "faint"
-                          : missed(value)
-                            ? "destructive"
-                            : "foreground"
-                      }
+                      tone={thresholdTone(value, threshold)}
                       note={missed(value) ? belowNote : undefined}
                       title={
                         value === null
@@ -386,13 +383,7 @@ export function HistoryOverview({
                   );
                 })}
                 <MonthTableCell
-                  tone={
-                    !row.total
-                      ? "faint"
-                      : missed(row.total.percentage)
-                        ? "destructive"
-                        : "foreground"
-                  }
+                  tone={thresholdTone(row.total?.percentage, threshold)}
                   note={missed(row.total?.percentage) ? belowNote : undefined}
                 >
                   {pct(row.total?.percentage)}
@@ -405,7 +396,7 @@ export function HistoryOverview({
       <Text as="p" tone="muted" size="sm">
         Pick a month for its days and events.
         {threshold !== null
-          ? ` A component's month under ${threshold}% is marked red.`
+          ? ` A component's month reads green at ${threshold}% or above, red below.`
           : ""}
       </Text>
 

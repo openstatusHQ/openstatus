@@ -54,7 +54,10 @@ import {
 } from "@/components/content/layout/empty-state";
 import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incident-row";
 import { dayKey } from "@/data/activity.client";
-import { isBelowThreshold } from "@/data/history-highlight.client";
+import {
+  isBelowThreshold,
+  thresholdTone,
+} from "@/data/history-highlight.client";
 import {
   type CheckSource,
   type Checks,
@@ -392,13 +395,7 @@ export function MonitorHistoryOverview({
                   <MonthTableCell
                     key={m.key}
                     selected={m === selected}
-                    tone={
-                      value === null
-                        ? "faint"
-                        : row.missed(m)
-                          ? "destructive"
-                          : "foreground"
-                    }
+                    tone={thresholdTone(value, target)}
                     note={row.missed(m) ? belowNote : undefined}
                     title={row.title(m)}
                   >
@@ -407,13 +404,7 @@ export function MonitorHistoryOverview({
                 );
               })}
               <MonthTableCell
-                tone={
-                  row.total === null
-                    ? "faint"
-                    : isBelowThreshold(row.total, target)
-                      ? "destructive"
-                      : "foreground"
-                }
+                tone={thresholdTone(row.total, target)}
                 note={
                   isBelowThreshold(row.total, target) ? belowNote : undefined
                 }
@@ -426,7 +417,9 @@ export function MonitorHistoryOverview({
       </MonthTable>
       <Text as="p" tone="muted" size="sm">
         Pick a month for its days and outages.
-        {target !== null ? ` A month under ${target}% is marked red.` : ""}
+        {target !== null
+          ? ` A month reads green at ${target}% or above, red below.`
+          : ""}
       </Text>
 
       {selected ? (

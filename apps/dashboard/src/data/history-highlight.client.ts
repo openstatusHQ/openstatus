@@ -29,3 +29,13 @@ export function isBelowThreshold(
     value < threshold
   );
 }
+
+/** A cell's tone: red under the threshold, green at or over it, plain without one. */
+export function thresholdTone(
+  value: number | null | undefined,
+  threshold: number | null,
+) {
+  if (value === null || value === undefined) return "faint";
+  if (threshold === null) return "foreground";
+  return value < threshold ? "destructive" : "success";
+}
