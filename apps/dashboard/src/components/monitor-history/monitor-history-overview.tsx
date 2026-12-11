@@ -56,6 +56,7 @@ import { MonitorIncidentRow } from "@/components/monitor-incidents/monitor-incid
 import { dayKey } from "@/data/activity.client";
 import {
   isBelowThreshold,
+  thresholdNote,
   thresholdTone,
 } from "@/data/history-highlight.client";
 import {
@@ -257,18 +258,15 @@ export function MonitorHistoryOverview({
     [incidents, requests, runs, now],
   );
 
-  const belowNote = `below ${target}%`;
   const rows: {
     source: HistorySource;
     value: (m: HistoryMonth) => number | null;
-    missed: (m: HistoryMonth) => boolean;
     title: (m: HistoryMonth) => string | undefined;
     total: number | null;
   }[] = [
     {
       source: "outages",
       value: (m) => m.availability,
-      missed: (m) => isBelowThreshold(m.availability, target),
       title: (m) =>
         m.downtimeMs > 0
           ? `${formatDurationShort(m.downtimeMs)} down`
@@ -279,8 +277,6 @@ export function MonitorHistoryOverview({
       (key) => ({
         source: key,
         value: (m: HistoryMonth) => checkSuccess(m[key]),
-        missed: (m: HistoryMonth) =>
-          isBelowThreshold(checkSuccess(m[key]), target),
         title: (m: HistoryMonth) => {
           const c = m[key];
           return c ? `${formatNumber(c.error)} ${key} failed` : undefined;
@@ -396,7 +392,7 @@ export function MonitorHistoryOverview({
                     key={m.key}
                     selected={m === selected}
                     tone={thresholdTone(value, target)}
-                    note={row.missed(m) ? belowNote : undefined}
+                    note={thresholdNote(value, target)}
                     title={row.title(m)}
                   >
                     {formatAvailability(value)}
@@ -405,9 +401,7 @@ export function MonitorHistoryOverview({
               })}
               <MonthTableCell
                 tone={thresholdTone(row.total, target)}
-                note={
-                  isBelowThreshold(row.total, target) ? belowNote : undefined
-                }
+                note={thresholdNote(row.total, target)}
               >
                 {formatAvailability(row.total)}
               </MonthTableCell>

@@ -30,6 +30,17 @@ export function isBelowThreshold(
   );
 }
 
+/** What a cell's tone says in color, in words for a screen reader; nothing without a value or a threshold. */
+export function thresholdNote(
+  value: number | null | undefined,
+  threshold: number | null,
+) {
+  if (value === null || value === undefined || threshold === null) return;
+  return value < threshold
+    ? `below ${threshold}%`
+    : `at or above ${threshold}%`;
+}
+
 /** A cell's tone: red under the threshold, green at or over it, plain without one. */
 export function thresholdTone(
   value: number | null | undefined,

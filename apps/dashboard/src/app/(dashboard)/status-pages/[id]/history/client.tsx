@@ -285,7 +285,8 @@ export function Client() {
               limit="uptime-history"
             />
           </BillingOverlayContainer>
-        ) : hasAnyData ? (
+        ) : // a page without components gets the overview's own "No components"
+        hasAnyData || rows.length === 0 ? (
           overview
         ) : (
           <EmptyStateContainer>

@@ -60,6 +60,7 @@ import { columns } from "@/components/data-table/uptime-history/columns";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
 import {
   isBelowThreshold,
+  thresholdNote,
   thresholdTone,
 } from "@/data/history-highlight.client";
 import {
@@ -276,7 +277,6 @@ export function HistoryOverview({
   );
   const missed = (value: number | null | undefined) =>
     isBelowThreshold(value, threshold);
-  const belowNote = `below ${threshold}%`;
   const selectedValues = rows.flatMap((row) => {
     const value = row.months[selected];
     return value ? [value.percentage] : [];
@@ -371,7 +371,7 @@ export function HistoryOverview({
                       key={key}
                       selected={key === selected}
                       tone={thresholdTone(value, threshold)}
-                      note={missed(value) ? belowNote : undefined}
+                      note={thresholdNote(value, threshold)}
                       title={
                         value === null
                           ? undefined
@@ -384,7 +384,7 @@ export function HistoryOverview({
                 })}
                 <MonthTableCell
                   tone={thresholdTone(row.total?.percentage, threshold)}
-                  note={missed(row.total?.percentage) ? belowNote : undefined}
+                  note={thresholdNote(row.total?.percentage, threshold)}
                 >
                   {pct(row.total?.percentage)}
                 </MonthTableCell>
