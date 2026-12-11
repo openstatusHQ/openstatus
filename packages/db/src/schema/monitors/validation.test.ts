@@ -13,3 +13,19 @@ describe("selectMonitorSchema regions", () => {
     expect(regions.parse("")).toEqual([]);
   });
 });
+
+describe("selectMonitorSchema headers and body", () => {
+  it("fails safeParse on malformed headers JSON without throwing", () => {
+    expect(
+      selectMonitorSchema.shape.headers.safeParse("{bad-json").success,
+    ).toBe(false);
+    expect(
+      selectMonitorSchema.shape.otelHeaders.safeParse("{bad-json").success,
+    ).toBe(false);
+  });
+
+  it("coerces null and undefined body to empty string", () => {
+    expect(selectMonitorSchema.shape.body.parse(null)).toBe("");
+    expect(selectMonitorSchema.shape.body.parse(undefined)).toBe("");
+  });
+});

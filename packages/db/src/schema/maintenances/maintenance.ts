@@ -36,6 +36,7 @@ export const maintenance = sqliteTable(
   (t) => [
     index("maintenance_page_id_idx").on(t.pageId),
     index("maintenance_workspace_id_idx").on(t.workspaceId),
+    index("maintenance_to_idx").on(t.to),
   ],
 );
 
