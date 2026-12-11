@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Pause, Schedule, Trend } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
@@ -50,6 +51,7 @@ import { GlobalUptimeSection } from "@/components/metric/global-uptime/section";
 import { HeartbeatSection } from "@/components/metric/heartbeat/section";
 import { PopoverQuantile } from "@/components/popovers/popover-quantile";
 import { PopoverResolution } from "@/components/popovers/popover-resolution";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
 import {
   HEARTBEAT_WINDOW_DAYS,
   downtimeSince,
@@ -64,6 +66,7 @@ import {
 } from "@/data/metrics.client";
 import { periodToFromDate, periodToInterval } from "@/data/metrics.client";
 import type { RegionMetric } from "@/data/region-metrics";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
@@ -249,9 +252,33 @@ export function Client() {
           </SectionHeader>
           {isHeartbeat ? null : (
             <SectionHeaderActions>
-              <ButtonReset
-                only={["period", "regions", "percentile", "interval"]}
-              />
+              <Stack direction="row" gap="2">
+                <ButtonReset
+                  only={["period", "regions", "percentile", "interval"]}
+                />
+                <ShareImageDialog
+                  name={monitor.name}
+                  description="A picture of the period on this page. It carries the monitor's name and figures, not its URL."
+                  images={[
+                    {
+                      value: "uptime",
+                      label: "Uptime",
+                      url: shareUrl(`/api/share/monitor/${id}`, {
+                        card: "uptime",
+                        period: effectivePeriod,
+                      }),
+                    },
+                    {
+                      value: "latency",
+                      label: "Latency",
+                      url: shareUrl(`/api/share/monitor/${id}`, {
+                        card: "latency",
+                        period: effectivePeriod,
+                      }),
+                    },
+                  ]}
+                />
+              </Stack>
             </SectionHeaderActions>
           )}
         </SectionHeaderRow>
