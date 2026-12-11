@@ -208,11 +208,22 @@ function ShareImageBody({
       </DialogShellSection>
       <DialogShellSection edge="divided">
         <Stack direction="row" gap="2" justify="end">
-          <Button variant="outline" disabled={!png} onClick={copy}>
+          <Button
+            variant="outline"
+            disabled={!png}
+            onClick={copy}
+            data-track="share_image_copied"
+            data-image={image.value}
+          >
             {isCopied ? <Check /> : <Copy />}
             Copy image
           </Button>
-          <Button disabled={!png} onClick={download}>
+          <Button
+            disabled={!png}
+            onClick={download}
+            data-track="share_image_downloaded"
+            data-image={image.value}
+          >
             <Download />
             Download
           </Button>
