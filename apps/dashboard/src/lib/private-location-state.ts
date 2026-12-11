@@ -1,10 +1,4 @@
-/**
- * What the dashboard says about a private location's agent. The stored
- * status only knows `active` and `error`, and a location starts in `error`
- * before its agent has ever reached us, so a bare "error" cannot tell a
- * missing key from an agent that has nothing to check. This splits the cases
- * and says what to do in each.
- */
+/** The stored status only knows `active`/`error` and starts at `error`, so this splits never-connected, stopped-reporting and idle. */
 export type PrivateLocationState = {
   kind: "never-connected" | "unreachable" | "idle" | "online";
   label: string;
