@@ -149,7 +149,12 @@ export type PublishResult = {
   errors: string[];
 };
 
-const DEFAULT_PUBLISH_CONCURRENCY = 250;
+// Each publishMessage resolves only once its batch RPC returns, so this caps
+// how full the client's batches (up to 1000 per topic) can get, split across
+// every regional topic. At 250 a 6-region tick sent ~42-message batches and
+// took 20x longer; 5000 keeps batches near full while bounding memory (in-flight
+// messages share their payload Buffer across regions).
+const DEFAULT_PUBLISH_CONCURRENCY = 5000;
 const MAX_UNIQUE_ERRORS = 20;
 
 export async function publishCheckerTasks(
@@ -173,8 +178,16 @@ export async function publishCheckerTasks(
     options?.concurrency ?? DEFAULT_PUBLISH_CONCURRENCY,
   );
 
+  // buildTaskInputs emits each monitor's tasks back to back and forEach starts
+  // them in order, so the cache only needs the current monitor. Clearing it on
+  // change keeps memory flat across a whole tick (at worst a cache miss).
+  let cachedMonitorId: number | undefined;
   const getPayloadBuffer = (input: TaskInput): Buffer | Error => {
-    const key = `${input.row.id}:${input.status}:${input.timestamp}`;
+    if (input.row.id !== cachedMonitorId) {
+      payloadBuffers.clear();
+      cachedMonitorId = input.row.id;
+    }
+    const key = `${input.status}:${input.timestamp}`;
     const cached = payloadBuffers.get(key);
     if (cached) return cached;
     try {
