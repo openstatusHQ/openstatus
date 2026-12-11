@@ -37,7 +37,6 @@ export const columns: ColumnDef<PrivateLocation>[] = [
         <Stack gap="0.5">
           <TableCellText value={state.label} mono tone={state.tone} />
           {state.hint ? (
-            // Clamped to one line; the full hint is the hover title.
             <TableCellText
               value={state.hint}
               tone="muted"

@@ -36,7 +36,7 @@ const PrivateLocationAlertEmail = (props: PrivateLocationAlertProps) => {
   const isError = props.status === "error";
   const rows: KeyValueRow[] = [
     { label: "Location", value: props.locationName, mono: true },
-    { label: "Last result", value: formatDateTime(props.lastSeenAt) },
+    { label: "Last contact", value: formatDateTime(props.lastSeenAt) },
   ];
   if (props.monitorCount) {
     rows.push({
@@ -49,7 +49,7 @@ const PrivateLocationAlertEmail = (props: PrivateLocationAlertProps) => {
     <Layout
       preview={
         isError
-          ? `Last result ${formatDateTime(props.lastSeenAt)}. Three things to check.`
+          ? `Last contact ${formatDateTime(props.lastSeenAt)}. Three things to check.`
           : "Checks on this private location are running again."
       }
       pill={

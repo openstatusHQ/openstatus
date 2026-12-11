@@ -1,4 +1,7 @@
-/** The stored status only knows `active`/`error` and starts at `error`, so this splits never-connected, stopped-reporting and idle. */
+// Same as STALE_THRESHOLD_MS in apps/workflows/src/cron/private-location-health.ts.
+export const PRIVATE_LOCATION_STALE_MS = 30 * 60 * 1000;
+
+/** Derived from `lastSeenAt`, not the cron-written status, which lags a fresh connection by a cron run. */
 export type PrivateLocationState = {
   kind: "never-connected" | "unreachable" | "idle" | "online";
   label: string;
@@ -6,25 +9,30 @@ export type PrivateLocationState = {
   tone: "success" | "destructive" | "muted";
 };
 
-export function getPrivateLocationState(location: {
-  status: string;
-  lastSeenAt: Date | null;
-  monitors: { active: boolean | null }[];
-}): PrivateLocationState {
+export function getPrivateLocationState(
+  location: {
+    lastSeenAt: Date | null;
+    monitors: { active: boolean | null }[];
+  },
+  now: Date = new Date(),
+): PrivateLocationState {
   if (location.lastSeenAt === null) {
     return {
       kind: "never-connected",
       label: "Never connected",
-      hint: "No agent has reached openstatus with this token yet. Check that OPENSTATUS_KEY matches the token and that the agent can reach the ingest URL, then read the agent's logs.",
+      hint: "Check OPENSTATUS_KEY and the ingest URL",
       tone: "destructive",
     };
   }
 
-  if (location.status === "error") {
+  if (
+    now.getTime() - location.lastSeenAt.getTime() >
+    PRIVATE_LOCATION_STALE_MS
+  ) {
     return {
       kind: "unreachable",
       label: "Not reporting",
-      hint: "The agent has stopped contacting openstatus. Check that it is running and can reach the ingest URL.",
+      hint: "Check the agent is running",
       tone: "destructive",
     };
   }
@@ -33,7 +41,7 @@ export function getPrivateLocationState(location: {
     return {
       kind: "idle",
       label: "Connected",
-      hint: "The agent is connected but has no active monitor to check. Assign one to this location.",
+      hint: "Assign a monitor to this location",
       tone: "muted",
     };
   }

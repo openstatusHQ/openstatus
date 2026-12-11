@@ -41,6 +41,9 @@ export function PrivateLocationCard({ id }: { id: number }) {
       </EntityRefHeader>
       <EntityCardContent>
         <EntityCardRow label="Status">{state.label}</EntityCardRow>
+        {state.hint ? (
+          <EntityCardRow label="Next step">{state.hint}</EntityCardRow>
+        ) : null}
         <EntityCardRow label="Monitors">{data.monitors.length}</EntityCardRow>
         <EntityCardRow label="Last seen">
           {data.lastSeenAt ? <RelativeTime date={data.lastSeenAt} /> : "Never"}
