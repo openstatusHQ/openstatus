@@ -11,6 +11,7 @@ import {
   buildCronCheckerPayload,
   buildTaskInputs,
   checkerTopic,
+  parseDispatchMonitors,
   publishCheckerTasks,
 } from "./checker-payload";
 
@@ -333,6 +334,106 @@ describe("publishCheckerTasks", () => {
 
     expect(result).toMatchObject({ success: 0, failed: 1 });
     expect(calls).toBe(1);
+  });
+
+  test("reuses one serialized Buffer across regions sharing status and timestamp", async () => {
+    const buffers: Buffer[] = [];
+    const publisher: CheckerPublisher = {
+      publish: async (_topic, data) => {
+        buffers.push(data);
+        return String(buffers.length);
+      },
+    };
+    const row = monitorRow({ regions: "ams,iad,fra" });
+    const inputs = buildTaskInputs({
+      monitors: [row],
+      statusesByMonitor: new Map(),
+      periodicity: "1m",
+      timestamp: 1_700_000_000_000,
+    });
+
+    const result = await publishCheckerTasks(inputs, "1m", publisher);
+    expect(result).toMatchObject({ success: 3, failed: 0 });
+    expect(buffers).toHaveLength(3);
+    expect(buffers[0]).toBe(buffers[1]);
+    expect(buffers[1]).toBe(buffers[2]);
+  });
+
+  test("deduplicates repeated error messages", async () => {
+    const publisher: CheckerPublisher = {
+      publish: () => Promise.reject(new Error("same transport error")),
+    };
+    const row = monitorRow({});
+    const inputs = Array.from({ length: 30 }, () => input({ row }));
+
+    const result = await publishCheckerTasks(inputs, "1m", publisher, {
+      concurrency: 4,
+    });
+    expect(result.failed).toBe(30);
+    expect(result.errors).toEqual(["same transport error"]);
+  });
+
+  test("caps unique error messages at 20", async () => {
+    let calls = 0;
+    const publisher: CheckerPublisher = {
+      publish: () => Promise.reject(new Error(`transport error ${calls++}`)),
+    };
+    const row = monitorRow({});
+    const inputs = Array.from({ length: 30 }, () => input({ row }));
+
+    const result = await publishCheckerTasks(inputs, "1m", publisher, {
+      concurrency: 4,
+    });
+    expect(result.failed).toBe(30);
+    expect(result.errors).toHaveLength(20);
+  });
+
+  test("isolates malformed assertions JSON as a failed task", async () => {
+    const { published, publisher } = recordingPublisher();
+    const badRow = monitorRow({ id: 1, assertions: "{not-json" });
+    const goodRow = monitorRow({ id: 2, assertions: null });
+
+    const result = await publishCheckerTasks(
+      [input({ row: badRow }), input({ row: goodRow })],
+      "1m",
+      publisher,
+    );
+    expect(result.success).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(published).toHaveLength(1);
+    expect(published[0].payload.monitorId).toBe("2");
+  });
+});
+
+describe("parseDispatchMonitors", () => {
+  test("skips corrupt monitor rows and counts them", () => {
+    const valid = {
+      id: 42,
+      workspaceId: 7,
+      jobType: "http",
+      status: "active",
+      regions: "ams,iad",
+      url: "https://example.com",
+      method: "GET",
+      body: null,
+      headers: '[{"key":"x-api-key","value":"secret"}]',
+      timeout: 45000,
+      degradedAfter: null,
+      assertions: null,
+      otelEndpoint: null,
+      otelHeaders: null,
+      retry: 3,
+      followRedirects: true,
+      grpcService: null,
+      grpcTls: "tls",
+    };
+    const corrupt = { ...valid, id: 99, headers: "{broken-json" };
+
+    const { monitors, invalidCount } = parseDispatchMonitors([corrupt, valid]);
+    expect(invalidCount).toBe(1);
+    expect(monitors).toHaveLength(1);
+    expect(monitors[0].id).toBe(42);
+    expect(monitors[0].body).toBe("");
   });
 });
 
