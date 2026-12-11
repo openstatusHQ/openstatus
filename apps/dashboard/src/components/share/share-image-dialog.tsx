@@ -214,7 +214,6 @@ function ShareImageBody({
             onClick={copy}
             data-track="share_image_copied"
             data-image={image.value}
-            data-theme={theme}
           >
             {isCopied ? <Check /> : <Copy />}
             Copy image
@@ -224,7 +223,6 @@ function ShareImageBody({
             onClick={download}
             data-track="share_image_downloaded"
             data-image={image.value}
-            data-theme={theme}
           >
             <Download />
             Download
