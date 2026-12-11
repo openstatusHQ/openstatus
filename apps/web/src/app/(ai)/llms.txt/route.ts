@@ -56,6 +56,7 @@ function renderExternalStatus(): string {
     `- One service: ${BASE}/status/{slug}.md (answer, affected components, last 45 days, recent incidents)`,
     `- One component: ${BASE}/status/{slug}/{component}.md`,
     `- Popular: ${POPULAR_STATUS_SLUGS.map((slug) => `${BASE}/status/${slug}.md`).join(", ")}`,
+    `- MCP server, no account or key needed: ${BASE}/mcp/status (tools: get_status, search_services, list_current_outages)`,
     "",
   ].join("\n");
 }

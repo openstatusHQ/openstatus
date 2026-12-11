@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@openpanel/nextjs": "catalog:",
     "@openstatus/analytics": "workspace:*",
     "@openstatus/api": "workspace:*",
