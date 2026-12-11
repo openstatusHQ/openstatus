@@ -11,15 +11,11 @@ import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellMetadata } from "@/components/common/table-cell/metadata";
 import { TableCellText } from "@/components/common/table-cell/text";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
+import { getPrivateLocationState } from "@/lib/private-location-state";
 
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type PrivateLocation = RouterOutputs["privateLocation"]["list"][number];
-
-const statusTone: Record<string, "success" | "destructive"> = {
-  active: "success",
-  error: "destructive",
-};
 
 export const columns: ColumnDef<PrivateLocation>[] = [
   {
@@ -36,8 +32,20 @@ export const columns: ColumnDef<PrivateLocation>[] = [
     ),
     enableHiding: false,
     cell: ({ row }) => {
-      const value = String(row.getValue("status"));
-      return <TableCellText value={value} mono tone={statusTone[value]} />;
+      const state = getPrivateLocationState(row.original);
+      return (
+        <Stack gap="0.5">
+          <TableCellText value={state.label} mono tone={state.tone} />
+          {state.hint ? (
+            <TableCellText
+              value={state.hint}
+              tone="muted"
+              clamp
+              title={state.hint}
+            />
+          ) : null}
+        </Stack>
+      );
     },
   },
   {
