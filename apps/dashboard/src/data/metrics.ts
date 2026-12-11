@@ -90,6 +90,37 @@ export const periodToInterval = {
   "90d": 1440,
 } satisfies Record<(typeof PERIODS)[number], number>;
 
+export const INTERVALS = [5, 15, 30, 60, 120, 240, 480, 1440] as const;
+export type Interval = (typeof INTERVALS)[number];
+
+// Minimum selectable resolution (minutes) per period. Long windows floor the
+// interval so charts stay readable and queries bounded. Mirrors the server-side
+// clamp in `@openstatus/api` tinybird router — keep the two in sync.
+export const periodToMinInterval = {
+  "1d": 5,
+  "7d": 5,
+  "14d": 5,
+  "30d": 240,
+  "90d": 1440,
+} satisfies Record<(typeof PERIODS)[number], (typeof INTERVALS)[number]>;
+
+// Coarsest useful resolution per period: a 1d window at 8h/1d buckets is 1–3 points.
+export const periodToMaxInterval = {
+  "1d": 240,
+  "7d": 1440,
+  "14d": 1440,
+  "30d": 1440,
+  "90d": 1440,
+} satisfies Record<(typeof PERIODS)[number], (typeof INTERVALS)[number]>;
+
+/** `interval` snapped into what `period` allows, as the Overview's control does. */
+export function clampInterval(period: Period, interval: Interval) {
+  return Math.min(
+    Math.max(interval, periodToMinInterval[period]),
+    periodToMaxInterval[period],
+  ) as Interval;
+}
+
 const periodToDays = {
   "1d": 1,
   "7d": 7,

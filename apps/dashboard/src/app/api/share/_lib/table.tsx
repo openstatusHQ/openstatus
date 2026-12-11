@@ -41,6 +41,12 @@ export type ShareRow = {
   strong?: boolean;
 };
 
+export type ShareCountLabel = [one: string, other: string];
+
+/** "+ 3 more components": what an image had no room for. */
+export const shareCount = (count: number, [one, other]: ShareCountLabel) =>
+  `+ ${count} ${count === 1 ? one : other}`;
+
 /**
  * Labelled rows of right-aligned figures. Rows that do not fit the height are
  * dropped from the end and counted in a last line, so the image never clips.
@@ -53,6 +59,7 @@ export function ShareTable({
   head,
   rows,
   hidden,
+  more,
   colors,
 }: {
   width: number;
@@ -62,14 +69,22 @@ export function ShareTable({
   corner: string;
   head: string[];
   rows: ShareRow[];
-  /** names what the dropped rows are, e.g. "more components" */
-  hidden: string;
+  /** names the dropped rows, for one and for several */
+  hidden: ShareCountLabel;
+  /** joins the last line, e.g. the columns that were left off */
+  more?: string;
   colors: ShareColors;
 }) {
   const fits = Math.max(1, Math.floor((height - HEAD) / ROW));
-  const shown = rows.length > fits ? rows.slice(0, fits - 1) : rows;
+  // `more` needs the last line even when every row would fit
+  const shown =
+    rows.length + (more ? 1 : 0) > fits ? rows.slice(0, fits - 1) : rows;
   const dropped = rows.length - shown.length;
-  const lines = shown.length + (dropped > 0 ? 1 : 0);
+  const last = [
+    ...(dropped > 0 ? [shareCount(dropped, hidden)] : []),
+    ...(more ? [more] : []),
+  ].join(" · ");
+  const lines = shown.length + (last ? 1 : 0);
   const rowHeight = Math.min(
     ROW_MAX,
     Math.max(ROW, Math.floor((height - HEAD) / lines)),
@@ -134,7 +149,7 @@ export function ShareTable({
           ))}
         </div>
       ))}
-      {dropped > 0 ? (
+      {last ? (
         <div
           style={{
             display: "flex",
@@ -145,7 +160,7 @@ export function ShareTable({
             color: colors.muted,
           }}
         >
-          {`+ ${dropped} ${hidden}`}
+          {last}
         </div>
       ) : null}
     </div>

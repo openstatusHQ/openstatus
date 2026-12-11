@@ -7,6 +7,8 @@ import { shareImage } from "@/app/api/share/_lib/image";
 import { PERCENTILE_COLORS } from "@/app/api/share/_lib/theme";
 import {
   FREE_MAX_PERIOD,
+  INTERVALS,
+  clampInterval,
   PERIODS,
   type Period,
   isPaidPeriod,
@@ -21,7 +23,12 @@ import {
   formatNumber,
   truncatePercentage,
 } from "@/lib/formatter";
-import { parseShareId, pick, shareNotFound } from "@/lib/share/options";
+import {
+  parseShareId,
+  pick,
+  pickNumber,
+  shareNotFound,
+} from "@/lib/share/options";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
@@ -94,14 +101,16 @@ export async function GET(
       });
     // a tick per bucket for a day of hours or a run of days; in between, one per
     // day, on the first bucket of that day in the viewer's time zone
-    const ticks = (dates: Date[]) =>
+    const hour = (date: Date) =>
+      date.toLocaleTimeString("en-US", { timeZone, hour: "numeric" });
+    const ticks = (dates: Date[], interval: number) =>
       dates.map((date, i) => {
         if (interval >= 1440) return day(date);
         if (period === "1d") {
-          return date.toLocaleTimeString("en-US", {
-            timeZone,
-            hour: "numeric",
-          });
+          // finer than an hour: only the first bucket of each hour is named
+          return interval >= 60 || i === 0 || hour(date) !== hour(dates[i - 1])
+            ? hour(date)
+            : "";
         }
         return i > 0 && day(date) !== day(dates[i - 1]) ? day(date) : "";
       });
@@ -163,7 +172,10 @@ export async function GET(
               width={width}
               height={height}
               bars={uptime}
-              labels={ticks(uptime.map((bucket) => new Date(bucket.interval)))}
+              labels={ticks(
+                uptime.map((bucket) => new Date(bucket.interval)),
+                interval,
+              )}
               colors={colors}
             />
           ) : (
@@ -171,13 +183,17 @@ export async function GET(
           ),
       } satisfies ShareCardContent;
     }
+    // the Overview's resolution control, snapped into the period's bounds like
+    // the page does; without one, the image's own default
+    const asked = pickNumber(INTERVALS, query.get("interval"));
+    const resolution = asked === null ? interval : clampInterval(period, asked);
     const response = await client.fetchQuery(
       trpc.tinybird.metricsLatency.queryOptions({
         monitorId: id,
         regions,
         period,
         type,
-        interval,
+        interval: resolution,
         fromDate,
         toDate,
       }),
@@ -209,7 +225,7 @@ export async function GET(
             width={width}
             height={height}
             series={series}
-            labels={ticks(dates)}
+            labels={ticks(dates, resolution)}
             // seconds once the axis passes one, so the labels stay short
             format={(tick, max) =>
               max >= 1000 ? `${tick / 1000}s` : `${tick}ms`

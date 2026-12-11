@@ -6,7 +6,7 @@ import { monitorRegions } from "@openstatus/db/src/schema/constants";
 import type { MetricStatus } from "@/components/content/chart/metric-strip";
 import { formatMilliseconds } from "@/lib/formatter";
 
-import { PERCENTILES, PERIODS, mapMetrics } from "./metrics";
+import { PERCENTILES, mapMetrics } from "./metrics";
 import { getMonitorHealth } from "./monitors.client";
 import type { RegionMetric } from "./region-metrics";
 
@@ -14,7 +14,6 @@ export const STATUS = ["success", "error", "degraded"] as const;
 
 export const REGIONS =
   monitorRegions as unknown as (typeof monitorRegions)[number][];
-export const INTERVALS = [5, 15, 30, 60, 120, 240, 480, 1440] as const;
 export const TRIGGER = ["api", "cron"] as const;
 
 // FIXME: rename pipe return values
@@ -261,26 +260,6 @@ export function mapTimingPhases(
     });
 }
 
-// Minimum selectable resolution (minutes) per period. Long windows floor the
-// interval so charts stay readable and queries bounded. Mirrors the server-side
-// clamp in `@openstatus/api` tinybird router — keep the two in sync.
-export const periodToMinInterval = {
-  "1d": 5,
-  "7d": 5,
-  "14d": 5,
-  "30d": 240,
-  "90d": 1440,
-} satisfies Record<(typeof PERIODS)[number], (typeof INTERVALS)[number]>;
-
-// Coarsest useful resolution per period: a 1d window at 8h/1d buckets is 1–3 points.
-export const periodToMaxInterval = {
-  "1d": 240,
-  "7d": 1440,
-  "14d": 1440,
-  "30d": 1440,
-  "90d": 1440,
-} satisfies Record<(typeof PERIODS)[number], (typeof INTERVALS)[number]>;
-
 export {
   PERIODS,
   PAID_PERIODS,
@@ -293,6 +272,10 @@ export {
   mapLatency,
   periodToInterval,
   periodToFromDate,
+  INTERVALS,
+  periodToMinInterval,
+  periodToMaxInterval,
+  clampInterval,
   type Period,
   type PaidPeriod,
 } from "./metrics";

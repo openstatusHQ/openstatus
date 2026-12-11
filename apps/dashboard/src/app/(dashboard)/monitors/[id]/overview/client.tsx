@@ -276,6 +276,7 @@ export function Client() {
                         card: "latency",
                         period: effectivePeriod,
                         regions: selectedRegions?.join(","),
+                        interval,
                       }),
                     },
                   ]}

@@ -121,7 +121,7 @@ export async function GET(
             label: monthLabel(month.key, "long"),
             cells: table.cells(month),
           }))}
-          hidden="earlier months"
+          hidden={["earlier month", "earlier months"]}
           colors={colors}
         />
       ),

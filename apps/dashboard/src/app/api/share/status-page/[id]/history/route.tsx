@@ -4,6 +4,7 @@ import {
   ShareTable,
   monthLabel,
   percentCell,
+  shareCount,
 } from "@/app/api/share/_lib/table";
 import {
   historyMetric,
@@ -54,11 +55,13 @@ export async function GET(
       }),
     );
     const rows = historyRows(history.rows, historyMetric(null, history.mode));
-    // the newest months that fit the image's width; the rest is left off
+    // the newest months that fit the image's width; the rest is counted
+    // under the table
     const keys = history.months
       .toSorted()
       .toReversed()
       .slice(0, Math.floor((sharePlotWidth(size) - LABEL) / MIN_COLUMN));
+    const earlier = history.months.length - keys.length;
 
     return {
       title: page.title,
@@ -90,7 +93,12 @@ export async function GET(
               ),
             })),
           ]}
-          hidden="more components"
+          hidden={["more component", "more components"]}
+          more={
+            earlier > 0
+              ? shareCount(earlier, ["earlier month", "earlier months"])
+              : undefined
+          }
           colors={colors}
         />
       ),
