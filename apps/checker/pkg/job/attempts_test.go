@@ -64,7 +64,7 @@ func TestDNSJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
 		Uri:     "openstatus-does-not-resolve.invalid",
 		Timeout: 5000,
 		Retry:   2,
-	})
+	}, "test-region")
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, data.Attempts)

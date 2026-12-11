@@ -26,6 +26,7 @@ type mockJobRunner struct {
 	mu            sync.Mutex
 	httpRegion    string
 	tcpRegion     string
+	dnsRegion     string
 	httpMonitor   *v1.HTTPMonitor
 }
 
@@ -64,8 +65,11 @@ func (m *mockJobRunner) TCPRegion() string {
 	return m.tcpRegion
 }
 
-func (m *mockJobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*job.DNSPrivateRegionData, error) {
+func (m *mockJobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region string) (*job.DNSPrivateRegionData, error) {
 	m.DNSJobCalled.Store(true)
+	m.mu.Lock()
+	m.dnsRegion = region
+	m.mu.Unlock()
 	return &job.DNSPrivateRegionData{
 		ID:            "dns-result-1",
 		URI:           monitor.Uri,
@@ -75,6 +79,12 @@ func (m *mockJobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*jo
 		CronTimestamp: 1700000000000,
 		Records:       map[string][]string{"A": {"192.168.1.1"}},
 	}, nil
+}
+
+func (m *mockJobRunner) DNSRegion() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.dnsRegion
 }
 
 func (m *mockJobRunner) ICMPJob(ctx context.Context, monitor *v1.ICMPMonitor, region string) (*job.ICMPPrivateRegionData, error) {
@@ -303,6 +313,9 @@ func TestMonitorManager_IngestsDNSResult(t *testing.T) {
 
 	if !jobRunner.DNSJobCalled.Load() {
 		t.Fatalf("expected DNSJob to be called")
+	}
+	if got := jobRunner.DNSRegion(); got != "frankfurt-dc1" {
+		t.Errorf("expected DNSJob to receive region %q, got %q", "frankfurt-dc1", got)
 	}
 	if ingested == nil {
 		t.Fatalf("expected IngestDNS to be called")

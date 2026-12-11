@@ -355,6 +355,7 @@ func toDNSMonitor(ctx context.Context, monitor database.Monitor) *private_locati
 		Periodicity:      monitor.Periodicity,
 		Retry:            int64(monitor.Retry),
 		RecordAssertions: ParseRecordAssertions(ctx, monitor.Assertions),
+		OtelConfig:       buildOtelConfig(ctx, monitor),
 	}
 }
 
