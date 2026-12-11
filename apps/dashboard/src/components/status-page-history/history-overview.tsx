@@ -281,15 +281,10 @@ export function HistoryOverview({
     const value = row.months[selected];
     return value ? [value.percentage] : [];
   });
-  // under the threshold in the selected month first, so a miss is never on a later page
-  const ordered = useMemo(() => {
-    if (threshold === null) return rows;
-    const under = (row: HistoryRow) =>
-      isBelowThreshold(row.months[selected]?.percentage, threshold);
-    return [...rows.filter(under), ...rows.filter((row) => !under(row))];
-  }, [rows, selected, threshold]);
+  // rows keep the page's order in every month: a miss shows as a red cell and
+  // in the "Below" tile, not by moving rows when the month changes
   const table = useReactTable({
-    data: ordered,
+    data: rows,
     columns,
     initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
     getRowId: (row) => String(row.component.id),
