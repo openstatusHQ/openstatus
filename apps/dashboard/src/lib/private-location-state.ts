@@ -41,7 +41,7 @@ export function getPrivateLocationState(
     return {
       kind: "idle",
       label: "Connected",
-      hint: "Assign a monitor to this location",
+      hint: "Assign or activate a monitor",
       tone: "muted",
     };
   }
