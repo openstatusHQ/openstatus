@@ -51,6 +51,8 @@ describe("isKeyboardOwned", () => {
   it("is free on the page and for non-elements", () => {
     expect(isKeyboardOwned(el("button"))).toBe(false);
     expect(isKeyboardOwned(el("div", "row"))).toBe(false);
+    // a select or popover trigger keeps the focus after a pick
+    expect(isKeyboardOwned(el("button", "combobox"))).toBe(false);
     expect(isKeyboardOwned(null)).toBe(false);
     expect(isKeyboardOwned({} as EventTarget)).toBe(false);
   });
@@ -77,6 +79,14 @@ describe("isResetShortcut", () => {
     expect(isResetShortcut(event({}))).toBe(false);
     expect(isResetShortcut(event({ metaKey: true, key: "k" }))).toBe(false);
     expect(isResetShortcut(event({ metaKey: true, repeat: true }))).toBe(false);
+  });
+
+  it("fires with the focus left on a filter's trigger", () => {
+    expect(
+      isResetShortcut(
+        event({ metaKey: true, target: el("button", "combobox") }),
+      ),
+    ).toBe(true);
   });
 
   it("leaves Esc to a focused field or open overlay", () => {

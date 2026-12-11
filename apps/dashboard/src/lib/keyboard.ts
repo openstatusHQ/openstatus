@@ -1,13 +1,17 @@
 import { useHydrated } from "@/hooks/use-hydrated";
 
-/** A focused field or an open overlay (select, menu, dialog) owns the keyboard; page shortcuts skip it. */
+/**
+ * A focused field or an open overlay (select, menu, dialog) owns the keyboard; page shortcuts skip it.
+ * A closed select or popover trigger does not: it keeps the focus after a pick, and while it is open the
+ * focus sits in its listbox or dialog.
+ */
 export function isKeyboardOwned(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
       target.matches("input, textarea, select") ||
       !!target.closest(
-        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]',
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
       ))
   );
 }
