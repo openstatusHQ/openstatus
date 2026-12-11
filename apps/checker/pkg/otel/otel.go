@@ -2,36 +2,53 @@ package otel
 
 import (
 	"context"
-	"time"
+	"errors"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/rs/zerolog/log"
 
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/metric"
 	sdkMetrics "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
 
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 )
 
-func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (shutdown func(context.Context) error, err error) {
+func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (meter metric.Meter, shutdown func(context.Context) error, err error) {
 	res, err := newResource()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	meterProvider, err := newMeterProvider(ctx, res, url, headers)
+	exporter, err := otlpmetrichttp.New(ctx,
+		otlpmetrichttp.WithEndpointURL(url),
+		otlpmetrichttp.WithHeaders(headers),
+	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	otel.SetMeterProvider(meterProvider)
+	reader := sdkMetrics.NewManualReader()
+	meterProvider := sdkMetrics.NewMeterProvider(
+		sdkMetrics.WithResource(res),
+		sdkMetrics.WithReader(reader),
+	)
 
-	return meterProvider.Shutdown, nil
+	shutdown = func(ctx context.Context) error {
+		var rm metricdata.ResourceMetrics
+		collectErr := reader.Collect(ctx, &rm)
+		var exportErr error
+		if collectErr == nil && len(rm.ScopeMetrics) > 0 {
+			exportErr = exporter.Export(ctx, &rm)
+		}
+		return errors.Join(collectErr, exportErr, meterProvider.Shutdown(ctx), exporter.Shutdown(ctx))
+	}
+
+	return meterProvider.Meter("OpenStatus"), shutdown, nil
 }
 
 func newResource() (*resource.Resource, error) {
@@ -42,30 +59,11 @@ func newResource() (*resource.Resource, error) {
 		))
 }
 
-func newMeterProvider(
-	ctx context.Context,
-	res *resource.Resource,
-	url string,
-	headers map[string]string,
-) (*sdkMetrics.MeterProvider, error) {
-	exporter, err := otlpmetrichttp.New(ctx,
-		otlpmetrichttp.WithEndpointURL(url),
-		otlpmetrichttp.WithHeaders(headers),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	return sdkMetrics.NewMeterProvider(
-		sdkMetrics.WithResource(res),
-		sdkMetrics.WithReader(sdkMetrics.NewPeriodicReader(exporter,
-			sdkMetrics.WithInterval(3*time.Second))),
-	), nil
-}
-
-// withMeter sets up the OTel SDK, passes a Meter to the callback, then shuts down.
+// withMeter sets up an isolated OTel SDK instance, passes its Meter to the
+// callback, then collects, exports, and shuts down without touching the global
+// MeterProvider.
 func withMeter(ctx context.Context, endpoint string, headers map[string]string, fn func(metric.Meter)) {
-	shutdown, err := setupOTelSDK(ctx, endpoint, headers)
+	meter, shutdown, err := setupOTelSDK(ctx, endpoint, headers)
 	if err != nil {
 		log.Ctx(ctx).Error().Err(err).Msg("Error setting up otel")
 		return
@@ -77,7 +75,7 @@ func withMeter(ctx context.Context, endpoint string, headers map[string]string, 
 		}
 	}()
 
-	fn(otel.Meter("OpenStatus"))
+	fn(meter)
 }
 
 // UCUM unit codes, as OpenTelemetry expects them.
@@ -195,8 +193,7 @@ func RecordICMPMetrics(ctx context.Context, req request.ICMPCheckerRequest, resu
 }
 
 // recordICMPInstruments is split out of RecordICMPMetrics so tests can supply a
-// collectable meter: withMeter installs a real OTLP provider globally, which
-// leaves nothing to assert against.
+// collectable meter without going through OTLP export.
 func recordICMPInstruments(ctx context.Context, meter metric.Meter, result checker.ICMPResponse, att metric.MeasurementOption) {
 	if result.Error == 1 {
 		recordErrorCounter(ctx, meter, att)
@@ -209,9 +206,11 @@ func recordICMPInstruments(ctx context.Context, meter metric.Meter, result check
 		log.Ctx(ctx).Error().Err(err).Str("metric", "openstatus.icmp.request.duration").Msg("Error creating gauge")
 	}
 
-	packetLoss := float64(result.PacketsSent-result.PacketsReceived) / float64(result.PacketsSent) * 100
-	if err := recordGaugeWithUnit(ctx, meter, "openstatus.icmp.packet.loss", "Packet loss percentage", unitPercent, packetLoss, att); err != nil {
-		log.Ctx(ctx).Error().Err(err).Str("metric", "openstatus.icmp.packet.loss").Msg("Error creating gauge")
+	if result.PacketsSent > 0 {
+		packetLoss := float64(result.PacketsSent-result.PacketsReceived) / float64(result.PacketsSent) * 100
+		if err := recordGaugeWithUnit(ctx, meter, "openstatus.icmp.packet.loss", "Packet loss percentage", unitPercent, packetLoss, att); err != nil {
+			log.Ctx(ctx).Error().Err(err).Str("metric", "openstatus.icmp.packet.loss").Msg("Error creating gauge")
+		}
 	}
 }
 
@@ -258,7 +257,7 @@ func recordGRPCInstruments(ctx context.Context, meter metric.Meter, result check
 		serving = 1
 	}
 
-	if err := recordGauge(ctx, meter, "openstatus.grpc.serving_status", "Serving status of the target", serving, att); err != nil {
+	if err := recordGaugeWithUnit(ctx, meter, "openstatus.grpc.serving_status", "Serving status of the target", "", serving, att); err != nil {
 		log.Ctx(ctx).Error().Err(err).Str("metric", "openstatus.grpc.serving_status").Msg("Error creating gauge")
 	}
 

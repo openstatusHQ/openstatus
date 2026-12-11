@@ -1,9 +1,12 @@
 package otel
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
@@ -212,8 +215,9 @@ func TestSetupOTelSDK(t *testing.T) {
 	server := newOTLPTestServer(t)
 	ctx := context.Background()
 
-	shutdown, err := setupOTelSDK(ctx, server.URL, nil)
+	meter, shutdown, err := setupOTelSDK(ctx, server.URL, nil)
 	require.NoError(t, err)
+	require.NotNil(t, meter)
 	require.NotNil(t, shutdown)
 	assert.NoError(t, shutdown(ctx))
 }
@@ -221,10 +225,12 @@ func TestSetupOTelSDK(t *testing.T) {
 func TestSetupOTelSDK_InvalidURL(t *testing.T) {
 	ctx := context.Background()
 
-	shutdown, err := setupOTelSDK(ctx, "://invalid", nil)
+	meter, shutdown, err := setupOTelSDK(ctx, "://invalid", nil)
 	if err != nil {
+		assert.Nil(t, meter, "meter should be nil when setup fails")
 		assert.Nil(t, shutdown, "shutdown should be nil when setup fails")
 	} else {
+		require.NotNil(t, meter)
 		require.NotNil(t, shutdown)
 		_ = shutdown(ctx)
 	}
@@ -514,4 +520,101 @@ func TestGRPCPhaseIgnoresUnfiredHooks(t *testing.T) {
 	assert.Equal(t, float64(0), grpcPhase(0, 1761000000000))
 	assert.Equal(t, float64(0), grpcPhase(1761000000000, 0))
 	assert.Equal(t, float64(25), grpcPhase(100, 125))
+}
+
+func TestGRPCServingStatusIsUnitless(t *testing.T) {
+	meter, reader := newTestMeter(t)
+	att := metric.WithAttributes(attribute.String("openstatus.probes", "ams"))
+
+	recordGRPCInstruments(context.Background(), meter, checker.GRPCResponse{
+		Latency:       10,
+		Completed:     true,
+		ServingStatus: checker.ServingStatusServing,
+	}, att)
+
+	units := map[string]string{}
+	for _, sm := range collectMetrics(t, reader).ScopeMetrics {
+		for _, m := range sm.Metrics {
+			units[m.Name] = m.Unit
+		}
+	}
+
+	assert.Equal(t, "", units["openstatus.grpc.serving_status"])
+	assert.Equal(t, "ms", units["openstatus.grpc.request.duration"])
+}
+
+func TestICMPZeroPacketsSentSkipsPacketLoss(t *testing.T) {
+	meter, reader := newTestMeter(t)
+	att := metric.WithAttributes(attribute.String("openstatus.probes", "ams"))
+
+	recordICMPInstruments(context.Background(), meter, checker.ICMPResponse{
+		Latency:         0,
+		PacketsSent:     0,
+		PacketsReceived: 0,
+	}, att)
+
+	names := map[string]bool{}
+	for _, sm := range collectMetrics(t, reader).ScopeMetrics {
+		for _, m := range sm.Metrics {
+			names[m.Name] = true
+		}
+	}
+
+	assert.True(t, names["openstatus.icmp.request.duration"])
+	assert.False(t, names["openstatus.icmp.packet.loss"])
+}
+
+func TestWithMeter_ConcurrentIsolation(t *testing.T) {
+	newCapturingServer := func() (*httptest.Server, *[][]byte, *sync.Mutex) {
+		var mu sync.Mutex
+		var bodies [][]byte
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			bodies = append(bodies, b)
+			mu.Unlock()
+			w.WriteHeader(http.StatusOK)
+		}))
+		t.Cleanup(srv.Close)
+		return srv, &bodies, &mu
+	}
+
+	srvA, bodiesA, muA := newCapturingServer()
+	srvB, bodiesB, muB := newCapturingServer()
+
+	const workers = 10
+	var wg sync.WaitGroup
+	wg.Add(workers * 2)
+
+	for range workers {
+		go func() {
+			defer wg.Done()
+			req := request.HttpCheckerRequest{URL: "https://tenant-a.example", MonitorID: "mon-a"}
+			req.OtelConfig.Endpoint = srvA.URL
+			RecordHTTPMetrics(context.Background(), req, checker.Response{Status: 200, Latency: 10}, "ams")
+		}()
+		go func() {
+			defer wg.Done()
+			req := request.HttpCheckerRequest{URL: "https://tenant-b.example", MonitorID: "mon-b"}
+			req.OtelConfig.Endpoint = srvB.URL
+			RecordHTTPMetrics(context.Background(), req, checker.Response{Status: 200, Latency: 20}, "cdg")
+		}()
+	}
+	wg.Wait()
+
+	muA.Lock()
+	assert.Len(t, *bodiesA, workers)
+	for _, b := range *bodiesA {
+		assert.True(t, bytes.Contains(b, []byte("tenant-a.example")), "server A missing tenant-a payload")
+		assert.False(t, bytes.Contains(b, []byte("tenant-b.example")), "server A leaked tenant-b metrics")
+	}
+	muA.Unlock()
+
+	muB.Lock()
+	assert.Len(t, *bodiesB, workers)
+	for _, b := range *bodiesB {
+		assert.True(t, bytes.Contains(b, []byte("tenant-b.example")), "server B missing tenant-b payload")
+		assert.False(t, bytes.Contains(b, []byte("tenant-a.example")), "server B leaked tenant-a metrics")
+	}
+	muB.Unlock()
 }
