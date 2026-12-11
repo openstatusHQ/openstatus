@@ -79,6 +79,12 @@ export const dateFnsLocales: Record<Locale, DateFnsLocale> = {
 };
 ```
 
+If your language is written right to left, also add it to `rtlLanguages` in the same file. The status page then sets `dir="rtl"`; otherwise it renders left to right.
+
+```ts
+const rtlLanguages: readonly string[] = ["ar"];
+```
+
 ### 2. Generate the translation file
 
 Run the status page dev server:

@@ -289,6 +289,7 @@ function RichTimestamp({
       </HoverCardTrigger>
       <HoverCardContent
         data-slot="status-timestamp-content"
+        dir="ltr"
         className="z-10 w-auto p-2"
         {...{ side, align, alignOffset, sideOffset }}
       >

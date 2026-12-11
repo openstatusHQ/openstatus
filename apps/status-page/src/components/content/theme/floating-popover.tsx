@@ -15,7 +15,6 @@ export function FloatingPopover({
   return (
     <div
       data-slot="floating-popover"
-      dir="ltr"
       className={cn("fixed right-4 bottom-4 z-50", className)}
       {...props}
     />
@@ -52,6 +51,7 @@ export function FloatingPopoverContent({
 }: React.ComponentProps<typeof PopoverContent>) {
   return (
     <PopoverContent
+      dir="ltr"
       align={align}
       className={cn("w-80 p-0", className)}
       {...props}
