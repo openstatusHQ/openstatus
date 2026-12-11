@@ -48,7 +48,6 @@ export function mapMetrics(metrics: RouterOutputs["tinybird"]["metrics"]) {
   });
 }
 
-/** The current row carries a lastTimestamp; the previous one never does. */
 /** Only the current-window row carries a lastTimestamp; the previous-window row never does. */
 export function hasMetricsData(metrics: RouterOutputs["tinybird"]["metrics"]) {
   return (mapMetrics(metrics) ?? []).some((row) => !!row.lastTimestamp);
@@ -99,9 +98,8 @@ const periodToDays = {
   "90d": 90,
 } satisfies Record<(typeof PERIODS)[number], number>;
 
-// computed per call so a tab left open past midnight keeps sliding its window
-// `now` carries the zone the day starts in: the browser's by default, a
-// `TZDate` where the code runs elsewhere than the viewer
+// computed per call so a tab left open past midnight keeps sliding its window;
+// `now` carries the zone the day starts in, a `TZDate` away from the browser
 export function periodToFromDate(
   period: (typeof PERIODS)[number],
   now = new Date(),

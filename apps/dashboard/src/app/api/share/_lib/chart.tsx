@@ -8,6 +8,8 @@ import type { ShareColors } from "./theme";
 // cannot be imported in a route handler (React's server build has no classes).
 
 const AXIS = 68;
+// how far over the highest value a reference line may sit and still be drawn
+const REFERENCE_REACH = 2;
 const LABELS = 28;
 const TOP = 8;
 
@@ -233,14 +235,21 @@ export function Lines({
   labels: string[];
   /** a y tick as text; gets the largest tick too, to pick one unit for the axis */
   format: (tick: number, max: number) => string;
-  /** a dashed horizontal line, e.g. the degraded threshold; skipped when off the scale */
+  /** a dashed horizontal line, e.g. the degraded threshold; skipped when far above the data */
   reference?: { value: number; label: string };
   colors: ShareColors;
 }) {
   const bottom = height - LABELS;
   const right = width - AXIS;
   const count = labels.length;
-  const ticks = niceTicks(Math.max(...series.flatMap((s) => s.values), 0));
+  const peak = Math.max(...series.flatMap((s) => s.values), 0);
+  // a reference a little over the data stretches the axis to show it: a healthy
+  // monitor sits under its threshold. One far above would flatten the lines.
+  const reach =
+    reference && reference.value <= peak * REFERENCE_REACH
+      ? Math.max(peak, reference.value)
+      : peak;
+  const ticks = niceTicks(reach);
   const max = ticks.at(-1) ?? 1;
   const y = linear(0, max, bottom, TOP);
   const step = right / Math.max(count - 1, 1);
