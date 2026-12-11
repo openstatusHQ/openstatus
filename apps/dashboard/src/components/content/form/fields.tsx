@@ -87,8 +87,12 @@ export function SelectTriggerMono({
   );
 }
 
-/** A dialog whose form can outgrow the viewport. */
-export function FormDialogContent({
+/**
+ * The dialog content to reach for: capped to the viewport, it scrolls as a
+ * whole when its content outgrows a small screen. Import it from
+ * `common/overlay/dialog-content` outside a form.
+ */
+export function DialogContentScroll({
   className,
   ...props
 }: React.ComponentProps<typeof DialogContent>) {
@@ -99,3 +103,6 @@ export function FormDialogContent({
     />
   );
 }
+
+// the same part under the name form dialogs use
+export { DialogContentScroll as FormDialogContent };

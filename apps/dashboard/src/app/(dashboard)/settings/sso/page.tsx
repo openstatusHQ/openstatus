@@ -9,7 +9,6 @@ import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -20,6 +19,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { StepBadge } from "@/components/common/badge/step-badge";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
 import {
   FormCard,
   FormCardContent,
@@ -297,7 +297,7 @@ export default function Page() {
       />
 
       <Dialog open={disableOpen} onOpenChange={setDisableOpen}>
-        <DialogContent>
+        <DialogContentScroll>
           <DialogHeader>
             <DialogTitle>Disable SSO?</DialogTitle>
             <DialogDescription>
@@ -319,7 +319,7 @@ export default function Page() {
               Disable SSO
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </DialogContentScroll>
       </Dialog>
     </SectionGroup>
   );
