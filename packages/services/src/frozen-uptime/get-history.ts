@@ -277,7 +277,7 @@ export async function getUptimeHistory(args: {
   if (!limit) {
     throw new ForbiddenError("Uptime history is not enabled on this plan.");
   }
-  const historyMonths = Math.min(input.months ?? 12, limit);
+  const historyMonths = Math.min(input.months ?? 6, limit);
   const db = getReadDb(ctx);
   const now = args.now ?? new Date();
   const nowMs = now.getTime();

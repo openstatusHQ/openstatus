@@ -5,8 +5,14 @@ import {
   StatusCalendar,
   type StatusCalendarMarker,
 } from "@openstatus/ui/components/blocks/status-calendar";
-import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
+import { TableBody, TableHeader } from "@openstatus/ui/components/ui/table";
+import {
+  getCoreRowModel,
+  getPaginationRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { eachDayOfInterval, format, startOfDay } from "date-fns";
 import { useMemo } from "react";
 
@@ -24,7 +30,6 @@ import {
   ActivityPeriod,
   ActivityTitle,
 } from "@/components/content/detail/activity";
-import { ComponentListName } from "@/components/content/detail/component-list";
 import {
   EventGroup,
   EventGroupCount,
@@ -36,24 +41,28 @@ import {
 import {
   EventList,
   EventListMore,
-  EventRow,
 } from "@/components/content/detail/event-list";
+import { MonthStripYear } from "@/components/content/history/history";
 import {
-  HistoryBars,
-  HistoryDot,
-  HistoryFigure,
-  MonthStripBar,
-  MonthStripButton,
-  MonthStripDots,
-  MonthStripRow,
-  MonthStripValue,
-  MonthStripYear,
-} from "@/components/content/history/history";
+  MonthTable,
+  MonthTableCell,
+  MonthTableHead,
+  MonthTableMonth,
+  MonthTableRow,
+} from "@/components/content/history/month-table";
 import {
+  EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
+import { columns } from "@/components/data-table/uptime-history/columns";
+import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import {
+  isBelowThreshold,
+  thresholdNote,
+  thresholdTone,
+} from "@/data/history-highlight.client";
 import {
   type HistoryEvent,
   type HistoryItem,
@@ -61,7 +70,6 @@ import {
   downtimeMinutes,
   eventsForMonth,
   historyItemKey,
-  historyItemKind,
   historyItems,
   monthKeyToDate,
   monthKeyToFullLabel,
@@ -71,7 +79,6 @@ import type { UptimeMode } from "@/data/uptime-calculation.client";
 import { usePaged } from "@/hooks/use-paged";
 import {
   formatDurationShort,
-  formatNumber,
   inTimeZone,
   truncatePercentage,
 } from "@/lib/formatter";
@@ -79,7 +86,7 @@ import {
 import { HistoryItemLegend, HistoryItemRow } from "./history-item-row";
 
 const pct = (v: number | null | undefined) =>
-  v === null || v === undefined ? "–" : `${truncatePercentage(v)}%`;
+  v === null || v === undefined ? "—" : `${truncatePercentage(v)}%`;
 
 // counted checks only translate to time as an estimate of the month
 const formatDowntime = (minutes: number | null, estimate = false) =>
@@ -169,24 +176,92 @@ function MonthEventList({
   );
 }
 
+/** The figures of the selected month. */
+function HistoryFigures({
+  threshold,
+  isPreview,
+  uptime,
+  missed,
+  judged,
+  downtime,
+  items,
+  components,
+}: {
+  threshold: number | null;
+  isPreview: boolean;
+  uptime: number | null;
+  /** components under the threshold that month, of the `judged` ones with data */
+  missed: number;
+  judged: number;
+  downtime: string;
+  items: HistoryItem[];
+  components: number;
+}) {
+  const count = (kind: HistoryItem["kind"]) =>
+    items.filter((item) => item.kind === kind).length;
+  return (
+    <MetricStrip>
+      <MetricStripRow>
+        <MetricStripItem>
+          <MetricStripLabel>Uptime</MetricStripLabel>
+          <MetricStripValue>
+            {pct(uptime)}
+            <MetricStripAside wide below>
+              <Badge variant={isPreview ? "secondary" : "outline"}>
+                {isPreview ? "Preview" : "Public"}
+              </Badge>
+            </MetricStripAside>
+          </MetricStripValue>
+        </MetricStripItem>
+        {threshold !== null ? (
+          <MetricStripItem>
+            <MetricStripLabel>Below {threshold}%</MetricStripLabel>
+            <MetricStripValue>
+              {missed > 0 ? <Text tone="destructive">{missed}</Text> : missed}
+              <MetricStripAside wide below>
+                of {judged} {judged === 1 ? "component" : "components"}
+              </MetricStripAside>
+            </MetricStripValue>
+          </MetricStripItem>
+        ) : null}
+        {[
+          ["Downtime", downtime],
+          ["Events", String(count("event"))],
+          ["Excused", String(count("excused"))],
+          ["Windows", String(count("window"))],
+          ["Components", String(components)],
+        ].map(([label, value]) => (
+          <MetricStripItem key={label}>
+            <MetricStripLabel>{label}</MetricStripLabel>
+            <MetricStripValue>{value}</MetricStripValue>
+          </MetricStripItem>
+        ))}
+      </MetricStripRow>
+    </MetricStrip>
+  );
+}
+
+const PAGE_SIZE = 10;
+
 export function HistoryOverview({
   rows,
   months,
   month,
   onMonthChange,
   timeZone,
-  uptime,
   mode,
   isPreview,
+  threshold,
 }: {
+  /** percent under which a component month reads red; null for none */
+  threshold: number | null;
   rows: HistoryRow[];
   /** oldest first, the last one in progress */
   months: string[];
-  /** YYYY-MM to show; null or outside `months`, the latest */
+  /** YYYY-MM zoomed into; null or outside `months`, the month in progress */
   month: string | null;
   onMonthChange: (month: string | null) => void;
   timeZone: string;
-  uptime: number | null;
   mode: UptimeMode;
   isPreview: boolean;
 }) {
@@ -200,93 +275,130 @@ export function HistoryOverview({
   const pageDowns = desc.map((key) =>
     downtimeMinutes(pageMonthUptime(rows, key), key, timeZone),
   );
-  const maxDown = Math.max(1, ...pageDowns.map((d) => d ?? 0));
+  const missed = (value: number | null | undefined) =>
+    isBelowThreshold(value, threshold);
+  const selectedValues = rows.flatMap((row) => {
+    const value = row.months[selected];
+    return value ? [value.percentage] : [];
+  });
+  // under the threshold in the selected month first, so a miss is never on a later page
+  const ordered = useMemo(() => {
+    if (threshold === null) return rows;
+    const under = (row: HistoryRow) =>
+      isBelowThreshold(row.months[selected]?.percentage, threshold);
+    return [...rows.filter(under), ...rows.filter((row) => !under(row))];
+  }, [rows, selected, threshold]);
+  const table = useReactTable({
+    data: ordered,
+    columns,
+    initialState: { pagination: { pageIndex: 0, pageSize: PAGE_SIZE } },
+    getRowId: (row) => String(row.component.id),
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
   const index = desc.indexOf(selected);
   const monthItems = eventsForMonth(items, selected, timeZone);
-  const count = (kind: HistoryItem["kind"]) =>
-    items.filter((item) => item.kind === kind).length;
-  const totalDown = pageDowns.reduce<number>((a, d) => a + (d ?? 0), 0);
   const estimate = rows.some((row) => row.unit !== "time");
+  const monthLabel = (key: string, i: number) => {
+    const year = key.slice(0, 4);
+    // only where the months cross into an older year
+    const showYear = i > 0 && desc[i - 1].slice(0, 4) !== year;
+    return (
+      <>
+        {format(monthKeyToDate(key), "MMM")}
+        {showYear ? <MonthStripYear>{year}</MonthStripYear> : null}
+      </>
+    );
+  };
 
   return (
     <>
-      <MetricStrip>
-        <MetricStripRow>
-          <MetricStripItem>
-            <MetricStripLabel>Uptime</MetricStripLabel>
-            <MetricStripValue>
-              {pct(uptime)}
-              {/* narrow strips truncate the label instead; the sentence above says it too */}
-              <MetricStripAside wide>
-                <Badge variant={isPreview ? "secondary" : "outline"}>
-                  {isPreview ? "Preview" : "Public"}
-                </Badge>
-              </MetricStripAside>
-            </MetricStripValue>
-          </MetricStripItem>
-          {[
-            ["Downtime", formatDowntime(totalDown, estimate)],
-            ["Events", String(count("event"))],
-            ["Excused", String(count("excused"))],
-            ["Windows", String(count("window"))],
-            ["Components", String(rows.length)],
-          ].map(([label, value]) => (
-            <MetricStripItem key={label}>
-              <MetricStripLabel>{label}</MetricStripLabel>
-              <MetricStripValue>{value}</MetricStripValue>
-            </MetricStripItem>
-          ))}
-        </MetricStripRow>
-      </MetricStrip>
-
       <Activity>
         <ActivityHeader>
-          <ActivityTitle>Downtime by month</ActivityTitle>
-          <ActivityPeriod>Pick a month for its events</ActivityPeriod>
+          <ActivityTitle>{monthKeyToFullLabel(selected)}</ActivityTitle>
+          {index === 0 ? <ActivityPeriod>In progress</ActivityPeriod> : null}
         </ActivityHeader>
-        <MetricStrip>
-          <MonthStripRow count={desc.length}>
-            {desc.map((key, i) => {
-              const down = pageDowns[i];
-              const year = key.slice(0, 4);
-              // only where the strip crosses into an older year
-              const showYear = i > 0 && desc[i - 1].slice(0, 4) !== year;
-              const dots = eventsForMonth(items, key, timeZone).toSorted(
-                (a, b) => a.from.getTime() - b.from.getTime(),
-              );
-              return (
-                <MonthStripButton
-                  key={key}
-                  aria-pressed={key === selected}
-                  aria-label={`${monthKeyToFullLabel(key)}: ${formatDowntime(down, estimate)} downtime, ${dots.length} events`}
-                  onClick={() => setSelected(key)}
-                >
-                  <MetricStripLabel>
-                    {format(monthKeyToDate(key), "MMM")}
-                    {showYear ? <MonthStripYear>{year}</MonthStripYear> : null}
-                  </MetricStripLabel>
-                  <MonthStripBar
-                    ratio={down !== null ? down / maxDown : null}
-                    selected={key === selected}
-                  />
-                  <MonthStripValue>
-                    {formatDowntime(down, estimate)}
-                  </MonthStripValue>
-                  <MonthStripDots>
-                    {dots.map((item) => (
-                      <HistoryDot
-                        key={historyItemKey(item)}
-                        kind={historyItemKind(item)}
-                        size="sm"
-                      />
-                    ))}
-                  </MonthStripDots>
-                </MonthStripButton>
-              );
-            })}
-          </MonthStripRow>
-        </MetricStrip>
+        <HistoryFigures
+          threshold={threshold}
+          isPreview={isPreview}
+          uptime={pageMonthUptime(rows, selected)}
+          missed={selectedValues.filter(missed).length}
+          judged={selectedValues.length}
+          downtime={formatDowntime(pageDowns[index], estimate)}
+          items={monthItems}
+          components={rows.length}
+        />
       </Activity>
+      {rows.length === 0 ? (
+        <EmptyStateContainer>
+          <EmptyStateMedia>
+            <Calendar />
+          </EmptyStateMedia>
+          <EmptyStateTitle>No components</EmptyStateTitle>
+          <EmptyStateDescription>
+            Add components to the page to track their uptime.
+          </EmptyStateDescription>
+        </EmptyStateContainer>
+      ) : (
+        <MonthTable footer={<DataTablePaginationSimple table={table} />}>
+          <TableHeader>
+            <MonthTableRow>
+              <MonthTableHead name>Component</MonthTableHead>
+              {desc.map((key, i) => (
+                <MonthTableHead key={key} selected={key === selected}>
+                  <MonthTableMonth
+                    aria-label={monthKeyToFullLabel(key)}
+                    aria-pressed={key === selected}
+                    onClick={() => setSelected(key)}
+                  >
+                    {monthLabel(key, i)}
+                  </MonthTableMonth>
+                </MonthTableHead>
+              ))}
+              <MonthTableHead>Total</MonthTableHead>
+            </MonthTableRow>
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.map(({ original: row }) => (
+              <MonthTableRow key={row.component.id}>
+                <MonthTableCell name title={row.component.name}>
+                  {row.component.name}
+                </MonthTableCell>
+                {desc.map((key) => {
+                  const value = row.months[key]?.percentage ?? null;
+                  return (
+                    <MonthTableCell
+                      key={key}
+                      selected={key === selected}
+                      tone={thresholdTone(value, threshold)}
+                      note={thresholdNote(value, threshold)}
+                      title={
+                        value === null
+                          ? undefined
+                          : `${formatDowntime(downtimeMinutes(value, key, timeZone), row.unit !== "time")} down${missed(value) ? `, below ${threshold}%` : ""}`
+                      }
+                    >
+                      {pct(value)}
+                    </MonthTableCell>
+                  );
+                })}
+                <MonthTableCell
+                  tone={thresholdTone(row.total?.percentage, threshold)}
+                  note={thresholdNote(row.total?.percentage, threshold)}
+                >
+                  {pct(row.total?.percentage)}
+                </MonthTableCell>
+              </MonthTableRow>
+            ))}
+          </TableBody>
+        </MonthTable>
+      )}
+      <Text as="p" tone="muted" size="sm">
+        Pick a month for its days and events.
+        {threshold !== null
+          ? ` A component's month reads green at ${threshold}% or above, red below.`
+          : ""}
+      </Text>
 
       <Activity>
         <ActivityHeader>
@@ -330,69 +442,6 @@ export function HistoryOverview({
           <EmptyStateTitle>Quiet month</EmptyStateTitle>
           <EmptyStateDescription>
             No outages, status reports, maintenances or windows.
-          </EmptyStateDescription>
-        </EventGroupEmpty>
-      </EventGroup>
-
-      <EventGroup>
-        <EventGroupHeader>
-          <EventGroupTitle>
-            Components
-            <EventGroupCount>{rows.length}</EventGroupCount>
-          </EventGroupTitle>
-          <EventGroupHint>
-            Downtime per month, last {months.length} months
-          </EventGroupHint>
-        </EventGroupHeader>
-        <EventList>
-          {rows.map((row) => {
-            const value = row.months[selected]?.percentage ?? null;
-            const counts = row.months[selected];
-            const downs = desc.map((key) =>
-              downtimeMinutes(row.months[key]?.percentage, key, timeZone),
-            );
-            return (
-              <EventRow key={row.component.id} layout="line">
-                <ComponentListName>{row.component.name}</ComponentListName>
-                <Stack
-                  as="span"
-                  direction="row"
-                  align="center"
-                  gap="3"
-                  shrink={false}
-                  push
-                >
-                  {counts && row.unit !== "time" ? (
-                    <HistoryFigure tone="muted" show="wide">
-                      {formatNumber(counts.error)} of{" "}
-                      {formatNumber(counts.ok + counts.degraded + counts.error)}{" "}
-                      {row.unit} failed
-                    </HistoryFigure>
-                  ) : null}
-                  <HistoryBars values={downs} selected={index} />
-                  <HistoryFigure
-                    column
-                    tone={value === null ? "faint" : "foreground"}
-                  >
-                    {value === null
-                      ? "no data"
-                      : formatDowntime(downs[index], row.unit !== "time")}
-                  </HistoryFigure>
-                  <HistoryFigure column tone="muted" show="sm">
-                    {pct(value)}
-                  </HistoryFigure>
-                </Stack>
-              </EventRow>
-            );
-          })}
-        </EventList>
-        <EventGroupEmpty>
-          <EmptyStateMedia>
-            <Calendar />
-          </EmptyStateMedia>
-          <EmptyStateTitle>No components</EmptyStateTitle>
-          <EmptyStateDescription>
-            Add components to the page to track their uptime.
           </EmptyStateDescription>
         </EventGroupEmpty>
       </EventGroup>

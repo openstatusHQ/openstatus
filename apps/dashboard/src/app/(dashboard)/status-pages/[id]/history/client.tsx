@@ -60,9 +60,11 @@ import {
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { CalculationSelect } from "@/components/status-page-history/calculation-select";
+import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
+import { useHighlightThreshold } from "@/data/history-highlight.client";
 import { historyMetric, historyRows } from "@/data/status-page-history";
 import {
   UPTIME_DOCS_URL,
@@ -83,6 +85,7 @@ export function Client() {
   const [{ calculation, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
   const [openDialog, setOpenDialog] = useState(false);
+  const [threshold, setThreshold] = useHighlightThreshold();
   const [openConfirm, setOpenConfirm] = useState(false);
   const queryClient = useQueryClient();
 
@@ -174,9 +177,9 @@ export function Client() {
       month={month}
       onMonthChange={(next) => setSearchParams({ month: next })}
       timeZone={history.timeZone}
-      uptime={uptime}
       mode={current.value}
       isPreview={isPreview}
+      threshold={isLimited ? null : threshold}
     />
   );
 
@@ -188,7 +191,7 @@ export function Client() {
           <SectionDescription>
             {isLimited
               ? "Example data. Upgrade to see your page's long-term uptime."
-              : `Downtime per month, built from your page's components. Months and days in ${history.timeZone}.`}
+              : `Uptime per month, built from your page's components. Months and days in ${history.timeZone}.`}
           </SectionDescription>
         </SectionHeader>
         {!isLimited ? (
@@ -220,6 +223,13 @@ export function Client() {
             ) : (
               "like your public page."
             )}
+          </Text>
+        ) : null}
+        {!isLimited ? (
+          <Text as="div" tone="muted">
+            {threshold === null ? null : "Highlighting component months "}
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
+            Kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
@@ -275,7 +285,8 @@ export function Client() {
               limit="uptime-history"
             />
           </BillingOverlayContainer>
-        ) : hasAnyData ? (
+        ) : // a page without components gets the overview's own "No components"
+        hasAnyData || rows.length === 0 ? (
           overview
         ) : (
           <EmptyStateContainer>

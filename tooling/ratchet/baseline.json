@@ -377,7 +377,6 @@
     "apps/dashboard/src/components/common/status/bars.tsx": 1,
     "apps/dashboard/src/components/common/status/swatch.tsx": 1,
     "apps/dashboard/src/components/content/detail/activity-calendar.tsx": 1,
-    "apps/dashboard/src/components/content/history/history.tsx": 1,
     "apps/web/src/components/content/site/header.tsx": 1
   },
   "clock-in-table-cell": {
@@ -437,7 +436,7 @@
     "apps/dashboard/src/components/content/form/parts.tsx": 2,
     "apps/dashboard/src/components/content/form/permission-picker.tsx": 2,
     "apps/dashboard/src/components/content/form/telegram-connect.tsx": 1,
-    "apps/dashboard/src/components/content/history/history.tsx": 4,
+    "apps/dashboard/src/components/content/history/history.tsx": 3,
     "apps/dashboard/src/components/content/layout/app-page.tsx": 1,
     "apps/dashboard/src/components/content/layout/auth-layout.tsx": 1,
     "apps/dashboard/src/components/content/layout/auth-panel.tsx": 1,
@@ -592,7 +591,7 @@
     "apps/dashboard/src/components/content/form/step-card.tsx": 6,
     "apps/dashboard/src/components/content/form/telegram-connect.tsx": 5,
     "apps/dashboard/src/components/content/hint-collapsible.tsx": 5,
-    "apps/dashboard/src/components/content/history/history.tsx": 14,
+    "apps/dashboard/src/components/content/history/history.tsx": 7,
     "apps/dashboard/src/components/content/history/uptime-matrix.tsx": 7,
     "apps/dashboard/src/components/content/layout/app-page.tsx": 9,
     "apps/dashboard/src/components/content/layout/auth-layout.tsx": 1,
