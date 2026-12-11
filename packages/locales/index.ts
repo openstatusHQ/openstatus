@@ -38,9 +38,9 @@ export const dateFnsLocales: Record<Locale, DateFnsLocale> = {
   ar,
 };
 
-/** Locales written right to left. */
-export const rtlLocales: readonly Locale[] = ["ar"];
+/** Languages written right to left; a regional tag like `ar-EG` matches its language. */
+const rtlLanguages: readonly string[] = ["ar"];
 
 export function getLocaleDirection(locale: Locale): "ltr" | "rtl" {
-  return rtlLocales.includes(locale) ? "rtl" : "ltr";
+  return rtlLanguages.includes(locale.split("-")[0]) ? "rtl" : "ltr";
 }
