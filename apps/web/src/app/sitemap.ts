@@ -16,19 +16,6 @@ import {
   isIndexable,
 } from "@/content/utils";
 import type { Metadata } from "@/content/utils/schema";
-import {
-  PAGES_SITEMAP_ID,
-  componentChunk,
-  componentChunkIndex,
-  listComponentEntries,
-  listLiveServiceSlugs,
-  sitemapIds,
-} from "@/lib/sitemap";
-
-// The reads behind the service lists are uncached fetches (Redis, Tinybird),
-// which would otherwise turn this prerendered route into an on-demand one.
-export const dynamic = "force-static";
-export const revalidate = 3600;
 
 const modified = (m: Metadata) => m.updatedAt ?? m.publishedAt;
 
@@ -44,41 +31,7 @@ const allTooling = getToolingPages().filter(isIndexable);
 const allCustomers = getCustomerPages().filter(isIndexable);
 const allDocs = getDocPages().filter(isIndexable);
 
-export async function generateSitemaps() {
-  const components = await listComponentEntries();
-  return sitemapIds(components.length).map((id) => ({ id }));
-}
-
-export default async function sitemap(props: {
-  id: Promise<string>;
-}): Promise<MetadataRoute.Sitemap> {
-  const id = await props.id;
-  if (id === PAGES_SITEMAP_ID) return pageEntries();
-  const chunk = componentChunkIndex(id);
-  if (chunk === null) return [];
-  return componentChunk(await listComponentEntries(), chunk);
-}
-
-async function pageEntries(): Promise<MetadataRoute.Sitemap> {
-  const externalServices = await listLiveServiceSlugs();
-  const externalServiceEntries: MetadataRoute.Sitemap = externalServices.map(
-    (slug) => ({
-      url: `https://www.openstatus.dev/status/${slug}`,
-      lastModified: new Date().toISOString().slice(0, 10),
-      changeFrequency: "hourly" as const,
-      priority: 0.7,
-    }),
-  );
-
-  const externalServicesIndex: MetadataRoute.Sitemap = [
-    {
-      url: "https://www.openstatus.dev/status",
-      lastModified: new Date().toISOString().slice(0, 10),
-      changeFrequency: "hourly" as const,
-      priority: 0.8,
-    },
-  ];
-
+export default function sitemap(): MetadataRoute.Sitemap {
   const blogs = allPosts.map((post) => ({
     url: `https://www.openstatus.dev/blog/${post.slug}`,
     lastModified: modified(post.metadata),
@@ -268,7 +221,5 @@ async function pageEntries(): Promise<MetadataRoute.Sitemap> {
     ...customersIndex,
     ...docs,
     ...docsIndex,
-    ...externalServicesIndex,
-    ...externalServiceEntries,
   ];
 }

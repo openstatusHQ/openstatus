@@ -11,7 +11,6 @@ import type {
   Person,
   Product,
   Review,
-  Service,
   SoftwareApplication,
   TechArticle,
   Thing,
@@ -48,18 +47,6 @@ export const getJsonLDWebPage = (
       "@type": "WebPage",
       "@id": BASE_URL,
     },
-  };
-};
-
-export const getJsonLDService = (input: {
-  name: string;
-  url: string;
-}): WithContext<Service> => {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Service",
-    name: input.name,
-    url: input.url,
   };
 };
 
