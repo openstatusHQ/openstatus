@@ -1,4 +1,3 @@
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { cn } from "@openstatus/ui/lib/utils";
 
 /**
@@ -55,18 +54,25 @@ export function SharePreviewImage({
   );
 }
 
-/** Holds the image's place, at its aspect ratio, while it is drawn. */
+/**
+ * Holds the image's place while it is drawn. An empty picture of the image's
+ * size, so the browser fits it into the stage by the same rules as the image
+ * and the two never differ in shape, however narrow the stage.
+ */
 export function SharePreviewLoading({
   className,
   width,
   height,
   ...props
-}: React.ComponentProps<typeof Skeleton> & { width: number; height: number }) {
+}: React.ComponentProps<"svg"> & { width: number; height: number }) {
   return (
-    <Skeleton
+    <svg
       data-slot="share-preview-loading"
-      className={cn(fit, "h-full in-data-[long=true]:h-auto", className)}
-      style={{ aspectRatio: `${width} / ${height}` }}
+      aria-hidden
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={cn(fit, "bg-accent h-auto w-auto animate-pulse", className)}
       {...props}
     />
   );

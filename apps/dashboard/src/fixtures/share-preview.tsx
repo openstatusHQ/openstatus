@@ -8,6 +8,7 @@ import {
   SharePreviewMessage,
   ShareSizeGlyph,
 } from "@/components/content/share/share-preview";
+import { SHARE_SIZES } from "@/lib/share/options";
 
 // a flat stand-in for the rendered PNG, in each of the sizes
 const image = (width: number, height: number) =>
@@ -15,11 +16,7 @@ const image = (width: number, height: number) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#0a0a0a"/><rect x="56" y="56" width="${width - 112}" height="118" rx="14" fill="#171717"/><rect x="56" y="${height - 300}" width="${width - 112}" height="200" fill="#20c45f"/></svg>`,
   )}`;
 
-const SIZES = [
-  { label: "Landscape", width: 1200, height: 630 },
-  { label: "Square", width: 1080, height: 1080 },
-  { label: "Portrait", width: 1080, height: 1350 },
-];
+const SIZES = Object.values(SHARE_SIZES);
 
 export function SharePreviewFixture() {
   return (
@@ -52,7 +49,10 @@ export function SharePreviewFixture() {
         />
       </SharePreview>
       <SharePreview>
-        <SharePreviewLoading width={1080} height={1350} />
+        <SharePreviewLoading
+          width={SHARE_SIZES.portrait.width}
+          height={SHARE_SIZES.portrait.height}
+        />
       </SharePreview>
       <SharePreview>
         <SharePreviewMessage>

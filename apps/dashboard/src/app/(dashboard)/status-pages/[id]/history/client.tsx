@@ -208,7 +208,7 @@ export function Client() {
                   {
                     value: "history",
                     label: "History",
-                    // a page with many components: the full length shows them all
+                    // a page with many components: the full length grows with them, up to the image's cap
                     full: true,
                     url: shareUrl(`/api/share/status-page/${id}/history`, {
                       months: period,

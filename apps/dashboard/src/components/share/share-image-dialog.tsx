@@ -265,7 +265,7 @@ function ShareImageBody({
                   label={label}
                   hint={
                     value === SHARE_FULL
-                      ? `${label}: as tall as every row takes`
+                      ? `${label}: as tall as its rows take`
                       : `${label}, ${width}×${height}`
                   }
                 >

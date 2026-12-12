@@ -25,10 +25,15 @@ export async function fetchSharePng(
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  const bitmap = await createImageBitmap(blob);
-  const { width, height } = bitmap;
-  bitmap.close();
-  return { blob, src, width, height };
+  // read from the PNG's header, where the size is two big-endian numbers at
+  // bytes 16 and 20: no need to decode a picture thousands of pixels tall
+  const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+  return {
+    blob,
+    src,
+    width: header.getUint32(16),
+    height: header.getUint32(20),
+  };
 }
 
 /** Saves `blob` as a file: the browser only does that for a clicked link. */
