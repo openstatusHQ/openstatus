@@ -50,13 +50,6 @@ const agentDiscoveryHeaders = [
   },
 ];
 
-// `/status` pages render on demand, so the CDN is their only cache: 30s, with
-// no stale window, so a rarely visited page is never served older than that.
-// The reads behind them are cached for another 30s (`EXTERNAL_STATUS_TTL`).
-const STATUS_CDN_CACHE = [
-  { key: "CDN-Cache-Control", value: "public, s-maxage=30" },
-];
-
 // ICON_SET=nucleo swaps the icon set at resolution time (see packages/icons)
 const useNucleoIcons = process.env.ICON_SET === "nucleo";
 
@@ -130,7 +123,6 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       { source: "/", headers: agentDiscoveryHeaders },
-      { source: "/status/:path*", headers: STATUS_CDN_CACHE },
     ];
   },
   async redirects() {
@@ -266,20 +258,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        // `app/sitemap.ts` owns `/sitemap.xml` even with `generateSitemaps`,
-        // so the index that lists its files is served from an API route.
-        // Host-scoped so status-page hosts proxied below keep their own.
-        {
-          source: "/sitemap.xml",
-          has: [
-            {
-              type: "host",
-              value:
-                "(?:(?:www\\.)?openstatus\\.dev|localhost|.+\\.vercel\\.app)",
-            },
-          ],
-          destination: "/api/sitemap-index",
-        },
         // `/openapi.json` is the path agents probe for an API description, and
         // they probe it on the site they were pointed at. The spec is generated
         // in apps/server, so proxy rather than keep a second copy in sync.

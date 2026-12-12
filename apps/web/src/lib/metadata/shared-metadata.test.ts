@@ -163,10 +163,10 @@ describe("getListingMetadata", () => {
     const meta = getListingMetadata({
       title: "T",
       description: "D",
-      path: "/status",
-      ogImage: `${BASE_URL}/api/og/external-service`,
+      path: "/blog",
+      ogImage: `${BASE_URL}/assets/og/status-page.png`,
     });
-    expect(twitterImage(meta)).toBe(`${BASE_URL}/api/og/external-service`);
+    expect(twitterImage(meta)).toBe(`${BASE_URL}/assets/og/status-page.png`);
   });
 });
 
