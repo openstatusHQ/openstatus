@@ -164,7 +164,7 @@ export function PageFooterTimezone({
       side="top"
       align="end"
       className={cn(
-        "text-muted-foreground/70 mr-2 flex items-center gap-1.5",
+        "text-muted-foreground/70 me-2 flex items-center gap-1.5",
         className,
       )}
       {...props}

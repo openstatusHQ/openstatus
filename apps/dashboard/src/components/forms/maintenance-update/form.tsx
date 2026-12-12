@@ -137,7 +137,7 @@ export function FormMaintenanceUpdate({
                   <FormItem>
                     <FormLabel>Message</FormLabel>
                     <FormControl>
-                      <Textarea rows={6} required {...field} />
+                      <Textarea rows={6} required dir="auto" {...field} />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>Markdown support</FormDescription>

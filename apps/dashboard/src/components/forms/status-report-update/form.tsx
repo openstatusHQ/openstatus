@@ -244,7 +244,7 @@ export function FormStatusReportUpdate({
                   <FormItem>
                     <FormLabel>Message</FormLabel>
                     <FormControl>
-                      <Textarea rows={6} {...field} />
+                      <Textarea rows={6} dir="auto" {...field} />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>Markdown support</FormDescription>

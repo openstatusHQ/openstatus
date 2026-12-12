@@ -133,7 +133,7 @@ export function FormMaintenance({
               <FormItem>
                 <FormLabel>Title</FormLabel>
                 <FormControl>
-                  <Input placeholder="DB migration..." {...field} />
+                  <Input placeholder="DB migration..." dir="auto" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -222,7 +222,7 @@ export function FormMaintenance({
                       <FormItem>
                         <FormLabel>Message</FormLabel>
                         <FormControl>
-                          <Textarea rows={6} {...field} />
+                          <Textarea rows={6} dir="auto" {...field} />
                         </FormControl>
                         <FormMessage />
                         <FormDescription>

@@ -233,6 +233,7 @@ export function ComposerTextarea({
     <TabsContent value="write">
       <InputGroupTextarea
         ref={focusOnMount}
+        dir="auto"
         // leading-6 matches prose-sm so text sits where the preview renders it;
         // px-4 is the timeline card's padding so text lines up with its avatar
         className={cn(
@@ -270,6 +271,7 @@ export function ComposerPreview({
       <div
         ref={focusOnMount}
         data-slot="composer-preview"
+        dir="auto"
         // focusable so the hotkey can flip back without a pointer
         tabIndex={-1}
         className={cn(

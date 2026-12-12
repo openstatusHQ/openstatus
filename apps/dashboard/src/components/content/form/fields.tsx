@@ -18,7 +18,10 @@ export function FormMarkdownPreview({
       {...props}
     >
       <Label>Preview</Label>
-      <div className="prose prose-sm dark:prose-invert text-foreground rounded-md border px-3 py-2 text-sm">
+      <div
+        dir="auto"
+        className="prose prose-sm dark:prose-invert text-foreground rounded-md border px-3 py-2 text-sm"
+      >
         {children}
       </div>
     </div>

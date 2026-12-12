@@ -115,7 +115,7 @@ export function SidebarPanelSection({
         <SidebarGroupLabel asChild>
           <CollapsibleTrigger>
             {label}
-            <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
+            <ChevronDown className="ms-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
         <CollapsibleContent>{content}</CollapsibleContent>
@@ -182,7 +182,7 @@ export function SidebarPanelValueSkeleton({
 }: React.ComponentProps<typeof Skeleton>) {
   return (
     <Skeleton
-      className={cn("border-foreground/70 ml-auto size-4 border", className)}
+      className={cn("border-foreground/70 ms-auto size-4 border", className)}
       {...props}
     />
   );
@@ -204,7 +204,7 @@ export function SidebarPanelColorInput({
     <label
       data-slot="sidebar-panel-color-input"
       className={cn(
-        "border-foreground/70 ml-auto size-4 rounded-full border",
+        "border-foreground/70 ms-auto size-4 rounded-full border",
         className,
       )}
       style={{ backgroundColor: value }}
@@ -233,7 +233,7 @@ export function SidebarPanelCheckbox({
     <label
       data-slot="sidebar-panel-checkbox"
       htmlFor={id}
-      className="ml-auto flex items-center gap-2"
+      className="ms-auto flex items-center gap-2"
     >
       <span className="text-muted-foreground font-mono text-xs">
         {children}
@@ -250,7 +250,7 @@ export function SidebarPanelCheckbox({
 
 const TRIGGER_PLACEMENT = {
   inline: "",
-  corner: "absolute top-2 right-2",
+  corner: "absolute end-2 top-2",
 } as const;
 
 export function SidebarPanelTrigger({
