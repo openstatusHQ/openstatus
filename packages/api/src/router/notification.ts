@@ -389,6 +389,7 @@ export const notificationRouter = createTRPCRouter({
     .query(async (opts) => {
       const res = await fetch(
         `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getUpdates`,
+        { signal: AbortSignal.timeout(10_000) },
       );
       const data = (await res.json()) as TelegramGetUpdatesResponse;
       if (!data.ok || !data.result) return [];
