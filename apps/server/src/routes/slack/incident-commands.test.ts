@@ -1,6 +1,31 @@
-import { describe, expect, test } from "vitest";
+import { ServiceError } from "@openstatus/services";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { parseDeclare, parseTarget } from "./incident-commands";
+const { mockPostConfirmationCard, mockGetIncidentBySlackChannel } = vi.hoisted(
+  () => ({
+    mockPostConfirmationCard: vi.fn(),
+    mockGetIncidentBySlackChannel: vi.fn(),
+  }),
+);
+
+vi.mock("./confirmation-card", () => ({
+  postConfirmationCard: mockPostConfirmationCard,
+}));
+
+vi.mock("@openstatus/services/incident", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@openstatus/services/incident")>();
+  return {
+    ...actual,
+    getIncidentBySlackChannel: mockGetIncidentBySlackChannel,
+  };
+});
+
+import {
+  parseDeclare,
+  parseTarget,
+  runIncidentCommand,
+} from "./incident-commands";
 
 describe("parseDeclare", () => {
   test("title with a severity flag anywhere", () => {
@@ -36,5 +61,55 @@ describe("parseTarget", () => {
       id: null,
       rest: "rolled back",
     });
+  });
+});
+
+describe("runIncidentCommand", () => {
+  const baseArgs = {
+    teamId: "T123",
+    channelId: "C123",
+    resolved: {
+      workspace: { id: 1 } as never,
+      botToken: "xoxb-test",
+    } as never,
+    actor: {
+      type: "slack",
+      teamId: "T123",
+      slackUserId: "U123",
+      userId: 1,
+    } as never,
+    config: {} as never,
+  };
+
+  beforeEach(() => {
+    mockPostConfirmationCard.mockReset();
+    mockGetIncidentBySlackChannel.mockReset();
+    mockGetIncidentBySlackChannel.mockResolvedValue(undefined);
+  });
+
+  test("catches ServiceError from postCard on declare", async () => {
+    mockPostConfirmationCard.mockRejectedValueOnce(
+      new ServiceError("FORBIDDEN", "Not allowed to declare incidents."),
+    );
+
+    const reply = await runIncidentCommand({
+      ...baseArgs,
+      words: ["declare", "API", "down"],
+    });
+
+    expect(reply).toBe(":x: Not allowed to declare incidents.");
+  });
+
+  test("catches ServiceError from postCard on status change", async () => {
+    mockPostConfirmationCard.mockRejectedValueOnce(
+      new ServiceError("NOT_FOUND", "Incident #12 not found."),
+    );
+
+    const reply = await runIncidentCommand({
+      ...baseArgs,
+      words: ["resolve", "#12"],
+    });
+
+    expect(reply).toBe(":x: Incident #12 not found.");
   });
 });

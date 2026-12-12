@@ -131,7 +131,7 @@ export async function runIncidentCommand(args: {
         if (!title) {
           return "Usage: `/openstatus incident declare <title> [--sev critical|major|minor]`";
         }
-        return postCard({
+        return await postCard({
           slack,
           ctx,
           teamId,
@@ -160,7 +160,7 @@ export async function runIncidentCommand(args: {
         if (!incidentId) {
           return `Run this in an incident's channel, or name it: \`/openstatus incident ${verb} #12\`.`;
         }
-        return postCard({
+        return await postCard({
           slack,
           ctx,
           teamId,
