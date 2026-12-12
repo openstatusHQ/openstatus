@@ -3,13 +3,9 @@ import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { ImageResponse } from "next/og";
 
 import { auth } from "@/lib/auth";
-import {
-  SHARE_SIZES,
-  type ShareLook,
-  parseShareLook,
-} from "@/lib/share/options";
+import { type ShareLook, parseShareLook } from "@/lib/share/options";
 
-import { ShareCard, type ShareCardContent } from "./card";
+import { ShareCard, type ShareCardContent, shareCardSize } from "./card";
 import { shareFonts } from "./fonts";
 
 /**
@@ -46,10 +42,11 @@ export async function shareImage(
       <ShareCard
         {...card}
         size={look.size}
+        full={look.full}
         theme={look.theme}
         note={drawnAt(look.timeZone)}
       />,
-      { ...SHARE_SIZES[look.size], fonts: [...(await shareFonts())] },
+      { ...shareCardSize(card, look), fonts: [...(await shareFonts())] },
     );
     // drawn before answering: a failed render is an error, not an empty 200
     return new Response(await image.arrayBuffer(), {

@@ -9,6 +9,13 @@ export const SHARE_SIZES = {
 export type ShareSize = keyof typeof SHARE_SIZES;
 const SIZES = Object.keys(SHARE_SIZES) as ShareSize[];
 
+/**
+ * Besides the fixed sizes: as wide as the landscape, and as tall as it takes
+ * to show every row. Only an image whose route sets `plotHeight` has one.
+ */
+export const SHARE_FULL = "full";
+export type ShareLookSize = ShareSize | typeof SHARE_FULL;
+
 export const SHARE_THEMES = ["light", "dark"] as const;
 export type ShareTheme = (typeof SHARE_THEMES)[number];
 
@@ -50,7 +57,9 @@ function timeZone(value: string | null) {
 export function parseShareLook(params: URLSearchParams) {
   return {
     theme: pick(SHARE_THEMES, params.get("theme"), "dark"),
+    // a full-length image is laid out like the landscape, which is the fallback
     size: pick(SIZES, params.get("size"), "landscape"),
+    full: params.get("size") === SHARE_FULL,
     timeZone: timeZone(params.get("tz")),
   };
 }

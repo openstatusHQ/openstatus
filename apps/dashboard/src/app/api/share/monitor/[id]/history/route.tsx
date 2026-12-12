@@ -4,6 +4,7 @@ import {
   ShareTable,
   monthLabel,
   percentCell,
+  shareTableHeight,
 } from "@/app/api/share/_lib/table";
 import {
   HISTORY_SOURCES,
@@ -110,6 +111,7 @@ export async function GET(
         threshold,
         timeZone: "UTC",
       }),
+      plotHeight: shareTableHeight(rows.length),
       plot: ({ width, height, colors }) => (
         <ShareTable
           width={width}

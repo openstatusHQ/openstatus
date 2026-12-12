@@ -1,5 +1,11 @@
 /** A drawn share image: the PNG, and the same bytes as a URL an `<img>` can show. */
-export type SharePng = { blob: Blob; src: string };
+export type SharePng = {
+  blob: Blob;
+  src: string;
+  /** the pixels it was drawn at: a full-length image decides its own height */
+  width: number;
+  height: number;
+};
 
 /**
  * Fetches a share image once. The preview, the copy and the download all use
@@ -19,7 +25,10 @@ export async function fetchSharePng(
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  return { blob, src };
+  const bitmap = await createImageBitmap(blob);
+  const { width, height } = bitmap;
+  bitmap.close();
+  return { blob, src, width, height };
 }
 
 /** Saves `blob` as a file: the browser only does that for a clicked link. */

@@ -204,11 +204,12 @@ export function Client() {
             <SectionHeaderActions>
               <ShareImageDialog
                 name={page.title}
-                description="A table of your components' uptime per month, colored by your highlight, with the calculation this page shows."
                 images={[
                   {
                     value: "history",
                     label: "History",
+                    // a page with many components: the full length shows them all
+                    full: true,
                     url: shareUrl(`/api/share/status-page/${id}/history`, {
                       months: period,
                       threshold,

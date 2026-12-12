@@ -9,6 +9,9 @@ const ROW = 46;
 // a short table opens its rows up to this, so a tall image is not mostly empty
 const ROW_MAX = 84;
 
+/** The height at which a table of `lines` rows drops none of them. */
+export const shareTableHeight = (lines: number) => HEAD + lines * ROW;
+
 export type ShareCell = {
   text: string;
   tone?: "success" | "destructive" | "muted";

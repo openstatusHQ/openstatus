@@ -121,6 +121,8 @@ export function Client() {
   const shareImage = (value: HistorySource) => ({
     value,
     label: historySourceLabel[value],
+    // a landscape holds half a year: the full length shows every month
+    full: true,
     url: shareUrl(`/api/share/monitor/${id}/history`, {
       source: value,
       months: periodMonths,
@@ -172,7 +174,6 @@ export function Client() {
             <SectionHeaderActions>
               <ShareImageDialog
                 name={monitor.name}
-                description="A table of the months on this page by outages, requests or runs, colored by your highlight. It carries the monitor's name and figures, not its URL."
                 choice="Measured by"
                 defaultValue={source}
                 images={[

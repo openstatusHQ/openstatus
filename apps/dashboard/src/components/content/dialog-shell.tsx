@@ -24,12 +24,18 @@ export function DialogTextarea({
 export function DialogShell({
   className,
   scroll,
+  width = "4xl",
   ...props
-}: React.ComponentProps<typeof DialogContent> & { scroll?: boolean }) {
+}: React.ComponentProps<typeof DialogContent> & {
+  scroll?: boolean;
+  /** `3xl` for a dialog built around one picture instead of a table */
+  width?: "3xl" | "4xl";
+}) {
   return (
     <DialogContent
+      data-width={width}
       className={cn(
-        "flex max-h-[85vh] flex-col gap-0 p-0 outline-none sm:max-w-4xl",
+        "flex max-h-[85vh] flex-col gap-0 p-0 outline-none sm:max-w-4xl data-[width=3xl]:sm:max-w-3xl",
         scroll ? "overflow-y-auto" : "overflow-hidden",
         className,
       )}

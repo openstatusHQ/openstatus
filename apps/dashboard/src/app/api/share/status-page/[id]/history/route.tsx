@@ -5,6 +5,7 @@ import {
   monthLabel,
   percentCell,
   shareCount,
+  shareTableHeight,
 } from "@/app/api/share/_lib/table";
 import {
   historyMetric,
@@ -71,6 +72,8 @@ export async function GET(
         threshold,
         timeZone: history.timeZone,
       }),
+      // the summary row, every component, and the line that counts earlier months
+      plotHeight: shareTableHeight(1 + rows.length + (earlier > 0 ? 1 : 0)),
       plot: ({ width, height, colors }) => (
         <ShareTable
           width={width}

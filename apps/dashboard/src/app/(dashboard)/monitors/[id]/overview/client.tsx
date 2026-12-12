@@ -258,7 +258,6 @@ export function Client() {
                 />
                 <ShareImageDialog
                   name={monitor.name}
-                  description="A picture of the period on this page. It carries the monitor's name and figures, not its URL."
                   images={[
                     {
                       value: "uptime",

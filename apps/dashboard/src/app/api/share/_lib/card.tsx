@@ -14,6 +14,8 @@ const HEADER = 92;
 const FIGURE = 118;
 const FOOTER = 44;
 const GAP = 32;
+// a full-length image stops growing here; the plot counts what it left out
+const MAX_PLOT = 6000;
 
 export type ShareFigure = {
   label: string;
@@ -41,7 +43,46 @@ export type ShareCardContent = {
    * walks `children` for images before rendering and throws on a function.
    */
   plot: (box: SharePlotBox) => ReactNode;
+  /**
+   * The height the plot needs to show all it has. With it the image can be
+   * asked for at full length, where the frame grows around a plot this tall.
+   */
+  plotHeight?: number;
 };
+
+type ShareCardLook = { size: ShareSize; full?: boolean };
+
+/** How the figures are laid out and how tall everything but the plot is. */
+function frame(figures: number, size: ShareSize) {
+  // the taller sizes stack the figures two by two, so the plot is not stretched to fill
+  const columns = size === "landscape" ? figures : 2;
+  const rows = Math.ceil(figures / columns);
+  return {
+    columns,
+    rows,
+    // a card without figures gives their room, and their gap, to the plot
+    chrome:
+      2 * PAD + HEADER + FOOTER + 2 * GAP + (rows ? rows * FIGURE + GAP : 0),
+  };
+}
+
+/** The pixels an image is drawn at: its size, or at full length what its plot takes. */
+export function shareCardSize(
+  {
+    figures = [],
+    plotHeight,
+  }: Pick<ShareCardContent, "figures" | "plotHeight">,
+  { size, full }: ShareCardLook,
+) {
+  const { width, height } = SHARE_SIZES[size];
+  return full && plotHeight
+    ? {
+        width,
+        height:
+          frame(figures.length, size).chrome + Math.min(plotHeight, MAX_PLOT),
+      }
+    : { width, height };
+}
 
 /** The width a plot gets at `size`, for content that depends on it before it is drawn. */
 export const sharePlotWidth = (size: ShareSize) =>
@@ -53,35 +94,27 @@ export const sharePlotWidth = (size: ShareSize) =>
  */
 export function ShareCard({
   size,
+  full,
   theme,
   title,
   subtitle,
   figures = [],
   note,
   plot,
-}: ShareCardContent & {
-  size: ShareSize;
-  theme: ShareTheme;
-  /** bottom left: when the image was drawn */
-  note: string;
-}) {
-  const { width, height } = SHARE_SIZES[size];
+  plotHeight,
+}: ShareCardContent &
+  ShareCardLook & {
+    theme: ShareTheme;
+    /** bottom left: when the image was drawn */
+    note: string;
+  }) {
+  const { width, height } = shareCardSize(
+    { figures, plotHeight },
+    { size, full },
+  );
   const colors = SHARE_COLORS[theme];
-  // the taller sizes stack the figures two by two, so the plot is not stretched to fill
-  const columns = size === "landscape" ? figures.length : 2;
-  const rows = Math.ceil(figures.length / columns);
-  const box = {
-    width: sharePlotWidth(size),
-    // a card without figures gives their room, and their gap, to the plot
-    height:
-      height -
-      2 * PAD -
-      HEADER -
-      FOOTER -
-      2 * GAP -
-      (rows ? rows * FIGURE + GAP : 0),
-    colors,
-  };
+  const { columns, rows, chrome } = frame(figures.length, size);
+  const box = { width: sharePlotWidth(size), height: height - chrome, colors };
   return (
     <div
       style={{
