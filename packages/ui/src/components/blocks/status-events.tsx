@@ -27,6 +27,7 @@ import { cn } from "@openstatus/ui/lib/utils";
 import { Slot } from "@radix-ui/react-slot";
 import { formatDistanceStrict } from "date-fns";
 import { Check } from "lucide-react";
+import { useEffect, useReducer } from "react";
 
 // ============================================================================
 // Container Components
@@ -646,6 +647,37 @@ interface StatusMaintenanceUpdate {
   }[];
 }
 
+// setTimeout overflows past 2^31-1 ms and would fire immediately.
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
+/** `getMaintenanceStatus`, re-evaluated when `from` or `to` passes. */
+function useMaintenanceStatus(maintenance: { from: Date; to: Date }) {
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const from = maintenance.from.getTime();
+  const to = maintenance.to.getTime();
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const now = Date.now();
+      const next = [from, to].find((t) => t > now);
+      if (next === undefined) return;
+      timer = setTimeout(
+        () => {
+          rerender();
+          arm();
+        },
+        // 1 ms past the boundary: firing exactly on it would still read the old status
+        Math.min(next - now + 1, MAX_TIMEOUT),
+      );
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [from, to]);
+
+  return getMaintenanceStatus(maintenance);
+}
+
 /**
  * StatusEventTimelineMaintenance - Timeline entry for maintenance windows
  *
@@ -653,8 +685,7 @@ interface StatusMaintenanceUpdate {
  * Completed), date range and duration. The
  * oldest update is the announcement and later ones follow as dated notes;
  * `message` is only used when no updates are given.
- * Uses a blue dot indicator to distinguish from incident updates, green once
- * the window has ended.
+ * Uses a blue dot indicator to distinguish from incident updates.
  *
  * The date range is formatted and split to allow individual StatusTimestamp
  * components for each date, providing rich hover details.
@@ -689,7 +720,7 @@ export function StatusEventTimelineMaintenance({
 }) {
   const labels = useStatusBlocksLabels();
   const duration = formatDistanceStrict(maintenance.from, maintenance.to);
-  const status = getMaintenanceStatus(maintenance);
+  const status = useMaintenanceStatus(maintenance);
   const { from, to } = labels.formatDateRangeParts(
     maintenance.from,
     maintenance.to,
@@ -713,7 +744,6 @@ export function StatusEventTimelineMaintenance({
     <div
       data-slot="status-event-timeline-maintenance"
       data-variant="maintenance"
-      data-status={status}
       className="group"
     >
       <div className="flex flex-row gap-4">
@@ -853,7 +883,7 @@ export function StatusEventTimelineMessage({
  * - identified: Yellow (warning)
  * - monitoring: Blue (info)
  * - resolved: Green (success)
- * - maintenance: Blue (info), green (success) once completed
+ * - maintenance: Blue (info)
  *
  * @example
  * ```tsx
@@ -877,8 +907,6 @@ export function StatusEventTimelineDot({
         "group-data-[variant=identified]:bg-warning",
         "group-data-[variant=investigating]:bg-destructive",
         "group-data-[variant=maintenance]:bg-info",
-        // two attributes outrank the line above whatever the stylesheet order
-        "group-data-[variant=maintenance]:group-data-[status=completed]:bg-success",
         className,
       )}
       {...props}
@@ -917,8 +945,6 @@ export function StatusEventTimelineSeparator({
         "group-data-[variant=identified]:bg-warning",
         "group-data-[variant=investigating]:bg-destructive",
         "group-data-[variant=maintenance]:bg-info",
-        // two attributes outrank the line above whatever the stylesheet order
-        "group-data-[variant=maintenance]:group-data-[status=completed]:bg-success",
         className,
       )}
       {...props}
