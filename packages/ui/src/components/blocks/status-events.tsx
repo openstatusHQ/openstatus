@@ -6,7 +6,10 @@ import type {
   StatusReportImpact,
   StatusReportUpdate,
 } from "@openstatus/ui/components/blocks/status.types";
-import { worstStatusReportImpact } from "@openstatus/ui/components/blocks/status.utils";
+import {
+  getMaintenanceStatus,
+  worstStatusReportImpact,
+} from "@openstatus/ui/components/blocks/status.utils";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
   HoverCard,
@@ -632,7 +635,6 @@ export function StatusEventTimelineReportUpdate({
 }
 
 interface StatusMaintenanceUpdate {
-  title: string;
   /** Fallback body when no `maintenanceUpdates` are given. */
   message?: string;
   from: Date;
@@ -647,28 +649,29 @@ interface StatusMaintenanceUpdate {
 /**
  * StatusEventTimelineMaintenance - Timeline entry for maintenance windows
  *
- * Displays a maintenance window with title, date range and duration. The
+ * Displays a maintenance window with its status (Scheduled, In progress,
+ * Completed), date range and duration. The
  * oldest update is the announcement and later ones follow as dated notes;
  * `message` is only used when no updates are given.
- * Uses a blue dot indicator to distinguish from incident updates.
+ * Uses a blue dot indicator to distinguish from incident updates, green once
+ * the window has ended.
  *
  * The date range is formatted and split to allow individual StatusTimestamp
  * components for each date, providing rich hover details.
  *
- * @param maintenance - The maintenance data (title, message, from, to dates)
- * @param withDot - Whether to show the blue maintenance dot (default: true)
+ * @param maintenance - The maintenance data (message, from, to dates)
+ * @param withDot - Whether to show the maintenance dot (default: true)
  *
  * @example
  * ```tsx
  * <StatusEventTimelineMaintenance
  *   maintenance={{
- *     title: "Database Upgrade",
  *     message: "Upgrading to PostgreSQL 15",
  *     from: new Date("2024-01-20T02:00:00Z"),
  *     to: new Date("2024-01-20T04:00:00Z")
  *   }}
  * />
- * // Displays: [●] Database Upgrade · Jan 20, 2:00 AM - 4:00 AM (for 2 hours)
+ * // Displays: [●] Completed · Jan 20, 2:00 AM - 4:00 AM (for 2 hours)
  * //           Upgrading to PostgreSQL 15
  * ```
  *
@@ -686,6 +689,7 @@ export function StatusEventTimelineMaintenance({
 }) {
   const labels = useStatusBlocksLabels();
   const duration = formatDistanceStrict(maintenance.from, maintenance.to);
+  const status = getMaintenanceStatus(maintenance);
   const { from, to } = labels.formatDateRangeParts(
     maintenance.from,
     maintenance.to,
@@ -709,6 +713,7 @@ export function StatusEventTimelineMaintenance({
     <div
       data-slot="status-event-timeline-maintenance"
       data-variant="maintenance"
+      data-status={status}
       className="group"
     >
       <div className="flex flex-row gap-4">
@@ -722,7 +727,7 @@ export function StatusEventTimelineMaintenance({
         ) : null}
         <div className={cn(updates.length > 0 ? "mb-2" : "mb-0")}>
           <StatusEventTimelineTitle>
-            <span>{maintenance.title}</span>{" "}
+            <span>{labels.maintenanceStatus[status]}</span>{" "}
             <span className="text-muted-foreground/70">·</span>{" "}
             <span className="text-muted-foreground font-mono text-xs">
               <StatusTimestamp date={maintenance.from} variant="rich" asChild>
@@ -848,7 +853,7 @@ export function StatusEventTimelineMessage({
  * - identified: Yellow (warning)
  * - monitoring: Blue (info)
  * - resolved: Green (success)
- * - maintenance: Blue (info)
+ * - maintenance: Blue (info), green (success) once completed
  *
  * @example
  * ```tsx
@@ -872,6 +877,8 @@ export function StatusEventTimelineDot({
         "group-data-[variant=identified]:bg-warning",
         "group-data-[variant=investigating]:bg-destructive",
         "group-data-[variant=maintenance]:bg-info",
+        // two attributes outrank the line above whatever the stylesheet order
+        "group-data-[variant=maintenance]:group-data-[status=completed]:bg-success",
         className,
       )}
       {...props}
@@ -910,6 +917,8 @@ export function StatusEventTimelineSeparator({
         "group-data-[variant=identified]:bg-warning",
         "group-data-[variant=investigating]:bg-destructive",
         "group-data-[variant=maintenance]:bg-info",
+        // two attributes outrank the line above whatever the stylesheet order
+        "group-data-[variant=maintenance]:group-data-[status=completed]:bg-success",
         className,
       )}
       {...props}

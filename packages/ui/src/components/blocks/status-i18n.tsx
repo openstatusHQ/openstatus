@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  StatusMaintenanceStatus,
   StatusReportImpact,
   StatusReportUpdateType,
   StatusType,
@@ -20,6 +21,7 @@ import { createContext, useContext, useMemo } from "react";
 export type StatusBlocksLabels = {
   systemStatus: Record<StatusType, { long: string; short: string }>;
   incidentStatus: Record<StatusReportUpdateType, string>;
+  maintenanceStatus: Record<StatusMaintenanceStatus, string>;
   requestStatus: Record<StatusType, string>;
   componentImpact: Record<StatusReportImpact, string>;
 
@@ -88,12 +90,17 @@ export type StatusBlocksLabels = {
   formatDateRangeParts: (from: Date, to: Date) => { from: string; to: string };
 };
 
-/** Provider input: formatters added after the first release fall back to the defaults. */
+/** Provider input: labels and formatters added after the first release fall back to the defaults. */
 export type StatusBlocksLabelsInput = Omit<
   StatusBlocksLabels,
-  "formatDay" | "formatTimestamp"
+  "formatDay" | "formatTimestamp" | "maintenanceStatus"
 > &
-  Partial<Pick<StatusBlocksLabels, "formatDay" | "formatTimestamp">>;
+  Partial<
+    Pick<
+      StatusBlocksLabels,
+      "formatDay" | "formatTimestamp" | "maintenanceStatus"
+    >
+  >;
 
 const StatusBlocksLabelsContext = createContext<StatusBlocksLabels | null>(
   null,
@@ -109,6 +116,8 @@ export function StatusBlocksI18nProvider({
   const labels = useMemo<StatusBlocksLabels>(
     () => ({
       ...value,
+      maintenanceStatus:
+        value.maintenanceStatus ?? defaultStatusBlocksLabels.maintenanceStatus,
       formatDay: value.formatDay ?? defaultStatusBlocksLabels.formatDay,
       formatTimestamp:
         value.formatTimestamp ?? defaultStatusBlocksLabels.formatTimestamp,

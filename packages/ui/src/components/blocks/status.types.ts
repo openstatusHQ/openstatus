@@ -1,5 +1,8 @@
 export type StatusType = "success" | "degraded" | "error" | "info" | "empty";
 export type StatusEventType = "incident" | "report" | "maintenance";
+/** Where a maintenance window stands relative to now. */
+export type StatusMaintenanceStatus = "scheduled" | "in_progress" | "completed";
+
 export type StatusReportUpdateType =
   | "investigating"
   | "identified"
