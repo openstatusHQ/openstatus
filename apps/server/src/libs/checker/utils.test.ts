@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { OpenStatusApiError } from "@/libs/errors";
 
-import { getCheckerPayload, getCheckerUrl } from "./utils";
+import { getCheckerPayload, getCheckerRequest, getCheckerUrl } from "./utils";
 
 type Monitor = z.infer<typeof selectMonitorSchema>;
 
@@ -50,6 +50,36 @@ test("getCheckerUrl rejects an unsupported job type", () => {
   expect(() =>
     getCheckerUrl(buildMonitor({ jobType: "unknown" as Monitor["jobType"] })),
   ).toThrow(OpenStatusApiError);
+});
+
+test("getCheckerRequest routes Fly, Koyeb, Railway, and GCP regions to provider endpoints and headers", () => {
+  const mon = buildMonitor({ jobType: "http" });
+
+  expect(getCheckerRequest(mon, "ams")).toEqual({
+    endpoint:
+      "https://openstatus-checker.fly.dev/checker/http?monitor_id=1&trigger=api&data=false",
+    regionHeader: { "fly-prefer-region": "ams" },
+  });
+  expect(getCheckerRequest(mon, "koyeb_fra")).toEqual({
+    endpoint:
+      "https://openstatus-checker.koyeb.app/checker/http?monitor_id=1&trigger=api&data=false",
+    regionHeader: { "X-KOYEB-REGION-OVERRIDE": "fra" },
+  });
+  expect(getCheckerRequest(mon, "railway_us-west2")).toEqual({
+    endpoint:
+      "https://railway-proxy-production-9cb1.up.railway.app/checker/http?monitor_id=1&trigger=api&data=false",
+    regionHeader: { "railway-region": "us-west2" },
+  });
+  expect(
+    getCheckerRequest(mon, "gcp_me-central1", {
+      data: true,
+      gcpBaseUrl: "https://custom-gcp.example.com/",
+    }),
+  ).toEqual({
+    endpoint:
+      "https://custom-gcp.example.com/checker/http?monitor_id=1&trigger=api&data=true",
+    regionHeader: { "gcp-region": "me-central1" },
+  });
 });
 
 test("getCheckerPayload marks the run as api-triggered", () => {

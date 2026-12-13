@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   CHECKER_REQUEST_TIMEOUT_MS,
   TargetUnreachableError,
+  getWebCheckerTarget,
   isTimeoutError,
 } from "@/lib/checker/utils";
 
@@ -48,14 +49,14 @@ export async function POST(request: Request) {
   }
 }
 async function checkTCP(url: string, region: Region) {
-  //
+  const { endpoint, regionHeader } = getWebCheckerTarget(region, "tcp");
   let res: Response;
   try {
-    res = await fetch(`https://checker.openstatus.dev/tcp/${region}`, {
+    res = await fetch(endpoint, {
       headers: {
         Authorization: `Basic ${process.env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": region,
+        ...regionHeader,
       },
       method: "POST",
       body: JSON.stringify({

@@ -8,9 +8,13 @@ import {
   statusAssertion,
   textBodyAssertion,
 } from "@openstatus/assertions";
-import { ALL_REGIONS } from "@openstatus/regions";
+import { ALL_REGIONS, type Region } from "@openstatus/regions";
 import type { Monitor } from "@openstatus/services";
-import { getMonitorRow, parseMonitorRow } from "@openstatus/services/monitor";
+import {
+  getCheckerTarget,
+  getMonitorRow,
+  parseMonitorRow,
+} from "@openstatus/services/monitor";
 import {
   GRPC_TLS_MODES,
   buildCheckerPayload,
@@ -28,9 +32,44 @@ import { createTRPCRouter, protectedProcedure } from "../trpc";
 const monitorRegionSchema = z.enum(ALL_REGIONS);
 
 const ABORT_TIMEOUT = 10000;
-const CHECKER_BASE_URL = (
-  env.CHECKER_URL || "https://openstatus-checker.fly.dev"
-).replace(/\/+$/, "");
+function stripTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return end === url.length ? url : url.slice(0, end);
+}
+
+const DEFAULT_CHECKER_URL = "https://openstatus-checker.fly.dev";
+const CHECKER_BASE_URL = stripTrailingSlashes(
+  env.CHECKER_URL || DEFAULT_CHECKER_URL,
+);
+
+export function resolveCheckerRequest(
+  region: Region,
+  path: string,
+  opts?: { checkerUrl?: string; gcpCheckerUrl?: string; selfHost?: boolean },
+): { endpoint: string; regionHeader: Record<string, string> } {
+  const checkerBaseUrl = stripTrailingSlashes(
+    opts?.checkerUrl || CHECKER_BASE_URL,
+  );
+  const gcpBaseUrl =
+    opts && "gcpCheckerUrl" in opts ? opts.gcpCheckerUrl : env.GCP_CHECKER_URL;
+  const selfHost = opts?.selfHost ?? env.SELF_HOST;
+
+  if (selfHost && !gcpBaseUrl && checkerBaseUrl !== DEFAULT_CHECKER_URL) {
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    return {
+      endpoint: `${checkerBaseUrl}${normalizedPath}`,
+      regionHeader: { "fly-prefer-region": region },
+    };
+  }
+
+  return getCheckerTarget(region, path, {
+    flyBaseUrl: checkerBaseUrl,
+    gcpBaseUrl,
+  });
+}
 
 // PingICMP treats its timeout as the deadline for the whole check, so omitting
 // it means a deadline of "now": the send loop breaks before the first packet
@@ -286,12 +325,16 @@ export async function testHttp(input: z.infer<typeof httpTestInput>) {
   }
 
   try {
-    const res = await fetch(`${CHECKER_BASE_URL}/ping/${input.region}`, {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      input.region,
+      `/ping/${input.region}`,
+    );
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": input.region,
+        ...regionHeader,
       },
       body: JSON.stringify({
         url: input.url,
@@ -371,12 +414,16 @@ export async function testHttp(input: z.infer<typeof httpTestInput>) {
 
 export async function testTcp(input: z.infer<typeof tcpTestInput>) {
   try {
-    const res = await fetch(`${CHECKER_BASE_URL}/tcp/${input.region}`, {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      input.region,
+      `/tcp/${input.region}`,
+    );
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": input.region,
+        ...regionHeader,
       },
       body: JSON.stringify({ uri: input.url }),
       signal: AbortSignal.timeout(ABORT_TIMEOUT),
@@ -411,12 +458,16 @@ export async function testTcp(input: z.infer<typeof tcpTestInput>) {
 
 export async function testDns(input: z.infer<typeof dnsTestInput>) {
   try {
-    const res = await fetch(`${CHECKER_BASE_URL}/dns/${input.region}`, {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      input.region,
+      `/dns/${input.region}`,
+    );
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": input.region,
+        ...regionHeader,
       },
       body: JSON.stringify({
         uri: input.url,
@@ -470,12 +521,16 @@ export async function testDns(input: z.infer<typeof dnsTestInput>) {
 
 export async function testIcmp(input: z.infer<typeof icmpTestInput>) {
   try {
-    const res = await fetch(`${CHECKER_BASE_URL}/icmp/${input.region}`, {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      input.region,
+      `/icmp/${input.region}`,
+    );
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": input.region,
+        ...regionHeader,
       },
       body: JSON.stringify({
         uri: input.url,
@@ -513,12 +568,16 @@ export async function testIcmp(input: z.infer<typeof icmpTestInput>) {
 
 export async function testGrpc(input: z.infer<typeof grpcTestInput>) {
   try {
-    const res = await fetch(`${CHECKER_BASE_URL}/grpc/${input.region}`, {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      input.region,
+      `/grpc/${input.region}`,
+    );
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": input.region,
+        ...regionHeader,
       },
       body: JSON.stringify({
         uri: input.url,
@@ -588,13 +647,19 @@ export async function triggerChecker(input: Monitor) {
   });
   const allResult = [];
 
+  const checkerPath = generateCheckerPath({ row: input });
+
   for (const region of input.regions) {
-    const res = fetch(generateUrl({ row: input }), {
+    const { endpoint, regionHeader } = resolveCheckerRequest(
+      region,
+      checkerPath,
+    );
+    const res = fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Basic ${env.CRON_SECRET}`,
         "Content-Type": "application/json",
-        "fly-prefer-region": region,
+        ...regionHeader,
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(ABORT_TIMEOUT),
@@ -605,18 +670,18 @@ export async function triggerChecker(input: Monitor) {
   await Promise.allSettled(allResult);
 }
 
-function generateUrl({ row }: { row: Monitor }) {
+function generateCheckerPath({ row }: { row: Monitor }) {
   switch (row.jobType) {
     case "http":
-      return `${CHECKER_BASE_URL}/checker/http?monitor_id=${row.id}`;
+      return `/checker/http?monitor_id=${row.id}`;
     case "tcp":
-      return `${CHECKER_BASE_URL}/checker/tcp?monitor_id=${row.id}`;
+      return `/checker/tcp?monitor_id=${row.id}`;
     case "dns":
-      return `${CHECKER_BASE_URL}/checker/dns?monitor_id=${row.id}`;
+      return `/checker/dns?monitor_id=${row.id}`;
     case "icmp":
-      return `${CHECKER_BASE_URL}/checker/icmp?monitor_id=${row.id}`;
+      return `/checker/icmp?monitor_id=${row.id}`;
     case "grpc":
-      return `${CHECKER_BASE_URL}/checker/grpc?monitor_id=${row.id}`;
+      return `/checker/grpc?monitor_id=${row.id}`;
     default:
       throw new Error("Invalid jobType");
   }

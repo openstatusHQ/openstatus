@@ -2,6 +2,7 @@ import { createRoute, type z } from "@hono/zod-openapi";
 import { getLogger } from "@logtape/logtape";
 import { db } from "@openstatus/db";
 import { check } from "@openstatus/db/src/schema/check";
+import { getCheckerTarget } from "@openstatus/services/monitor";
 import percentile from "percentile";
 
 import { env } from "@/env";
@@ -76,11 +77,16 @@ export function registerHTTPPostCheck(api: typeof checkApi) {
     for (let count = 0; count < input.runCount; count++) {
       const currentFetch = [];
       for (const region of input.regions) {
-        const r = fetch(`https://openstatus-checker.fly.dev/ping/${region}`, {
+        const { endpoint, regionHeader } = getCheckerTarget(
+          region,
+          `/ping/${region}`,
+          { gcpBaseUrl: env.GCP_CHECKER_URL },
+        );
+        const r = fetch(endpoint, {
           headers: {
             Authorization: `Basic ${env.CRON_SECRET}`,
             "Content-Type": "application/json",
-            "fly-prefer-region": region,
+            ...regionHeader,
           },
           method: "POST",
           body: JSON.stringify({

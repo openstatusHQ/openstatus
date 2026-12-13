@@ -25,5 +25,21 @@
   "railway_us-west2",
   "railway_us-east4-eqdc4a",
   "railway_europe-west4-drams3a",
-  "railway_asia-southeast1-eqsg3a"
+  "railway_asia-southeast1-eqsg3a",
+  "gcp_africa-south1",
+  "gcp_asia-east2",
+  "gcp_asia-northeast3",
+  "gcp_asia-south1",
+  "gcp_australia-southeast1",
+  "gcp_europe-north2",
+  "gcp_europe-west4",
+  "gcp_europe-west6",
+  "gcp_europe-west9",
+  "gcp_me-central1",
+  "gcp_me-west1",
+  "gcp_northamerica-northeast2",
+  "gcp_southamerica-east1",
+  "gcp_us-central1",
+  "gcp_us-south1",
+  "gcp_us-west2"
 ]

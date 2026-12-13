@@ -2091,6 +2091,44 @@ describe("MonitorService.TriggerMonitor", () => {
       await db.delete(monitor).where(eq(monitor.id, mon.id));
     }
   });
+
+  test("returns Unavailable when proxy/checker returns non-2xx for all regions", async () => {
+    const mon = await createMonitor(1, {
+      name: `${TEST_PREFIX}-502-trigger`,
+      url: "https://example.com",
+      periodicity: "10m",
+      active: true,
+      regions: "gcp_me-central1",
+    });
+
+    const realFetch = globalThis.fetch;
+    const headersSeen: string[] = [];
+    globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
+      headersSeen.push(new Headers(init?.headers).get("gcp-region") ?? "");
+      return Promise.resolve(
+        new Response(JSON.stringify({ error: "unknown region" }), {
+          status: 502,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }) as typeof fetch;
+
+    try {
+      const res = await connectRequest(
+        "TriggerMonitor",
+        { id: String(mon.id) },
+        { "x-openstatus-key": "1" },
+      );
+
+      expect(headersSeen).toEqual(["me-central1"]);
+      expect(res.status).toBe(503);
+      expect(res.headers.get("error-reason")).toBe("MONITOR_TRIGGER_FAILED");
+    } finally {
+      globalThis.fetch = realFetch;
+      await db.delete(monitorRun).where(eq(monitorRun.monitorId, mon.id));
+      await db.delete(monitor).where(eq(monitor.id, mon.id));
+    }
+  });
 });
 
 // HTTP, TCP and DNS updates skip the validation interceptor like ICMP and gRPC,

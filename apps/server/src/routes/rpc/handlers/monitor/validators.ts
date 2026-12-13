@@ -81,7 +81,7 @@ const MONITOR_BOUNDS = {
   timeoutMaxMs: 300_000,
   degradedAtMaxMs: 300_000,
   retryMax: 10,
-  regionsMaxItems: 28,
+  regionsMaxItems: 43,
   serviceMaxLen: 512,
   // gRPC dials a host:port; a portless target or one carrying a scheme cannot
   // be dialled and would surface as a bare UNAVAILABLE.

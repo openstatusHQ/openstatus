@@ -14,7 +14,12 @@ import {
   toneClass,
 } from "./cell";
 
-const providerName = { fly: "Fly.io", koyeb: "Koyeb", railway: "Railway" };
+const providerName = {
+  fly: "Fly.io",
+  koyeb: "Koyeb",
+  railway: "Railway",
+  gcp: "Google Cloud",
+};
 const providers = [
   ...new Set(AVAILABLE_REGIONS.map((r) => getRegionInfo(r).provider)),
 ]

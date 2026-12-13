@@ -1,5 +1,5 @@
 import { Globe } from "@openstatus/icons";
-import { Fly, Koyeb, Railway } from "@openstatus/icons/brand";
+import { Fly, GoogleCloud, Koyeb, Railway } from "@openstatus/icons/brand";
 import {
   Tooltip,
   TooltipContent,
@@ -22,6 +22,8 @@ export function IconCloudProvider({
       return <Koyeb className={cn("size-4", className)} />;
     case "railway":
       return <Railway className={cn("size-4", className)} />;
+    case "gcp":
+      return <GoogleCloud className={cn("size-4", className)} />;
     default:
       return <Globe className={cn("size-4", className)} />;
   }
@@ -30,13 +32,14 @@ export function IconCloudProvider({
 export function IconCloudProviderTooltip(
   props: React.ComponentProps<typeof IconCloudProvider>,
 ) {
+  const label = props.provider === "gcp" ? "Google Cloud" : props.provider;
   return (
     <TooltipProvider>
       <Tooltip delayDuration={0}>
         <TooltipTrigger type="button">
           <IconCloudProvider {...props} />
         </TooltipTrigger>
-        <TooltipContent className="capitalize">{props.provider}</TooltipContent>
+        <TooltipContent className="capitalize">{label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
