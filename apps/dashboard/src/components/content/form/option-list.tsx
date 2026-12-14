@@ -187,6 +187,7 @@ export function OptionList<T extends OptionId = number>({
     <div
       data-slot="option-list"
       role="group"
+      aria-label={noun}
       className={cn("@container flex flex-col gap-2", className)}
       {...props}
     >
@@ -258,8 +259,11 @@ export function OptionList<T extends OptionId = number>({
                 />
                 {item.label}
                 <span className="text-muted-foreground ml-auto font-mono text-xs font-normal tabular-nums">
-                  {ids.filter((child) => value.includes(child)).length}/
-                  {item.children.length}
+                  {
+                    item.children.filter((child) => value.includes(child.id))
+                      .length
+                  }
+                  /{item.children.length}
                 </span>
               </Label>
               {item.children.map((child) => renderLeaf(child, true))}

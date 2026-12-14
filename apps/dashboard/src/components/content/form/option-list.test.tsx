@@ -49,6 +49,31 @@ describe("OptionList", () => {
     );
   });
 
+  it("ignores selected ids that are not in the list", () => {
+    expect(render({ value: [2, 99] }).replaceAll("<!-- -->", "")).toContain(
+      "1/3 selected",
+    );
+  });
+
+  it("counts a selected disabled child in its group", () => {
+    const html = render({
+      items: [
+        {
+          id: 7,
+          label: "API",
+          children: [
+            { id: 2, label: "REST", disabled: true },
+            { id: 3, label: "GraphQL" },
+            { id: 4, label: "gRPC" },
+          ],
+        },
+      ],
+      value: [2, 3, 4],
+    }).replaceAll("<!-- -->", "");
+    expect(html).toContain("3/3 selected");
+    expect(html).toContain(">3/3<");
+  });
+
   it("hides a group without children", () => {
     const html = render({
       items: [{ id: 9, label: "Empty group", children: [] }],
