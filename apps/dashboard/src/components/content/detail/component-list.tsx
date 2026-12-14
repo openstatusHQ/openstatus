@@ -34,7 +34,9 @@ export function ComponentList({
   return (
     <ul
       data-slot="component-list"
-      className={cn("flex flex-col gap-1.5 text-sm", className)}
+      // min-w-0: as a grid item (FormItem) the list would otherwise grow to
+      // its longest name and scroll sideways instead of truncating it
+      className={cn("flex min-w-0 flex-col gap-1.5 text-sm", className)}
       {...props}
     >
       {children}
@@ -117,7 +119,7 @@ export function ComponentImpact({
       {...props}
     >
       <StatusDot variant={display.variant} />
-      {display.label}
+      <span className="truncate">{display.label}</span>
     </span>
   );
 }
