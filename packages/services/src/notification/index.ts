@@ -12,8 +12,9 @@ export {
 export {
   type AlertChannel,
   alertChannelKey,
-  listChannelsPendingInGenericOutbox,
-  listChannelsPendingInLegacyOutbox,
+  listAttachedAlertChannels,
+  oldestPendingInGenericOutbox,
+  oldestPendingInLegacyOutbox,
   notificationTriggerStatements,
   claimOutboxRows,
   deadLetterOutboxRows,

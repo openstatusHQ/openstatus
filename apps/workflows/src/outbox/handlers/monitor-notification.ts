@@ -18,11 +18,12 @@ import type {
 import {
   type MonitorNotificationPayload,
   alertChannelKey,
-  listChannelsPendingInLegacyOutbox,
+  listAttachedAlertChannels,
   loadOutboxDeliveryRows,
   loadSmsQuotaBlocked,
   monitorNotification,
   notificationTriggerStatements,
+  oldestPendingInLegacyOutbox,
 } from "@openstatus/services/notification";
 import * as Sentry from "@sentry/node";
 
@@ -45,8 +46,10 @@ export type MonitorNotificationDeps = {
   notifications: Map<number, Notification>;
   incidents: Map<number, MonitorIncident>;
   smsBlocked: Map<number, boolean>;
-  /** Channels with an older alert still pending in `notification_outbox`. */
-  pendingInLegacy: Set<string>;
+  /** Per channel, the oldest `cron_timestamp` pending in `notification_outbox`. */
+  pendingInLegacy: Map<string, number>;
+  /** Channels still attached to their monitor. */
+  attached: Set<string>;
 };
 
 /** What the handler calls out to; tests pass fakes. */
@@ -109,9 +112,17 @@ async function load(rows: Row[]): Promise<MonitorNotificationDeps> {
     ),
   ];
   const smsBlocked = await loadSmsQuotaBlocked({ workspaceIds: smsWorkspaces });
-  const pendingInLegacy = await listChannelsPendingInLegacyOutbox(payloads);
+  const pendingInLegacy = await oldestPendingInLegacyOutbox(payloads);
+  const attached = await listAttachedAlertChannels(payloads);
 
-  return { monitors, notifications, incidents, smsBlocked, pendingInLegacy };
+  return {
+    monitors,
+    notifications,
+    incidents,
+    smsBlocked,
+    pendingInLegacy,
+    attached,
+  };
 }
 
 async function send(args: {
@@ -211,7 +222,13 @@ export function createMonitorNotificationHandler(
       const { payload } = row;
       // A workspace that just moved here can still have an alert in the old
       // store; its recovery waits behind it. Removed with the legacy store.
-      if (loaded.pendingInLegacy.has(alertChannelKey(payload))) {
+      const olderInLegacy = loaded.pendingInLegacy.get(
+        alertChannelKey(payload),
+      );
+      if (
+        olderInLegacy !== undefined &&
+        olderInLegacy < payload.cronTimestamp
+      ) {
         throw new Error("an older alert is pending in notification_outbox");
       }
 
@@ -227,12 +244,21 @@ export function createMonitorNotificationHandler(
       // No foreign key removes the row here, so a deleted channel is a skip.
       if (
         !monitor ||
+        monitor.deletedAt ||
         monitor.workspaceId !== row.workspaceId ||
         !notification
       ) {
         return {
           status: "skipped",
           reason: "monitor or notification no longer exists",
+        };
+      }
+
+      // Detached since the transition: the monitor no longer alerts this channel.
+      if (!loaded.attached.has(alertChannelKey(payload))) {
+        return {
+          status: "skipped",
+          reason: "notification no longer attached to the monitor",
         };
       }
 

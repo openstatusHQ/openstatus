@@ -10,7 +10,7 @@ import {
 } from "@openstatus/db/src/schema";
 import {
   alertChannelKey,
-  listChannelsPendingInGenericOutbox,
+  oldestPendingInGenericOutbox,
   claimOutboxRows,
   deadLetterOutboxRows,
   discardOutboxRows,
@@ -125,8 +125,8 @@ type DeliveryDeps = {
   notifications: Map<number, Notification>;
   incidents: Map<number, MonitorIncident>;
   smsBlocked: Map<number, boolean>;
-  /** Channels with an older alert still pending in the generic `outbox`. */
-  pendingInGeneric: Set<string>;
+  /** Per channel, the oldest `cronTimestamp` pending in the generic `outbox`. */
+  pendingInGeneric: Map<string, number>;
 };
 
 async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
@@ -178,7 +178,7 @@ async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
   const smsBlocked = await loadSmsQuotaBlocked({ workspaceIds: smsWorkspaces });
 
   // only after a workspace moved back from the generic outbox
-  const pendingInGeneric = await listChannelsPendingInGenericOutbox(rows);
+  const pendingInGeneric = await oldestPendingInGenericOutbox(rows);
 
   return { monitors, notifications, incidents, smsBlocked, pendingInGeneric };
 }
@@ -192,7 +192,8 @@ function deliverRow(
     if (shuttingDown) return { kind: "released", row } as const;
 
     // Its recovery here must not overtake an alert the other drainer still owes.
-    if (deps.pendingInGeneric.has(alertChannelKey(row))) {
+    const olderInGeneric = deps.pendingInGeneric.get(alertChannelKey(row));
+    if (olderInGeneric !== undefined && olderInGeneric < row.cronTimestamp) {
       return retryOrDead(
         row,
         "an older alert is pending in the generic outbox",

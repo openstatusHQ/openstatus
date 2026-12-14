@@ -5,6 +5,7 @@ import {
   notification,
   notificationOutbox,
   notificationTrigger,
+  notificationsToMonitors,
   outbox,
 } from "@openstatus/db/src/schema";
 import {
@@ -16,7 +17,10 @@ import {
 import { type Store, createOutbox, createStore } from "@openstatus/outbox";
 import {
   monitorNotification,
+  monitorNotificationOrderingKey,
   monitorSubjectKey,
+  oldestPendingInGenericOutbox,
+  oldestPendingInLegacyOutbox,
 } from "@openstatus/services/notification";
 import {
   afterAll,
@@ -118,6 +122,30 @@ function transition(
   });
 }
 
+function insertLegacyRow(args: {
+  monitorId: number;
+  notificationId: number;
+  cronTimestamp: number;
+}) {
+  const now = Math.floor(Date.now() / 1000);
+  return db
+    .insert(notificationOutbox)
+    .values({
+      ...args,
+      dedupKey: `${args.cronTimestamp}:${args.monitorId}:error:${args.notificationId}`,
+      workspaceId,
+      provider: "email",
+      eventType: "alert",
+      fromStatus: "active",
+      toStatus: "error",
+      payload: { regions: ["ams"] },
+      nextAttemptAt: now,
+      deadlineAt: now + DEADLINE_SECONDS,
+      createdAt: now,
+    })
+    .run();
+}
+
 function genericRows(monitorId: number) {
   return db
     .select()
@@ -138,7 +166,9 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = savedFeatures;
+  // assigning undefined would store the string "undefined"
+  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
+  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
   await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId)).run();
   await db.delete(monitor).where(eq(monitor.workspaceId, workspaceId)).run();
@@ -175,7 +205,8 @@ describe("monitor alerts on the generic outbox", () => {
     expect(rows[0]).toMatchObject({
       kind: monitorNotification.kind,
       dedupKey: `monitor:${cronTimestamp}:${monitorId}:error:${notificationId}`,
-      orderingKey: `monitor:${monitorId}:notification:${notificationId}`,
+      // the SQL builds this key by prefix; it must match the helper the guards use
+      orderingKey: monitorNotificationOrderingKey(monitorId, notificationId),
       workspaceId,
       deliveryStatus: "pending",
     });
@@ -275,29 +306,59 @@ describe("monitor alerts on the generic outbox", () => {
     });
   });
 
+  test("a channel detached from the monitor is skipped", async () => {
+    const { deps, instance } = setup();
+    const { monitorId, notificationId } = await makeMonitor();
+    await transition(monitorId, "error", Date.now());
+    await db
+      .delete(notificationsToMonitors)
+      .where(
+        and(
+          eq(notificationsToMonitors.monitorId, monitorId),
+          eq(notificationsToMonitors.notificationId, notificationId),
+        ),
+      )
+      .run();
+
+    const summary = await instance.drain("alerts");
+
+    expect(summary).toMatchObject({ skipped: 1, delivered: 0 });
+    expect(deps.send).not.toHaveBeenCalled();
+  });
+
+  test("does not wait for a newer row in the old table", async () => {
+    const { deps, instance } = setup();
+    const { monitorId, notificationId } = await makeMonitor();
+    const t = Date.now();
+    await transition(monitorId, "error", t);
+    // the workspace moved back: its recovery went to the old table
+    await insertLegacyRow({
+      monitorId,
+      notificationId,
+      cronTimestamp: t + 60_000,
+    });
+
+    const summary = await instance.drain("alerts");
+
+    expect(summary).toMatchObject({ delivered: 1, retried: 0 });
+    expect(deps.send).toHaveBeenCalledTimes(1);
+    // and the old drainer's guard sees the generic row as the older one
+    const pending = await oldestPendingInGenericOutbox([
+      { monitorId, notificationId },
+    ]);
+    expect(pending.size).toBe(0);
+    await db
+      .delete(notificationOutbox)
+      .where(eq(notificationOutbox.monitorId, monitorId))
+      .run();
+  });
+
   test("waits while the channel has a pending row in the old table", async () => {
     const { deps, instance } = setup();
     const { monitorId, notificationId } = await makeMonitor();
     const t = Date.now();
     // the alert was written before the workspace moved
-    await db
-      .insert(notificationOutbox)
-      .values({
-        dedupKey: `${t}:${monitorId}:error:${notificationId}`,
-        monitorId,
-        workspaceId,
-        notificationId,
-        provider: "email",
-        eventType: "alert",
-        fromStatus: "active",
-        toStatus: "error",
-        cronTimestamp: t,
-        payload: { regions: ["ams"] },
-        nextAttemptAt: Math.floor(t / 1000),
-        deadlineAt: Math.floor(t / 1000) + DEADLINE_SECONDS,
-        createdAt: Math.floor(t / 1000),
-      })
-      .run();
+    await insertLegacyRow({ monitorId, notificationId, cronTimestamp: t });
     await db
       .update(monitor)
       .set({ status: "error" })
@@ -311,6 +372,10 @@ describe("monitor alerts on the generic outbox", () => {
     expect(deps.send).not.toHaveBeenCalled();
     const [row] = await genericRows(monitorId);
     expect(row.lastError).toContain("notification_outbox");
+    const oldest = await oldestPendingInLegacyOutbox([
+      { monitorId, notificationId },
+    ]);
+    expect(oldest.get(`${monitorId}:${notificationId}`)).toBe(t);
 
     await db
       .delete(notificationOutbox)

@@ -14,6 +14,7 @@ import {
   notificationDeadLetter,
   notificationOutbox,
   notificationTrigger,
+  notificationsToMonitors,
   outbox,
 } from "@openstatus/db/src/schema";
 import type { SettleStatement } from "@openstatus/outbox";
@@ -296,16 +297,22 @@ export function alertChannelKey(channel: AlertChannel): string {
   return `${channel.monitorId}:${channel.notificationId}`;
 }
 
-/** Channels among `channels` with a pending row in `notification_outbox`. */
-export async function listChannelsPendingInLegacyOutbox(
+/**
+ * The oldest pending row of each channel in `notification_outbox`, as its
+ * `cron_timestamp`. A row waits only for an older one in the other store:
+ * waiting for any would deadlock the two drainers on each other.
+ */
+export async function oldestPendingInLegacyOutbox(
   channels: AlertChannel[],
-): Promise<Set<string>> {
-  if (channels.length === 0) return new Set();
+): Promise<Map<string, number>> {
+  if (channels.length === 0) return new Map();
+  const wanted = new Set(channels.map(alertChannelKey));
   const rows = await withBusyRetry(() =>
     defaultDb
-      .selectDistinct({
+      .select({
         monitorId: notificationOutbox.monitorId,
         notificationId: notificationOutbox.notificationId,
+        oldest: sql<number>`min(${notificationOutbox.cronTimestamp})`,
       })
       .from(notificationOutbox)
       .where(
@@ -316,16 +323,21 @@ export async function listChannelsPendingInLegacyOutbox(
           ]),
         ),
       )
+      .groupBy(notificationOutbox.monitorId, notificationOutbox.notificationId)
       .all(),
   );
-  return new Set(rows.map(alertChannelKey));
+  return new Map(
+    rows
+      .map((row) => [alertChannelKey(row), row.oldest] as const)
+      .filter(([key]) => wanted.has(key)),
+  );
 }
 
-/** Channels among `channels` with a pending `monitor.notification` row in `outbox`. */
-export async function listChannelsPendingInGenericOutbox(
+/** The same for pending `monitor.notification` rows in the generic `outbox`. */
+export async function oldestPendingInGenericOutbox(
   channels: AlertChannel[],
-): Promise<Set<string>> {
-  if (channels.length === 0) return new Set();
+): Promise<Map<string, number>> {
+  if (channels.length === 0) return new Map();
   const keys = new Map(
     channels.map((channel) => [
       monitorNotificationOrderingKey(channel.monitorId, channel.notificationId),
@@ -334,7 +346,10 @@ export async function listChannelsPendingInGenericOutbox(
   );
   const rows = await withBusyRetry(() =>
     defaultDb
-      .selectDistinct({ orderingKey: outbox.orderingKey })
+      .select({
+        orderingKey: outbox.orderingKey,
+        oldest: sql<number>`min(json_extract(${outbox.payload}, '$.cronTimestamp'))`,
+      })
       .from(outbox)
       .where(
         and(
@@ -343,13 +358,37 @@ export async function listChannelsPendingInGenericOutbox(
           inArray(outbox.orderingKey, [...keys.keys()]),
         ),
       )
+      .groupBy(outbox.orderingKey)
       .all(),
   );
-  return new Set(
-    rows
-      .map((row) => (row.orderingKey ? keys.get(row.orderingKey) : undefined))
-      .filter((key): key is string => key !== undefined),
+  const oldest = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.orderingKey ? keys.get(row.orderingKey) : undefined;
+    if (key !== undefined) oldest.set(key, row.oldest);
+  }
+  return oldest;
+}
+
+/** Channels among `channels` still attached to their monitor. */
+export async function listAttachedAlertChannels(
+  channels: AlertChannel[],
+): Promise<Set<string>> {
+  if (channels.length === 0) return new Set();
+  const rows = await withBusyRetry(() =>
+    defaultDb
+      .select({
+        monitorId: notificationsToMonitors.monitorId,
+        notificationId: notificationsToMonitors.notificationId,
+      })
+      .from(notificationsToMonitors)
+      .where(
+        inArray(notificationsToMonitors.monitorId, [
+          ...new Set(channels.map((channel) => channel.monitorId)),
+        ]),
+      )
+      .all(),
   );
+  return new Set(rows.map(alertChannelKey));
 }
 
 /**
