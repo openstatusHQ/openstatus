@@ -11,7 +11,19 @@ type Options = {
   /** Loaded into `process.env` for every test file, relative to the package. */
   envFile?: string;
   include?: string[];
+  /**
+   * The suites talk to the shared sqld: retry the statements it refuses with
+   * SQLITE_BUSY (see `packages/db/src/test/busy-retry.ts`).
+   */
+  database?: boolean;
 };
+
+// By path, not by package name: this package has no dependency on
+// `@openstatus/db`, and the setup file has to resolve from every package root.
+const busyRetrySetup = resolve(
+  import.meta.dirname,
+  "../../db/src/test/busy-retry.ts",
+);
 
 /**
  * Applies an import map: exact bare keys, `/`-suffixed prefix keys,
@@ -87,6 +99,7 @@ export function defineTestConfig(root: string, options: Options = {}) {
       include: options.include ?? ["**/*.test.{ts,tsx}"],
       exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**"],
       env: env as Record<string, string>,
+      setupFiles: options.database ? [busyRetrySetup] : [],
       // Integration suites talk to a real libSQL server; vitest's 5s default
       // is too tight for the larger seeded fixtures.
       testTimeout: 30_000,

@@ -108,6 +108,25 @@ a global mutated, and the 9 slack files join the parallel pass.
 - Branch protection keeps a single required check: an aggregate `🧪 Tests` job
   that fails if any matrix leg fails.
 
+### Addendum (2026-12): files in one package still share a database
+
+One database per package removed the cross-package races; test files inside a
+package still run in parallel against one sqld, and two things followed from
+that in CI.
+
+- **sqld refuses statements instead of queueing them.** A statement that arrives
+  while the WAL is being checkpointed, or a deferred batch whose snapshot went
+  stale before its first write, comes back `SQLITE_BUSY`. It surfaced as
+  `Failed query: delete from ...` in whichever suite was unlucky, never the same
+  one twice. `defineTestConfig({ database: true })` installs
+  `packages/db/src/test/busy-retry.ts`, which retries `execute` and `batch` on
+  the shared client. Do not wrap individual call sites.
+- **SQLite reuses a freed rowid.** Most tables are not `AUTOINCREMENT`, so once a
+  row is deleted its id goes to the next insert, which may belong to another
+  file. Assert that a row is gone by something only your suite wrote (a prefixed
+  name, your workspace id), and never delete by an id that a test already
+  deleted.
+
 ### What this does not fix
 
 `external_service` and its children are a global, non-workspace-scoped directory
