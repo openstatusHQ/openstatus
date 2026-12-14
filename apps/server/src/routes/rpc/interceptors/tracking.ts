@@ -45,16 +45,13 @@ function incidentProps(message: Message): Record<string, string> {
 }
 
 // Which paid-for monitor features a create or update request sets, so their
-// adoption through the API (Terraform, CLI) is countable.
-const MONITOR_FEATURE_PROPS = ["otel", "privateLocations"];
+// adoption through the API (Terraform, CLI) is countable. Private locations
+// are not here: `private_location_ids` is read-only on the monitor messages.
+const MONITOR_FEATURE_PROPS = ["otel"];
 
 function monitorFeatures(monitor: Record<string, unknown>) {
   const otel = monitor.openTelemetry as { endpoint?: unknown } | undefined;
-  const locations = monitor.privateLocationIds;
-  return {
-    otel: Boolean(otel?.endpoint),
-    privateLocations: Array.isArray(locations) ? locations.length : 0,
-  };
+  return { otel: Boolean(otel?.endpoint) };
 }
 
 function nestedMonitor(message: unknown) {

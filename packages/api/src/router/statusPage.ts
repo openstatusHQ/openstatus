@@ -1248,12 +1248,18 @@ export const statusPageRouter = createTRPCRouter({
           });
         }
 
-        trackVisitorEvent(Events.VerifySubscribePage, {
-          slug: opts.input.slug,
-          pageId: subscription.pageId,
-        });
+        const { workspaceId, newlyVerified, ...result } = subscription;
+        // Only the first acceptance counts: reopening the link is not a
+        // second verification.
+        if (newlyVerified) {
+          trackVisitorEvent(Events.VerifySubscribePage, {
+            workspaceId,
+            slug: opts.input.slug,
+            pageId: subscription.pageId,
+          });
+        }
 
-        return subscription;
+        return result;
       } catch (error) {
         if (error instanceof TRPCError) throw error;
         if (error instanceof Error) {

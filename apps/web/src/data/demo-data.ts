@@ -357,10 +357,6 @@ export const demo = {
       { label: "Status Reports", value: 37 },
       { label: "Maintenances", value: 3 },
       { label: "Subscribers", value: subscribers.email },
-      {
-        label: "Monitors",
-        value: components.filter((c) => !("external" in c)).length,
-      },
     ],
   },
   privateLocation: {

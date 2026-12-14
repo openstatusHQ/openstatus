@@ -166,7 +166,6 @@ describe("trackingInterceptor", () => {
       url: "https://example.com",
       jobType: "http",
       otel: false,
-      privateLocations: 0,
     });
   });
 
@@ -174,7 +173,6 @@ describe("trackingInterceptor", () => {
     const monitor = {
       url: "https://example.com",
       openTelemetry: { endpoint: "https://otel.example.com/v1/metrics" },
-      privateLocationIds: ["1", "2"],
     };
     const interceptor = trackingInterceptor();
 
@@ -199,12 +197,10 @@ describe("trackingInterceptor", () => {
       url: "https://example.com",
       jobType: "http",
       otel: true,
-      privateLocations: 2,
     });
     expect(mockTrack).toHaveBeenCalledWith({
       ...Events.UpdateMonitor,
       otel: true,
-      privateLocations: 2,
     });
   });
 
@@ -225,7 +221,6 @@ describe("trackingInterceptor", () => {
       url: "example.com",
       jobType: "icmp",
       otel: false,
-      privateLocations: 0,
     });
   });
 

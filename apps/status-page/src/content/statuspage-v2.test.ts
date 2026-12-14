@@ -260,6 +260,10 @@ describe("matchV2Endpoint", () => {
     expect(matchV2Endpoint(["summary"])).toBeNull();
     expect(matchV2Endpoint(["current.json"])).toBeNull();
     expect(matchV2Endpoint(["a", "b", "summary.json"])).toBeNull();
+    // Inherited object keys are not endpoints.
+    expect(matchV2Endpoint(["constructor"])).toBeNull();
+    expect(matchV2Endpoint(["acme", "toString"])).toBeNull();
+    expect(matchV2Endpoint(["__proto__"])).toBeNull();
     expect(matchV2Endpoint(["a", "b", "incidents", "unresolved.json"])).toBe(
       null,
     );

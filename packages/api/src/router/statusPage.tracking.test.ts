@@ -96,6 +96,18 @@ test("a visitor subscribing and verifying is counted for the page's workspace, w
     ]),
   );
   expect(tracked[1]).toMatchObject({ slug, pageId });
+  expect(identities[1]).toEqual({
+    source: "status-page",
+    workspaceId: String(workspaceId),
+  });
+
+  // Reopening the verification link is not a second verification.
+  await caller().statusPage.verifyEmail({ slug, token: row?.token ?? "" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(tracked.map((e) => e.name)).toEqual([
+    "user_subscribed",
+    "user_subscribe_verified",
+  ]);
 });
 
 test("a rejected subscription is not counted", async () => {

@@ -24,7 +24,7 @@ export type StreamMonitorPreviewInput = z.infer<
 
 /**
  * Streaming async generator — yields per-region preview results as they arrive.
- * Probes ALL 28 regions, regardless of `monitor.regions` (plan-bounded).
+ * Probes every available region, regardless of `monitor.regions` (plan-bounded).
  * Does NOT persist to Tinybird. Ephemeral, onboarding-only.
  */
 export async function* streamMonitorPreview(args: {

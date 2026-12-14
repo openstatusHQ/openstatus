@@ -55,7 +55,9 @@ export function matchV2Endpoint(
   for (let take = MAX_ENDPOINT_SEGMENTS; take >= 1; take--) {
     const slugSegments = path.length - take;
     if (slugSegments < 0 || slugSegments > 1) continue;
-    const endpoint = ENDPOINTS[path.slice(slugSegments).join("/")];
+    const key = path.slice(slugSegments).join("/");
+    // Own keys only: `constructor` or `toString` must not count as endpoints.
+    const endpoint = Object.hasOwn(ENDPOINTS, key) ? ENDPOINTS[key] : undefined;
     if (endpoint) {
       return { endpoint, slug: slugSegments === 1 ? path[0] : null };
     }

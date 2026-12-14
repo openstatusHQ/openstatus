@@ -14,7 +14,8 @@ import { createTRPCRouter, protectedProcedure } from "../trpc";
 // How many monitors the location runs: zero is created, not yet used.
 const monitorCount = ({ input }: { input: unknown }) => {
   const monitors = (input as { monitors?: unknown } | undefined)?.monitors;
-  return { monitors: Array.isArray(monitors) ? monitors.length : 0 };
+  // The service drops duplicate ids, so count distinct monitors.
+  return { monitors: Array.isArray(monitors) ? new Set(monitors).size : 0 };
 };
 
 export const privateLocationRouter = createTRPCRouter({
@@ -80,11 +81,16 @@ export const privateLocationRouter = createTRPCRouter({
     }),
 
   delete: protectedProcedure
-    .meta({ track: Events.DeletePrivateLocation })
+    .meta({
+      track: Events.DeletePrivateLocation,
+      // Deleting a location that is already gone is a no-op, not a delete.
+      trackResult: ({ data }) =>
+        (data as { deleted?: boolean } | undefined)?.deleted ? {} : null,
+    })
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       try {
-        await deletePrivateLocation({
+        return await deletePrivateLocation({
           ctx: toServiceCtx(ctx),
           input,
         });

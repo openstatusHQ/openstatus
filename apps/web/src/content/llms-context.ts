@@ -3,7 +3,7 @@
 // Keep numbers in sync with src/content/pages/unrelated/pricing.mdx.
 
 export const PRODUCT_SUMMARY =
-  "Openstatus is the open-source status page, backed by real checks. Teams publish a branded status page on their own domain; its component status and uptime numbers come from synthetic checks run in parallel from 27 regions across Fly.io, Koyeb, and Railway, and incident updates go to subscribers by email, RSS and Slack. Pricing is flat: no per-seat or per-subscriber fees. Incident response (declare from Slack or the dashboard, one timeline, a drafted postmortem) is built in, and everything is also reachable from a CLI, a typed API, Terraform, or an MCP server (Claude, ChatGPT, Cursor). Available as managed SaaS or self-hosted (AGPL-3.0). Bootstrapped, founded in 2023.";
+  "Openstatus is the open-source status page, backed by real checks. Teams publish a branded status page on their own domain; its component status and uptime numbers come from synthetic checks run in parallel from 27 regions across Fly.io, Koyeb, and Railway, and incident updates go to subscribers by email, RSS and Slack. Pricing is flat: no per-seat or per-subscriber fees. Incident response (declare from Slack or the dashboard, one timeline, a drafted postmortem) is built in, and monitors, status pages and incidents can be managed from a CLI, a typed API, Terraform, or an MCP server (Claude, ChatGPT, Cursor). Available as managed SaaS or self-hosted (AGPL-3.0). Bootstrapped, founded in 2023.";
 
 export const PRODUCT_CONTEXT_MARKDOWN = `## Who it's for
 
@@ -42,7 +42,7 @@ Annual billing gives 2 months free (Starter $300/yr, Pro $1,000/yr, Scale $5,000
 
 ## Key Differentiators
 
-- The status page is backed by real checks: component status and uptime come from built-in monitoring, not manual toggles
+- The status page is backed by real checks: components linked to a monitor take their status and uptime from built-in checks, not manual toggles
 - Flat pricing: no per-seat or per-subscriber fees
 - Open-source and bootstrapped (no VC funding)
 - Built for humans and agents: MCP server, --json CLI output, typed API, read-only or read-write API key scopes
