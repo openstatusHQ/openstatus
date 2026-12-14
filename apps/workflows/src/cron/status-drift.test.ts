@@ -33,6 +33,7 @@ import {
   type MockInstance,
 } from "vitest";
 
+import { drainOutbox } from "../checker/outbox";
 import { applyStatusTransition } from "../checker/transition";
 import { providerToFunction } from "../checker/utils";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
@@ -113,7 +114,6 @@ describe("repairStatusDrift", () => {
       status: "error",
       cronTimestamp: Date.now() + 1000,
       deadlineSeconds: 300,
-      rolloutPct: 100,
     });
     expect(replay.kind).toBe("unchanged");
 
@@ -289,11 +289,16 @@ describe("drift repair delivery", () => {
       })
       .run();
 
-    // OUTBOX_ROLLOUT_PCT defaults to 0, so the repair must fall back to the
-    // inline sender rather than writing a row nobody delivers.
     const result = await repairStatusDrift(workspaceId);
     expect(result.repaired).toBeGreaterThanOrEqual(1);
-    expect(sent.length).toBeGreaterThanOrEqual(1);
+
+    // The repair writes the outbox row; no consumer runs in a test.
+    const summary = await drainOutbox({
+      timeoutMs: 100,
+      monitorIds: [monitorRow.id],
+    });
+    expect(summary.delivered).toBe(1);
+    expect(sent).toEqual(["alert"]);
   });
 });
 
@@ -437,7 +442,6 @@ describe("pausing a failing monitor", () => {
       status: "error",
       cronTimestamp: Date.now() + 60_000,
       deadlineSeconds: 60,
-      rolloutPct: 0,
     });
 
     const reopened = await openIncidents();

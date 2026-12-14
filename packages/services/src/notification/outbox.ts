@@ -28,17 +28,16 @@ const MAX_ERROR_LENGTH = 2000;
 /**
  * Claims only the oldest pending row per (monitor, notification), so an alert
  * and the recovery behind it can never be delivered out of order, including
- * across machines. Only monitors with `id % 100 < rolloutPct` are claimable.
+ * across machines.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- outbox lease taken by the drainer, no actor to scope or audit
 export async function claimOutboxRows(args: {
   workerId: string;
   limit: number;
-  rolloutPct: number;
   leaseSeconds: number;
   monitorIds?: number[];
 }): Promise<OutboxRow[]> {
-  const { workerId, limit, rolloutPct, leaseSeconds, monitorIds } = args;
+  const { workerId, limit, leaseSeconds, monitorIds } = args;
   const scope =
     monitorIds === undefined
       ? sql``
@@ -59,7 +58,6 @@ export async function claimOutboxRows(args: {
         sql`${notificationOutbox.id} IN (
           SELECT o.id FROM ${notificationOutbox} o
           WHERE o.delivery_status = 'pending'
-            AND (o.monitor_id % 100) < ${rolloutPct}
             AND o.next_attempt_at <= unixepoch()
             AND o.deadline_at > unixepoch()${scope}
             AND (o.locked_until IS NULL OR o.locked_until < unixepoch())

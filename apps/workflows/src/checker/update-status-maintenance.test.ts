@@ -35,6 +35,7 @@ import {
 import { env } from "../env";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
+import { drainOutbox } from "./outbox";
 import { providerToFunction } from "./utils";
 
 const HOUR_MS = 3_600_000;
@@ -164,12 +165,13 @@ function postError(monitorId: number, cronTimestamp = Date.now()) {
   return post(monitorId, "error", cronTimestamp);
 }
 
-function post(
+/** The route only writes the outbox row; no consumer runs in a test, so drain it here. */
+async function post(
   monitorId: number,
   status: "error" | "active",
   cronTimestamp = Date.now(),
 ) {
-  return checkerRoute.request("/updateStatus", {
+  const res = await checkerRoute.request("/updateStatus", {
     method: "POST",
     headers: {
       Authorization: `Basic ${cronSecret}`,
@@ -183,6 +185,8 @@ function post(
       statusCode: status === "error" ? 500 : 200,
     }),
   });
+  await drainOutbox({ timeoutMs: 100, monitorIds: [monitorId] });
+  return res;
 }
 
 async function stateOf(monitorId: number) {
