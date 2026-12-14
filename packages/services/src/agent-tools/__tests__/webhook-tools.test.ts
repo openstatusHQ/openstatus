@@ -55,6 +55,14 @@ describe("webhook agent tools", () => {
     }
   });
 
+  test("available while the webhook-events feature is on", () => {
+    for (const tool of WEBHOOK_TOOLS) {
+      expect(isAgentToolAvailable(tool, { id: 999_999 }), tool.name).toBe(
+        true,
+      );
+    }
+  });
+
   test("list_event_types is the catalog", async () => {
     const tool = agentTools.list_event_types;
     const out = tool.outputSchema.parse(await tool.run({ ctx, input: {} }));

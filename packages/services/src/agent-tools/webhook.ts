@@ -38,12 +38,20 @@ const EndpointOutput = z.object({
   updatedAt: z.string(),
 });
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "(not a valid URL)";
+  }
+}
+
 function toEndpointItem(
   e: PublicWebhookEndpoint,
 ): z.infer<typeof EndpointOutput> {
   return {
     id: e.id,
-    host: new URL(e.url).host,
+    host: hostOf(e.url),
     description: e.description,
     eventTypes: e.eventTypes,
     status: e.status,
@@ -150,7 +158,7 @@ export const createWebhookEndpointTool: AgentTool<
     summarize: (input) => ({
       title: "Create Webhook Endpoint",
       lines: [
-        { label: "URL", value: input.url },
+        { label: "Host", value: hostOf(input.url) },
         ...(input.description
           ? [{ label: "Description", value: input.description }]
           : []),
@@ -209,7 +217,7 @@ export const updateWebhookEndpointTool: AgentTool<
         { label: "Endpoint ID", value: String(input.endpointId) },
       ];
       if (input.url !== undefined)
-        lines.push({ label: "URL", value: input.url });
+        lines.push({ label: "Host", value: hostOf(input.url) });
       if (input.description !== undefined) {
         lines.push({
           label: "Description",
@@ -331,7 +339,7 @@ export const replayWebhookDeliveryTool: AgentTool<
 > = {
   name: "replay_webhook_delivery",
   description:
-    "Send a delivery's event to its endpoint again, as a new delivery with its own id. The endpoint must be active. Receivers dedupe on the event id in the body, so a replay is safe for them. AUDIT-LOGGED. Returns the new delivery, pending until it is sent.",
+    "Send a delivery's event to its endpoint again, as a new delivery with its own id. The endpoint must be active. It carries the same event id in the body, so a receiver that dedupes on it will ignore the replay. AUDIT-LOGGED. Returns the new delivery, pending until it is sent.",
   scope: "notifications:write",
   destructive: true,
   feature: "webhook-events",

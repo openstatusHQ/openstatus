@@ -50,7 +50,7 @@ export function Breadcrumb() {
                 label:
                   endpoints
                     ?.find((e) => e.id === endpointId)
-                    ?.url.replace(/^https:\/\//, "") ?? `Endpoint ${child}`,
+                    ?.url.replace(/^https:\/\//i, "") ?? `Endpoint ${child}`,
               },
             ]
           : currentTab

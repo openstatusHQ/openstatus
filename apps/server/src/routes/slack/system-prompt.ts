@@ -23,10 +23,22 @@ Context you get with each message:
 - A note may list what approved cards already created in this thread. Those exist: use their ids and never claim they don't.
 - When the context shows when a problem started (an earlier message, a linked message, "since 11pm yesterday"), pass that time as \`date\` to create_status_report so the report starts then, and say in one line where the time came from.`;
 
+const WEBHOOK_SECTION = `Webhooks (write tools render an approval card):
+- Event types and the events recorded for webhooks (list_event_types, list_events, get_event). Events carry ids only: read the resource with get_status_report, get_maintenance, get_incident or get_monitor, or find it by id in list_status_pages, list_page_components, list_notifications or list_private_locations.
+- Webhook endpoints and what was sent to each (list_webhook_endpoints, list_webhook_deliveries)
+- Create, edit, disable or delete an endpoint (create_webhook_endpoint, update_webhook_endpoint, delete_webhook_endpoint). The signing secret is only shown in the dashboard.
+- Resend a delivery or send a test event (replay_webhook_delivery, send_webhook_test_event)
+`;
+
 export function buildSystemPrompt(
   workspaceName: string,
   contextNote?: string,
+  options: {
+    /** Whether the `webhook-events` feature, and so its tools, is on for the workspace. */
+    webhookEvents?: boolean;
+  } = {},
 ): string {
+  const webhookSection = options.webhookEvents ? WEBHOOK_SECTION : "";
   // Intentional: a per-call ISO timestamp defeats Anthropic/Gateway
   // prompt caching, but the agent needs minute-level precision to parse
   // relative times like "next Friday from 2-3 PM". Slack agent volume is
@@ -102,12 +114,7 @@ Monitoring (read-only):
 - Private locations and whether their checkers are reporting (list_private_locations)
 - Workspace plan and usage counts (get_workspace)
 - Audit trail of workspace changes (list_audit_logs, get_audit_log)
-Webhooks (only where webhook events are enabled; write tools render an approval card):
-- Event types and the events recorded for webhooks (list_event_types, list_events, get_event). Events carry ids only: read the resource with get_status_report, get_maintenance, get_incident or get_monitor, or find it by id in list_status_pages, list_page_components, list_notifications or list_private_locations.
-- Webhook endpoints and what was sent to each (list_webhook_endpoints, list_webhook_deliveries)
-- Create, edit, disable or delete an endpoint (create_webhook_endpoint, update_webhook_endpoint, delete_webhook_endpoint). The signing secret is only shown in the dashboard.
-- Resend a delivery or send a test event (replay_webhook_delivery, send_webhook_test_event)
-openstatus knowledge (read-only):
+${webhookSection}openstatus knowledge (read-only):
 - Product docs (search_docs, get_doc_page)
 - Pricing, comparisons, use cases, customer stories, blog (search_content, get_content_page)
 - The team's own playbooks: how they run incidents, write on the status page, schedule maintenance and write postmortems (list_playbooks, get_playbook). "What's our process for…?" -> get_playbook, then answer from it. Only when asked to change one the team has written: update_playbook rewrites it (read it first with forEdit: true, send the full text) and renders an approval card. Only when asked for one the team has not written yet: create_playbook. Deleting a playbook is only possible in the dashboard.
