@@ -644,7 +644,7 @@ describe("row ids", () => {
   // A dead letter is identified by the id of the row it came from, so that id
   // must never be handed out twice. Without AUTOINCREMENT SQLite reuses the id
   // of a deleted newest row.
-  test("the outbox id is AUTOINCREMENT", async () => {
+  test("every outbox table has an AUTOINCREMENT id", async () => {
     const table = await db.get<{ sql: string }>(
       sql`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'outbox'`,
     );
@@ -654,6 +654,10 @@ describe("row ids", () => {
       sql`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'outbox_dead_letter'`,
     );
     expect(dead?.sql).toMatch(/`id` integer PRIMARY KEY AUTOINCREMENT/i);
+    const summary = await db.get<{ sql: string }>(
+      sql`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'outbox_summary'`,
+    );
+    expect(summary?.sql).toMatch(/`id` integer PRIMARY KEY AUTOINCREMENT/i);
   });
 
   test("a deleted row's id is not given to the next row", async () => {

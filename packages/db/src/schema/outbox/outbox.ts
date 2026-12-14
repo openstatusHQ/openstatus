@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import {
   index,
   integer,
-  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -106,6 +105,7 @@ export const outboxDeadLetter = sqliteTable(
 export const outboxSummary = sqliteTable(
   "outbox_summary",
   {
+    id: integer("id").primaryKey({ autoIncrement: true }),
     subjectKey: text("subject_key").notNull(),
     kind: text("kind").notNull(),
     workspaceId: integer("workspace_id").references(() => workspace.id),
@@ -115,5 +115,8 @@ export const outboxSummary = sqliteTable(
     failed: integer("failed").default(0).notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.subjectKey, t.kind] })],
+  // The rollups upsert on this pair.
+  (t) => [
+    uniqueIndex("outbox_summary_subject_kind_idx").on(t.subjectKey, t.kind),
+  ],
 );

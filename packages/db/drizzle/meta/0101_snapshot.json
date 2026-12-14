@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fa56cd28-b8ab-4241-9b80-eb74ab652a7c",
+  "id": "bb4aeb02-b3ca-4650-9e11-ec2b068e94e0",
   "prevId": "72c81f4a-cd68-4753-b47d-df2dd0cfb6f4",
   "tables": {
     "workspace": {
@@ -7748,6 +7748,13 @@
     "outbox_summary": {
       "name": "outbox_summary",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
         "subject_key": {
           "name": "subject_key",
           "type": "text",
@@ -7809,7 +7816,16 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "outbox_summary_subject_kind_idx": {
+          "name": "outbox_summary_subject_kind_idx",
+          "columns": [
+            "subject_key",
+            "kind"
+          ],
+          "isUnique": true
+        }
+      },
       "foreignKeys": {
         "outbox_summary_workspace_id_workspace_id_fk": {
           "name": "outbox_summary_workspace_id_workspace_id_fk",
@@ -7825,15 +7841,7 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "outbox_summary_subject_key_kind_pk": {
-          "columns": [
-            "subject_key",
-            "kind"
-          ],
-          "name": "outbox_summary_subject_key_kind_pk"
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     }
