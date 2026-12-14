@@ -12,6 +12,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
 import {
   assertSchedulingWithinPlan,
+  dropStoredRetiredRegions,
   getMonitorInWorkspace,
   monitorAuditSnapshot,
   pruneRegionStatuses,
@@ -37,7 +38,6 @@ export async function updateMonitorSchedulingRegions(args: {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = UpdateMonitorSchedulingRegionsInput.parse(args.input);
-  assertSchedulingWithinPlan(ctx.workspace.limits, input);
 
   await withTransaction(ctx, async (tx) => {
     const existing = await getMonitorInWorkspace({
@@ -50,6 +50,12 @@ export async function updateMonitorSchedulingRegions(args: {
         "Heartbeat monitors have no regions to schedule",
       );
     }
+    const regions = dropStoredRetiredRegions(input.regions, existing.regions);
+    assertSchedulingWithinPlan(
+      ctx.workspace.limits,
+      { periodicity: input.periodicity, regions },
+      existing.regions,
+    );
 
     const validatedLocations = await validatePrivateLocationIds({
       tx,
@@ -60,7 +66,7 @@ export async function updateMonitorSchedulingRegions(args: {
     const updated = await tx
       .update(monitor)
       .set({
-        regions: input.regions.join(","),
+        regions: regions.join(","),
         periodicity: input.periodicity,
         updatedAt: new Date(),
       })

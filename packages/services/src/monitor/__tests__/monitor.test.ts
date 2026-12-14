@@ -1670,6 +1670,143 @@ describe("duplicate regions", () => {
       expect(await storedRegions(tx, row.id)).toBe("iad,ams");
     });
   });
+
+  // hkg is retired: no plan lists it and no form shows it.
+  async function createWithRetiredRegion(tx: DrizzleTx, ctx: ServiceContext) {
+    const row = await create(ctx, ["ams"]);
+    await tx
+      .update(monitor)
+      .set({ regions: "ams,hkg" })
+      .where(eq(monitor.id, row.id));
+    return row;
+  }
+
+  test("updateMonitorSchedulingRegions drops a stored retired region", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithRetiredRegion(tx, ctx);
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["ams", "hkg", "iad"],
+          periodicity: "10m",
+          privateLocations: [],
+        },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams,iad");
+    });
+  });
+
+  test("updateMonitorConfig drops a stored retired region", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithRetiredRegion(tx, ctx);
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["ams", "hkg"] },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams");
+    });
+  });
+
+  test("adding a retired region is still rejected", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await create(ctx, ["ams"]);
+      await expect(
+        updateMonitorSchedulingRegions({
+          ctx,
+          input: {
+            id: row.id,
+            regions: ["ams", "hkg"],
+            periodicity: "10m",
+            privateLocations: [],
+          },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
+  test("a retired region in the workspace's list cannot be newly selected", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx: ServiceContext = {
+        ...teamCtx,
+        db: tx,
+        workspace: {
+          ...teamCtx.workspace,
+          limits: {
+            ...teamCtx.workspace.limits,
+            regions: [...teamCtx.workspace.limits.regions, "hkg"],
+          },
+        },
+      };
+      await expect(create(ctx, ["ams", "hkg"])).rejects.toThrow(
+        LimitExceededError,
+      );
+
+      const row = await create(ctx, ["ams"]);
+      await expect(
+        updateMonitorConfig({
+          ctx,
+          input: { id: row.id, regions: ["ams", "hkg"] },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
+  // A workspace whose stored region list lacks a region create gave a monitor.
+  async function createOutsideRegionList(tx: DrizzleTx) {
+    const row = await create({ ...teamCtx, db: tx }, ["ams", "koyeb_fra"]);
+    const ctx: ServiceContext = {
+      ...teamCtx,
+      db: tx,
+      workspace: {
+        ...teamCtx.workspace,
+        limits: { ...teamCtx.workspace.limits, regions: ["ams", "iad"] },
+      },
+    };
+    return { row, ctx };
+  }
+
+  test("a region the monitor already has is not checked against the plan", async () => {
+    await withTestTransaction(async (tx) => {
+      const { row, ctx } = await createOutsideRegionList(tx);
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["ams", "koyeb_fra", "iad"],
+          periodicity: "5m",
+          privateLocations: [],
+        },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams,koyeb_fra,iad");
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["koyeb_fra"] },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("koyeb_fra");
+    });
+  });
+
+  test("adding a region outside the plan is still rejected", async () => {
+    await withTestTransaction(async (tx) => {
+      const { row, ctx } = await createOutsideRegionList(tx);
+      await expect(
+        updateMonitorSchedulingRegions({
+          ctx,
+          input: {
+            id: row.id,
+            regions: ["ams", "koyeb_fra", "koyeb_par"],
+            periodicity: "10m",
+            privateLocations: [],
+          },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
 });
 
 describe("pausing or deleting a monitor resolves its open outage", () => {

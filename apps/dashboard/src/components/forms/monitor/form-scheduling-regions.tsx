@@ -109,11 +109,20 @@ export function FormSchedulingRegions({
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: defaultValues ?? {
-      regions: DEFAULT_REGIONS,
-      periodicity: DEFAULT_PERIODICITY,
-      privateLocations: DEFAULT_PRIVATE_LOCATIONS,
-    },
+    defaultValues: defaultValues
+      ? {
+          ...defaultValues,
+          // Retired regions have no checkbox below: left in, they could not be
+          // unchecked and would count against the plan's maximum.
+          regions: defaultValues.regions.filter(
+            (r) => !regionDict[r as keyof typeof regionDict]?.deprecated,
+          ),
+        }
+      : {
+          regions: DEFAULT_REGIONS,
+          periodicity: DEFAULT_PERIODICITY,
+          privateLocations: DEFAULT_PRIVATE_LOCATIONS,
+        },
   });
   const [isPending, startTransition] = useTransition();
   const watchPeriodicity = form.watch("periodicity");

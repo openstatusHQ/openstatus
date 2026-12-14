@@ -294,15 +294,43 @@ export function pickDefaultRegions(workspace: Workspace): {
 }
 
 /**
+ * Drop the retired regions a monitor still stores from the list a client sends
+ * back. They get no checker task and no form lists them, so a client that
+ * echoes the stored regions cannot remove them, and the plan check would
+ * reject every save. A retired region the monitor does not have is kept, so
+ * adding one still fails that check.
+ */
+export function dropStoredRetiredRegions(
+  regions: ReadonlyArray<string>,
+  stored: string,
+): string[] {
+  const storedRegions = new Set<string>(uniqueRegions(stored));
+  return regions.filter(
+    (r) =>
+      !(
+        storedRegions.has(r) &&
+        regionDict[r as keyof typeof regionDict]?.deprecated
+      ),
+  );
+}
+
+/**
  * Enforce the plan's periodicity, region-count and region-access limits on
  * a monitor's scheduling. Shared by every path that writes them so a clone
  * (or a source that predates a downgrade) can't carry out-of-plan values.
  * A field left `undefined` isn't being written and isn't checked, so a
  * partial update of a monitor that predates a downgrade still goes through.
+ *
+ * `storedRegions` is what the monitor has now. Those pass the region-access
+ * check: a workspace's stored region list can lag behind the regions create
+ * picks by default, and rejecting them would block every save of the form,
+ * which sends the regions back with each periodicity change. They still count
+ * against `max-regions`.
  */
 export function assertSchedulingWithinPlan(
   limits: Workspace["limits"],
   scheduling: { periodicity?: string; regions?: ReadonlyArray<string> },
+  storedRegions = "",
 ): void {
   const { periodicity, regions } = scheduling;
   if (
@@ -317,10 +345,14 @@ export function assertSchedulingWithinPlan(
   if (limits["max-regions"] < regions.length) {
     throw new LimitExceededError("max-regions", limits["max-regions"]);
   }
+  const stored = new Set<string>(uniqueRegions(storedRegions));
   if (
-    regions.length > 0 &&
-    !regions.every((r) =>
-      limits.regions.includes(r as (typeof limits)["regions"][number]),
+    !regions.every(
+      (r) =>
+        stored.has(r) ||
+        // A workspace's stored list can still name a retired region.
+        (!regionDict[r as keyof typeof regionDict]?.deprecated &&
+          limits.regions.includes(r as (typeof limits)["regions"][number])),
     )
   ) {
     throw new LimitExceededError("regions", limits.regions.length);
