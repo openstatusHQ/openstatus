@@ -50,6 +50,26 @@ describe("defineKind", () => {
       // @ts-expect-error -- not a zod schema
       defineKind({ ...base, payload: {} }),
     ).toThrow(/payload/);
+    expect(() =>
+      defineKind({ ...base, backoff: { baseSeconds: 0, capSeconds: 30 } }),
+    ).toThrow(/backoff/);
+    expect(() =>
+      defineKind({ ...base, backoff: { baseSeconds: 60, capSeconds: 30 } }),
+    ).toThrow(/backoff/);
+  });
+
+  test("carries a backoff only when one is given", () => {
+    expect("backoff" in kind).toBe(false);
+    const slow = defineKind({
+      kind: "k",
+      lane: "l",
+      payload: z.object({}),
+      deadlineSeconds: 60,
+      retentionDays: 7,
+      backoff: { baseSeconds: 60, capSeconds: 3600 },
+    });
+    expect(slow.backoff).toEqual({ baseSeconds: 60, capSeconds: 3600 });
+    expect(Object.isFrozen(slow.backoff)).toBe(true);
   });
 });
 

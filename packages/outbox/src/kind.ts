@@ -10,9 +10,10 @@ const isPositive = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
 
 /**
- * Declares a kind: its name, lane, payload schema, deadline and retention.
- * Validates the definition and returns it frozen. Import nothing heavy next to
- * a definition: it runs on both the enqueue side (Edge) and the delivery side.
+ * Declares a kind: its name, lane, payload schema, deadline, retention and
+ * optional backoff. Validates the definition and returns it frozen. Import
+ * nothing heavy next to a definition: it runs on both the enqueue side (Edge)
+ * and the delivery side.
  */
 export function defineKind<TPayload>(
   definition: KindDefinition<TPayload>,
@@ -38,11 +39,29 @@ export function defineKind<TPayload>(
   if (!isPositive(definition.retentionDays)) {
     fail(definition, "`retentionDays` must be a positive number");
   }
+  const backoff = definition.backoff;
+  if (
+    backoff !== undefined &&
+    (!isPositive(backoff.baseSeconds) ||
+      !isPositive(backoff.capSeconds) ||
+      backoff.capSeconds < backoff.baseSeconds)
+  ) {
+    fail(
+      definition,
+      "`backoff` must have a positive `baseSeconds` and a `capSeconds` no lower",
+    );
+  }
   return Object.freeze({
     kind: definition.kind,
     lane: definition.lane,
     payload: definition.payload,
     deadlineSeconds: definition.deadlineSeconds,
     retentionDays: definition.retentionDays,
+    ...(backoff && {
+      backoff: Object.freeze({
+        baseSeconds: backoff.baseSeconds,
+        capSeconds: backoff.capSeconds,
+      }),
+    }),
   });
 }
