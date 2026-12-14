@@ -385,6 +385,8 @@ export function FormSubscriber({
                   <FormControl>
                     <OptionList
                       noun="components"
+                      // empty means the whole page, which an explicit "all" would not
+                      selectAll={false}
                       items={items}
                       value={field.value ?? []}
                       onValueChange={field.onChange}

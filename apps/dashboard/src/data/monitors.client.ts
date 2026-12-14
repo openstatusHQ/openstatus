@@ -181,11 +181,11 @@ export function toMonitorOptions(monitors: MonitorOption[]) {
     description: monitor.url || undefined,
     tags: monitor.tags?.map(({ name, color }) => ({ name, color })),
     status:
-      monitor.status === undefined
+      monitor.status === undefined || monitor.active === undefined
         ? undefined
         : monitorHealthConfig[
             getMonitorHealth({
-              active: monitor.active ?? null,
+              active: monitor.active,
               status: monitor.status,
               maintenance: monitor.maintenance,
             })
