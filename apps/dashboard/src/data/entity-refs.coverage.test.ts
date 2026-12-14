@@ -25,7 +25,10 @@ const notEntityRefs: Record<string, string> = {
   actorId: "user; no member lookup yet",
   commanderId: "user; no member lookup yet",
   entityId: "polymorphic; rendered through auditEntityKind",
-  eventId: "incident timeline event, lives inside the incident",
+  deliveryId: "webhook delivery, lives inside its endpoint's log",
+  endpointId: "webhook endpoint; no card",
+  eventId:
+    "incident timeline event, or a webhook event; neither has a page of its own",
   groupId:
     "page component group; edited on the page's components list, no card",
   tagIds: "monitor tags; no card",

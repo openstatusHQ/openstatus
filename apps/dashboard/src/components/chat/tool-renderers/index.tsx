@@ -23,6 +23,11 @@ import { createMaintenanceChanges } from "./create-maintenance";
 import { createMonitorChanges, formatFirstCheck } from "./create-monitor";
 import { createStatusPageChanges } from "./create-status-page";
 import { createStatusReportChanges } from "./create-status-report";
+import {
+  getEventDetails,
+  listEventsTable,
+  listEventTypesTable,
+} from "./events";
 import { getAuditLogChanges } from "./get-audit-log";
 import { getMaintenanceDetails } from "./get-maintenance";
 import { getMonitorDetails } from "./get-monitor";
@@ -65,6 +70,13 @@ import { updatePageComponentChanges } from "./update-page-component";
 import { updatePlaybookChanges } from "./update-playbook";
 import { updateStatusPageChanges } from "./update-status-page";
 import { updateStatusReportChanges } from "./update-status-report";
+import {
+  createWebhookEndpointChanges,
+  deliveryChanges,
+  listWebhookDeliveriesTable,
+  listWebhookEndpointsTable,
+  updateWebhookEndpointChanges,
+} from "./webhooks";
 
 /**
  * Per-tool renderer keyed by `AgentToolName` so each entry's input/output
@@ -472,6 +484,70 @@ export const toolRenderers: ToolRendererRegistry = {
     beforeIdField: "slug",
     renderDraft: updatePlaybookChanges,
     summary: (o) => `updated ${o.slug}`,
+  },
+  list_event_types: {
+    renderResult: ({ output }) => (
+      <ResultTable {...listEventTypesTable(output)} />
+    ),
+    summary: (o) => itemsCountSummary(o.items),
+  },
+  list_events: {
+    renderResult: ({ output }) => <ResultTable {...listEventsTable(output)} />,
+    summary: (o) =>
+      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+  },
+  get_event: {
+    renderResult: ({ output }) => <DetailsTable {...getEventDetails(output)} />,
+    summary: (o) => `${o.type} · #${o.id}`,
+  },
+  list_webhook_endpoints: {
+    renderResult: ({ output }) => (
+      <ResultTable {...listWebhookEndpointsTable(output)} />
+    ),
+    summary: (o) => itemsCountSummary(o.items),
+  },
+  list_webhook_deliveries: {
+    renderResult: ({ output }) => (
+      <ResultTable {...listWebhookDeliveriesTable(output)} />
+    ),
+    summary: (o) =>
+      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+  },
+  create_webhook_endpoint: {
+    renderDraft: (input) => createWebhookEndpointChanges(input),
+    renderResult: ({ input, output }) => (
+      <ChangesTable changes={createWebhookEndpointChanges(input, output)} />
+    ),
+    summary: (o) => `${o.host} · ID ${o.id}`,
+  },
+  update_webhook_endpoint: {
+    renderDraft: (input) => updateWebhookEndpointChanges(input),
+    renderResult: ({ input }) => (
+      <ChangesTable changes={updateWebhookEndpointChanges(input)} />
+    ),
+    summary: (o) => `${o.host} · ${o.status}`,
+  },
+  delete_webhook_endpoint: {
+    renderDraft: (input) => [{ field: "endpointId", after: input.endpointId }],
+    summary: (o) => `deleted #${o.id}`,
+  },
+  replay_webhook_delivery: {
+    renderDraft: (input) => deliveryChanges("deliveryId", input.deliveryId),
+    renderResult: ({ input, output }) => (
+      <ChangesTable
+        changes={deliveryChanges("deliveryId", input.deliveryId, output)}
+      />
+    ),
+    summary: (o) => `delivery #${o.id} · ${o.status}`,
+  },
+  send_webhook_test_event: {
+    renderDraft: (input) => deliveryChanges("endpointId", input.endpointId),
+    renderResult: ({ input, output }) => (
+      <ChangesTable
+        changes={deliveryChanges("endpointId", input.endpointId, output)}
+      />
+    ),
+    summary: (o) => `delivery #${o.id} · ${o.status}`,
   },
   search_docs: {
     renderResult: ({ output }) => <ResultTable {...searchDocsTable(output)} />,

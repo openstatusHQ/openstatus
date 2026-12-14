@@ -76,6 +76,7 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | Header | Value |
 |---|---|
 | `content-type` | `application/json` |
+| `user-agent` | Identifies openstatus webhooks. Do not rely on it to authenticate a request; verify the signature. |
 | `webhook-id` | The delivery id, a decimal string. The same across retries of one delivery; a replay is a new delivery with a new id. |
 | `webhook-timestamp` | Unix time in seconds when this attempt was sent. It changes on every retry. |
 | `webhook-signature` | One or more space-separated signatures, each `v1,<base64>`. |
@@ -149,7 +150,7 @@ export function verifyWebhook(body: string, headers: Headers, secret: string): b
 - **Retries.** Every other response is retried: `3xx`, `4xx` other than `410`, `5xx`, timeouts, connection errors, and URLs that resolve to a private address. The wait doubles from 1 minute up to a cap of 4 hours, with jitter, which makes about a dozen attempts. Retries stop 24 hours after the first attempt and the delivery is marked failed.
 - **Redirects.** Only `307` and `308` to the same host and port are followed, up to 3 hops. Any other redirect counts as a failed attempt.
 - **`410 Gone`.** Stops at once: the delivery fails without retries and the endpoint is disabled.
-- **Automatic disabling.** An endpoint is disabled when it answers `410`, or when a delivery runs out of retries and the endpoint has had no successful delivery since that delivery was created. Disabling an endpoint abandons its pending deliveries, and events recorded while it is disabled are not sent to it.
+- **Automatic disabling.** An endpoint is disabled when it answers `410`, or when a delivery runs out of retries and the endpoint has had no successful delivery since that delivery was created. The workspace's members get an email when that happens. Disabling an endpoint abandons its pending deliveries, and events recorded while it is disabled are not sent to it.
 - **At least once.** A delivery can arrive more than once, for example when your endpoint processed it but the response was lost. Deduplicate on the body `id`.
 - **Unordered.** Deliveries are sent in parallel and retried independently, so a `status_report.updated` can arrive before the `status_report.created` of the same report. Use the `timestamp` field, or fetch the resource, rather than arrival order.
 - **Replays.** Replaying a delivery sends the same body (same event `id`) as a new delivery, with a new `webhook-id`. A delivery can be replayed once it has succeeded or failed, while its endpoint is enabled.
@@ -159,7 +160,7 @@ Respond quickly and do the work afterwards: acknowledge with a `2xx` as soon as 
 
 ## Managing endpoints
 
-Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) in the dashboard, or through the [API](https://api.openstatus.dev/openapi) and the [MCP server](/docs/reference/mcp-server) with the `notifications:read` and `notifications:write` scopes.
+Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) in the dashboard, through [`WebhookService`](#api) of the API, or with the [MCP tools](#mcp). Over the API and MCP, listing endpoints and their deliveries needs `notifications:read`; everything that changes an endpoint, sends a test event, or replays a delivery needs `notifications:write`, and so does revealing the signing secret.
 
 - **URL** (required) — must use `https` and must not point at a private or internal address.
 - **Description** (optional) — up to 256 characters.
@@ -168,7 +169,7 @@ Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.d
 
 A workspace can have up to **10 endpoints**, disabled ones included.
 
-The signing secret is shown when the endpoint is created and can be revealed again later. **Rotate secret** issues a new one; the previous secret keeps signing deliveries alongside it for 24 hours (see [Verifying signatures](#verifying-signatures)).
+The signing secret is shown when the endpoint is created and can be revealed again later under **Signing secret**. **Rotate** issues a new one; the previous secret keeps signing deliveries alongside it for 24 hours (see [Verifying signatures](#verifying-signatures)).
 
 **Send test event** delivers a `webhook.test` event to one enabled endpoint, whatever types it subscribes to. Its `data` is empty:
 
@@ -183,13 +184,44 @@ The signing secret is shown when the endpoint is created and can be revealed aga
 
 Each endpoint lists its deliveries, newest first, with the attempt count, the last response status and body, the last error, and the exact payload sent. Failed and succeeded deliveries can be replayed from there.
 
+### API
+
+`WebhookService` is part of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.webhook.v1.WebhookService/`. Ids are decimal strings. In a workspace without webhook events, every method fails with `permission_denied`.
+
+| Method | What it does | Scope |
+|---|---|---|
+| `ListWebhookEndpoints` | The workspace's endpoints, oldest first, without their secrets | `notifications:read` |
+| `GetWebhookEndpoint` | One endpoint with its signing secret, and after a rotation the previous secret and when it stops signing | `notifications:write` |
+| `CreateWebhookEndpoint` | Registers an endpoint from `url`, `event_types` and an optional `description`, and returns it with its signing secret. The 11th endpoint fails with `resource_exhausted` | `notifications:write` |
+| `UpdateWebhookEndpoint` | Changes the URL, description (`clear_description` removes it), event types or `status`; fields left out are kept | `notifications:write` |
+| `DeleteWebhookEndpoint` | Removes an endpoint and its deliveries | `notifications:write` |
+| `RotateWebhookEndpointSecret` | Issues a new signing secret; the previous one keeps signing alongside it for 24 hours | `notifications:write` |
+| `SendWebhookTestEvent` | Queues a `webhook.test` delivery to one endpoint. A disabled endpoint fails with `failed_precondition` | `notifications:write` |
+| `ListWebhookDeliveries` | An endpoint's deliveries, newest first. Pass `next_cursor` back as `cursor` for the next page | `notifications:read` |
+| `GetWebhookDelivery` | One delivery with its event and the exact body every attempt sends | `notifications:read` |
+| `ReplayWebhookDelivery` | Queues a new delivery of the same event to the same endpoint. A pending delivery or a disabled endpoint fails with `failed_precondition` | `notifications:write` |
+
+### MCP
+
+The [MCP server](/docs/reference/mcp-server#events-and-webhooks) offers `list_webhook_endpoints` and `list_webhook_deliveries` (`notifications:read`), and `create_webhook_endpoint`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `replay_webhook_delivery` and `send_webhook_test_event` (`notifications:write`). They appear only in workspaces where webhook events are enabled.
+
+The MCP tools never return the signing secret, and show an endpoint's URL as its host only. After creating an endpoint through MCP, reveal the secret in the dashboard or with `GetWebhookEndpoint`.
+
 ### Self-hosting
 
 On a self-hosted instance, set `OPENSTATUS_FEATURES=webhook-events` in the environment of the openstatus services to turn webhook events on for every workspace.
 
+## Reading events
+
+Every recorded event can be read back for 90 days, whether or not an endpoint received it.
+
+- **API.** `EventService`, under `/rpc/openstatus.event.v1.EventService/`, has `ListEvents` (newest first, optional `type` filter, `limit` from 1 to 100, default 50, and `next_cursor` to pass back as `cursor`) and `GetEvent` by `id`. Both need `incidents:read`.
+- **MCP.** `list_events` and `get_event` read the same events with `incidents:read`, and `list_event_types` lists the [event types](#event-types) on any scope. Like the endpoint tools, they appear only where webhook events are enabled.
+
 ## Related resources
 
-- **[MCP server reference](/docs/reference/mcp-server)** — fetch the resources an event points at from an AI assistant.
+- **[API](https://api.openstatus.dev/openapi)** — `openstatus.webhook.v1.WebhookService` for endpoints and deliveries, `openstatus.event.v1.EventService` for events, and `StatusReportService`, `MaintenanceService` and `IncidentService` for the resources an event points at.
+- **[MCP server reference](/docs/reference/mcp-server#events-and-webhooks)** — the event and webhook tools, and the tools that fetch the resources an event points at.
 - **[Notification channels reference](/docs/reference/notification)** — alert your team when a monitor changes state, including the generic webhook channel.
 - **[Subscriber reference](/docs/reference/subscriber)** — send status page updates to your audience, including webhook subscribers.
 - **[Status report reference](/docs/reference/status-report)**, **[Maintenance reference](/docs/reference/maintenance)**, **[Incident management reference](/docs/reference/incident-management)** — the resources webhook events are about.

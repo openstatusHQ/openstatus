@@ -1,0 +1,26 @@
+import { EntityRef } from "@/components/common/entity-ref/entity-ref";
+import { TableCellText } from "@/components/common/table-cell/text";
+
+const resourceKinds = {
+  status_report: "statusReport",
+  maintenance: "maintenance",
+  incident: "incident",
+} as const;
+
+/** An event's `data`: each resource id as an entity ref, an unknown key as text. */
+export function EventData({ data }: { data: Record<string, string> }) {
+  const entries = Object.entries(data);
+  if (entries.length === 0) return <TableCellText value={null} empty="None" />;
+  return (
+    <>
+      {entries.map(([resource, id]) => {
+        const kind = resourceKinds[resource as keyof typeof resourceKinds];
+        return kind ? (
+          <EntityRef key={resource} kind={kind} id={Number(id)} />
+        ) : (
+          <TableCellText key={resource} value={`${resource} ${id}`} mono />
+        );
+      })}
+    </>
+  );
+}

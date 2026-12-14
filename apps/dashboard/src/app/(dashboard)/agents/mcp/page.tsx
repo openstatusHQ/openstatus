@@ -277,6 +277,21 @@ const tools = [
     ],
   },
   {
+    group: "Webhooks",
+    items: [
+      "list_event_types",
+      "list_events",
+      "get_event",
+      "list_webhook_endpoints",
+      "list_webhook_deliveries",
+      "create_webhook_endpoint",
+      "update_webhook_endpoint",
+      "delete_webhook_endpoint",
+      "replay_webhook_delivery",
+      "send_webhook_test_event",
+    ],
+  },
+  {
     group: "Content",
     items: [
       "search_docs",
