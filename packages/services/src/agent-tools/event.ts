@@ -15,7 +15,7 @@ const LIMIT_DEFAULT = 50;
 const LIMIT_MAX = 100;
 
 const THIN_EVENTS =
-  'Events are thin: a type plus the ids of the resource it is about under `data` (e.g. { status_report: "45" }), never a snapshot. Fetch the resource with get_status_report, get_maintenance or get_incident, passing the id as an integer.';
+  'Events are thin: a type plus the ids of the resource it is about under `data` (e.g. { status_report: "45" }), never a snapshot. Fetch the resource with get_status_report, get_maintenance, get_incident or get_monitor, passing the id as an integer; find a status_page, page_component, notification or private_location by its id in list_status_pages, list_page_components, list_notifications or list_private_locations.';
 
 const EventOutput = z.object({
   id: z.number().int(),
@@ -96,7 +96,7 @@ export const listEventsTool: AgentTool<
   z.infer<typeof ListEventsOutput>
 > = {
   name: "list_events",
-  description: `List the webhook events recorded in this workspace (status report, maintenance and incident changes), newest first, kept ${EVENT_RETENTION_DAYS} days. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
+  description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages and their components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
   scope: "incidents:read",
   destructive: false,
   feature: "webhook-events",

@@ -91,9 +91,9 @@ describe("eventData", () => {
     expect(eventData("status_page.deleted", { status_page: 2 })).toEqual({
       status_page: "2",
     });
-    expect(
-      eventData("page_component.created", { page_component: 12 }),
-    ).toEqual({ page_component: "12" });
+    expect(eventData("page_component.created", { page_component: 12 })).toEqual(
+      { page_component: "12" },
+    );
     expect(eventData("webhook.test", {})).toEqual({});
   });
 

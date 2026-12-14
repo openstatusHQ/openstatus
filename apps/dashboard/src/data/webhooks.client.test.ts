@@ -1,11 +1,33 @@
+import { subscribableEventTypes } from "@openstatus/webhook";
 import { describe, expect, it } from "vitest";
 
 import {
   endpointHost,
+  eventTypeOptions,
   httpStatusVariant,
   latestDelivery,
   previousSecretExpiry,
 } from "./webhooks.client";
+
+describe("eventTypeOptions", () => {
+  it("groups every subscribable type under a labelled resource", () => {
+    expect(eventTypeOptions.map((group) => group.label)).toEqual([
+      "Status reports",
+      "Maintenances",
+      "Incidents",
+      "Monitors",
+      "Status pages",
+      "Page components",
+      "Notification channels",
+      "Private locations",
+    ]);
+    expect(
+      eventTypeOptions.flatMap((group) =>
+        (group.children ?? []).map((child) => child.id),
+      ),
+    ).toEqual(subscribableEventTypes);
+  });
+});
 
 describe("latestDelivery", () => {
   const pending = { status: "pending" as const, attempts: 1 };

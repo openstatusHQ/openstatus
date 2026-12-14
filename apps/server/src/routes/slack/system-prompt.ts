@@ -103,7 +103,7 @@ Monitoring (read-only):
 - Workspace plan and usage counts (get_workspace)
 - Audit trail of workspace changes (list_audit_logs, get_audit_log)
 Webhooks (only where webhook events are enabled; write tools render an approval card):
-- Event types and the events recorded for webhooks (list_event_types, list_events, get_event). Events carry ids only: read the resource with get_status_report, get_maintenance or get_incident.
+- Event types and the events recorded for webhooks (list_event_types, list_events, get_event). Events carry ids only: read the resource with get_status_report, get_maintenance, get_incident or get_monitor, or find it by id in list_status_pages, list_page_components, list_notifications or list_private_locations.
 - Webhook endpoints and what was sent to each (list_webhook_endpoints, list_webhook_deliveries)
 - Create, edit, disable or delete an endpoint (create_webhook_endpoint, update_webhook_endpoint, delete_webhook_endpoint). The signing secret is only shown in the dashboard.
 - Resend a delivery or send a test event (replay_webhook_delivery, send_webhook_test_event)

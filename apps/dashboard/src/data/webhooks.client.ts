@@ -18,6 +18,11 @@ const resourceLabels: Record<string, string> = {
   status_report: "Status reports",
   maintenance: "Maintenances",
   incident: "Incidents",
+  monitor: "Monitors",
+  status_page: "Status pages",
+  page_component: "Page components",
+  notification: "Notification channels",
+  private_location: "Private locations",
 };
 
 function resourceOf(type: string) {

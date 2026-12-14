@@ -133,7 +133,6 @@ export function WebhookEndpointForm({
                 <FormControl>
                   <OptionList
                     noun="event types"
-                    searchable={false}
                     items={eventTypeOptions}
                     value={field.value}
                     onValueChange={(value) =>

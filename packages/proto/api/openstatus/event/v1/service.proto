@@ -9,7 +9,9 @@ import "openstatus/event/v1/event.proto";
 option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/event/v1;eventv1";
 
 // EventService reads the events recorded in the workspace: what changed on
-// status reports, maintenances and incidents. Events are kept for 90 days.
+// status reports, maintenances, incidents, monitors, status pages and their
+// components, notification channels and private locations. Events are kept
+// for 90 days.
 service EventService {
   // ListEvents returns the workspace's events, newest first.
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {

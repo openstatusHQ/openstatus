@@ -7,8 +7,8 @@ import { NotFoundError } from "../errors";
 import type { EventRecord } from "../types";
 import { EventIdInput, ListEventsInput } from "./schemas";
 
-// Events carry only the ids of status reports, maintenances and incidents, so
-// browsing them needs `incidents:read`; a delivery's own event is readable with
+// Events carry only a type and ids. Browsing them needs `incidents:read`, whatever
+// resource they name; a delivery's own event is readable with
 // `notifications:read` too. Not gated on the flag: a workspace without it has none.
 
 /**
