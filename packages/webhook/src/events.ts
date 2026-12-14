@@ -18,8 +18,8 @@ type EventDefinition = {
 /**
  * Every event type openstatus sends. `*.updated` also covers the updates of a
  * status report or maintenance (added, edited, deleted): `data` names the
- * parent, the resource a receiver can fetch. `*.resolved` is sent in addition
- * to the `*.updated` of the same change.
+ * parent, the resource a receiver can fetch. Resolving is a change like any
+ * other and sends `*.updated`.
  */
 export const webhookEvents = {
   "status_report.created": {
@@ -29,11 +29,6 @@ export const webhookEvents = {
   "status_report.updated": {
     description:
       "A status report changed, or one of its updates was added, edited or deleted.",
-    data: statusReportData,
-  },
-  "status_report.resolved": {
-    description:
-      "A status report was resolved: an update with status resolved was added.",
     data: statusReportData,
   },
   "status_report.deleted": {
@@ -58,11 +53,8 @@ export const webhookEvents = {
     data: incidentData,
   },
   "incident.updated": {
-    description: "An incident or its timeline changed.",
-    data: incidentData,
-  },
-  "incident.resolved": {
-    description: "An incident was resolved.",
+    description:
+      "An incident changed: its fields, status, acknowledgement, commander, linked status report or Slack channel.",
     data: incidentData,
   },
   "incident.deleted": {

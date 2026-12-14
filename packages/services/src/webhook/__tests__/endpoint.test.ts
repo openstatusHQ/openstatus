@@ -335,13 +335,13 @@ describe("updateWebhookEndpoint", () => {
           id: endpoint.id,
           url: "https://hooks.example.com/v2",
           description: null,
-          eventTypes: ["incident.resolved"],
+          eventTypes: ["incident.deleted"],
         },
       });
       expect(updated).toMatchObject({
         url: "https://hooks.example.com/v2",
         description: null,
-        eventTypes: ["incident.resolved"],
+        eventTypes: ["incident.deleted"],
       });
       const [row] = await readAuditLog({
         workspaceId: ctx.workspace.id,

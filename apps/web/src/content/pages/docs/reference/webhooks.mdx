@@ -1,0 +1,196 @@
+---
+category: Reference
+title: Webhooks
+description: "Signed webhook events for status reports, maintenances, and incidents: payload, event types, signature verification, and delivery behaviour."
+---
+
+Webhooks tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared. openstatus POSTs a small signed JSON event to every endpoint you register, and your receiver fetches the current state of the resource from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server).
+
+<Aside type="note">
+Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) page is not available and no events are recorded.
+</Aside>
+
+Events are **thin**: they carry the event type and the ids of the resources involved, never a snapshot of them. A receiver always reads the resource as it is now, so a late or retried delivery cannot overwrite newer data with an old copy.
+
+The wire format follows [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), so any Standard Webhooks library verifies the signature.
+
+## Webhooks, notification channels, and subscriber webhooks
+
+openstatus sends three kinds of HTTP callbacks. They are configured in different places and carry different payloads:
+
+| | Webhook events (this page) | [Webhook notification channel](/docs/reference/notification#webhook) | [Webhook subscriber](/docs/reference/subscriber#webhook-subscribers) |
+|---|---|---|---|
+| **For** | Your own integrations | Your on-call team | Your status page's audience |
+| **Sent on** | Status report, maintenance, and incident changes | A monitor goes down, degrades, or recovers | A status report or maintenance update is published on a page |
+| **Payload** | Event type and ids only | Monitor and check details | The full update, or a Slack, Discord, or Teams message |
+| **Signed** | Yes, HMAC-SHA256 | No, custom headers only | No, custom headers only |
+
+## Payload
+
+Every delivery is a `POST` with a JSON body of four fields, always in this order:
+
+```json
+{
+  "id": "1234",
+  "type": "status_report.created",
+  "timestamp": "2026-12-14T10:30:00.000Z",
+  "data": { "status_report": "45" }
+}
+```
+
+- **`id`** (string) — the event id, a positive integer written as a decimal string. It is the same for every delivery of this event, retries and replays included: deduplicate on it.
+- **`type`** (string) — one of the [event types](#event-types) below.
+- **`timestamp`** (string) — ISO 8601, UTC, when the event was recorded. It is not the time of the delivery attempt; that one is in the `webhook-timestamp` header.
+- **`data`** (object) — the resources the event is about, as resource name to id, each id a decimal string. Ids match the ids the API and MCP server use.
+
+The body is sent minified, as one line. Do not rely on whitespace or re-serialize it before verifying the signature.
+
+## Event types
+
+Each endpoint subscribes to one or more of these types and receives only those. `incident` is a [declared incident](/docs/reference/incident-management), not an [incident opened by a monitor](/docs/reference/incident).
+
+| Type | Sent when | `data` | Fetch with |
+|---|---|---|---|
+| `status_report.created` | A status report is created with its first update. | `status_report` | `GetStatusReport` (API), `get_status_report` (MCP) |
+| `status_report.updated` | A status report changes, or one of its updates is added, edited, or deleted. | `status_report` | `GetStatusReport` (API), `get_status_report` (MCP) |
+| `status_report.deleted` | A status report is deleted. | `status_report` | — |
+| `maintenance.created` | A maintenance is scheduled. | `maintenance` | `GetMaintenance` (API), `get_maintenance` (MCP) |
+| `maintenance.updated` | A maintenance changes, or one of its updates is added, edited, or deleted. | `maintenance` | `GetMaintenance` (API), `get_maintenance` (MCP) |
+| `maintenance.deleted` | A maintenance is deleted. | `maintenance` | — |
+| `incident.created` | An incident is declared. | `incident` | `GetIncident` (API), `get_incident` (MCP) |
+| `incident.updated` | An incident changes: its fields, status, acknowledgement, commander, linked status report, or Slack channel. | `incident` | `GetIncident` (API), `get_incident` (MCP) |
+| `incident.deleted` | An incident is deleted. | `incident` | — |
+| `webhook.test` | You send a test event to one endpoint. Cannot be subscribed to. | empty | — |
+
+`GetStatusReport`, `GetMaintenance`, and `GetIncident` are on `StatusReportService`, `MaintenanceService`, and `IncidentService` of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.<resource>.v1.<Service>/`, and need an API key with the `incidents:read` scope. After a `*.deleted` event, a fetch returns not found.
+
+- **There is no separate resolved event.** Resolving a status report (adding an update with status `resolved`) or an incident sends `*.updated`. Read the resource's status to tell a resolution from any other change.
+- **Updates belong to their parent.** Adding, editing, or deleting an update on a status report or maintenance sends the parent's `status_report.updated` or `maintenance.updated`, with `data` pointing at the parent. There is no update-level event type.
+- **Every incident change is an update.** Editing, acknowledging, changing the status (resolving included), closing, a change of commander, linking or unlinking a status report, and binding or unbinding a Slack channel each send `incident.updated`.
+- **A deleted status page sends one `*.deleted` per status report and maintenance it removes**, as if each had been deleted on its own.
+- **A maintenance window starting or ending is not an event.** Only changes made to the maintenance send one.
+- **One change, one event per type.** A single action that changes a resource several times internally sends one `*.updated` for it.
+
+## Headers
+
+| Header | Value |
+|---|---|
+| `content-type` | `application/json` |
+| `user-agent` | `OpenStatus-Webhooks/1.0` |
+| `webhook-id` | The delivery id, a decimal string. The same across retries of one delivery; a replay is a new delivery with a new id. |
+| `webhook-timestamp` | Unix time in seconds when this attempt was sent. It changes on every retry. |
+| `webhook-signature` | One or more space-separated signatures, each `v1,<base64>`. |
+
+## Verifying signatures
+
+Each endpoint has a signing secret of the form `whsec_<base64>`. The signature is the base64 HMAC-SHA256 of `${webhook-id}.${webhook-timestamp}.${body}`, keyed with the base64-decoded part of the secret after `whsec_`.
+
+- **Use the raw body.** Verify the bytes you received before parsing them. A body parsed and serialized again does not match the signature.
+- **Reject old and future timestamps.** Refuse a request whose `webhook-timestamp` is more than 5 minutes from your clock, so a captured request cannot be replayed later.
+- **Compare in constant time.** Use `timingSafeEqual` or your library's equivalent, never `===`.
+- **Accept any one valid signature.** After you rotate a secret, deliveries are signed with both the new and the previous secret for 24 hours, so `webhook-signature` holds two entries. Accept the request if one of them matches the secret you hold, and switch your receiver to the new secret within that window.
+
+### With the `standardwebhooks` package
+
+The [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) package checks the signature and the 5-minute window, and throws if either fails:
+
+```ts
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.OPENSTATUS_WEBHOOK_SECRET!);
+
+export async function POST(request: Request) {
+  const body = await request.text();
+  let event: { id: string; type: string; timestamp: string; data: Record<string, string> };
+  try {
+    event = webhook.verify(body, Object.fromEntries(request.headers)) as typeof event;
+  } catch {
+    return new Response("Invalid signature", { status: 400 });
+  }
+
+  // Deduplicate on event.id, then fetch the resource in data from the API.
+  return new Response(null, { status: 204 });
+}
+```
+
+### Without dependencies
+
+The same check with Node's `crypto` module:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const TOLERANCE_SECONDS = 5 * 60;
+
+export function verifyWebhook(body: string, headers: Headers, secret: string): boolean {
+  const id = headers.get("webhook-id");
+  const timestamp = headers.get("webhook-timestamp");
+  const signatures = headers.get("webhook-signature");
+  if (!id || !timestamp || !signatures || !/^\d+$/.test(timestamp)) return false;
+
+  const now = Math.floor(Date.now() / 1000);
+  if (Math.abs(now - Number(timestamp)) > TOLERANCE_SECONDS) return false;
+
+  const key = Buffer.from(secret.slice("whsec_".length), "base64");
+  const expected = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest();
+
+  return signatures.split(" ").some((entry) => {
+    const [version, signature] = entry.split(",", 2);
+    if (version !== "v1" || !signature) return false;
+    const actual = Buffer.from(signature, "base64");
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  });
+}
+```
+
+## Delivery
+
+- **Timeout.** Each attempt has 15 seconds to complete, response body included.
+- **Success.** Any `2xx` response. The response body is ignored; openstatus keeps its first 1,024 characters for the delivery log.
+- **Retries.** Every other response is retried: `3xx`, `4xx` other than `410`, `5xx`, timeouts, connection errors, and URLs that resolve to a private address. The wait doubles from 1 minute up to a cap of 4 hours, with jitter, which makes about a dozen attempts. Retries stop 24 hours after the first attempt and the delivery is marked failed.
+- **Redirects.** Only `307` and `308` to the same host and port are followed, up to 3 hops. Any other redirect counts as a failed attempt.
+- **`410 Gone`.** Stops at once: the delivery fails without retries and the endpoint is disabled.
+- **Automatic disabling.** An endpoint is disabled when it answers `410`, or when a delivery runs out of retries and the endpoint has had no successful delivery since that delivery was created. Disabling an endpoint abandons its pending deliveries, and events recorded while it is disabled are not sent to it.
+- **At least once.** A delivery can arrive more than once, for example when your endpoint processed it but the response was lost. Deduplicate on the body `id`.
+- **Unordered.** Deliveries are sent in parallel and retried independently, so a `status_report.updated` can arrive before the `status_report.created` of the same report. Use the `timestamp` field, or fetch the resource, rather than arrival order.
+- **Replays.** Replaying a delivery sends the same body (same event `id`) as a new delivery, with a new `webhook-id`. A delivery can be replayed once it has succeeded or failed, while its endpoint is enabled.
+- **Retention.** Events and their deliveries are kept for 90 days, then deleted.
+
+Respond quickly and do the work afterwards: acknowledge with a `2xx` as soon as the signature checks out, and process the event from a queue.
+
+## Managing endpoints
+
+Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) in the dashboard, or through the [API](https://api.openstatus.dev/openapi) and the [MCP server](/docs/reference/mcp-server) with the `notifications:read` and `notifications:write` scopes.
+
+- **URL** (required) — must use `https` and must not point at a private or internal address.
+- **Description** (optional) — up to 256 characters.
+- **Event types** (required) — at least one of the [event types](#event-types), `webhook.test` excepted.
+- **Status** — `active` or `disabled`. Disabling an endpoint by hand stops deliveries; enabling it again resumes them for new events. An automatically disabled endpoint shows why: `gone` after a `410`, `failing` after a delivery ran out of retries.
+
+A workspace can have up to **10 endpoints**, disabled ones included.
+
+The signing secret is shown when the endpoint is created and can be revealed again later. **Rotate secret** issues a new one; the previous secret keeps signing deliveries alongside it for 24 hours (see [Verifying signatures](#verifying-signatures)).
+
+**Send test event** delivers a `webhook.test` event to one enabled endpoint, whatever types it subscribes to. Its `data` is empty:
+
+```json
+{
+  "id": "1235",
+  "type": "webhook.test",
+  "timestamp": "2026-12-14T10:31:00.000Z",
+  "data": {}
+}
+```
+
+Each endpoint lists its deliveries, newest first, with the attempt count, the last response status and body, the last error, and the exact payload sent. Failed and succeeded deliveries can be replayed from there.
+
+### Self-hosting
+
+On a self-hosted instance, set `OPENSTATUS_FEATURES=webhook-events` in the environment of the openstatus services to turn webhook events on for every workspace.
+
+## Related resources
+
+- **[MCP server reference](/docs/reference/mcp-server)** — fetch the resources an event points at from an AI assistant.
+- **[Notification channels reference](/docs/reference/notification)** — alert your team when a monitor changes state, including the generic webhook channel.
+- **[Subscriber reference](/docs/reference/subscriber)** — send status page updates to your audience, including webhook subscribers.
+- **[Status report reference](/docs/reference/status-report)**, **[Maintenance reference](/docs/reference/maintenance)**, **[Incident management reference](/docs/reference/incident-management)** — the resources webhook events are about.

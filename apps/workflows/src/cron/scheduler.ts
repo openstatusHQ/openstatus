@@ -14,6 +14,7 @@ import {
 } from "./outbox";
 import { handleStatusDriftCron } from "./status-drift";
 import { runUptimeFreezeTick } from "./uptime-freeze";
+import { handleWebhookEventRetentionCron } from "./webhook-retention";
 
 const logger = getLogger(["workflow"]);
 const otelLogger = getLogger(["workflow-otel"]);
@@ -105,6 +106,11 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "generic-outbox-retention",
     expression: "23 3 * * *",
     run: handleGenericOutboxRetentionCron,
+  },
+  {
+    name: "webhook-event-retention",
+    expression: "35 3 * * *",
+    run: handleWebhookEventRetentionCron,
   },
   {
     name: "oauth-prune",

@@ -23,14 +23,12 @@ describe("catalog", () => {
     expect(webhookEventTypes).toEqual([
       "status_report.created",
       "status_report.updated",
-      "status_report.resolved",
       "status_report.deleted",
       "maintenance.created",
       "maintenance.updated",
       "maintenance.deleted",
       "incident.created",
       "incident.updated",
-      "incident.resolved",
       "incident.deleted",
       "webhook.test",
     ]);
@@ -60,7 +58,7 @@ describe("eventData", () => {
     expect(eventData("status_report.created", { status_report: 45 })).toEqual({
       status_report: "45",
     });
-    expect(eventData("incident.resolved", { incident: 7 })).toEqual({
+    expect(eventData("incident.updated", { incident: 7 })).toEqual({
       incident: "7",
     });
     expect(eventData("webhook.test", {})).toEqual({});

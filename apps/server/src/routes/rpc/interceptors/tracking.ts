@@ -306,6 +306,12 @@ export const RPC_UNTRACKED_METHODS = new Set([
   "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup",
   "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup",
   "openstatus.status_page.v1.StatusPageService/UnsubscribeFromPage",
+  "openstatus.webhook.v1.WebhookService/CreateWebhookEndpoint",
+  "openstatus.webhook.v1.WebhookService/UpdateWebhookEndpoint",
+  "openstatus.webhook.v1.WebhookService/DeleteWebhookEndpoint",
+  "openstatus.webhook.v1.WebhookService/RotateWebhookEndpointSecret",
+  "openstatus.webhook.v1.WebhookService/SendWebhookTestEvent",
+  "openstatus.webhook.v1.WebhookService/ReplayWebhookDelivery",
 ]);
 
 /**

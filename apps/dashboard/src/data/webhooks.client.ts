@@ -1,0 +1,97 @@
+import type { RouterOutputs } from "@openstatus/api";
+import {
+  type SubscribableEventType,
+  subscribableEventTypes,
+  webhookEvents,
+} from "@openstatus/webhook";
+
+import type { StatusVariant } from "@/components/common/status/dot";
+import type { OptionListItem } from "@/components/content/form/option-list";
+
+type Endpoint = RouterOutputs["webhook"]["list"][number];
+type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+
+const resourceLabels: Record<string, string> = {
+  status_report: "Status reports",
+  maintenance: "Maintenances",
+  incident: "Incidents",
+};
+
+function resourceOf(type: string) {
+  return type.split(".")[0] ?? type;
+}
+
+function resourceLabel(resource: string) {
+  return resourceLabels[resource] ?? resource.replaceAll("_", " ");
+}
+
+/** The catalog's subscribable types, one group per resource, in catalog order. */
+export const eventTypeOptions: OptionListItem<string>[] = (() => {
+  const groups = new Map<string, SubscribableEventType[]>();
+  for (const type of subscribableEventTypes) {
+    const resource = resourceOf(type);
+    groups.set(resource, [...(groups.get(resource) ?? []), type]);
+  }
+  return [...groups].map(([resource, types]) => ({
+    id: resource,
+    label: resourceLabel(resource),
+    children: types.map((type) => ({
+      id: type,
+      label: type,
+      description: webhookEvents[type].description,
+    })),
+  }));
+})();
+
+export function isSubscribableEventType(
+  value: string,
+): value is SubscribableEventType {
+  return (subscribableEventTypes as readonly string[]).includes(value);
+}
+
+export function endpointStatus(endpoint: Pick<
+  Endpoint,
+  "status" | "disabledReason"
+>): { label: string; variant: StatusVariant; hint?: string } {
+  if (endpoint.status === "active") {
+    return { label: "Active", variant: "success" };
+  }
+  switch (endpoint.disabledReason) {
+    case "failing":
+      return {
+        label: "Disabled: failing",
+        variant: "destructive",
+        hint: "Deliveries kept failing for 24 hours. Fix the receiver, then enable it.",
+      };
+    case "gone":
+      return {
+        label: "Disabled: gone",
+        variant: "destructive",
+        hint: "The endpoint answered 410 Gone. Enable it once it accepts events again.",
+      };
+    default:
+      return { label: "Disabled", variant: "default" };
+  }
+}
+
+export const deliveryStatusVariant: Record<Delivery["status"], StatusVariant> =
+  {
+    pending: "default",
+    success: "success",
+    failed: "destructive",
+  };
+
+export const deliveryTriggerLabel: Record<Delivery["trigger"], string> = {
+  event: "Event",
+  replay: "Replay",
+  test: "Test",
+};
+
+/** The payload as sent, indented; a body that does not parse is shown as is. */
+export function formatPayload(payload: string) {
+  try {
+    return JSON.stringify(JSON.parse(payload), null, 2);
+  } catch {
+    return payload;
+  }
+}

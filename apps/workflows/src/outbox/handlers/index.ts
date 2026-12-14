@@ -9,3 +9,9 @@ export {
   attachMonitorNotificationHandler,
   createMonitorNotificationHandler,
 } from "./monitor-notification";
+export {
+  type WebhookHandlerDeps,
+  type WebhookOutbox,
+  attachWebhookHandlers,
+  createWebhookHandlers,
+} from "./webhook";

@@ -143,11 +143,7 @@ export async function addStatusReportUpdate(args: {
       metadata: { statusReportId: report.id },
     });
 
-    await emitStatusReportChanged(tx, ctx, {
-      id: report.id,
-      before: report.status,
-      after: updatedReport.status,
-    });
+    await emitStatusReportChanged(tx, ctx, report.id);
 
     return { statusReport: updatedReport, statusReportUpdate: newUpdate };
   });

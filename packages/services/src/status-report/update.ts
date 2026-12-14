@@ -24,7 +24,6 @@ import {
   getReportUpdateInWorkspace,
   insertUpdateComponentImpacts,
   pruneImpactRowsOutsideMembership,
-  readReportStatus,
   updatePageComponentAssociations,
   validatePageComponentIds,
   withComponentImpacts,
@@ -138,11 +137,7 @@ export async function updateStatusReport(args: {
       after: withPageComponentIds(updated, afterComponentIds),
     });
 
-    await emitStatusReportChanged(tx, ctx, {
-      id: updated.id,
-      before: report.status,
-      after: updated.status,
-    });
+    await emitStatusReportChanged(tx, ctx, updated.id);
 
     return updated;
   });
@@ -243,8 +238,7 @@ export async function updateStatusReportUpdate(args: {
     }
 
     // editing status or date can change which update is latest
-    const statusBefore = await readReportStatus(tx, existing.statusReportId);
-    const report = await recomputeReportStatus(tx, existing.statusReportId, {
+    await recomputeReportStatus(tx, existing.statusReportId, {
       updatedBy: actorUserId,
     });
 
@@ -257,11 +251,7 @@ export async function updateStatusReportUpdate(args: {
       metadata: { statusReportId: existing.statusReportId },
     });
 
-    await emitStatusReportChanged(tx, ctx, {
-      id: existing.statusReportId,
-      before: statusBefore,
-      after: report?.status ?? null,
-    });
+    await emitStatusReportChanged(tx, ctx, existing.statusReportId);
 
     return updated;
   });

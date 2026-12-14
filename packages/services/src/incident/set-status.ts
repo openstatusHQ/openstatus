@@ -104,12 +104,6 @@ export async function setIncidentStatus(args: {
       type: "incident.updated",
       data: { incident: String(updated.id) },
     });
-    if (input.status === "resolved") {
-      await emitEvent(tx, ctx, {
-        type: "incident.resolved",
-        data: { incident: String(updated.id) },
-      });
-    }
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,
       ...eventFor(existing.status, input.status, input.note),

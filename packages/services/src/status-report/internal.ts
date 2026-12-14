@@ -306,31 +306,17 @@ export async function getPageComponentIdsForReport(
   return rows.map((r) => r.pageComponentId);
 }
 
-/** The report's derived status as it stands in this transaction. */
-export async function readReportStatus(
-  tx: DB,
-  statusReportId: number,
-): Promise<string | null> {
-  const row = await tx
-    .select({ status: statusReport.status })
-    .from(statusReport)
-    .where(eq(statusReport.id, statusReportId))
-    .get();
-  return row?.status ?? null;
-}
-
 /**
- * `status_report.updated`, and `status_report.resolved` too when the change
- * moved the derived status to resolved.
+ * `status_report.updated` for a change to the report or one of its updates:
+ * `data` names the report, the resource a receiver can fetch.
  */
 export async function emitStatusReportChanged(
   tx: DB,
   ctx: ServiceContext,
-  args: { id: number; before: string | null; after: string | null },
+  statusReportId: number,
 ): Promise<void> {
-  const data = { status_report: String(args.id) };
-  await emitEvent(tx, ctx, { type: "status_report.updated", data });
-  if (args.before !== "resolved" && args.after === "resolved") {
-    await emitEvent(tx, ctx, { type: "status_report.resolved", data });
-  }
+  await emitEvent(tx, ctx, {
+    type: "status_report.updated",
+    data: { status_report: String(statusReportId) },
+  });
 }

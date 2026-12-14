@@ -330,3 +330,57 @@ describe("EmailClient.sendPrivateLocationAlert", () => {
     expect(batchSend).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("EmailClient.sendWebhookEndpointDisabled", () => {
+  let client: EmailClient;
+  let batchSend: MockInstance;
+
+  beforeEach(() => {
+    client = new EmailClient({ apiKey: "re_test_123" });
+    batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+  });
+
+  afterEach(() => {
+    batchSend.mockRestore();
+  });
+
+  const req = {
+    to: ["a@example.com", "b@example.com"],
+    endpointHost: "hooks.example.com",
+    description: null,
+    reason: "gone" as const,
+    disabledAt: new Date("2026-12-14T10:30:00Z"),
+  };
+
+  test("sends one mail per member with subject, sender and body", async () => {
+    await client.sendWebhookEndpointDisabled(req);
+
+    expect(batchSend).toHaveBeenCalledTimes(1);
+    const emails = batchSend.mock.calls[0][0];
+    expect(emails.map((e: { to: string }) => e.to)).toEqual(req.to);
+    expect(emails[0].from).toBe(
+      "openstatus <notifications@notifications.openstatus.dev>",
+    );
+    expect(emails[0].subject).toBe(
+      'Webhook endpoint disabled — "hooks.example.com" stopped accepting events',
+    );
+    expect(emails[0].html).toContain("Responded 410 Gone");
+    expect(emails[0].html).toContain("14 Dec, 10:30 UTC");
+  });
+
+  test("does nothing without recipients", async () => {
+    await client.sendWebhookEndpointDisabled({ ...req, to: [] });
+    expect(batchSend).toHaveBeenCalledTimes(0);
+  });
+
+  test("swallows a non rate-limit failure", async () => {
+    batchSend.mockRestore();
+    batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(fail));
+    await client.sendWebhookEndpointDisabled(req);
+    expect(batchSend).toHaveBeenCalledTimes(1);
+  });
+});

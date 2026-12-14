@@ -14,7 +14,9 @@ export const RPC_SERVICE_GROUP: Record<string, ScopeGroup> = {
   "openstatus.incident.v1.IncidentService": "incidents",
   "openstatus.maintenance.v1.MaintenanceService": "incidents",
   "openstatus.playbook.v1.PlaybookService": "incidents",
+  "openstatus.event.v1.EventService": "incidents",
   "openstatus.notification.v1.NotificationService": "notifications",
+  "openstatus.webhook.v1.WebhookService": "notifications",
 };
 
 /**

@@ -178,7 +178,7 @@ describe("emitEvent", () => {
 });
 
 describe("mutations emit events", () => {
-  test("status reports: created, updated, resolved, deleted", async () => {
+  test("status reports: created, updated (resolving too), deleted", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
@@ -206,11 +206,9 @@ describe("mutations emit events", () => {
           message: "Fixed",
         },
       });
-      // the earlier `updated` of this transaction is not recorded twice
-      expect((await types(tx)).slice(1)).toEqual([
-        "status_report.updated",
-        "status_report.resolved",
-      ]);
+      // resolving sends only `updated`, and the earlier `updated` of this
+      // transaction is not recorded twice
+      expect((await types(tx)).slice(1)).toEqual(["status_report.updated"]);
 
       await deleteStatusReport({
         ctx: withDb(tx),
@@ -236,7 +234,6 @@ describe("mutations emit events", () => {
       expect(await types(tx)).toEqual([
         "status_report.created",
         "status_report.updated",
-        "status_report.resolved",
       ]);
     });
   });
@@ -267,7 +264,7 @@ describe("mutations emit events", () => {
     });
   });
 
-  test("incidents: created, then updated and resolved on resolve", async () => {
+  test("incidents: created, then only updated on resolve", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const incident = await declareIncident({
@@ -282,7 +279,6 @@ describe("mutations emit events", () => {
       expect(await readEvents(tx)).toMatchObject([
         { type: "incident.created", data },
         { type: "incident.updated", data },
-        { type: "incident.resolved", data },
       ]);
     });
   });

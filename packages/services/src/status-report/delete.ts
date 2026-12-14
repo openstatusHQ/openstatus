@@ -20,7 +20,6 @@ import {
   emitStatusReportChanged,
   getReportInWorkspace,
   getReportUpdateInWorkspace,
-  readReportStatus,
 } from "./internal";
 import {
   DeleteStatusReportInput,
@@ -110,8 +109,7 @@ export async function deleteStatusReportUpdate(args: {
     });
 
     // deleting the latest update hands the status back to the one before it
-    const statusBefore = await readReportStatus(tx, existing.statusReportId);
-    const report = await recomputeReportStatus(tx, existing.statusReportId, {
+    await recomputeReportStatus(tx, existing.statusReportId, {
       updatedBy: tryGetActorUserId(ctx.actor),
       removed: existing,
     });
@@ -124,10 +122,6 @@ export async function deleteStatusReportUpdate(args: {
       metadata: { statusReportId: existing.statusReportId },
     });
 
-    await emitStatusReportChanged(tx, ctx, {
-      id: existing.statusReportId,
-      before: statusBefore,
-      after: report?.status ?? null,
-    });
+    await emitStatusReportChanged(tx, ctx, existing.statusReportId);
   });
 }
