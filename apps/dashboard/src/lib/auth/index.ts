@@ -1,9 +1,7 @@
 import {
   Events,
-  PlausibleGoals,
   readAttributionCookie,
   setupAnalytics,
-  trackPlausibleGoal,
 } from "@openstatus/analytics";
 import type { User } from "@openstatus/db/src/schema";
 import { WelcomeEmail, sendEmail } from "@openstatus/emails";
@@ -72,19 +70,7 @@ async function onNewUser(
     profileProperties: { kind: "user", ...attribution },
   });
 
-  // Independent sends: a failed one must not drop the other.
-  const host =
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
-  await Promise.allSettled([
-    analytics.track({ ...Events.CreateUser, provider, ...attribution }),
-    trackPlausibleGoal({
-      goal: PlausibleGoals.Signup,
-      url: `https://${host}/signup`,
-      headers: requestHeaders,
-      attribution,
-      props: { provider },
-    }),
-  ]);
+  await analytics.track({ ...Events.CreateUser, provider, ...attribution });
 }
 
 const {

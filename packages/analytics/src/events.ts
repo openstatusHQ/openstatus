@@ -298,6 +298,12 @@ export const Events = {
     name: "workspace_downgraded",
     channel: "billing",
   },
+  // A paying workspace's last subscription ended: the churn counterpart of
+  // `subscription_started`. A trial that ends unpaid is `trial_expired`.
+  EndSubscription: {
+    name: "subscription_ended",
+    channel: "billing",
+  },
   StartTrial: {
     name: "trial_started",
     channel: "billing",

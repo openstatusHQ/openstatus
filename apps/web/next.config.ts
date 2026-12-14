@@ -236,7 +236,7 @@ const nextConfig: NextConfig = {
       {
         source: "/compare/atlassian-statuspage",
         destination: "/compare/statuspage",
-        permanent: true,
+        permanent: false,
       },
       {
         source: "/compare/pingdom",

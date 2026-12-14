@@ -170,7 +170,8 @@ const compareSection = {
     .map((page) => ({
       label: page.metadata.title,
       href: `/compare/${page.slug}`,
-    })),
+    }))
+    .slice(0, 6),
 };
 
 const toolsSection = {

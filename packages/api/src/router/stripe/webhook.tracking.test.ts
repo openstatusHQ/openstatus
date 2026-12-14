@@ -206,4 +206,35 @@ describe("stripe webhook tracking", () => {
       toPlan: "starter",
     });
   });
+
+  test("cancelling a paid subscription downgrades and ends the subscription", async () => {
+    const stripeId = await seed("starter");
+    live = [];
+    stubs.push(
+      vi
+        .spyOn(stripe.customers, "retrieve")
+        .mockImplementation(() =>
+          Promise.resolve({ email: null, deleted: false } as never),
+        ),
+    );
+
+    await caller().customerSubscriptionDeleted(
+      event(
+        "customer.subscription.deleted",
+        subscription(stripeId, "starter", {
+          status: "canceled",
+          cancellation_details: {
+            reason: "cancellation_requested",
+          } as Stripe.Subscription.CancellationDetails,
+        }),
+      ),
+    );
+
+    expect(names()).toEqual(["workspace_downgraded", "subscription_ended"]);
+    expect(find("subscription_ended")).toMatchObject({
+      fromPlan: "starter",
+      cancellationReason: "cancellation_requested",
+      mrr: 30,
+    });
+  });
 });

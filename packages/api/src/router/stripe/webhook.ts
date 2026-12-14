@@ -761,5 +761,16 @@ export const webhookRouter = createTRPCRouter({
           : Events.ExpireTrial,
       props: { fromPlan: ws.plan, toPlan: "free", reason },
     });
+    if (reason === "subscription_deleted") {
+      await trackForWorkspaceOwner({
+        ws: { ...ws, plan: "free" },
+        event: Events.EndSubscription,
+        props: {
+          fromPlan: ws.plan,
+          cancellationReason: subscription.cancellation_details?.reason,
+          ...billingProps(subscription),
+        },
+      });
+    }
   }),
 });
