@@ -19,6 +19,8 @@ export async function pruneEvents(
     now?: Date;
     retentionDays?: number;
     sliceSize?: number;
+    /** Start the walk after this event id; by default, at the oldest. */
+    afterId?: number;
   } = {},
 ): Promise<{ deleted: number }> {
   const db = args.db ?? defaultDb;
@@ -31,7 +33,7 @@ export async function pruneEvents(
     (args.now ?? new Date()).getTime() - retentionDays * 24 * 60 * 60 * 1000,
   );
 
-  let after = 0;
+  let after = args.afterId ?? 0;
   let deleted = 0;
   for (;;) {
     const slice = await db

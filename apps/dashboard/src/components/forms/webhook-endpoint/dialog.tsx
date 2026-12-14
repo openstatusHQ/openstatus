@@ -32,7 +32,7 @@ import { useTRPC } from "@/lib/trpc/client";
 
 import { WebhookEndpointForm } from "./form";
 
-type Endpoint = RouterOutputs["webhook"]["get"];
+type Endpoint = RouterOutputs["webhookEndpoint"]["get"];
 
 export function CreateWebhookEndpointDialog({
   children,
@@ -49,7 +49,9 @@ export function CreateWebhookEndpointDialog({
   );
   const [open, setOpen] = useState(false);
 
-  const createMutation = useMutation(trpc.webhook.create.mutationOptions());
+  const createMutation = useMutation(
+    trpc.webhookEndpoint.create.mutationOptions(),
+  );
 
   return (
     <>
@@ -82,7 +84,7 @@ export function CreateWebhookEndpointDialog({
                 throw new Error("Failed to create webhook endpoint");
               }
               await queryClient.invalidateQueries({
-                queryKey: trpc.webhook.list.queryKey(),
+                queryKey: trpc.webhookEndpoint.list.queryKey(),
               });
               setCreated({ id: data.id, secret: data.secret });
               setOpen(false);
@@ -147,7 +149,9 @@ export function EditWebhookEndpointDialog({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
 
-  const updateMutation = useMutation(trpc.webhook.update.mutationOptions());
+  const updateMutation = useMutation(
+    trpc.webhookEndpoint.update.mutationOptions(),
+  );
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -180,9 +184,16 @@ export function EditWebhookEndpointDialog({
               description: values.description?.trim() || null,
               eventTypes: values.eventTypes,
             });
-            await queryClient.invalidateQueries({
-              queryKey: trpc.webhook.pathKey(),
-            });
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: trpc.webhookEndpoint.get.queryKey({
+                  id: endpoint.id,
+                }),
+              }),
+              queryClient.invalidateQueries({
+                queryKey: trpc.webhookEndpoint.list.queryKey(),
+              }),
+            ]);
             setOpen(false);
           }}
         />

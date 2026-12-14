@@ -1,3 +1,4 @@
+import { Events } from "@openstatus/analytics";
 import {
   CreateWebhookEndpointInput,
   ListWebhookDeliveriesInput,
@@ -27,8 +28,24 @@ function withoutSecrets(
     previousSecret: string | null;
   },
 ): PublicWebhookEndpoint {
-  const { secret: _secret, previousSecret: _previousSecret, ...rest } = endpoint;
+  const {
+    secret: _secret,
+    previousSecret: _previousSecret,
+    ...rest
+  } = endpoint;
   return rest;
+}
+
+function secretsOf(endpoint: {
+  secret: string;
+  previousSecret: string | null;
+  previousSecretExpiresAt: Date | null;
+}) {
+  return {
+    secret: endpoint.secret,
+    previousSecret: endpoint.previousSecret,
+    previousSecretExpiresAt: endpoint.previousSecretExpiresAt,
+  };
 }
 
 export const webhookEndpointRouter = createTRPCRouter({
@@ -58,22 +75,16 @@ export const webhookEndpointRouter = createTRPCRouter({
     .input(WebhookEndpointIdInput)
     .query(async ({ ctx, input }) => {
       try {
-        const endpoint = await getWebhookEndpoint({
-          ctx: toServiceCtx(ctx),
-          input,
-        });
-        return {
-          secret: endpoint.secret,
-          previousSecret: endpoint.previousSecret,
-          previousSecretExpiresAt: endpoint.previousSecretExpiresAt,
-        };
+        return secretsOf(
+          await getWebhookEndpoint({ ctx: toServiceCtx(ctx), input }),
+        );
       } catch (err) {
         toTRPCError(err);
       }
     }),
 
   create: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.CreateWebhookEndpoint })
     .input(CreateWebhookEndpointInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -84,7 +95,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   update: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.UpdateWebhookEndpoint })
     .input(UpdateWebhookEndpointInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -97,7 +108,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   delete: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.DeleteWebhookEndpoint })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -108,21 +119,20 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   rotateSecret: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.RotateWebhookEndpointSecret })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
-        return await rotateWebhookEndpointSecret({
-          ctx: toServiceCtx(ctx),
-          input,
-        });
+        return secretsOf(
+          await rotateWebhookEndpointSecret({ ctx: toServiceCtx(ctx), input }),
+        );
       } catch (err) {
         toTRPCError(err);
       }
     }),
 
   sendTest: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.SendWebhookTestEvent })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -154,7 +164,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   replay: protectedProcedure
-    .meta({ track: false })
+    .meta({ track: Events.ReplayWebhookDelivery })
     .input(WebhookDeliveryIdInput)
     .mutation(async ({ ctx, input }) => {
       try {

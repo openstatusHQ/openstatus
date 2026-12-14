@@ -20,7 +20,7 @@ import { endpointStatus } from "@/data/webhooks.client";
 
 import { DataTableRowActions } from "./data-table-row-actions";
 
-type WebhookEndpoint = RouterOutputs["webhook"]["list"][number];
+type WebhookEndpoint = RouterOutputs["webhookEndpoint"]["list"][number];
 
 export const columns: ColumnDef<WebhookEndpoint>[] = [
   {

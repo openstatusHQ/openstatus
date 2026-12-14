@@ -59,7 +59,8 @@ const workspaceIds = new Set<number>();
 
 /**
  * The real store, limited to this suite's workspaces: other suites may have
- * committed `webhook.*` rows in the same database. Theirs are handed back.
+ * committed `webhook.*` rows in the same database. Theirs are handed back,
+ * and the expiry sweep never sees them.
  */
 function suiteStore(): Store {
   const real = createStore(db);
@@ -76,6 +77,12 @@ function suiteStore(): Store {
           args.workerId,
         );
       }
+      return rows.filter(
+        (r) => r.workspaceId !== null && workspaceIds.has(r.workspaceId),
+      );
+    },
+    async listExpired(args) {
+      const rows = await real.listExpired(args);
       return rows.filter(
         (r) => r.workspaceId !== null && workspaceIds.has(r.workspaceId),
       );
@@ -465,5 +472,38 @@ describe("webhook events through the outbox", () => {
     expect(dead).toHaveLength(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail.mock.calls[0]?.[0]).toMatchObject({ reason: "failing" });
+  });
+
+  test("a delivery that expires before it is sent fails as such and blames no endpoint", async () => {
+    const ctx = await newWorkspace();
+    const target = await endpoint(ctx, "never-sent", ["status_report.created"]);
+    const eventId = await recordEvent(ctx);
+    const instance = setup();
+
+    const fanned = await fanoutEvent({ eventId });
+    if (fanned.status !== "done" || !fanned.deliveries[0]) {
+      throw new Error("no delivery written");
+    }
+    const deliveryId = fanned.deliveries[0].id;
+    // the lane never got to it: past the deadline with no claim
+    await db
+      .update(outbox)
+      .set({ deadlineAt: sql`unixepoch() - 60` })
+      .where(eq(outbox.dedupKey, `webhook_delivery:${deliveryId}`));
+    expect(await instance.sweepExpired()).toEqual({ deadLettered: 1 });
+
+    const [delivery] = await deliveriesOf(eventId);
+    expect(delivery).toMatchObject({
+      id: deliveryId,
+      status: "failed",
+      attempts: 0,
+      lastError: "Expired before it could be sent",
+    });
+    expect(await endpointRow(target.id)).toMatchObject({
+      status: "active",
+      disabledReason: null,
+    });
+    expect(received).toHaveLength(0);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

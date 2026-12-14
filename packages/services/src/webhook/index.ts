@@ -1,8 +1,9 @@
 // Webhook events. The mutations record events with `emitEvent`; the verbs
 // below manage endpoints and read deliveries and events; the delivery side
 // (`fanoutEvent`, `loadDeliveryForAttempt`, `recordDeliveryAttempt`,
-// `markDeliveryFailed`, `pruneEvents`) is for the handlers in apps/workflows,
-// so every write of the feature stays in this package.
+// `markDeliveryFailed`, `failStaleDeliveries`, `pruneEvents`) is for the
+// handlers and scheduled tasks in apps/workflows, so every write of the
+// feature stays in this package.
 
 export { createWebhookEndpoint } from "./create";
 export { deleteWebhookEndpoint } from "./delete";
@@ -14,6 +15,9 @@ export {
 } from "./deliveries";
 export {
   type DeliveryAttempt,
+  type DisabledWebhookEndpoint,
+  type FailedDelivery,
+  failStaleDeliveries,
   loadDeliveryForAttempt,
   markDeliveryFailed,
   type RecordedAttempt,

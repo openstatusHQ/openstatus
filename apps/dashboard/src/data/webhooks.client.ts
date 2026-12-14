@@ -8,8 +8,9 @@ import {
 import type { StatusVariant } from "@/components/common/status/dot";
 import type { OptionListItem } from "@/components/content/form/option-list";
 
-type Endpoint = RouterOutputs["webhook"]["list"][number];
-type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+type Endpoint = RouterOutputs["webhookEndpoint"]["list"][number];
+type Delivery =
+  RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 export const DELIVERIES_PAGE_SIZE = 25;
 
@@ -51,6 +52,15 @@ export function isSubscribableEventType(
   return (subscribableEventTypes as readonly string[]).includes(value);
 }
 
+/** The endpoint's host, short enough to type when confirming a delete. */
+export function endpointHost(url: string) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 export function endpointStatus(
   endpoint: Pick<Endpoint, "status" | "disabledReason">,
 ): { label: string; variant: StatusVariant; hint?: string } {
@@ -82,6 +92,30 @@ export const deliveryStatusVariant: Record<Delivery["status"], StatusVariant> =
     failed: "destructive",
   };
 
+/** 2xx reads as success, anything else as a failure, no response as muted. */
+export function httpStatusVariant(
+  status: number | null,
+): "muted" | "success" | "destructive" {
+  if (status === null) return "muted";
+  return status >= 200 && status < 300 ? "success" : "destructive";
+}
+
+type DeliveryState = Pick<Delivery, "status" | "attempts">;
+
+/**
+ * The later of two reads of one delivery. A delivery only moves forward
+ * (attempts grow, `pending` settles once), so whichever cache was filled
+ * last does not matter.
+ */
+export function latestDelivery<
+  A extends DeliveryState,
+  B extends DeliveryState,
+>(a: A, b: B | undefined): A | B {
+  if (!b) return a;
+  if (b.attempts !== a.attempts) return b.attempts > a.attempts ? b : a;
+  return a.status === "pending" && b.status !== "pending" ? b : a;
+}
+
 export const deliveryTriggerLabel: Record<Delivery["trigger"], string> = {
   event: "Event",
   replay: "Replay",
@@ -90,16 +124,11 @@ export const deliveryTriggerLabel: Record<Delivery["trigger"], string> = {
 
 /** When the previous secret stops signing, while it still does. */
 export function previousSecretExpiry(
-  endpoint: Pick<
-    RouterOutputs["webhook"]["get"],
-    "previousSecret" | "previousSecretExpiresAt"
-  >,
+  endpoint: Pick<Endpoint, "previousSecretExpiresAt">,
   now = new Date(),
 ): Date | null {
   const expiresAt = endpoint.previousSecretExpiresAt;
-  return endpoint.previousSecret && expiresAt && expiresAt > now
-    ? expiresAt
-    : null;
+  return expiresAt && expiresAt > now ? expiresAt : null;
 }
 
 /** The payload as sent, indented; a body that does not parse is shown as is. */

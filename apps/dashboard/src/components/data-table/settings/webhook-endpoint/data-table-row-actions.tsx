@@ -9,10 +9,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { QuickActions } from "@/components/dropdowns/quick-actions";
+import { endpointHost } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
-type WebhookEndpoint = RouterOutputs["webhook"]["list"][number];
+type WebhookEndpoint = RouterOutputs["webhookEndpoint"]["list"][number];
 
 interface DataTableRowActionsProps {
   row: Row<WebhookEndpoint>;
@@ -22,13 +23,43 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: trpc.webhook.pathKey() });
+  const id = row.original.id;
   const updateMutation = useMutation(
-    trpc.webhook.update.mutationOptions({ onSuccess: invalidate }),
+    trpc.webhookEndpoint.update.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.list.queryKey(),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: id,
+          }),
+        });
+      },
+    }),
   );
   const deleteMutation = useMutation(
-    trpc.webhook.delete.mutationOptions({ onSuccess: invalidate }),
+    trpc.webhookEndpoint.delete.mutationOptions({
+      onSuccess: () => {
+        queryClient.removeQueries({
+          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
+        });
+        queryClient.removeQueries({
+          queryKey: trpc.webhookEndpoint.getSecret.queryKey({ id }),
+        });
+        queryClient.removeQueries({
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: id,
+          }),
+        });
+        return queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.list.queryKey(),
+        });
+      },
+    }),
   );
   const active = row.original.status === "active";
 
@@ -41,8 +72,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             label: "Open",
             icon: Show,
             variant: "default",
-            onClick: () =>
-              router.push(`/developers/webhooks/${row.original.id}`),
+            onClick: () => router.push(`/developers/webhooks/${id}`),
           },
           {
             id: "status",
@@ -51,7 +81,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
             variant: "default",
             onClick: async () => {
               const promise = updateMutation.mutateAsync({
-                id: row.original.id,
+                id,
                 status: active ? "disabled" : "active",
               });
               toast.promise(promise, {
@@ -64,11 +94,11 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           },
         ]}
         deleteAction={{
-          confirmationValue: row.original.url,
+          confirmationValue: endpointHost(row.original.url),
           description:
             "The endpoint and its delivery log are deleted, and nothing more is sent to it. This cannot be undone.",
           submitAction: async () => {
-            await deleteMutation.mutateAsync({ id: row.original.id });
+            await deleteMutation.mutateAsync({ id });
           },
         }}
       />

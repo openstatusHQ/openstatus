@@ -14,7 +14,10 @@ import {
 } from "./outbox";
 import { handleStatusDriftCron } from "./status-drift";
 import { runUptimeFreezeTick } from "./uptime-freeze";
-import { handleWebhookEventRetentionCron } from "./webhook-retention";
+import {
+  handleWebhookEventRetentionCron,
+  handleWebhookStaleDeliveriesCron,
+} from "./webhook-retention";
 
 const logger = getLogger(["workflow"]);
 const otelLogger = getLogger(["workflow-otel"]);
@@ -68,9 +71,10 @@ type ScheduledTask = {
  * Internal maintenance only, so it runs in-process rather than needing a
  * schedule added outside this repo. Every task is safe to run on both machines
  * at once: the outbox claim is atomic, drift repair is guarded by the same
- * compare-and-swap as a live check, retention deletes are idempotent, each
- * incident reminder window is claimed in Redis before it is sent, and the
- * uptime freeze writes one write-once row per monitor and month.
+ * compare-and-swap as a live check, retention deletes and the stale-delivery
+ * reconciliation are idempotent, each incident reminder window is claimed in
+ * Redis before it is sent, and the uptime freeze writes one write-once row per
+ * monitor and month.
  */
 export const SCHEDULED_TASKS: ScheduledTask[] = [
   {
@@ -106,6 +110,12 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "generic-outbox-retention",
     expression: "23 3 * * *",
     run: handleGenericOutboxRetentionCron,
+  },
+  {
+    // A dead letter whose hook did not run leaves its delivery pending.
+    name: "webhook-stale-deliveries",
+    expression: "*/15 * * * *",
+    run: handleWebhookStaleDeliveriesCron,
   },
   {
     name: "webhook-event-retention",

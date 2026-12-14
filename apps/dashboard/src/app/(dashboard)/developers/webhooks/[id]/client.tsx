@@ -52,34 +52,66 @@ import { EditWebhookEndpointDialog } from "@/components/forms/webhook-endpoint/d
 import { SigningSecret } from "@/components/forms/webhook-endpoint/signing-secret";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
-import { DELIVERIES_PAGE_SIZE, endpointStatus } from "@/data/webhooks.client";
+import {
+  DELIVERIES_PAGE_SIZE,
+  endpointHost,
+  endpointStatus,
+} from "@/data/webhooks.client";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
-type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+type Delivery =
+  RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: endpoint } = useQuery(trpc.webhook.get.queryOptions({ id }));
+  const { data: endpoint } = useQuery(
+    trpc.webhookEndpoint.get.queryOptions({ id }),
+  );
   const deliveries = useInfiniteQuery(
-    trpc.webhook.listDeliveries.infiniteQueryOptions(
+    trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
       { endpointId: id, limit: DELIVERIES_PAGE_SIZE },
       { getNextPageParam: (page) => page?.nextCursor ?? undefined },
     ),
   );
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: trpc.webhook.pathKey() });
   const updateMutation = useMutation(
-    trpc.webhook.update.mutationOptions({ onSuccess: invalidate }),
+    trpc.webhookEndpoint.update.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.list.queryKey(),
+        });
+        // disabling fails the pending deliveries
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: id,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.getDelivery.pathKey(),
+        });
+      },
+    }),
   );
   const sendTestMutation = useMutation(
-    trpc.webhook.sendTest.mutationOptions({ onSuccess: invalidate }),
+    trpc.webhookEndpoint.sendTest.mutationOptions({
+      onSuccess: () =>
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: id,
+          }),
+        }),
+    }),
   );
-  const deleteMutation = useMutation(trpc.webhook.delete.mutationOptions());
+  const deleteMutation = useMutation(
+    trpc.webhookEndpoint.delete.mutationOptions(),
+  );
 
   const active = endpoint?.status === "active";
   const rowComponent = useCallback(
@@ -149,14 +181,20 @@ export function Client({ id }: { id: number }) {
                 },
               ]}
               deleteAction={{
-                confirmationValue: endpoint.url,
+                confirmationValue: endpointHost(endpoint.url),
                 description:
                   "The endpoint and its delivery log are deleted, and nothing more is sent to it. This cannot be undone.",
                 submitAction: async () => {
                   await deleteMutation.mutateAsync({ id });
                   router.push("/developers/webhooks");
                   await queryClient.invalidateQueries({
-                    queryKey: trpc.webhook.list.queryKey(),
+                    queryKey: trpc.webhookEndpoint.list.queryKey(),
+                  });
+                  queryClient.removeQueries({
+                    queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
+                  });
+                  queryClient.removeQueries({
+                    queryKey: trpc.webhookEndpoint.getSecret.queryKey({ id }),
                   });
                 },
               }}
@@ -173,7 +211,11 @@ export function Client({ id }: { id: number }) {
             <DetailSectionHeader>
               <DetailSectionTitle variant="heading">
                 Deliveries
-                <DetailSectionCount>{rows.length}</DetailSectionCount>
+                {deliveries.isSuccess ? (
+                  <DetailSectionCount>
+                    {deliveries.hasNextPage ? `${rows.length}+` : rows.length}
+                  </DetailSectionCount>
+                ) : null}
               </DetailSectionTitle>
             </DetailSectionHeader>
             <DataTable
@@ -190,11 +232,24 @@ export function Client({ id }: { id: number }) {
                   <EmptyStateMedia>
                     <Inbox />
                   </EmptyStateMedia>
-                  <EmptyStateTitle>No deliveries yet</EmptyStateTitle>
-                  <EmptyStateDescription>
-                    Every request sent to this endpoint shows up here. Send a
-                    test event to try it.
-                  </EmptyStateDescription>
+                  {deliveries.isError ? (
+                    <>
+                      <EmptyStateTitle>
+                        Deliveries could not be loaded
+                      </EmptyStateTitle>
+                      <EmptyStateDescription>
+                        Try again in a moment.
+                      </EmptyStateDescription>
+                    </>
+                  ) : (
+                    <>
+                      <EmptyStateTitle>No deliveries yet</EmptyStateTitle>
+                      <EmptyStateDescription>
+                        Every request sent to this endpoint shows up here. Send
+                        a test event to try it.
+                      </EmptyStateDescription>
+                    </>
+                  )}
                 </DataTableEmpty>
               }
             />

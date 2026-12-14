@@ -6946,8 +6946,8 @@ components:
           minLength: 1
           format: uri
           description: |-
-            HTTPS URL to POST events to (required). Private and internal addresses
-             are rejected.
+            HTTPS URL to POST events to (required). Literal private, loopback and
+             link-local IPs and internal hostnames are rejected.
         description:
           type:
             - string
@@ -10982,7 +10982,7 @@ paths:
       tags:
         - WebhookService
       summary: CreateWebhookEndpoint
-      description: Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types and URLs that are not public HTTPS fail with invalid_argument.
+      description: Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument.
       operationId: WebhookService_CreateWebhookEndpoint
       requestBody:
         content:
@@ -11090,34 +11090,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/openstatus.webhook.v1.GetWebhookDeliveryResponse'
   /rpc/openstatus.webhook.v1.WebhookService/GetWebhookEndpoint:
-    get:
-      tags:
-        - WebhookService
-      summary: GetWebhookEndpoint
-      description: Returns an endpoint with its signing secret, and after a rotation the previous secret with the time it stops signing. Because it reveals the secret it needs notifications:write, not notifications:read.
-      operationId: WebhookService_GetWebhookEndpoint.get
-      parameters:
-        - name: message
-          in: query
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/openstatus.webhook.v1.GetWebhookEndpointRequest'
-      responses:
-        "429":
-          $ref: '#/components/responses/RateLimited'
-        default:
-          description: Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/connect.error'
-        "200":
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/openstatus.webhook.v1.GetWebhookEndpointResponse'
     post:
       tags:
         - WebhookService

@@ -21,7 +21,9 @@ import { useTRPC } from "@/lib/trpc/client";
 
 export function FormWebhookEndpoints() {
   const trpc = useTRPC();
-  const { data: endpoints = [] } = useQuery(trpc.webhook.list.queryOptions());
+  const { data: endpoints = [] } = useQuery(
+    trpc.webhookEndpoint.list.queryOptions(),
+  );
   const limitReached = endpoints.length >= MAX_ENDPOINTS_PER_WORKSPACE;
 
   return (

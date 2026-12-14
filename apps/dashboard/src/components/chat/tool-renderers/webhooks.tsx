@@ -15,6 +15,7 @@ import {
   deliveryStatusVariant,
   deliveryTriggerLabel,
   endpointStatus,
+  httpStatusVariant,
 } from "@/data/webhooks.client";
 
 type Endpoint = AgentToolOutput<"list_webhook_endpoints">["items"][number];
@@ -156,16 +157,5 @@ function DeliveryStatusBadge({ status }: { status: Delivery["status"] }) {
 }
 
 function HttpStatus({ value }: { value: number | null }) {
-  return (
-    <TableCellNumber
-      value={value}
-      variant={
-        value === null
-          ? "muted"
-          : value >= 200 && value < 300
-            ? "success"
-            : "destructive"
-      }
-    />
-  );
+  return <TableCellNumber value={value} variant={httpStatusVariant(value)} />;
 }

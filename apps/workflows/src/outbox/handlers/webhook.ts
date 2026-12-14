@@ -5,13 +5,13 @@ import { NotFoundError } from "@openstatus/services";
 import { listMembers } from "@openstatus/services/member";
 import {
   type DeliveryAttempt,
+  type DisabledWebhookEndpoint,
+  type FailedDelivery,
   type RecordedAttempt,
   type WebhookDeliveryPayload,
   type WebhookFanoutPayload,
   type WebhookFanoutResult,
   fanoutEvent,
-  getWebhookDelivery,
-  getWebhookEndpoint,
   loadDeliveryForAttempt,
   markDeliveryFailed,
   recordDeliveryAttempt,
@@ -37,9 +37,6 @@ export const emailClient = new EmailClient({ apiKey: env().RESEND_API_KEY });
 /** What one POST came back with; `body` is cut at `RESPONSE_BODY_MAX_CHARS`. */
 export type PostResult = { status: number; body: string | null };
 
-/** Why an endpoint was disabled by a delivery, not by a member. */
-type DisabledReason = "gone" | "failing";
-
 /**
  * What the handlers call out to. The defaults go to the database, the
  * customer's endpoint and Resend; tests pass fakes.
@@ -54,8 +51,8 @@ export type WebhookHandlerDeps = {
   }) => Promise<RecordedAttempt>;
   markFailed: (args: {
     deliveryId: number;
-    error: string;
-  }) => Promise<{ failed: boolean; endpointDisabled: boolean }>;
+    reason: "expired" | "endpoint_disabled";
+  }) => Promise<FailedDelivery>;
   /** Rejects on a timeout, network error or blocked URL. */
   post: (args: {
     url: string;
@@ -65,9 +62,8 @@ export type WebhookHandlerDeps = {
   }) => Promise<PostResult>;
   /** Tells the workspace's members; never rejects. */
   notifyDisabled: (args: {
-    workspaceId: number;
+    endpoint: DisabledWebhookEndpoint;
     deliveryId: number;
-    reason: DisabledReason;
   }) => Promise<void>;
   reportDead: (entries: DeadEntry<unknown>[]) => void;
 };
@@ -155,38 +151,25 @@ export async function postWebhookEvent(opts: {
 
 /**
  * Tells every member of the workspace that a delivery disabled one of its
- * endpoints. Best-effort: the endpoint is already disabled, so a failure here
- * is logged and reported, never retried.
+ * endpoints, from what the disable returned: no flag-gated read. Best-effort:
+ * the endpoint is already disabled, so a failure here is logged and
+ * reported, never retried.
  */
 export async function notifyEndpointDisabled(args: {
-  workspaceId: number;
+  endpoint: DisabledWebhookEndpoint;
   deliveryId: number;
-  reason: DisabledReason;
 }): Promise<void> {
+  const { endpoint } = args;
   try {
     // A deleted workspace has no one to tell.
-    const ctx = await systemContext(args.workspaceId, "webhook-delivery").catch(
-      (error) => {
-        if (error instanceof NotFoundError) return null;
-        throw error;
-      },
-    );
+    const ctx = await systemContext(
+      endpoint.workspaceId,
+      "webhook-delivery",
+    ).catch((error) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
     if (!ctx) return;
-
-    const { delivery } = await getWebhookDelivery({
-      ctx,
-      input: { id: args.deliveryId },
-    });
-    const endpoint = await getWebhookEndpoint({
-      ctx,
-      input: { id: delivery.endpointId },
-    });
-    if (
-      endpoint.status !== "disabled" ||
-      endpoint.disabledReason !== args.reason
-    ) {
-      return;
-    }
 
     const members = await listMembers({ ctx });
     const to = members
@@ -196,16 +179,17 @@ export async function notifyEndpointDisabled(args: {
 
     await emailClient.sendWebhookEndpointDisabled({
       to,
-      endpointHost: new URL(endpoint.url).host,
+      endpointHost: endpoint.host,
       description: endpoint.description,
-      reason: args.reason,
-      disabledAt: endpoint.disabledAt ?? new Date(),
+      reason: endpoint.reason,
+      disabledAt: endpoint.disabledAt,
     });
   } catch (error) {
     logger.error("Failed to notify of a disabled webhook endpoint", {
-      workspace_id: args.workspaceId,
+      workspace_id: endpoint.workspaceId,
+      endpoint_id: endpoint.id,
       delivery_id: args.deliveryId,
-      reason: args.reason,
+      reason: endpoint.reason,
       error_message: error instanceof Error ? error.message : String(error),
     });
     Sentry.captureException(error);
@@ -281,21 +265,17 @@ export function createWebhookHandlers(
   deps: WebhookHandlerDeps = defaultWebhookHandlerDeps,
 ) {
   async function notifyIfDisabled(
-    endpointDisabled: boolean,
-    args: { workspaceId: number | null; deliveryId: number },
-    reason: DisabledReason,
+    endpoint: DisabledWebhookEndpoint | null,
+    deliveryId: number,
   ): Promise<void> {
-    if (!endpointDisabled || args.workspaceId === null) return;
+    if (!endpoint) return;
     logger.warn("Webhook endpoint disabled by its deliveries", {
-      workspace_id: args.workspaceId,
-      delivery_id: args.deliveryId,
-      reason,
+      workspace_id: endpoint.workspaceId,
+      endpoint_id: endpoint.id,
+      delivery_id: deliveryId,
+      reason: endpoint.reason,
     });
-    await deps.notifyDisabled({
-      workspaceId: args.workspaceId,
-      deliveryId: args.deliveryId,
-      reason,
-    });
+    await deps.notifyDisabled({ endpoint, deliveryId });
   }
 
   const fanout: Handler<WebhookFanoutPayload> = {
@@ -319,7 +299,7 @@ export function createWebhookHandlers(
       const attempt = await deps.load({ deliveryId });
       if (attempt.status === "skip") {
         if (attempt.reason === "endpoint_disabled") {
-          await deps.markFailed({ deliveryId, error: "Endpoint disabled" });
+          await deps.markFailed({ deliveryId, reason: "endpoint_disabled" });
         }
         return { status: "skipped", reason: attempt.reason };
       }
@@ -338,7 +318,12 @@ export function createWebhookHandlers(
           signal: ctx.signal,
         });
       } catch (error) {
-        await deps.record({ deliveryId, result: { error } });
+        // The outbox stopping (or out of budget) cut the send short: nothing
+        // was learned about the endpoint, so no attempt is recorded and the
+        // row is retried. The request's own timeout is an attempt.
+        if (!ctx.signal.aborted) {
+          await deps.record({ deliveryId, result: { error } });
+        }
         throw error instanceof Error ? error : new Error(String(error));
       }
 
@@ -347,11 +332,7 @@ export function createWebhookHandlers(
         result: { status: response.status },
         responseBody: response.body,
       });
-      await notifyIfDisabled(
-        recorded.endpointDisabled,
-        { workspaceId: attempt.delivery.workspaceId, deliveryId },
-        "gone",
-      );
+      await notifyIfDisabled(recorded.disabledEndpoint, deliveryId);
       switch (recorded.classification) {
         case "success":
           return { status: "delivered" };
@@ -362,8 +343,9 @@ export function createWebhookHandlers(
       }
     },
     // The deadline passed: the delivery fails, and the endpoint with it if
-    // nothing has reached it since. Expected when a customer's endpoint is
-    // down for a day, so logged, not reported; failing to record it is.
+    // an attempt was sent and nothing has reached it since. Expected when a
+    // customer's endpoint is down for a day, so logged, not reported; failing
+    // to record it is (`failStaleDeliveries` settles it later).
     async onDead(entries) {
       async function fail({ row, payload, error }: (typeof entries)[number]) {
         logger.warn("Webhook delivery dead-lettered", {
@@ -377,13 +359,9 @@ export function createWebhookHandlers(
         try {
           const result = await deps.markFailed({
             deliveryId: payload.deliveryId,
-            error,
+            reason: "expired",
           });
-          await notifyIfDisabled(
-            result.endpointDisabled,
-            { workspaceId: row.workspaceId, deliveryId: payload.deliveryId },
-            "failing",
-          );
+          await notifyIfDisabled(result.disabledEndpoint, payload.deliveryId);
         } catch (failure) {
           logger.error("Failed to mark a dead webhook delivery failed", {
             outbox_id: row.id,

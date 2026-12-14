@@ -4,10 +4,16 @@ import { MethodOptions_IdempotencyLevel } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Scope } from "@openstatus/db/src/schema";
 import { StatusPageService } from "@openstatus/proto/status_page/v1";
+import { WebhookService } from "@openstatus/proto/webhook/v1";
 import { describe, expect, test, vi } from "vitest";
 
 import { RPC_CONTEXT_KEY } from "../auth";
-import { RPC_METHOD_GROUP, requiredScopeFor, scopeInterceptor } from "../scope";
+import {
+  RPC_METHOD_GROUP,
+  RPC_WRITE_SCOPED_READS,
+  requiredScopeFor,
+  scopeInterceptor,
+} from "../scope";
 
 const MONITOR = "openstatus.monitor.v1.MonitorService";
 const PAGE = "openstatus.status_page.v1.StatusPageService";
@@ -161,14 +167,42 @@ describe("requiredScopeFor", () => {
     );
   });
 
+  test("a read that returns a credential needs :write", () => {
+    expect(requiredScopeFor(WEBHOOK, { name: "GetWebhookEndpoint" })).toBe(
+      "notifications:write",
+    );
+    expect(
+      requiredScopeFor(WEBHOOK, {
+        name: "GetWebhookEndpoint",
+        idempotency: NO_SIDE_EFFECTS,
+      }),
+    ).toBe("notifications:write");
+    expect(requiredScopeFor(WEBHOOK, { name: "GetWebhookDelivery" })).toBe(
+      "notifications:read",
+    );
+  });
+
   test("every method override names a real proto method", () => {
     const known = new Set(
-      [StatusPageService].flatMap((service) =>
+      [StatusPageService, WebhookService].flatMap((service) =>
         service.methods.map((m) => `${service.typeName}/${m.name}`),
       ),
     );
-    for (const key of Object.keys(RPC_METHOD_GROUP)) {
+    for (const key of [
+      ...Object.keys(RPC_METHOD_GROUP),
+      ...RPC_WRITE_SCOPED_READS,
+    ]) {
       expect(known.has(key), key).toBe(true);
+    }
+  });
+
+  test("write-scoped reads are not served over GET", () => {
+    for (const method of WebhookService.methods) {
+      if (
+        !RPC_WRITE_SCOPED_READS.has(`${WebhookService.typeName}/${method.name}`)
+      )
+        continue;
+      expect(method.idempotency, method.name).not.toBe(NO_SIDE_EFFECTS);
     }
   });
 

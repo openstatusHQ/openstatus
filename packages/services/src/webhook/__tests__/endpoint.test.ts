@@ -181,6 +181,32 @@ describe("createWebhookEndpoint", () => {
     });
   });
 
+  test("a blank description is stored as null, on create and update", async () => {
+    await withTestTransaction(async (tx) => {
+      const endpoint = await createWebhookEndpoint({
+        ctx: withDb(tx),
+        input: {
+          url: URL_,
+          description: "  ",
+          eventTypes: ["status_report.created"],
+        },
+      });
+      expect(endpoint.description).toBeNull();
+
+      const described = await updateWebhookEndpoint({
+        ctx: withDb(tx),
+        input: { id: endpoint.id, description: "Ops bridge" },
+      });
+      expect(described.description).toBe("Ops bridge");
+
+      const cleared = await updateWebhookEndpoint({
+        ctx: withDb(tx),
+        input: { id: endpoint.id, description: "" },
+      });
+      expect(cleared.description).toBeNull();
+    });
+  });
+
   test(`at most ${MAX_ENDPOINTS_PER_WORKSPACE} per workspace`, async () => {
     await withTestTransaction(async (tx) => {
       for (let i = 0; i < MAX_ENDPOINTS_PER_WORKSPACE; i++) await create(tx);

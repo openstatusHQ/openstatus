@@ -8,7 +8,7 @@ export default async function Page() {
     trpc.workspace.get.queryOptions(),
   );
   if (workspace.features.includes("webhook-events")) {
-    await queryClient.prefetchQuery(trpc.webhook.list.queryOptions());
+    await queryClient.prefetchQuery(trpc.webhookEndpoint.list.queryOptions());
   }
 
   return (

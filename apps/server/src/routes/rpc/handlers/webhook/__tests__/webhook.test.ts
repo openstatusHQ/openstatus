@@ -509,7 +509,7 @@ describe("WebhookService scopes", () => {
     expect(create.code).toBe("permission_denied");
     expect(create.message).toContain("notifications:write");
 
-    // a Get, so the transport admits it; the verb guards the secret
+    // the transport and the verb both require notifications:write
     const reveal = await rpcError(
       WEBHOOK,
       "GetWebhookEndpoint",
@@ -518,6 +518,27 @@ describe("WebhookService scopes", () => {
     );
     expect(reveal.code).toBe("permission_denied");
     expect(reveal.message).toContain("notifications:write");
+  });
+
+  test("the secret is not served over a Connect GET", async () => {
+    const { endpoint } = await createEndpoint();
+    if (!endpoint) throw new Error("no endpoint");
+    const get = (method: string, message: JsonObject) =>
+      app.request(
+        `/rpc/${WEBHOOK}/${method}?${new URLSearchParams({
+          connect: "v1",
+          encoding: "json",
+          message: JSON.stringify(message),
+        })}`,
+        { method: "GET", headers: key },
+      );
+
+    const listed = await get("ListWebhookEndpoints", {});
+    expect(listed.status).toBe(200);
+
+    const reveal = await get("GetWebhookEndpoint", { id: endpoint.id });
+    expect(reveal.status).not.toBe(200);
+    expect(await reveal.text()).not.toContain(endpoint.secret);
   });
 
   test("a key of another group cannot list endpoints", async () => {

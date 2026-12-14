@@ -23,9 +23,17 @@ export const webhookEndpointEventTypesSchema = z
 
 const id = z.number().int().positive();
 
+/** A blank description is stored as `null`; `undefined` stays (keep on update). */
+const descriptionSchema = z
+  .string()
+  .trim()
+  .max(256)
+  .nullish()
+  .transform((value) => (value === "" ? null : value));
+
 export const CreateWebhookEndpointInput = z.object({
   url: webhookEndpointUrlSchema,
-  description: z.string().trim().max(256).nullish(),
+  description: descriptionSchema,
   eventTypes: webhookEndpointEventTypesSchema,
 });
 export type CreateWebhookEndpointInput = z.input<
@@ -47,7 +55,7 @@ export type WebhookEndpointIdInput = z.infer<typeof WebhookEndpointIdInput>;
 export const UpdateWebhookEndpointInput = z.object({
   id,
   url: webhookEndpointUrlSchema.optional(),
-  description: z.string().trim().max(256).nullish(),
+  description: descriptionSchema,
   eventTypes: webhookEndpointEventTypesSchema.optional(),
   status: z.enum(webhookEndpointStatus).optional(),
 });

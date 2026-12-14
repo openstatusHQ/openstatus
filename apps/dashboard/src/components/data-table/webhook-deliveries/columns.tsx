@@ -10,9 +10,11 @@ import { TableCellText } from "@/components/common/table-cell/text";
 import {
   deliveryStatusVariant,
   deliveryTriggerLabel,
+  httpStatusVariant,
 } from "@/data/webhooks.client";
 
-type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+type Delivery =
+  RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 export const columns: ColumnDef<Delivery>[] = [
   {
@@ -38,21 +40,12 @@ export const columns: ColumnDef<Delivery>[] = [
   {
     accessorKey: "responseStatus",
     header: "HTTP",
-    cell: ({ row }) => {
-      const value = row.original.responseStatus;
-      return (
-        <TableCellNumber
-          value={value}
-          variant={
-            value === null
-              ? "muted"
-              : value >= 200 && value < 300
-                ? "success"
-                : "destructive"
-          }
-        />
-      );
-    },
+    cell: ({ row }) => (
+      <TableCellNumber
+        value={row.original.responseStatus}
+        variant={httpStatusVariant(row.original.responseStatus)}
+      />
+    ),
   },
   {
     accessorKey: "attempts",

@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "@openstatus/db";
+import { and, eq, gte, inArray } from "@openstatus/db";
 import {
   event,
   outbox,
@@ -20,6 +20,7 @@ import { ForbiddenError, PreconditionFailedError } from "../../errors";
 import {
   type CreateWebhookEndpointInput,
   createWebhookEndpoint,
+  failStaleDeliveries,
   fanoutEvent,
   getEvent,
   getWebhookDelivery,
@@ -172,7 +173,7 @@ describe("delivery attempts", () => {
       });
       expect(recorded).toEqual({
         classification: "success",
-        endpointDisabled: false,
+        disabledEndpoint: null,
       });
       expect(await deliveryRow(tx, deliveryId)).toMatchObject({
         status: "success",
@@ -225,7 +226,14 @@ describe("delivery attempts", () => {
       });
       expect(recorded).toEqual({
         classification: "gone",
-        endpointDisabled: true,
+        disabledEndpoint: {
+          id: endpoint.id,
+          workspaceId: ctx.workspace.id,
+          host: "hooks.example.com",
+          description: null,
+          reason: "gone",
+          disabledAt: expect.any(Date),
+        },
       });
       expect((await deliveryRow(tx, deliveryId))?.status).toBe("failed");
       const row = await tx
@@ -245,12 +253,93 @@ describe("delivery attempts", () => {
     });
   });
 
-  test("a dead letter fails the delivery and disables an endpoint with no success since", async () => {
+  test("a failed attempt on a settled delivery changes nothing", async () => {
     await withTestTransaction(async (tx) => {
       const { endpoint, deliveryId } = await deliveredOnce(tx);
+      // disabling abandons the pending delivery while its send is in flight
+      await updateWebhookEndpoint({
+        ctx: withDb(tx),
+        input: { id: endpoint.id, status: "disabled" },
+      });
+      const abandoned = await deliveryRow(tx, deliveryId);
+      expect(abandoned).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        lastError: "Endpoint disabled (manual)",
+      });
+
+      for (const result of [
+        { status: 500 },
+        { status: 410 },
+        { error: new Error("connect ECONNREFUSED") },
+      ]) {
+        expect(
+          await recordDeliveryAttempt({ deliveryId, result, db: tx }),
+        ).toMatchObject({ disabledEndpoint: null });
+      }
+      expect(await deliveryRow(tx, deliveryId)).toEqual(abandoned);
+    });
+  });
+
+  test("a late 2xx settles a failed delivery as a success, once", async () => {
+    await withTestTransaction(async (tx) => {
+      const { endpoint, deliveryId } = await deliveredOnce(tx);
+      await updateWebhookEndpoint({
+        ctx: withDb(tx),
+        input: { id: endpoint.id, status: "disabled" },
+      });
+
+      // the receiver got it: the log says so, and a replay is not invited
+      await recordDeliveryAttempt({
+        deliveryId,
+        result: { status: 200 },
+        responseBody: "ok",
+        db: tx,
+      });
+      const delivered = await deliveryRow(tx, deliveryId);
+      expect(delivered).toMatchObject({
+        status: "success",
+        attempts: 1,
+        responseStatus: 200,
+        responseBody: "ok",
+        lastError: null,
+      });
+
+      await recordDeliveryAttempt({
+        deliveryId,
+        result: { status: 200 },
+        db: tx,
+      });
+      expect(await deliveryRow(tx, deliveryId)).toEqual(delivered);
+    });
+  });
+
+  test("a dead letter after a failed attempt fails the delivery and disables an endpoint with no success since", async () => {
+    await withTestTransaction(async (tx) => {
+      const { endpoint, deliveryId } = await deliveredOnce(tx);
+      await recordDeliveryAttempt({
+        deliveryId,
+        result: { status: 503 },
+        db: tx,
+      });
       expect(
-        await markDeliveryFailed({ deliveryId, error: "deadline", db: tx }),
-      ).toEqual({ failed: true, endpointDisabled: true });
+        await markDeliveryFailed({ deliveryId, reason: "expired", db: tx }),
+      ).toEqual({
+        failed: true,
+        disabledEndpoint: {
+          id: endpoint.id,
+          workspaceId: ctx.workspace.id,
+          host: "hooks.example.com",
+          description: null,
+          reason: "failing",
+          disabledAt: expect.any(Date),
+        },
+      });
+      expect(await deliveryRow(tx, deliveryId)).toMatchObject({
+        status: "failed",
+        attempts: 1,
+        lastError: "HTTP 503",
+      });
       const row = await tx
         .select()
         .from(webhookEndpoint)
@@ -262,14 +351,40 @@ describe("delivery attempts", () => {
       });
       // settled already: a second call changes nothing
       expect(
-        await markDeliveryFailed({ deliveryId, error: "again", db: tx }),
-      ).toEqual({ failed: false, endpointDisabled: false });
+        await markDeliveryFailed({ deliveryId, reason: "expired", db: tx }),
+      ).toEqual({ failed: false, disabledEndpoint: null });
+    });
+  });
+
+  test("a dead letter never sent fails the delivery as expired and keeps the endpoint", async () => {
+    await withTestTransaction(async (tx) => {
+      const { endpoint, deliveryId } = await deliveredOnce(tx);
+      expect(
+        await markDeliveryFailed({ deliveryId, reason: "expired", db: tx }),
+      ).toEqual({ failed: true, disabledEndpoint: null });
+      expect(await deliveryRow(tx, deliveryId)).toMatchObject({
+        status: "failed",
+        attempts: 0,
+        lastError: "Expired before it could be sent",
+        completedAt: expect.any(Date),
+      });
+      const row = await tx
+        .select()
+        .from(webhookEndpoint)
+        .where(eq(webhookEndpoint.id, endpoint.id))
+        .get();
+      expect(row).toMatchObject({ status: "active", disabledReason: null });
     });
   });
 
   test("a dead letter keeps the endpoint when a later delivery succeeded", async () => {
     await withTestTransaction(async (tx) => {
       const { endpoint, deliveryId } = await deliveredOnce(tx);
+      await recordDeliveryAttempt({
+        deliveryId,
+        result: { status: 503 },
+        db: tx,
+      });
       const later = await recordEvent(tx);
       const result = await fanoutEvent({ eventId: later.id, db: tx });
       const laterId = result.status === "done" ? result.deliveries[0]?.id : 0;
@@ -279,8 +394,8 @@ describe("delivery attempts", () => {
         db: tx,
       });
       expect(
-        await markDeliveryFailed({ deliveryId, error: "deadline", db: tx }),
-      ).toEqual({ failed: true, endpointDisabled: false });
+        await markDeliveryFailed({ deliveryId, reason: "expired", db: tx }),
+      ).toEqual({ failed: true, disabledEndpoint: null });
       const row = await tx
         .select()
         .from(webhookEndpoint)
@@ -289,12 +404,124 @@ describe("delivery attempts", () => {
       expect(row?.status).toBe("active");
     });
   });
+
+  test("a skipped delivery of a disabled endpoint fails as such", async () => {
+    await withTestTransaction(async (tx) => {
+      const { deliveryId } = await deliveredOnce(tx);
+      expect(
+        await markDeliveryFailed({
+          deliveryId,
+          reason: "endpoint_disabled",
+          db: tx,
+        }),
+      ).toEqual({ failed: true, disabledEndpoint: null });
+      expect(await deliveryRow(tx, deliveryId)).toMatchObject({
+        status: "failed",
+        lastError: "Endpoint disabled",
+      });
+    });
+  });
+});
+
+describe("failStaleDeliveries", () => {
+  const hour = 60 * 60 * 1000;
+
+  test("fails pending deliveries the outbox no longer holds, past the deadline and grace", async () => {
+    await withTestTransaction(async (tx) => {
+      const { endpoint, deliveryId: unsent } = await deliveredOnce(tx);
+      const { deliveryId: attempted } = await deliveredOnce(tx);
+      const { deliveryId: retrying } = await deliveredOnce(tx);
+      await recordDeliveryAttempt({
+        deliveryId: attempted,
+        result: { status: 503 },
+        db: tx,
+      });
+      // dead-lettered, and the hook that fails the delivery never ran
+      await tx
+        .delete(outbox)
+        .where(
+          inArray(outbox.dedupKey, [
+            webhookDeliveryDedupKey(unsent),
+            webhookDeliveryDedupKey(attempted),
+          ]),
+        );
+      const created = (await deliveryRow(tx, unsent))?.createdAt ?? new Date();
+      const ours = [unsent, attempted, retrying];
+      const pending = () =>
+        tx
+          .select({ id: webhookDelivery.id, status: webhookDelivery.status })
+          .from(webhookDelivery)
+          .where(inArray(webhookDelivery.id, ours))
+          .orderBy(webhookDelivery.id)
+          .all();
+
+      // inside the deadline and grace: nothing
+      await failStaleDeliveries({
+        db: tx,
+        now: new Date(created.getTime() + 24 * hour + hour / 2),
+      });
+      expect((await pending()).map((d) => d.status)).toEqual([
+        "pending",
+        "pending",
+        "pending",
+      ]);
+
+      await failStaleDeliveries({
+        db: tx,
+        now: new Date(created.getTime() + 26 * hour),
+        batchSize: 1,
+      });
+      expect(await deliveryRow(tx, unsent)).toMatchObject({
+        status: "failed",
+        lastError: "Expired before it could be sent",
+        completedAt: expect.any(Date),
+      });
+      expect(await deliveryRow(tx, attempted)).toMatchObject({
+        status: "failed",
+        attempts: 1,
+        lastError: "HTTP 503",
+      });
+      // its outbox row is still pending: the outbox settles it
+      expect((await deliveryRow(tx, retrying))?.status).toBe("pending");
+
+      const row = await tx
+        .select()
+        .from(webhookEndpoint)
+        .where(eq(webhookEndpoint.id, endpoint.id))
+        .get();
+      expect(row?.status).toBe("active");
+    });
+  });
+
+  test("a replay is judged by its own age, not its event's", async () => {
+    await withTestTransaction(async (tx) => {
+      const { deliveryId } = await deliveredOnce(tx);
+      await recordDeliveryAttempt({
+        deliveryId,
+        result: { status: 200 },
+        db: tx,
+      });
+      const replay = await replayWebhookDelivery({
+        ctx: withDb(tx),
+        input: { id: deliveryId },
+      });
+      await tx
+        .delete(outbox)
+        .where(eq(outbox.dedupKey, webhookDeliveryDedupKey(replay.id)));
+      // the original is long settled; the replay is an hour old
+      await failStaleDeliveries({
+        db: tx,
+        now: new Date(replay.createdAt.getTime() + hour),
+      });
+      expect((await deliveryRow(tx, replay.id))?.status).toBe("pending");
+    });
+  });
 });
 
 describe("replay and test", () => {
   test("replay is a new pending delivery of the same event, enqueued", async () => {
     await withTestTransaction(async (tx) => {
-      const { endpoint, deliveryId } = await deliveredOnce(tx);
+      const { endpoint, event: ev, deliveryId } = await deliveredOnce(tx);
       await expect(
         replayWebhookDelivery({ ctx: withDb(tx), input: { id: deliveryId } }),
       ).rejects.toBeInstanceOf(PreconditionFailedError);
@@ -314,6 +541,7 @@ describe("replay and test", () => {
         endpointId: endpoint.id,
         trigger: "replay",
         status: "pending",
+        eventType: ev.type,
       });
       expect(replay.id).not.toBe(deliveryId);
       const queued = await tx
@@ -484,8 +712,6 @@ describe("reads", () => {
 describe("pruneEvents", () => {
   test("deletes events past retention with their deliveries, keeps the rest", async () => {
     await withTestTransaction(async (tx) => {
-      // only this test's rows, so the walk starts at them
-      await tx.delete(event);
       const day = 24 * 60 * 60 * 1000;
       await createEndpoint(tx, ["status_report.created"]);
       const old = [];
@@ -495,15 +721,27 @@ describe("pruneEvents", () => {
         );
       }
       const oldest = old[0];
-      const result = await fanoutEvent({ eventId: oldest?.id ?? 0, db: tx });
+      if (!oldest) throw new Error("no event recorded");
+      const result = await fanoutEvent({ eventId: oldest.id, db: tx });
       const oldDelivery =
         result.status === "done" ? result.deliveries[0]?.id : undefined;
       const recent = await recordEvent(tx);
+      // the walk starts at this test's rows, so no other row is read or deleted
+      const afterId = oldest.id - 1;
 
-      expect(await pruneEvents({ db: tx, sliceSize: 2 })).toEqual({
+      expect(await pruneEvents({ db: tx, sliceSize: 2, afterId })).toEqual({
         deleted: 5,
       });
-      const left = await tx.select().from(event).orderBy(asc(event.id)).all();
+      const left = await tx
+        .select({ id: event.id })
+        .from(event)
+        .where(
+          and(
+            eq(event.workspaceId, ctx.workspace.id),
+            gte(event.id, oldest.id),
+          ),
+        )
+        .all();
       expect(left.map((e) => e.id)).toEqual([recent.id]);
       expect(
         await tx
@@ -512,7 +750,7 @@ describe("pruneEvents", () => {
           .where(inArray(webhookDelivery.id, [oldDelivery ?? 0]))
           .all(),
       ).toEqual([]);
-      expect(await pruneEvents({ db: tx })).toEqual({ deleted: 0 });
+      expect(await pruneEvents({ db: tx, afterId })).toEqual({ deleted: 0 });
     });
   });
 });

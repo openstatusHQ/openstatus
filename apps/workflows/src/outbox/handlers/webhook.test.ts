@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { ClaimedRow, DeadEntry, OutboxRow } from "@openstatus/outbox";
 import type {
   DeliveryAttempt,
+  DisabledWebhookEndpoint,
   WebhookDeliveryPayload,
   WebhookFanoutPayload,
 } from "@openstatus/services/webhook";
@@ -34,12 +35,25 @@ import {
   type WebhookOutbox,
   attachWebhookHandlers,
   createWebhookHandlers,
+  emailClient,
+  notifyEndpointDisabled,
   postWebhookEvent,
   reportFanoutDeadToSentry,
 } from "./webhook";
 
 const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
 vi.mock("@sentry/node", () => sentry);
+
+const services = vi.hoisted(() => ({
+  systemContext: vi.fn(),
+  listMembers: vi.fn(),
+}));
+vi.mock("@openstatus/services/workspace", () => ({
+  systemContext: services.systemContext,
+}));
+vi.mock("@openstatus/services/member", () => ({
+  listMembers: services.listMembers,
+}));
 
 // The workflows instance is what `attachWebhookHandlers` is called with.
 const _assignable: (o: WorkflowsOutbox) => WebhookOutbox = (o) => o;
@@ -92,6 +106,19 @@ function ready(): DeliveryAttempt {
   } as unknown as DeliveryAttempt;
 }
 
+function disabledEndpoint(
+  reason: DisabledWebhookEndpoint["reason"],
+): DisabledWebhookEndpoint {
+  return {
+    id: 3,
+    workspaceId: 1,
+    host: "hooks.example.com",
+    description: "Production",
+    reason,
+    disabledAt: new Date("2026-12-14T11:00:00.000Z"),
+  };
+}
+
 function makeDeps(over: Partial<WebhookHandlerDeps> = {}) {
   const deps = {
     fanout: vi.fn(async () => ({
@@ -101,9 +128,9 @@ function makeDeps(over: Partial<WebhookHandlerDeps> = {}) {
     load: vi.fn(async () => ready()),
     record: vi.fn(async () => ({
       classification: "success" as const,
-      endpointDisabled: false,
+      disabledEndpoint: null,
     })),
-    markFailed: vi.fn(async () => ({ failed: true, endpointDisabled: false })),
+    markFailed: vi.fn(async () => ({ failed: true, disabledEndpoint: null })),
     post: vi.fn(async () => ({ status: 200, body: "ok" })),
     notifyDisabled: vi.fn(async () => {}),
     reportDead: vi.fn(),
@@ -207,7 +234,7 @@ describe("delivery", () => {
       post: vi.fn(async () => ({ status: 500, body: "boom" })),
       record: vi.fn(async () => ({
         classification: "retry" as const,
-        endpointDisabled: false,
+        disabledEndpoint: null,
       })),
     });
     await expect(
@@ -236,21 +263,38 @@ describe("delivery", () => {
     });
   });
 
+  test("an outbox shutdown mid-send records nothing and is retried", async () => {
+    const stopping = new AbortController();
+    const { deps, handlers } = makeDeps({
+      post: vi.fn(async ({ signal }) => {
+        stopping.abort(new Error("outbox stopping"));
+        signal.throwIfAborted();
+        return { status: 200, body: null };
+      }),
+    });
+    await expect(
+      handlers.delivery.deliver?.(deliveryRow(), undefined, {
+        signal: stopping.signal,
+      }),
+    ).rejects.toThrow("outbox stopping");
+    expect(deps.post).toHaveBeenCalledTimes(1);
+    expect(deps.record).not.toHaveBeenCalled();
+  });
+
   test("410 is dead and tells the workspace its endpoint is disabled", async () => {
     const { deps, handlers } = makeDeps({
       post: vi.fn(async () => ({ status: 410, body: null })),
       record: vi.fn(async () => ({
         classification: "gone" as const,
-        endpointDisabled: true,
+        disabledEndpoint: disabledEndpoint("gone"),
       })),
     });
     expect(
       await handlers.delivery.deliver?.(deliveryRow(), undefined, ctx),
     ).toEqual({ status: "dead", error: "HTTP 410" });
     expect(deps.notifyDisabled).toHaveBeenCalledWith({
-      workspaceId: 1,
+      endpoint: disabledEndpoint("gone"),
       deliveryId: 21,
-      reason: "gone",
     });
   });
 
@@ -259,7 +303,7 @@ describe("delivery", () => {
       post: vi.fn(async () => ({ status: 410, body: null })),
       record: vi.fn(async () => ({
         classification: "gone" as const,
-        endpointDisabled: false,
+        disabledEndpoint: null,
       })),
     });
     await handlers.delivery.deliver?.(deliveryRow(), undefined, ctx);
@@ -278,7 +322,7 @@ describe("delivery", () => {
     ).toEqual({ status: "skipped", reason: "endpoint_disabled" });
     expect(deps.markFailed).toHaveBeenCalledWith({
       deliveryId: 21,
-      error: "Endpoint disabled",
+      reason: "endpoint_disabled",
     });
     expect(deps.post).not.toHaveBeenCalled();
   });
@@ -308,12 +352,12 @@ describe("delivery onDead", () => {
     };
   }
 
-  test("fails each delivery with the final error", async () => {
+  test("fails each delivery as expired", async () => {
     const { deps, handlers } = makeDeps();
     await handlers.delivery.onDead?.([dead(21), dead(22), dead(null)]);
     expect(deps.markFailed.mock.calls).toEqual([
-      [{ deliveryId: 21, error: "HTTP 503" }],
-      [{ deliveryId: 22, error: "HTTP 503" }],
+      [{ deliveryId: 21, reason: "expired" }],
+      [{ deliveryId: 22, reason: "expired" }],
     ]);
     expect(deps.notifyDisabled).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -321,13 +365,15 @@ describe("delivery onDead", () => {
 
   test("an endpoint it disables is reported to the workspace", async () => {
     const { deps, handlers } = makeDeps({
-      markFailed: vi.fn(async () => ({ failed: true, endpointDisabled: true })),
+      markFailed: vi.fn(async () => ({
+        failed: true,
+        disabledEndpoint: disabledEndpoint("failing"),
+      })),
     });
     await handlers.delivery.onDead?.([dead(21)]);
     expect(deps.notifyDisabled).toHaveBeenCalledWith({
-      workspaceId: 1,
+      endpoint: disabledEndpoint("failing"),
       deliveryId: 21,
-      reason: "failing",
     });
   });
 
@@ -335,10 +381,52 @@ describe("delivery onDead", () => {
     const markFailed = vi
       .fn<WebhookHandlerDeps["markFailed"]>()
       .mockRejectedValueOnce(new Error("SQLITE_BUSY"))
-      .mockResolvedValue({ failed: true, endpointDisabled: false });
+      .mockResolvedValue({ failed: true, disabledEndpoint: null });
     const { handlers } = makeDeps({ markFailed });
     await handlers.delivery.onDead?.([dead(21), dead(22)]);
     expect(markFailed).toHaveBeenCalledTimes(2);
+    expect(sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("notifyEndpointDisabled", () => {
+  const sendEmail = vi.spyOn(emailClient, "sendWebhookEndpointDisabled");
+
+  afterEach(() => {
+    sendEmail.mockReset();
+    services.systemContext.mockReset();
+    services.listMembers.mockReset();
+  });
+
+  test("emails the members what the disable returned: the host, not the URL", async () => {
+    services.systemContext.mockResolvedValue({ workspace: { id: 1 } });
+    services.listMembers.mockResolvedValue([
+      { user: { email: "a@example.com" } },
+      { user: { email: " " } },
+    ]);
+    sendEmail.mockResolvedValue(undefined);
+    await notifyEndpointDisabled({
+      endpoint: disabledEndpoint("failing"),
+      deliveryId: 21,
+    });
+    expect(services.systemContext).toHaveBeenCalledWith(1, "webhook-delivery");
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: ["a@example.com"],
+      endpointHost: "hooks.example.com",
+      description: "Production",
+      reason: "failing",
+      disabledAt: new Date("2026-12-14T11:00:00.000Z"),
+    });
+  });
+
+  test("a failure is reported, never thrown", async () => {
+    services.systemContext.mockResolvedValue({ workspace: { id: 1 } });
+    services.listMembers.mockRejectedValue(new Error("SQLITE_BUSY"));
+    await notifyEndpointDisabled({
+      endpoint: disabledEndpoint("gone"),
+      deliveryId: 21,
+    });
+    expect(sendEmail).not.toHaveBeenCalled();
     expect(sentry.captureException).toHaveBeenCalledTimes(1);
   });
 });

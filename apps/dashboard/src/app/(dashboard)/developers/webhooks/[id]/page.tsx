@@ -29,10 +29,12 @@ export default async function Page({
   }
 
   await Promise.all([
-    fetchQueryOrNotFound(trpc.webhook.get.queryOptions({ id: endpointId })),
-    queryClient.prefetchQuery(trpc.webhook.list.queryOptions()),
+    fetchQueryOrNotFound(
+      trpc.webhookEndpoint.get.queryOptions({ id: endpointId }),
+    ),
+    queryClient.prefetchQuery(trpc.webhookEndpoint.list.queryOptions()),
     queryClient.prefetchInfiniteQuery(
-      trpc.webhook.listDeliveries.infiniteQueryOptions(
+      trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
         { endpointId, limit: DELIVERIES_PAGE_SIZE },
         { getNextPageParam: (page) => page?.nextCursor ?? undefined },
       ),

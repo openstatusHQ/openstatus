@@ -205,20 +205,11 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
 
   async replayWebhookDelivery(req, ctx) {
     try {
-      const rpcCtx = getRpcContext(ctx);
-      const deliveryId = parseId("id", req.id);
       const replay = await replayWebhookDelivery({
-        ctx: toServiceCtx(rpcCtx),
-        input: { id: deliveryId },
+        ctx: toServiceCtx(getRpcContext(ctx)),
+        input: { id: parseId("id", req.id) },
       });
-      // the replay sends the original's event, whose type the row lacks
-      const detail = await getWebhookDelivery({
-        ctx: toServiceCtx(rpcCtx),
-        input: { id: replay.id },
-      });
-      return {
-        delivery: webhookDeliveryToProto(replay, detail.event.type),
-      };
+      return { delivery: webhookDeliveryToProto(replay, replay.eventType) };
     } catch (err) {
       toWebhookError(err, { deliveryId: req.id });
     }

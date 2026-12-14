@@ -18,11 +18,12 @@ import {
   RowDetailsSection,
   RowDetailsTitle,
 } from "@/components/content/table/row-details";
-import { formatPayload } from "@/data/webhooks.client";
+import { formatPayload, latestDelivery } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
-type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+type Delivery =
+  RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 function formatTimestamp(date: Date | null) {
   return date ? format(date, "LLL dd, HH:mm:ss") : "—";
@@ -38,17 +39,23 @@ export function DataTableRowDetails({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: detail } = useQuery(
-    trpc.webhook.getDelivery.queryOptions({ id: row.id }),
+    trpc.webhookEndpoint.getDelivery.queryOptions({ id: row.id }),
   );
   const replayMutation = useMutation(
-    trpc.webhook.replay.mutationOptions({
-      onSuccess: () =>
+    trpc.webhookEndpoint.replay.mutationOptions({
+      onSuccess: () => {
         queryClient.invalidateQueries({
-          queryKey: trpc.webhook.listDeliveries.pathKey(),
-        }),
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: row.endpointId,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.getDelivery.queryKey({ id: row.id }),
+        });
+      },
     }),
   );
-  const delivery = detail?.delivery ?? row;
+  const delivery = latestDelivery(row, detail?.delivery);
   const canReplay = endpointActive && delivery.status !== "pending";
 
   return (

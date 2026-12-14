@@ -18,7 +18,7 @@ export function Breadcrumb() {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: endpoints } = useQuery({
-    ...trpc.webhook.list.queryOptions(),
+    ...trpc.webhookEndpoint.list.queryOptions(),
     enabled:
       endpointId !== undefined &&
       workspace?.features.includes("webhook-events") === true,

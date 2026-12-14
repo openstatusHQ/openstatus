@@ -71,6 +71,13 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 - **A maintenance window starting or ending is not an event.** Only changes made to the maintenance send one.
 - **One change, one event per type.** A single action that changes a resource several times internally sends one `*.updated` for it.
 
+<Aside type="caution">
+Events are recorded for changes made in the dashboard, through the [API](https://api.openstatus.dev/openapi) (`/rpc/...`), the [MCP server](/docs/reference/mcp-server), and the Slack agent. Two kinds of change record no event and so send no webhook:
+
+- **The legacy REST API (`/v1`).** Creating, updating, or deleting a status report or its updates (`/v1/status_report`, `/v1/status_report_update`), and creating or updating a maintenance (`/v1/maintenance`), write the data directly. Use the `/rpc` API if your integration relies on webhooks.
+- **Imports.** Status reports and maintenances brought in by an import from another provider.
+</Aside>
+
 ## Headers
 
 | Header | Value |
@@ -147,7 +154,7 @@ export function verifyWebhook(body: string, headers: Headers, secret: string): b
 
 - **Timeout.** Each attempt has 15 seconds to complete, response body included.
 - **Success.** Any `2xx` response. The response body is ignored; openstatus keeps its first 1,024 characters for the delivery log.
-- **Retries.** Every other response is retried: `3xx`, `4xx` other than `410`, `5xx`, timeouts, connection errors, and URLs that resolve to a private address. The wait doubles from 1 minute up to a cap of 4 hours, with jitter, which makes about a dozen attempts. Retries stop 24 hours after the first attempt and the delivery is marked failed.
+- **Retries.** Every other response is retried: `3xx`, `4xx` other than `410`, `5xx`, timeouts, connection errors, and a URL the [URL check](#managing-endpoints) rejects at the time of the attempt. The wait doubles from 1 minute up to a cap of 4 hours, with jitter, which makes about a dozen attempts. Retries stop 24 hours after the first attempt and the delivery is marked failed.
 - **Redirects.** Only `307` and `308` to the same host and port are followed, up to 3 hops. Any other redirect counts as a failed attempt.
 - **`410 Gone`.** Stops at once: the delivery fails without retries and the endpoint is disabled.
 - **Automatic disabling.** An endpoint is disabled when it answers `410`, or when a delivery runs out of retries and the endpoint has had no successful delivery since that delivery was created. The workspace's members get an email when that happens. Disabling an endpoint abandons its pending deliveries, and events recorded while it is disabled are not sent to it.
@@ -162,7 +169,7 @@ Respond quickly and do the work afterwards: acknowledge with a `2xx` as soon as 
 
 Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) in the dashboard, through [`WebhookService`](#api) of the API, or with the [MCP tools](#mcp). Over the API and MCP, listing endpoints and their deliveries needs `notifications:read`; everything that changes an endpoint, sends a test event, or replays a delivery needs `notifications:write`, and so does revealing the signing secret.
 
-- **URL** (required) — must use `https` and must not point at a private or internal address.
+- **URL** (required) — must use `https`. A URL whose host is written as a private, loopback, or link-local IP address, or is an internal hostname such as `localhost` or `metadata.google.internal`, is rejected. The check reads the URL as written; it does not look up where a hostname points.
 - **Description** (optional) — up to 256 characters.
 - **Event types** (required) — at least one of the [event types](#event-types), `webhook.test` excepted.
 - **Status** — `active` or `disabled`. Disabling an endpoint by hand stops deliveries; enabling it again resumes them for new events. An automatically disabled endpoint shows why: `gone` after a `410`, `failing` after a delivery ran out of retries.

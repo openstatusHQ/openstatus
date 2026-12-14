@@ -18,7 +18,7 @@ import {
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { SECRET_PREFIX } from "@openstatus/webhook";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -27,7 +27,7 @@ import { previousSecretExpiry } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
-type Endpoint = RouterOutputs["webhook"]["get"];
+type Endpoint = RouterOutputs["webhookEndpoint"]["get"];
 
 const MASK = "•".repeat(24);
 
@@ -36,21 +36,34 @@ export function SigningSecret({ endpoint }: { endpoint: Endpoint }) {
   const queryClient = useQueryClient();
   const { copy, isCopied } = useCopyToClipboard();
   const [revealed, setRevealed] = useState(false);
+  const secretQuery = trpc.webhookEndpoint.getSecret.queryOptions({
+    id: endpoint.id,
+  });
+  const { data: secrets } = useQuery({
+    ...secretQuery,
+    enabled: revealed,
+  });
   const rotateMutation = useMutation(
-    trpc.webhook.rotateSecret.mutationOptions({
-      onSuccess: () =>
+    trpc.webhookEndpoint.rotateSecret.mutationOptions({
+      onSuccess: (rotated) => {
+        queryClient.setQueryData(secretQuery.queryKey, rotated);
         queryClient.invalidateQueries({
-          queryKey: trpc.webhook.get.queryKey({ id: endpoint.id }),
-        }),
+          queryKey: trpc.webhookEndpoint.get.queryKey({ id: endpoint.id }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.list.queryKey(),
+        });
+      },
     }),
   );
 
   const previousUntil = previousSecretExpiry(endpoint);
+  const shown = revealed ? secrets?.secret : undefined;
 
   return (
     <Stack gap="2">
       <Text as="p" font="mono" size="sm" wrap="break">
-        {revealed ? endpoint.secret : `${SECRET_PREFIX}${MASK}`}
+        {shown ?? `${SECRET_PREFIX}${MASK}`}
       </Text>
       {previousUntil ? (
         <Text as="p" tone="muted" size="xs">
@@ -70,11 +83,16 @@ export function SigningSecret({ endpoint }: { endpoint: Endpoint }) {
         <Button
           variant="outline"
           size="sm"
-          onClick={() =>
-            copy(endpoint.secret, {
-              successMessage: "Copied signing secret to clipboard",
-            })
-          }
+          onClick={async () => {
+            try {
+              const { secret } = await queryClient.fetchQuery(secretQuery);
+              await copy(secret, {
+                successMessage: "Copied signing secret to clipboard",
+              });
+            } catch (error) {
+              toast.error(errorMessage(error));
+            }
+          }}
         >
           {isCopied ? <Check /> : <Copy />}
           Copy

@@ -16,13 +16,12 @@ service WebhookService {
   // CreateWebhookEndpoint registers an endpoint and returns it with its signing secret.
   rpc CreateWebhookEndpoint(CreateWebhookEndpointRequest) returns (CreateWebhookEndpointResponse) {
     option (gnostic.openapi.v3.operation) = {
-      description: "Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types and URLs that are not public HTTPS fail with invalid_argument."
+      description: "Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument."
     };
   }
 
   // GetWebhookEndpoint retrieves an endpoint by ID, with its signing secret.
   rpc GetWebhookEndpoint(GetWebhookEndpointRequest) returns (GetWebhookEndpointResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
     option (gnostic.openapi.v3.operation) = {
       description: "Returns an endpoint with its signing secret, and after a rotation the previous secret with the time it stops signing. Because it reveals the secret it needs notifications:write, not notifications:read."
     };
@@ -80,8 +79,8 @@ service WebhookService {
 
 // CreateWebhookEndpointRequest is the request to register a webhook endpoint.
 message CreateWebhookEndpointRequest {
-  // HTTPS URL to POST events to (required). Private and internal addresses
-  // are rejected.
+  // HTTPS URL to POST events to (required). Literal private, loopback and
+  // link-local IPs and internal hostnames are rejected.
   string url = 1 [
     (buf.validate.field).string = {
       min_len: 1

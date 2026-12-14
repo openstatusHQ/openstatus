@@ -12,7 +12,7 @@ import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table
 
 import { columns } from "./columns";
 
-type WebhookEndpoint = RouterOutputs["webhook"]["list"][number];
+type WebhookEndpoint = RouterOutputs["webhookEndpoint"]["list"][number];
 
 export function DataTable({ endpoints }: { endpoints: WebhookEndpoint[] }) {
   return (
