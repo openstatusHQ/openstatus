@@ -157,6 +157,14 @@
       "import": "./src/page-update/delivery-status.ts",
       "types": "./src/page-update/delivery-status.ts"
     },
+    "./webhook": {
+      "import": "./src/webhook/index.ts",
+      "types": "./src/webhook/index.ts"
+    },
+    "./webhook/kinds": {
+      "import": "./src/webhook/kinds.ts",
+      "types": "./src/webhook/kinds.ts"
+    },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"
@@ -211,6 +219,7 @@
     "@openstatus/theme-store": "workspace:*",
     "@openstatus/tinybird": "workspace:*",
     "@openstatus/utils": "workspace:*",
+    "@openstatus/webhook": "workspace:*",
     "@workos-inc/node": "catalog:",
     "effect": "catalog:",
     "ip-cidr": "catalog:",

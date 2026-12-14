@@ -16,6 +16,7 @@ import { ConflictError, NotFoundError } from "../errors";
 import { linkIncidentStatusReport } from "../incident/link-status-report";
 import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   insertUpdateComponentImpacts,
   updatePageComponentAssociations,
@@ -128,6 +129,11 @@ export async function createStatusReport(args: {
       entityId: initialUpdate.id,
       after: withComponentImpacts(initialUpdate, componentImpacts),
       metadata: { statusReportId: newReport.id },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "status_report.created",
+      data: { status_report: String(newReport.id) },
     });
 
     if (input.incidentId !== undefined) {

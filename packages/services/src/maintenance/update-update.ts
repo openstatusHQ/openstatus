@@ -10,6 +10,7 @@ import {
 } from "../context";
 import { InternalServiceError } from "../errors";
 import type { MaintenanceUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import { touchMaintenance } from "./add-update";
 import { getMaintenanceUpdateInWorkspace } from "./internal";
 import { UpdateMaintenanceUpdateInput } from "./schemas";
@@ -58,6 +59,11 @@ export async function updateMaintenanceUpdate(args: {
       before: existing,
       after: updated,
       metadata: { maintenanceId: existing.maintenanceId },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance.updated",
+      data: { maintenance: String(existing.maintenanceId) },
     });
 
     return updated;

@@ -1,10 +1,11 @@
 import { eq } from "@openstatus/db";
-import { page } from "@openstatus/db/src/schema";
+import { maintenance, page, statusReport } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
+import { emitEvents } from "../webhook/emit";
 import { getPageInWorkspace } from "./internal";
 import { DeletePageInput } from "./schemas";
 
@@ -26,6 +27,18 @@ export async function deletePage(args: {
 
     // the cascade removes its reports, maintenances and their updates
     await forgetCascadedPageUpdates({ tx, scope: { pageId: existing.id } });
+    const [reports, maintenances] = await Promise.all([
+      tx
+        .select({ id: statusReport.id })
+        .from(statusReport)
+        .where(eq(statusReport.pageId, existing.id))
+        .all(),
+      tx
+        .select({ id: maintenance.id })
+        .from(maintenance)
+        .where(eq(maintenance.pageId, existing.id))
+        .all(),
+    ]);
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {
@@ -34,5 +47,17 @@ export async function deletePage(args: {
       entityId: existing.id,
       before: existing,
     });
+
+    // one `*.deleted` per cascaded row, as their own deletes would send
+    await emitEvents(tx, ctx, [
+      ...reports.map(({ id }) => ({
+        type: "status_report.deleted" as const,
+        data: { status_report: String(id) },
+      })),
+      ...maintenances.map(({ id }) => ({
+        type: "maintenance.deleted" as const,
+        data: { maintenance: String(id) },
+      })),
+    ]);
   });
 }

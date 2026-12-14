@@ -42,6 +42,7 @@ builders:
       - packages/regions/package.json
       - packages/services/package.json
       - packages/outbox/package.json
+      - packages/webhook/package.json
       - packages/subscriptions/package.json
       - packages/utils/package.json
       - packages/tsconfig/package.json

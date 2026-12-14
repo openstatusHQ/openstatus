@@ -17,12 +17,14 @@ import { ConflictError, InternalServiceError } from "../errors";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
+  emitStatusReportChanged,
   getComponentImpactsForUpdate,
   getPageComponentIdsForReport,
   getReportInWorkspace,
   getReportUpdateInWorkspace,
   insertUpdateComponentImpacts,
   pruneImpactRowsOutsideMembership,
+  readReportStatus,
   updatePageComponentAssociations,
   validatePageComponentIds,
   withComponentImpacts,
@@ -136,6 +138,12 @@ export async function updateStatusReport(args: {
       after: withPageComponentIds(updated, afterComponentIds),
     });
 
+    await emitStatusReportChanged(tx, ctx, {
+      id: updated.id,
+      before: report.status,
+      after: updated.status,
+    });
+
     return updated;
   });
 }
@@ -235,7 +243,8 @@ export async function updateStatusReportUpdate(args: {
     }
 
     // editing status or date can change which update is latest
-    await recomputeReportStatus(tx, existing.statusReportId, {
+    const statusBefore = await readReportStatus(tx, existing.statusReportId);
+    const report = await recomputeReportStatus(tx, existing.statusReportId, {
       updatedBy: actorUserId,
     });
 
@@ -246,6 +255,12 @@ export async function updateStatusReportUpdate(args: {
       before: withComponentImpacts(existing, beforeImpacts),
       after: withComponentImpacts(updated, afterImpacts),
       metadata: { statusReportId: existing.statusReportId },
+    });
+
+    await emitStatusReportChanged(tx, ctx, {
+      id: existing.statusReportId,
+      before: statusBefore,
+      after: report?.status ?? null,
     });
 
     return updated;

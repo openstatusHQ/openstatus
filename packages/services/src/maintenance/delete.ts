@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
+import { emitEvent } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { DeleteMaintenanceInput } from "./schemas";
 
@@ -39,6 +40,11 @@ export async function deleteMaintenance(args: {
       entityType: "maintenance",
       entityId: existing.id,
       before: existing,
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance.deleted",
+      data: { maintenance: String(existing.id) },
     });
   });
 }

@@ -98,6 +98,8 @@ effective: |
         source: packages/services/package.json
       - target: packages/outbox/package.json
         source: packages/outbox/package.json
+      - target: packages/webhook/package.json
+        source: packages/webhook/package.json
       - target: packages/importers/package.json
         source: packages/importers/package.json
     build:
@@ -233,6 +235,7 @@ resources:
             - packages/locales/package.json
             - packages/services/package.json
             - packages/outbox/package.json
+            - packages/webhook/package.json
             - packages/importers/package.json
           run:
             # Node 25+ no longer bundles corepack

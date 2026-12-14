@@ -10,6 +10,7 @@ import { requireScope } from "../auth";
 import { requireRole } from "../auth/require-role";
 import { type DB, type ServiceContext, withTransaction } from "../context";
 import { ConcurrentUpdateError, ConflictError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   appendIncidentEvent,
   assertNotClosed,
@@ -52,6 +53,10 @@ export async function closeIncidentInTx(
     entityId: updated.id,
     before: existing,
     after: updated,
+  });
+  await emitEvent(tx, ctx, {
+    type: "incident.updated",
+    data: { incident: String(updated.id) },
   });
   await appendIncidentEvent(tx, ctx, {
     incidentId: updated.id,

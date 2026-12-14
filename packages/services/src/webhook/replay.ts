@@ -1,0 +1,81 @@
+import { and, eq } from "@openstatus/db";
+import { webhookDelivery } from "@openstatus/db/src/schema";
+
+import { emitAudit } from "../audit";
+import { requireScope } from "../auth";
+import { type ServiceContext, withTransaction } from "../context";
+import { NotFoundError, PreconditionFailedError } from "../errors";
+import { requireFeature } from "../features";
+import type { WebhookDelivery } from "../types";
+import {
+  deliveryAuditSnapshot,
+  enqueueDeliveries,
+  getEndpointInWorkspace,
+} from "./internal";
+import { WebhookDeliveryIdInput } from "./schemas";
+
+/**
+ * Send a delivery's event to its endpoint again, as a new delivery (trigger
+ * `replay`) with its own id, so its own `webhook-id`. Only once the original
+ * has settled, and only while the endpoint is active.
+ */
+export async function replayWebhookDelivery(args: {
+  ctx: ServiceContext;
+  input: WebhookDeliveryIdInput;
+}): Promise<WebhookDelivery> {
+  const { ctx } = args;
+  requireScope(ctx, "admin");
+  requireFeature(ctx, "webhook-events");
+  const input = WebhookDeliveryIdInput.parse(args.input);
+
+  return withTransaction(ctx, async (tx) => {
+    const original = await tx
+      .select()
+      .from(webhookDelivery)
+      .where(
+        and(
+          eq(webhookDelivery.id, input.id),
+          eq(webhookDelivery.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .get();
+    if (!original) throw new NotFoundError("webhook_delivery", input.id);
+    if (original.status === "pending") {
+      throw new PreconditionFailedError(
+        `Webhook delivery ${original.id} is still pending`,
+      );
+    }
+    const endpoint = await getEndpointInWorkspace({
+      tx,
+      id: original.endpointId,
+      workspaceId: ctx.workspace.id,
+    });
+    if (endpoint.status !== "active") {
+      throw new PreconditionFailedError(
+        `Webhook endpoint ${endpoint.id} is disabled; enable it to replay`,
+      );
+    }
+
+    const replay = await tx
+      .insert(webhookDelivery)
+      .values({
+        workspaceId: ctx.workspace.id,
+        eventId: original.eventId,
+        endpointId: endpoint.id,
+        trigger: "replay",
+      })
+      .returning()
+      .get();
+    await enqueueDeliveries(tx, [replay]);
+
+    await emitAudit(tx, ctx, {
+      action: "webhook_delivery.create",
+      entityType: "webhook_delivery",
+      entityId: replay.id,
+      after: deliveryAuditSnapshot(replay),
+      metadata: { replayOf: original.id },
+    });
+
+    return replay;
+  });
+}

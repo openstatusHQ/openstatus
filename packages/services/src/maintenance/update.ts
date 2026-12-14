@@ -11,6 +11,7 @@ import {
 } from "../context";
 import { ConflictError, InternalServiceError } from "../errors";
 import type { Maintenance } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   getMaintenanceInWorkspace,
   updatePageComponentAssociations,
@@ -95,6 +96,11 @@ export async function updateMaintenance(args: {
       entityId: updated.id,
       before: existing,
       after: updated,
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance.updated",
+      data: { maintenance: String(updated.id) },
     });
 
     return updated;

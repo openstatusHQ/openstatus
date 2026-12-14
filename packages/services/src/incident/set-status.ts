@@ -14,6 +14,7 @@ import {
   withTransaction,
 } from "../context";
 import { ConcurrentUpdateError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   appendIncidentEvent,
   assertTransition,
@@ -99,6 +100,16 @@ export async function setIncidentStatus(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
+    });
+    if (input.status === "resolved") {
+      await emitEvent(tx, ctx, {
+        type: "incident.resolved",
+        data: { incident: String(updated.id) },
+      });
+    }
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,
       ...eventFor(existing.status, input.status, input.note),

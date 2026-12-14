@@ -14,8 +14,14 @@ import {
   forgetCascadedPageUpdates,
   forgetPageUpdateDeliveries,
 } from "../page-update/enqueue";
+import { emitEvent } from "../webhook/emit";
 import { recomputeReportStatus } from "./derive-status";
-import { getReportInWorkspace, getReportUpdateInWorkspace } from "./internal";
+import {
+  emitStatusReportChanged,
+  getReportInWorkspace,
+  getReportUpdateInWorkspace,
+  readReportStatus,
+} from "./internal";
 import {
   DeleteStatusReportInput,
   DeleteStatusReportUpdateInput,
@@ -58,6 +64,11 @@ export async function deleteStatusReport(args: {
       entityId: report.id,
       before: report,
     });
+
+    await emitEvent(tx, ctx, {
+      type: "status_report.deleted",
+      data: { status_report: String(report.id) },
+    });
   });
 }
 
@@ -99,7 +110,8 @@ export async function deleteStatusReportUpdate(args: {
     });
 
     // deleting the latest update hands the status back to the one before it
-    await recomputeReportStatus(tx, existing.statusReportId, {
+    const statusBefore = await readReportStatus(tx, existing.statusReportId);
+    const report = await recomputeReportStatus(tx, existing.statusReportId, {
       updatedBy: tryGetActorUserId(ctx.actor),
       removed: existing,
     });
@@ -110,6 +122,12 @@ export async function deleteStatusReportUpdate(args: {
       entityId: existing.id,
       before: existing,
       metadata: { statusReportId: existing.statusReportId },
+    });
+
+    await emitStatusReportChanged(tx, ctx, {
+      id: existing.statusReportId,
+      before: statusBefore,
+      after: report?.status ?? null,
     });
   });
 }

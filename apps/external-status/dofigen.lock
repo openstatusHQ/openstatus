@@ -54,6 +54,8 @@ effective: |
         source: packages/services/package.json
       - target: packages/outbox/package.json
         source: packages/outbox/package.json
+      - target: packages/webhook/package.json
+        source: packages/webhook/package.json
       - target: packages/status-fetcher/package.json
         source: packages/status-fetcher/package.json
       - target: packages/subscriptions/package.json
@@ -185,6 +187,7 @@ resources:
             - packages/regions/package.json
             - packages/services/package.json
             - packages/outbox/package.json
+            - packages/webhook/package.json
             - packages/status-fetcher/package.json
             - packages/subscriptions/package.json
             - packages/test-utils/package.json

@@ -1,4 +1,8 @@
 import { defineKind } from "@openstatus/outbox/kind";
+import {
+  DELIVERY_BACKOFF,
+  DELIVERY_DEADLINE_SECONDS,
+} from "@openstatus/webhook";
 import { z } from "zod";
 
 // Outbox kinds for webhook events. Imported by the enqueue side (the
@@ -6,11 +10,6 @@ import { z } from "zod";
 // nothing that cannot run on Edge.
 
 const FANOUT_DEADLINE_SECONDS = 6 * 60 * 60;
-
-// The same values as `DELIVERY_DEADLINE_SECONDS` and `DELIVERY_BACKOFF` in
-// `@openstatus/webhook`.
-const DELIVERY_DEADLINE_SECONDS = 24 * 60 * 60;
-const DELIVERY_BACKOFF = { baseSeconds: 60, capSeconds: 4 * 60 * 60 };
 
 const fanoutPayload = z.object({ eventId: z.number().int() });
 export type WebhookFanoutPayload = z.infer<typeof fanoutPayload>;

@@ -42,3 +42,13 @@ export type {
   IncidentSeverity,
   IncidentStatus,
 } from "@openstatus/db/src/schema";
+
+export type {
+  Event as EventRecord,
+  WebhookDelivery,
+  WebhookDeliveryStatus,
+  WebhookDeliveryTrigger,
+  WebhookEndpoint,
+  WebhookEndpointDisabledReason,
+  WebhookEndpointStatus,
+} from "@openstatus/db/src/schema";

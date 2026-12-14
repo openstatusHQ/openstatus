@@ -2784,6 +2784,9 @@ importers:
       '@openstatus/utils':
         specifier: workspace:*
         version: link:../utils
+      '@openstatus/webhook':
+        specifier: workspace:*
+        version: link:../webhook
       '@workos-inc/node':
         specifier: 'catalog:'
         version: 12.4.0
