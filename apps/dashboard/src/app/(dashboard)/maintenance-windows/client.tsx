@@ -4,7 +4,7 @@ import { Maintenance } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   EventGroup,
@@ -59,7 +59,12 @@ export function Client() {
     }),
   );
 
-  useMaintenanceTick(windows ?? []);
+  const boundary = useMaintenanceTick(windows ?? []);
+  // a window starting or ending changes the maintenance state of its monitors
+  useEffect(() => {
+    if (boundary === 0) return;
+    void queryClient.invalidateQueries({ queryKey: trpc.monitor.pathKey() });
+  }, [boundary, queryClient, trpc]);
   const now = new Date();
   const current = (windows ?? [])
     .filter((w) => getMaintenanceStatus(w, now) !== "completed")

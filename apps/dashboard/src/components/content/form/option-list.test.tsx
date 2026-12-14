@@ -81,6 +81,12 @@ describe("OptionList", () => {
     expect(html).not.toContain("Empty group");
   });
 
+  it("says so when there is nothing to pick", () => {
+    expect(render({ items: [], noun: "monitors" })).toContain(
+      "No monitors yet.",
+    );
+  });
+
   it("offers select all only when more than one option can be toggled", () => {
     const html = render({
       items: [

@@ -35,7 +35,7 @@ const CHANNELS: Record<
   email: {
     label: "Email",
     description:
-      "Visitors sign up to get an email when a report is created or resolved.",
+      "Visitors sign up to get emails for status updates and scheduled maintenance.",
   },
   "slack-feed": {
     label: "Slack feed",
@@ -127,7 +127,6 @@ export function FormSubscriptionChannels({
                 <FormCardItem>
                   <OptionList
                     noun="channels"
-                    selectAll={false}
                     items={subscriptionChannels.map((channel) => ({
                       id: channel,
                       ...CHANNELS[channel],

@@ -125,7 +125,7 @@ export function OptionList<T extends OptionId = number>({
   }
 
   function renderLeaf(leaf: OptionListLeaf<T>, nested = false) {
-    const id = `${uid}-${leaf.id}`;
+    const id = `${uid}-leaf-${leaf.id}`;
     return (
       <OptionCard
         key={`leaf-${leaf.id}`}
@@ -273,7 +273,7 @@ export function OptionList<T extends OptionId = number>({
       </div>
       {visible.length === 0 ? (
         <p className="text-muted-foreground px-3 py-2 text-sm">
-          No {noun} match &ldquo;{search.trim()}&rdquo;.
+          {query ? `No ${noun} match “${search.trim()}”.` : `No ${noun} yet.`}
         </p>
       ) : null}
     </div>
