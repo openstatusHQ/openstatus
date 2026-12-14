@@ -18,6 +18,12 @@ export interface SlackThreadEvent {
   id: number;
 }
 
+/**
+ * `claimed`: this caller posts. `in_flight`: another attempt holds the claim,
+ * or died holding it. `delivered`: an earlier attempt posted.
+ */
+export type SlackReservation = "claimed" | "in_flight" | "delivered";
+
 export interface SlackAnchorStore {
   getAnchor(
     event: SlackThreadEvent,
@@ -29,15 +35,20 @@ export interface SlackAnchorStore {
     anchor: SlackThreadAnchor,
   ): Promise<void>;
   clearAnchor(event: SlackThreadEvent, subscriberId: number): Promise<void>;
-  // Atomically claim delivery of (event, subscriber, update). Returns true only
-  // for the caller that wins the claim; concurrent callers get false and must
-  // skip. This is the dedupe reservation — a single atomic op, not a
-  // read-then-write pair, so two dispatchers can't both post the same message.
+  // Atomically claim delivery of (event, subscriber, update): one op, so two
+  // dispatchers can't both post. Only "claimed" may post.
   reserveDelivery(
     event: SlackThreadEvent,
     subscriberId: number,
     updateId: number,
-  ): Promise<boolean>;
+  ): Promise<SlackReservation>;
+  // Mark a claim as posted. An unconfirmed claim expires, so a worker that
+  // died between claiming and posting does not block the retry.
+  confirmDelivery(
+    event: SlackThreadEvent,
+    subscriberId: number,
+    updateId: number,
+  ): Promise<void>;
   // Release a reservation whose post failed, so the delivery can be retried.
   releaseDelivery(
     event: SlackThreadEvent,
@@ -47,6 +58,9 @@ export interface SlackAnchorStore {
 }
 
 const TTL_SECONDS = 90 * 24 * 60 * 60;
+// Longer than one delivery attempt; after it a retry may claim again.
+const CLAIM_TTL_SECONDS = 5 * 60;
+const CLAIM_PENDING = "pending";
 
 function anchorKey(event: SlackThreadEvent, subscriberId: number): string {
   return `slack:${event.kind}:${event.id}:sub:${subscriberId}`;
@@ -86,12 +100,22 @@ export function createRedisAnchorStore(): SlackAnchorStore {
       await getRedis().del(anchorKey(event, subscriberId));
     },
     async reserveDelivery(event, subscriberId, updateId) {
-      const res = await getRedis().set(
-        deliveredKey(event, subscriberId, updateId),
-        1,
-        { ex: TTL_SECONDS, nx: true },
-      );
-      return res === "OK";
+      const key = deliveredKey(event, subscriberId, updateId);
+      const res = await getRedis().set(key, CLAIM_PENDING, {
+        ex: CLAIM_TTL_SECONDS,
+        nx: true,
+      });
+      if (res === "OK") return "claimed";
+      const held = await getRedis().get<unknown>(key);
+      // a claim that expired between the two calls is retried, not re-read
+      return held === null || held === CLAIM_PENDING
+        ? "in_flight"
+        : "delivered";
+    },
+    async confirmDelivery(event, subscriberId, updateId) {
+      await getRedis().set(deliveredKey(event, subscriberId, updateId), 1, {
+        ex: TTL_SECONDS,
+      });
     },
     async releaseDelivery(event, subscriberId, updateId) {
       await getRedis().del(deliveredKey(event, subscriberId, updateId));
@@ -101,7 +125,7 @@ export function createRedisAnchorStore(): SlackAnchorStore {
 
 export function createMemoryAnchorStore(): SlackAnchorStore {
   const anchors = new Map<string, SlackThreadAnchor>();
-  const delivered = new Set<string>();
+  const deliveries = new Map<string, "pending" | "delivered">();
   return {
     async getAnchor(event, subscriberId) {
       return anchors.get(anchorKey(event, subscriberId)) ?? null;
@@ -114,12 +138,16 @@ export function createMemoryAnchorStore(): SlackAnchorStore {
     },
     async reserveDelivery(event, subscriberId, updateId) {
       const key = deliveredKey(event, subscriberId, updateId);
-      if (delivered.has(key)) return false;
-      delivered.add(key);
-      return true;
+      const held = deliveries.get(key);
+      if (held) return held === "pending" ? "in_flight" : "delivered";
+      deliveries.set(key, "pending");
+      return "claimed";
+    },
+    async confirmDelivery(event, subscriberId, updateId) {
+      deliveries.set(deliveredKey(event, subscriberId, updateId), "delivered");
     },
     async releaseDelivery(event, subscriberId, updateId) {
-      delivered.delete(deliveredKey(event, subscriberId, updateId));
+      deliveries.delete(deliveredKey(event, subscriberId, updateId));
     },
   };
 }

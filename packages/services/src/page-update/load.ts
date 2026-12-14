@@ -26,13 +26,6 @@ export type DeliveryRowRef = {
   payload: PageUpdateDeliveryPayload;
 };
 
-export type DeliveryPage = {
-  id: number;
-  name: string;
-  slug: string;
-  customDomain: string | null;
-};
-
 /**
  * What a claim of delivery rows needs, read once for the whole claim. A
  * missing entry means the update or subscriber no longer exists.
@@ -42,7 +35,6 @@ export type PageUpdateDeliveries = {
   updates: Map<string, PageUpdate>;
   /** Every claimed subscriber that still exists, whatever its state. */
   subscribers: Map<number, Subscription>;
-  pages: Map<number, DeliveryPage>;
 };
 
 /** Reads the current text and addresses, so a retry after an edit sends the edit. */
@@ -120,16 +112,9 @@ export async function loadPageUpdateDeliveries(args: {
     }
   }
 
-  const pages = new Map<number, DeliveryPage>();
   const subscriberMap = new Map<number, Subscription>();
   for (const sub of subscribers) {
     if (!sub.page) continue;
-    pages.set(sub.page.id, {
-      id: sub.page.id,
-      name: sub.page.title,
-      slug: sub.page.slug,
-      customDomain: sub.page.customDomain,
-    });
     subscriberMap.set(sub.id, {
       id: sub.id,
       pageId: sub.pageId,
@@ -148,7 +133,7 @@ export async function loadPageUpdateDeliveries(args: {
     });
   }
 
-  return { updates, subscribers: subscriberMap, pages };
+  return { updates, subscribers: subscriberMap };
 }
 
 export type ResolvedDelivery =

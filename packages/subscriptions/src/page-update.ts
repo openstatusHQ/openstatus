@@ -87,7 +87,12 @@ export function buildStatusReportPageUpdate(
   // impacts as of this update: a late dispatch must not show later updates
   const currentImpacts = currentImpactsFromUpdates(
     report.statusReportUpdates
-      .filter((u) => u.date.getTime() <= update.date.getTime())
+      // same (date, id) order as currentImpactsFromUpdates
+      .filter(
+        (u) =>
+          u.date.getTime() < update.date.getTime() ||
+          (u.date.getTime() === update.date.getTime() && u.id <= update.id),
+      )
       .map((u) => ({
         id: u.id,
         date: u.date,

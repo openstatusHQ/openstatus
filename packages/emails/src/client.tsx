@@ -55,7 +55,7 @@ function isRetryableSendError(error: { name: string }): boolean {
   return !NON_RETRYABLE_RESEND_ERRORS.has(error.name);
 }
 
-/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name. */
+/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`). */
 export type PageUpdateBatchResult =
   | { ok: true }
   | { ok: false; code: string; retryable: boolean };

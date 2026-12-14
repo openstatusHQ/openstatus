@@ -5,7 +5,6 @@
 export { forgetCascadedPageUpdates } from "./enqueue";
 export { fanOutPageUpdate, type FanOutResult } from "./fanout";
 export {
-  type DeliveryPage,
   type DeliveryRowRef,
   type PageUpdateDeliveries,
   type ResolvedDelivery,

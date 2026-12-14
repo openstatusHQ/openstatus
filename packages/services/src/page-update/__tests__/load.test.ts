@@ -159,7 +159,7 @@ async function seed(tx: DrizzleTx) {
 }
 
 describe("loadPageUpdateDeliveries", () => {
-  test("reads the updates, pages and subscribers of a claim", async () => {
+  test("reads the updates and subscribers of a claim", async () => {
     await withTestTransaction(async (tx) => {
       const s = await seed(tx);
       const report = (subscriberId: number): PageUpdateDeliveryPayload => ({
@@ -205,13 +205,11 @@ describe("loadPageUpdateDeliveries", () => {
         endsAt: s.to.toISOString(),
       });
 
-      expect(deps.pages.get(s.pageId)).toEqual({
-        id: s.pageId,
-        name: "Acme Status",
-        slug: expect.stringContaining(TEST_PREFIX),
-        customDomain: "status.acme.test",
-      });
       expect(deps.subscribers.get(s.subs.email)).toMatchObject({
+        pageId: s.pageId,
+        pageName: "Acme Status",
+        pageSlug: expect.stringContaining(TEST_PREFIX),
+        customDomain: "status.acme.test",
         channelType: "email",
         email: "reader@example.com",
         token: "tok-1",
@@ -335,6 +333,6 @@ describe("loadPageUpdateDeliveries", () => {
 
   test("an empty claim reads nothing", async () => {
     const deps = await loadPageUpdateDeliveries({ rows: [] });
-    expect(deps.updates.size + deps.subscribers.size + deps.pages.size).toBe(0);
+    expect(deps.updates.size + deps.subscribers.size).toBe(0);
   });
 });

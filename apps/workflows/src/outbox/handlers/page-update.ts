@@ -264,7 +264,11 @@ export function createPageUpdateHandlers(
       for (const lane of DELIVERY_LANES) outbox.wake(lane);
       return { status: "delivered" };
     },
-    onDead,
+    // slices written before the failure still have rows to send
+    onDead(entries) {
+      for (const lane of DELIVERY_LANES) outbox.wake(lane);
+      return onDead(entries);
+    },
   };
 
   const email: Handler<PageUpdateDeliveryPayload, PageUpdateDeliveries> = {
