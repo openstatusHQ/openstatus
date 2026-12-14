@@ -14,9 +14,12 @@ import {
   notificationDeadLetter,
   notificationOutbox,
   notificationTrigger,
+  outbox,
 } from "@openstatus/db/src/schema";
+import type { SettleStatement } from "@openstatus/outbox";
 
 import { withBusyRetry } from "../retry";
+import { monitorNotification, monitorNotificationOrderingKey } from "./kinds";
 
 // Outbox rows are delivery bookkeeping written by the drainer, with no actor:
 // the writes below carry no scope check or audit row.
@@ -279,5 +282,92 @@ export async function discardOutboxRows(ids: number[]): Promise<void> {
     defaultDb
       .delete(notificationOutbox)
       .where(inArray(notificationOutbox.id, ids)),
+  );
+}
+
+// While a workspace moves between `notification_outbox` and the generic
+// `outbox`, one channel can have pending rows in both. Each drainer waits for
+// the other store's rows, so a recovery cannot overtake its alert. Removed
+// with the legacy store.
+
+export type AlertChannel = { monitorId: number; notificationId: number };
+
+export function alertChannelKey(channel: AlertChannel): string {
+  return `${channel.monitorId}:${channel.notificationId}`;
+}
+
+/** Channels among `channels` with a pending row in `notification_outbox`. */
+export async function listChannelsPendingInLegacyOutbox(
+  channels: AlertChannel[],
+): Promise<Set<string>> {
+  if (channels.length === 0) return new Set();
+  const rows = await withBusyRetry(() =>
+    defaultDb
+      .selectDistinct({
+        monitorId: notificationOutbox.monitorId,
+        notificationId: notificationOutbox.notificationId,
+      })
+      .from(notificationOutbox)
+      .where(
+        and(
+          eq(notificationOutbox.deliveryStatus, "pending"),
+          inArray(notificationOutbox.monitorId, [
+            ...new Set(channels.map((channel) => channel.monitorId)),
+          ]),
+        ),
+      )
+      .all(),
+  );
+  return new Set(rows.map(alertChannelKey));
+}
+
+/** Channels among `channels` with a pending `monitor.notification` row in `outbox`. */
+export async function listChannelsPendingInGenericOutbox(
+  channels: AlertChannel[],
+): Promise<Set<string>> {
+  if (channels.length === 0) return new Set();
+  const keys = new Map(
+    channels.map((channel) => [
+      monitorNotificationOrderingKey(channel.monitorId, channel.notificationId),
+      alertChannelKey(channel),
+    ]),
+  );
+  const rows = await withBusyRetry(() =>
+    defaultDb
+      .selectDistinct({ orderingKey: outbox.orderingKey })
+      .from(outbox)
+      .where(
+        and(
+          eq(outbox.kind, monitorNotification.kind),
+          eq(outbox.deliveryStatus, "pending"),
+          inArray(outbox.orderingKey, [...keys.keys()]),
+        ),
+      )
+      .all(),
+  );
+  return new Set(
+    rows
+      .map((row) => (row.orderingKey ? keys.get(row.orderingKey) : undefined))
+      .filter((key): key is string => key !== undefined),
+  );
+}
+
+/**
+ * The `notification_trigger` rows of delivered alerts, as statements for the
+ * settle batch. Guarded by existence: the monitor or the notification can be
+ * deleted mid-send, and a foreign key failure would undo the settle.
+ */
+export function notificationTriggerStatements(
+  rows: (AlertChannel & { cronTimestamp: number })[],
+): SettleStatement[] {
+  return rows.map((row) =>
+    defaultDb.run(sql`
+      INSERT INTO ${notificationTrigger} (monitor_id, notification_id, cron_timestamp)
+      SELECT ${monitor.id}, ${notification.id}, ${row.cronTimestamp}
+      FROM ${monitor}, ${notification}
+      WHERE ${monitor.id} = ${row.monitorId}
+        AND ${notification.id} = ${row.notificationId}
+      ON CONFLICT DO NOTHING
+    `),
   );
 }

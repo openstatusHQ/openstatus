@@ -10,6 +10,11 @@ export {
   pruneNotificationOutbox,
 } from "./outbox-retention";
 export {
+  type AlertChannel,
+  alertChannelKey,
+  listChannelsPendingInGenericOutbox,
+  listChannelsPendingInLegacyOutbox,
+  notificationTriggerStatements,
   claimOutboxRows,
   deadLetterOutboxRows,
   discardOutboxRows,
@@ -22,6 +27,12 @@ export {
   settleDeliveredOutboxRows,
   settleSkippedOutboxRows,
 } from "./outbox";
+export {
+  type MonitorNotificationPayload,
+  monitorNotification,
+  monitorNotificationOrderingKey,
+  monitorSubjectKey,
+} from "./kinds";
 export { loadSmsQuotaBlocked } from "./sms-quota";
 export { listMonitorNotificationTargets } from "./targets";
 export {

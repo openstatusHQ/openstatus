@@ -6,12 +6,14 @@ import {
   pageComponent,
   privateLocationToMonitors,
 } from "@openstatus/db/src/schema";
+import { cancel } from "@openstatus/outbox";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
+import { monitorSubjectKey } from "../notification/kinds";
 import { monitorAuditSnapshot } from "./internal";
 import { DeleteMonitorInput, DeleteMonitorsInput } from "./schemas";
 
@@ -49,6 +51,8 @@ export async function deleteMonitor(args: {
       .set({ deletedAt: new Date(), active: false })
       .where(eq(monitor.id, existing.id));
     await resolveOpenMonitorIncidents({ tx, ctx, monitorIds: [existing.id] });
+    // an alert still pending for a deleted monitor is not sent
+    await cancel(tx, { subjectKey: monitorSubjectKey(existing.id) });
     await tx
       .delete(monitorTagsToMonitors)
       .where(eq(monitorTagsToMonitors.monitorId, existing.id));
@@ -130,6 +134,9 @@ export async function deleteMonitors(args: {
         ),
       );
     await resolveOpenMonitorIncidents({ tx, ctx, monitorIds: ids });
+    for (const id of ids) {
+      await cancel(tx, { subjectKey: monitorSubjectKey(id) });
+    }
     await tx
       .delete(monitorTagsToMonitors)
       .where(inArray(monitorTagsToMonitors.monitorId, ids));
