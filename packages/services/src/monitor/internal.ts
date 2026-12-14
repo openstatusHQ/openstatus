@@ -350,7 +350,9 @@ export function assertSchedulingWithinPlan(
     !regions.every(
       (r) =>
         stored.has(r) ||
-        limits.regions.includes(r as (typeof limits)["regions"][number]),
+        // A workspace's stored list can still name a retired region.
+        (!regionDict[r as keyof typeof regionDict]?.deprecated &&
+          limits.regions.includes(r as (typeof limits)["regions"][number])),
     )
   ) {
     throw new LimitExceededError("regions", limits.regions.length);

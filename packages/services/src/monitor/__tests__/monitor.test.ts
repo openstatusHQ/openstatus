@@ -1728,6 +1728,33 @@ describe("duplicate regions", () => {
     });
   });
 
+  test("a retired region in the workspace's list cannot be newly selected", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx: ServiceContext = {
+        ...teamCtx,
+        db: tx,
+        workspace: {
+          ...teamCtx.workspace,
+          limits: {
+            ...teamCtx.workspace.limits,
+            regions: [...teamCtx.workspace.limits.regions, "hkg"],
+          },
+        },
+      };
+      await expect(create(ctx, ["ams", "hkg"])).rejects.toThrow(
+        LimitExceededError,
+      );
+
+      const row = await create(ctx, ["ams"]);
+      await expect(
+        updateMonitorConfig({
+          ctx,
+          input: { id: row.id, regions: ["ams", "hkg"] },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
   // A workspace whose stored region list lacks a region create gave a monitor.
   async function createOutsideRegionList(tx: DrizzleTx) {
     const row = await create({ ...teamCtx, db: tx }, ["ams", "koyeb_fra"]);
