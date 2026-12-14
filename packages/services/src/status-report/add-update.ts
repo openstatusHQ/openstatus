@@ -11,6 +11,7 @@ import {
   withTransaction,
 } from "../context";
 import { ConflictError, InternalServiceError } from "../errors";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
@@ -110,6 +111,15 @@ export async function addStatusReportUpdate(args: {
       tx,
       statusReportUpdateId: newUpdate.id,
       componentImpacts: writtenImpacts,
+    });
+
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "status_report_update",
+      update: newUpdate,
+      pageId: report.pageId,
     });
 
     // derived, not assigned — a back-dated update must not win

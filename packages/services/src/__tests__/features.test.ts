@@ -5,7 +5,7 @@ import { type Feature, isFeatureEnabled, requireFeature } from "../features";
 import type { Workspace } from "../types";
 
 const none = new Set<string>();
-// No feature is registered right now; cast a placeholder to exercise the logic.
+// A placeholder outside the registry, so the logic is tested apart from it.
 const feature = "test-feature" as Feature;
 
 describe("isFeatureEnabled", () => {

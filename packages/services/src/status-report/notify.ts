@@ -3,8 +3,12 @@ import { statusReport, statusReportUpdate } from "@openstatus/db/src/schema";
 import { dispatchStatusReportUpdate } from "@openstatus/subscriptions";
 
 import { requireScope } from "../auth";
-import type { ServiceContext } from "../context";
+import { type ServiceContext, withTransaction } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
+import {
+  enqueuePageUpdateFanoutIfCurrent,
+  isSubscriberOutboxEnabled,
+} from "../page-update/enqueue";
 import { NotifyStatusReportInput } from "./schemas";
 
 /**
@@ -17,9 +21,14 @@ import { NotifyStatusReportInput } from "./schemas";
  *   - Workspace owns the target update (via join to the parent report).
  *   - Plan has `status-subscribers` enabled — otherwise no-op.
  *
- * Returns `true` when the update was dispatched, `false` when it was skipped
- * (plan without subscribers, or a report not attached to a page).
+ * With the `subscriber-outbox` flag on it enqueues the update's fan-out row
+ * instead, under the same dedup key the mutation's `notify` writes, so calling
+ * it for an update that was already enqueued is a no-op.
+ *
+ * Returns `true` when the update was dispatched or enqueued, `false` when it
+ * was skipped (plan without subscribers, or a report not attached to a page).
  */
+// oxlint-disable-next-line openstatus/services-mutation-guards -- the only write is the outbox row for an update audited when it was created
 export async function notifyStatusReport(args: {
   ctx: ServiceContext;
   input: NotifyStatusReportInput;
@@ -32,6 +41,7 @@ export async function notifyStatusReport(args: {
   const row = await db
     .select({
       updateId: statusReportUpdate.id,
+      createdAt: statusReportUpdate.createdAt,
       reportWorkspaceId: statusReport.workspaceId,
       reportPageId: statusReport.pageId,
     })
@@ -59,6 +69,19 @@ export async function notifyStatusReport(args: {
   }
   // The dispatcher silently drops reports without a page.
   if (!row.reportPageId) return false;
+
+  if (isSubscriberOutboxEnabled(ctx.workspace)) {
+    const pageId = row.reportPageId;
+    return withTransaction(ctx, (tx) =>
+      enqueuePageUpdateFanoutIfCurrent({
+        tx,
+        ctx,
+        type: "status_report_update",
+        update: { id: input.statusReportUpdateId, createdAt: row.createdAt },
+        pageId,
+      }),
+    );
+  }
 
   await dispatchStatusReportUpdate(input.statusReportUpdateId);
   return true;

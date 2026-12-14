@@ -16,7 +16,17 @@ interface RecordedCall {
   text?: string;
 }
 
-function makeClient(opts: { failPostWith?: string } = {}) {
+function slackError(code: string) {
+  const error = new Error("slack error") as Error & {
+    data?: { error?: string };
+  };
+  error.data = { error: code };
+  return error;
+}
+
+function makeClient(
+  opts: { failPostWith?: string; failUpdateWith?: string } = {},
+) {
   const calls: RecordedCall[] = [];
   let counter = 0;
   const client: SlackClient = {
@@ -27,18 +37,13 @@ function makeClient(opts: { failPostWith?: string } = {}) {
         thread_ts: args.thread_ts,
         text: (args as { text?: string }).text,
       });
-      if (opts.failPostWith) {
-        const error = new Error("slack error") as Error & {
-          data?: { error?: string };
-        };
-        error.data = { error: opts.failPostWith };
-        throw error;
-      }
+      if (opts.failPostWith) throw slackError(opts.failPostWith);
       counter += 1;
       return { ts: `1700000000.000${counter}` };
     },
     async update(args) {
       calls.push({ method: "update", channel: args.channel, ts: args.ts });
+      if (opts.failUpdateWith) throw slackError(opts.failUpdateWith);
       return { ts: args.ts };
     },
   };
@@ -361,16 +366,173 @@ describe("validateSlackConfig", () => {
 describe("reserveDelivery (memory store)", () => {
   test("only the first reservation for a key wins", async () => {
     const store = createMemoryAnchorStore();
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe(true);
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe(false);
+    expect(await store.reserveDelivery(REPORT, 2, 3, "a")).toBe("claimed");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("in_flight");
     // A different updateId is an independent reservation.
-    expect(await store.reserveDelivery(REPORT, 2, 4)).toBe(true);
+    expect(await store.reserveDelivery(REPORT, 2, 4, "b")).toBe("claimed");
+  });
+
+  test("a confirmed reservation reads as delivered", async () => {
+    const store = createMemoryAnchorStore();
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("delivered");
   });
 
   test("releaseDelivery makes the key reservable again", async () => {
     const store = createMemoryAnchorStore();
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe(true);
-    await store.releaseDelivery(REPORT, 2, 3);
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe(true);
+    expect(await store.reserveDelivery(REPORT, 2, 3, "a")).toBe("claimed");
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("claimed");
+  });
+
+  test("an attempt that lost its claim cannot release or confirm the next one", async () => {
+    const store = createMemoryAnchorStore();
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    // a's claim expired and b claimed
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    await store.reserveDelivery(REPORT, 2, 3, "b");
+
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("in_flight");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("in_flight");
+
+    await store.confirmDelivery(REPORT, 2, 3, "b");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("delivered");
+  });
+
+  test("a claim that expired unclaimed is still confirmed", async () => {
+    const store = createMemoryAnchorStore();
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("delivered");
+  });
+});
+
+describe("createSlackChannel deliver", () => {
+  function channelWith(
+    opts: {
+      failPostWith?: string;
+      failUpdateWith?: string;
+      token?: string | null;
+    } = {},
+  ) {
+    const { client, calls } = makeClient({
+      failPostWith: opts.failPostWith,
+      failUpdateWith: opts.failUpdateWith,
+    });
+    const unsubscribed: number[] = [];
+    const store = createMemoryAnchorStore();
+    const channel = createSlackChannel({
+      store,
+      createClient: () => client,
+      getBotToken: async () =>
+        opts.token === undefined ? "xoxb-test" : opts.token,
+      softUnsubscribe: async (id) => {
+        unsubscribed.push(id);
+      },
+    });
+    return { channel, calls, unsubscribed, store };
+  }
+
+  test("delivers, then reports the same update as a duplicate", async () => {
+    const { channel, calls } = channelWith();
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "delivered",
+    });
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "duplicate",
+    });
+    expect(calls.filter((c) => c.method === "post")).toHaveLength(1);
+  });
+
+  test("a gone channel is reported with its code and unsubscribes", async () => {
+    const { channel, unsubscribed } = channelWith({
+      failPostWith: "channel_not_found",
+    });
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "channel_gone",
+      code: "channel_not_found",
+    });
+    expect(unsubscribed).toEqual([1]);
+  });
+
+  test("a revoked token is reported and leaves the subscriber", async () => {
+    const { channel, unsubscribed } = channelWith({
+      failPostWith: "token_revoked",
+    });
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "token_invalid",
+      code: "token_revoked",
+    });
+    expect(unsubscribed).toEqual([]);
+  });
+
+  test("a reply that posted is delivered even when the root re-render finds the token revoked", async () => {
+    const { channel, calls } = channelWith({ failUpdateWith: "token_revoked" });
+    await channel.deliver(makeSub(), makeUpdate());
+    const result = await channel.deliver(
+      makeSub(),
+      makeUpdate({ updateId: 101, status: "identified" }),
+    );
+    expect(result).toEqual({
+      status: "delivered",
+      tokenInvalid: "token_revoked",
+    });
+    expect(calls.filter((c) => c.thread_ts)).toHaveLength(2);
+  });
+
+  test("any other error fails and releases the reservation", async () => {
+    const { channel, store } = channelWith({ failPostWith: "ratelimited" });
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "failed",
+      code: "ratelimited",
+    });
+    expect(await store.reserveDelivery(REPORT, 1, 100, "next")).toBe("claimed");
+  });
+
+  test("a root that posted is not posted again when the anchor write throws", async () => {
+    const { channel, calls, store } = channelWith();
+    store.setAnchor = async () => {
+      throw new Error("redis down");
+    };
+    await expect(channel.deliver(makeSub(), makeUpdate())).rejects.toThrow(
+      "redis down",
+    );
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "duplicate",
+    });
+    expect(calls.filter((c) => c.method === "post")).toHaveLength(1);
+  });
+
+  test("a claim left by a worker that died before posting is retried, not reported delivered", async () => {
+    const { channel, calls, store } = channelWith();
+    await store.reserveDelivery(REPORT, 1, 100, "died");
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "failed",
+      code: "in_flight",
+    });
+    expect(calls).toHaveLength(0);
+    // the claim expires in Redis; a release stands in for that here
+    await store.releaseDelivery(REPORT, 1, 100, "died");
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "delivered",
+    });
+  });
+
+  test("no bot token, or no channel, is reported without a post", async () => {
+    const { channel, calls } = channelWith({ token: null });
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "no_token",
+    });
+    expect(
+      await channel.deliver(
+        makeSub({ slackChannelId: undefined }),
+        makeUpdate(),
+      ),
+    ).toEqual({ status: "invalid", reason: "missing_channel_or_team" });
+    expect(calls).toHaveLength(0);
   });
 });

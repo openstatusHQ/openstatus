@@ -10,6 +10,10 @@ import {
 } from "../context";
 import { ConflictError } from "../errors";
 import { unlinkIncidentFromStatusReport } from "../incident/link-status-report";
+import {
+  forgetCascadedPageUpdates,
+  forgetPageUpdateDeliveries,
+} from "../page-update/enqueue";
 import { recomputeReportStatus } from "./derive-status";
 import { getReportInWorkspace, getReportUpdateInWorkspace } from "./internal";
 import {
@@ -40,6 +44,11 @@ export async function deleteStatusReport(args: {
       tx,
       ctx,
       statusReportId: report.id,
+    });
+    // the cascade removes the updates; nothing may be sent for them after
+    await forgetCascadedPageUpdates({
+      tx,
+      scope: { statusReportId: report.id },
     });
     await tx.delete(statusReport).where(eq(statusReport.id, report.id));
 
@@ -83,6 +92,11 @@ export async function deleteStatusReportUpdate(args: {
     await tx
       .delete(statusReportUpdate)
       .where(eq(statusReportUpdate.id, existing.id));
+    await forgetPageUpdateDeliveries({
+      tx,
+      type: "status_report_update",
+      updates: [existing],
+    });
 
     // deleting the latest update hands the status back to the one before it
     await recomputeReportStatus(tx, existing.statusReportId, {

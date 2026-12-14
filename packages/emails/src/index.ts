@@ -34,3 +34,4 @@ export {
 export { sendIncidentCommander } from "./incident";
 
 export { EmailClient } from "./client";
+export type { PageUpdateBatchResult } from "./client";

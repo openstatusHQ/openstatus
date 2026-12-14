@@ -2,7 +2,11 @@ import type { ServiceContext } from "./context";
 import { ForbiddenError } from "./errors";
 import type { Workspace } from "./types";
 
-const featureWorkspaces = {} satisfies Record<string, ReadonlyArray<number>>;
+const featureWorkspaces = {
+  // Status report and maintenance mutations enqueue subscriber notifications
+  // on the outbox instead of dispatching inline. Removed with the inline path.
+  "subscriber-outbox": [],
+} satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;
 

@@ -8,6 +8,7 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { MaintenanceUpdate } from "../types";
 import { getMaintenanceInWorkspace } from "./internal";
 import { AddMaintenanceUpdateInput } from "./schemas";
@@ -41,6 +42,15 @@ export async function addMaintenanceUpdate(args: {
       .get();
 
     await touchMaintenance(tx, record.id, actorUserId);
+
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "maintenance_update",
+      update: created,
+      pageId: record.pageId,
+    });
 
     await emitAudit(tx, ctx, {
       action: "maintenance_update.create",

@@ -403,6 +403,7 @@ export const createStatusReportTool: AgentTool<
         componentImpacts: input.componentImpacts,
         date: input.date ? new Date(input.date) : new Date(),
         incidentId: input.incidentId,
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -530,6 +531,7 @@ export const addStatusReportUpdateTool: AgentTool<
           input.componentImpacts,
         ),
         date: input.date ? new Date(input.date) : undefined,
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -727,6 +729,7 @@ export const resolveStatusReportTool: AgentTool<
         statusReportId: input.statusReportId,
         message: input.message,
         date: input.date ? new Date(input.date) : undefined,
+        notify: input.notify,
       },
     });
     let notified = false;
