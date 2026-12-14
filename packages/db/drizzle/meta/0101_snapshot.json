@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b1b667a2-9771-457c-b894-21a6559677f9",
+  "id": "fa56cd28-b8ab-4241-9b80-eb74ab652a7c",
   "prevId": "72c81f4a-cd68-4753-b47d-df2dd0cfb6f4",
   "tables": {
     "workspace": {
@@ -7615,7 +7615,7 @@
           "type": "integer",
           "primaryKey": true,
           "notNull": true,
-          "autoincrement": false
+          "autoincrement": true
         },
         "outbox_id": {
           "name": "outbox_id",

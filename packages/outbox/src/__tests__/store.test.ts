@@ -244,9 +244,10 @@ describe("settling", () => {
     const row = await insertRow({ kind, subjectKey });
     await claim("worker-a");
     const before = now();
-    await store.reschedule([
-      { id: row.id, error: "x".repeat(3000), delaySeconds: 600 },
-    ]);
+    await store.reschedule(
+      [{ id: row.id, error: "x".repeat(3000), delaySeconds: 600 }],
+      "worker-a",
+    );
     expect(await claim("worker-a")).toEqual([]);
 
     const stored = await getRow(row.id);
@@ -258,10 +259,31 @@ describe("settling", () => {
     expect(stored?.attempts).toBe(1);
   });
 
+  test("a worker that lost its lease cannot reschedule or release the row", async () => {
+    const row = await insertRow({ kind, subjectKey });
+    await claim("worker-a");
+    // worker-a's lease lapsed and a peer took the row
+    await db
+      .update(outbox)
+      .set({ lockedUntil: now() - 1 })
+      .where(eq(outbox.id, row.id));
+    expect(ids(await claim("worker-b"))).toEqual([row.id]);
+
+    await store.reschedule(
+      [{ id: row.id, error: "late", delaySeconds: 600 }],
+      "worker-a",
+    );
+    await store.release([row.id], "worker-a");
+
+    const stored = await getRow(row.id);
+    expect(stored).toMatchObject({ lockedBy: "worker-b", lastError: null });
+    expect(stored?.lockedUntil).toBeGreaterThan(now());
+  });
+
   test("release hands rows back", async () => {
     const row = await insertRow({ kind, subjectKey });
     await claim("worker-a");
-    await store.release([row.id]);
+    await store.release([row.id], "worker-a");
     expect(ids(await claim("worker-b"))).toEqual([row.id]);
   });
 
@@ -306,9 +328,10 @@ describe("settling", () => {
 
     await store.settleDelivered([sent.id]);
     await store.settleSkipped([{ id: skipped.id, reason: "nope" }]);
-    await store.reschedule([
-      { id: retried.id, error: "down", delaySeconds: 5 },
-    ]);
+    await store.reschedule(
+      [{ id: retried.id, error: "down", delaySeconds: 5 }],
+      "worker-a",
+    );
 
     expect(await getRow(sent.id)).toMatchObject({
       deliveryStatus: "settled",
@@ -327,7 +350,10 @@ describe("settling", () => {
     const row = await insertRow({ kind, subjectKey });
     await store.settleSkipped([{ id: row.id, reason: "first" }]);
     await store.settleDelivered([row.id]);
-    await store.reschedule([{ id: row.id, error: "x", delaySeconds: 5 }]);
+    await store.reschedule(
+      [{ id: row.id, error: "x", delaySeconds: 5 }],
+      "worker-a",
+    );
     expect(await getRow(row.id)).toMatchObject({
       outcome: "skipped",
       lastError: "first",
@@ -599,9 +625,9 @@ describe("prune", () => {
       .set({ diedAt: 1_000 })
       .where(eq(outboxDeadLetter.outboxId, a.id));
 
-    expect(
-      await store.pruneDeadLetters({ cutoff: t - 60, batch: 1000 }),
-    ).toBeGreaterThanOrEqual(1);
+    // No count asserted: retention is global, and another suite's run may
+    // have taken this dead letter first.
+    await store.pruneDeadLetters({ cutoff: t - 60, batch: 1000 });
     const left = await db
       .select({ outboxId: outboxDeadLetter.outboxId })
       .from(outboxDeadLetter)
@@ -623,6 +649,11 @@ describe("row ids", () => {
       sql`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'outbox'`,
     );
     expect(table?.sql).toMatch(/`id` integer PRIMARY KEY AUTOINCREMENT/i);
+    // retention deletes dead letters by their own id
+    const dead = await db.get<{ sql: string }>(
+      sql`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'outbox_dead_letter'`,
+    );
+    expect(dead?.sql).toMatch(/`id` integer PRIMARY KEY AUTOINCREMENT/i);
   });
 
   test("a deleted row's id is not given to the next row", async () => {

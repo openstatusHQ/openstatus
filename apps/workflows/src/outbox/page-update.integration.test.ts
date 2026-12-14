@@ -68,15 +68,21 @@ function suiteStore(): Store {
     async claim(args) {
       const rows = await real.claim(args);
       const foreign = rows.filter((r) => r.workspaceId !== workspaceId);
-      if (foreign.length > 0) await real.release(foreign.map((r) => r.id));
+      if (foreign.length > 0) {
+        await real.release(
+          foreign.map((r) => r.id),
+          args.workerId,
+        );
+      }
       return rows.filter((r) => r.workspaceId === workspaceId);
     },
-    reschedule(entries) {
+    reschedule(entries, workerId) {
       return real.reschedule(
         entries.map((e) => ({
           ...e,
           delaySeconds: e.delaySeconds + AHEAD_MS / 1000,
         })),
+        workerId,
       );
     },
   };
