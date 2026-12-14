@@ -141,6 +141,18 @@
       "import": "./src/page-access/cookie-key.ts",
       "types": "./src/page-access/cookie-key.ts"
     },
+    "./page-update": {
+      "import": "./src/page-update/index.ts",
+      "types": "./src/page-update/index.ts"
+    },
+    "./page-update/kinds": {
+      "import": "./src/page-update/kinds.ts",
+      "types": "./src/page-update/kinds.ts"
+    },
+    "./page-update/delivery-status": {
+      "import": "./src/page-update/delivery-status.ts",
+      "types": "./src/page-update/delivery-status.ts"
+    },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"

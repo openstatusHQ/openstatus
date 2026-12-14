@@ -88,6 +88,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
               req.incidentId === undefined
                 ? undefined
                 : parseId(req.incidentId, "incident id"),
+            notify: req.notify,
           },
         });
 
@@ -239,6 +240,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
               message: req.message,
               date: req.date ? parseDate(req.date) : undefined,
               componentImpacts: parseComponentImpacts(req.componentImpacts),
+              notify: req.notify,
             },
           });
 

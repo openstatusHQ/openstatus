@@ -35,6 +35,7 @@ export const maintenanceRouter = createTRPCRouter({
             maintenanceId: input.maintenanceId,
             message: input.message,
             date: input.date,
+            notify: input.notifySubscribers ?? false,
           },
         });
         return { ...update, notifySubscribers: input.notifySubscribers };
@@ -146,6 +147,7 @@ export const maintenanceRouter = createTRPCRouter({
             to: input.endDate,
             pageId: input.pageId,
             pageComponentIds: input.pageComponents ?? [],
+            notify: input.notifySubscribers ?? false,
           },
         });
         // subscriberNotification.maintenance is keyed by update id

@@ -1,5 +1,6 @@
 import { getLogger } from "@logtape/logtape";
 import {
+  isFeatureEnabled,
   type ServiceContext,
   ServiceError,
   withTransaction,
@@ -1102,8 +1103,13 @@ export async function submitStatusPage(
         tool,
         ctx: txCtx,
         draftInput: write.input,
-        // Subscriber fan-out can outlast Slack's 3s window: it runs after the ack.
-        flags: { notify: false },
+        // Inline fan-out can outlast Slack's 3s window: it runs after the ack.
+        // On the outbox the mutation only writes a row, so `notify` rides in
+        // the write; the call after the ack then enqueues the same key, a no-op.
+        flags: {
+          notify:
+            notify && isFeatureEnabled(ctx.workspace, "subscriber-outbox"),
+        },
       });
       await backdateIncident(txCtx, meta.incidentId, write.startedAt);
       return written;

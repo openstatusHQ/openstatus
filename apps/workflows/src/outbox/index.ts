@@ -7,6 +7,8 @@ import {
   createOutbox,
 } from "@openstatus/outbox";
 
+import { attachPageUpdateHandlers } from "./handlers";
+
 const logtape = getLogger(["workflow", "outbox"]);
 
 const logger: OutboxLogger = {
@@ -20,8 +22,8 @@ export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
  * `fanout` is the only lane that polls: its rows are written by mutations
- * outside workflows. Rows for the other lanes are written inside workflows,
- * which wakes them in process.
+ * outside workflows. The fan-out handler wakes `subscribers` (email) and
+ * `hooks` (webhook, Slack) in process for the rows it writes.
  */
 export const LANES = {
   alerts: { batch: 20, concurrency: 5 },
@@ -41,11 +43,12 @@ let instance: WorkflowsOutbox | null = null;
 
 /**
  * Takes the client as an argument so importing this module opens no connection.
- * No handlers are attached yet, so the instance makes no queries.
+ * `alerts` has no handler yet: `checker/outbox.ts` still delivers monitor alerts.
  */
 export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   if (instance) return instance;
   instance = createOutbox<Lane>({ db, lanes: LANES, logger });
+  attachPageUpdateHandlers(instance);
   return instance;
 }
 

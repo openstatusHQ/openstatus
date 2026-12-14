@@ -1,4 +1,4 @@
-import { EmailClient } from "@openstatus/emails";
+import { EmailClient, type PageUpdateBatchResult } from "@openstatus/emails";
 import { z } from "zod";
 
 import type { PageUpdate, Subscription } from "../types";
@@ -84,34 +84,59 @@ export async function sendEmailNotifications(
   if (validSubscriptions.length === 0) return;
 
   const firstSub = validSubscriptions[0];
+  const payloadHash = pageUpdateEmailFingerprint(
+    validSubscriptions,
+    pageUpdate,
+  );
 
-  const payloadHash = fingerprint(
+  const client = getEmailClient();
+  await client.sendPageUpdate({
+    ...pageUpdateEmailContent(firstSub, pageUpdate),
+    subscribers: validSubscriptions.map((sub) => ({
+      email: sub.email,
+      token: sub.token,
+    })),
+    idempotencyKey: `${idempotencyKeyFor(pageUpdate)}:${payloadHash}`,
+  });
+}
+
+/**
+ * A fingerprint of what one batch call renders and to whom: the recipients'
+ * addresses and tokens, the page and the update's content. Subscribers
+ * without an email or token are left out, as they are not sent to.
+ */
+export function pageUpdateEmailFingerprint(
+  subscriptions: Subscription[],
+  pageUpdate: PageUpdate,
+): string {
+  const valid = subscriptions.filter(hasEmailAndToken);
+  const first = valid[0];
+  return fingerprint(
     JSON.stringify([
-      validSubscriptions.map((sub) => [sub.email, sub.token]),
-      firstSub.pageName,
-      firstSub.pageSlug,
-      firstSub.customDomain ?? null,
+      valid.map((sub) => [sub.email, sub.token]),
+      first?.pageName ?? null,
+      first?.pageSlug ?? null,
+      first?.customDomain ?? null,
       pageUpdate.title,
       pageUpdate.status,
       pageUpdate.message,
       pageUpdate.date,
-      // the maintenance window is rendered instead of `date` below
+      // the maintenance window is rendered instead of `date`
       pageUpdate.startsAt ?? null,
       pageUpdate.endsAt ?? null,
       pageUpdate.pageComponents,
       pageUpdate.componentsWithImpact?.map((c) => c.impact),
     ]),
   );
+}
 
-  const client = getEmailClient();
-  await client.sendPageUpdate({
-    subscribers: validSubscriptions.map((sub) => ({
-      email: sub.email,
-      token: sub.token,
-    })),
-    pageTitle: firstSub.pageName,
-    pageSlug: firstSub.pageSlug,
-    customDomain: firstSub.customDomain,
+// What every recipient of one update shares; the page fields come from any
+// one subscriber, since they all subscribe to the update's page.
+function pageUpdateEmailContent(page: Subscription, pageUpdate: PageUpdate) {
+  return {
+    pageTitle: page.pageName,
+    pageSlug: page.pageSlug,
+    customDomain: page.customDomain,
     reportTitle: pageUpdate.title,
     status: pageUpdate.status,
     message: pageUpdate.message,
@@ -121,6 +146,26 @@ export async function sendEmailNotifications(
     endsAt: pageUpdate.endsAt,
     pageComponents: pageUpdate.pageComponents,
     componentImpacts: pageUpdate.componentsWithImpact,
-    idempotencyKey: `${idempotencyKeyFor(pageUpdate)}:${payloadHash}`,
+  };
+}
+
+/**
+ * One Resend batch call for exactly these subscribers of one update, for the
+ * outbox: no chunking, no in-process retry, the caller's idempotency key.
+ * Subscribers without an email or token are not sent to.
+ */
+export async function sendEmailBatchDelivery(args: {
+  subscriptions: Subscription[];
+  pageUpdate: PageUpdate;
+  idempotencyKey: string;
+  signal?: AbortSignal;
+}): Promise<PageUpdateBatchResult> {
+  const valid = args.subscriptions.filter(hasEmailAndToken);
+  if (valid.length === 0) return { ok: true };
+  return getEmailClient().sendPageUpdateBatch({
+    ...pageUpdateEmailContent(valid[0], args.pageUpdate),
+    subscribers: valid.map((sub) => ({ email: sub.email, token: sub.token })),
+    idempotencyKey: args.idempotencyKey,
+    signal: args.signal,
   });
 }

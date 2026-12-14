@@ -133,6 +133,93 @@ describe("EmailClient.sendPageUpdate - idempotency & chunking", () => {
   });
 });
 
+describe("EmailClient.sendPageUpdateBatch", () => {
+  let client: EmailClient;
+  let batchSend: MockInstance;
+
+  beforeEach(() => {
+    client = new EmailClient({
+      apiKey: "re_test_123",
+      retryBackoff: "0 millis",
+    });
+    batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+  });
+
+  afterEach(() => {
+    batchSend.mockRestore();
+  });
+
+  function batchReq(n: number) {
+    const { subscribers: _, ...rest } = baseReq();
+    return { ...rest, subscribers: makeSubscribers(n), idempotencyKey: "k-1" };
+  }
+
+  test("sends exactly the given recipients in one call with the given key", async () => {
+    expect(await client.sendPageUpdateBatch(batchReq(100))).toEqual({
+      ok: true,
+    });
+    expect(batchSend).toHaveBeenCalledTimes(1);
+    expect(batchSend.mock.calls[0][0]).toHaveLength(100);
+    expect(batchSend.mock.calls[0][1]).toEqual({
+      idempotencyKey: "k-1",
+      signal: undefined,
+    });
+  });
+
+  test("passes the caller's abort signal to the request", async () => {
+    const controller = new AbortController();
+    await client.sendPageUpdateBatch({
+      ...batchReq(1),
+      signal: controller.signal,
+    });
+    expect(batchSend.mock.calls[0][1]).toEqual({
+      idempotencyKey: "k-1",
+      signal: controller.signal,
+    });
+  });
+
+  test("refuses more than one Resend batch instead of chunking", async () => {
+    expect(await client.sendPageUpdateBatch(batchReq(101))).toEqual({
+      ok: false,
+      code: "too_many_recipients",
+      retryable: false,
+    });
+    expect(batchSend).not.toHaveBeenCalled();
+  });
+
+  test("a failure is returned with its code and not retried in process", async () => {
+    batchSend.mockImplementation(() => Promise.resolve(fail));
+    expect(await client.sendPageUpdateBatch(batchReq(2))).toEqual({
+      ok: false,
+      code: "application_error",
+      retryable: true,
+    });
+    expect(batchSend).toHaveBeenCalledTimes(1);
+  });
+
+  test("a deterministic rejection is not retryable", async () => {
+    batchSend.mockImplementation(() => Promise.resolve(idempotencyConflict));
+    expect(await client.sendPageUpdateBatch(batchReq(1))).toEqual({
+      ok: false,
+      code: "invalid_idempotent_request",
+      retryable: false,
+    });
+  });
+
+  test("a thrown request is retryable and carries no recipient", async () => {
+    batchSend.mockImplementation(() =>
+      Promise.reject(new Error("fetch failed for user-0@example.com")),
+    );
+    expect(await client.sendPageUpdateBatch(batchReq(1))).toEqual({
+      ok: false,
+      code: "request_failed",
+      retryable: true,
+    });
+  });
+});
+
 describe("EmailClient.sendMonitorAlert", () => {
   let client: EmailClient;
   let send: MockInstance;
