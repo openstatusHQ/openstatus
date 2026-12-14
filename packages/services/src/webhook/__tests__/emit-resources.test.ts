@@ -28,12 +28,7 @@ import {
   deleteNotification,
   updateNotification,
 } from "../../notification";
-import {
-  createPage,
-  deletePage,
-  newPage,
-  updatePageGeneral,
-} from "../../page";
+import { createPage, deletePage, newPage, updatePageGeneral } from "../../page";
 import {
   createPageComponent,
   deletePageComponent,
