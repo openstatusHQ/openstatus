@@ -54,7 +54,10 @@ process.once("SIGTERM", () => {
       const stopped = await Promise.allSettled([
         shutdownOutbox(),
         outbox.stop(OUTBOX_STOP_GRACE_MS),
-        drainScheduledTasks(env().NOTIFICATION_TIMEOUT_MS + 5_000),
+        // Capped: a raised NOTIFICATION_TIMEOUT_MS must not outlast the kill.
+        drainScheduledTasks(
+          Math.min(env().NOTIFICATION_TIMEOUT_MS + 5_000, OUTBOX_STOP_GRACE_MS),
+        ),
       ]);
       for (const result of stopped) {
         if (result.status === "rejected") {
