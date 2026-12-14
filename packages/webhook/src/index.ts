@@ -30,7 +30,6 @@ export {
   buildPayload,
   type PayloadEvent,
   type WebhookPayload,
-  webhookPayloadSchema,
 } from "./payload";
 export {
   activeSecrets,

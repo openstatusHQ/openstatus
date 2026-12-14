@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "07656be0-3e02-47b7-b53a-a920e906be76",
+  "id": "6568c741-9586-4956-b0f3-9d87cf8fd471",
   "prevId": "97f680c6-3387-4508-ac81-05f265efd12e",
   "tables": {
     "workspace": {
@@ -8033,6 +8033,14 @@
           "columns": [
             "workspace_id",
             "id"
+          ],
+          "isUnique": false
+        },
+        "webhook_delivery_status_created_at_idx": {
+          "name": "webhook_delivery_status_created_at_idx",
+          "columns": [
+            "status",
+            "created_at"
           ],
           "isUnique": false
         }

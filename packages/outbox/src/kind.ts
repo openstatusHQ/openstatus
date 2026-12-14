@@ -9,6 +9,9 @@ function fail(definition: { kind?: unknown }, reason: string): never {
 const isPositive = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
 
+const isPositiveInteger = (value: unknown): value is number =>
+  isPositive(value) && Number.isInteger(value);
+
 /**
  * Declares a kind: its name, lane, payload schema, deadline, retention and
  * optional backoff. Validates the definition and returns it frozen. Import
@@ -30,10 +33,7 @@ export function defineKind<TPayload>(
   ) {
     fail(definition, "`payload` must be a zod schema");
   }
-  if (
-    !isPositive(definition.deadlineSeconds) ||
-    !Number.isInteger(definition.deadlineSeconds)
-  ) {
+  if (!isPositiveInteger(definition.deadlineSeconds)) {
     fail(definition, "`deadlineSeconds` must be a positive integer");
   }
   if (!isPositive(definition.retentionDays)) {
@@ -41,14 +41,14 @@ export function defineKind<TPayload>(
   }
   const backoff = definition.backoff;
   if (
-    backoff !== undefined &&
-    (!isPositive(backoff.baseSeconds) ||
-      !isPositive(backoff.capSeconds) ||
+    backoff != null &&
+    (!isPositiveInteger(backoff.baseSeconds) ||
+      !isPositiveInteger(backoff.capSeconds) ||
       backoff.capSeconds < backoff.baseSeconds)
   ) {
     fail(
       definition,
-      "`backoff` must have a positive `baseSeconds` and a `capSeconds` no lower",
+      "`backoff` must have a positive integer `baseSeconds` and a `capSeconds` no lower",
     );
   }
   return Object.freeze({
@@ -57,7 +57,7 @@ export function defineKind<TPayload>(
     payload: definition.payload,
     deadlineSeconds: definition.deadlineSeconds,
     retentionDays: definition.retentionDays,
-    ...(backoff && {
+    ...(backoff != null && {
       backoff: Object.freeze({
         baseSeconds: backoff.baseSeconds,
         capSeconds: backoff.capSeconds,

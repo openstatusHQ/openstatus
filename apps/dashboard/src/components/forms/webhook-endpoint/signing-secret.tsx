@@ -86,9 +86,10 @@ export function SigningSecret({ endpoint }: { endpoint: Endpoint }) {
           onClick={async () => {
             try {
               const { secret } = await queryClient.fetchQuery(secretQuery);
-              await copy(secret, {
-                successMessage: "Copied signing secret to clipboard",
+              const copied = await copy(secret, {
+                withToast: "Copied signing secret to clipboard",
               });
+              if (!copied) toast.error("Failed to copy signing secret");
             } catch (error) {
               toast.error(errorMessage(error));
             }

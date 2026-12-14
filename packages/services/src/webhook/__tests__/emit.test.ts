@@ -1,15 +1,27 @@
 import { and, asc, db, eq } from "@openstatus/db";
-import { event, outbox } from "@openstatus/db/src/schema";
+import {
+  event,
+  incident as incidentTable,
+  incidentEvent,
+  outbox,
+} from "@openstatus/db/src/schema";
 import { createPage } from "@openstatus/db/src/test/factories";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
   makeUserCtx,
+  readAuditLog,
   withTestTransaction,
 } from "../../../test/helpers";
 import { type DB, type ServiceContext, withTransaction } from "../../context";
-import { declareIncident, setIncidentStatus } from "../../incident";
+import {
+  declareIncident,
+  deleteIncident,
+  linkIncidentStatusReport,
+  setIncidentStatus,
+  unlinkIncidentStatusReport,
+} from "../../incident";
 import { createMaintenance, deleteMaintenance } from "../../maintenance";
 import { deletePage } from "../../page";
 import {
@@ -70,6 +82,53 @@ async function createReport(tx: DB, pageId: number) {
       pageId,
     },
   });
+}
+
+async function declareLinked(tx: DB, statusReportId: number) {
+  const declared = await declareIncident({
+    ctx: withDb(tx),
+    input: { title: "API down", severity: "major" },
+  });
+  await linkIncidentStatusReport({
+    ctx: withDb(tx),
+    input: { id: declared.id, statusReportId },
+  });
+  return declared;
+}
+
+/** What an unlink leaves behind, without the ids that differ per incident. */
+async function unlinkTrail(tx: DB, incidentId: number) {
+  const row = await tx
+    .select({ statusReportId: incidentTable.statusReportId })
+    .from(incidentTable)
+    .where(eq(incidentTable.id, incidentId))
+    .get();
+  const [audit] = await readAuditLog({
+    workspaceId: ctx.workspace.id,
+    entityType: "incident",
+    entityId: incidentId,
+    db: tx,
+  });
+  const timeline = await tx
+    .select({ type: incidentEvent.type })
+    .from(incidentEvent)
+    .where(eq(incidentEvent.incidentId, incidentId))
+    .orderBy(asc(incidentEvent.id))
+    .all();
+  const events = (await readEvents(tx)).filter(
+    (e) =>
+      e.type.startsWith("incident.") &&
+      (e.data as Record<string, string>).incident === String(incidentId),
+  );
+  return {
+    statusReportId: row?.statusReportId,
+    lastAudit: {
+      action: audit?.action,
+      after: { statusReportId: audit?.after?.statusReportId },
+    },
+    timeline: timeline.map((e) => e.type),
+    events: events.map((e) => e.type),
+  };
 }
 
 describe("emitEvent", () => {
@@ -282,6 +341,102 @@ describe("mutations emit events", () => {
       ]);
     });
   });
+
+  test("incidents: deleted", async () => {
+    setFlag(true);
+    await withTestTransaction(async (tx) => {
+      const declared = await declareIncident({
+        ctx: withDb(tx),
+        input: { title: "API down", severity: "major" },
+      });
+      await deleteIncident({ ctx: withDb(tx), input: { id: declared.id } });
+      const data = { incident: String(declared.id) };
+      expect(await readEvents(tx)).toMatchObject([
+        { type: "incident.created", data },
+        { type: "incident.deleted", data },
+      ]);
+    });
+  });
+
+  test("linking, unlinking and deleting the linked report each record incident.updated", async () => {
+    setFlag(true);
+    await withTestTransaction(async (tx) => {
+      const page = await createPage(ctx.workspace.id, {}, tx);
+      const { statusReport } = await createReport(tx, page.id);
+      const declared = await declareLinked(tx, statusReport.id);
+      await unlinkIncidentStatusReport({
+        ctx: withDb(tx),
+        input: { id: declared.id },
+      });
+      await linkIncidentStatusReport({
+        ctx: withDb(tx),
+        input: { id: declared.id, statusReportId: statusReport.id },
+      });
+      await deleteStatusReport({
+        ctx: withDb(tx),
+        input: { id: statusReport.id },
+      });
+      const data = { incident: String(declared.id) };
+      // one `updated` per transaction: link, unlink, link, report delete
+      expect(
+        (await readEvents(tx)).filter((e) => e.type.startsWith("incident.")),
+      ).toMatchObject([
+        { type: "incident.created", data },
+        { type: "incident.updated", data },
+        { type: "incident.updated", data },
+        { type: "incident.updated", data },
+        { type: "incident.updated", data },
+      ]);
+    });
+  });
+
+  test.each([
+    ["on", true],
+    ["off", false],
+  ])(
+    "deleting a page unlinks its reports' incidents as a report delete does (flag %s)",
+    async (_, flag) => {
+      setFlag(flag);
+      await withTestTransaction(async (tx) => {
+        const viaReport = await createPage(ctx.workspace.id, {}, tx);
+        const viaPage = await createPage(ctx.workspace.id, {}, tx);
+        const directReport = await createReport(tx, viaReport.id);
+        const cascadedReport = await createReport(tx, viaPage.id);
+        const direct = await declareLinked(
+          tx,
+          directReport.statusReport.id,
+        );
+        const cascaded = await declareLinked(
+          tx,
+          cascadedReport.statusReport.id,
+        );
+
+        await deleteStatusReport({
+          ctx: withDb(tx),
+          input: { id: directReport.statusReport.id },
+        });
+        await deletePage({ ctx: withDb(tx), input: { id: viaPage.id } });
+
+        const expected = {
+          statusReportId: null,
+          lastAudit: {
+            action: "incident.update",
+            after: { statusReportId: null },
+          },
+          timeline: [
+            "declared",
+            "status_report_linked",
+            "status_report_unlinked",
+          ],
+          events: flag
+            ? ["incident.created", "incident.updated", "incident.updated"]
+            : [],
+        };
+        expect(await unlinkTrail(tx, direct.id)).toEqual(expected);
+        expect(await unlinkTrail(tx, cascaded.id)).toEqual(expected);
+      });
+    },
+  );
 
   test("deleting a page records its deleted and one per cascaded report and maintenance", async () => {
     setFlag(true);

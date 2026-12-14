@@ -28,7 +28,8 @@ export function EventTypeBadges({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant="secondary" className="font-mono">
+              {/* focusable so keyboard users can open the tooltip */}
+              <Badge variant="secondary" className="font-mono" tabIndex={0}>
                 +{rest.length}
               </Badge>
             </TooltipTrigger>

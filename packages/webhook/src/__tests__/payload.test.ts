@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { buildPayload, webhookPayloadSchema } from "../payload";
+import { parseEventData } from "../events";
+import { buildPayload } from "../payload";
 
 const createdAt = new Date("2026-12-14T10:30:00.000Z");
 
@@ -26,17 +27,23 @@ describe("buildPayload", () => {
     );
   });
 
-  test("parses back with the envelope schema", () => {
-    const body = buildPayload({
-      id: 1,
-      type: "incident.updated",
-      data: { incident: "2" },
-      createdAt,
-    });
-    expect(webhookPayloadSchema.parse(JSON.parse(body))).toEqual({
+  test("parses back, with data that matches its type", () => {
+    const body = JSON.parse(
+      buildPayload({
+        id: 1,
+        type: "incident.updated",
+        data: { incident: "2" },
+        createdAt,
+      }),
+    );
+    expect(body).toEqual({
       id: "1",
       type: "incident.updated",
       timestamp: "2026-12-14T10:30:00.000Z",
+      data: { incident: "2" },
+    });
+    expect(parseEventData(body.type, body.data)).toEqual({
+      type: "incident.updated",
       data: { incident: "2" },
     });
   });

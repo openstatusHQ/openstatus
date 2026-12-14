@@ -64,6 +64,8 @@ import { errorMessage } from "@/lib/trpc/error";
 type Delivery =
   RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
+const PENDING_POLL_MS = 5_000;
+
 export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const router = useRouter();
@@ -71,12 +73,19 @@ export function Client({ id }: { id: number }) {
   const { data: endpoint } = useQuery(
     trpc.webhookEndpoint.get.queryOptions({ id }),
   );
-  const deliveries = useInfiniteQuery(
-    trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
+  const deliveries = useInfiniteQuery({
+    ...trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
       { endpointId: id, limit: DELIVERIES_PAGE_SIZE },
       { getNextPageParam: (page) => page?.nextCursor ?? undefined },
     ),
-  );
+    // the workflow settles deliveries while the page is open
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) =>
+        page?.data.some((delivery) => delivery.status === "pending"),
+      )
+        ? PENDING_POLL_MS
+        : false,
+  });
 
   const updateMutation = useMutation(
     trpc.webhookEndpoint.update.mutationOptions({

@@ -56,10 +56,26 @@ describe("defineKind", () => {
     expect(() =>
       defineKind({ ...base, backoff: { baseSeconds: 60, capSeconds: 30 } }),
     ).toThrow(/backoff/);
+    expect(() =>
+      defineKind({ ...base, backoff: { baseSeconds: 1.5, capSeconds: 30 } }),
+    ).toThrow(/backoff/);
+    expect(() =>
+      defineKind({ ...base, backoff: { baseSeconds: 60, capSeconds: 90.5 } }),
+    ).toThrow(/backoff/);
   });
 
   test("carries a backoff only when one is given", () => {
     expect("backoff" in kind).toBe(false);
+    const nullBackoff = defineKind({
+      kind: "k",
+      lane: "l",
+      payload: z.object({}),
+      deadlineSeconds: 60,
+      retentionDays: 7,
+      // @ts-expect-error -- a caller outside TypeScript may pass null
+      backoff: null,
+    });
+    expect("backoff" in nullBackoff).toBe(false);
     const slow = defineKind({
       kind: "k",
       lane: "l",

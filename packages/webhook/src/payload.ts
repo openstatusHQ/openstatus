@@ -1,21 +1,18 @@
-import { z } from "zod";
+import { parseEventData, type WebhookEvent } from "./events";
 
-import {
-  decimalIdSchema,
-  parseEventData,
-  webhookEventTypeSchema,
-} from "./events";
-
-/** The body of every delivery, in this key order. */
-export const webhookPayloadSchema = z.object({
-  /** The event's id: receivers dedupe on it. */
-  id: decimalIdSchema,
-  type: webhookEventTypeSchema,
-  /** When the event was recorded, not when this attempt was sent. */
-  timestamp: z.iso.datetime(),
-  data: z.record(z.string(), decimalIdSchema),
-});
-export type WebhookPayload = z.infer<typeof webhookPayloadSchema>;
+/**
+ * The body of every delivery, in this key order: `id` is the event's id, which
+ * receivers dedupe on; `timestamp` is when the event was recorded, not when
+ * this attempt was sent.
+ */
+export type WebhookPayload = {
+  [T in WebhookEvent["type"]]: {
+    id: string;
+    type: T;
+    timestamp: string;
+    data: Extract<WebhookEvent, { type: T }>["data"];
+  };
+}[WebhookEvent["type"]];
 
 /** A stored event, as the delivery side reads it. */
 export type PayloadEvent = {
@@ -31,11 +28,12 @@ export type PayloadEvent = {
  */
 export function buildPayload(event: PayloadEvent): string {
   const { type, data } = parseEventData(event.type, event.data);
-  const payload: WebhookPayload = {
+  // safe because parseEventData checked `data` against `type`'s schema
+  const payload = {
     id: String(event.id),
     type,
     timestamp: event.createdAt.toISOString(),
     data,
-  };
+  } as WebhookPayload;
   return JSON.stringify(payload);
 }

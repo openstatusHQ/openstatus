@@ -38,7 +38,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = savedFeatures;
+  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
+  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
   await db
     .delete(workspace)
     .where(inArray(workspace.id, [ownWorkspaceId, otherWorkspaceId]));

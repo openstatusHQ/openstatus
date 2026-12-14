@@ -24,6 +24,7 @@ import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { InlineCode } from "@/components/common/inline/code";
 import { FormDialogContent } from "@/components/content/form/fields";
@@ -110,10 +111,11 @@ export function CreateWebhookEndpointDialog({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                copy(created?.secret || "", {
-                  successMessage: "Copied signing secret to clipboard",
+              onClick={async () => {
+                const copied = await copy(created?.secret || "", {
+                  withToast: "Copied signing secret to clipboard",
                 });
+                if (!copied) toast.error("Failed to copy signing secret");
               }}
             >
               <InlineCode>{created?.secret}</InlineCode>
@@ -169,7 +171,6 @@ export function EditWebhookEndpointDialog({
           </DialogDescription>
         </DialogHeader>
         <WebhookEndpointForm
-          key={endpoint.updatedAt.getTime()}
           submitLabel="Save"
           defaultValues={{
             url: endpoint.url,

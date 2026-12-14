@@ -113,6 +113,14 @@ describe("verify", () => {
     expect(await at(-TIMESTAMP_TOLERANCE_SECONDS - 1)).toBe(false);
   });
 
+  test("fails closed on an invalid clock or tolerance", async () => {
+    const base = { body: SPEC.body, headers: specHeaders(), secret: SPEC.secret };
+    expect(await verify({ ...base, now: new Date(Number.NaN) })).toBe(false);
+    expect(
+      await verify({ ...base, now: SPEC_NOW, toleranceSeconds: Number.NaN }),
+    ).toBe(false);
+  });
+
   test("rejects missing or malformed headers", async () => {
     const base = { body: SPEC.body, secret: SPEC.secret, now: SPEC_NOW };
     const { "webhook-signature": _, ...unsigned } = specHeaders();

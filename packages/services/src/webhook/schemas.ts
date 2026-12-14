@@ -9,29 +9,45 @@ import {
 } from "@openstatus/webhook";
 import { z } from "zod";
 
-// Names only a private resolver answers: mDNS, loopback, cloud-internal DNS and
-// Fly's private network. Monitors may target these through a private location,
-// so the rule lives here and not in `safeUrlSchema`.
+// Names only a private resolver answers: mDNS, loopback, cloud-internal DNS,
+// Kubernetes services and Fly's private network, plus single-label names a
+// search domain completes. Monitors may target these through a private
+// location, so the rule lives here and not in `safeUrlSchema`.
 const INTERNAL_HOSTNAME_SUFFIXES = [
   ".local",
   ".localhost",
   ".internal",
+  ".svc",
   ".flycast",
 ];
 
-function isInternalHostname(url: string): boolean {
-  const hostname = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
-  return INTERNAL_HOSTNAME_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+function isInternalHostname(hostname: string): boolean {
+  const name = hostname.toLowerCase().replace(/\.$/, "");
+  if (name.startsWith("[")) return false;
+  if (!name.includes(".")) return true;
+  return INTERNAL_HOSTNAME_SUFFIXES.some((suffix) => name.endsWith(suffix));
+}
+
+function parseUrl(url: string): URL | null {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
 }
 
 /** `safeUrlSchema`, narrowed to https on a public name: a receiver gets a signed body only over TLS. */
 export const webhookEndpointUrlSchema = safeUrlSchema
-  .refine((url) => new URL(url).protocol === "https:", {
+  .refine((url) => parseUrl(url)?.protocol === "https:", {
     message: "Webhook endpoint URL must use https",
   })
-  .refine((url) => !isInternalHostname(url), {
-    message: "Webhook endpoint URL must not point at an internal hostname",
-  });
+  .refine(
+    (url) => {
+      const parsed = parseUrl(url);
+      return parsed !== null && !isInternalHostname(parsed.hostname);
+    },
+    { message: "Webhook endpoint URL must not point at an internal hostname" },
+  );
 
 /** At least one subscribable type; duplicates collapse. */
 export const webhookEndpointEventTypesSchema = z

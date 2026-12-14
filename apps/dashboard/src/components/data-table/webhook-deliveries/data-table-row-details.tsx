@@ -38,7 +38,7 @@ export function DataTableRowDetails({
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const { data: detail } = useQuery(
+  const { data: detail, isError: detailError } = useQuery(
     trpc.webhookEndpoint.getDelivery.queryOptions({ id: row.id }),
   );
   const replayMutation = useMutation(
@@ -65,6 +65,10 @@ export function DataTableRowDetails({
           <RowDetailsTitle>Payload</RowDetailsTitle>
           {detail ? (
             <Code>{formatPayload(detail.payload)}</Code>
+          ) : detailError ? (
+            <Text as="p" tone="destructive" size="sm">
+              The payload could not be loaded.
+            </Text>
           ) : (
             <Text as="p" tone="muted" size="sm">
               Loading...

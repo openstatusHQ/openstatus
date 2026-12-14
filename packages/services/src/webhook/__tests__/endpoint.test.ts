@@ -12,6 +12,7 @@ import {
   isWebhookSecret,
 } from "@openstatus/webhook";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { ZodError } from "zod";
 
 import {
   createWorkspaceFixture,
@@ -159,39 +160,45 @@ describe("createWebhookEndpoint", () => {
 
   test("https only, and no private addresses", async () => {
     await withTestTransaction(async (tx) => {
-      await expect(
-        create(tx, { url: "http://hooks.example.com/x" }),
-      ).rejects.toThrow();
-      await expect(
-        create(tx, { url: "https://127.0.0.1/x" }),
-      ).rejects.toThrow();
-      await expect(create(tx, { url: "not a url" })).rejects.toThrow();
+      for (const url of [
+        "http://hooks.example.com/x",
+        "https://127.0.0.1/x",
+        "not a url",
+        "https://",
+      ]) {
+        await expect(create(tx, { url })).rejects.toThrow(ZodError);
+      }
       for (const host of [
         "api.internal",
         "app.flycast",
         "nas.local",
         "LOCALHOST.localhost.",
+        "redis",
+        "kubernetes.default.svc",
       ]) {
         await expect(
           create(tx, { url: `https://${host}/x` }),
-        ).rejects.toThrow();
+        ).rejects.toThrow(ZodError);
       }
-      const publicName = await create(tx, {
-        url: "https://internal.example.com/x",
-      });
-      expect(publicName.url).toBe("https://internal.example.com/x");
+      for (const url of [
+        "https://internal.example.com/x",
+        "https://[2606:4700:4700::1111]/x",
+      ]) {
+        const created = await create(tx, { url });
+        expect(created.url).toBe(url);
+      }
     });
   });
 
   test("event types: at least one, each subscribable", async () => {
     await withTestTransaction(async (tx) => {
-      await expect(create(tx, { eventTypes: [] })).rejects.toThrow();
+      await expect(create(tx, { eventTypes: [] })).rejects.toThrow(ZodError);
       await expect(
         create(tx, { eventTypes: ["webhook.test"] }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(ZodError);
       await expect(
         create(tx, { eventTypes: ["status_report.archived"] }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(ZodError);
     });
   });
 
@@ -399,7 +406,7 @@ describe("updateWebhookEndpoint", () => {
           ctx: withDb(tx),
           input: { id: endpoint.id, url: "http://hooks.example.com/v2" },
         }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(ZodError);
     });
   });
 

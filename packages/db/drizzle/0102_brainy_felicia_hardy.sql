@@ -30,6 +30,7 @@ CREATE TABLE `webhook_delivery` (
 CREATE INDEX `webhook_delivery_endpoint_id_id_idx` ON `webhook_delivery` (`endpoint_id`,`id`);--> statement-breakpoint
 CREATE INDEX `webhook_delivery_event_id_idx` ON `webhook_delivery` (`event_id`);--> statement-breakpoint
 CREATE INDEX `webhook_delivery_workspace_id_id_idx` ON `webhook_delivery` (`workspace_id`,`id`);--> statement-breakpoint
+CREATE INDEX `webhook_delivery_status_created_at_idx` ON `webhook_delivery` (`status`,`created_at`);--> statement-breakpoint
 CREATE TABLE `webhook_endpoint` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`workspace_id` integer NOT NULL,

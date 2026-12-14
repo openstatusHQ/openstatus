@@ -116,7 +116,7 @@ export async function verify(args: {
   const timestamp = Number(timestampHeader);
   const nowSeconds = Math.floor((args.now ?? new Date()).getTime() / 1000);
   const tolerance = args.toleranceSeconds ?? TIMESTAMP_TOLERANCE_SECONDS;
-  if (Math.abs(nowSeconds - timestamp) > tolerance) return false;
+  if (!(Math.abs(nowSeconds - timestamp) <= tolerance)) return false;
 
   let expected: Uint8Array;
   try {

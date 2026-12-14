@@ -17,6 +17,7 @@ import {
   SectionHeader,
   SectionTitle,
 } from "@/components/content/layout/section";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 const ENDPOINT = "https://api.openstatus.dev/mcp";
 
@@ -278,6 +279,8 @@ const tools = [
   },
   {
     group: "Webhooks",
+    // the server registers these only with the flag on
+    feature: "webhook-events" as const,
     items: [
       "list_event_types",
       "list_events",
@@ -306,7 +309,14 @@ const tools = [
   },
 ];
 
-export default function Page() {
+export default async function Page() {
+  const workspace = await getQueryClient().fetchQuery(
+    trpc.workspace.get.queryOptions(),
+  );
+  const visibleTools = tools.filter(
+    (tool) => !tool.feature || workspace.features.includes(tool.feature),
+  );
+
   return (
     <SectionGroup>
       <Section id="mcp-server">
@@ -419,7 +429,7 @@ export default function Page() {
           </SectionDescription>
         </SectionHeader>
         <Stack as="ul" gap="2">
-          {tools.map((tool) => (
+          {visibleTools.map((tool) => (
             <Stack as="li" gap="0.5" key={tool.group}>
               <Text as="p" tone="muted" size="xs">
                 {tool.group}

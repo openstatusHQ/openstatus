@@ -9,8 +9,9 @@ import {
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { unlinkIncidentFromStatusReport } from "../incident/link-status-report";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
-import { emitEvents } from "../webhook/emit";
+import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
 import { getPageInWorkspace } from "./internal";
 import { DeletePageInput } from "./schemas";
 
@@ -32,23 +33,34 @@ export async function deletePage(args: {
 
     // the cascade removes its components, reports, maintenances and updates
     await forgetCascadedPageUpdates({ tx, scope: { pageId: existing.id } });
-    const [components, reports, maintenances] = await Promise.all([
-      tx
-        .select({ id: pageComponent.id })
-        .from(pageComponent)
-        .where(eq(pageComponent.pageId, existing.id))
-        .all(),
-      tx
-        .select({ id: statusReport.id })
-        .from(statusReport)
-        .where(eq(statusReport.pageId, existing.id))
-        .all(),
-      tx
-        .select({ id: maintenance.id })
-        .from(maintenance)
-        .where(eq(maintenance.pageId, existing.id))
-        .all(),
-    ]);
+    const reports = await tx
+      .select({ id: statusReport.id })
+      .from(statusReport)
+      .where(eq(statusReport.pageId, existing.id))
+      .all();
+    // the report cascade set-nulls `incident.status_report_id`; never silently
+    for (const report of reports) {
+      await unlinkIncidentFromStatusReport({
+        tx,
+        ctx,
+        statusReportId: report.id,
+      });
+    }
+    // read only to name the cascaded rows in their webhook events
+    const [components, maintenances] = isWebhookEventsEnabled(ctx.workspace)
+      ? await Promise.all([
+          tx
+            .select({ id: pageComponent.id })
+            .from(pageComponent)
+            .where(eq(pageComponent.pageId, existing.id))
+            .all(),
+          tx
+            .select({ id: maintenance.id })
+            .from(maintenance)
+            .where(eq(maintenance.pageId, existing.id))
+            .all(),
+        ])
+      : [[], []];
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {

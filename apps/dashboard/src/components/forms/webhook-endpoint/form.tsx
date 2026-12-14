@@ -29,9 +29,13 @@ import {
 } from "@/data/webhooks.client";
 
 export const schema = z.object({
-  url: z
-    .url("Enter a valid URL")
-    .refine((url) => url.startsWith("https://"), "The URL must use https"),
+  url: z.url("Enter a valid URL").refine((url) => {
+    try {
+      return new URL(url).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "The URL must use https"),
   description: z.string().max(256).optional(),
   eventTypes: z
     .array(subscribableEventTypeSchema)

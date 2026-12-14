@@ -29,6 +29,10 @@ export async function pruneEvents(
     throw new Error(`sliceSize must be a positive integer, got ${sliceSize}`);
   }
   const retentionDays = args.retentionDays ?? EVENT_RETENTION_DAYS;
+  // a zero, negative or NaN window would delete events still in retention
+  if (!Number.isFinite(retentionDays) || retentionDays < 1) {
+    throw new Error(`retentionDays must be >= 1, got ${retentionDays}`);
+  }
   const cutoff = new Date(
     (args.now ?? new Date()).getTime() - retentionDays * 24 * 60 * 60 * 1000,
   );

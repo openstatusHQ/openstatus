@@ -15,7 +15,7 @@ faq:
   - question: "How do I verify that a delivery came from openstatus?"
     answer: "Every delivery is signed with HMAC-SHA256 following Standard Webhooks, using the endpoint's whsec_ signing secret. Pass the raw body and the headers to the standardwebhooks package, or check the signature with a few lines of Node's crypto module. Reject requests whose webhook-timestamp is more than 5 minutes from your clock."
   - question: "What happens when my endpoint is down?"
-    answer: "Any response other than a 2xx is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A 410 Gone stops at once and disables the endpoint. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there."
+    answer: "Any response other than a 2xx or a 410 Gone is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A 410 Gone stops at once and disables the endpoint, and so does a delivery that runs out of retries with nothing delivered to the endpoint since. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there."
   - question: "How is this different from the webhook notification channel?"
     answer: "The webhook notification channel alerts your on-call team when a monitor goes down, degrades, or recovers, with monitor and check details in the body. Webhook subscribers send the updates published on a status page to its audience. Webhook events are for your own integrations: they are signed, carry only ids, and are configured under Developers > Webhooks."
   - question: "Can I use webhook events today?"
@@ -78,7 +78,7 @@ Your receiver fetches the resource by that id — `GetStatusReport` on the API, 
 
 ## Delivery and replay
 
-Any `2xx` response within 15 seconds counts as delivered. A `410 Gone` stops at once and disables the endpoint. Other responses, timeouts, and connection errors are retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. The workspace's members get an email when an endpoint is disabled automatically.
+Any `2xx` response within 15 seconds counts as delivered. A `410 Gone` stops at once and disables the endpoint. Other responses, timeouts, and connection errors are retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. When a delivery runs out of retries and nothing has been delivered to the endpoint since, the endpoint is disabled too. The workspace's members get an email when an endpoint is disabled automatically.
 
 Delivery is at least once and unordered: deduplicate on the body `id`, and use the `timestamp` field or fetch the resource rather than relying on arrival order. Each endpoint keeps a delivery log with the attempt count, the last response status and body, the last error, and the exact payload sent. Events and deliveries are kept for 90 days.
 
@@ -122,7 +122,7 @@ Every delivery is signed with HMAC-SHA256 following Standard Webhooks, using the
 
 <Details summary="What happens when my endpoint is down?" headingLevel={3}>
 
-Any response other than a `2xx` is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A `410 Gone` stops at once and disables the endpoint. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there.
+Any response other than a `2xx` or a `410 Gone` is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A `410 Gone` stops at once and disables the endpoint, and so does a delivery that runs out of retries with nothing delivered to the endpoint since. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there.
 
 </Details>
 

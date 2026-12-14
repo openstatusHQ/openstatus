@@ -12,7 +12,7 @@ import {
 } from "../events";
 
 describe("catalog", () => {
-  test("names every type resource.past_tense_verb", () => {
+  test("names every type resource.verb in snake_case, with a description", () => {
     for (const type of webhookEventTypes) {
       expect(type).toMatch(/^[a-z]+(_[a-z]+)*\.[a-z]+(_[a-z]+)*$/);
       expect(webhookEvents[type].description).not.toBe("");

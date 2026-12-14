@@ -111,6 +111,7 @@ export const webhookDelivery = sqliteTable(
     index("webhook_delivery_endpoint_id_id_idx").on(t.endpointId, t.id),
     index("webhook_delivery_event_id_idx").on(t.eventId),
     index("webhook_delivery_workspace_id_id_idx").on(t.workspaceId, t.id),
+    index("webhook_delivery_status_created_at_idx").on(t.status, t.createdAt),
   ],
 );
 

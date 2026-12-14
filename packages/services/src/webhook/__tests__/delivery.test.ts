@@ -724,7 +724,8 @@ describe("pruneEvents", () => {
       if (!oldest) throw new Error("no event recorded");
       const result = await fanoutEvent({ eventId: oldest.id, db: tx });
       const oldDelivery =
-        result.status === "done" ? result.deliveries[0]?.id : undefined;
+        result.status === "done" ? result.deliveries[0] : undefined;
+      if (!oldDelivery) throw new Error("fan-out wrote no delivery");
       const recent = await recordEvent(tx);
       // the walk starts at this test's rows, so no other row is read or deleted
       const afterId = oldest.id - 1;
@@ -747,10 +748,18 @@ describe("pruneEvents", () => {
         await tx
           .select()
           .from(webhookDelivery)
-          .where(inArray(webhookDelivery.id, [oldDelivery ?? 0]))
+          .where(eq(webhookDelivery.id, oldDelivery.id))
           .all(),
       ).toEqual([]);
       expect(await pruneEvents({ db: tx, afterId })).toEqual({ deleted: 0 });
     });
+  });
+
+  test("rejects a retention window under one day", async () => {
+    for (const retentionDays of [0, -1, 0.5, Number.NaN, Infinity]) {
+      await expect(pruneEvents({ retentionDays })).rejects.toThrow(
+        /retentionDays/,
+      );
+    }
   });
 });

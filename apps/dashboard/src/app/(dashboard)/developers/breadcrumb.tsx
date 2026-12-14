@@ -13,15 +13,19 @@ export function Breadcrumb() {
   const pathname = usePathname();
   const [, , segment = "", child] = pathname.split("/");
   const currentTab = DEVELOPER_TABS.find((tab) => tab.value === segment);
+  const childId = segment === "webhooks" && child ? Number(child) : undefined;
   const endpointId =
-    segment === "webhooks" && child ? Number(child) : undefined;
+    childId !== undefined && Number.isInteger(childId) && childId > 0
+      ? childId
+      : undefined;
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: endpoints } = useQuery({
     ...trpc.webhookEndpoint.list.queryOptions(),
     enabled:
       endpointId !== undefined &&
-      workspace?.features.includes("webhook-events") === true,
+      (!currentTab?.feature ||
+        workspace?.features.includes(currentTab.feature) === true),
   });
 
   return (
