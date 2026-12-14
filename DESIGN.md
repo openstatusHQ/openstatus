@@ -1,9 +1,24 @@
+---
+version: alpha
+name: openstatus
+description: >-
+  Quiet, hairline-led design system for openstatus: a neutral monochrome
+  palette, one loud level per page, a 0.625rem default radius that the
+  marketing site and the status page zero out, and a data-viz ramp that never
+  touches chrome. The YAML blocks are the normative token values; the prose
+  explains how to apply them.
+---
+
 # DESIGN.md
 
 How openstatus UI should look, feel and be built. `AGENTS.md` says where code
 lives and what breaks; this file says what good looks like. Read both before
 touching anything a user sees. Rules are short on purpose: the reason is the
 rule, and the exception is in review.
+
+Token sources: `packages/ui/src/globals.css` — light values at `:root`, dark
+values at `.dark`. The marketing site and the status page override `--radius`
+to `0`; every other app uses the file as-is.
 
 ## Principles
 
@@ -22,6 +37,276 @@ rule, and the exception is in review.
 - **Learnable by repetition.** The same shape on every incident, report and
   maintenance teaches the workflow without a tour. Consistency across pages
   beats a better idea on one page.
+
+## Hierarchy and layout
+
+- **Two row kinds, one rail.** A list of events has a compact sentence row
+  (icon, muted sentence, time) and a card (avatar, header, body, optional
+  footer, actions top-right). The rule for which: an authored message is a
+  card, everything else is a row. The rail runs between every item, including
+  card to card and composer to first item.
+- **Sentences, not labels.** A row reads "Thibault marked Resolved", not
+  "Status changed · Thibault". The actor and the lifted value carry the only
+  emphasis.
+- **Composer first, newest first.** On anything time-ordered the input sits
+  on top and the latest item is directly below it. During an incident you want
+  to know what just happened.
+- **Content left, properties right.** Detail pages are a main column
+  (header, composer, timeline, postmortem) and an aside of label/value
+  properties. The aside is reference; it never competes with the timeline. A
+  linked entity is one row with its actions behind a menu, not a card with a
+  primary button.
+- **Section title plus count.** `Activity 10`, `Updates 3`. The count is mono
+  and muted.
+- **Spacing.** Lists `gap-4`, cards `px-4`, inside a row `gap-2.5`, stacked
+  compact rows pull up with a short rail. Pages cap at `max-w-6xl`. Padding
+  is symmetric unless the asymmetry is explained in a comment.
+- **Empty states** share one anatomy from the `EmptyState*` parts: icon
+  (`EmptyStateMedia`), what belongs here (title), why it is empty (one
+  sentence), then optionally one primary action and one escape hatch
+  (`EmptyStateActions`). The wrapper picks the slot: `EmptyStateContainer`
+  for a section, its `inline` prop for a single row inside a table or card,
+  `DataTableEmpty` ghost rows for a table body on first run (via `DataTable
+  emptyState`), `ChartEmpty` at the chart's own height so a resolving fetch
+  never shifts the page. A filter that matches nothing is the table's own
+  "No matches" row with a clear action. A short slot drops the sentence,
+  never the icon. A table without its own `emptyState` falls back to a
+  generic icon and sentence; a primary list always passes its own. Never a
+  bare "No data", and never `100%`, `0 ms` or `N/A` for data that does not
+  exist: use an em dash.
+- **Inline editing.** Title and summary are borderless inputs that show their
+  edge on hover and focus. Save on blur or explicit action; never on every
+  keystroke.
+- **Hover affordance** is a dashed, muted underline (`decoration-dashed
+  decoration-muted-foreground/50 underline-offset-2`). Not a color change, not
+  a chevron, not a dot.
+
+Spacing is a 4px grid. Dashboard lists run `gap-4` and cards `px-4`; the
+marketing site runs a tighter 12px rhythm (`px-3 py-2` for controls and cells,
+`p-3` for containers, `px-3` for page gutters). Sections are `my-12` in
+marketing prose, `gap-4` between stacked rows, and a page caps at `max-w-6xl`.
+
+```yaml
+spacing:
+  xs: 0.25rem
+  sm: 0.5rem
+  md: 0.75rem
+  lg: 1rem
+  xl: 1.5rem
+  2xl: 2rem
+  3xl: 3rem
+```
+
+## Color
+
+- Tokens only (`packages/ui/src/globals.css`); dark mode comes from them.
+- Status color sits on the smallest element that can carry it: a `StatusDot`,
+  the word in a sentence, the icon in a disc. Chrome stays neutral.
+- Tinted chrome is one recipe: `border-{token}/20 bg-{token}/10 text-{token}`.
+  Inside a sentence use `StatusBadge plain` (dot and mono text, no border).
+  Bordered badges belong in cards and tables.
+- Impact and status labels on the status page are colored text only.
+- Contrast: 4.5:1 for text, 3:1 for icons, focus rings and borders that
+  carry meaning. Muted text on a muted fill is the usual offender; check it in
+  both themes.
+
+The palette is neutral by design: every surface is pure gray (`oklch(… 0 0)`),
+so the only color on a page is status. Light mode lifts the page off white with
+`secondary`, `muted` and `accent` at the same value; dark mode does the same at
+`26.9%`. Borders in dark mode are white at 10% alpha rather than a solid gray,
+so they sit on any surface without a second token. The four status colors are
+shared across modes; only `destructive` changes, because red needs more
+lightness to stay legible on a dark background.
+
+Dark mode reuses the same token names and swaps the values — it is not a second
+token set. The YAML carries the light values; the table carries the swap.
+`card` and `popover` are opaque surfaces that lift off `background` in dark
+mode; in light mode they are the same white. `ring` is the focus color.
+
+```yaml
+colors:
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  card: "oklch(1 0 0)"
+  card-foreground: "oklch(0.145 0 0)"
+  popover: "oklch(1 0 0)"
+  popover-foreground: "oklch(0.145 0 0)"
+  primary: "oklch(0.205 0 0)"
+  primary-foreground: "oklch(0.985 0 0)"
+  secondary: "oklch(0.97 0 0)"
+  secondary-foreground: "oklch(0.205 0 0)"
+  muted: "oklch(0.97 0 0)"
+  muted-foreground: "oklch(0.556 0 0)"
+  accent: "oklch(0.97 0 0)"
+  accent-foreground: "oklch(0.205 0 0)"
+  destructive: "oklch(0.577 0.245 27.325)"
+  border: "oklch(0.922 0 0)"
+  input: "oklch(0.922 0 0)"
+  ring: "oklch(0.708 0 0)"
+  success: "oklch(0.72 0.19 150)"
+  warning: "oklch(0.77 0.16 70)"
+  info: "oklch(0.62 0.19 260)"
+```
+
+| Token | Light | Dark |
+|---|---|---|
+| `background` | `oklch(1 0 0)` | `oklch(0.145 0 0)` |
+| `foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
+| `card` | `oklch(1 0 0)` | `oklch(0.205 0 0)` |
+| `card-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
+| `popover` | `oklch(1 0 0)` | `oklch(0.205 0 0)` |
+| `popover-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` |
+| `primary` | `oklch(0.205 0 0)` | `oklch(0.922 0 0)` |
+| `primary-foreground` | `oklch(0.985 0 0)` | `oklch(0.205 0 0)` |
+| `secondary` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
+| `secondary-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
+| `muted` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
+| `muted-foreground` | `oklch(0.556 0 0)` | `oklch(0.708 0 0)` |
+| `accent` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` |
+| `accent-foreground` | `oklch(0.205 0 0)` | `oklch(0.985 0 0)` |
+| `destructive` | `oklch(0.577 0.245 27.325)` | `oklch(0.704 0.191 22.216)` |
+| `border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` |
+| `input` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 15%)` |
+| `ring` | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` |
+| `success` | `oklch(0.72 0.19 150)` | `oklch(0.72 0.19 150)` |
+| `warning` | `oklch(0.77 0.16 70)` | `oklch(0.77 0.16 70)` |
+| `info` | `oklch(0.62 0.19 260)` | `oklch(0.62 0.19 260)` |
+
+The same file also defines ramps that are data encodings, not chrome:
+`chart-1…5` (series), `sidebar-*` (the navigation surface and its states),
+`activity-*` (the red failure ramp and the neutral planned ramp) and
+`rainbow-1…17` (region identity on the public monitors). They never color text
+or a page surface, and they are referenced from `globals.css` rather than
+duplicated here.
+
+## Typography
+
+- Sans for prose, labels and buttons. Mono for values: ids, counts, dates,
+  durations, statuses, anything a user might copy or compare.
+- `tabular-nums` on any number that updates in place so columns do not jitter.
+- No font sizes beyond the scale. Hierarchy comes from weight and color
+  before size: `font-medium text-foreground` for the lifted word, size only
+  for the page title.
+- Relative time in the row (`2d ago`), absolute time with timezone in a hover
+  card, both from `HoverCardTimestamp`.
+- Wrapped sentences are allowed. Icons top-align (`items-start`) so a two-line
+  row still reads.
+- Sentence case everywhere.
+
+Inter carries prose, labels and buttons; CommitMono carries values. Both are
+loaded through `next/font`, so the family names in tokens are the logical names,
+not a CDN string. The scale is Tailwind's: nothing below `0.75rem`, nothing
+above `2.25rem` except a marketing hero. Weight and color do the lifting.
+
+```yaml
+typography:
+  body:
+    fontFamily: Inter
+    fontSize: 1rem
+    fontWeight: 400
+    lineHeight: 1.5
+  body-sm:
+    fontFamily: Inter
+    fontSize: 0.875rem
+    fontWeight: 400
+    lineHeight: 1.25rem
+  label:
+    fontFamily: Inter
+    fontSize: 0.75rem
+    fontWeight: 500
+    lineHeight: 1rem
+  eyebrow:
+    fontFamily: Inter
+    fontSize: 0.75rem
+    fontWeight: 400
+    lineHeight: 1rem
+    letterSpacing: 0.1em
+  page-title:
+    fontFamily: Inter
+    fontSize: 2.25rem
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: -0.02em
+  section-title:
+    fontFamily: Inter
+    fontSize: 1.5rem
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: -0.01em
+  mono-value:
+    fontFamily: CommitMono
+    fontSize: 0.875rem
+    fontWeight: 400
+    lineHeight: 1.25rem
+    fontFeature: '"tnum" 1'
+```
+
+## Radius
+
+One themed `--radius` drives the whole scale; the steps are ratios of it, not
+subtractions, so a small radius never collapses a step to 0 by accident
+(`packages/ui/src/globals.css`). The file sets `--radius: 0.625rem`; the
+marketing site and the status page override it to `0`, which squares every step,
+including `rounded-full`. The bare `rounded` utility is `0.4 × --radius`
+(`0.25rem` at the default). Prefer `rounded-lg` (the full `--radius`);
+`rounded-full` only wraps a glyph.
+
+```yaml
+rounded:
+  base: 0.25rem
+  xs: 0.125rem
+  sm: 0.375rem
+  md: 0.5rem
+  lg: 0.625rem
+  xl: 0.875rem
+  none: 0rem
+```
+
+## Motion
+
+CSS transitions only.
+
+- **Ask first whether it should move.** Something seen a hundred times a day
+  (command menu, keyboard shortcuts, list navigation) does not animate.
+  Hover and press get feedback, not motion. Modals, drawers and toasts get a
+  standard transition. Only rare moments may delight.
+- **Durations.** Press feedback 100–160ms. Tooltips 125–200ms. Dropdowns and
+  selects 150–250ms. Modals and drawers 200–300ms. Nothing in the UI over
+  300ms.
+- **Easing.** `ease-out` for anything entering or leaving. `ease-in-out` for
+  movement on screen. `ease` for color and hover.
+- Prefer transitioning `transform` and `opacity`; they do not trigger layout.
+- **Press feedback** on pressables we own (kit parts, blocks, custom):
+  `active:scale-[0.97]` with the press duration above, on press rather than
+  release. The stock `ui/button` stays untouched; add it through a wrapper
+  class, not by editing `ui/`.
+- **Never enter from `scale(0)`.** Start at 0.95 or higher with opacity.
+- **Popovers scale from their trigger**
+  (`origin-(--radix-popover-content-transform-origin)`). Modals stay centered.
+- **Second tooltip opens instantly.** The delay guards the first hover only.
+- **`motion-reduce:`** on every transition that moves or scales. Fades may
+  stay.
+- `@starting-style` for enter animations when support allows, the
+  `data-mounted` pattern otherwise. No `useEffect` just to animate.
+
+The token durations below are the defaults; a step may pick the shorter end of
+its band. Nothing exceeds `300ms`.
+
+```yaml
+motion:
+  press:
+    duration: 140ms
+    timingFunction: ease-out
+  hover:
+    duration: 150ms
+    timingFunction: ease
+  tooltip:
+    duration: 160ms
+    timingFunction: ease-out
+  overlay:
+    duration: 250ms
+    timingFunction: ease-out
+```
 
 ## Components
 
@@ -129,107 +414,65 @@ wrap it in a kit part, add a variant to the wrapper. A locked file skips the
 first step: it gets a prop, a part or a layout primitive. Editing `ui/` is a last resort with a
 comment saying why.
 
-## Hierarchy and layout
+The component tokens point at the light group; dark mode swaps the group, not
+the component. `rounded.none` is the marketing and status-page value; a
+dashboard kit inherits the themed scale instead.
 
-- **Two row kinds, one rail.** A list of events has a compact sentence row
-  (icon, muted sentence, time) and a card (avatar, header, body, optional
-  footer, actions top-right). The rule for which: an authored message is a
-  card, everything else is a row. The rail runs between every item, including
-  card to card and composer to first item.
-- **Sentences, not labels.** A row reads "Thibault marked Resolved", not
-  "Status changed · Thibault". The actor and the lifted value carry the only
-  emphasis.
-- **Composer first, newest first.** On anything time-ordered the input sits
-  on top and the latest item is directly below it. During an incident you want
-  to know what just happened.
-- **Content left, properties right.** Detail pages are a main column
-  (header, composer, timeline, postmortem) and an aside of label/value
-  properties. The aside is reference; it never competes with the timeline. A
-  linked entity is one row with its actions behind a menu, not a card with a
-  primary button.
-- **Section title plus count.** `Activity 10`, `Updates 3`. The count is mono
-  and muted.
-- **Spacing.** Lists `gap-4`, cards `px-4`, inside a row `gap-2.5`, stacked
-  compact rows pull up with a short rail. Pages cap at `max-w-6xl`. Padding
-  is symmetric unless the asymmetry is explained in a comment.
-- **Empty states** share one anatomy from the `EmptyState*` parts: icon
-  (`EmptyStateMedia`), what belongs here (title), why it is empty (one
-  sentence), then optionally one primary action and one escape hatch
-  (`EmptyStateActions`). The wrapper picks the slot: `EmptyStateContainer`
-  for a section, its `inline` prop for a single row inside a table or card,
-  `DataTableEmpty` ghost rows for a table body on first run (via `DataTable
-  emptyState`), `ChartEmpty` at the chart's own height so a resolving fetch
-  never shifts the page. A filter that matches nothing is the table's own
-  "No matches" row with a clear action. A short slot drops the sentence,
-  never the icon. A table without its own `emptyState` falls back to a
-  generic icon and sentence; a primary list always passes its own. Never a
-  bare "No data", and never `100%`, `0 ms` or `N/A` for data that does not
-  exist: use an em dash.
-- **Inline editing.** Title and summary are borderless inputs that show their
-  edge on hover and focus. Save on blur or explicit action; never on every
-  keystroke.
-- **Hover affordance** is a dashed, muted underline (`decoration-dashed
-  decoration-muted-foreground/50 underline-offset-2`). Not a color change, not
-  a chevron, not a dot.
-
-## Color
-
-- Tokens only (`packages/ui/src/globals.css`); dark mode comes from them.
-- Status color sits on the smallest element that can carry it: a `StatusDot`,
-  the word in a sentence, the icon in a disc. Chrome stays neutral.
-- Tinted chrome is one recipe: `border-{token}/20 bg-{token}/10 text-{token}`.
-  Inside a sentence use `StatusBadge plain` (dot and mono text, no border).
-  Bordered badges belong in cards and tables.
-- Impact and status labels on the status page are colored text only.
-- Contrast: 4.5:1 for text, 3:1 for icons, focus rings and borders that
-  carry meaning. Muted text on a muted fill is the usual offender; check it in
-  both themes.
-
-## Typography
-
-- Sans for prose, labels and buttons. Mono for values: ids, counts, dates,
-  durations, statuses, anything a user might copy or compare.
-- `tabular-nums` on any number that updates in place so columns do not jitter.
-- No font sizes beyond the scale. Hierarchy comes from weight and color
-  before size: `font-medium text-foreground` for the lifted word, size only
-  for the page title.
-- Relative time in the row (`2d ago`), absolute time with timezone in a hover
-  card, both from `HoverCardTimestamp`.
-- Wrapped sentences are allowed. Icons top-align (`items-start`) so a two-line
-  row still reads.
-- Sentence case everywhere.
-
-## Radius
-
-The scale follows the themed `--radius`; the status page and the marketing
-site set it to 0. Prefer `rounded-lg`. `rounded-full` only wraps a glyph.
-
-## Motion
-
-CSS transitions only.
-
-- **Ask first whether it should move.** Something seen a hundred times a day
-  (command menu, keyboard shortcuts, list navigation) does not animate.
-  Hover and press get feedback, not motion. Modals, drawers and toasts get a
-  standard transition. Only rare moments may delight.
-- **Durations.** Press feedback 100–160ms. Tooltips 125–200ms. Dropdowns and
-  selects 150–250ms. Modals and drawers 200–300ms. Nothing in the UI over
-  300ms.
-- **Easing.** `ease-out` for anything entering or leaving. `ease-in-out` for
-  movement on screen. `ease` for color and hover.
-- Prefer transitioning `transform` and `opacity`; they do not trigger layout.
-- **Press feedback** on pressables we own (kit parts, blocks, custom):
-  `active:scale-[0.97]` with the press duration above, on press rather than
-  release. The stock `ui/button` stays untouched; add it through a wrapper
-  class, not by editing `ui/`.
-- **Never enter from `scale(0)`.** Start at 0.95 or higher with opacity.
-- **Popovers scale from their trigger**
-  (`origin-(--radix-popover-content-transform-origin)`). Modals stay centered.
-- **Second tooltip opens instantly.** The delay guards the first hover only.
-- **`motion-reduce:`** on every transition that moves or scales. Fades may
-  stay.
-- `@starting-style` for enter animations when support allows, the
-  `data-mounted` pattern otherwise. No `useEffect` just to animate.
+```yaml
+components:
+  button:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    rounded: "{rounded.none}"
+  button-secondary:
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.secondary-foreground}"
+    rounded: "{rounded.none}"
+  button-outline:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.none}"
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.card-foreground}"
+    rounded: "{rounded.none}"
+  popover:
+    backgroundColor: "{colors.popover}"
+    textColor: "{colors.popover-foreground}"
+    rounded: "{rounded.none}"
+  input:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.none}"
+  divider:
+    backgroundColor: "{colors.border}"
+  input-edge:
+    backgroundColor: "{colors.input}"
+  focus-ring:
+    backgroundColor: "{colors.ring}"
+  menu-item:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-foreground}"
+    rounded: "{rounded.none}"
+  muted-surface:
+    backgroundColor: "{colors.muted}"
+  status-badge:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.muted-foreground}"
+    rounded: "{rounded.none}"
+  status-dot-success:
+    backgroundColor: "{colors.success}"
+    rounded: "{rounded.lg}"
+  status-dot-destructive:
+    backgroundColor: "{colors.destructive}"
+    rounded: "{rounded.lg}"
+  status-dot-warning:
+    backgroundColor: "{colors.warning}"
+    rounded: "{rounded.lg}"
+  status-dot-info:
+    backgroundColor: "{colors.info}"
+    rounded: "{rounded.lg}"
+```
 
 ## Interaction and accessibility
 
