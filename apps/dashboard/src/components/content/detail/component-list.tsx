@@ -99,19 +99,23 @@ export function ComponentListName({
 export function ComponentImpact({
   impact,
   tone,
+  truncate,
   className,
   ...props
 }: React.ComponentProps<"span"> & {
   impact: PageComponentImpact | null | undefined;
   /** Inherits when unset. */
   tone?: "foreground" | "muted";
+  /** Shrinks with its container and ellipsizes the label, for a fixed-width select trigger. */
+  truncate?: boolean;
 }) {
   const display = impactDisplay(impact);
   return (
     <span
       data-slot="component-impact"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 font-mono",
+        "inline-flex items-center gap-1.5 font-mono",
+        truncate ? "min-w-0" : "shrink-0",
         tone === "foreground" && "text-foreground",
         tone === "muted" && "text-muted-foreground",
         className,

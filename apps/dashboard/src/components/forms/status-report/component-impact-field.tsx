@@ -76,11 +76,7 @@ export function ComponentImpactList({
               <SelectContent>
                 {pageComponentImpact.map((option) => (
                   <SelectItem key={option} value={option}>
-                    {/* shrinks so the label ellipsizes in the fixed-width trigger */}
-                    <ComponentImpact
-                      impact={option}
-                      className="min-w-0 shrink"
-                    />
+                    <ComponentImpact impact={option} truncate />
                   </SelectItem>
                 ))}
               </SelectContent>
