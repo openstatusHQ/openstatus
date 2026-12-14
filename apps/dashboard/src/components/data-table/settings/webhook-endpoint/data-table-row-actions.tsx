@@ -64,7 +64,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           },
         ]}
         deleteAction={{
-          confirmationValue: "delete endpoint",
+          confirmationValue: row.original.url,
           description:
             "The endpoint and its delivery log are deleted, and nothing more is sent to it. This cannot be undone.",
           submitAction: async () => {

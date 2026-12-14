@@ -1,6 +1,7 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Tooltip,
@@ -9,12 +10,12 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
-import NextLink from "next/link";
 
 import { EventTypeBadges } from "@/components/common/badge/event-type-badges";
 import { StatusBadge } from "@/components/common/status/badge";
 import { TableCellDate } from "@/components/common/table-cell/date";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellLink } from "@/components/common/table-cell/link";
 import { endpointStatus } from "@/data/webhooks.client";
 
 import { DataTableRowActions } from "./data-table-row-actions";
@@ -27,19 +28,17 @@ export const columns: ColumnDef<WebhookEndpoint>[] = [
     header: "Endpoint",
     meta: { cellClassName: "max-w-[260px]" },
     cell: ({ row }) => (
-      <div className="flex min-w-0 flex-col">
-        <NextLink
+      <Stack gap="0.5">
+        <TableCellLink
           href={`/developers/webhooks/${row.original.id}`}
-          className="truncate font-mono font-medium hover:underline"
-        >
-          {row.original.url}
-        </NextLink>
+          value={row.original.url}
+        />
         {row.original.description ? (
           <Text tone="muted" size="xs" truncate>
             {row.original.description}
           </Text>
         ) : null}
-      </div>
+      </Stack>
     ),
   },
   {

@@ -65,7 +65,7 @@ Managed incidents (internal):
   const approvalSection =
     opts.surface === "dashboard"
       ? `How approval works here (every write tool except add_incident_note):
-Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
+Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook, replay_webhook_delivery, send_webhook_test_event) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
 - Call the tool as soon as you have the ids and values it needs (after the read calls the rules above require).
 - NEVER write the draft out as text, and NEVER end your turn with "Should I apply it?" or otherwise ask for Apply / Cancel confirmation in text. The card already asks. The only yes/no question you may ask in text is the notify decision, and only when the notify rule below calls for it.
 - Ask in text only when you cannot build the call: an ambiguous status page, an unclear component impact, a missing date or slug, or the notify decision (see below).
@@ -193,6 +193,11 @@ const INTERNAL_WRITE_TOOLS = [
   "update_playbook",
   "create_monitor",
   "update_monitor",
+  "create_webhook_endpoint",
+  "update_webhook_endpoint",
+  "delete_webhook_endpoint",
+  "replay_webhook_delivery",
+  "send_webhook_test_event",
 ];
 
 const NOTIFY_TOOLS = [

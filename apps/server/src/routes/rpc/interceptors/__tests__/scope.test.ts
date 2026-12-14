@@ -16,6 +16,8 @@ const INCIDENT = "openstatus.incident.v1.IncidentService";
 const MAINTENANCE = "openstatus.maintenance.v1.MaintenanceService";
 const PLAYBOOK = "openstatus.playbook.v1.PlaybookService";
 const NOTIFICATION = "openstatus.notification.v1.NotificationService";
+const WEBHOOK = "openstatus.webhook.v1.WebhookService";
+const EVENT = "openstatus.event.v1.EventService";
 const PRIVATE_LOCATION =
   "openstatus.private_location.v1.PrivateLocationService";
 const HEALTH = "openstatus.health.v1.HealthService";
@@ -99,6 +101,15 @@ describe("requiredScopeFor", () => {
     );
     expect(requiredScopeFor(NOTIFICATION, { name: "CreateNotification" })).toBe(
       "notifications:write",
+    );
+    expect(requiredScopeFor(WEBHOOK, { name: "ReplayWebhookDelivery" })).toBe(
+      "notifications:write",
+    );
+    expect(requiredScopeFor(WEBHOOK, { name: "ListWebhookDeliveries" })).toBe(
+      "notifications:read",
+    );
+    expect(requiredScopeFor(EVENT, { name: "ListEvents" })).toBe(
+      "incidents:read",
     );
   });
 

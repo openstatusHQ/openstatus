@@ -1,7 +1,11 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import type { EventService } from "@openstatus/proto/event/v1";
 import { NotFoundError } from "@openstatus/services";
-import { getEvent, listEvents } from "@openstatus/services/webhook";
+import {
+  getEvent,
+  type ListEventsInput,
+  listEvents,
+} from "@openstatus/services/webhook";
 
 import { toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
@@ -13,13 +17,17 @@ function parseId(field: string, value: string): number {
   return parseRpcId(value, () => invalidIdError(field, value));
 }
 
+// A string on the wire; the verb's schema rejects a type outside the catalog
+// with InvalidArgument.
+type EventType = ListEventsInput["type"];
+
 export const eventServiceImpl: ServiceImpl<typeof EventService> = {
   async listEvents(req, ctx) {
     try {
       const page = await listEvents({
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
-          type: req.type,
+          type: req.type as EventType,
           cursor:
             req.cursor !== undefined
               ? parseId("cursor", req.cursor)

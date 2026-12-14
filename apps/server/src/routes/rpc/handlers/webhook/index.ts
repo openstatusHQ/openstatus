@@ -2,6 +2,7 @@ import type { ServiceImpl } from "@connectrpc/connect";
 import type { WebhookService } from "@openstatus/proto/webhook/v1";
 import { NotFoundError } from "@openstatus/services";
 import {
+  type CreateWebhookEndpointInput,
   createWebhookEndpoint,
   deleteWebhookEndpoint,
   getWebhookDelivery,
@@ -35,6 +36,10 @@ function parseId(field: string, value: string): number {
   return parseRpcId(value, () => invalidIdError(field, value));
 }
 
+// Event types are strings on the wire; the verb's schema rejects any outside
+// the catalog with InvalidArgument.
+type EventTypes = CreateWebhookEndpointInput["eventTypes"];
+
 /** Missing endpoints and deliveries carry their structured reason. */
 function toWebhookError(
   err: unknown,
@@ -59,7 +64,7 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
         input: {
           url: req.url,
           description: req.description,
-          eventTypes: req.eventTypes,
+          eventTypes: req.eventTypes as EventTypes,
         },
       });
       return { endpoint: webhookEndpointWithSecretToProto(row) };
@@ -102,7 +107,10 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
           id: parseId("id", req.id),
           url: req.url,
           description: req.clearDescription ? null : req.description,
-          eventTypes: req.eventTypes.length > 0 ? req.eventTypes : undefined,
+          eventTypes:
+            req.eventTypes.length > 0
+              ? (req.eventTypes as EventTypes)
+              : undefined,
           status:
             req.status !== undefined
               ? protoEndpointStatusToDb(req.status)

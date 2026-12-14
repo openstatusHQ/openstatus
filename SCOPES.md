@@ -53,7 +53,7 @@ key form read it.
 | --- | --- | --- |
 | Service verbs | `requireScope(ctx, …)` first line of every exported verb | see the table below |
 | V1 REST | `requireGroupScope(group)` per sub-router, `GET`/`HEAD` → `:read`, else `:write` | `/monitor`, `/check` → monitors · `/page` → pages · `/status_report`, `/status_report_update`, `/incident`, `/maintenance` → incidents · `/notification` → notifications · `/page_subscriber` → subscribers · `/whoami` → `any` |
-| RPC (ConnectRPC) | `scopeInterceptor` after auth, then the service verb | `MonitorService`, `PrivateLocationService` → monitors · `StatusPageService` → pages, except methods matching `/subscri/i` → subscribers · `StatusReportService`, `IncidentService`, `MaintenanceService`, `PlaybookService` → incidents · `NotificationService` → notifications · `HealthService` unmapped. Read = proto `NO_SIDE_EFFECTS` or `Get*`/`List*` |
+| RPC (ConnectRPC) | `scopeInterceptor` after auth, then the service verb | `MonitorService`, `PrivateLocationService` → monitors · `StatusPageService` → pages, except methods matching `/subscri/i` → subscribers · `StatusReportService`, `IncidentService`, `MaintenanceService`, `PlaybookService`, `EventService` → incidents · `NotificationService`, `WebhookService` → notifications · `HealthService` unmapped. Read = proto `NO_SIDE_EFFECTS` or `Get*`/`List*` |
 | MCP, dashboard chat, Slack | tool `scope` filters `tools/list`; the verb gates the call | see the tool table |
 | OAuth | `parseScopeParam` validates the request, `decideSession` checks granted ⊆ requested | 12 settable values |
 
@@ -99,15 +99,19 @@ write each row through `freezeMonitorMonth` or `attachFrozenBadRanges` as a
 | `monitors:write` | create_monitor, update_monitor |
 | `pages:read` | list_status_pages, list_page_components |
 | `pages:write` | create_status_page, update_status_page, add_page_component, update_page_component, create_component_group, update_component_group |
-| `incidents:read` | list_status_reports, get_status_report, list_incidents, get_incident, get_postmortem, list_maintenances, get_maintenance, list_playbooks, get_playbook |
+| `incidents:read` | list_status_reports, get_status_report, list_incidents, get_incident, get_postmortem, list_maintenances, get_maintenance, list_playbooks, get_playbook, list_events, get_event |
 | `incidents:write` | create_status_report, update_status_report, add_status_report_update, update_status_report_update, delete_status_report_update, resolve_status_report, declare_incident, update_incident, set_incident_status, resolve_incident, add_incident_note, draft_postmortem, approve_postmortem, create_maintenance, update_maintenance, add_maintenance_update, update_maintenance_update, delete_maintenance_update, create_playbook, update_playbook |
-| `notifications:read` | list_notifications |
+| `notifications:read` | list_notifications, list_webhook_endpoints, list_webhook_deliveries |
+| `notifications:write` | create_webhook_endpoint, update_webhook_endpoint, delete_webhook_endpoint, replay_webhook_delivery, send_webhook_test_event |
 | `read` | list_audit_logs, get_audit_log |
-| `any` | get_workspace, search_docs, get_doc_page, search_content, get_content_page, submit_feedback |
+| `any` | get_workspace, search_docs, get_doc_page, search_content, get_content_page, submit_feedback, list_event_types |
 
-No tool uses `notifications:write`, `subscribers:*` or `admin` on purpose:
-channel secrets and subscriber emails stay out of transcripts, and admin is
-never reachable by a credential.
+No tool uses `subscribers:*` or `admin` on purpose: subscriber emails stay
+out of transcripts, and admin is never reachable by a credential. The
+`notifications:write` tools manage webhook endpoints only, and no tool
+returns a credential: channel config, an endpoint's URL beyond its host and
+its signing secret stay out of transcripts (no tool reveals or rotates the
+secret).
 
 ## Adding a scope requirement
 

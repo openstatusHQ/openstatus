@@ -40,6 +40,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   create: protectedProcedure
+    .meta({ track: false })
     .input(CreateWebhookEndpointInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -50,6 +51,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   update: protectedProcedure
+    .meta({ track: false })
     .input(UpdateWebhookEndpointInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -60,6 +62,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   delete: protectedProcedure
+    .meta({ track: false })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -70,6 +73,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   rotateSecret: protectedProcedure
+    .meta({ track: false })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -83,6 +87,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   sendTest: protectedProcedure
+    .meta({ track: false })
     .input(WebhookEndpointIdInput)
     .mutation(async ({ ctx, input }) => {
       try {
@@ -114,6 +119,7 @@ export const webhookEndpointRouter = createTRPCRouter({
     }),
 
   replay: protectedProcedure
+    .meta({ track: false })
     .input(WebhookDeliveryIdInput)
     .mutation(async ({ ctx, input }) => {
       try {

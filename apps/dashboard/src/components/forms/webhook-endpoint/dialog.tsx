@@ -64,8 +64,8 @@ export function CreateWebhookEndpointDialog({
           <DialogHeader>
             <DialogTitle>Add webhook endpoint</DialogTitle>
             <DialogDescription>
-              openstatus sends a signed POST request to this URL for every
-              event you select.
+              openstatus sends a signed POST request to this URL for every event
+              you select.
             </DialogDescription>
           </DialogHeader>
           <WebhookEndpointForm

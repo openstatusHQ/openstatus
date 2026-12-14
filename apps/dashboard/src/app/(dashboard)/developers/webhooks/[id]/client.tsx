@@ -1,0 +1,260 @@
+"use client";
+
+import type { RouterOutputs } from "@openstatus/api";
+import { Edit, Inbox, Pause, Play, Send } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { Button } from "@openstatus/ui/components/ui/button";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { Row } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
+import { useCallback } from "react";
+import { toast } from "sonner";
+
+import { EventTypeBadges } from "@/components/common/badge/event-type-badges";
+import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
+import { StatusDot } from "@/components/common/status/dot";
+import {
+  DetailActions,
+  DetailAside,
+  DetailContent,
+  DetailDescription,
+  DetailHeader,
+  DetailMain,
+  DetailSection,
+  DetailSectionCount,
+  DetailSectionHeader,
+  DetailSectionTitle,
+  DetailTitle,
+  DetailTitleRow,
+} from "@/components/content/detail/detail";
+import {
+  Property,
+  PropertyLabel,
+  PropertyList,
+  PropertyValue,
+} from "@/components/content/detail/property-list";
+import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import { SectionGroup } from "@/components/content/layout/section";
+import { columns } from "@/components/data-table/webhook-deliveries/columns";
+import { DataTableRowDetails } from "@/components/data-table/webhook-deliveries/data-table-row-details";
+import { QuickActions } from "@/components/dropdowns/quick-actions";
+import { EditWebhookEndpointDialog } from "@/components/forms/webhook-endpoint/dialog";
+import { SigningSecret } from "@/components/forms/webhook-endpoint/signing-secret";
+import { DataTable } from "@/components/ui/data-table/data-table";
+import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
+import { DELIVERIES_PAGE_SIZE, endpointStatus } from "@/data/webhooks.client";
+import { formatDate } from "@/lib/formatter";
+import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
+
+type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
+
+export function Client({ id }: { id: number }) {
+  const trpc = useTRPC();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: endpoint } = useQuery(trpc.webhook.get.queryOptions({ id }));
+  const deliveries = useInfiniteQuery(
+    trpc.webhook.listDeliveries.infiniteQueryOptions(
+      { endpointId: id, limit: DELIVERIES_PAGE_SIZE },
+      { getNextPageParam: (page) => page?.nextCursor ?? undefined },
+    ),
+  );
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: trpc.webhook.pathKey() });
+  const updateMutation = useMutation(
+    trpc.webhook.update.mutationOptions({ onSuccess: invalidate }),
+  );
+  const sendTestMutation = useMutation(
+    trpc.webhook.sendTest.mutationOptions({ onSuccess: invalidate }),
+  );
+  const deleteMutation = useMutation(trpc.webhook.delete.mutationOptions());
+
+  const active = endpoint?.status === "active";
+  const rowComponent = useCallback(
+    ({ row }: { row: Row<Delivery> }) => (
+      <DataTableRowDetails row={row.original} endpointActive={active} />
+    ),
+    [active],
+  );
+
+  if (!endpoint) return null;
+
+  const status = endpointStatus(endpoint);
+  const rows = deliveries.data?.pages.flatMap((page) => page?.data ?? []) ?? [];
+
+  return (
+    <SectionGroup>
+      <DetailHeader>
+        <DetailTitleRow>
+          <DetailTitle>
+            <Text as="span" font="mono" wrap="break">
+              {endpoint.url}
+            </Text>
+          </DetailTitle>
+          <DetailActions>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!active || sendTestMutation.isPending}
+              title={active ? undefined : "Enable the endpoint to send events"}
+              onClick={() => {
+                const promise = sendTestMutation.mutateAsync({ id });
+                toast.promise(promise, {
+                  loading: "Sending...",
+                  success: "Test event queued",
+                  error: (error) => errorMessage(error),
+                });
+              }}
+            >
+              <Send />
+              Send test event
+            </Button>
+            <EditWebhookEndpointDialog endpoint={endpoint}>
+              <Button size="sm" variant="outline">
+                <Edit />
+                Edit
+              </Button>
+            </EditWebhookEndpointDialog>
+            <QuickActions
+              actions={[
+                {
+                  id: "status",
+                  label: active ? "Disable" : "Enable",
+                  icon: active ? Pause : Play,
+                  variant: "default",
+                  onClick: async () => {
+                    const promise = updateMutation.mutateAsync({
+                      id,
+                      status: active ? "disabled" : "active",
+                    });
+                    toast.promise(promise, {
+                      loading: active ? "Disabling..." : "Enabling...",
+                      success: active ? "Disabled" : "Enabled",
+                      error: (error) => errorMessage(error),
+                    });
+                    await promise.catch(() => undefined);
+                  },
+                },
+              ]}
+              deleteAction={{
+                confirmationValue: endpoint.url,
+                description:
+                  "The endpoint and its delivery log are deleted, and nothing more is sent to it. This cannot be undone.",
+                submitAction: async () => {
+                  await deleteMutation.mutateAsync({ id });
+                  router.push("/developers/webhooks");
+                  await queryClient.invalidateQueries({
+                    queryKey: trpc.webhook.list.queryKey(),
+                  });
+                },
+              }}
+            />
+          </DetailActions>
+        </DetailTitleRow>
+        {endpoint.description ? (
+          <DetailDescription>{endpoint.description}</DetailDescription>
+        ) : null}
+      </DetailHeader>
+      <DetailContent>
+        <DetailMain>
+          <DetailSection id="deliveries">
+            <DetailSectionHeader>
+              <DetailSectionTitle variant="heading">
+                Deliveries
+                <DetailSectionCount>{rows.length}</DetailSectionCount>
+              </DetailSectionTitle>
+            </DetailSectionHeader>
+            <DataTable
+              columns={columns}
+              data={rows}
+              // "Load more" pages; the table shows every row it has
+              pagination={{ pageIndex: 0, pageSize: Math.max(rows.length, 1) }}
+              onRowClick={(row) =>
+                row.getCanExpand() ? row.toggleExpanded() : undefined
+              }
+              rowComponent={rowComponent}
+              emptyState={
+                <DataTableEmpty>
+                  <EmptyStateMedia>
+                    <Inbox />
+                  </EmptyStateMedia>
+                  <EmptyStateTitle>No deliveries yet</EmptyStateTitle>
+                  <EmptyStateDescription>
+                    Every request sent to this endpoint shows up here. Send a
+                    test event to try it.
+                  </EmptyStateDescription>
+                </DataTableEmpty>
+              }
+            />
+            {deliveries.hasNextPage ? (
+              <Stack direction="row" justify="center">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={deliveries.isFetchingNextPage}
+                  onClick={() => deliveries.fetchNextPage()}
+                >
+                  {deliveries.isFetchingNextPage ? "Loading..." : "Load more"}
+                </Button>
+              </Stack>
+            ) : null}
+          </DetailSection>
+        </DetailMain>
+        <DetailAside>
+          <DetailSection id="properties">
+            <DetailSectionTitle>Properties</DetailSectionTitle>
+            <PropertyList>
+              <Property>
+                <PropertyLabel>Status</PropertyLabel>
+                <PropertyValue>
+                  <StatusDot variant={status.variant} />
+                  <Text truncate>{status.label}</Text>
+                </PropertyValue>
+              </Property>
+              <Property>
+                <PropertyLabel>Created</PropertyLabel>
+                <PropertyValue>
+                  {endpoint.createdAt ? (
+                    <HoverCardTimestamp date={endpoint.createdAt} side="left">
+                      <Text>{formatDate(endpoint.createdAt)}</Text>
+                    </HoverCardTimestamp>
+                  ) : (
+                    <Text tone="muted">—</Text>
+                  )}
+                </PropertyValue>
+              </Property>
+            </PropertyList>
+            {status.hint ? (
+              <Text as="p" tone="muted" size="sm">
+                {status.hint}
+              </Text>
+            ) : null}
+          </DetailSection>
+          <DetailSection id="listening-for">
+            <DetailSectionTitle>Listening for</DetailSectionTitle>
+            <EventTypeBadges
+              types={endpoint.eventTypes}
+              max={Number.POSITIVE_INFINITY}
+            />
+          </DetailSection>
+          <DetailSection id="signing-secret">
+            <DetailSectionTitle>Signing secret</DetailSectionTitle>
+            <SigningSecret endpoint={endpoint} />
+          </DetailSection>
+        </DetailAside>
+      </DetailContent>
+    </SectionGroup>
+  );
+}

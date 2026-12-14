@@ -11,6 +11,8 @@ import type { OptionListItem } from "@/components/content/form/option-list";
 type Endpoint = RouterOutputs["webhook"]["list"][number];
 type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
 
+export const DELIVERIES_PAGE_SIZE = 25;
+
 const resourceLabels: Record<string, string> = {
   status_report: "Status reports",
   maintenance: "Maintenances",
@@ -49,10 +51,9 @@ export function isSubscribableEventType(
   return (subscribableEventTypes as readonly string[]).includes(value);
 }
 
-export function endpointStatus(endpoint: Pick<
-  Endpoint,
-  "status" | "disabledReason"
->): { label: string; variant: StatusVariant; hint?: string } {
+export function endpointStatus(
+  endpoint: Pick<Endpoint, "status" | "disabledReason">,
+): { label: string; variant: StatusVariant; hint?: string } {
   if (endpoint.status === "active") {
     return { label: "Active", variant: "success" };
   }
@@ -86,6 +87,20 @@ export const deliveryTriggerLabel: Record<Delivery["trigger"], string> = {
   replay: "Replay",
   test: "Test",
 };
+
+/** When the previous secret stops signing, while it still does. */
+export function previousSecretExpiry(
+  endpoint: Pick<
+    RouterOutputs["webhook"]["get"],
+    "previousSecret" | "previousSecretExpiresAt"
+  >,
+  now = new Date(),
+): Date | null {
+  const expiresAt = endpoint.previousSecretExpiresAt;
+  return endpoint.previousSecret && expiresAt && expiresAt > now
+    ? expiresAt
+    : null;
+}
 
 /** The payload as sent, indented; a body that does not parse is shown as is. */
 export function formatPayload(payload: string) {

@@ -76,7 +76,6 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | Header | Value |
 |---|---|
 | `content-type` | `application/json` |
-| `user-agent` | `OpenStatus-Webhooks/1.0` |
 | `webhook-id` | The delivery id, a decimal string. The same across retries of one delivery; a replay is a new delivery with a new id. |
 | `webhook-timestamp` | Unix time in seconds when this attempt was sent. It changes on every retry. |
 | `webhook-signature` | One or more space-separated signatures, each `v1,<base64>`. |

@@ -256,8 +256,7 @@ export const defaultWebhookHandlerDeps: WebhookHandlerDeps = {
   load: loadDeliveryForAttempt,
   record: recordDeliveryAttempt,
   markFailed: markDeliveryFailed,
-  post: (args) =>
-    postWebhookEvent({ ...args, timeoutMs: DELIVERY_TIMEOUT_MS }),
+  post: (args) => postWebhookEvent({ ...args, timeoutMs: DELIVERY_TIMEOUT_MS }),
   notifyDisabled: notifyEndpointDisabled,
   reportDead: reportFanoutDeadToSentry,
 };

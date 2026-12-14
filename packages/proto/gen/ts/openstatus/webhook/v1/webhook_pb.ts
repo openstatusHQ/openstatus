@@ -79,16 +79,18 @@ export type WebhookEndpoint = Message<"openstatus.webhook.v1.WebhookEndpoint"> &
   secret?: string | undefined;
 
   /**
-   * The secret before the last rotation. Deliveries are signed with it too
-   * until previous_secret_expires_at. Only set where secret is, and only
-   * within 24 hours of a rotation.
+   * The secret before the last rotation, set once the endpoint has been
+   * rotated. Deliveries are signed with it too until
+   * previous_secret_expires_at, 24 hours after the rotation. Only set where
+   * secret is.
    *
    * @generated from field: optional string previous_secret = 9;
    */
   previousSecret?: string | undefined;
 
   /**
-   * Timestamp when previous_secret stops signing (RFC 3339 format).
+   * Timestamp when previous_secret stops signing (RFC 3339 format); it may
+   * be in the past.
    *
    * @generated from field: optional string previous_secret_expires_at = 10;
    */

@@ -45,9 +45,12 @@ describe("webhook-events flag off", () => {
   });
 
   test("list is FORBIDDEN", async () => {
-    await expect(callerFor(ownWorkspaceId).webhook.list()).rejects.toMatchObject(
-      { code: "FORBIDDEN", message: "Feature not enabled: webhook-events" },
-    );
+    await expect(
+      callerFor(ownWorkspaceId).webhook.list(),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Feature not enabled: webhook-events",
+    });
   });
 });
 
@@ -79,7 +82,10 @@ describe("webhook-events flag on", () => {
     expect(enabled?.disabledReason).toBeNull();
 
     const sent = await caller.webhook.sendTest({ id });
-    expect(sent?.delivery).toMatchObject({ trigger: "test", status: "pending" });
+    expect(sent?.delivery).toMatchObject({
+      trigger: "test",
+      status: "pending",
+    });
 
     const page = await caller.webhook.listDeliveries({ endpointId: id });
     expect(page?.data).toHaveLength(1);
