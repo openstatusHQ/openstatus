@@ -427,6 +427,8 @@ export function createPageUpdateHandlers(
         case "delivered":
         case "duplicate":
           return { status: "delivered" };
+        // Deliberately final, like the inline sender: retrying a revoked
+        // token for six hours hides the failure a dead letter shows.
         case "token_invalid":
         case "channel_gone":
           return { status: "dead", error: `slack: ${result.code}` };
