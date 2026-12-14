@@ -23,7 +23,10 @@ export function defineKind<TPayload>(
   if (typeof definition.lane !== "string" || definition.lane.trim() === "") {
     fail(definition, "`lane` must be a non-empty string");
   }
-  if (typeof definition.payload?.safeParse !== "function") {
+  if (
+    typeof definition.payload?.parse !== "function" ||
+    typeof definition.payload?.safeParse !== "function"
+  ) {
     fail(definition, "`payload` must be a zod schema");
   }
   if (

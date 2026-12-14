@@ -21,6 +21,7 @@ export function createMemoryStore(now: () => number = Date.now) {
     overrides: Partial<OutboxRow> & { kind: string; payload: unknown },
   ): OutboxRow {
     const id = overrides.id ?? nextId++;
+    nextId = Math.max(nextId, id + 1);
     const t = seconds();
     const row: OutboxRow = {
       id,
@@ -129,21 +130,22 @@ export function createMemoryStore(now: () => number = Date.now) {
         unlock(row);
       }
     },
-    async reschedule(entries) {
+    async reschedule(entries, workerId) {
       calls.push("reschedule");
       for (const { id, error, delaySeconds } of entries) {
         const row = rows.get(id);
         if (!row || row.deliveryStatus !== "pending") continue;
+        if (row.lockedBy !== workerId) continue;
         row.lastError = error;
         row.nextAttemptAt = seconds() + delaySeconds;
         unlock(row);
       }
     },
-    async release(ids) {
+    async release(ids, workerId) {
       calls.push("release");
       for (const id of ids) {
         const row = rows.get(id);
-        if (row) unlock(row);
+        if (row && row.lockedBy === workerId) unlock(row);
       }
     },
     async releaseWorker({ workerId, exceptIds }) {

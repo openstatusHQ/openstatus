@@ -70,7 +70,8 @@ export const outbox = sqliteTable(
 export const outboxDeadLetter = sqliteTable(
   "outbox_dead_letter",
   {
-    id: integer("id").primaryKey(),
+    // AUTOINCREMENT: retention deletes by this id, so it must not be reused.
+    id: integer("id").primaryKey({ autoIncrement: true }),
     outboxId: integer("outbox_id").notNull(),
     kind: text("kind").notNull(),
     dedupKey: text("dedup_key").notNull(),

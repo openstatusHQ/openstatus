@@ -47,14 +47,22 @@ export async function enqueue<TPayload>(
     };
   });
 
-  const ids: number[] = [];
+  const inserts = [];
   for (let start = 0; start < values.length; start += CHUNK) {
-    const rows = await tx
-      .insert(outbox)
-      .values(values.slice(start, start + CHUNK))
-      .onConflictDoNothing({ target: outbox.dedupKey })
-      .returning({ id: outbox.id });
-    for (const row of rows) ids.push(row.id);
+    inserts.push(
+      tx
+        .insert(outbox)
+        .values(values.slice(start, start + CHUNK))
+        .onConflictDoNothing({ target: outbox.dedupKey })
+        .returning({ id: outbox.id }),
+    );
   }
-  return ids;
+  const [first, ...rest] = inserts;
+  if (first === undefined) return [];
+  // Outside a transaction the chunks go as one batch, so they commit together.
+  const results =
+    "batch" in tx
+      ? await tx.batch([first, ...rest])
+      : await Promise.all(inserts.map((insert) => insert));
+  return results.flatMap((rows) => rows.map((row) => row.id));
 }

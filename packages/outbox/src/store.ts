@@ -139,9 +139,9 @@ export function createStore(db: OutboxDb): Store {
     /**
      * Hands rows back with their backoff recorded, on the database clock.
      * `attempts` already counts this claim, so the row carries how many sends
-     * it has cost. A row canceled meanwhile stays canceled.
+     * it has cost. A row canceled, or reclaimed by a peer, is left alone.
      */
-    async reschedule(entries) {
+    async reschedule(entries, workerId) {
       await batch(
         entries.map((entry) =>
           db
@@ -152,18 +152,25 @@ export function createStore(db: OutboxDb): Store {
               lockedUntil: null,
               lastError: truncate(entry.error),
             })
-            .where(and(eq(outbox.id, entry.id), pending)),
+            .where(
+              and(
+                eq(outbox.id, entry.id),
+                pending,
+                eq(outbox.lockedBy, workerId),
+              ),
+            ),
         ),
       );
     },
 
-    async release(ids) {
+    /** Only leases `workerId` still holds: a peer may have reclaimed the row. */
+    async release(ids, workerId) {
       if (ids.length === 0) return;
       await withBusyRetry(() =>
         db
           .update(outbox)
           .set({ lockedBy: null, lockedUntil: null })
-          .where(inArray(outbox.id, ids)),
+          .where(and(inArray(outbox.id, ids), eq(outbox.lockedBy, workerId))),
       );
     },
 
