@@ -215,7 +215,7 @@ On a self-hosted instance, set `OPENSTATUS_FEATURES=webhook-events` in the envir
 
 Every recorded event can be read back for 90 days, whether or not an endpoint received it.
 
-- **API.** `EventService`, under `/rpc/openstatus.event.v1.EventService/`, has `ListEvents` (newest first, optional `type` filter, `limit` from 1 to 100, default 50, and `next_cursor` to pass back as `cursor`) and `GetEvent` by `id`. Both need `incidents:read`.
+- **API.** `EventService`, under `/rpc/openstatus.event.v1.EventService/`, has `ListEvents` (newest first, optional `type` filter, `limit` from 1 to 100, default 50, and `next_cursor` to pass back as `cursor`) and `GetEvent` by `id`. Both need `incidents:read` and return the same `id`, `type`, `timestamp` and `data` a delivery's body carries.
 - **MCP.** `list_events` and `get_event` read the same events with `incidents:read`, and `list_event_types` lists the [event types](#event-types) on any scope. Like the endpoint tools, they appear only where webhook events are enabled.
 
 ## Related resources
