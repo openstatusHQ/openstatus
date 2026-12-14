@@ -326,7 +326,10 @@ export async function failStaleDeliveries(
         .where(
           and(
             // the format of `webhookDeliveryDedupKey`
-            eq(outbox.dedupKey, sql`'webhook_delivery:' || ${webhookDelivery.id}`),
+            eq(
+              outbox.dedupKey,
+              sql`'webhook_delivery:' || ${webhookDelivery.id}`,
+            ),
             eq(outbox.deliveryStatus, "pending"),
           ),
         ),

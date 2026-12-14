@@ -9,11 +9,29 @@ import {
 } from "@openstatus/webhook";
 import { z } from "zod";
 
-/** `safeUrlSchema`, narrowed to https: a receiver gets a signed body only over TLS. */
-export const webhookEndpointUrlSchema = safeUrlSchema.refine(
-  (url) => new URL(url).protocol === "https:",
-  { message: "Webhook endpoint URL must use https" },
-);
+// Names only a private resolver answers: mDNS, loopback, cloud-internal DNS and
+// Fly's private network. Monitors may target these through a private location,
+// so the rule lives here and not in `safeUrlSchema`.
+const INTERNAL_HOSTNAME_SUFFIXES = [
+  ".local",
+  ".localhost",
+  ".internal",
+  ".flycast",
+];
+
+function isInternalHostname(url: string): boolean {
+  const hostname = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+  return INTERNAL_HOSTNAME_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+}
+
+/** `safeUrlSchema`, narrowed to https on a public name: a receiver gets a signed body only over TLS. */
+export const webhookEndpointUrlSchema = safeUrlSchema
+  .refine((url) => new URL(url).protocol === "https:", {
+    message: "Webhook endpoint URL must use https",
+  })
+  .refine((url) => !isInternalHostname(url), {
+    message: "Webhook endpoint URL must not point at an internal hostname",
+  });
 
 /** At least one subscribable type; duplicates collapse. */
 export const webhookEndpointEventTypesSchema = z

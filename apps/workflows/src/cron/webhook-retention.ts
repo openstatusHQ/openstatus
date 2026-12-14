@@ -1,9 +1,6 @@
 import { getLogger } from "@logtape/logtape";
 import { withBusyRetry } from "@openstatus/services";
-import {
-  failStaleDeliveries,
-  pruneEvents,
-} from "@openstatus/services/webhook";
+import { failStaleDeliveries, pruneEvents } from "@openstatus/services/webhook";
 
 const logger = getLogger(["workflow"]);
 
@@ -24,7 +21,9 @@ export async function handleWebhookEventRetentionCron() {
 export async function handleWebhookStaleDeliveriesCron() {
   const { failed } = await withBusyRetry(() => failStaleDeliveries());
   if (failed > 0) {
-    logger.warn("Stale webhook deliveries failed", { deliveries_failed: failed });
+    logger.warn("Stale webhook deliveries failed", {
+      deliveries_failed: failed,
+    });
   }
   return { deliveriesFailed: failed };
 }

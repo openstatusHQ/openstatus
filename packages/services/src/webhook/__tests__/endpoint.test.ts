@@ -166,6 +166,20 @@ describe("createWebhookEndpoint", () => {
         create(tx, { url: "https://127.0.0.1/x" }),
       ).rejects.toThrow();
       await expect(create(tx, { url: "not a url" })).rejects.toThrow();
+      for (const host of [
+        "api.internal",
+        "app.flycast",
+        "nas.local",
+        "LOCALHOST.localhost.",
+      ]) {
+        await expect(
+          create(tx, { url: `https://${host}/x` }),
+        ).rejects.toThrow();
+      }
+      const publicName = await create(tx, {
+        url: "https://internal.example.com/x",
+      });
+      expect(publicName.url).toBe("https://internal.example.com/x");
     });
   });
 
