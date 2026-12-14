@@ -13,6 +13,12 @@ const client = createClient({
   syncInterval: 60,
 });
 
+/**
+ * The primary client, for the generic outbox runtime: claims and settles must
+ * not read from the replica, which can be a minute behind.
+ */
+export { db as primaryDb } from "@openstatus/db";
+
 export const db = drizzle({
   client: client,
   schema,

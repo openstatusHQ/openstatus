@@ -36,6 +36,7 @@
     "@openstatus/notification-telegram": "workspace:*",
     "@openstatus/notification-twillio-sms": "workspace:*",
     "@openstatus/notification-webhook": "workspace:*",
+    "@openstatus/outbox": "workspace:*",
     "@openstatus/regions": "workspace:*",
     "@openstatus/services": "workspace:*",
     "@openstatus/tinybird": "workspace:*",

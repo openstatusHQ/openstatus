@@ -251,6 +251,31 @@ export default defineConfig({
       rules: { "no-restricted-imports": "off" },
     },
     {
+      // The outbox writes its own SQL with the helpers `@openstatus/db`
+      // re-exports but never holds a client: every function is handed its
+      // handle. So the helpers are allowed and the `db` value stays banned.
+      files: ["packages/outbox/src/**"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              ...BASE_PATHS.filter((path) => path.name !== "@openstatus/db"),
+              {
+                name: "@openstatus/db",
+                importNames: ["db"],
+                allowTypeImports: true,
+                message:
+                  "The outbox package takes the handle it runs on; import the client's type only.",
+              },
+            ],
+            patterns: BASE_IMPORTS.patterns,
+          },
+        ],
+      },
+    },
+    {
       // Tests legitimately use `any` for spies/fixtures.
       files: ["**/*.test.ts", "**/__tests__/**"],
       rules: {

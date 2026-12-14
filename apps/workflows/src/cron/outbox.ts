@@ -8,6 +8,7 @@ import {
 import * as Sentry from "@sentry/node";
 
 import { drainUntilEmpty, sweepExpiredOutbox } from "../checker/outbox";
+import { type WorkflowsOutbox, getOutbox } from "../outbox";
 
 const logger = getLogger(["workflow"]);
 
@@ -26,6 +27,39 @@ export async function handleOutboxDrainCron() {
     logger.info("Outbox safety-net drain", { ...summary, ...expired });
   }
   return { ...summary, ...expired };
+}
+
+/**
+ * The generic outbox's safety net, a scheduled task of its own so a burst on
+ * either outbox cannot hold up the other. The sweep runs first: the drain
+ * joins each lane's running loop and lasts as long as the backlog does.
+ */
+export async function handleGenericOutboxDrainCron() {
+  return runGeneric(async (outbox) => {
+    const expired = await outbox.sweepExpired();
+    const summary = await outbox.drain();
+    return { ...summary, ...expired };
+  });
+}
+
+/** Retention of the generic outbox, beside the monitor outbox's own. */
+export async function handleGenericOutboxRetentionCron() {
+  return runGeneric((outbox) => outbox.runRetention());
+}
+
+/**
+ * Only `serve.ts` builds the instance; a test or script that runs these tasks
+ * has none. A failure is the scheduler's to report, like any other task's.
+ */
+async function runGeneric<T>(
+  run: (outbox: WorkflowsOutbox) => Promise<T>,
+): Promise<T | null> {
+  const outbox = getOutbox();
+  if (!outbox) {
+    logger.warn("Generic outbox task ran without an instance");
+    return null;
+  }
+  return run(outbox);
 }
 
 export async function handleOutboxRetentionCron() {
