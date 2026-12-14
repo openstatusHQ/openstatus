@@ -84,6 +84,31 @@ export function toComponentSections<C extends OrderedComponent>(
   return sections;
 }
 
+/** Sections as `OptionList` items: a group nests its members, the rest are leaves. */
+export function toComponentOptions(
+  components: OrderedComponent[],
+  groups: { id: number; name: string }[] = [],
+) {
+  return toComponentSections(components, groups).flatMap(
+    (
+      section,
+    ): {
+      id: number;
+      label: string;
+      children?: { id: number; label: string }[];
+    }[] =>
+      section.group
+        ? [
+            {
+              id: section.group.id,
+              label: section.group.name,
+              children: section.items.map((c) => ({ id: c.id, label: c.name })),
+            },
+          ]
+        : section.items.map((c) => ({ id: c.id, label: c.name })),
+  );
+}
+
 /** componentId -> group name, for components in a known group. */
 export function toGroupNameLookup(
   components: { id: number; groupId?: number | null }[],

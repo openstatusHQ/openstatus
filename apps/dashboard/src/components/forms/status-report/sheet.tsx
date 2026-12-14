@@ -4,6 +4,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import { useState } from "react";
 
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
   FormSheetBody,
   FormSheetContent,
@@ -19,7 +20,6 @@ import {
   FormStatusReport,
   type FormValues,
 } from "@/components/forms/status-report/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
 
 export function FormSheetStatusReport({
   children,
@@ -32,7 +32,7 @@ export function FormSheetStatusReport({
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   warning?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetSubscriber } from "@/components/forms/subscriber/sheet";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
+import { toComponentOptions } from "@/data/page-components.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 type Subscriber = RouterOutputs["pageSubscriber"]["list"][number];
@@ -56,7 +56,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const isWebhook = sub.channelType === "webhook";
   const isActive = !sub.unsubscribedAt;
 
-  const items = toCheckboxTreeItems(
+  const items = toComponentOptions(
     components ?? [],
     statusPage?.pageComponentGroups ?? [],
   );

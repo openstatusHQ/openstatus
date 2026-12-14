@@ -4,7 +4,7 @@ import type { RouterOutputs } from "@openstatus/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { FormSheetMaintenance } from "@/components/forms/maintenance/sheet";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
+import { toComponentOptions } from "@/data/page-components.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 type Maintenance = RouterOutputs["maintenance"]["list"][number];
@@ -42,7 +42,7 @@ export function MaintenanceEditSheet({
     <FormSheetMaintenance
       open={open}
       onOpenChange={onOpenChange}
-      items={toCheckboxTreeItems(
+      items={toComponentOptions(
         statusPage?.pageComponents ?? [],
         statusPage?.pageComponentGroups ?? [],
       )}

@@ -76,7 +76,7 @@ export function ComponentImpactList({
               <SelectContent>
                 {pageComponentImpact.map((option) => (
                   <SelectItem key={option} value={option}>
-                    <ComponentImpact impact={option} />
+                    <ComponentImpact impact={option} truncate />
                   </SelectItem>
                 ))}
               </SelectContent>
