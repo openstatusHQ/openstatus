@@ -45,6 +45,7 @@ CREATE INDEX `outbox_dead_letter_died_at_idx` ON `outbox_dead_letter` (`died_at`
 CREATE INDEX `outbox_dead_letter_workspace_id_died_at_idx` ON `outbox_dead_letter` (`workspace_id`,`died_at`);--> statement-breakpoint
 CREATE INDEX `outbox_dead_letter_subject_idx` ON `outbox_dead_letter` (`subject_key`);--> statement-breakpoint
 CREATE TABLE `outbox_summary` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`subject_key` text NOT NULL,
 	`kind` text NOT NULL,
 	`workspace_id` integer,
@@ -53,6 +54,7 @@ CREATE TABLE `outbox_summary` (
 	`canceled` integer DEFAULT 0 NOT NULL,
 	`failed` integer DEFAULT 0 NOT NULL,
 	`updated_at` integer NOT NULL,
-	PRIMARY KEY(`subject_key`, `kind`),
 	FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON UPDATE no action ON DELETE no action
 );
+--> statement-breakpoint
+CREATE UNIQUE INDEX `outbox_summary_subject_kind_idx` ON `outbox_summary` (`subject_key`,`kind`);
