@@ -366,24 +366,48 @@ describe("validateSlackConfig", () => {
 describe("reserveDelivery (memory store)", () => {
   test("only the first reservation for a key wins", async () => {
     const store = createMemoryAnchorStore();
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe("claimed");
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe("in_flight");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "a")).toBe("claimed");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("in_flight");
     // A different updateId is an independent reservation.
-    expect(await store.reserveDelivery(REPORT, 2, 4)).toBe("claimed");
+    expect(await store.reserveDelivery(REPORT, 2, 4, "b")).toBe("claimed");
   });
 
   test("a confirmed reservation reads as delivered", async () => {
     const store = createMemoryAnchorStore();
-    await store.reserveDelivery(REPORT, 2, 3);
-    await store.confirmDelivery(REPORT, 2, 3);
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe("delivered");
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("delivered");
   });
 
   test("releaseDelivery makes the key reservable again", async () => {
     const store = createMemoryAnchorStore();
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe("claimed");
-    await store.releaseDelivery(REPORT, 2, 3);
-    expect(await store.reserveDelivery(REPORT, 2, 3)).toBe("claimed");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "a")).toBe("claimed");
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("claimed");
+  });
+
+  test("an attempt that lost its claim cannot release or confirm the next one", async () => {
+    const store = createMemoryAnchorStore();
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    // a's claim expired and b claimed
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    await store.reserveDelivery(REPORT, 2, 3, "b");
+
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("in_flight");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("in_flight");
+
+    await store.confirmDelivery(REPORT, 2, 3, "b");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "c")).toBe("delivered");
+  });
+
+  test("a claim that expired unclaimed is still confirmed", async () => {
+    const store = createMemoryAnchorStore();
+    await store.reserveDelivery(REPORT, 2, 3, "a");
+    await store.releaseDelivery(REPORT, 2, 3, "a");
+    await store.confirmDelivery(REPORT, 2, 3, "a");
+    expect(await store.reserveDelivery(REPORT, 2, 3, "b")).toBe("delivered");
   });
 });
 
@@ -466,19 +490,33 @@ describe("createSlackChannel deliver", () => {
       status: "failed",
       code: "ratelimited",
     });
-    expect(await store.reserveDelivery(REPORT, 1, 100)).toBe("claimed");
+    expect(await store.reserveDelivery(REPORT, 1, 100, "next")).toBe("claimed");
+  });
+
+  test("a root that posted is not posted again when the anchor write throws", async () => {
+    const { channel, calls, store } = channelWith();
+    store.setAnchor = async () => {
+      throw new Error("redis down");
+    };
+    await expect(channel.deliver(makeSub(), makeUpdate())).rejects.toThrow(
+      "redis down",
+    );
+    expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
+      status: "duplicate",
+    });
+    expect(calls.filter((c) => c.method === "post")).toHaveLength(1);
   });
 
   test("a claim left by a worker that died before posting is retried, not reported delivered", async () => {
     const { channel, calls, store } = channelWith();
-    await store.reserveDelivery(REPORT, 1, 100);
+    await store.reserveDelivery(REPORT, 1, 100, "died");
     expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
       status: "failed",
       code: "in_flight",
     });
     expect(calls).toHaveLength(0);
     // the claim expires in Redis; a release stands in for that here
-    await store.releaseDelivery(REPORT, 1, 100);
+    await store.releaseDelivery(REPORT, 1, 100, "died");
     expect(await channel.deliver(makeSub(), makeUpdate())).toEqual({
       status: "delivered",
     });

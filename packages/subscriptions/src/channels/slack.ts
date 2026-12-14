@@ -179,12 +179,18 @@ export function createSlackChannel(deps: SlackChannelDeps) {
 
     // Atomic dedupe: only the caller that wins this claim posts. A failed
     // post releases it below; a claim nobody confirmed expires and is retried.
-    const claim = await deps.store.reserveDelivery(event, sub.id, updateId);
+    const claimId = crypto.randomUUID();
+    const claim = await deps.store.reserveDelivery(
+      event,
+      sub.id,
+      updateId,
+      claimId,
+    );
     if (claim === "delivered") return { status: "duplicate" };
     if (claim === "in_flight") return { status: "failed", code: "in_flight" };
     // The post went out, so a failed confirm must not fail the delivery.
     const confirm = () =>
-      deps.store.confirmDelivery(event, sub.id, updateId).catch(() => {
+      deps.store.confirmDelivery(event, sub.id, updateId, claimId).catch(() => {
         console.error(`slack: confirm failed for subscriber ${sub.id}`);
       });
 
@@ -199,9 +205,11 @@ export function createSlackChannel(deps: SlackChannelDeps) {
         }),
       );
       if (!res.ok) {
-        await deps.store.releaseDelivery(event, sub.id, updateId);
+        await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
         return res.failure;
       }
+      // before the anchor write: a throw there must not leave the claim open
+      await confirm();
       if (res.result.ts) {
         // Stash this first update so the next one can backfill it into the
         // thread before the root is re-rendered and its content lost.
@@ -211,7 +219,6 @@ export function createSlackChannel(deps: SlackChannelDeps) {
           pendingRootReply: buildReplyMessage(pageUpdate),
         });
       }
-      await confirm();
       return { status: "delivered" };
     }
 
@@ -228,7 +235,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
         }),
       );
       if (!backfillRes.ok) {
-        await deps.store.releaseDelivery(event, sub.id, updateId);
+        await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
         return backfillRes.failure;
       }
       // Clear before posting the current reply: if that reply fails and the
@@ -249,7 +256,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
       }),
     );
     if (!replyRes.ok) {
-      await deps.store.releaseDelivery(event, sub.id, updateId);
+      await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
       return replyRes.failure;
     }
     await confirm();

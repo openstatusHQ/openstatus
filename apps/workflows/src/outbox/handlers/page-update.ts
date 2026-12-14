@@ -186,8 +186,11 @@ async function mapLimitUntil<T, R>(
       const index = next++;
       try {
         results[index] = await fn(items[index] as T);
-      } catch {
+      } catch (error) {
         // left undefined: these rows retry
+        logger.warn("Subscriber email batch threw; rows will retry", {
+          error_message: error instanceof Error ? error.message : String(error),
+        });
       }
     }
   }

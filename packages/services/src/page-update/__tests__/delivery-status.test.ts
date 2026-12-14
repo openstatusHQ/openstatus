@@ -555,8 +555,8 @@ describe("listPageUpdateDeliveries", () => {
         updateIds: [queued, done, untouched, foreignUpdate.id],
       },
     });
-    // one read of the updates, one of the counts, whatever their number
-    expect(all.mock.calls.length).toBeLessThanOrEqual(2);
+    // the spy sees the count read only: one, whatever the number of updates
+    expect(all.mock.calls.length).toBe(1);
     all.mockRestore();
 
     expect([...result.keys()].sort((a, b) => a - b)).toEqual(
