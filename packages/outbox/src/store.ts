@@ -118,7 +118,8 @@ export function createStore(db: OutboxDb): Store {
       ]);
     },
 
-    async settleSkipped(entries) {
+    /** Like `reschedule`, only rows `workerId` still holds. */
+    async settleSkipped(entries, workerId) {
       await batch(
         entries.map((entry) =>
           db
@@ -131,7 +132,13 @@ export function createStore(db: OutboxDb): Store {
               lockedUntil: null,
               lastError: truncate(entry.reason),
             })
-            .where(and(eq(outbox.id, entry.id), pending)),
+            .where(
+              and(
+                eq(outbox.id, entry.id),
+                pending,
+                eq(outbox.lockedBy, workerId),
+              ),
+            ),
         ),
       );
     },

@@ -118,11 +118,12 @@ export function createMemoryStore(now: () => number = Date.now) {
         unlock(row);
       }
     },
-    async settleSkipped(entries) {
+    async settleSkipped(entries, workerId) {
       calls.push("settleSkipped");
       for (const { id, reason } of entries) {
         const row = rows.get(id);
         if (!row || row.deliveryStatus !== "pending") continue;
+        if (row.lockedBy !== workerId) continue;
         row.deliveryStatus = "settled";
         row.outcome = "skipped";
         row.lastError = reason;
