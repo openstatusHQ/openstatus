@@ -18,6 +18,13 @@ const TAGS = {
   edge: { name: "edge", color: "#3b82f6" },
 };
 
+const STATUSES = [
+  { label: "Normal", variant: "success" },
+  { label: "Normal", variant: "success" },
+  { label: "Failing", variant: "destructive" },
+  { label: "Inactive", variant: "default" },
+] as const;
+
 const MONITORS = [
   { id: 1, label: "API", description: "https://api.openstatus.dev/ping" },
   { id: 2, label: "Website", description: "https://www.openstatus.dev" },
@@ -31,6 +38,7 @@ const MONITORS = [
 ].map((monitor, i) => ({
   ...monitor,
   tags: i === 0 ? [TAGS.prod, TAGS.edge] : i % 3 === 0 ? [TAGS.prod] : [],
+  status: STATUSES[i % STATUSES.length],
 }));
 
 const COMPONENTS = [

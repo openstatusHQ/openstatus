@@ -12,6 +12,7 @@ import { Label } from "@openstatus/ui/components/ui/label";
 import { cn } from "@openstatus/ui/lib/utils";
 import { useId, useState } from "react";
 
+import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
 import { TagDot } from "@/components/content/form/monitor";
 import {
   OptionCard,
@@ -27,6 +28,8 @@ export type OptionListLeaf<T extends OptionId = number> = {
   label: string;
   description?: string;
   tags?: OptionListTag[];
+  /** A dot before the label; the label is its tooltip and is searchable. */
+  status?: { label: string; variant: StatusVariant };
   /** Trailing content, e.g. a provider badge. */
   badge?: React.ReactNode;
   disabled?: boolean;
@@ -44,7 +47,12 @@ const PARTIAL =
   "relative data-[state=indeterminate]:[&_svg]:hidden data-[state=indeterminate]:after:bg-foreground data-[state=indeterminate]:after:absolute data-[state=indeterminate]:after:inset-x-1 data-[state=indeterminate]:after:top-1/2 data-[state=indeterminate]:after:h-0.5 data-[state=indeterminate]:after:-translate-y-1/2 data-[state=indeterminate]:after:rounded-full";
 
 function matches(leaf: OptionListLeaf<OptionId>, query: string) {
-  return [leaf.label, leaf.description, ...(leaf.tags ?? []).map((t) => t.name)]
+  return [
+    leaf.label,
+    leaf.description,
+    leaf.status?.label,
+    ...(leaf.tags ?? []).map((t) => t.name),
+  ]
     .filter((text) => text !== undefined)
     .some((text) => text.toLowerCase().includes(query));
 }
@@ -136,6 +144,15 @@ export function OptionList<T extends OptionId = number>({
         />
         <OptionCardText>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-5 font-medium">
+            {leaf.status ? (
+              <StatusDot
+                variant={leaf.status.variant}
+                title={leaf.status.label}
+                aria-hidden={false}
+                role="img"
+                aria-label={leaf.status.label}
+              />
+            ) : null}
             {leaf.label}
             {leaf.tags?.map((tag) => (
               <Badge
@@ -170,7 +187,7 @@ export function OptionList<T extends OptionId = number>({
     <div
       data-slot="option-list"
       role="group"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("@container flex flex-col gap-2", className)}
       {...props}
     >
       {showSearch ? (
@@ -212,39 +229,44 @@ export function OptionList<T extends OptionId = number>({
           </span>
         </div>
       ) : null}
-      {visible.map((item) => {
-        if (item.children === undefined) return renderLeaf(item);
-        const ids = item.children
-          .filter((child) => !child.disabled)
-          .map((child) => child.id);
-        const id = `${uid}-group-${item.id}`;
-        return (
-          <div
-            key={`group-${item.id}`}
-            data-slot="option-list-group"
-            className="overflow-hidden rounded-lg border"
-          >
-            <Label
-              htmlFor={id}
-              className="bg-muted/30 hover:bg-muted/50 flex items-center gap-3 p-3 font-medium"
+      <div
+        data-slot="option-list-items"
+        className="grid gap-2 @2xl:grid-cols-2 @5xl:grid-cols-3"
+      >
+        {visible.map((item) => {
+          if (item.children === undefined) return renderLeaf(item);
+          const ids = item.children
+            .filter((child) => !child.disabled)
+            .map((child) => child.id);
+          const id = `${uid}-group-${item.id}`;
+          return (
+            <div
+              key={`group-${item.id}`}
+              data-slot="option-list-group"
+              className="col-span-full overflow-hidden rounded-lg border"
             >
-              <Checkbox
-                id={id}
-                className={PARTIAL}
-                checked={stateOf(ids, value)}
-                disabled={ids.length === 0}
-                onCheckedChange={(checked) => toggle(ids, checked === true)}
-              />
-              {item.label}
-              <span className="text-muted-foreground ml-auto font-mono text-xs font-normal tabular-nums">
-                {ids.filter((child) => value.includes(child)).length}/
-                {item.children.length}
-              </span>
-            </Label>
-            {item.children.map((child) => renderLeaf(child, true))}
-          </div>
-        );
-      })}
+              <Label
+                htmlFor={id}
+                className="bg-muted/30 hover:bg-muted/50 flex items-center gap-3 p-3 font-medium"
+              >
+                <Checkbox
+                  id={id}
+                  className={PARTIAL}
+                  checked={stateOf(ids, value)}
+                  disabled={ids.length === 0}
+                  onCheckedChange={(checked) => toggle(ids, checked === true)}
+                />
+                {item.label}
+                <span className="text-muted-foreground ml-auto font-mono text-xs font-normal tabular-nums">
+                  {ids.filter((child) => value.includes(child)).length}/
+                  {item.children.length}
+                </span>
+              </Label>
+              {item.children.map((child) => renderLeaf(child, true))}
+            </div>
+          );
+        })}
+      </div>
       {visible.length === 0 ? (
         <p className="text-muted-foreground px-3 py-2 text-sm">
           No {noun} match &ldquo;{search.trim()}&rdquo;.

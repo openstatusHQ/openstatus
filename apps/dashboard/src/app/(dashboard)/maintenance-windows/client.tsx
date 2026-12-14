@@ -76,6 +76,9 @@ export function Client() {
     name: m.name,
     url: m.url,
     tags: m.tags,
+    active: m.active,
+    status: m.status,
+    maintenance: m.maintenance,
   }));
 
   return (
