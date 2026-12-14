@@ -30,6 +30,27 @@ import { checkerAudit } from "../utils/audit-log";
 import { providerToFunction } from "./utils";
 
 const logger = getLogger(["workflow"]);
+// `workflow` drops info: the delivery lines reach Axiom through this category
+const otelLogger = getLogger(["workflow-otel"]);
+
+/** One line per row of a drain: the only trace a clean send leaves in the logs. */
+function logDelivery(
+  row: OutboxRow,
+  outcome: "delivered" | "skipped" | "retry" | "dead",
+  detail?: string,
+): void {
+  otelLogger.info("notification_delivery", {
+    monitor_id: row.monitorId,
+    notification_id: row.notificationId,
+    workspace_id: row.workspaceId,
+    provider: row.provider,
+    event_type: row.eventType,
+    outcome,
+    // the claim counted this attempt already
+    attempts: row.attempts,
+    ...(detail === undefined ? {} : { detail: detail.slice(0, 500) }),
+  });
+}
 
 const CLAIM_LIMIT = 20;
 const DELIVERY_CONCURRENCY = 5;
@@ -360,6 +381,11 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
     })),
   );
   await commitDead(dead);
+
+  for (const row of delivered) logDelivery(row, "delivered");
+  for (const { row, reason } of skipped) logDelivery(row, "skipped", reason);
+  for (const { row, error } of retried) logDelivery(row, "retry", error);
+  for (const { row, error } of dead) logDelivery(row, "dead", error);
 
   return {
     claimed: rows.length,
