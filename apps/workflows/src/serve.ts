@@ -10,7 +10,11 @@ import {
 import { env } from "./env";
 import { app } from "./index";
 import { primaryDb } from "./lib/db";
-import { OUTBOX_STOP_GRACE_MS, initOutbox } from "./outbox";
+import {
+  HTTP_CLOSE_GRACE_MS,
+  OUTBOX_STOP_GRACE_MS,
+  initOutbox,
+} from "./outbox";
 
 const { NODE_ENV, PORT } = env();
 
@@ -36,6 +40,14 @@ process.once("SIGTERM", () => {
         server.close(() => resolve()),
       );
       await stopScheduler();
+      // Requests in flight finish first, so none enqueues after the drains
+      // below. Bounded: a hung request must not eat the kill timeout.
+      await Promise.race([
+        httpClosed,
+        new Promise<void>((resolve) =>
+          setTimeout(resolve, HTTP_CLOSE_GRACE_MS).unref(),
+        ),
+      ]);
       // The generic outbox's grace fits inside Fly's kill timeout; a send still
       // in flight at the kill keeps its lease and the peer retries it, which is
       // safe because the fan-out is idempotent and deliveries carry keys.
@@ -54,7 +66,6 @@ process.once("SIGTERM", () => {
           });
         }
       }
-      await httpClosed;
     } catch (error) {
       logger.error("Shutdown failed", {
         error_message: error instanceof Error ? error.message : String(error),

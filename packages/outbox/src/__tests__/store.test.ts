@@ -233,7 +233,11 @@ describe("settling", () => {
 
   test("a skipped row keeps its reason and gets a settled_at", async () => {
     const row = await insertRow({ kind, subjectKey });
-    await store.settleSkipped([{ id: row.id, reason: "y".repeat(3000) }]);
+    await claim("worker-a");
+    await store.settleSkipped(
+      [{ id: row.id, reason: "y".repeat(3000) }],
+      "worker-a",
+    );
     const stored = await getRow(row.id);
     expect(stored?.outcome).toBe("skipped");
     expect(stored?.settledAt).not.toBeNull();
@@ -259,7 +263,7 @@ describe("settling", () => {
     expect(stored?.attempts).toBe(1);
   });
 
-  test("a worker that lost its lease cannot reschedule or release the row", async () => {
+  test("a worker that lost its lease cannot reschedule, release or skip the row", async () => {
     const row = await insertRow({ kind, subjectKey });
     await claim("worker-a");
     // worker-a's lease lapsed and a peer took the row
@@ -274,9 +278,14 @@ describe("settling", () => {
       "worker-a",
     );
     await store.release([row.id], "worker-a");
+    await store.settleSkipped([{ id: row.id, reason: "late" }], "worker-a");
 
     const stored = await getRow(row.id);
-    expect(stored).toMatchObject({ lockedBy: "worker-b", lastError: null });
+    expect(stored).toMatchObject({
+      deliveryStatus: "pending",
+      lockedBy: "worker-b",
+      lastError: null,
+    });
     expect(stored?.lockedUntil).toBeGreaterThan(now());
   });
 
@@ -327,7 +336,7 @@ describe("settling", () => {
     await cancel(db, { subjectKey });
 
     await store.settleDelivered([sent.id]);
-    await store.settleSkipped([{ id: skipped.id, reason: "nope" }]);
+    await store.settleSkipped([{ id: skipped.id, reason: "nope" }], "worker-a");
     await store.reschedule(
       [{ id: retried.id, error: "down", delaySeconds: 5 }],
       "worker-a",
@@ -348,7 +357,8 @@ describe("settling", () => {
 
   test("a skipped or delivered row is not settled again", async () => {
     const row = await insertRow({ kind, subjectKey });
-    await store.settleSkipped([{ id: row.id, reason: "first" }]);
+    await claim("worker-a");
+    await store.settleSkipped([{ id: row.id, reason: "first" }], "worker-a");
     await store.settleDelivered([row.id]);
     await store.reschedule(
       [{ id: row.id, error: "x", delaySeconds: 5 }],

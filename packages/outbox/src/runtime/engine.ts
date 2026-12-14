@@ -615,7 +615,7 @@ export function createOutboxEngine<TLanes extends string>(
     for (const { ids, extra } of settles) {
       await store.settleDelivered(ids, extra.length > 0 ? extra : undefined);
     }
-    if (skipped.length > 0) await store.settleSkipped(skipped);
+    if (skipped.length > 0) await store.settleSkipped(skipped, workerId);
     const toRelease = released.filter((id) => !releasedByStop.has(id));
     if (toRelease.length > 0) await store.release(toRelease, workerId);
     if (retried.length > 0) {

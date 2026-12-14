@@ -8,6 +8,10 @@
     ".": {
       "import": "./src/index.ts",
       "types": "./src/index.ts"
+    },
+    "./kind": {
+      "import": "./src/kind.ts",
+      "types": "./src/kind.ts"
     }
   },
   "scripts": {

@@ -31,11 +31,11 @@ export const LANES = {
 } satisfies Record<Lane, LaneConfig>;
 
 /**
- * How long `outbox.stop()` waits for running drains on SIGTERM. Fly kills the
- * machine at `kill_timeout` (25 s in fly.toml); this leaves room inside it for
- * the lease release and the log flush.
+ * SIGTERM budget inside Fly's `kill_timeout` (25 s in fly.toml): requests in
+ * flight first, then the drains, with room left to release leases and flush logs.
  */
-export const OUTBOX_STOP_GRACE_MS = 20_000;
+export const HTTP_CLOSE_GRACE_MS = 5_000;
+export const OUTBOX_STOP_GRACE_MS = 15_000;
 
 let instance: WorkflowsOutbox | null = null;
 
