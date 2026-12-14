@@ -283,7 +283,7 @@ describe("mutations emit events", () => {
     });
   });
 
-  test("deleting a page records a deleted per cascaded report and maintenance", async () => {
+  test("deleting a page records its deleted and one per cascaded report and maintenance", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
@@ -301,6 +301,7 @@ describe("mutations emit events", () => {
       await deletePage({ ctx: withDb(tx), input: { id: page.id } });
       const events = await readEvents(tx);
       expect(events.slice(2)).toMatchObject([
+        { type: "status_page.deleted", data: { status_page: String(page.id) } },
         {
           type: "status_report.deleted",
           data: { status_report: String(statusReport.id) },
