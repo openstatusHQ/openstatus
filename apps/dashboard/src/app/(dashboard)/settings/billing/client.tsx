@@ -96,6 +96,15 @@ export function Client() {
   // Captured on mount: the toasts clear the params while the dialog is open.
   const [askIntent, setAskIntent] = useState(Boolean(success || trial));
   const [startedTrial] = useState(Boolean(trial));
+  const [completedCheckout] = useState<"trial" | "upgrade" | null>(
+    trial ? "trial" : success ? "upgrade" : null,
+  );
+  const { mutate: trackCheckoutCompleted } = useMutation(
+    trpc.track.checkoutCompleted.mutationOptions(),
+  );
+  useEffect(() => {
+    if (completedCheckout) trackCheckoutCompleted({ kind: completedCheckout });
+  }, [completedCheckout, trackCheckoutCompleted]);
   const { data: hasIntent } = useQuery({
     ...trpc.feedback.hasSubmitted.queryOptions({ source: "upgrade-intent" }),
     enabled: askIntent,

@@ -164,6 +164,10 @@ export const Events = {
     name: "private_location_deleted",
     channel: "private_location",
   },
+  ConfigureOtel: {
+    name: "otel_export_configured",
+    channel: "monitor",
+  },
   AcknowledgeIncident: {
     name: "incident_acknowledged",
     channel: "incident",
@@ -278,6 +282,12 @@ export const Events = {
   },
   UpgradeWorkspace: {
     name: "workspace_upgraded",
+    channel: "billing",
+  },
+  // A workspace started paying: a checkout without trial, or a trial that
+  // converted. `workspace_upgraded` alone misses the second half.
+  StartSubscription: {
+    name: "subscription_started",
     channel: "billing",
   },
   StripePortal: {

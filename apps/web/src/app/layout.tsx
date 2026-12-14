@@ -73,6 +73,7 @@ export default function RootLayout({
         {env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID && (
           <OpenPanelComponent
             clientId={env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID}
+            globalProperties={{ source: "web" }}
             trackScreenViews
             trackOutgoingLinks
             trackAttributes

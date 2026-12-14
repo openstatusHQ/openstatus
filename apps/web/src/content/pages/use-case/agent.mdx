@@ -36,7 +36,7 @@ All of it is reachable through `api.openstatus.dev/mcp`. Plug it into an agent, 
 ```
    ┌──────────────────────┐
    │  openstatus monitor  │
-   │  fails (28 regions)  │
+   │  fails (27 regions)  │
    └──────────┬───────────┘
               │ webhook
               ▼
@@ -99,7 +99,7 @@ The agent's tool loop runs against your workspace:
 - **`list_response_logs`** — pull the last N pings for the failing regions
 - **`get_response_log`** — fetch the exact request, response headers, body, and latency of the failing ping
 
-The model reads the failing response body, compares it to the assertions, and writes a short diagnosis: *"3 of 28 regions returning 503 from `iad`, `cle`, `bos` since 14:02 UTC. Response body matches Cloudflare origin-down page. Likely upstream issue, not application code."*
+The model reads the failing response body, compares it to the assertions, and writes a short diagnosis: *"3 of 27 regions returning 503 from `iad`, `cle`, `bos` since 14:02 UTC. Response body matches Cloudflare origin-down page. Likely upstream issue, not application code."*
 
 ### 4. Communicate
 

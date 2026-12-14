@@ -51,6 +51,7 @@ import {
   FormRadioCards,
   FormRadioCardsContact,
 } from "@/components/content/form/parts";
+import { canImport } from "@/components/forms/components/import-preview";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -167,7 +168,7 @@ export function FormImport({
   }
 
   function submitAction(values: ImportFormValues) {
-    if (isPending || !previewMutation.data) return;
+    if (isPending || !canImport(previewMutation.data)) return;
 
     startTransition(async () => {
       try {
@@ -431,7 +432,14 @@ export function FormImport({
                   </Stack>
                 </Stack>
                 {previewMutation.data.errors.length > 0 ? (
-                  <Note color="error" size="sm">
+                  <Note
+                    color={
+                      previewMutation.data.status === "failed"
+                        ? "error"
+                        : "warning"
+                    }
+                    size="sm"
+                  >
                     <Warning />
                     <Text as="p" size="sm">
                       {previewMutation.data.errors.join(" ")}
@@ -532,11 +540,7 @@ export function FormImport({
           <FormCardFooter>
             <Button
               type="submit"
-              disabled={
-                !previewMutation.data ||
-                isPending ||
-                previewMutation.data.errors.length > 0
-              }
+              disabled={isPending || !canImport(previewMutation.data)}
             >
               {isPending ? "Importing..." : "Import"}
             </Button>

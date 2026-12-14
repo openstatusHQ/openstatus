@@ -1,7 +1,9 @@
 import {
   Events,
+  PlausibleGoals,
   readAttributionCookie,
   setupAnalytics,
+  trackPlausibleGoal,
 } from "@openstatus/analytics";
 import type { User } from "@openstatus/db/src/schema";
 import { WelcomeEmail, sendEmail } from "@openstatus/emails";
@@ -57,19 +59,32 @@ async function onNewUser(
     react: WelcomeEmail(),
   });
 
+  const attribution = readAttributionCookie(requestHeaders.get("cookie"));
+
   const analytics = await setupAnalytics({
     userId: `usr_${newUser.id}`,
     email: newUser.email,
     location: requestHeaders.get("x-forwarded-for") ?? undefined,
     userAgent: requestHeaders.get("user-agent") ?? undefined,
     source: "dashboard",
+    // On the profile too, so every later event of this user (monitor created,
+    // trial started, upgraded) breaks down by where the sign-up came from.
+    profileProperties: { kind: "user", ...attribution },
   });
 
-  await analytics.track({
-    ...Events.CreateUser,
-    provider,
-    ...readAttributionCookie(requestHeaders.get("cookie")),
-  });
+  // Independent sends: a failed one must not drop the other.
+  const host =
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  await Promise.allSettled([
+    analytics.track({ ...Events.CreateUser, provider, ...attribution }),
+    trackPlausibleGoal({
+      goal: PlausibleGoals.Signup,
+      url: `https://${host}/signup`,
+      headers: requestHeaders,
+      attribution,
+      props: { provider },
+    }),
+  ]);
 }
 
 const {

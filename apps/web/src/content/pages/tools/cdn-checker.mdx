@@ -2,11 +2,11 @@
 title: "CDN Cache Checker"
 publishedAt: "2026-06-07"
 author: "Thibault Le Ouay Ducasse"
-description: "Check if your CDN is actually caching from 28 regions worldwide. See cache HIT/MISS per region, which edge served you, and which CDN a website uses."
+description: "Check if your CDN is actually caching from 27 regions worldwide. See cache HIT/MISS per region, which edge served you, and which CDN a website uses."
 category: "Product"
 faq:
   - question: "What is a CDN cache checker?"
-    answer: "A CDN cache checker tests whether your CDN is serving content from its edge cache instead of your origin server. openstatus requests your URL from 28 regions worldwide and reads the cache headers (cf-cache-status, x-cache, x-vercel-cache, age) to report HIT, MISS, EXPIRED, STALE, BYPASS or DYNAMIC per region."
+    answer: "A CDN cache checker tests whether your CDN is serving content from its edge cache instead of your origin server. openstatus requests your URL from 27 regions worldwide and reads the cache headers (cf-cache-status, x-cache, x-vercel-cache, age) to report HIT, MISS, EXPIRED, STALE, BYPASS or DYNAMIC per region."
   - question: "Why does my CDN return MISS in some regions?"
     answer: "CDN caches are regional: each edge location keeps its own copy. A MISS in a region usually means no user has requested the asset from that edge recently, the TTL expired, or your cache rules exclude it. The first request from a region is always a MISS — run the check again to confirm whether the edge cached the response."
   - question: "How do I know what CDN a website is using?"
@@ -45,7 +45,7 @@ Turn a one-off check into a monitor with an assertion on the cache header — ge
 
 A CDN keeps copies of your content on edge servers close to your users. When a request arrives, the edge either serves its cached copy (a **HIT**) or forwards the request to your origin (a **MISS**) and usually stores the response for next time.
 
-Caches are regional: a HIT in Frankfurt says nothing about Tokyo. That is why checking from a single location — or only from your own machine — routinely hides cold or misconfigured regions. This tool runs the same request from 28 regions at once and reads the cache headers from every response.
+Caches are regional: a HIT in Frankfurt says nothing about Tokyo. That is why checking from a single location — or only from your own machine — routinely hides cold or misconfigured regions. This tool runs the same request from 27 regions at once and reads the cache headers from every response.
 
 ### Reading cache headers: HIT vs MISS vs EXPIRED vs STALE
 
@@ -102,7 +102,7 @@ If you'd like to request additional test regions or providers, feel free to cont
 
 <Details summary="What is a CDN cache checker?">
 
-A CDN cache checker tests whether your CDN is serving content from its edge cache instead of your origin server. openstatus requests your URL from 28 regions worldwide and reads the cache headers (cf-cache-status, x-cache, x-vercel-cache, age) to report HIT, MISS, EXPIRED, STALE, BYPASS or DYNAMIC per region.
+A CDN cache checker tests whether your CDN is serving content from its edge cache instead of your origin server. openstatus requests your URL from 27 regions worldwide and reads the cache headers (cf-cache-status, x-cache, x-vercel-cache, age) to report HIT, MISS, EXPIRED, STALE, BYPASS or DYNAMIC per region.
 
 </Details>
 

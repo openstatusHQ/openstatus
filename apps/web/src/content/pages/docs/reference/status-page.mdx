@@ -338,6 +338,36 @@ Every status page also exposes JSON endpoints that follow Atlassian Statuspage's
 
 **Access and caching:** gated pages apply the same rules as the page itself. On a password-protected page, append `?pw=your-secret-password` as you would on a feed; a denied request returns `401` or `403` with a JSON `error` body. Responses carry an `ETag` and honour `If-None-Match` with `304`. Public pages cache for 30 seconds, while gated pages are `private, no-store`.
 
+### Statuspage API v2 paths
+
+**Type:** Read-only endpoints
+
+The same data is also served on the paths and in the full shape of Atlassian Statuspage's public API v2. A client written against a Statuspage (`https://status.example.com/api/v2/summary.json`) reads an openstatus page without changes, which matters after a [migration from Statuspage](/guides/migrate-from-atlassian-statuspage).
+
+| Path | Contents |
+|---|---|
+| `/api/v2/summary.json` | Page, overall status, components, unresolved incidents, upcoming and in-progress maintenances. |
+| `/api/v2/status.json` | Page and overall status. |
+| `/api/v2/components.json` | Components and component groups. |
+| `/api/v2/incidents.json` | The 50 most recent incidents, resolved ones included. |
+| `/api/v2/incidents/unresolved.json` | Unresolved incidents. |
+| `/api/v2/scheduled-maintenances.json` | The 50 most recent maintenances, completed ones included. |
+| `/api/v2/scheduled-maintenances/upcoming.json` | Maintenances that have not started. |
+| `/api/v2/scheduled-maintenances/active.json` | Maintenances in progress. |
+
+On a path-based deployment the slug comes first: `https://<host>/api/v2/<slug>/summary.json`.
+
+Every key of the Statuspage response is present. How openstatus fills them:
+
+- **`page`** has `id`, `name`, `url`, `time_zone` (the page's default timezone) and `updated_at`.
+- **`components`** lists a group as its own entry with `group: true` and its children's ids in `components`; a child points back through `group_id`. Group ids are prefixed (`group-7`) so they never collide with component ids. `showcase` is `true`, `only_show_if_degraded` is `false` and `start_date` is `null`.
+- **`incidents`** are status reports. `impact` is the worst component impact recorded on any update: `none`, `minor` (degraded performance), `major` (partial outage) or `critical` (major outage); a report without component impacts is `minor`. `started_at` is the first update's date, `monitoring_at` and `resolved_at` come from the updates with those statuses, and `shortlink` is the report's URL on the page.
+- **`incident_updates`** are newest first. `affected_components` holds `code`, `name`, `old_status` and `new_status` for each component the update changed, or `null`. `custom_tweet` and `tweet_id` are always `null`.
+- **`scheduled_maintenances`** have `impact: "maintenance"`, `scheduled_for`, `scheduled_until` and a `status` of `scheduled`, `in_progress` or `completed`, derived from the window. A maintenance without updates carries its message as a single update.
+- **Ids** are openstatus ids as strings, and timestamps are ISO 8601 in UTC. Monitor-generated incidents are not included.
+
+**Access and caching:** identical to the Status API above. A gated page answers `401` or `403` until the request passes the page's own gate, and is served `private, no-store`. Public pages add `Access-Control-Allow-Origin: *`, as Statuspage does, so a browser widget can read them; gated pages never send that header.
+
 ### SSH command
 
 **Type:** Command-line utility

@@ -116,6 +116,7 @@ export default async function RootLayout({
                     profileId={
                       session?.user?.id ? `usr_${session.user.id}` : undefined
                     }
+                    globalProperties={{ source: "dashboard" }}
                     trackScreenViews
                     trackOutgoingLinks
                     trackAttributes

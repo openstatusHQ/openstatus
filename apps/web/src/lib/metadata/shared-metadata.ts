@@ -4,13 +4,12 @@ import { agentSearchMeta } from "@/content/agent-search";
 import type { MDXData } from "@/content/utils";
 
 export const TITLE = "openstatus";
-export const HOMEPAGE_TITLE =
-  "Open Source Status Page, Uptime Monitoring & Incident Response";
+export const HOMEPAGE_TITLE = "Open-Source Status Page, Backed by Real Checks";
 export const DESCRIPTION =
-  "Open source status page, incident response and global uptime monitoring. When something breaks, your subscribers hear it first and your auditor gets the trail.";
+  "Status pages, uptime monitoring from 27 regions and incident updates at one flat price. No per-seat or per-subscriber fees. Self-host it if you prefer.";
 
 export const OG_DESCRIPTION =
-  "Status pages and incident response for humans and agents";
+  "The open-source status page, backed by real checks";
 
 export const BASE_URL =
   process.env.NODE_ENV === "production"

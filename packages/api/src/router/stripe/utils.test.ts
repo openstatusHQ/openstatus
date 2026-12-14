@@ -12,6 +12,8 @@ import {
   buildLimitsFromSubscription,
   buildPlanChangeItems,
   getPriceIdForFeature,
+  planChangeDirection,
+  previousPlanOf,
   resolveAddonQuantity,
 } from "./utils";
 
@@ -389,5 +391,46 @@ describe("billingProps", () => {
         subscription("month", [{ unit_amount: null }, { unit_amount: 1000 }]),
       ).mrr,
     ).toBe(10);
+  });
+});
+
+describe("previousPlanOf", () => {
+  test("reads the plan the subscription was on before the event", () => {
+    expect(
+      previousPlanOf({
+        items: {
+          data: [{ price: { id: WHITE_LABEL } }, { price: { id: STARTER } }],
+        },
+      }),
+    ).toBe("starter");
+  });
+
+  test("is undefined when the event did not change the items", () => {
+    expect(previousPlanOf(undefined)).toBeUndefined();
+    expect(previousPlanOf({ status: "trialing" })).toBeUndefined();
+    expect(previousPlanOf({ items: {} })).toBeUndefined();
+  });
+
+  test("is undefined when no previous item is a plan", () => {
+    expect(
+      previousPlanOf({
+        items: { data: [{ price: { id: "price_custom_deal" } }, null, {}] },
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("planChangeDirection", () => {
+  test("orders the plans", () => {
+    expect(planChangeDirection("free", "starter")).toBe("upgrade");
+    expect(planChangeDirection("starter", "team")).toBe("upgrade");
+    expect(planChangeDirection("scale", "team")).toBe("downgrade");
+    expect(planChangeDirection("starter", "free")).toBe("downgrade");
+  });
+
+  test("a missing plan is free, and the same plan is no change", () => {
+    expect(planChangeDirection(null, "starter")).toBe("upgrade");
+    expect(planChangeDirection(undefined, "free")).toBeUndefined();
+    expect(planChangeDirection("team", "team")).toBeUndefined();
   });
 });

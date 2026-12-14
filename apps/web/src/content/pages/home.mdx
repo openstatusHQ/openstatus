@@ -1,14 +1,14 @@
 ---
-title: "Open Source Status Page, Uptime Monitoring & Incident Response"
-hero: "Run status pages and incident response from Slack or your AI agent."
+title: "Open-Source Status Page, Backed by Real Checks"
+hero: "The open-source status page, backed by real checks."
 publishedAt: "2026-04-07"
-updatedAt: "2026-10-16"
+updatedAt: "2026-12-14"
 author: "openstatus"
-description: "Open source status page, incident response and global uptime monitoring. When something breaks, your subscribers hear it first and your auditor gets the trail."
+description: "Status pages, uptime monitoring from 27 regions and incident updates at one flat price. No per-seat or per-subscriber fees. Self-host it if you prefer."
 category: "product"
 faq:
   - question: "What is openstatus?"
-    answer: "Openstatus is an open-source status page and incident response platform. Monitor from 28 regions, publish a branded status page on your own domain, and manage it from Slack, an AI agent, the dashboard, CLI, API or Terraform. It is used by teams like Cal.com, WhiteBIT, and Documenso, and can be self-hosted."
+    answer: "Openstatus is an open-source status page backed by real checks. Publish a branded status page on your own domain, feed it with uptime monitoring from 27 regions, and send incident updates to your subscribers. It is used by teams like Cal.com, WhiteBIT, and Documenso, and can be self-hosted."
   - question: "What does the free plan include?"
     answer: "The free Hobby plan includes one monitor, one status page with three page components, and a minimum check interval of 10 minutes. No credit card is required, and you can upgrade or cancel at any time."
   - question: "Do I need a status page for SOC 2?"
@@ -40,37 +40,146 @@ A live status page for the fictional Pied Piper, mid-incident: a Degraded Perfor
 
 <LogoCloud />
 
-## Monitor, respond, communicate
+## A status page your customers can believe
 
-One product for the whole incident, from the first failing check to the public record.
+A status page is only worth reading if it is true. Openstatus puts the page and the checks behind it in one product, at one price.
 
 <Grid cols={3}>
 <div>
 
-### Monitor
+### Publish
 
-Check your endpoints from 28 regions, or from private locations behind your firewall, and know before your customers do. See [uptime monitoring](/uptime-monitoring).
-
-</div>
-<div>
-
-### Respond
-
-Get the alert where your team already is, declare an incident and run it in one Slack channel. The postmortem arrives as a draft. See [incident response](/incident-management).
+A branded status page on your own domain, with components, uptime history and maintenance windows. See [status pages](/status-page).
 
 </div>
 <div>
 
-### Communicate
+### Prove
 
-Publish a status page on your own domain and update it from Slack or your agent. Subscribers hear it by email. See [status pages](/status-page).
+Checks from 27 regions, or from private locations behind your firewall, set each component's status. See [uptime monitoring](/uptime-monitoring).
+
+</div>
+<div>
+
+### Tell
+
+Post an incident update once and every subscriber gets it by email, RSS or Slack. See [incident updates](/incident-management).
 
 </div>
 </Grid>
 
-## One incident, start to finish
+## Your brand, on your domain
 
-At 09:41 the Checkout API at Pied Piper starts returning 503s from Europe. Here is what openstatus does before the team has finished reading the first alert, and what is left behind six months later.
+<Grid variant="borderless">
+<div>
+
+Serve the page from `status.yourcompany.com` with your logo and the languages your customers read. Custom domains are on every paid plan, starting with Starter; themes from the store come with Pro.
+
+- [Status pages](/status-page)
+- [Theme Store](https://themes.openstatus.dev)
+- [Private and password-protected pages](/guides/public-vs-private-status-pages)
+
+</div>
+<div>
+
+<Demo type="themes" />
+
+<SrOnly>
+
+The same status blocks re-skinned with a Theme Store theme: banner, component and uptime bar follow its CSS variables such as --success, --warning and --radius, in light and dark.
+
+</SrOnly>
+
+</div>
+</Grid>
+
+## Backed by real checks
+
+<Grid variant="borderless">
+<div>
+
+Link a component to a monitor and its status follows what the checks measure, not what someone remembered to set. The uptime numbers on the page come from the same requests.
+
+- [Uptime monitoring](/uptime-monitoring)
+- [Check any URL from 27 regions](/play/checker)
+- [Private locations](/docs/reference/private-location)
+
+</div>
+<div>
+
+<Demo type="monitor" />
+
+<SrOnly>
+
+The monitor overview for Checkout API, checked every minute: 99.94% uptime, 4 of 6 regions failing, P50 231 ms, P95 4.39 s, with an uptime chart per minute and a P95 latency chart stacked by phase where TTFB jumps to about 4 seconds.
+
+</SrOnly>
+
+</div>
+</Grid>
+
+## Subscribers hear it from you first
+
+<Grid variant="borderless">
+<div>
+
+Visitors subscribe by email, RSS or Slack, and every update reaches them the moment it is published. Subscribers are included in the plan, however many you have.
+
+- [Subscriptions](/status-page#subscriptions)
+- [Status pages that reduce support tickets](/use-case/reduce-support-tickets)
+
+</div>
+<div>
+
+<Demo type="subscriptions" />
+
+<SrOnly>
+
+The Get updates popover with 1,337 email subscribers: an email form, the RSS URL for Slack's feed app, RSS and Atom URLs, the JSON feed at status.piedpiper.dev/feed/json and the SSH command.
+
+</SrOnly>
+
+</div>
+</Grid>
+
+## Moving from Atlassian Statuspage?
+
+<Grid variant="borderless">
+<div>
+
+The importer reads your Statuspage account and shows what it will bring over before anything is written. Components, incident history, maintenances and email subscribers come with you.
+
+- [openstatus vs Atlassian Statuspage](/compare/statuspage)
+- [Migrate from Atlassian Statuspage](/guides/migrate-from-atlassian-statuspage)
+
+</div>
+<div>
+
+<Demo type="import" />
+
+<SrOnly>
+
+The import preview for Atlassian Statuspage: 5 components, 2 groups, 37 status reports, 3 maintenances, 1,337 subscribers and 4 monitors, shown before anything is written.
+
+</SrOnly>
+
+</div>
+</Grid>
+
+## Flat pricing
+
+One price per plan. Paid plans have unlimited team members and unlimited subscribers. Try Starter free for 14 days from your billing settings, no card needed. [Open source](/github) and self-hostable under AGPL-3.0.
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Hobby | $0 | 1 monitor, 1 status page, checks every 10 min |
+| Starter | $30/mo | 20 monitors, 1-min checks, custom domain, subscribers |
+| Pro | $100/mo | 50 monitors, 30-sec checks, all 27 regions, custom theme |
+| Scale | $500/mo | 500 components, white label, email auth and IP restriction |
+
+## When something breaks
+
+Incident response is built into the page. At 09:41 the Checkout API at Pied Piper starts returning 503s from Europe; here is what happens next, and what is left behind six months later.
 
 <Timeline>
 
@@ -85,7 +194,7 @@ Four of the six regions the monitor runs from confirm the 503s, so the alert fir
 
 - [Uptime monitoring](/uptime-monitoring)
 - [Notification channels](/docs/reference/notification)
-- [Check any URL from 28 regions](/play/checker)
+- [Check any URL from 27 regions](/play/checker)
 
 </div>
 <div>
@@ -275,7 +384,7 @@ The incident's audit log, with the newest entry at the top. From oldest to newes
 </div>
 </Grid>
 
-## For humans and agents
+## Run it from your own tools
 
 Every action in the dashboard is reachable programmatically. One API key, four ways in.
 
@@ -284,17 +393,6 @@ Every action in the dashboard is reachable programmatically. One API key, four w
 - [MCP server](/tooling/mcp-server) so Claude, ChatGPT or Cursor can run it for you.
 - [Terraform](/tooling/terraform) to keep monitors, status pages and notifications as HCL.
 
-## Flat pricing
-
-No per-seat fees. Try Starter free for 14 days from your billing settings, no card needed. [Open source](/github) and self-hostable under AGPL-3.0.
-
-| Plan | Price | Includes |
-| --- | --- | --- |
-| Hobby | $0 | 1 monitor, 1 status page, checks every 10 min |
-| Starter | $30/mo | 20 monitors, 1-min checks, custom domain, subscribers |
-| Pro | $100/mo | 50 monitors, 30-sec checks, all 28 regions, custom theme |
-| Scale | $500/mo | 500 components, white label, email auth and IP restriction |
-
 ## Get started
 
 <Actions source="home-bottom">
@@ -302,13 +400,13 @@ No per-seat fees. Try Starter free for 14 days from your billing settings, no ca
   <ButtonLink href="/pricing" variant="ghost">Full pricing</ButtonLink>
 </Actions>
 
-<Subtle>No account yet? [Check any URL's response time from 28 regions](/play/checker), no sign-up needed.</Subtle>
+<Subtle>No account yet? [Check any URL's response time from 27 regions](/play/checker), no sign-up needed.</Subtle>
 
 ## Frequently asked questions
 
 <Details summary="What is openstatus?" headingLevel={3}>
 
-Openstatus is an open-source status page and incident response platform. Monitor from 28 regions, publish a branded status page on your own domain, and manage it from Slack, an [AI agent](/tooling/mcp-server), the dashboard, [CLI](/tooling/cli), [API](/tooling/api) or [Terraform](/tooling/terraform).
+Openstatus is an open-source status page backed by real checks. Publish a branded status page on your own domain, feed it with [uptime monitoring](/uptime-monitoring) from 27 regions, and send incident updates to your subscribers. Manage it from the dashboard, Slack, the [CLI](/tooling/cli), [API](/tooling/api), [Terraform](/tooling/terraform) or an [AI agent](/tooling/mcp-server).
 
 It is used by teams like [Cal.com](https://status.cal.com), [WhiteBIT](https://status.whitebit.com), and [Documenso](https://status.documenso.com), and available as a [managed service](https://app.openstatus.dev) or for [self-hosting](/github).
 

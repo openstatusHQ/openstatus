@@ -1,3 +1,4 @@
+import { Events } from "@openstatus/analytics";
 import {
   ListPrivateLocationsInput,
   createPrivateLocation,
@@ -9,6 +10,12 @@ import { z } from "zod";
 
 import { toServiceCtx, toTRPCError } from "../service-adapter";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
+
+// How many monitors the location runs: zero is created, not yet used.
+const monitorCount = ({ input }: { input: unknown }) => {
+  const monitors = (input as { monitors?: unknown } | undefined)?.monitors;
+  return { monitors: Array.isArray(monitors) ? monitors.length : 0 };
+};
 
 export const privateLocationRouter = createTRPCRouter({
   list: protectedProcedure
@@ -26,6 +33,7 @@ export const privateLocationRouter = createTRPCRouter({
     }),
 
   new: protectedProcedure
+    .meta({ track: Events.CreatePrivateLocation, trackResult: monitorCount })
     .input(
       z.object({
         name: z.string(),
@@ -51,6 +59,7 @@ export const privateLocationRouter = createTRPCRouter({
     }),
 
   update: protectedProcedure
+    .meta({ track: Events.UpdatePrivateLocation, trackResult: monitorCount })
     .input(
       z.object({
         id: z.number(),
@@ -71,6 +80,7 @@ export const privateLocationRouter = createTRPCRouter({
     }),
 
   delete: protectedProcedure
+    .meta({ track: Events.DeletePrivateLocation })
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       try {

@@ -8,13 +8,22 @@ export const ATTRIBUTION_DOMAIN = ".openstatus.dev";
 
 // `landing_referrer`, not `referrer`: openpanel already has a `referrer`
 // column on every event and a same-named property would be ambiguous.
-const KEYS = [
-  "landing_path",
-  "landing_referrer",
+// URL params copied into the first touch, by the web writer and the dashboard.
+export const ATTRIBUTION_PARAMS = [
   "ref",
   "utm_source",
   "utm_medium",
   "utm_campaign",
+  "utm_content",
+  "utm_term",
+] as const;
+
+// `landing_host` tells a marketing path from an app path: `/` exists on both.
+const KEYS = [
+  "landing_host",
+  "landing_path",
+  "landing_referrer",
+  ...ATTRIBUTION_PARAMS,
 ] as const;
 
 export type Attribution = Partial<Record<(typeof KEYS)[number], string>>;

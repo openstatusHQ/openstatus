@@ -194,7 +194,7 @@ export const getJsonLDProduct = (): WithContext<Product> => {
     "@type": "Product",
     name: "openstatus",
     description:
-      "The open-source status page, incident response and uptime monitoring platform. Run incidents from Slack or your AI agent and declare monitors in code.",
+      "The open-source status page, backed by real checks. Publish a branded status page on your own domain, with uptime monitoring from 27 regions and incident updates to subscribers.",
     image: `${BASE_URL}/assets/logos/OpenStatus-Logo.svg`,
     url: BASE_URL,
     brand: {
@@ -222,10 +222,10 @@ export const getJsonLDSoftwareApplication =
       name: "openstatus",
       url: BASE_URL,
       description:
-        "The open-source status page, incident response and uptime monitoring platform. Run incidents from Slack or your AI agent and declare monitors in code.",
+        "The open-source status page, backed by real checks. Publish a branded status page on your own domain, with uptime monitoring from 27 regions and incident updates to subscribers.",
       applicationCategory: "BusinessApplication",
       applicationSubCategory:
-        "Status Pages, Incident Response & Uptime Monitoring",
+        "Status Pages, Uptime Monitoring & Incident Communication",
       operatingSystem: "Web, Self-hosted",
       offers: Object.entries(allPlans).map(([_, value]) => ({
         "@type": "Offer",
@@ -236,7 +236,7 @@ export const getJsonLDSoftwareApplication =
       })),
       featureList: [
         "Branded status pages with custom domains",
-        "Multi-region uptime monitoring from 28 locations",
+        "Multi-region uptime monitoring from 27 locations",
         "Incident communication and subscriber notifications",
         "API monitoring (REST, GraphQL)",
         "SOC 2 compliance-ready",

@@ -159,14 +159,18 @@ const toolingSection = {
   })),
 };
 
+// Statuspage leads: it is the comparison most visitors come for.
 const compareSection = {
   label: "Compare",
   items: getComparePages()
+    .sort(
+      (a, b) =>
+        Number(b.slug === "statuspage") - Number(a.slug === "statuspage"),
+    )
     .map((page) => ({
       label: page.metadata.title,
       href: `/compare/${page.slug}`,
-    }))
-    .slice(0, 6),
+    })),
 };
 
 const toolsSection = {
