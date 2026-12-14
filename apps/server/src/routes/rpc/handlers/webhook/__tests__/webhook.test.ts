@@ -36,8 +36,8 @@ import {
   WebhookEndpointDisabledReason,
   WebhookEndpointStatus,
 } from "@openstatus/proto/webhook/v1";
-import { webhookEndpointSubjectKey } from "@openstatus/services/webhook/kinds";
 import { clearAuditLogFor } from "@openstatus/services/test/helpers";
+import { webhookEndpointSubjectKey } from "@openstatus/services/webhook/kinds";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { app } from "../../../../../index";
@@ -150,8 +150,7 @@ beforeAll(async () => {
   const fixture = await createTestWorkspace({ plan: "team" });
   workspaceId = fixture.workspace.id;
   userId = fixture.user.id;
-  otherWorkspaceId = (await createTestWorkspace({ plan: "team" })).workspace
-    .id;
+  otherWorkspaceId = (await createTestWorkspace({ plan: "team" })).workspace.id;
   key = { "x-openstatus-key": String(workspaceId) };
   otherKey = { "x-openstatus-key": String(otherWorkspaceId) };
 
@@ -397,7 +396,9 @@ describe("WebhookService", () => {
     const queued = await db
       .select({ payload: outbox.payload })
       .from(outbox)
-      .where(eq(outbox.subjectKey, webhookEndpointSubjectKey(Number(endpoint.id))))
+      .where(
+        eq(outbox.subjectKey, webhookEndpointSubjectKey(Number(endpoint.id))),
+      )
       .all();
     expect(queued.map((row) => row.payload)).toContainEqual({
       deliveryId: Number(replayed.delivery?.id),
@@ -605,7 +606,11 @@ describe("EventService", () => {
 
     const [row] = await db
       .insert(event)
-      .values({ workspaceId, type: "incident.created", data: { incident: "1" } })
+      .values({
+        workspaceId,
+        type: "incident.created",
+        data: { incident: "1" },
+      })
       .returning();
     const hidden = await rpcError(
       EVENT,
@@ -622,12 +627,7 @@ describe("EventService", () => {
     expect(ok.status).toBe(200);
 
     const notificationsRead = await tokenWith(["notifications:read"]);
-    const denied = await rpcError(
-      EVENT,
-      "ListEvents",
-      {},
-      notificationsRead,
-    );
+    const denied = await rpcError(EVENT, "ListEvents", {}, notificationsRead);
     expect(denied.code).toBe("permission_denied");
     expect(denied.message).toContain("incidents:read");
   });

@@ -15,7 +15,7 @@ const LIMIT_DEFAULT = 50;
 const LIMIT_MAX = 100;
 
 const THIN_EVENTS =
-  "Events are thin: a type plus the ids of the resource it is about under `data` (e.g. { status_report: \"45\" }), never a snapshot. Fetch the resource with get_status_report, get_maintenance or get_incident, passing the id as an integer.";
+  'Events are thin: a type plus the ids of the resource it is about under `data` (e.g. { status_report: "45" }), never a snapshot. Fetch the resource with get_status_report, get_maintenance or get_incident, passing the id as an integer.';
 
 const EventOutput = z.object({
   id: z.number().int(),

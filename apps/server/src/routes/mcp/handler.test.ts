@@ -571,7 +571,10 @@ const OTHER_GROUP_TOOLS = [
   "list_webhook_deliveries",
 ];
 
-const WEBHOOK_READ_TOOLS = ["list_webhook_deliveries", "list_webhook_endpoints"];
+const WEBHOOK_READ_TOOLS = [
+  "list_webhook_deliveries",
+  "list_webhook_endpoints",
+];
 
 const WEBHOOK_WRITE_TOOLS = [
   "create_webhook_endpoint",

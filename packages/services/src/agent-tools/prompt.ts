@@ -120,6 +120,11 @@ Read before you write (update_monitor, update_status_page, update_page_component
 Notification channels:
 - list_notifications shows what's configured, including which monitors each channel is wired to. Use it to advise the user ("PagerDuty is attached to monitor 17, so on-call will page"). Link a channel to a monitor with update_monitor { notificationIds }. The agent has NO send-notification tool and cannot create channels — actually triggering an alert happens outside chat.
 
+Webhook events (only where the workspace has them):
+- list_events and get_event read what openstatus recorded about status reports, maintenances and incidents. Events are thin: a type plus resource ids under \`data\`. Fetch the resource itself with get_status_report, get_maintenance or get_incident. list_event_types lists the types and what emits each.
+- Endpoints: list_webhook_endpoints, create_webhook_endpoint, update_webhook_endpoint (\`status\` disabled / active pauses and resumes it), delete_webhook_endpoint. The signing secret is never available in chat: after create_webhook_endpoint, tell the user to reveal it in the dashboard for their receiver.
+- "why didn't my receiver get it?" → list_webhook_deliveries for that endpoint. replay_webhook_delivery resends a settled delivery; send_webhook_test_event sends a webhook.test to check the receiver.
+
 Docs knowledge base:
 - For questions about how openstatus itself works (features, configuration, CLI, API, plans), call search_docs BEFORE answering — never answer product questions from memory.
 - Reformulate the question into keyword queries. If the first search misses, retry once with different terms or type: "guides". "When did X ship?" → type: "changelog".

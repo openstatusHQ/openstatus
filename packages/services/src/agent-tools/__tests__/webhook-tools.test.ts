@@ -58,9 +58,9 @@ describe("webhook agent tools", () => {
   test("list_event_types is the catalog", async () => {
     const tool = agentTools.list_event_types;
     const out = tool.outputSchema.parse(await tool.run({ ctx, input: {} }));
-    expect(
-      out.items.filter((i) => i.subscribable).map((i) => i.type),
-    ).toEqual(subscribableEventTypes);
+    expect(out.items.filter((i) => i.subscribable).map((i) => i.type)).toEqual(
+      subscribableEventTypes,
+    );
     expect(out.items.find((i) => !i.subscribable)?.type).toBe("webhook.test");
   });
 

@@ -23,7 +23,6 @@ import { format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { InlineCode } from "@/components/common/inline/code";
 import { previousSecretExpiry } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
@@ -50,24 +49,27 @@ export function SigningSecret({ endpoint }: { endpoint: Endpoint }) {
 
   return (
     <Stack gap="2">
-      <Stack direction="row" align="center" gap="1">
-        <InlineCode variant="chip">
-          {revealed ? endpoint.secret : `${SECRET_PREFIX}${MASK}`}
-        </InlineCode>
+      <Text as="p" font="mono" size="sm" wrap="break">
+        {revealed ? endpoint.secret : `${SECRET_PREFIX}${MASK}`}
+      </Text>
+      {previousUntil ? (
+        <Text as="p" tone="muted" size="xs">
+          The previous secret also signs requests until{" "}
+          {format(previousUntil, "LLL dd, HH:mm")}.
+        </Text>
+      ) : null}
+      <Stack direction="row" align="center" gap="2">
         <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={
-            revealed ? "Hide signing secret" : "Reveal signing secret"
-          }
+          variant="outline"
+          size="sm"
           onClick={() => setRevealed(!revealed)}
         >
           {revealed ? <Hide /> : <Show />}
+          {revealed ? "Hide" : "Reveal"}
         </Button>
         <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Copy signing secret"
+          variant="outline"
+          size="sm"
           onClick={() =>
             copy(endpoint.secret, {
               successMessage: "Copied signing secret to clipboard",
@@ -75,51 +77,46 @@ export function SigningSecret({ endpoint }: { endpoint: Endpoint }) {
           }
         >
           {isCopied ? <Check /> : <Copy />}
+          Copy
         </Button>
-      </Stack>
-      {previousUntil ? (
-        <Text as="p" tone="muted" size="xs">
-          The previous secret also signs requests until{" "}
-          {format(previousUntil, "LLL dd, HH:mm")}.
-        </Text>
-      ) : null}
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Stack direction="row">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
-              Rotate secret
-            </Button>
-          </Stack>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Rotate the signing secret?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A new secret is generated. For the next 24 hours every request is
-              signed with both the new and the current secret, so you can deploy
-              the new one without dropping events. After that, only the new
-              secret signs.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={rotateMutation.isPending}
-              onClick={() => {
-                const promise = rotateMutation.mutateAsync({ id: endpoint.id });
-                toast.promise(promise, {
-                  loading: "Rotating...",
-                  success: "Secret rotated",
-                  error: (error) => errorMessage(error),
-                });
-                promise.then(() => setRevealed(true)).catch(() => undefined);
-              }}
-            >
               Rotate
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Rotate the signing secret?</AlertDialogTitle>
+              <AlertDialogDescription>
+                A new secret is generated. For the next 24 hours every request
+                is signed with both the new and the current secret, so you can
+                deploy the new one without dropping events. After that, only the
+                new secret signs.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={rotateMutation.isPending}
+                onClick={() => {
+                  const promise = rotateMutation.mutateAsync({
+                    id: endpoint.id,
+                  });
+                  toast.promise(promise, {
+                    loading: "Rotating...",
+                    success: "Secret rotated",
+                    error: (error) => errorMessage(error),
+                  });
+                  promise.then(() => setRevealed(true)).catch(() => undefined);
+                }}
+              >
+                Rotate
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </Stack>
     </Stack>
   );
 }

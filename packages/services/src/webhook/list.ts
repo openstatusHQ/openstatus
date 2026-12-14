@@ -33,6 +33,7 @@ export async function listWebhookEndpoints(args: {
 }
 
 /** One endpoint with its secrets, for the dashboard's reveal. */
+// oxlint-disable-next-line openstatus/services-verbs-require-scope -- returns the signing secret, a credential: reading it takes the write scope that can rotate it
 export async function getWebhookEndpoint(args: {
   ctx: ServiceContext;
   input: WebhookEndpointIdInput;

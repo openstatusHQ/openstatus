@@ -25,7 +25,7 @@ import { errorMessage } from "@/lib/trpc/error";
 type Delivery = RouterOutputs["webhook"]["listDeliveries"]["data"][number];
 
 function formatTimestamp(date: Date | null) {
-  return date ? format(date, "LLL dd, y HH:mm:ss") : "—";
+  return date ? format(date, "LLL dd, HH:mm:ss") : "—";
 }
 
 export function DataTableRowDetails({

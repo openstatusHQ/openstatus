@@ -69,9 +69,7 @@ const DeliveryOutput = z.object({
   createdAt: z.string(),
 });
 
-function toDeliveryItem(
-  d: WebhookDelivery,
-): z.infer<typeof DeliveryOutput> {
+function toDeliveryItem(d: WebhookDelivery): z.infer<typeof DeliveryOutput> {
   return {
     id: d.id,
     endpointId: d.endpointId,
@@ -90,7 +88,9 @@ function toDeliveryItem(
 const endpointIdField = z
   .number()
   .int()
-  .describe("Webhook endpoint id. Resolve via list_webhook_endpoints — never guess.");
+  .describe(
+    "Webhook endpoint id. Resolve via list_webhook_endpoints — never guess.",
+  );
 
 const eventTypesField = z
   .array(subscribableEventTypeSchema)
@@ -124,9 +124,7 @@ export const listWebhookEndpointsTool: AgentTool<
 };
 
 const CreateWebhookEndpointInput = z.object({
-  url: z
-    .string()
-    .describe("https URL that receives the signed POST requests."),
+  url: z.string().describe("https URL that receives the signed POST requests."),
   description: z
     .string()
     .trim()
@@ -210,7 +208,8 @@ export const updateWebhookEndpointTool: AgentTool<
       const lines: SummaryLine[] = [
         { label: "Endpoint ID", value: String(input.endpointId) },
       ];
-      if (input.url !== undefined) lines.push({ label: "URL", value: input.url });
+      if (input.url !== undefined)
+        lines.push({ label: "URL", value: input.url });
       if (input.description !== undefined) {
         lines.push({
           label: "Description",
@@ -218,7 +217,10 @@ export const updateWebhookEndpointTool: AgentTool<
         });
       }
       if (input.eventTypes !== undefined) {
-        lines.push({ label: "Event types", value: input.eventTypes.join(", ") });
+        lines.push({
+          label: "Event types",
+          value: input.eventTypes.join(", "),
+        });
       }
       if (input.status !== undefined) {
         lines.push({ label: "Status", value: input.status });
@@ -249,7 +251,7 @@ export const deleteWebhookEndpointTool: AgentTool<
 > = {
   name: "delete_webhook_endpoint",
   description:
-    "Delete a webhook endpoint with its delivery history. Nothing more is sent to it. AUDIT-LOGGED AND IRREVERSIBLE; to pause it instead, update_webhook_endpoint { status: \"disabled\" }.",
+    'Delete a webhook endpoint with its delivery history. Nothing more is sent to it. AUDIT-LOGGED AND IRREVERSIBLE; to pause it instead, update_webhook_endpoint { status: "disabled" }.',
   scope: "notifications:write",
   destructive: true,
   feature: "webhook-events",
