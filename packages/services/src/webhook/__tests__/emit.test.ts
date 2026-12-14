@@ -412,10 +412,7 @@ describe("mutations emit events", () => {
         const viaPage = await createPage(ctx.workspace.id, {}, tx);
         const directReport = await createReport(tx, viaReport.id);
         const cascadedReport = await createReport(tx, viaPage.id);
-        const direct = await declareLinked(
-          tx,
-          directReport.statusReport.id,
-        );
+        const direct = await declareLinked(tx, directReport.statusReport.id);
         const cascaded = await declareLinked(
           tx,
           cascadedReport.statusReport.id,

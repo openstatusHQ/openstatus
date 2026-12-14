@@ -176,9 +176,9 @@ describe("createWebhookEndpoint", () => {
         "redis",
         "kubernetes.default.svc",
       ]) {
-        await expect(
-          create(tx, { url: `https://${host}/x` }),
-        ).rejects.toThrow(ZodError);
+        await expect(create(tx, { url: `https://${host}/x` })).rejects.toThrow(
+          ZodError,
+        );
       }
       for (const url of [
         "https://internal.example.com/x",
