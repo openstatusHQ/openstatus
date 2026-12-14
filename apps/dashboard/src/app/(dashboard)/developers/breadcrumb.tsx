@@ -16,9 +16,12 @@ export function Breadcrumb() {
   const endpointId =
     segment === "webhooks" && child ? Number(child) : undefined;
   const trpc = useTRPC();
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: endpoints } = useQuery({
     ...trpc.webhook.list.queryOptions(),
-    enabled: endpointId !== undefined,
+    enabled:
+      endpointId !== undefined &&
+      workspace?.features.includes("webhook-events") === true,
   });
 
   return (
