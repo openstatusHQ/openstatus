@@ -5,7 +5,7 @@ import type { Workspace } from "./types";
 const featureWorkspaces = {
   // Status report and maintenance mutations enqueue subscriber notifications
   // on the outbox instead of dispatching inline. Removed with the inline path.
-  "subscriber-outbox": [],
+  "subscriber-outbox": [1],
 } satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;
