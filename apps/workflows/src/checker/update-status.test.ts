@@ -26,6 +26,7 @@ import {
 import { env } from "../env";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
+import { drainOutbox } from "./outbox";
 import { providerToFunction } from "./utils";
 
 type AnyStub = MockInstance;
@@ -174,6 +175,8 @@ describe("updateStatus audit failures", () => {
     // Retrying this transition is useless — the region status is already
     // written, so the retry takes the fast path and sends nothing.
     expect(res.status).toBe(200);
+    // The route only writes the outbox row; no consumer runs in a test.
+    await drainOutbox({ timeoutMs: 100, monitorIds: [monitorId] });
     expect(sendAlert).toHaveBeenCalledTimes(1);
 
     const rows = await db
