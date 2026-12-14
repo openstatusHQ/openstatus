@@ -1,8 +1,4 @@
-import {
-  formatDuration,
-  getStatusAnswer,
-  summarizeHistory,
-} from "@/app/(landing)/status/utils";
+import { getStatusAnswer } from "@openstatus/services/external-service-status/effective";
 
 export type MdStatus = { indicator: string; status: string };
 
@@ -52,6 +48,54 @@ export function isProblem(s: MdStatus): boolean {
 
 function worstFirst<T extends MdStatus>(a: T, b: T): number {
   return (SEVERITY[b.indicator] ?? 0) - (SEVERITY[a.indicator] ?? 0);
+}
+
+// Upstream component names often already carry the provider ("Zoom AI" on
+// Zoom), so prefixing blindly yields "Zoom Zoom AI".
+export function getComponentFullName(
+  serviceName: string,
+  componentName: string,
+): string {
+  const service = serviceName.trim().replace(/\s+/g, " ");
+  const component = componentName.trim().replace(/\s+/g, " ");
+  if (!component) return service;
+  if (!service) return component;
+  const lower = component.toLowerCase();
+  const prefix = service.toLowerCase();
+  if (lower === prefix || lower.startsWith(`${prefix} `)) return component;
+  return `${service} ${component}`;
+}
+
+function formatDuration(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours < 24) return rest ? `${hours}h ${rest}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const restHours = hours % 24;
+  return restHours ? `${days}d ${restHours}h` : `${days}d`;
+}
+
+// History rows come one per (day, slug alias); a day counts once. A
+// maintenance-only day counts as affected.
+function summarizeHistory(rows: MdHistoryDay[]): {
+  tracked: number;
+  issueDays: number;
+} {
+  const byDay = new Map<string, boolean>();
+  for (const r of rows) {
+    const key = r.day.slice(0, 10);
+    byDay.set(
+      key,
+      (byDay.get(key) ?? false) ||
+        (SEVERITY[r.worstIndicator] ?? 0) > 0 ||
+        Boolean(r.hadMaintenance),
+    );
+  }
+  let issueDays = 0;
+  for (const issue of byDay.values()) if (issue) issueDays++;
+  return { tracked: byDay.size, issueDays };
 }
 
 export function formatIso(ms: number): string {
@@ -138,12 +182,10 @@ export function renderServiceMarkdown(args: {
   url: string;
   statusPageUrl: string;
   description: string | null;
-  effective: MdStatus & { escalated: boolean };
+  effective: MdStatus;
   checkedAt: number;
   stale: boolean;
   providerMessage: string | null;
-  reporters: number;
-  windowMinutes: number;
   activeIncidents: MdIncident[];
   recentIncidents: MdIncident[] | null;
   components: MdComponent[] | null;
@@ -160,9 +202,8 @@ export function renderServiceMarkdown(args: {
 
   let md = `# Is ${mdText(args.name)} down?\n\n`;
   md += `**Answer:** ${mdText(answer)}\n\n`;
-  md += `- Status: ${hasLiveData ? statusLabel(args.effective) : "unknown"}${args.effective.escalated ? " (raised by user reports)" : ""}\n`;
+  md += `- Status: ${hasLiveData ? statusLabel(args.effective) : "unknown"}\n`;
   md += `- Checked: ${formatIso(args.checkedAt)}${args.stale && args.checkedAt > 0 ? " (stale)" : ""}\n`;
-  md += `- User reports in the last ${args.windowMinutes} minutes: ${args.reporters}\n`;
   if (args.providerMessage) {
     md += `- ${mdText(args.name)} says: ${mdText(args.providerMessage)}\n`;
   }
@@ -181,7 +222,7 @@ export function renderServiceMarkdown(args: {
       md += "| Component | Status |\n| --- | --- |\n";
       for (const c of affected) {
         const label = c.groupName ? `${c.groupName} / ${c.name}` : c.name;
-        md += `| [${cell(label)}](/status/${args.slug}/${c.slug}.md) | ${statusLabel(c)} |\n`;
+        md += `| ${cell(label)} (\`${c.slug}\`) | ${statusLabel(c)} |\n`;
       }
       md += "\n";
     }
@@ -212,7 +253,7 @@ export function renderServiceMarkdown(args: {
       affected.length === 0 && unknown === 0
         ? "All components operational.\n\n"
         : `${parts.join(", ")}.\n\n`;
-    md += `Each component has its own page: /status/${args.slug}/{component}.md, for example /status/${args.slug}/${args.components[0].slug}.md\n\n`;
+    md += `Call get_status with \`component\` for one of them, for example \`${args.components[0].slug}\`.\n\n`;
   }
 
   return md;
@@ -226,14 +267,11 @@ export function renderComponentMarkdown(args: {
   component: MdComponent & { description: string | null };
   checkedAt: number;
   stale: boolean;
-  escalated?: boolean;
-  reporters: number;
-  windowMinutes: number;
   incidents: MdIncident[];
   history: MdHistoryDay[];
   historyDays: number;
 }): string {
-  const live = (args.checkedAt > 0 && !args.stale) || Boolean(args.escalated);
+  const live = args.checkedAt > 0 && !args.stale;
   const answer = getStatusAnswer({
     name: args.fullName,
     indicator: args.component.indicator,
@@ -243,10 +281,9 @@ export function renderComponentMarkdown(args: {
 
   let md = `# Is ${mdText(args.fullName)} down?\n\n`;
   md += `**Answer:** ${mdText(answer)}\n\n`;
-  md += `- Status: ${live ? statusLabel(args.component) : "unknown"}${args.escalated ? " (raised by user reports)" : ""}\n`;
+  md += `- Status: ${live ? statusLabel(args.component) : "unknown"}\n`;
   md += `- Checked: ${formatIso(args.checkedAt)}${args.stale && args.checkedAt > 0 ? " (stale)" : ""}\n`;
-  md += `- User reports in the last ${args.windowMinutes} minutes: ${args.reporters}\n`;
-  md += `- Part of: [${mdText(args.serviceName)}](/status/${args.serviceSlug}.md)${args.component.groupName ? ` / ${mdText(args.component.groupName)}` : ""}\n`;
+  md += `- Part of: ${mdText(args.serviceName)} (\`${args.serviceSlug}\`)${args.component.groupName ? ` / ${mdText(args.component.groupName)}` : ""}\n`;
   md += `- Official status page: ${args.statusPageUrl}\n`;
   if (args.component.description) {
     md += `- About: ${mdText(args.component.description)}\n`;
@@ -260,50 +297,5 @@ export function renderComponentMarkdown(args: {
     args.incidents.length > 0
       ? renderIncidentTable(args.incidents)
       : "No recent incidents.\n\n";
-  return md;
-}
-
-export function renderIndexMarkdown(args: {
-  description: string;
-  services: (MdStatus & {
-    slug: string;
-    name: string;
-    statusMessage: string | null;
-    hasData: boolean;
-  })[];
-  popularSlugs: readonly string[];
-}): string {
-  const live = args.services.filter((s) => s.hasData);
-  const issues = live.filter(isProblem).sort(worstFirst);
-  const bySlug = new Map(args.services.map((s) => [s.slug, s]));
-
-  let md = "# Is it down? Live status of external services\n\n";
-  md += `${args.description}\n\n`;
-  md += `Tracking ${args.services.length.toLocaleString("en-US")} services. To check one, fetch /status/{slug}.md (for example /status/github.md); a single component is /status/{slug}/{component}.md.\n\n`;
-
-  md += `## Having issues now (${issues.length})\n\n`;
-  if (issues.length === 0) {
-    md += "No tracked service reports a problem right now.\n\n";
-  } else {
-    md += "| Service | Status | Provider message |\n| --- | --- | --- |\n";
-    for (const s of issues) {
-      md += `| [${cell(s.name)}](/status/${s.slug}.md) | ${statusLabel(s)} | ${cell(s.statusMessage ?? "")} |\n`;
-    }
-    md += "\n";
-  }
-
-  md += "## Popular\n\n";
-  for (const slug of args.popularSlugs) {
-    const s = bySlug.get(slug);
-    if (!s) continue;
-    md += `- [${mdText(s.name)}](/status/${s.slug}.md): ${s.hasData ? statusLabel(s) : "unknown"}\n`;
-  }
-  md += "\n";
-
-  md += "## All services\n\n";
-  for (const s of args.services) {
-    md += `- [${mdText(s.name)}](/status/${s.slug}.md): ${s.hasData ? statusLabel(s) : "unknown"}\n`;
-  }
-  md += "\n";
   return md;
 }

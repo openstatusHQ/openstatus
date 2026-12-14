@@ -470,11 +470,7 @@
     "apps/web/src/components/content/site/header.tsx": 3,
     "apps/web/src/components/content/site/nav-list.tsx": 3,
     "apps/web/src/components/content/site/search-palette.tsx": 2,
-    "apps/web/src/components/content/status/answer-box.tsx": 1,
-    "apps/web/src/components/content/status/directory.tsx": 4,
     "apps/web/src/components/content/status/example.tsx": 1,
-    "apps/web/src/components/content/status/external-service-pill.tsx": 1,
-    "apps/web/src/components/content/status/service.tsx": 3,
     "apps/web/src/components/content/tool/chart.tsx": 2,
     "apps/web/src/components/content/tool/dialog.tsx": 1,
     "apps/web/src/components/content/tool/table.tsx": 1
