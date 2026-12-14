@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { deliveryUpdateIds } from "@/data/page-update-delivery";
 import {
   HydrateClient,
   fetchQueryOrNotFound,
@@ -21,7 +22,8 @@ export default async function Page({
     notFound();
   }
 
-  const subscribers = getQueryClient().prefetchQuery(
+  const queryClient = getQueryClient();
+  const subscribers = queryClient.prefetchQuery(
     trpc.pageSubscriber.list.queryOptions({ pageId }),
   );
   const maintenance = await fetchQueryOrNotFound(
@@ -29,7 +31,16 @@ export default async function Page({
   );
   // the URL's page must own the maintenance
   if (maintenance.pageId !== pageId) notFound();
-  await subscribers;
+  // the delivery line is part of each update card's first paint
+  await Promise.all([
+    subscribers,
+    queryClient.prefetchQuery(
+      trpc.pageUpdateDelivery.list.queryOptions({
+        type: "maintenance_update",
+        updateIds: deliveryUpdateIds(maintenance.updates),
+      }),
+    ),
+  ]);
 
   return (
     <HydrateClient>

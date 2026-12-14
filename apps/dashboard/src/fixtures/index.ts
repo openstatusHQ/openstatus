@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import { EmptyStateFixture } from "./empty-state";
+import { EventListFixture } from "./event-list";
 import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
 import { MonthTableFixture } from "./month-table";
@@ -14,6 +15,7 @@ import { TableCellFixture } from "./table-cell";
 /** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
 export const fixtures: Record<string, ComponentType> = {
   "empty-state": EmptyStateFixture,
+  "event-list": EventListFixture,
   "form-card": FormCardFixture,
   inline: InlineFixture,
   "month-table": MonthTableFixture,

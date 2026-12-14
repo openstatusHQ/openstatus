@@ -18,6 +18,7 @@ import { oauthRouter } from "./router/oauth";
 import { pageRouter } from "./router/page";
 import { pageComponentRouter } from "./router/pageComponent";
 import { pageSubscriberRouter } from "./router/pageSubscriber";
+import { pageUpdateDeliveryRouter } from "./router/pageUpdateDelivery";
 import { playbookRouter } from "./router/playbook";
 import { privateLocationRouter } from "./router/privateLocation";
 import { statusPageRouter } from "./router/statusPage";
@@ -58,4 +59,5 @@ export const edgeRouter = createTRPCRouter({
   auditLog: auditLogRouter,
   chatSession: chatSessionRouter,
   oauth: oauthRouter,
+  pageUpdateDelivery: pageUpdateDeliveryRouter,
 });

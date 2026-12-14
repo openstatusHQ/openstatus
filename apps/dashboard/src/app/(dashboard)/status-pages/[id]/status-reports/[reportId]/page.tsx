@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { deliveryUpdateIds } from "@/data/page-update-delivery";
 import {
   HydrateClient,
   fetchQueryOrNotFound,
@@ -35,6 +36,13 @@ export default async function Page({
   ]);
   // the URL's page must own the report
   if (report.pageId !== pageId) notFound();
+  // the delivery line is part of each update card's first paint
+  await queryClient.prefetchQuery(
+    trpc.pageUpdateDelivery.list.queryOptions({
+      type: "status_report_update",
+      updateIds: deliveryUpdateIds(report.updates),
+    }),
+  );
 
   return (
     <HydrateClient>

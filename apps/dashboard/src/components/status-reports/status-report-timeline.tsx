@@ -27,7 +27,9 @@ import {
 } from "@/components/content/detail/timeline";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetStatusReportUpdate } from "@/components/forms/status-report-update/sheet";
+import { UpdateDelivery } from "@/components/status-pages/update-delivery";
 import { distinctEditor } from "@/data/attribution.client";
+import type { PageUpdateDelivery } from "@/data/page-update-delivery";
 import { getActions, impactsEqual } from "@/data/status-report-updates.client";
 import { reportStartedAt } from "@/data/status-reports.client";
 import { useTRPC } from "@/lib/trpc/client";
@@ -57,6 +59,7 @@ export function StatusReportTimelineItem({
   before,
   index,
   groupOf,
+  delivery,
 }: {
   report: StatusReport;
   update: StatusReportUpdate;
@@ -66,6 +69,7 @@ export function StatusReportTimelineItem({
   index: number;
   /** component id → group name, for disambiguating same-named components */
   groupOf?: Map<number, string>;
+  delivery: PageUpdateDelivery | undefined;
 }) {
   const trpc = useTRPC();
   const [editing, setEditing] = useState(false);
@@ -149,6 +153,11 @@ export function StatusReportTimelineItem({
             ))}
           </TimelineFooter>
         ) : null}
+        <UpdateDelivery
+          type="status_report_update"
+          updateId={update.id}
+          delivery={delivery}
+        />
       </TimelineCard>
       <FormSheetStatusReportUpdate
         open={editing}

@@ -35,6 +35,7 @@ import {
 import { Timeline } from "@/components/content/detail/timeline";
 import { SectionGroup } from "@/components/content/layout/section";
 import { Notifications } from "@/components/status-pages/notifications";
+import { useUpdateDeliveries } from "@/components/status-pages/update-delivery";
 import { StatusReportActions } from "@/components/status-reports/status-report-actions";
 import { StatusReportComposer } from "@/components/status-reports/status-report-composer";
 import { StatusReportProperties } from "@/components/status-reports/status-report-properties";
@@ -54,6 +55,11 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
   const { data: report } = useQuery(trpc.statusReport.get.queryOptions({ id }));
   const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+
+  const deliveries = useUpdateDeliveries(
+    "status_report_update",
+    report?.updates ?? [],
+  );
 
   const invalidate = useInvalidateStatusReport(id);
   const update = useMutation(
@@ -137,6 +143,7 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
                   before={currentImpactsFromUpdates(updates.slice(i + 1))}
                   index={updates.length - i}
                   groupOf={groupOf}
+                  delivery={deliveries?.get(update.id)}
                 />
               ))}
               <StatusReportOpenedTimelineItem report={report} />

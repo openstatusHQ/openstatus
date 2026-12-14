@@ -21,8 +21,10 @@ import {
 } from "@/components/content/detail/timeline";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetMaintenanceUpdate } from "@/components/forms/maintenance-update/sheet";
+import { UpdateDelivery } from "@/components/status-pages/update-delivery";
 import { distinctEditor } from "@/data/attribution.client";
 import { getActions } from "@/data/maintenances.client";
+import type { PageUpdateDelivery } from "@/data/page-update-delivery";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -35,11 +37,13 @@ export function MaintenanceUpdateTimelineItem({
   maintenance,
   update,
   index,
+  delivery,
 }: {
   maintenance: Maintenance;
   update: MaintenanceUpdate;
   /** 1-based, counted from the oldest update. */
   index: number;
+  delivery: PageUpdateDelivery | undefined;
 }) {
   const trpc = useTRPC();
   const [editing, setEditing] = useState(false);
@@ -91,6 +95,11 @@ export function MaintenanceUpdateTimelineItem({
         <TimelineBody>
           <ProcessMessage value={update.message} />
         </TimelineBody>
+        <UpdateDelivery
+          type="maintenance_update"
+          updateId={update.id}
+          delivery={delivery}
+        />
       </TimelineCard>
       <FormSheetMaintenanceUpdate
         open={editing}
