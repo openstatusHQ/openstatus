@@ -57,9 +57,7 @@ describe("webhook agent tools", () => {
 
   test("available while the webhook-events feature is on", () => {
     for (const tool of WEBHOOK_TOOLS) {
-      expect(isAgentToolAvailable(tool, { id: 999_999 }), tool.name).toBe(
-        true,
-      );
+      expect(isAgentToolAvailable(tool, { id: 999_999 }), tool.name).toBe(true);
     }
   });
 
