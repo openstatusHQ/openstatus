@@ -1,0 +1,132 @@
+---
+title: "Instatus vs openstatus"
+publishedAt: "2026-12-14"
+author: "openstatus"
+description: "Instatus and openstatus both put uptime checks behind a status page on your own domain. Instatus Pro is $20/mo up to 5,000 subscribers, then $300. openstatus is $30/mo with no subscriber limit, open source and self-hostable."
+category: "company"
+faq:
+  - question: "Is openstatus cheaper than Instatus?"
+    answer: "Not at the entry level. Instatus Pro is $20/month ($15 billed yearly) and openstatus Starter is $30/month. The difference shows up at the limits: Instatus Pro stops at 5,000 subscribers, and the next plan, Business, is $300/month. openstatus does not limit subscribers on any paid plan. Prices checked December 2026."
+  - question: "What is the main difference between Instatus and openstatus?"
+    answer: "openstatus is open source under AGPL-3.0 and can be self-hosted. Instatus is a hosted service. Instatus bundles more products (error tracking and on-call scheduling); openstatus stays with status pages and the uptime checks behind them, and sends alerts to PagerDuty, Opsgenie or Grafana OnCall for on-call."
+  - question: "Do both include uptime monitoring?"
+    answer: "Yes. Instatus Pro includes 50 monitors checked every 30 seconds. openstatus Starter includes 20 monitors checked every minute, each from up to six regions, and Pro includes 50 monitors checked every 30 seconds from up to 27 regions."
+  - question: "Can I make the page private?"
+    answer: "On both. Instatus Pro offers a private page as a paid add-on and includes private pages on Business. openstatus Starter includes password protection; sign-in by email domain and IP restriction are add-ons."
+  - question: "Can I import my Instatus page into openstatus?"
+    answer: "Yes. The importer reads the Instatus API with your API key and brings over components, groups, incidents, maintenances and email subscribers. You see a preview before anything is written."
+---
+
+## Instatus or openstatus?
+
+**TL;DR:** The two products do the same core job: a status page on your own domain with uptime checks behind it. Instatus Pro is cheaper to start, at $20/month against $30. openstatus is open source, can be self-hosted, and its price does not step up when your subscriber list grows.
+
+Instatus is a good product and its Pro plan is a fair price. If you have fewer than 5,000 subscribers, want on-call scheduling in the same tool and do not care whether the code is open, it is a reasonable choice and we would rather say so here.
+
+There are three reasons teams pick openstatus instead:
+
+1. **The code is open.** openstatus is AGPL-3.0. You can read how a check is run and how uptime is calculated, and you can run the whole thing yourself.
+2. **No step in the price.** Instatus Pro covers 5,000 subscribers. Past that, the next plan is Business at $300/month. openstatus Starter is $30/month at any subscriber count, with unlimited team members.
+3. **It works like the rest of your infrastructure.** Monitors and status pages are managed from the CLI or Terraform, and monitors can live as YAML in your repository.
+
+## Pricing Comparison
+
+|                    | openstatus Starter         | Instatus Pro                 | Instatus Business       |
+| ------------------ | -------------------------- | ---------------------------- | ----------------------- |
+| Price              | $30/mo ($300/yr)           | $20/mo ($15/mo billed yearly) | $300/mo ($225/mo billed yearly) |
+| Subscribers        | No limit                   | 5,000                        | 25,000                  |
+| Monitors           | 20                         | 50                           | 1,000                   |
+| Fastest check      | 1 minute                   | 30 seconds                   | 30 seconds              |
+| Custom domain      | Yes                        | Yes                          | Yes                     |
+| Private page       | Password protection included | Paid add-on                | Included                |
+
+Instatus figures are list prices from instatus.com/pricing, checked December 2026. Instatus also has a free plan with 15 monitors, 200 subscribers and no custom domain. The openstatus free plan has one monitor, three components, no subscribers and no custom domain.
+
+If you need more than 20 monitors or 30-second checks, compare openstatus Pro: $100/month for 50 monitors, five status pages and checks from all 27 regions.
+
+## Feature Comparison
+
+| Feature                       | openstatus                              | Instatus                         |
+| ----------------------------- | --------------------------------------- | -------------------------------- |
+| Status page on a custom domain | Yes, from Starter                      | Yes, from Pro                    |
+| Uptime monitoring             | Yes                                     | Yes                              |
+| Subscriber limit              | None on paid plans                      | 200, 5,000 or 25,000 by plan     |
+| On-call scheduling            | No (PagerDuty, Opsgenie, Grafana OnCall) | Yes                             |
+| Error tracking                | No                                      | Yes                              |
+| Automation                    | CLI, Terraform, REST API, MCP           | REST API, MCP                    |
+| Open source                   | Yes (AGPL-3.0)                          | No                               |
+| Self-hosting                  | Yes                                     | No                               |
+
+## When to Choose openstatus
+
+- You want an **open-source** status page you can audit, fork or self-host
+- Your subscriber list is near 5,000, or you do not want to think about the number
+- You manage monitors and pages as code, with the CLI or Terraform
+- You already have an on-call tool and only need the page and the checks
+
+## When to Choose Instatus
+
+- You want **on-call scheduling and error tracking** from the same vendor as the status page
+- You need 50 monitors at 30-second checks for $20/month
+- You are under 5,000 subscribers and expect to stay there
+
+## Switching from Instatus
+
+1. **Create a status page** in openstatus
+2. **Run the importer** from [**Status Pages > Components**](https://app.openstatus.dev/status-pages/_/components#import) with your Instatus API key. It brings components, groups, incidents, maintenances and email subscribers
+3. **Add monitors** and connect them to the imported components
+4. **Point your custom domain** at openstatus
+
+The [Instatus migration guide](/guides/migrate-from-instatus) covers each step and the field mapping.
+
+## Related Resources
+
+- [How to migrate from Instatus](/guides/migrate-from-instatus)
+- [Top five Instatus alternatives](/guides/top-five-instatus-alternatives)
+- [Atlassian Statuspage vs openstatus](/compare/statuspage)
+- [Status page](/status-page)
+- [Uptime monitoring](/uptime-monitoring)
+- [Pricing](/pricing)
+
+## Frequently asked questions
+
+<Details summary="Is openstatus cheaper than Instatus?">
+
+Not at the entry level. Instatus Pro is $20/month ($15 billed yearly) and openstatus Starter is $30/month. The difference shows up at the limits: Instatus Pro stops at 5,000 subscribers, and the next plan, Business, is $300/month. openstatus does not limit subscribers on any paid plan. Prices checked December 2026.
+
+</Details>
+
+<Details summary="What is the main difference between Instatus and openstatus?">
+
+openstatus is open source under AGPL-3.0 and can be self-hosted. Instatus is a hosted service. Instatus bundles more products (error tracking and on-call scheduling); openstatus stays with status pages and the uptime checks behind them, and sends alerts to PagerDuty, Opsgenie or Grafana OnCall for on-call.
+
+</Details>
+
+<Details summary="Do both include uptime monitoring?">
+
+Yes. Instatus Pro includes 50 monitors checked every 30 seconds. openstatus Starter includes 20 monitors checked every minute, each from up to six regions, and Pro includes 50 monitors checked every 30 seconds from up to 27 regions.
+
+</Details>
+
+<Details summary="Can I make the page private?">
+
+On both. Instatus Pro offers a private page as a paid add-on and includes private pages on Business. openstatus Starter includes password protection; sign-in by email domain and IP restriction are add-ons.
+
+</Details>
+
+<Details summary="Can I import my Instatus page into openstatus?">
+
+Yes. The importer reads the Instatus API with your API key and brings over components, groups, incidents, maintenances and email subscribers. You see a preview before anything is written.
+
+</Details>
+
+---
+
+An open-source status page on your own domain, backed by real checks
+
+<Actions source="compare-instatus">
+  <ButtonLink href="https://app.openstatus.dev" variant="default">Create your status page</ButtonLink>
+  <ButtonLink href="/guides/migrate-from-instatus" variant="ghost">Migration guide</ButtonLink>
+</Actions>
+
+---

@@ -374,3 +374,37 @@ export function billingProps(subscription: Stripe.Subscription) {
     mrr: (interval === "year" ? total / 12 : total) / 100,
   };
 }
+
+/**
+ * The plan a subscription was on before a `customer.subscription.updated`
+ * event, read from its `previous_attributes`; `undefined` when the event did
+ * not change the items. The workspace row cannot answer this: an in-place plan
+ * change writes the new plan before its webhook arrives.
+ */
+export function previousPlanOf(
+  previousAttributes: Record<string, unknown> | undefined,
+) {
+  const items = (previousAttributes?.items as { data?: unknown } | undefined)
+    ?.data;
+  if (!Array.isArray(items)) return undefined;
+  for (const item of items) {
+    const priceId = (item as { price?: { id?: unknown } } | null)?.price?.id;
+    if (typeof priceId !== "string") continue;
+    const plan = getPlanFromPriceId(priceId)?.plan;
+    if (plan) return plan;
+  }
+  return undefined;
+}
+
+const PLAN_ORDER = ["free", "starter", "team", "scale"] as const;
+
+/** Which way a plan change goes, or `undefined` when the plan stays. */
+export function planChangeDirection(
+  fromPlan: (typeof PLAN_ORDER)[number] | null | undefined,
+  toPlan: (typeof PLAN_ORDER)[number] | null | undefined,
+): "upgrade" | "downgrade" | undefined {
+  const from = PLAN_ORDER.indexOf(fromPlan ?? "free");
+  const to = PLAN_ORDER.indexOf(toPlan ?? "free");
+  if (from === to) return undefined;
+  return to > from ? "upgrade" : "downgrade";
+}

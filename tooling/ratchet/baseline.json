@@ -181,7 +181,6 @@
     "packages/api/src/router/monitorTag.ts": 1,
     "packages/api/src/router/oauth.ts": 1,
     "packages/api/src/router/pageSubscriber.ts": 3,
-    "packages/api/src/router/privateLocation.ts": 3,
     "packages/api/src/router/slackUser.ts": 1,
     "packages/api/src/router/sso.ts": 2,
     "packages/api/src/router/stripe/index.ts": 2,

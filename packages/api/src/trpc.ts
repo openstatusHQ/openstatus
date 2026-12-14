@@ -277,6 +277,7 @@ const enforceUserIsAuthed = t.middleware(async (opts) => {
     workspaceId: String(workspace.id),
     workspaceName: workspace.name || workspace.slug,
     plan: workspace.plan,
+    profileProperties: { kind: "user" },
   };
 
   if (!result.ok) {

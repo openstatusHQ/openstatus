@@ -235,13 +235,8 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/compare/atlassian-statuspage",
-        destination: "/guides/top-five-atlassian-statuspage-alternatives",
-        permanent: true,
-      },
-      {
-        source: "/compare/instatus",
-        destination: "/guides/top-five-instatus-alternatives",
-        permanent: true,
+        destination: "/compare/statuspage",
+        permanent: false,
       },
       {
         source: "/compare/pingdom",

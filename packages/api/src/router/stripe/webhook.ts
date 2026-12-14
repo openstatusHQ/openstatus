@@ -39,7 +39,7 @@ import {
   syncedLimits,
   trialEndsAtOf,
 } from "./shared";
-import { billingProps } from "./utils";
+import { billingProps, planChangeDirection, previousPlanOf } from "./utils";
 
 const webhookProcedure = publicProcedure.input(
   z.object({
@@ -400,33 +400,41 @@ export const webhookRouter = createTRPCRouter({
       }
     }
 
+    const isCurrentEvent = eventSubscription.id === current.id;
     const wasTrialing =
       opts.input.event.data.previous_attributes?.status === "trialing";
-    if (
-      eventSubscription.id === current.id &&
-      wasTrialing &&
-      current.status === "active"
-    ) {
+    if (isCurrentEvent && wasTrialing && current.status === "active") {
+      const props = { toPlan: built.plan, ...billingProps(current) };
       await trackForWorkspaceOwner({
         ws: { ...ws, plan: built.plan },
         event: Events.ConvertTrial,
-        props: { toPlan: built.plan, ...billingProps(current) },
+        props,
+      });
+      await trackForWorkspaceOwner({
+        ws: { ...ws, plan: built.plan },
+        event: Events.StartSubscription,
+        props: { via: "trial", ...props },
       });
     }
 
+    // The plan this event moved away from, when it says so. An in-place plan
+    // change has already written the new plan to the workspace by the time
+    // its webhook lands, so comparing against the row alone would see no
+    // change and the upgrade would never be counted.
+    const fromPlan =
+      (isCurrentEvent
+        ? previousPlanOf(opts.input.event.data.previous_attributes)
+        : undefined) ?? oldPlan;
     const newPlan = built.plan;
-    if (newPlan !== oldPlan) {
-      const planOrder = ["free", "starter", "team", "scale"] as const;
-      const oldIndex = planOrder.indexOf(oldPlan ?? "free");
-      const newIndex = planOrder.indexOf(newPlan ?? "free");
-
+    const direction = planChangeDirection(fromPlan, newPlan);
+    if (direction) {
       await trackForWorkspaceOwner({
         ws: { ...ws, plan: newPlan },
         event:
-          newIndex > oldIndex
+          direction === "upgrade"
             ? Events.UpgradeWorkspace
             : Events.DowngradeWorkspace,
-        props: { fromPlan: oldPlan, toPlan: newPlan, ...billingProps(current) },
+        props: { fromPlan, toPlan: newPlan, ...billingProps(current) },
       });
     }
   }),
@@ -547,14 +555,20 @@ export const webhookRouter = createTRPCRouter({
       return;
     }
 
+    const props = {
+      fromPlan: ws.plan,
+      toPlan: built.plan,
+      ...billingProps(subscription),
+    };
     await trackForWorkspaceOwner({
       ws: { ...ws, plan: built.plan },
       event: Events.UpgradeWorkspace,
-      props: {
-        fromPlan: ws.plan,
-        toPlan: built.plan,
-        ...billingProps(subscription),
-      },
+      props,
+    });
+    await trackForWorkspaceOwner({
+      ws: { ...ws, plan: built.plan },
+      event: Events.StartSubscription,
+      props: { via: "checkout", ...props },
     });
   }),
   customerSubscriptionTrialWillEnd: webhookProcedure.mutation(async (opts) => {
@@ -747,5 +761,16 @@ export const webhookRouter = createTRPCRouter({
           : Events.ExpireTrial,
       props: { fromPlan: ws.plan, toPlan: "free", reason },
     });
+    if (reason === "subscription_deleted") {
+      await trackForWorkspaceOwner({
+        ws: { ...ws, plan: "free" },
+        event: Events.EndSubscription,
+        props: {
+          fromPlan: ws.plan,
+          cancellationReason: subscription.cancellation_details?.reason,
+          ...billingProps(subscription),
+        },
+      });
+    }
   }),
 });

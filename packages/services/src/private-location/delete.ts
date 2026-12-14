@@ -20,12 +20,12 @@ import { DeletePrivateLocationInput } from "./schemas";
 export async function deletePrivateLocation(args: {
   ctx: ServiceContext;
   input: DeletePrivateLocationInput;
-}): Promise<void> {
+}): Promise<{ deleted: boolean }> {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = DeletePrivateLocationInput.parse(args.input);
 
-  await withTransaction(ctx, async (tx) => {
+  return withTransaction(ctx, async (tx) => {
     const [deleted] = await tx
       .delete(privateLocation)
       .where(
@@ -36,7 +36,7 @@ export async function deletePrivateLocation(args: {
       )
       .returning();
 
-    if (!deleted) return;
+    if (!deleted) return { deleted: false };
 
     const parsed = selectPrivateLocationSchema.parse(deleted);
     await emitAudit(tx, ctx, {
@@ -45,5 +45,6 @@ export async function deletePrivateLocation(args: {
       entityId: parsed.id,
       before: parsed,
     });
+    return { deleted: true };
   });
 }
