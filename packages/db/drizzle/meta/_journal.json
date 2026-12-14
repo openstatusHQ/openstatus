@@ -715,6 +715,13 @@
       "when": 1797262080001,
       "tag": "0101_flashy_trauma",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "6",
+      "when": 1797286301451,
+      "tag": "0102_brainy_felicia_hardy",
+      "breakpoints": true
     }
   ]
 }

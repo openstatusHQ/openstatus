@@ -34,3 +34,4 @@ export * from "./monitor_heartbeat_state";
 export * from "./monitor_maintenance_windows";
 export * from "./playbooks";
 export * from "./outbox";
+export * from "./webhooks";
