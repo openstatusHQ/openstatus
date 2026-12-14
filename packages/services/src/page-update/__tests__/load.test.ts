@@ -20,6 +20,8 @@ import { type PageUpdateDeliveryPayload, pageUpdateSubjectKey } from "../kinds";
 import { loadPageUpdateDeliveries, resolvePageUpdateDelivery } from "../load";
 
 const TEST_PREFIX = "svc-page-update-load-test";
+// later than every subscriber the tests seed
+const ROW_CREATED_AT = Math.floor(Date.now() / 1000) + 60;
 
 let workspaceId: number;
 let otherWorkspaceId: number;
@@ -168,9 +170,18 @@ describe("loadPageUpdateDeliveries", () => {
         subscriberId,
       });
       const rows = [
-        { subjectKey: s.reportSubject, payload: report(s.subs.email) },
-        { subjectKey: s.reportSubject, payload: report(s.subs.webhook) },
         {
+          createdAt: ROW_CREATED_AT,
+          subjectKey: s.reportSubject,
+          payload: report(s.subs.email),
+        },
+        {
+          createdAt: ROW_CREATED_AT,
+          subjectKey: s.reportSubject,
+          payload: report(s.subs.webhook),
+        },
+        {
+          createdAt: ROW_CREATED_AT,
           subjectKey: s.windowSubject,
           payload: {
             type: "maintenance_update" as const,
@@ -178,7 +189,11 @@ describe("loadPageUpdateDeliveries", () => {
             subscriberId: s.subs.slack,
           },
         },
-        { subjectKey: s.reportSubject, payload: report(s.subs.unsubscribed) },
+        {
+          createdAt: ROW_CREATED_AT,
+          subjectKey: s.reportSubject,
+          payload: report(s.subs.unsubscribed),
+        },
       ];
 
       const deps = await loadPageUpdateDeliveries({ rows, db: tx });
@@ -243,6 +258,7 @@ describe("loadPageUpdateDeliveries", () => {
       const s = await seed(tx);
       const rows = [
         {
+          createdAt: ROW_CREATED_AT,
           subjectKey: s.reportSubject,
           payload: {
             type: "status_report_update" as const,
@@ -276,6 +292,7 @@ describe("loadPageUpdateDeliveries", () => {
     await withTestTransaction(async (tx) => {
       const s = await seed(tx);
       const stale = {
+        createdAt: ROW_CREATED_AT,
         subjectKey: pageUpdateSubjectKey(
           "status_report_update",
           s.reportUpdateId,
@@ -294,6 +311,30 @@ describe("loadPageUpdateDeliveries", () => {
         status: "skip",
         reason: "update_gone",
       });
+    });
+  });
+
+  test("a subscriber created after the row, on a reused id, is skipped", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      const row = {
+        // written an hour before the subscriber now holding the id signed up
+        createdAt: Math.floor(Date.now() / 1000) - 60 * 60,
+        subjectKey: s.reportSubject,
+        payload: {
+          type: "status_report_update" as const,
+          updateId: s.reportUpdateId,
+          subscriberId: s.subs.email,
+        },
+      };
+      const deps = await loadPageUpdateDeliveries({ rows: [row], db: tx });
+      expect(resolvePageUpdateDelivery(deps, row)).toEqual({
+        status: "skip",
+        reason: "subscriber_gone",
+      });
+      expect(
+        resolvePageUpdateDelivery(deps, { ...row, createdAt: ROW_CREATED_AT }),
+      ).toMatchObject({ status: "ready" });
     });
   });
 
@@ -316,6 +357,7 @@ describe("loadPageUpdateDeliveries", () => {
         .set({ pageId: otherPage.id })
         .where(eq(pageSubscriber.id, s.subs.email));
       const row = {
+        createdAt: ROW_CREATED_AT,
         subjectKey: s.reportSubject,
         payload: {
           type: "status_report_update" as const,

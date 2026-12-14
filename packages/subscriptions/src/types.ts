@@ -20,6 +20,7 @@ export interface Subscription {
   token?: string;
   acceptedAt?: Date;
   unsubscribedAt?: Date;
+  createdAt?: Date;
 }
 
 /**
