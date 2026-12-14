@@ -11,6 +11,7 @@ import {
   selectWorkspaceSchema,
   workspace,
 } from "@openstatus/db/src/schema";
+import { outbox } from "@openstatus/db/src/schema";
 import { createWorkspace } from "@openstatus/db/src/test/factories";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -30,6 +31,10 @@ import {
   NotFoundError,
 } from "../../errors";
 import { getMonitorIncident } from "../../monitor-incident/list";
+import {
+  monitorNotification,
+  monitorSubjectKey,
+} from "../../notification/kinds";
 import { cloneMonitor } from "../clone";
 import { createMonitor } from "../create";
 import { deleteMonitor, deleteMonitors } from "../delete";
@@ -254,6 +259,47 @@ describe("deleteMonitor", () => {
         .all();
       expect(tagAssoc).toHaveLength(0);
       expect(notifAssoc).toHaveLength(0);
+    });
+  });
+
+  test("cancels the monitor's pending alerts on the outbox", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-delete-outbox`,
+          jobType: "http",
+          url: "https://example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const subjectKey = monitorSubjectKey(row.id);
+      const now = Math.floor(Date.now() / 1000);
+      await tx.insert(outbox).values({
+        kind: monitorNotification.kind,
+        dedupKey: `${TEST_PREFIX}:${row.id}:${now}`,
+        subjectKey,
+        workspaceId: ctx.workspace.id,
+        payload: {},
+        nextAttemptAt: now,
+        deadlineAt: now + 300,
+        createdAt: now,
+      });
+
+      await deleteMonitor({ ctx, input: { id: row.id } });
+
+      const rows = await tx
+        .select()
+        .from(outbox)
+        .where(eq(outbox.subjectKey, subjectKey))
+        .all();
+      expect(rows).toMatchObject([
+        { deliveryStatus: "settled", outcome: "canceled" },
+      ]);
     });
   });
 

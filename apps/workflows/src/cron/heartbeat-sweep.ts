@@ -3,13 +3,13 @@ import { withBusyRetry } from "@openstatus/services";
 import { listHeartbeatSweepCandidates } from "@openstatus/services/monitor";
 import { HEARTBEAT_REGION, formatHeartbeatSeconds } from "@openstatus/utils";
 
-import { enqueueOutbox } from "../checker/outbox";
 import {
   type TransitionInput,
   type TransitionResult,
   applyStatusTransition,
   evaluateTransition,
 } from "../checker/transition";
+import { wakeAlertDrainer } from "../checker/wake";
 import { env } from "../env";
 
 const logger = getLogger(["workflow-otel"]);
@@ -78,7 +78,7 @@ export async function handleHeartbeatSweepCron(now = Date.now()) {
       overdue,
       outbox_rows: result.outboxRows.length,
     });
-    enqueueOutbox(result.outboxRows.map((row) => row.id));
+    wakeAlertDrainer(result);
   }
 
   return { candidates: candidates.length, down, recovered };

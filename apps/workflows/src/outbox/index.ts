@@ -7,7 +7,10 @@ import {
   createOutbox,
 } from "@openstatus/outbox";
 
-import { attachPageUpdateHandlers } from "./handlers";
+import {
+  attachMonitorNotificationHandler,
+  attachPageUpdateHandlers,
+} from "./handlers";
 
 const logtape = getLogger(["workflow", "outbox"]);
 // `workflow` drops info: the settle lines reach Axiom through this category
@@ -45,12 +48,14 @@ let instance: WorkflowsOutbox | null = null;
 
 /**
  * Takes the client as an argument so importing this module opens no connection.
- * `alerts` has no handler yet: `checker/outbox.ts` still delivers monitor alerts.
+ * `alerts` delivers the monitor alerts of `monitor-outbox` workspaces;
+ * `checker/outbox.ts` still delivers everyone else's.
  */
 export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   if (instance) return instance;
   instance = createOutbox<Lane>({ db, lanes: LANES, logger });
   attachPageUpdateHandlers(instance);
+  attachMonitorNotificationHandler(instance);
   return instance;
 }
 

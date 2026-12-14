@@ -29,6 +29,10 @@
       "import": "./src/notification/index.ts",
       "types": "./src/notification/index.ts"
     },
+    "./notification/kinds": {
+      "import": "./src/notification/kinds.ts",
+      "types": "./src/notification/kinds.ts"
+    },
     "./page-component": {
       "import": "./src/page-component/index.ts",
       "types": "./src/page-component/index.ts"

@@ -8,9 +8,9 @@ import { z } from "zod";
 import { env } from "../env";
 import type { Env } from "../index";
 import { checkerAudit } from "../utils/audit-log";
-import { enqueueOutbox } from "./outbox";
 import { updateStatusPrivate } from "./private-location";
 import { applyStatusTransition, isStaleCheck } from "./transition";
+import { wakeAlertDrainer } from "./wake";
 
 export const checkerRoute = new Hono<Env>();
 
@@ -190,7 +190,7 @@ checkerRoute.post("/updateStatus", async (c) => {
     [];
 
   if (transition.outboxRows.length > 0) {
-    enqueueOutbox(transition.outboxRows.map((row) => row.id));
+    wakeAlertDrainer(transition);
     triggeredNotifications = transition.outboxRows.map((row) => ({
       notificationId: row.notificationId,
       provider: row.provider,

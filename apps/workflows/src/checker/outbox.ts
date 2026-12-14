@@ -9,6 +9,8 @@ import {
   selectNotificationSchema,
 } from "@openstatus/db/src/schema";
 import {
+  alertChannelKey,
+  oldestPendingInGenericOutbox,
   claimOutboxRows,
   deadLetterOutboxRows,
   discardOutboxRows,
@@ -123,6 +125,8 @@ type DeliveryDeps = {
   notifications: Map<number, Notification>;
   incidents: Map<number, MonitorIncident>;
   smsBlocked: Map<number, boolean>;
+  /** Per channel, the oldest `cronTimestamp` pending in the generic `outbox`. */
+  pendingInGeneric: Map<string, number>;
 };
 
 async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
@@ -173,7 +177,10 @@ async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
   ];
   const smsBlocked = await loadSmsQuotaBlocked({ workspaceIds: smsWorkspaces });
 
-  return { monitors, notifications, incidents, smsBlocked };
+  // only after a workspace moved back from the generic outbox
+  const pendingInGeneric = await oldestPendingInGenericOutbox(rows);
+
+  return { monitors, notifications, incidents, smsBlocked, pendingInGeneric };
 }
 
 function deliverRow(
@@ -183,6 +190,15 @@ function deliverRow(
 ): Effect.Effect<DeliveryOutcome> {
   return Effect.gen(function* () {
     if (shuttingDown) return { kind: "released", row } as const;
+
+    // Its recovery here must not overtake an alert the other drainer still owes.
+    const olderInGeneric = deps.pendingInGeneric.get(alertChannelKey(row));
+    if (olderInGeneric !== undefined && olderInGeneric < row.cronTimestamp) {
+      return retryOrDead(
+        row,
+        "an older alert is pending in the generic outbox",
+      );
+    }
 
     const monitorRow = deps.monitors.get(row.monitorId);
     const notificationRow = deps.notifications.get(row.notificationId);
@@ -226,22 +242,25 @@ function deliverRow(
 
     if (Exit.isSuccess(exit)) return { kind: "delivered", row } as const;
 
-    // The backoff is written to the row rather than slept through, so a retry
-    // survives this process and either machine can pick it up.
-    const error = String(exit.cause);
-    const delayMs = backoffMs(row.attempts);
-    if (Date.now() + delayMs >= row.deadlineAt * 1000) {
-      return { kind: "dead", row, error } as const;
-    }
-
-    return {
-      kind: "retry",
-      row,
-      error,
-      delayMs,
-      nextAttemptAt: Math.ceil((Date.now() + delayMs) / 1000),
-    } as const;
+    return retryOrDead(row, String(exit.cause));
   });
+}
+
+// The backoff is written to the row rather than slept through, so a retry
+// survives this process and either machine can pick it up.
+function retryOrDead(row: OutboxRow, error: string): DeliveryOutcome {
+  const delayMs = backoffMs(row.attempts);
+  if (Date.now() + delayMs >= row.deadlineAt * 1000) {
+    return { kind: "dead", row, error };
+  }
+
+  return {
+    kind: "retry",
+    row,
+    error,
+    delayMs,
+    nextAttemptAt: Math.ceil((Date.now() + delayMs) / 1000),
+  };
 }
 
 async function commitDelivered(rows: OutboxRow[]): Promise<void> {

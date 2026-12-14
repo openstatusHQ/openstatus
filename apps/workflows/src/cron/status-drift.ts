@@ -3,8 +3,8 @@ import { withBusyRetry } from "@openstatus/services";
 import { listStatusDriftCandidates } from "@openstatus/services/monitor";
 import * as Sentry from "@sentry/node";
 
-import { enqueueOutbox } from "../checker/outbox";
 import { evaluateTransition } from "../checker/transition";
+import { wakeAlertDrainer } from "../checker/wake";
 import { env } from "../env";
 
 const logger = getLogger(["workflow"]);
@@ -47,7 +47,7 @@ export async function repairStatusDrift(workspaceId?: number) {
     });
 
     // A repair that does not deliver is the failure it exists to fix.
-    enqueueOutbox(result.outboxRows.map((row) => row.id));
+    wakeAlertDrainer(result);
   }
 
   if (repaired > 0) {
