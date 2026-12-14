@@ -46,7 +46,7 @@ describe("webhook-events flag off", () => {
 
   test("list is FORBIDDEN", async () => {
     await expect(
-      callerFor(ownWorkspaceId).webhook.list(),
+      callerFor(ownWorkspaceId).webhookEndpoint.list(),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Feature not enabled: webhook-events",
@@ -62,7 +62,7 @@ describe("webhook-events flag on", () => {
   test("create, test send, deliveries, rotate, delete", async () => {
     const caller = callerFor(ownWorkspaceId);
 
-    const created = await caller.webhook.create({
+    const created = await caller.webhookEndpoint.create({
       url: "https://example.com/webhooks",
       description: "Router test",
       eventTypes: [eventType],
@@ -70,29 +70,29 @@ describe("webhook-events flag on", () => {
     expect(created?.secret).toMatch(/^whsec_/);
     const id = created?.id ?? 0;
 
-    const list = await caller.webhook.list();
+    const list = await caller.webhookEndpoint.list();
     expect(list).toHaveLength(1);
     expect(list?.[0]).not.toHaveProperty("secret");
 
-    await caller.webhook.update({ id, status: "disabled" });
-    await expect(caller.webhook.sendTest({ id })).rejects.toMatchObject({
+    await caller.webhookEndpoint.update({ id, status: "disabled" });
+    await expect(caller.webhookEndpoint.sendTest({ id })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
     });
-    const enabled = await caller.webhook.update({ id, status: "active" });
+    const enabled = await caller.webhookEndpoint.update({ id, status: "active" });
     expect(enabled?.disabledReason).toBeNull();
 
-    const sent = await caller.webhook.sendTest({ id });
+    const sent = await caller.webhookEndpoint.sendTest({ id });
     expect(sent?.delivery).toMatchObject({
       trigger: "test",
       status: "pending",
     });
 
-    const page = await caller.webhook.listDeliveries({ endpointId: id });
+    const page = await caller.webhookEndpoint.listDeliveries({ endpointId: id });
     expect(page?.data).toHaveLength(1);
     expect(page?.data[0]?.eventType).toBe("webhook.test");
     expect(page?.nextCursor).toBeNull();
 
-    const detail = await caller.webhook.getDelivery({
+    const detail = await caller.webhookEndpoint.getDelivery({
       id: sent?.delivery.id ?? 0,
     });
     expect(JSON.parse(detail?.payload ?? "{}")).toMatchObject({
@@ -101,29 +101,29 @@ describe("webhook-events flag on", () => {
     });
 
     await expect(
-      caller.webhook.replay({ id: sent?.delivery.id ?? 0 }),
+      caller.webhookEndpoint.replay({ id: sent?.delivery.id ?? 0 }),
     ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 
-    const rotated = await caller.webhook.rotateSecret({ id });
+    const rotated = await caller.webhookEndpoint.rotateSecret({ id });
     expect(rotated?.previousSecret).toBe(created?.secret);
     expect(rotated?.secret).not.toBe(created?.secret);
 
-    await caller.webhook.delete({ id });
-    await expect(caller.webhook.get({ id })).rejects.toMatchObject({
+    await caller.webhookEndpoint.delete({ id });
+    await expect(caller.webhookEndpoint.get({ id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
 
   test("another workspace's endpoint is NOT_FOUND", async () => {
-    const other = await callerFor(otherWorkspaceId).webhook.create({
+    const other = await callerFor(otherWorkspaceId).webhookEndpoint.create({
       url: "https://example.com/other",
       eventTypes: [eventType],
     });
     await expect(
-      callerFor(ownWorkspaceId).webhook.get({ id: other?.id ?? 0 }),
+      callerFor(ownWorkspaceId).webhookEndpoint.get({ id: other?.id ?? 0 }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(
-      callerFor(ownWorkspaceId).webhook.delete({ id: other?.id ?? 0 }),
+      callerFor(ownWorkspaceId).webhookEndpoint.delete({ id: other?.id ?? 0 }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

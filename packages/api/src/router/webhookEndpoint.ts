@@ -13,11 +13,23 @@ import {
   replayWebhookDelivery,
   rotateWebhookEndpointSecret,
   sendWebhookTestEvent,
+  type PublicWebhookEndpoint,
   updateWebhookEndpoint,
 } from "@openstatus/services/webhook";
 
 import { toServiceCtx, toTRPCError } from "../service-adapter";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
+
+// Only `create`, `rotateSecret` and `getSecret` return a signing secret.
+function withoutSecrets(
+  endpoint: PublicWebhookEndpoint & {
+    secret: string;
+    previousSecret: string | null;
+  },
+): PublicWebhookEndpoint {
+  const { secret: _secret, previousSecret: _previousSecret, ...rest } = endpoint;
+  return rest;
+}
 
 export const webhookEndpointRouter = createTRPCRouter({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -28,12 +40,33 @@ export const webhookEndpointRouter = createTRPCRouter({
     }
   }),
 
-  // Includes the signing secrets, for the detail page's reveal.
+  // Without the secrets: the detail page prefetches this into its HTML.
   get: protectedProcedure
     .input(WebhookEndpointIdInput)
     .query(async ({ ctx, input }) => {
       try {
-        return await getWebhookEndpoint({ ctx: toServiceCtx(ctx), input });
+        return withoutSecrets(
+          await getWebhookEndpoint({ ctx: toServiceCtx(ctx), input }),
+        );
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  // Fetched on reveal or copy only, never prefetched.
+  getSecret: protectedProcedure
+    .input(WebhookEndpointIdInput)
+    .query(async ({ ctx, input }) => {
+      try {
+        const endpoint = await getWebhookEndpoint({
+          ctx: toServiceCtx(ctx),
+          input,
+        });
+        return {
+          secret: endpoint.secret,
+          previousSecret: endpoint.previousSecret,
+          previousSecretExpiresAt: endpoint.previousSecretExpiresAt,
+        };
       } catch (err) {
         toTRPCError(err);
       }
@@ -55,7 +88,9 @@ export const webhookEndpointRouter = createTRPCRouter({
     .input(UpdateWebhookEndpointInput)
     .mutation(async ({ ctx, input }) => {
       try {
-        return await updateWebhookEndpoint({ ctx: toServiceCtx(ctx), input });
+        return withoutSecrets(
+          await updateWebhookEndpoint({ ctx: toServiceCtx(ctx), input }),
+        );
       } catch (err) {
         toTRPCError(err);
       }

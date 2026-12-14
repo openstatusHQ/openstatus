@@ -18,7 +18,7 @@ export const lambdaRouter = createTRPCRouter({
   blob: blobRouter,
   subscriberNotification: subscriberNotificationRouter,
   sso: ssoRouter,
-  webhook: webhookEndpointRouter,
+  webhookEndpoint: webhookEndpointRouter,
 });
 
 export { stripe } from "./router/stripe/shared";
