@@ -1924,7 +1924,17 @@ describe("StatusPageService.RemoveComponent", () => {
             eq(auditLog.entityId, String(component.id)),
           ),
         );
-      await db.delete(pageComponent).where(eq(pageComponent.id, component.id));
+      // Only if RemoveComponent left it behind, and never by id alone: once
+      // the row is gone SQLite hands its id to the next insert, which may be
+      // another suite's component.
+      await db
+        .delete(pageComponent)
+        .where(
+          and(
+            eq(pageComponent.id, component.id),
+            eq(pageComponent.name, component.name),
+          ),
+        );
     }
   });
 });

@@ -774,13 +774,15 @@ describe("MonitorService.DeleteMonitor", () => {
     );
     expect(res.status).toBe(200);
 
-    // Verify the page component was removed
+    // Verify the page component was removed. Looked up by its name, not by its
+    // id: SQLite hands a freed rowid to the next insert, so another suite's
+    // component can already be sitting on that id.
     const afterDelete = await db
       .select()
       .from(pageComponent)
-      .where(eq(pageComponent.id, component.id))
-      .get();
-    expect(afterDelete).toBeUndefined();
+      .where(eq(pageComponent.name, `${TEST_PREFIX}-component`))
+      .all();
+    expect(afterDelete).toEqual([]);
   });
 });
 
