@@ -40,146 +40,37 @@ A live status page for the fictional Pied Piper, mid-incident: a Degraded Perfor
 
 <LogoCloud />
 
-## A status page your customers can believe
+## Monitor, respond, communicate
 
-A status page is only worth reading if it is true. Openstatus puts the page and the checks behind it in one product, at one price.
+One product for the whole incident, from the first failing check to the public record.
 
 <Grid cols={3}>
 <div>
 
-### Publish
+### Monitor
 
-A branded status page on your own domain, with components, uptime history and maintenance windows. See [status pages](/status-page).
-
-</div>
-<div>
-
-### Prove
-
-Checks from 27 regions, or from private locations behind your firewall, set each component's status. See [uptime monitoring](/uptime-monitoring).
+Check your endpoints from 27 regions, or from private locations behind your firewall, and know before your customers do. See [uptime monitoring](/uptime-monitoring).
 
 </div>
 <div>
 
-### Tell
+### Respond
 
-Post an incident update once and every subscriber gets it by email, RSS or Slack. See [incident updates](/incident-management).
+Get the alert where your team already is, declare an incident and run it in one Slack channel. The postmortem arrives as a draft. See [incident response](/incident-management).
+
+</div>
+<div>
+
+### Communicate
+
+Publish a status page on your own domain and update it from Slack or your agent. Subscribers hear it by email. See [status pages](/status-page).
 
 </div>
 </Grid>
 
-## Your brand, on your domain
+## One incident, start to finish
 
-<Grid variant="borderless">
-<div>
-
-Serve the page from `status.yourcompany.com` with your logo and the languages your customers read. Custom domains are on every paid plan, starting with Starter; themes from the store come with Pro, or as an add-on on Starter.
-
-- [Status pages](/status-page)
-- [Theme Store](https://themes.openstatus.dev)
-- [Private and password-protected pages](/guides/public-vs-private-status-pages)
-
-</div>
-<div>
-
-<Demo type="themes" />
-
-<SrOnly>
-
-The same status blocks re-skinned with a Theme Store theme: banner, component and uptime bar follow its CSS variables such as --success, --warning and --radius, in light and dark.
-
-</SrOnly>
-
-</div>
-</Grid>
-
-## Backed by real checks
-
-<Grid variant="borderless">
-<div>
-
-Link a component to a monitor and its status follows what the checks measure, not what someone remembered to set. The uptime numbers on the page come from the same requests.
-
-- [Uptime monitoring](/uptime-monitoring)
-- [Check any URL from 27 regions](/play/checker)
-- [Private locations](/docs/reference/private-location)
-
-</div>
-<div>
-
-<Demo type="monitor" />
-
-<SrOnly>
-
-The monitor overview for Checkout API, checked every minute: 99.94% uptime, 4 of 6 regions failing, P50 231 ms, P95 4.39 s, with an uptime chart per minute and a P95 latency chart stacked by phase where TTFB jumps to about 4 seconds.
-
-</SrOnly>
-
-</div>
-</Grid>
-
-## Subscribers hear it from you first
-
-<Grid variant="borderless">
-<div>
-
-Visitors subscribe by email, RSS or Slack, and every update reaches them the moment it is published. On paid plans, subscribers are included however many you have.
-
-- [Subscriptions](/status-page#subscriptions)
-- [Status pages that reduce support tickets](/use-case/reduce-support-tickets)
-
-</div>
-<div>
-
-<Demo type="subscriptions" />
-
-<SrOnly>
-
-The Get updates popover with 1,337 email subscribers: an email form, the RSS URL for Slack's feed app, RSS and Atom URLs, the JSON feed at status.piedpiper.dev/feed/json and the SSH command.
-
-</SrOnly>
-
-</div>
-</Grid>
-
-## Moving from Atlassian Statuspage?
-
-<Grid variant="borderless">
-<div>
-
-The importer reads your Statuspage account and shows what it will bring over before anything is written. Components, incident history, maintenances and email subscribers come with you.
-
-- [openstatus vs Atlassian Statuspage](/compare/statuspage)
-- [Migrate from Atlassian Statuspage](/guides/migrate-from-atlassian-statuspage)
-
-</div>
-<div>
-
-<Demo type="import" />
-
-<SrOnly>
-
-The import preview for Atlassian Statuspage: 5 components, 2 groups, 37 status reports, 3 maintenances and 1,337 subscribers, shown before anything is written.
-
-</SrOnly>
-
-</div>
-</Grid>
-
-## Flat pricing
-
-One price per plan. Paid plans have unlimited team members and unlimited subscribers. Try Starter free for 14 days from your billing settings, no card needed. [Open source](/github) and self-hostable under AGPL-3.0.
-
-| Plan | Price | Includes |
-| --- | --- | --- |
-| Hobby | $0 | 1 monitor, 1 status page, checks every 10 min |
-| Starter | $30/mo | 20 monitors, 1-min checks, custom domain, subscribers |
-| Pro | $100/mo | 50 monitors, 30-sec checks, all 27 regions, custom theme |
-| Scale | $500/mo | 500 components, white label, email auth and IP restriction |
-
-## When something breaks
-
-Incident response is built into the page. At 09:41 the Checkout API at Pied Piper starts returning 503s from Europe; here is what happens next, and what is left behind six months later.
+At 09:41 the Checkout API at Pied Piper starts returning 503s from Europe. Here is what openstatus does before the team has finished reading the first alert, and what is left behind six months later.
 
 <Timeline>
 
@@ -384,7 +275,7 @@ The incident's audit log, with the newest entry at the top. From oldest to newes
 </div>
 </Grid>
 
-## Run it from your own tools
+## For humans and agents
 
 Every action in the dashboard is reachable programmatically. One API key, four ways in.
 
@@ -392,6 +283,17 @@ Every action in the dashboard is reachable programmatically. One API key, four w
 - [API](/tooling/api) with typed endpoints, an OpenAPI spec and a Node SDK.
 - [MCP server](/tooling/mcp-server) so Claude, ChatGPT or Cursor can run it for you.
 - [Terraform](/tooling/terraform) to keep monitors, status pages and notifications as HCL.
+
+## Flat pricing
+
+No per-seat fees. Try Starter free for 14 days from your billing settings, no card needed. [Open source](/github) and self-hostable under AGPL-3.0.
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Hobby | $0 | 1 monitor, 1 status page, checks every 10 min |
+| Starter | $30/mo | 20 monitors, 1-min checks, custom domain, subscribers |
+| Pro | $100/mo | 50 monitors, 30-sec checks, all 27 regions, custom theme |
+| Scale | $500/mo | 500 components, white label, email auth and IP restriction |
 
 ## Get started
 
