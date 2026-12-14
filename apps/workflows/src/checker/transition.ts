@@ -45,16 +45,12 @@ export type TransitionInput = {
   message?: string;
   latency?: number;
   deadlineSeconds: number;
-  /** Monitors outside this gate are still delivered by the inline sender. */
-  rolloutPct: number;
 };
 
 export type OutboxRowRef = {
   id: number;
   notificationId: number;
   provider: NotificationProvider;
-  /** `pending` means the drainer owns delivery; `settled` means the inline sender does. */
-  deliveryStatus: "pending" | "settled";
 };
 
 export type TransitionResult =
@@ -91,7 +87,6 @@ type OutboxInsertRow = {
   notification_id: number;
   incident_id: number | null;
   provider: NotificationProvider;
-  delivery_status: "pending" | "settled";
 };
 
 function journalStatement(
@@ -198,16 +193,12 @@ function outboxStatement(
   guard: SQL,
 ) {
   const dedupPrefix = `${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
-  // Outside the rollout the inline sender owns this delivery, so the row is
-  // written already consumed: it still feeds the shadow diff, but raising
-  // OUTBOX_ROLLOUT_PCT can never make the drainer re-send it.
-  const owned = sql`(${monitor.id} % 100) < ${input.rolloutPct}`;
 
   return db.all<OutboxInsertRow>(sql`
     INSERT INTO ${notificationOutbox}
       (dedup_key, monitor_id, workspace_id, notification_id, provider, event_type,
        from_status, to_status, cron_timestamp, incident_id, payload,
-       delivery_status, outcome, next_attempt_at, deadline_at, created_at)
+       delivery_status, next_attempt_at, deadline_at, created_at)
     SELECT
       ${dedupPrefix} || ${notification.id},
       ${monitor.id}, ${monitor.workspaceId}, ${notification.id},
@@ -218,8 +209,7 @@ function outboxStatement(
           AND ${monitorIncidentTable.resolvedAt} IS NULL
         ORDER BY id DESC LIMIT 1),
       ${JSON.stringify(payload)},
-      CASE WHEN ${owned} THEN 'pending' ELSE 'settled' END,
-      CASE WHEN ${owned} THEN NULL ELSE 'inline' END,
+      'pending',
       unixepoch(), unixepoch() + ${input.deadlineSeconds}, unixepoch()
     FROM ${monitor}
     JOIN ${notificationsToMonitors}
@@ -230,7 +220,7 @@ function outboxStatement(
       AND ${monitor.status} <> ${input.status}
       AND ${guard}
     ON CONFLICT (dedup_key) DO NOTHING
-    RETURNING id, notification_id, incident_id, provider, delivery_status
+    RETURNING id, notification_id, incident_id, provider
   `);
 }
 
@@ -403,7 +393,6 @@ export async function evaluateTransition(
       id: row.id,
       notificationId: row.notification_id,
       provider: row.provider,
-      deliveryStatus: row.delivery_status,
     })),
     incidentId: outboxRows[0]?.incident_id ?? null,
     incidentCreatedId,

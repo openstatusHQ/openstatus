@@ -295,7 +295,6 @@ async function commitDead(
 export type DrainOptions = {
   limit?: number;
   timeoutMs?: number;
-  rolloutPct?: number;
   /** Restrict the drain to these monitors. */
   monitorIds?: number[];
 };
@@ -312,12 +311,9 @@ export function drainOutbox(options: DrainOptions = {}): Promise<DrainSummary> {
 async function runDrain(options: DrainOptions): Promise<DrainSummary> {
   const limit = options.limit ?? CLAIM_LIMIT;
   const timeoutMs = options.timeoutMs ?? env().NOTIFICATION_TIMEOUT_MS;
-  const rolloutPct = options.rolloutPct ?? env().OUTBOX_ROLLOUT_PCT;
-  // At rolloutPct 0 the inline sender is still authoritative: nothing is claimable.
   const rows = await claimOutboxRows({
     workerId,
     limit,
-    rolloutPct,
     leaseSeconds: leaseSeconds(limit, timeoutMs),
     monitorIds: options.monitorIds,
   });
@@ -382,8 +378,8 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
 const EXPIRED_GRACE_SECONDS = 60 * 60;
 
 /**
- * A row can expire without ever being claimed: the rollout gate excluded it, or
- * nothing drained for longer than the deadline. Claiming it later would page
+ * A row can expire without ever being claimed: nothing drained for longer than
+ * the deadline. Claiming it later would page
  * someone about an outage that is long over, so the claim skips expired rows and
  * this sweep retires them. `attempts > 0` means a worker claimed it and it still
  * never landed, which is a dead letter; `attempts = 0` means we never owned it.
@@ -435,7 +431,6 @@ export async function drainUntilEmpty(
   const resolved: DrainOptions = {
     limit: options.limit ?? CLAIM_LIMIT,
     timeoutMs: options.timeoutMs ?? env().NOTIFICATION_TIMEOUT_MS,
-    rolloutPct: options.rolloutPct ?? env().OUTBOX_ROLLOUT_PCT,
     monitorIds: options.monitorIds,
   };
 

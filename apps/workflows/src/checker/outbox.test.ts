@@ -127,7 +127,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -168,7 +167,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -205,7 +203,6 @@ describe("drainOutbox", () => {
     const started = Date.now();
     const summary = await drainOutbox({
       timeoutMs: 100,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -237,7 +234,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(summary.claimed).toBe(1);
@@ -257,7 +253,6 @@ describe("drainOutbox", () => {
 
     const second = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(second.claimed).toBe(1);
@@ -315,7 +310,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [smsMonitor.id],
     });
     expect(summary.skipped).toBe(1);
@@ -344,7 +338,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -368,7 +361,6 @@ describe("retry", () => {
     // The backoff is the claim predicate, so nothing is claimable until it ends.
     const again = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(again.claimed).toBe(0);
@@ -390,7 +382,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -420,7 +411,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -453,7 +443,6 @@ describe("shutdownOutbox", () => {
     const row = await insertOutboxRow({ cronTimestamp: Date.now() });
     const drain = drainOutbox({
       timeoutMs: 5000,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -497,7 +486,6 @@ describe("shutdownOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 100,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(summary.released).toBe(1);
