@@ -1,4 +1,4 @@
-import { defineKind } from "@openstatus/outbox";
+import { defineKind } from "@openstatus/outbox/kind";
 import { z } from "zod";
 
 // Outbox kinds for subscriber notifications of a status report or maintenance

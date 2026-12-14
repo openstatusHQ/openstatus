@@ -110,7 +110,10 @@ export type Handler<TPayload, TDeps = undefined> = {
     deps: TDeps,
     ctx: DeliveryContext,
   ) => Promise<Map<number, DeliveryOutcome>>;
-  /** Extra writes that commit in the same batch as the delivered rows. */
+  /**
+   * Extra writes that commit in the same batch as the delivered rows. They run
+   * even if a row was forgotten mid-send, so they must be safe without it.
+   */
   settleStatements?: (rows: ClaimedRow<TPayload>[]) => SettleStatement[];
   /**
    * Best-effort, after the settle committed, bounded by `timeoutMs`. A throw
@@ -179,8 +182,11 @@ export type Store = {
     ids: number[],
     extraStatements?: SettleStatement[],
   ) => Promise<void>;
-  /** Pending rows only. */
-  settleSkipped: (entries: { id: number; reason: string }[]) => Promise<void>;
+  /** Pending rows `workerId` still holds. */
+  settleSkipped: (
+    entries: { id: number; reason: string }[],
+    workerId: string,
+  ) => Promise<void>;
   /**
    * Pending rows `workerId` still holds: a peer may have reclaimed one whose
    * lease lapsed. Writes `next_attempt_at = unixepoch() + delaySeconds`.

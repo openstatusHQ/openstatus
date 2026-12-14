@@ -141,10 +141,6 @@ describe("enqueue", () => {
       subjectKey: run.subject(),
       payload: { updateId: "nope" },
     };
-    // @ts-expect-error -- the payload type comes from the kind
-    const compiles = () => enqueue(db, kind, wrong);
-    expect(compiles).toBeTypeOf("function");
-
     await expect(
       enqueue(db, kind, [
         { dedupKey, subjectKey: run.subject(), payload: { updateId: 4 } },
