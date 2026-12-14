@@ -6,7 +6,12 @@ import { runSentryCron } from "../lib/sentry";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
 import { runOAuthPruneTick } from "./oauth-prune";
-import { handleOutboxDrainCron, handleOutboxRetentionCron } from "./outbox";
+import {
+  handleGenericOutboxDrainCron,
+  handleGenericOutboxRetentionCron,
+  handleOutboxDrainCron,
+  handleOutboxRetentionCron,
+} from "./outbox";
 import { handleStatusDriftCron } from "./status-drift";
 import { runUptimeFreezeTick } from "./uptime-freeze";
 
@@ -73,6 +78,12 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: handleOutboxDrainCron,
   },
   {
+    // Separate from the monitor outbox's task, so neither delays the other.
+    name: "generic-outbox-drain",
+    expression: "* * * * *",
+    run: handleGenericOutboxDrainCron,
+  },
+  {
     name: "heartbeat-sweep",
     expression: "* * * * *",
     run: () => handleHeartbeatSweepCron(),
@@ -89,6 +100,11 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "outbox-retention",
     expression: "17 3 * * *",
     run: handleOutboxRetentionCron,
+  },
+  {
+    name: "generic-outbox-retention",
+    expression: "23 3 * * *",
+    run: handleGenericOutboxRetentionCron,
   },
   {
     name: "oauth-prune",

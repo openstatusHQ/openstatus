@@ -29,6 +29,7 @@ builders:
       - packages/notifications/base/package.json
       - packages/regions/package.json
       - packages/services/package.json
+      - packages/outbox/package.json
       - packages/status-fetcher/package.json
       - packages/subscriptions/package.json
       - packages/test-utils/package.json
