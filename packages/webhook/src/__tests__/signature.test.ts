@@ -114,7 +114,11 @@ describe("verify", () => {
   });
 
   test("fails closed on an invalid clock or tolerance", async () => {
-    const base = { body: SPEC.body, headers: specHeaders(), secret: SPEC.secret };
+    const base = {
+      body: SPEC.body,
+      headers: specHeaders(),
+      secret: SPEC.secret,
+    };
     expect(await verify({ ...base, now: new Date(Number.NaN) })).toBe(false);
     expect(
       await verify({ ...base, now: SPEC_NOW, toleranceSeconds: Number.NaN }),
