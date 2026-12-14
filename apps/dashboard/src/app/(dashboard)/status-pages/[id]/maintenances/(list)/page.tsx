@@ -54,7 +54,6 @@ import {
 import { FormSheetMaintenance } from "@/components/forms/maintenance/sheet";
 import { MaintenanceRow } from "@/components/maintenances/maintenance-row";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
 import {
   activityPeriod,
   activityRange,
@@ -66,6 +65,7 @@ import {
   maintenanceSpan,
 } from "@/data/maintenances.client";
 import { getMaintenanceStatus } from "@/data/overview-events.client";
+import { toComponentOptions } from "@/data/page-components.client";
 import { usePaged } from "@/hooks/use-paged";
 import { formatDurationShort } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
@@ -120,7 +120,7 @@ export default function Page() {
 
   if (!statusPage || !maintenances) return null;
 
-  const items = toCheckboxTreeItems(
+  const items = toComponentOptions(
     statusPage.pageComponents,
     statusPage.pageComponentGroups,
   );

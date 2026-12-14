@@ -30,7 +30,7 @@ import {
 } from "@/components/content/form/sheet-parts";
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormMaintenance } from "@/components/forms/maintenance/form";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
+import { toComponentOptions } from "@/data/page-components.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -135,7 +135,7 @@ export function FormSheetMaintenanceCreate({
             <FormMaintenance
               key={pageId}
               id="maintenance-form"
-              items={toCheckboxTreeItems(
+              items={toComponentOptions(
                 page?.pageComponents ?? [],
                 page?.pageComponentGroups ?? [],
               )}

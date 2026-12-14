@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getActions,
+  toComponentOptions,
   toComponentSections,
   toGroupNameLookup,
 } from "./page-components.client";
@@ -86,5 +87,30 @@ describe("getActions", () => {
     const onDelete = () => {};
     expect(getActions({ delete: onDelete })[0].onClick).toBe(onDelete);
     expect(getActions({})[0].onClick).toBeUndefined();
+  });
+});
+
+describe("toComponentOptions", () => {
+  it("nests grouped components and keeps ungrouped ones as leaves", () => {
+    expect(
+      toComponentOptions(
+        [
+          { id: 1, name: "Website", order: 0 },
+          { id: 2, name: "REST", order: 1, groupId: 7, groupOrder: 0 },
+          { id: 3, name: "GraphQL", order: 2, groupId: 7, groupOrder: 1 },
+        ],
+        [{ id: 7, name: "API" }],
+      ),
+    ).toEqual([
+      { id: 1, label: "Website" },
+      {
+        id: 7,
+        label: "API",
+        children: [
+          { id: 2, label: "REST" },
+          { id: 3, label: "GraphQL" },
+        ],
+      },
+    ]);
   });
 });

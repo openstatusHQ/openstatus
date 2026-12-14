@@ -164,3 +164,31 @@ export function getMonitorHealth(
     ? "maintenance"
     : monitor.status;
 }
+
+/** What a monitor picker needs of a monitor; the health fields add its status dot. */
+export type MonitorOption = {
+  id: number;
+  name: string;
+  url?: string;
+  tags?: { name: string; color: string }[];
+} & Partial<MonitorHealthInput>;
+
+/** Monitors as `OptionList` items: status dot, name, tags, URL underneath. */
+export function toMonitorOptions(monitors: MonitorOption[]) {
+  return monitors.map((monitor) => ({
+    id: monitor.id,
+    label: monitor.name,
+    description: monitor.url || undefined,
+    tags: monitor.tags?.map(({ name, color }) => ({ name, color })),
+    status:
+      monitor.status === undefined || monitor.active === undefined
+        ? undefined
+        : monitorHealthConfig[
+            getMonitorHealth({
+              active: monitor.active,
+              status: monitor.status,
+              maintenance: monitor.maintenance,
+            })
+          ],
+  }));
+}

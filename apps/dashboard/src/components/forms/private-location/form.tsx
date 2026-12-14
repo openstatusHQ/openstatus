@@ -33,12 +33,13 @@ import {
   FormCardSeparator,
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   EmptyStateContainer,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -67,7 +68,7 @@ export function FormPrivateLocation({
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
-  monitors: { id: number; name: string; url: string }[];
+  monitors: MonitorOption[];
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const form = useForm<FormValues>({
@@ -179,17 +180,10 @@ export function FormPrivateLocation({
                 </FormDescription>
                 {monitors.length ? (
                   <FormControl>
-                    <CheckboxTree
-                      items={[
-                        {
-                          id: -1,
-                          label: "Select all",
-                          children: monitors.map((m) => ({
-                            id: m.id,
-                            label: m.name,
-                          })),
-                        },
-                      ]}
+                    <OptionList
+                      noun="monitors"
+                      mono
+                      items={toMonitorOptions(monitors)}
                       value={field.value ?? []}
                       onValueChange={field.onChange}
                     />

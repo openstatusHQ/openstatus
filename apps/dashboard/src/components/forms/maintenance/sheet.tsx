@@ -4,6 +4,7 @@ import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
   FormSheetBody,
   FormSheetContent,
@@ -19,7 +20,6 @@ import {
   FormMaintenance,
   type FormValues,
 } from "@/components/forms/maintenance/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
 
 export function FormSheetMaintenance({
   children,
@@ -31,7 +31,7 @@ export function FormSheetMaintenance({
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: FormValues) => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
