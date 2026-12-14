@@ -38,6 +38,19 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("Never say there is no incident without naming");
   });
 
+  test("describes the webhook tools only where the feature is on", () => {
+    const on = buildSystemPrompt("Acme Corp", undefined, {
+      webhookEvents: true,
+    });
+    const off = buildSystemPrompt("Acme Corp");
+    expect(on).toContain("Webhooks (write tools render an approval card)");
+    expect(on).toContain("list_webhook_deliveries");
+    expect(off).not.toContain("Webhooks (");
+    for (const name of ["list_event_types", "list_events", "get_event"]) {
+      expect(off).not.toMatch(new RegExp(`\\b${name}\\b`));
+    }
+  });
+
   test("includes the workspace name", () => {
     const prompt = buildSystemPrompt("Acme Corp");
     expect(prompt).toContain('workspace "Acme Corp"');

@@ -70,8 +70,8 @@ export async function getEndpointInWorkspace(args: {
 
 /**
  * No attempt will run for the endpoint's pending deliveries: their outbox rows
- * are canceled and the deliveries fail. A send already in flight still records
- * its outcome.
+ * are canceled and the deliveries fail. A send already in flight that succeeds
+ * still records its success; one that fails leaves this failure as it is.
  */
 export async function abandonPendingDeliveries(
   tx: DB,

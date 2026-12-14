@@ -87,9 +87,9 @@ export async function updateWebhookEndpoint(args: {
 }
 
 /**
- * Disable with a reason: what the delivery side calls, under a system actor,
- * for `gone` and `failing`. Not gated on the flag, so an endpoint can always
- * be stopped. Already disabled: returned as is, the first reason stands.
+ * Disable with a reason, in a transaction of its own; the delivery side calls
+ * `disableEndpointInTx` inside its own. Not gated on the flag, so an endpoint
+ * can always be stopped. Already disabled: returned as is, the first reason stands.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- the update and its `webhook_endpoint.update` audit row live in `disableEndpointInTx`
 export async function disableWebhookEndpoint(args: {

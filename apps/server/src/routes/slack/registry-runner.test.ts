@@ -378,7 +378,9 @@ describe("buildSystemPrompt coverage", () => {
   // buildSlackTools hands the model every registry tool; a tool the prompt
   // never mentions is one the model won't reach for (or will misuse).
   test("mentions every tool the Slack agent is given", () => {
-    const prompt = buildSystemPrompt("Acme Corp");
+    const prompt = buildSystemPrompt("Acme Corp", undefined, {
+      webhookEvents: true,
+    });
     const missing = Object.keys(agentTools).filter(
       (name) => !new RegExp(`\\b${name}\\b`).test(prompt),
     );
