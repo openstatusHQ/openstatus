@@ -2,9 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { NotificationProvider } from "@openstatus/db/src/schema";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -31,11 +29,7 @@ import {
   FormLabelLarge,
   ProviderBadge,
 } from "@/components/content/form/monitor";
-import {
-  FormCheckboxItem,
-  FormOptionLabel,
-  FormSelectAll,
-} from "@/components/content/form/parts";
+import { OptionList } from "@/components/content/form/option-list";
 import {
   EmptyStateContainer,
   EmptyStateTitle,
@@ -64,7 +58,6 @@ export function FormNotifiers({
       notifiers: [],
     },
   });
-  const watchNotifiers = form.watch("notifiers");
   const [isPending, startTransition] = useTransition();
 
   function submitAction(values: FormValues) {
@@ -109,67 +102,28 @@ export function FormNotifiers({
               <FormField
                 control={form.control}
                 name="notifiers"
-                render={() => (
+                render={({ field }) => (
                   <FormItem>
-                    <Stack direction="row" align="center" justify="between">
-                      <FormLabelLarge>List of Notifications</FormLabelLarge>
-                      <FormSelectAll
-                        allSelected={watchNotifiers.length === notifiers.length}
-                        onClick={() => {
-                          const allSelected = notifiers.every((item) =>
-                            watchNotifiers.includes(item.id),
-                          );
-
-                          if (!allSelected) {
-                            form.setValue(
-                              "notifiers",
-                              notifiers.map((item) => item.id),
-                            );
-                          } else {
-                            form.setValue("notifiers", []);
-                          }
-                        }}
-                      />
-                    </Stack>
-                    {notifiers.map((item) => (
-                      <FormField
-                        key={item.id}
-                        control={form.control}
-                        name="notifiers"
-                        render={({ field }) => {
+                    <FormLabelLarge>List of Notifications</FormLabelLarge>
+                    <FormControl>
+                      <OptionList
+                        noun="notifications"
+                        items={notifiers.map((item) => {
                           const provider = config[item.provider];
-                          return (
-                            <FormCheckboxItem key={item.id}>
-                              <FormControl>
-                                <Checkbox
-                                  checked={
-                                    field.value?.includes(item.id) || false
-                                  }
-                                  onCheckedChange={(checked) => {
-                                    return checked
-                                      ? field.onChange([
-                                          ...field.value,
-                                          item.id,
-                                        ])
-                                      : field.onChange(
-                                          field.value?.filter(
-                                            (value) => value !== item.id,
-                                          ),
-                                        );
-                                  }}
-                                />
-                              </FormControl>
-                              <FormOptionLabel>
-                                {item.name}{" "}
-                                <ProviderBadge icon={provider.icon}>
-                                  {provider.label}
-                                </ProviderBadge>
-                              </FormOptionLabel>
-                            </FormCheckboxItem>
-                          );
-                        }}
+                          return {
+                            id: item.id,
+                            label: item.name,
+                            badge: (
+                              <ProviderBadge icon={provider.icon}>
+                                {provider.label}
+                              </ProviderBadge>
+                            ),
+                          };
+                        })}
+                        value={field.value}
+                        onValueChange={field.onChange}
                       />
-                    ))}
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

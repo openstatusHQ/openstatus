@@ -17,7 +17,10 @@ import {
   pageUpdateSubjectKey,
 } from "./kinds";
 
-/** While the flag exists, the outbox path runs only for workspaces it lists. */
+/**
+ * While the flag exists, the outbox path runs only for workspaces it lists,
+ * or for every workspace when `OPENSTATUS_FEATURES` names the flag.
+ */
 export function isSubscriberOutboxEnabled(
   workspace: Pick<Workspace, "id">,
 ): boolean {
@@ -51,6 +54,29 @@ export async function enqueuePageUpdateFanout(args: {
     payload: { type, updateId: update.id },
   });
   return true;
+}
+
+/**
+ * For `notify*`, which read the update before this transaction: enqueues only
+ * if the update still exists as read, so a delete in between wins.
+ */
+export async function enqueuePageUpdateFanoutIfCurrent(
+  args: Parameters<typeof enqueuePageUpdateFanout>[0],
+): Promise<boolean> {
+  const table =
+    args.type === "status_report_update"
+      ? statusReportUpdate
+      : maintenanceUpdate;
+  const current = await args.tx
+    .select({ createdAt: table.createdAt })
+    .from(table)
+    .where(eq(table.id, args.update.id))
+    .get();
+  if (!current) return false;
+  if (current.createdAt?.getTime() !== args.update.createdAt?.getTime()) {
+    return false;
+  }
+  return enqueuePageUpdateFanout(args);
 }
 
 /**

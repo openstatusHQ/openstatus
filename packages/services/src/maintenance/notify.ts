@@ -6,7 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
 import {
-  enqueuePageUpdateFanout,
+  enqueuePageUpdateFanoutIfCurrent,
   isSubscriberOutboxEnabled,
 } from "../page-update/enqueue";
 import { NotifyMaintenanceInput } from "./schemas";
@@ -65,7 +65,7 @@ export async function notifyMaintenance(args: {
     // the inline dispatcher drops a maintenance without a page the same way
     const pageId = row.pageId;
     return withTransaction(ctx, (tx) =>
-      enqueuePageUpdateFanout({
+      enqueuePageUpdateFanoutIfCurrent({
         tx,
         ctx,
         type: "maintenance_update",

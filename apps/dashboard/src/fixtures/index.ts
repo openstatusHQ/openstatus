@@ -6,6 +6,7 @@ import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
 import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
+import { OptionListFixture } from "./option-list";
 import { PrimitivesFixture } from "./primitives";
 import { SectionFixture } from "./section";
 import { SharePreviewFixture } from "./share-preview";
@@ -20,6 +21,7 @@ export const fixtures: Record<string, ComponentType> = {
   inline: InlineFixture,
   "month-table": MonthTableFixture,
   note: NoteFixture,
+  "option-list": OptionListFixture,
   primitives: PrimitivesFixture,
   section: SectionFixture,
   "share-preview": SharePreviewFixture,

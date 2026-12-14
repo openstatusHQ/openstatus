@@ -121,7 +121,6 @@ function deliveries(
       Object.entries(updates).map(([id, u]) => [subjectOf(Number(id)), u]),
     ),
     subscribers: new Map(subs.map((s) => [s.id, s])),
-    pages: new Map(),
   };
 }
 
@@ -204,6 +203,13 @@ describe("fan-out", () => {
     });
     await handlers.fanout.deliver?.(fanoutRow, undefined, ctx);
     expect(outbox.wake.mock.calls).toEqual([["subscribers"], ["hooks"]]);
+  });
+
+  test("a dead-lettered fan-out wakes both lanes for the slices it did write", async () => {
+    const { deps, outbox, handlers } = makeDeps();
+    await handlers.fanout.onDead?.([]);
+    expect(outbox.wake.mock.calls).toEqual([["subscribers"], ["hooks"]]);
+    expect(deps.reportDead).toHaveBeenCalledWith([]);
   });
 
   test("an id that now belongs to another update is skipped", async () => {

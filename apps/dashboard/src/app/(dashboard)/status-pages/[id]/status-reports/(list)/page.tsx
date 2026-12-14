@@ -55,13 +55,13 @@ import {
 } from "@/components/content/layout/section";
 import { FormSheetStatusReport } from "@/components/forms/status-report/sheet";
 import { StatusReportRow } from "@/components/status-reports/status-report-row";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
 import {
   activityDayLines,
   activityRange,
   groupByDay,
   strongestMark,
 } from "@/data/activity.client";
+import { toComponentOptions } from "@/data/page-components.client";
 import { getPageUrl } from "@/data/status-pages.client";
 import {
   impactConfig,
@@ -119,7 +119,7 @@ export default function Page() {
 
   if (!statusReports || !page) return null;
 
-  const items = toCheckboxTreeItems(
+  const items = toComponentOptions(
     page.pageComponents,
     page.pageComponentGroups,
   );

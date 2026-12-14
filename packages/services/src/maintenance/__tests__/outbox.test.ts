@@ -22,6 +22,7 @@ import {
   withTestTransaction,
 } from "../../../test/helpers";
 import { type DB, type ServiceContext, withTransaction } from "../../context";
+import { enqueuePageUpdateFanoutIfCurrent } from "../../page-update/enqueue";
 import { pageUpdateSubjectKey } from "../../page-update/kinds";
 import { addMaintenanceUpdate } from "../add-update";
 import { createMaintenance } from "../create";
@@ -94,7 +95,7 @@ beforeAll(async () => {
       workspaceId: workspace.id,
       title: `${TEST_PREFIX}-page`,
       description: "test page",
-      slug: `${TEST_PREFIX}-page-slug`,
+      slug: `${TEST_PREFIX}-${crypto.randomUUID().slice(0, 8)}`,
       customDomain: "",
     })
     .returning()
@@ -113,6 +114,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   dispatchMaintenanceUpdate.mockClear();
+  setFlag(false);
 });
 
 afterEach(() => {
@@ -262,6 +264,33 @@ describe("flag on", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]?.orderingKey).toBe(`page:${pageId}`);
       expect(dispatchMaintenanceUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  test("an update that changed or went since it was read is not enqueued", async () => {
+    await withTestTransaction(async (tx) => {
+      const c = { ...ctx, db: tx };
+      const { initialUpdate } = await create(c);
+      const enqueueAs = (update: { id: number; createdAt: Date | null }) =>
+        enqueuePageUpdateFanoutIfCurrent({
+          tx,
+          ctx: c,
+          type: "maintenance_update",
+          update,
+          pageId,
+        });
+
+      // read before a delete and a new update took the id
+      expect(
+        await enqueueAs({ id: initialUpdate.id, createdAt: new Date(1_000) }),
+      ).toBe(false);
+      expect(await enqueueAs({ id: 2_000_000_000, createdAt: null })).toBe(
+        false,
+      );
+      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(0);
+
+      expect(await enqueueAs(initialUpdate)).toBe(true);
+      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(1);
     });
   });
 });

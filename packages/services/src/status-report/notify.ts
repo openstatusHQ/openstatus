@@ -6,7 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
 import {
-  enqueuePageUpdateFanout,
+  enqueuePageUpdateFanoutIfCurrent,
   isSubscriberOutboxEnabled,
 } from "../page-update/enqueue";
 import { NotifyStatusReportInput } from "./schemas";
@@ -73,7 +73,7 @@ export async function notifyStatusReport(args: {
   if (isSubscriberOutboxEnabled(ctx.workspace)) {
     const pageId = row.reportPageId;
     return withTransaction(ctx, (tx) =>
-      enqueuePageUpdateFanout({
+      enqueuePageUpdateFanoutIfCurrent({
         tx,
         ctx,
         type: "status_report_update",

@@ -69,7 +69,10 @@ export type SlackDeliveryResult =
   | { status: "no_token" }
   /** The subscriber or update lacks what a Slack post needs. */
   | { status: "invalid"; reason: string }
-  /** Anything else; the reservation was released so a retry re-posts. */
+  /**
+   * Anything else, retriable. `in_flight`: another attempt holds the claim, or
+   * died holding it; the claim expires and a later retry posts.
+   */
   | { status: "failed"; code?: string };
 
 type SlackCall =
@@ -174,11 +177,16 @@ export function createSlackChannel(deps: SlackChannelDeps) {
       return { status: "invalid", reason: "missing_update_id" };
     }
 
-    // Atomic dedupe: only the caller that wins this reservation posts. On a
-    // failed post we release it below so the delivery stays retriable.
-    if (!(await deps.store.reserveDelivery(event, sub.id, updateId))) {
-      return { status: "duplicate" };
-    }
+    // Atomic dedupe: only the caller that wins this claim posts. A failed
+    // post releases it below; a claim nobody confirmed expires and is retried.
+    const claim = await deps.store.reserveDelivery(event, sub.id, updateId);
+    if (claim === "delivered") return { status: "duplicate" };
+    if (claim === "in_flight") return { status: "failed", code: "in_flight" };
+    // The post went out, so a failed confirm must not fail the delivery.
+    const confirm = () =>
+      deps.store.confirmDelivery(event, sub.id, updateId).catch(() => {
+        console.error(`slack: confirm failed for subscriber ${sub.id}`);
+      });
 
     const anchor = await deps.store.getAnchor(event, sub.id);
     const root = buildRootMessage(pageUpdate, sub);
@@ -203,6 +211,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
           pendingRootReply: buildReplyMessage(pageUpdate),
         });
       }
+      await confirm();
       return { status: "delivered" };
     }
 
@@ -243,6 +252,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
       await deps.store.releaseDelivery(event, sub.id, updateId);
       return replyRes.failure;
     }
+    await confirm();
 
     // Re-render the root so its emoji/status track the latest state. The
     // reply is posted, so any failure here still counts as delivered.

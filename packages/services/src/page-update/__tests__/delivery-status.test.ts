@@ -583,8 +583,8 @@ describe("listPageUpdateDeliveries", () => {
         updateIds: [first, ...missing, last],
       },
     });
-    // one count read per chunk that found an update, never more than ten
-    expect(all.mock.calls.length).toBeLessThanOrEqual(10);
+    // one count read per chunk that found an update; unchunked would be one
+    expect(all.mock.calls.length).toBe(2);
     all.mockRestore();
 
     expect([...result.keys()].sort((a, b) => a - b)).toEqual([first, last]);

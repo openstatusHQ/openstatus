@@ -477,32 +477,44 @@ describe("an update deleted and replaced at once", () => {
   // No backdating: the two updates normally share a creation second and so a
   // subject key. Only the forget in the delete keeps the next one sendable.
   test("the next update is queued again", async () => {
-    await withTestTransaction(async (tx) => {
-      const c = { ...ctx, db: tx };
-      const { report, added } = await reportWithTwoUpdates(c);
-      await enqueueDeliveries(tx, "status_report_update", added);
+    // a second ticking over between the two inserts gives two keys: run again
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const sharedKey = await withTestTransaction(async (tx) => {
+        const c = { ...ctx, db: tx };
+        const { report, added } = await reportWithTwoUpdates(c);
+        await enqueueDeliveries(tx, "status_report_update", added);
 
-      await deleteStatusReportUpdate({ ctx: c, input: { id: added.id } });
-      await expectForgotten(tx, "status_report_update", added);
+        await deleteStatusReportUpdate({ ctx: c, input: { id: added.id } });
+        await expectForgotten(tx, "status_report_update", added);
 
-      const { statusReportUpdate: next } = await addStatusReportUpdate({
-        ctx: c,
-        input: {
-          statusReportId: report.id,
-          status: "monitoring",
-          message: "m",
-          notify: true,
-        },
+        const { statusReportUpdate: next } = await addStatusReportUpdate({
+          ctx: c,
+          input: {
+            statusReportId: report.id,
+            status: "monitoring",
+            message: "m",
+            notify: true,
+          },
+        });
+        expect(next.id).toBe(added.id);
+        if (
+          keyOf("status_report_update", next) !==
+          keyOf("status_report_update", added)
+        ) {
+          return false;
+        }
+
+        const rows = await rowsFor(tx, "status_report_update", next);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          kind: "page_update.fanout",
+          deliveryStatus: "pending",
+        });
+        return true;
       });
-      expect(next.id).toBe(added.id);
-
-      const rows = await rowsFor(tx, "status_report_update", next);
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        kind: "page_update.fanout",
-        deliveryStatus: "pending",
-      });
-    });
+      if (sharedKey) return;
+    }
+    throw new Error("the two updates never shared a creation second");
   });
 });
 
