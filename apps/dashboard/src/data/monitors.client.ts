@@ -164,3 +164,21 @@ export function getMonitorHealth(
     ? "maintenance"
     : monitor.status;
 }
+
+/** What a monitor picker needs of a monitor. */
+export type MonitorOption = {
+  id: number;
+  name: string;
+  url?: string;
+  tags?: { name: string; color: string }[];
+};
+
+/** Monitors as `OptionList` items: name, URL underneath, tags beside. */
+export function toMonitorOptions(monitors: MonitorOption[]) {
+  return monitors.map((monitor) => ({
+    id: monitor.id,
+    label: monitor.name,
+    description: monitor.url || undefined,
+    tags: monitor.tags?.map(({ name, color }) => ({ name, color })),
+  }));
+}

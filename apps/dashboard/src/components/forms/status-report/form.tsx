@@ -42,6 +42,10 @@ import {
 import { FormMarkdownPreview } from "@/components/content/form/fields";
 import { FormRoot } from "@/components/content/form/layout";
 import { FormCardItem } from "@/components/content/form/layout";
+import {
+  OptionList,
+  type OptionListItem,
+} from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   StatusReportSelectItem,
@@ -53,10 +57,6 @@ import {
 } from "@/components/content/layout/empty-state";
 import { ComponentImpactList } from "@/components/forms/status-report/component-impact-field";
 import { ImpactUptimeHint } from "@/components/status-pages/uptime-calculation";
-import {
-  CheckboxTree,
-  type CheckboxTreeItem,
-} from "@/components/ui/checkbox-tree";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -94,7 +94,7 @@ export function FormStatusReport({
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
 }) {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
@@ -271,7 +271,8 @@ export function FormStatusReport({
                 </FormDescription>
                 {items.length ? (
                   <FormControl>
-                    <CheckboxTree
+                    <OptionList
+                      noun="components"
                       items={items}
                       value={field.value ?? []}
                       onValueChange={field.onChange}

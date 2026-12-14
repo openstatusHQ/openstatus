@@ -32,7 +32,8 @@ import {
   FormCardSeparator,
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { OptionList } from "@/components/content/form/option-list";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -57,7 +58,7 @@ export function FormOpsGenie({
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -225,17 +226,10 @@ export function FormOpsGenie({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />

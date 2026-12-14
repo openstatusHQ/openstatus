@@ -71,7 +71,12 @@ export function Client() {
 
   if (!windows || !monitors) return null;
 
-  const options = monitors.map((m) => ({ id: m.id, name: m.name, url: m.url }));
+  const options = monitors.map((m) => ({
+    id: m.id,
+    name: m.name,
+    url: m.url,
+    tags: m.tags,
+  }));
 
   return (
     <SectionGroup>

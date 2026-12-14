@@ -31,7 +31,7 @@ import {
 } from "@/components/content/form/sheet-parts";
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormStatusReport } from "@/components/forms/status-report/form";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
+import { toComponentOptions } from "@/data/page-components.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 /**
@@ -159,7 +159,7 @@ export function FormSheetStatusReportCreate({
             <FormStatusReport
               key={pageId}
               id="status-report-form"
-              items={toCheckboxTreeItems(
+              items={toComponentOptions(
                 page?.pageComponents ?? [],
                 page?.pageComponentGroups ?? [],
               )}
