@@ -133,7 +133,7 @@
           "type": {
             "type": "string",
             "title": "type",
-            "description": "Event type, `resource.past_tense_verb`. One of: status_report.created,\n status_report.updated, status_report.deleted, maintenance.created,\n maintenance.updated, maintenance.deleted, incident.created,\n incident.updated, incident.deleted, and webhook.test (sent only by\n WebhookService.SendWebhookTestEvent). New types may be added; ignore\n types you do not handle."
+            "description": "Event type, `resource.past_tense_verb`: created, updated or deleted of\n status_report, maintenance, incident, monitor, status_page,\n page_component, notification and private_location (e.g.\n monitor.updated), and webhook.test (sent only by\n WebhookService.SendWebhookTestEvent). New types may be added; ignore\n types you do not handle."
           },
           "timestamp": {
             "type": "string",
@@ -147,7 +147,7 @@
               "type": "string",
               "title": "value"
             },
-            "description": "The resources the event is about: resource name to ID. status_report.*\n carries status_report (StatusReportService.GetStatusReport),\n maintenance.* carries maintenance (MaintenanceService.GetMaintenance),\n incident.* carries incident (IncidentService.GetIncident), and\n webhook.test is empty."
+            "description": "The resources the event is about: resource name to ID. Each type carries\n the key its resource names: status_report\n (StatusReportService.GetStatusReport), maintenance\n (MaintenanceService.GetMaintenance), incident (IncidentService.GetIncident),\n monitor (MonitorService.GetMonitor), status_page\n (StatusPageService.GetStatusPage), page_component\n (StatusPageService.GetPageComponent), notification\n (NotificationService.GetNotification) and private_location\n (PrivateLocationService.GetPrivateLocation). webhook.test is empty."
           }
         },
         "title": "Event",

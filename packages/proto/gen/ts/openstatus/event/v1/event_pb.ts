@@ -29,10 +29,10 @@ export type Event = Message<"openstatus.event.v1.Event"> & {
   id: string;
 
   /**
-   * Event type, `resource.past_tense_verb`. One of: status_report.created,
-   * status_report.updated, status_report.deleted, maintenance.created,
-   * maintenance.updated, maintenance.deleted, incident.created,
-   * incident.updated, incident.deleted, and webhook.test (sent only by
+   * Event type, `resource.past_tense_verb`: created, updated or deleted of
+   * status_report, maintenance, incident, monitor, status_page,
+   * page_component, notification and private_location (e.g.
+   * monitor.updated), and webhook.test (sent only by
    * WebhookService.SendWebhookTestEvent). New types may be added; ignore
    * types you do not handle.
    *
@@ -48,11 +48,15 @@ export type Event = Message<"openstatus.event.v1.Event"> & {
   timestamp: string;
 
   /**
-   * The resources the event is about: resource name to ID. status_report.*
-   * carries status_report (StatusReportService.GetStatusReport),
-   * maintenance.* carries maintenance (MaintenanceService.GetMaintenance),
-   * incident.* carries incident (IncidentService.GetIncident), and
-   * webhook.test is empty.
+   * The resources the event is about: resource name to ID. Each type carries
+   * the key its resource names: status_report
+   * (StatusReportService.GetStatusReport), maintenance
+   * (MaintenanceService.GetMaintenance), incident (IncidentService.GetIncident),
+   * monitor (MonitorService.GetMonitor), status_page
+   * (StatusPageService.GetStatusPage), page_component
+   * (StatusPageService.GetPageComponent), notification
+   * (NotificationService.GetNotification) and private_location
+   * (PrivateLocationService.GetPrivateLocation). webhook.test is empty.
    *
    * @generated from field: map<string, string> data = 4;
    */

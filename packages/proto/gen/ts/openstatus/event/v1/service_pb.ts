@@ -124,7 +124,9 @@ export const GetEventResponseSchema: GenMessage<GetEventResponse> = /*@__PURE__*
 
 /**
  * EventService reads the events recorded in the workspace: what changed on
- * status reports, maintenances and incidents. Events are kept for 90 days.
+ * status reports, maintenances, incidents, monitors, status pages and their
+ * components, notification channels and private locations. Events are kept
+ * for 90 days.
  *
  * @generated from service openstatus.event.v1.EventService
  */

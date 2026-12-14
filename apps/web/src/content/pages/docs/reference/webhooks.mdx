@@ -1,10 +1,10 @@
 ---
 category: Reference
 title: Webhooks
-description: "Signed webhook events for status reports, maintenances, and incidents: payload, event types, signature verification, and delivery behaviour."
+description: "Signed webhook events for status reports, maintenances, incidents, monitors, status pages, notification channels, and private locations: payload, event types, signature verification, and delivery behaviour."
 ---
 
-Webhooks tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared. openstatus POSTs a small signed JSON event to every endpoint you register, and your receiver fetches the current state of the resource from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server).
+Webhooks tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared, a monitor was paused, a component was added to a status page. openstatus POSTs a small signed JSON event to every endpoint you register, and your receiver fetches the current state of the resource from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server).
 
 <Aside type="note">
 Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) page is not available and no events are recorded.
@@ -21,7 +21,7 @@ openstatus sends three kinds of HTTP callbacks. They are configured in different
 | | Webhook events (this page) | [Webhook notification channel](/docs/reference/notification#webhook) | [Webhook subscriber](/docs/reference/subscriber#webhook-subscribers) |
 |---|---|---|---|
 | **For** | Your own integrations | Your on-call team | Your status page's audience |
-| **Sent on** | Status report, maintenance, and incident changes | A monitor goes down, degrades, or recovers | A status report or maintenance update is published on a page |
+| **Sent on** | Changes to status reports, maintenances, incidents, monitors, status pages, components, notification channels, and private locations | A monitor goes down, degrades, or recovers | A status report or maintenance update is published on a page |
 | **Payload** | Event type and ids only | Monitor and check details | The full update, or a Slack, Discord, or Teams message |
 | **Signed** | Yes, HMAC-SHA256 | No, custom headers only | No, custom headers only |
 
@@ -60,22 +60,51 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | `incident.created` | An incident is declared. | `incident` | `GetIncident` (API), `get_incident` (MCP) |
 | `incident.updated` | An incident changes: its fields, status, acknowledgement, commander, linked status report, or Slack channel. | `incident` | `GetIncident` (API), `get_incident` (MCP) |
 | `incident.deleted` | An incident is deleted. | `incident` | — |
+| `monitor.created` | A monitor is created or cloned. | `monitor` | `GetMonitor` (API), `get_monitor` (MCP) |
+| `monitor.updated` | A monitor's configuration changes: its settings, schedule, regions, tags, or notification channels, or it is paused or resumed. | `monitor` | `GetMonitor` (API), `get_monitor` (MCP) |
+| `monitor.deleted` | A monitor is deleted. | `monitor` | — |
+| `status_page.created` | A status page is created. | `status_page` | `GetStatusPage` (API), `list_status_pages` (MCP) |
+| `status_page.updated` | A status page's settings change: its details, appearance, domain, access, locales, or subscription channels. | `status_page` | `GetStatusPage` (API), `list_status_pages` (MCP) |
+| `status_page.deleted` | A status page is deleted. | `status_page` | — |
+| `page_component.created` | A component is added to a status page. | `page_component` | `GetPageComponent` (API), `list_page_components` (MCP) |
+| `page_component.updated` | A component changes: its name, description, visibility, order, or group. | `page_component` | `GetPageComponent` (API), `list_page_components` (MCP) |
+| `page_component.deleted` | A component is removed, or goes with its status page or monitor. | `page_component` | — |
+| `notification.created` | A notification channel is created. | `notification` | `GetNotification` (API), `list_notifications` (MCP) |
+| `notification.updated` | A notification channel changes, or the monitors it alerts for. | `notification` | `GetNotification` (API), `list_notifications` (MCP) |
+| `notification.deleted` | A notification channel is deleted. | `notification` | — |
+| `private_location.created` | A private location is created. | `private_location` | `GetPrivateLocation` (API), `list_private_locations` (MCP) |
+| `private_location.updated` | A private location's name, metadata, or monitors change. | `private_location` | `GetPrivateLocation` (API), `list_private_locations` (MCP) |
+| `private_location.deleted` | A private location is deleted. | `private_location` | — |
 | `webhook.test` | You send a test event to one endpoint. Cannot be subscribed to. | empty | — |
 
-`GetStatusReport`, `GetMaintenance`, and `GetIncident` are on `StatusReportService`, `MaintenanceService`, and `IncidentService` of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.<resource>.v1.<Service>/`, and need an API key with the `incidents:read` scope. After a `*.deleted` event, a fetch returns not found.
+Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/openstatus.<resource>.v1.<Service>/` and takes the id from `data`. The MCP server has a get tool for status reports, maintenances, incidents, and monitors; for the other resources, find the id in the list tool's result. After a `*.deleted` event, a fetch returns not found.
+
+| Resource | API method | Scope |
+|---|---|---|
+| `status_report` | `StatusReportService.GetStatusReport` | `incidents:read` |
+| `maintenance` | `MaintenanceService.GetMaintenance` | `incidents:read` |
+| `incident` | `IncidentService.GetIncident` | `incidents:read` |
+| `monitor` | `MonitorService.GetMonitor` | `monitors:read` |
+| `status_page` | `StatusPageService.GetStatusPage` | `pages:read` |
+| `page_component` | `StatusPageService.GetPageComponent` | `pages:read` |
+| `notification` | `NotificationService.GetNotification` | `notifications:read` |
+| `private_location` | `PrivateLocationService.GetPrivateLocation` | `monitors:read` |
 
 - **There is no separate resolved event.** Resolving a status report (adding an update with status `resolved`) or an incident sends `*.updated`. Read the resource's status to tell a resolution from any other change.
 - **Updates belong to their parent.** Adding, editing, or deleting an update on a status report or maintenance sends the parent's `status_report.updated` or `maintenance.updated`, with `data` pointing at the parent. There is no update-level event type.
 - **Every incident change is an update.** Editing, acknowledging, changing the status (resolving included), closing, a change of commander, linking or unlinking a status report, and binding or unbinding a Slack channel each send `incident.updated`.
-- **A deleted status page sends one `*.deleted` per status report and maintenance it removes**, as if each had been deleted on its own.
+- **Components have their own events.** Adding, editing, reordering, or removing a component sends `page_component.*` with the component's id, not `status_page.updated`. `GetPageComponent` returns the status page it is on. Component groups have no events of their own.
+- **Deletes cascade.** A deleted status page sends its `status_page.deleted`, then one `*.deleted` per component, status report, and maintenance it removes, as if each had been deleted on its own. A deleted monitor sends `monitor.deleted` and one `page_component.deleted` per status page component that showed it. A status page created with monitors sends one `page_component.created` per component it adds.
+- **A monitor's status is not an event.** A monitor going down, degrading, or recovering changes no configuration and sends nothing; use a [notification channel](/docs/reference/notification) for that. Pausing or resuming a monitor is a change and sends `monitor.updated`, also when openstatus pauses monitors for you, such as on a plan downgrade or after a long period of inactivity.
+- **A private location's health is not an event.** Its status turning to error or back to active, as its agent stops or resumes reporting, sends nothing.
 - **A maintenance window starting or ending is not an event.** Only changes made to the maintenance send one.
 - **One change, one event per type.** A single action that changes a resource several times internally sends one `*.updated` for it.
 
 <Aside type="caution">
 Events are recorded for changes made in the dashboard, through the [API](https://api.openstatus.dev/openapi) (`/rpc/...`), the [MCP server](/docs/reference/mcp-server), and the Slack agent. Two kinds of change record no event and so send no webhook:
 
-- **The legacy REST API (`/v1`).** Creating, updating, or deleting a status report or its updates (`/v1/status_report`, `/v1/status_report_update`), and creating or updating a maintenance (`/v1/maintenance`), write the data directly. Use the `/rpc` API if your integration relies on webhooks.
-- **Imports.** Status reports and maintenances brought in by an import from another provider.
+- **The legacy REST API (`/v1`).** Creating, updating, or deleting a status report or its updates (`/v1/status_report`, `/v1/status_report_update`), creating or updating a maintenance (`/v1/maintenance`), creating, updating, or deleting a monitor (`/v1/monitor`), creating or updating a status page and its components (`/v1/page`), and creating a notification channel (`/v1/notification`) write the data directly. Use the `/rpc` API if your integration relies on webhooks.
+- **Imports.** Status pages, components, monitors, status reports, and maintenances brought in by an import from another provider.
 </Aside>
 
 ## Headers
@@ -227,8 +256,8 @@ Every recorded event can be read back for 90 days, whether or not an endpoint re
 
 ## Related resources
 
-- **[API](https://api.openstatus.dev/openapi)** — `openstatus.webhook.v1.WebhookService` for endpoints and deliveries, `openstatus.event.v1.EventService` for events, and `StatusReportService`, `MaintenanceService` and `IncidentService` for the resources an event points at.
+- **[API](https://api.openstatus.dev/openapi)** — `openstatus.webhook.v1.WebhookService` for endpoints and deliveries, `openstatus.event.v1.EventService` for events, and the services in the [fetch table](#event-types) for the resources an event points at.
 - **[MCP server reference](/docs/reference/mcp-server#events-and-webhooks)** — the event and webhook tools, and the tools that fetch the resources an event points at.
 - **[Notification channels reference](/docs/reference/notification)** — alert your team when a monitor changes state, including the generic webhook channel.
 - **[Subscriber reference](/docs/reference/subscriber)** — send status page updates to your audience, including webhook subscribers.
-- **[Status report reference](/docs/reference/status-report)**, **[Maintenance reference](/docs/reference/maintenance)**, **[Incident management reference](/docs/reference/incident-management)** — the resources webhook events are about.
+- **[Status report reference](/docs/reference/status-report)**, **[Maintenance reference](/docs/reference/maintenance)**, **[Incident management reference](/docs/reference/incident-management)**, **[Status page reference](/docs/reference/status-page)**, **[Page components reference](/docs/reference/page-components)**, **[Private location reference](/docs/reference/private-location)** — the resources webhook events are about.
