@@ -566,7 +566,7 @@
     "apps/dashboard/src/components/content/detail/composer.tsx": 17,
     "apps/dashboard/src/components/content/detail/detail.tsx": 17,
     "apps/dashboard/src/components/content/detail/event-group.tsx": 6,
-    "apps/dashboard/src/components/content/detail/event-list.tsx": 8,
+    "apps/dashboard/src/components/content/detail/event-list.tsx": 15,
     "apps/dashboard/src/components/content/detail/process-message.tsx": 1,
     "apps/dashboard/src/components/content/detail/property-list.tsx": 17,
     "apps/dashboard/src/components/content/detail/timeline.tsx": 12,

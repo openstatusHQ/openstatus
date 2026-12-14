@@ -33,7 +33,6 @@ import {
 import { useMaintenanceStatus } from "@/components/maintenances/use-maintenance-status";
 import { useUpdateMaintenance } from "@/components/maintenances/use-update-maintenance";
 import { Notifications } from "@/components/status-pages/notifications";
-import { useUpdateDeliveries } from "@/components/status-pages/update-delivery";
 import { getPageUrl } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -44,10 +43,6 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
   );
   const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
-  const deliveries = useUpdateDeliveries(
-    "maintenance_update",
-    maintenance?.updates ?? [],
-  );
   const rename = useUpdateMaintenance(id);
   const status = useMaintenanceStatus(
     maintenance ?? { from: new Date(0), to: new Date(0) },
@@ -123,7 +118,6 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
                   maintenance={maintenance}
                   update={update}
                   index={updates.length - i}
-                  delivery={deliveries?.get(update.id)}
                 />
               ))}
               <MaintenanceScheduledTimelineItem maintenance={maintenance} />

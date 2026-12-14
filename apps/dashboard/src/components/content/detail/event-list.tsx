@@ -282,23 +282,6 @@ export function EventRowMeta({
   );
 }
 
-/** Wraps instead of truncating: for text that must be read whole, like an error. */
-export function EventRowDetail({
-  className,
-  ...props
-}: React.ComponentProps<"p">) {
-  return (
-    <p
-      data-slot="event-row-detail"
-      className={cn(
-        "text-muted-foreground col-span-full font-mono text-xs break-words whitespace-pre-wrap",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 /** Quick actions, wide lists only; the menu carries the same when folded. */
 export function EventRowActions({
   className,
