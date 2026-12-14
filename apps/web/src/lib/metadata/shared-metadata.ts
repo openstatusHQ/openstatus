@@ -4,9 +4,9 @@ import { agentSearchMeta } from "@/content/agent-search";
 import type { MDXData } from "@/content/utils";
 
 export const TITLE = "openstatus";
-export const HOMEPAGE_TITLE = "Open-Source Status Page, Backed by Real Checks";
+export const HOMEPAGE_TITLE = "Open-Source Status Page, Backed by Uptime Monitoring";
 export const DESCRIPTION =
-  "Status pages, uptime monitoring from 27 regions and incident updates at one flat price. No per-seat or per-subscriber fees. Self-host it if you prefer.";
+  "Open-source status page for teams and their agents, kept honest by global uptime monitoring. Update it from Slack or MCP. Free to start, self-hostable.";
 
 export const OG_DESCRIPTION =
   "The open-source status page, backed by real checks";
