@@ -23,26 +23,29 @@ export default async function Page({
   }
 
   const queryClient = getQueryClient();
-  const [report] = await Promise.all([
-    fetchQueryOrNotFound(
-      trpc.statusReport.get.queryOptions({ id: statusReportId }),
-    ),
+  const others = [
     queryClient.prefetchQuery(
       trpc.pageSubscriber.list.queryOptions({ pageId }),
     ),
     queryClient.prefetchQuery(
       trpc.incident.forStatusReport.queryOptions({ statusReportId }),
     ),
-  ]);
+  ];
+  const report = await fetchQueryOrNotFound(
+    trpc.statusReport.get.queryOptions({ id: statusReportId }),
+  );
   // the URL's page must own the report
   if (report.pageId !== pageId) notFound();
   // the delivery line is part of each update card's first paint
-  await queryClient.prefetchQuery(
-    trpc.pageUpdateDelivery.list.queryOptions({
-      type: "status_report_update",
-      updateIds: deliveryUpdateIds(report.updates),
-    }),
-  );
+  await Promise.all([
+    ...others,
+    queryClient.prefetchQuery(
+      trpc.pageUpdateDelivery.list.queryOptions({
+        type: "status_report_update",
+        updateIds: deliveryUpdateIds(report.updates),
+      }),
+    ),
+  ]);
 
   return (
     <HydrateClient>

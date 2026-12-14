@@ -105,7 +105,10 @@ async function enqueueDeliveries(tx: DB, type: PageUpdateType, update: Update) {
   }
   const now = Math.floor(Date.now() / 1000);
   await tx.insert(outboxDeadLetter).values({
-    outboxId: 2_000_000_000 - updateId,
+    // the two update tables share an id space, the dead letters do not
+    outboxId:
+      (type === "status_report_update" ? 2_000_000_000 : 2_100_000_000) -
+      updateId,
     kind: pageUpdateEmail.kind,
     dedupKey: subscriberDedupKey(subjectKey, 1_000_003),
     subjectKey,
