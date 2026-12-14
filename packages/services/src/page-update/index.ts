@@ -2,7 +2,6 @@
 // apps/workflows. The enqueue side lives in `./enqueue` and is called by the
 // status report and maintenance mutations.
 
-export { forgetCascadedPageUpdates } from "./enqueue";
 export { fanOutPageUpdate, type FanOutResult } from "./fanout";
 export {
   type DeliveryRowRef,
