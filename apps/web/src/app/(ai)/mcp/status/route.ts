@@ -1,4 +1,4 @@
-// Public, no-login MCP server for the `/status` directory. The workspace
+// Public, no-login MCP server for third-party service status. The workspace
 // server (OAuth, tools that read and write a workspace) lives at
 // https://api.openstatus.dev/mcp; `/mcp` here only points clients to it.
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";

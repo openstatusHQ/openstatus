@@ -43,10 +43,6 @@ const resourcesFooterSection = {
       href: "/guides",
     },
     {
-      label: "External Status",
-      href: "/status",
-    },
-    {
       label: "OSS Friends",
       href: "/oss-friends",
     },

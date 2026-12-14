@@ -59,11 +59,9 @@ vi.mock("@/lib/trpc/server", () => ({
   },
 }));
 
-vi.mock("@/content/status-markdown", () => ({
+vi.mock("@/lib/mcp/status-detail", () => ({
   loadStatusDetail: state.detail,
   loadStatusComponent: state.component,
-  renderStatusDetailBody: (detail: { args: { name: string; slug: string } }) =>
-    `# Is ${detail.args.name} down?\n\nSee [IDE](/status/${detail.args.slug}/ide.md) and /status.md\n\n`,
 }));
 
 vi.mock("@/lib/ratelimit", async () => {
@@ -134,23 +132,16 @@ function failingGrid(): unknown[] {
 
 function serviceDetail(slug: string, name: string) {
   return {
-    reports: null,
     args: {
       name,
       slug,
       url: `https://${slug}.example`,
       statusPageUrl: `https://status.${slug}.example`,
       description: null,
-      effective: {
-        indicator: "major",
-        status: "partial_outage",
-        escalated: true,
-      },
+      effective: { indicator: "major", status: "partial_outage" },
       checkedAt: NOW,
       stale: false,
       providerMessage: "Elevated errors",
-      reporters: 9,
-      windowMinutes: 15,
       activeIncidents: [
         {
           name: "Elevated errors",
@@ -200,11 +191,8 @@ function componentDetail(serviceSlug: string, slug: string) {
         indicator: "none",
         status: "operational",
       },
-      escalated: false,
       checkedAt: NOW,
       stale: false,
-      reporters: 0,
-      windowMinutes: 15,
       incidents: [],
       history: [],
       historyDays: 45,
@@ -234,9 +222,11 @@ beforeEach(() => {
       indicator: "minor",
       status: "degraded_performance",
     }),
+    // Raised to "minor" by user reports alone: the provider says operational.
     service({
       slug: "mangadex",
       name: "MangaDex",
+      indicator: "minor",
       escalated: true,
       reporters: 12,
     }),
@@ -369,18 +359,16 @@ describe("get_status", () => {
     expect(result.structuredContent?.found).toBe(true);
   });
 
-  test("returns the page as text with absolute, tagged links", async () => {
+  test("returns the answer as text, without a link to a removed page", async () => {
     state.detail.mockResolvedValue(serviceDetail("cursor", "Cursor"));
     const { text } = (await callTool("get_status", { service: "cursor" }))
       .content[0];
     expect(text).toContain("# Is Cursor down?");
+    expect(text).toContain("| IDE (`ide`) | partial outage |");
     expect(text).toContain(
-      "[IDE](https://www.openstatus.dev/status/cursor/ide.md)",
+      "- Official status page: https://status.cursor.example",
     );
-    expect(text).toContain("and https://www.openstatus.dev/status.md");
-    expect(text).toContain(
-      "- openstatus page: https://www.openstatus.dev/status/cursor?ref=mcp-status",
-    );
+    expect(text).not.toContain("openstatus.dev/status");
     expect(text).not.toMatch(/[\s(]\/status/);
   });
 
@@ -396,11 +384,8 @@ describe("get_status", () => {
         name: "Cursor",
         status: "partial_outage",
         answer: expect.stringContaining("Cursor"),
-        userReportsEscalated: true,
-        reporters: 9,
         message: "Elevated errors",
         checkedAt: new Date(NOW).toISOString(),
-        url: "https://www.openstatus.dev/status/cursor?ref=mcp-status",
         officialStatusPage: "https://status.cursor.example",
         activeIncidents: [
           {
@@ -476,15 +461,13 @@ describe("get_status", () => {
     });
     expect(state.component).toHaveBeenCalledWith("cursor", "ide");
     expect(result.content[0].text).toContain("# Is Cursor IDE down?");
-    expect(result.content[0].text).toContain(
-      "(https://www.openstatus.dev/status/cursor.md)",
-    );
+    expect(result.content[0].text).toContain("- Part of: Cursor (`cursor`)");
     expect(result.structuredContent?.component).toMatchObject({
       serviceSlug: "cursor",
       slug: "ide",
       status: "operational",
-      url: "https://www.openstatus.dev/status/cursor/ide?ref=mcp-status",
     });
+    expect(result.structuredContent?.component).not.toHaveProperty("url");
   });
 
   test("names the service when the component is unknown", async () => {
@@ -523,13 +506,22 @@ describe("search_services", () => {
         slug: "epic-games",
         name: "Epic Games",
         status: "major_outage",
-        userReportsEscalated: false,
-        reporters: 0,
         message: "Login is down",
-        url: "https://www.openstatus.dev/status/epic-games?ref=mcp-status",
       },
     ]);
     expect(result.content[0].text).toContain("showing 1");
+  });
+
+  test("shows a service raised by user reports as the provider reports it", async () => {
+    const result = await callTool("search_services", { query: "mangadex" });
+    expect(result.structuredContent?.services).toEqual([
+      {
+        slug: "mangadex",
+        name: "MangaDex",
+        status: "operational",
+        message: "All Systems Operational",
+      },
+    ]);
   });
 
   test("rejects a blank query instead of matching every service", async () => {
@@ -553,14 +545,13 @@ describe("search_services", () => {
 });
 
 describe("list_current_outages", () => {
-  test("lists provider issues and user-report spikes, worst first", async () => {
+  test("lists provider issues, worst first, and none raised by user reports", async () => {
     const result = await callTool("list_current_outages");
     expect(result.structuredContent?.services?.map((s) => s.slug)).toEqual([
       "epic-games",
       "intercom",
-      "mangadex",
     ]);
-    expect(result.content[0].text).toContain("12 user reports");
+    expect(result.content[0].text).not.toContain("user reports");
   });
 
   test("hides the cause when the catalog read fails", async () => {

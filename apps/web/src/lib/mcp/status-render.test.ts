@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import {
   type MdIncident,
+  getComponentFullName,
   renderComponentMarkdown,
-  renderIndexMarkdown,
   renderServiceMarkdown,
-} from "./status-markdown-render";
+} from "./status-render";
 
 const NOW = Date.parse("2026-11-06T10:00:00Z");
 
@@ -28,12 +28,10 @@ const service = {
   url: "https://acme.dev",
   statusPageUrl: "https://status.acme.dev",
   description: null,
-  effective: { indicator: "major", status: "partial_outage", escalated: false },
+  effective: { indicator: "major", status: "partial_outage" },
   checkedAt: NOW,
   stale: false,
   providerMessage: "API errors in EU",
-  reporters: 3,
-  windowMinutes: 15,
   activeIncidents: [incident()],
   recentIncidents: [incident({ resolvedAt: new Date("2026-11-06T10:12:00Z") })],
   components: [
@@ -67,10 +65,8 @@ describe("renderServiceMarkdown", () => {
     );
     expect(md).toContain("- Acme says: API errors in EU");
     expect(md).toContain("## Affected right now");
-    expect(md).toContain(
-      "| [Core / API](/status/acme/api.md) | partial outage |",
-    );
-    expect(md).not.toContain("[Web]");
+    expect(md).toContain("| Core / API (`api`) | partial outage |");
+    expect(md).not.toContain("| Web");
     expect(md).toContain("1 of 2 tracked days without issues.");
     expect(md).toContain("| 2026-11-06 | partial outage |");
     expect(md).toContain("1 with issues (listed above), 1 operational.");
@@ -87,6 +83,10 @@ describe("renderServiceMarkdown", () => {
     });
     expect(md).toContain("2 without live data.");
     expect(md).not.toContain("All components operational.");
+  });
+
+  test("links to no openstatus page", () => {
+    expect(renderServiceMarkdown(service)).not.toContain("/status/");
   });
 
   test("escapes markdown in catalog text, strikethrough included", () => {
@@ -119,7 +119,7 @@ describe("renderServiceMarkdown", () => {
 });
 
 describe("renderComponentMarkdown", () => {
-  test("links back to the service", () => {
+  test("names the service it is part of", () => {
     const md = renderComponentMarkdown({
       serviceName: "Acme",
       serviceSlug: "acme",
@@ -128,53 +128,19 @@ describe("renderComponentMarkdown", () => {
       component: { ...service.components[0], description: null },
       checkedAt: NOW,
       stale: false,
-      reporters: 0,
-      windowMinutes: 15,
       incidents: [],
       history: [],
       historyDays: 45,
     });
-    expect(md).toContain("- Part of: [Acme](/status/acme.md) / Core");
+    expect(md).toContain("- Part of: Acme (`acme`) / Core");
     expect(md).toContain("No recent incidents.");
   });
 });
 
-describe("renderIndexMarkdown", () => {
-  test("issues first, worst first, and only for services with data", () => {
-    const md = renderIndexMarkdown({
-      description: "d",
-      popularSlugs: ["b", "gone"],
-      services: [
-        {
-          slug: "a",
-          name: "A",
-          indicator: "minor",
-          status: "",
-          statusMessage: "slow",
-          hasData: true,
-        },
-        {
-          slug: "b",
-          name: "B",
-          indicator: "critical",
-          status: "",
-          statusMessage: null,
-          hasData: true,
-        },
-        {
-          slug: "c",
-          name: "C",
-          indicator: "major",
-          status: "",
-          statusMessage: null,
-          hasData: false,
-        },
-      ],
-    });
-    expect(md).toContain("## Having issues now (2)");
-    expect(md.indexOf("| [B]")).toBeLessThan(md.indexOf("| [A]"));
-    expect(md).not.toContain("| [C]");
-    expect(md).toContain("## Popular\n\n- [B](/status/b.md): major outage\n\n");
-    expect(md).toContain("- [C](/status/c.md): unknown");
+describe("getComponentFullName", () => {
+  test("does not repeat a provider the component already names", () => {
+    expect(getComponentFullName("Zoom", "Zoom AI")).toBe("Zoom AI");
+    expect(getComponentFullName("Zoom", "Meetings")).toBe("Zoom Meetings");
+    expect(getComponentFullName("Zoom", " ")).toBe("Zoom");
   });
 });
