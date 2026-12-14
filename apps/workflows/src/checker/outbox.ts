@@ -368,10 +368,14 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
   const retried = outcomes.filter((outcome) => outcome.kind === "retry");
   const dead = outcomes.filter((outcome) => outcome.kind === "dead");
 
+  // Each outcome is logged once its own commit landed, so a later commit that
+  // throws does not hide the rows already settled.
   await commitDelivered(delivered);
+  for (const row of delivered) logDelivery(row, "delivered");
   await settleSkippedOutboxRows(
     skipped.map((outcome) => ({ id: outcome.row.id, reason: outcome.reason })),
   );
+  for (const { row, reason } of skipped) logDelivery(row, "skipped", reason);
   await releaseOutboxRows(released.map((row) => row.id));
   await rescheduleOutboxRows(
     retried.map((outcome) => ({
@@ -380,11 +384,8 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
       nextAttemptAt: outcome.nextAttemptAt,
     })),
   );
-  await commitDead(dead);
-
-  for (const row of delivered) logDelivery(row, "delivered");
-  for (const { row, reason } of skipped) logDelivery(row, "skipped", reason);
   for (const { row, error } of retried) logDelivery(row, "retry", error);
+  await commitDead(dead);
   for (const { row, error } of dead) logDelivery(row, "dead", error);
 
   return {

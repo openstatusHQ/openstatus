@@ -390,7 +390,7 @@ export function createOutboxEngine<TLanes extends string>(
       workspaceId: number | null;
       attempts: number;
     }): Line => {
-      const key = `${row.kind}\n${row.subjectKey}`;
+      const key = JSON.stringify([row.kind, row.subjectKey]);
       let line = lines.get(key);
       if (!line) {
         line = {
