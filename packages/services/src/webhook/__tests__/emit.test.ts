@@ -84,15 +84,25 @@ async function createReport(tx: DB, pageId: number) {
   });
 }
 
+// A savepoint is a new handle, so each step records its events as a mutation
+// in a transaction of its own would.
+function inOwnTx<T>(
+  tx: DB,
+  fn: (ctx: ServiceContext) => Promise<T>,
+): Promise<T> {
+  return tx.transaction((step) => fn(withDb(step)));
+}
+
 async function declareLinked(tx: DB, statusReportId: number) {
-  const declared = await declareIncident({
-    ctx: withDb(tx),
-    input: { title: "API down", severity: "major" },
-  });
-  await linkIncidentStatusReport({
-    ctx: withDb(tx),
-    input: { id: declared.id, statusReportId },
-  });
+  const declared = await inOwnTx(tx, (ctx) =>
+    declareIncident({ ctx, input: { title: "API down", severity: "major" } }),
+  );
+  await inOwnTx(tx, (ctx) =>
+    linkIncidentStatusReport({
+      ctx,
+      input: { id: declared.id, statusReportId },
+    }),
+  );
   return declared;
 }
 
@@ -364,20 +374,20 @@ describe("mutations emit events", () => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const { statusReport } = await createReport(tx, page.id);
       const declared = await declareLinked(tx, statusReport.id);
-      await unlinkIncidentStatusReport({
-        ctx: withDb(tx),
-        input: { id: declared.id },
-      });
-      await linkIncidentStatusReport({
-        ctx: withDb(tx),
-        input: { id: declared.id, statusReportId: statusReport.id },
-      });
-      await deleteStatusReport({
-        ctx: withDb(tx),
-        input: { id: statusReport.id },
-      });
+      await inOwnTx(tx, (ctx) =>
+        unlinkIncidentStatusReport({ ctx, input: { id: declared.id } }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        linkIncidentStatusReport({
+          ctx,
+          input: { id: declared.id, statusReportId: statusReport.id },
+        }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        deleteStatusReport({ ctx, input: { id: statusReport.id } }),
+      );
       const data = { incident: String(declared.id) };
-      // one `updated` per transaction: link, unlink, link, report delete
+      // link, unlink, link again, then the report delete's unlink
       expect(
         (await readEvents(tx)).filter((e) => e.type.startsWith("incident.")),
       ).toMatchObject([
@@ -411,11 +421,15 @@ describe("mutations emit events", () => {
           cascadedReport.statusReport.id,
         );
 
-        await deleteStatusReport({
-          ctx: withDb(tx),
-          input: { id: directReport.statusReport.id },
-        });
-        await deletePage({ ctx: withDb(tx), input: { id: viaPage.id } });
+        await inOwnTx(tx, (ctx) =>
+          deleteStatusReport({
+            ctx,
+            input: { id: directReport.statusReport.id },
+          }),
+        );
+        await inOwnTx(tx, (ctx) =>
+          deletePage({ ctx, input: { id: viaPage.id } }),
+        );
 
         const expected = {
           statusReportId: null,
