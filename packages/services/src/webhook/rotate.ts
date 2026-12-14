@@ -21,7 +21,7 @@ export async function rotateWebhookEndpointSecret(args: {
   input: WebhookEndpointIdInput;
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
 

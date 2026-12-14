@@ -29,7 +29,7 @@ export async function updateWebhookEndpoint(args: {
   input: UpdateWebhookEndpointInput;
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = UpdateWebhookEndpointInput.parse(args.input);
 

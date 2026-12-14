@@ -23,7 +23,7 @@ export async function sendWebhookTestEvent(args: {
   input: WebhookEndpointIdInput;
 }): Promise<{ event: EventRecord; delivery: WebhookDelivery }> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
 

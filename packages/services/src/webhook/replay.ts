@@ -24,7 +24,7 @@ export async function replayWebhookDelivery(args: {
   input: WebhookDeliveryIdInput;
 }): Promise<WebhookDelivery> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = WebhookDeliveryIdInput.parse(args.input);
 

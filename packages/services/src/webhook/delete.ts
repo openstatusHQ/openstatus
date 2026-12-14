@@ -19,7 +19,7 @@ export async function deleteWebhookEndpoint(args: {
   input: WebhookEndpointIdInput;
 }): Promise<void> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
 

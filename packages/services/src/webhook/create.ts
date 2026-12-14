@@ -27,7 +27,7 @@ export async function createWebhookEndpoint(args: {
   input: CreateWebhookEndpointInput;
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = CreateWebhookEndpointInput.parse(args.input);
 

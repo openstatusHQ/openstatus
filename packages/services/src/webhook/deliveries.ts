@@ -29,7 +29,7 @@ export async function listWebhookDeliveries(args: {
   input: ListWebhookDeliveriesInput;
 }): Promise<{ data: WebhookDeliveryListItem[]; nextCursor: number | null }> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:read");
   requireFeature(ctx, "webhook-events");
   const input = ListWebhookDeliveriesInput.parse(args.input);
   const db = getReadDb(ctx);
@@ -70,7 +70,7 @@ export async function getWebhookDelivery(args: {
   input: WebhookDeliveryIdInput;
 }): Promise<WebhookDeliveryDetail> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:read");
   requireFeature(ctx, "webhook-events");
   const input = WebhookDeliveryIdInput.parse(args.input);
   const db = getReadDb(ctx);

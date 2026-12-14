@@ -18,7 +18,7 @@ export async function listWebhookEndpoints(args: {
   input?: ListWebhookEndpointsInput;
 }): Promise<PublicWebhookEndpoint[]> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:read");
   requireFeature(ctx, "webhook-events");
   ListWebhookEndpointsInput.parse(args.input ?? {});
   const db = getReadDb(ctx);
@@ -38,7 +38,7 @@ export async function getWebhookEndpoint(args: {
   input: WebhookEndpointIdInput;
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
-  requireScope(ctx, "admin");
+  requireScope(ctx, "notifications:write");
   requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
   return getEndpointInWorkspace({

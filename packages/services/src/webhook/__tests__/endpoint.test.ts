@@ -188,20 +188,99 @@ describe("createWebhookEndpoint", () => {
     });
   });
 
-  test("requires the admin scope", async () => {
+  test("notifications:write manages endpoints", async () => {
     await withTestTransaction(async (tx) => {
-      const apiKey = makeApiKeyCtx(ctx.workspace, {
-        keyId: "k_webhook",
-        scopes: ["write"],
+      const writer = withDb(
+        tx,
+        makeApiKeyCtx(ctx.workspace, {
+          keyId: "k_webhook_write",
+          scopes: ["notifications:write"],
+        }),
+      );
+      const created = await createWebhookEndpoint({
+        ctx: writer,
+        input: { url: URL_, eventTypes: ["incident.created"] },
       });
+      expect(
+        (await listWebhookEndpoints({ ctx: writer })).map((e) => e.id),
+      ).toEqual([created.id]);
+      expect(
+        (await getWebhookEndpoint({ ctx: writer, input: { id: created.id } }))
+          .secret,
+      ).toBe(created.secret);
+    });
+  });
+
+  test("rejects read-only actor", async () => {
+    await withTestTransaction(async (tx) => {
+      const { id } = await create(tx);
+      const reader = withDb(
+        tx,
+        makeApiKeyCtx(ctx.workspace, {
+          keyId: "k_webhook_read",
+          scopes: ["notifications:read"],
+        }),
+      );
+      expect((await listWebhookEndpoints({ ctx: reader })).length).toBe(1);
       await expect(
         createWebhookEndpoint({
-          ctx: withDb(tx, apiKey),
+          ctx: reader,
           input: { url: URL_, eventTypes: ["incident.created"] },
         }),
       ).rejects.toBeInstanceOf(ForbiddenError);
       await expect(
-        listWebhookEndpoints({ ctx: withDb(tx, apiKey) }),
+        getWebhookEndpoint({ ctx: reader, input: { id } }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        updateWebhookEndpoint({
+          ctx: reader,
+          input: { id, status: "disabled" },
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        rotateWebhookEndpointSecret({ ctx: reader, input: { id } }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        deleteWebhookEndpoint({ ctx: reader, input: { id } }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+
+  test("rejects other-group key", async () => {
+    await withTestTransaction(async (tx) => {
+      const apiKey = withDb(
+        tx,
+        makeApiKeyCtx(ctx.workspace, {
+          keyId: "k_webhook_other",
+          scopes: ["monitors:write", "incidents:write"],
+        }),
+      );
+      await expect(
+        createWebhookEndpoint({
+          ctx: apiKey,
+          input: { url: URL_, eventTypes: ["incident.created"] },
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        listWebhookEndpoints({ ctx: apiKey }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+
+  test("disableWebhookEndpoint stays out of a key's reach", async () => {
+    await withTestTransaction(async (tx) => {
+      const { id } = await create(tx);
+      await expect(
+        disableWebhookEndpoint({
+          ctx: withDb(
+            tx,
+            makeApiKeyCtx(ctx.workspace, {
+              keyId: "k_webhook_write",
+              scopes: ["write"],
+            }),
+          ),
+          input: { id, reason: "failing" },
+        }),
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
   });
