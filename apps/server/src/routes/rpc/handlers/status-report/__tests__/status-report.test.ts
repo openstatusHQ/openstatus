@@ -1,4 +1,4 @@
-import { db, eq, like } from "@openstatus/db";
+import { db, eq } from "@openstatus/db";
 import {
   outbox,
   page,
@@ -16,6 +16,7 @@ import {
   PageComponentImpact,
   StatusReportStatus,
 } from "@openstatus/proto/status_report/v1";
+import { pageUpdateSubjectKey } from "@openstatus/services/page-update/kinds";
 import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
@@ -27,7 +28,17 @@ import {
 
 /** Reads and removes the fan-out rows of an update. Workspace 1 is on the `subscriber-outbox` list. */
 async function takeFanoutRows(updateId: number) {
-  const subject = like(outbox.subjectKey, `status_report_update:${updateId}:%`);
+  const update = await db
+    .select({ createdAt: statusReportUpdate.createdAt })
+    .from(statusReportUpdate)
+    .where(eq(statusReportUpdate.id, updateId))
+    .get();
+  if (!update) throw new Error("update not found");
+  // the key of this update only: ids are reused
+  const subject = eq(
+    outbox.subjectKey,
+    pageUpdateSubjectKey("status_report_update", updateId, update.createdAt),
+  );
   const rows = await db.select().from(outbox).where(subject).all();
   await db.delete(outbox).where(subject);
   return rows;
