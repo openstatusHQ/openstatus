@@ -126,12 +126,14 @@ function insertLegacyRow(args: {
   monitorId: number;
   notificationId: number;
   cronTimestamp: number;
+  expired?: boolean;
 }) {
-  const now = Math.floor(Date.now() / 1000);
+  const { expired, ...row } = args;
+  const now = Math.floor(Date.now() / 1000) - (expired ? 3600 : 0);
   return db
     .insert(notificationOutbox)
     .values({
-      ...args,
+      ...row,
       dedupKey: `${args.cronTimestamp}:${args.monitorId}:error:${args.notificationId}`,
       workspaceId,
       provider: "email",
@@ -324,6 +326,28 @@ describe("monitor alerts on the generic outbox", () => {
 
     expect(summary).toMatchObject({ skipped: 1, delivered: 0 });
     expect(deps.send).not.toHaveBeenCalled();
+  });
+
+  test("does not wait for an expired row in the old table", async () => {
+    const { deps, instance } = setup();
+    const { monitorId, notificationId } = await makeMonitor();
+    const t = Date.now();
+    await insertLegacyRow({
+      monitorId,
+      notificationId,
+      cronTimestamp: t - 3_600_000,
+      expired: true,
+    });
+    await transition(monitorId, "error", t);
+
+    const summary = await instance.drain("alerts");
+
+    expect(summary).toMatchObject({ delivered: 1, retried: 0 });
+    expect(deps.send).toHaveBeenCalledTimes(1);
+    await db
+      .delete(notificationOutbox)
+      .where(eq(notificationOutbox.monitorId, monitorId))
+      .run();
   });
 
   test("does not wait for a newer row in the old table", async () => {

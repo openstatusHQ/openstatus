@@ -318,6 +318,8 @@ export async function oldestPendingInLegacyOutbox(
       .where(
         and(
           eq(notificationOutbox.deliveryStatus, "pending"),
+          // an expired row is never sent: nothing to wait for
+          sql`${notificationOutbox.deadlineAt} > unixepoch()`,
           inArray(notificationOutbox.monitorId, [
             ...new Set(channels.map((channel) => channel.monitorId)),
           ]),
@@ -355,6 +357,7 @@ export async function oldestPendingInGenericOutbox(
         and(
           eq(outbox.kind, monitorNotification.kind),
           eq(outbox.deliveryStatus, "pending"),
+          sql`${outbox.deadlineAt} > unixepoch()`,
           inArray(outbox.orderingKey, [...keys.keys()]),
         ),
       )
