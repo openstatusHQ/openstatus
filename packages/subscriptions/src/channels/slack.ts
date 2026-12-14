@@ -25,7 +25,14 @@ export interface SlackClient {
 
 export interface SlackChannelDeps {
   store: SlackAnchorStore;
-  createClient: (token: string) => SlackClient;
+  /**
+   * `singleAttempt`: no SDK retries and a request timeout, for the outbox,
+   * which retries itself and whose claim an attempt must not outlast.
+   */
+  createClient: (
+    token: string,
+    options?: { singleAttempt?: boolean },
+  ) => SlackClient;
   getBotToken: (teamId: string) => Promise<string | null>;
   softUnsubscribe: (subscriberId: number) => Promise<void>;
 }
@@ -352,7 +359,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
     const token = await deps.getBotToken(dest.teamId);
     if (!token) return { status: "no_token" };
     return deliverThreaded(
-      deps.createClient(token),
+      deps.createClient(token, { singleAttempt: true }),
       sub,
       dest.channelId,
       pageUpdate,
@@ -362,10 +369,22 @@ export function createSlackChannel(deps: SlackChannelDeps) {
   return { sendNotifications, deliver };
 }
 
+// One delivery makes at most three calls: far inside the five-minute claim.
+const SINGLE_ATTEMPT_TIMEOUT_MS = 8_000;
+
 const defaultChannel = createSlackChannel({
   store: createRedisAnchorStore(),
-  createClient: (token) => {
-    const web = new WebClient(token);
+  createClient: (token, options) => {
+    const web = new WebClient(
+      token,
+      options?.singleAttempt
+        ? {
+            retryConfig: { retries: 0 },
+            rejectRateLimitedCalls: true,
+            timeout: SINGLE_ATTEMPT_TIMEOUT_MS,
+          }
+        : undefined,
+    );
     return {
       postMessage: (args) => web.chat.postMessage(args),
       update: (args) => web.chat.update(args),

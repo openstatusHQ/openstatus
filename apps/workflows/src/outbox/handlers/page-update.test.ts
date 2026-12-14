@@ -272,11 +272,12 @@ describe("email", () => {
 
     expect(deps.sendEmailBatch).toHaveBeenCalledTimes(2);
     const calls = vi.mocked(deps.sendEmailBatch).mock.calls.map((c) => c[0]);
-    expect(calls[0].subscriptions.map((s) => s.id)).toEqual([2, 1]);
+    // sent in row id order, whatever order the claim returned
+    expect(calls[0].subscriptions.map((s) => s.id)).toEqual([1, 2]);
     expect(calls[0].idempotencyKey).toBe(
       emailBatchIdempotencyKey(
         [11, 12],
-        pageUpdateEmailFingerprint([makeSub(2), makeSub(1)], makeUpdate()),
+        pageUpdateEmailFingerprint([makeSub(1), makeSub(2)], makeUpdate()),
       ),
     );
     expect(calls[1].pageUpdate).toBe(other);

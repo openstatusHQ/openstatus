@@ -328,6 +328,8 @@ export function createPageUpdateHandlers(
           work,
           EMAIL_SEND_CONCURRENCY,
           ([, { pageUpdate, items }]) => {
+            // a claim returns its rows in no fixed order; the key needs one
+            items.sort((a, b) => a.row.id - b.row.id);
             const subscriptions = items.map((i) => i.sub);
             return deps.sendEmailBatch({
               subscriptions,

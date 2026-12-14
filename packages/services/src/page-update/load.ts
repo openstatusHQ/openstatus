@@ -24,6 +24,8 @@ import {
 export type DeliveryRowRef = {
   subjectKey: string;
   payload: PageUpdateDeliveryPayload;
+  /** Unix seconds. */
+  createdAt: number;
 };
 
 /**
@@ -129,6 +131,7 @@ export async function loadPageUpdateDeliveries(args: {
       token: sub.token ?? undefined,
       acceptedAt: sub.acceptedAt ?? undefined,
       unsubscribedAt: sub.unsubscribedAt ?? undefined,
+      createdAt: sub.createdAt ?? undefined,
       componentIds: sub.components.map((c) => c.pageComponentId),
     });
   }
@@ -161,6 +164,14 @@ export function resolvePageUpdateDelivery(
   if (!pageUpdate) return { status: "skip", reason: "update_gone" };
   const subscription = deliveries.subscribers.get(payload.subscriberId);
   if (!subscription) return { status: "skip", reason: "subscriber_gone" };
+  // Subscriber ids are reused: one created after the row is not the one the
+  // row was written for.
+  if (
+    subscription.createdAt &&
+    Math.floor(subscription.createdAt.getTime() / 1000) > row.createdAt
+  ) {
+    return { status: "skip", reason: "subscriber_gone" };
+  }
   if (subscription.unsubscribedAt) {
     return { status: "skip", reason: "unsubscribed" };
   }
