@@ -961,6 +961,55 @@ describe("hooks", () => {
   });
 });
 
+describe("settle log", () => {
+  test("a claim logs one line per kind and subject with its counts", async () => {
+    const { outbox, insert, logger } = setup();
+    outbox.handle(alertKind, {
+      deliver: async (row) => {
+        if (row.payload.n === 1) return delivered;
+        if (row.payload.n === 2) return { status: "skipped", reason: "muted" };
+        throw new Error("boom");
+      },
+    });
+    for (const n of [1, 2, 3]) {
+      insert({ kind: alertKind.kind, subjectKey: "s:1", payload: { n } });
+    }
+    insert({ kind: alertKind.kind, subjectKey: "s:2", payload: { n: 1 } });
+
+    await outbox.drain("alerts");
+
+    expect(logger.info).toHaveBeenCalledTimes(2);
+    expect(logger.info).toHaveBeenCalledWith(
+      "Outbox rows settled",
+      expect.objectContaining({
+        lane: "alerts",
+        kind: alertKind.kind,
+        subject_key: "s:1",
+        delivered: 1,
+        skipped: 1,
+        retried: 1,
+        dead: 0,
+        max_attempts: 1,
+        skip_reasons: ["muted"],
+        retry_error: expect.stringContaining("boom"),
+      }),
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      "Outbox rows settled",
+      expect.objectContaining({ subject_key: "s:2", delivered: 1 }),
+    );
+  });
+
+  test("an empty claim logs nothing", async () => {
+    const { outbox, logger } = setup();
+    outbox.handle(alertKind, { deliver: async () => delivered });
+
+    await outbox.drain("alerts");
+
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+});
+
 describe("sweepExpired", () => {
   test("dead-letters every expired row, claimed or not, and tells onDead", async () => {
     const { outbox, insert, rows, deadLetters } = setup();

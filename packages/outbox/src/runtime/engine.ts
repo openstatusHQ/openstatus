@@ -359,6 +359,74 @@ export function createOutboxEngine<TLanes extends string>(
     return committed;
   }
 
+  /**
+   * One line per kind and subject of a claim: the only trace a clean delivery
+   * leaves outside the tables. Released rows are not an outcome and not counted.
+   */
+  function logSettled(
+    lane: string,
+    delivered: ClaimedRow<unknown>[],
+    skipped: { row: OutboxRow; reason: string }[],
+    retried: RetryResult[],
+    dead: DeadResult[],
+  ): void {
+    type Line = {
+      lane: string;
+      kind: string;
+      subject_key: string;
+      workspace_id: number | null;
+      delivered: number;
+      skipped: number;
+      retried: number;
+      dead: number;
+      max_attempts: number;
+      skip_reasons?: string[];
+      retry_error?: string;
+    };
+    const lines = new Map<string, Line>();
+    const lineOf = (row: {
+      kind: string;
+      subjectKey: string;
+      workspaceId: number | null;
+      attempts: number;
+    }): Line => {
+      const key = JSON.stringify([row.kind, row.subjectKey]);
+      let line = lines.get(key);
+      if (!line) {
+        line = {
+          lane,
+          kind: row.kind,
+          subject_key: row.subjectKey,
+          workspace_id: row.workspaceId,
+          delivered: 0,
+          skipped: 0,
+          retried: 0,
+          dead: 0,
+          max_attempts: 0,
+        };
+        lines.set(key, line);
+      }
+      line.max_attempts = Math.max(line.max_attempts, row.attempts);
+      return line;
+    };
+
+    for (const row of delivered) lineOf(row).delivered += 1;
+    for (const { row, reason } of skipped) {
+      const line = lineOf(row);
+      line.skipped += 1;
+      const reasons = (line.skip_reasons ??= []);
+      if (!reasons.includes(reason) && reasons.length < 5) reasons.push(reason);
+    }
+    for (const { row, error } of retried) {
+      const line = lineOf(row);
+      line.retried += 1;
+      line.retry_error ??= error.slice(0, 500);
+    }
+    for (const { row } of dead) lineOf(row).dead += 1;
+
+    for (const line of lines.values()) logger.info("Outbox rows settled", line);
+  }
+
   async function runDeadHooks(entries: DeadResult[]): Promise<void> {
     for (const [kind, group] of groupBy(entries, (entry) => entry.row.kind)) {
       const entry = handlers.get(kind);
@@ -555,6 +623,7 @@ export function createOutboxEngine<TLanes extends string>(
 
     const delivered: ClaimedRow<unknown>[] = [];
     const skipped: { id: number; reason: string }[] = [];
+    const skippedRows: { row: OutboxRow; reason: string }[] = [];
     const released: number[] = [];
     const retried: RetryResult[] = [];
     const dead: DeadResult[] = [];
@@ -566,6 +635,7 @@ export function createOutboxEngine<TLanes extends string>(
           break;
         case "skipped":
           skipped.push({ id: result.row.id, reason: result.reason });
+          skippedRows.push({ row: result.row, reason: result.reason });
           break;
         case "released":
           released.push(result.row.id);
@@ -629,6 +699,7 @@ export function createOutboxEngine<TLanes extends string>(
       );
     }
     const committedDead = await commitDead(dead);
+    logSettled(lane.name, delivered, skippedRows, retried, committedDead);
 
     // Best-effort, after the commits: a throw here must not undo a settle or
     // take the lane's loop down for a telemetry write.

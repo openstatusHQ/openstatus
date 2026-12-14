@@ -10,9 +10,11 @@ import {
 import { attachPageUpdateHandlers } from "./handlers";
 
 const logtape = getLogger(["workflow", "outbox"]);
+// `workflow` drops info: the settle lines reach Axiom through this category
+const otelLogger = getLogger(["workflow-otel"]);
 
 const logger: OutboxLogger = {
-  info: (message, properties) => logtape.info(message, properties),
+  info: (message, properties) => otelLogger.info(message, properties),
   warn: (message, properties) => logtape.warn(message, properties),
   error: (message, properties) => logtape.error(message, properties),
 };
