@@ -27,6 +27,7 @@ import {
 } from "../context";
 import { ForbiddenError, ValidationError } from "../errors";
 import type { Monitor } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   generateHeartbeatToken,
   getMonitorInWorkspace,
@@ -149,6 +150,10 @@ export async function updateMonitorHeartbeat(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
 
     return selectMonitorSchema.parse(updated);
   });
@@ -183,6 +188,10 @@ export async function regenerateHeartbeatToken(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
 
     return selectMonitorSchema.parse(updated);

@@ -19,7 +19,7 @@ describe("catalog", () => {
     }
   });
 
-  test("is the v1 list", () => {
+  test("is the full list", () => {
     expect(webhookEventTypes).toEqual([
       "status_report.created",
       "status_report.updated",
@@ -30,6 +30,21 @@ describe("catalog", () => {
       "incident.created",
       "incident.updated",
       "incident.deleted",
+      "monitor.created",
+      "monitor.updated",
+      "monitor.deleted",
+      "status_page.created",
+      "status_page.updated",
+      "status_page.deleted",
+      "page_component.created",
+      "page_component.updated",
+      "page_component.deleted",
+      "notification.created",
+      "notification.updated",
+      "notification.deleted",
+      "private_location.created",
+      "private_location.updated",
+      "private_location.deleted",
       "webhook.test",
     ]);
   });
@@ -42,9 +57,21 @@ describe("catalog", () => {
       false,
     );
     expect(webhookEventTypeSchema.safeParse("webhook.test").success).toBe(true);
-    expect(webhookEventTypeSchema.safeParse("monitor.created").success).toBe(
+    expect(webhookEventTypeSchema.safeParse("monitor.resolved").success).toBe(
       false,
     );
+  });
+
+  test("every family has created, updated and deleted, each with one data key", () => {
+    const families = new Map<string, string[]>();
+    for (const type of subscribableEventTypes) {
+      const [resource = "", verb = ""] = type.split(".");
+      families.set(resource, [...(families.get(resource) ?? []), verb]);
+      expect(Object.keys(webhookEvents[type].data.shape)).toEqual([resource]);
+    }
+    for (const verbs of families.values()) {
+      expect(verbs).toEqual(["created", "updated", "deleted"]);
+    }
   });
 
   test("isWebhookEventType ignores inherited keys", () => {
@@ -61,6 +88,12 @@ describe("eventData", () => {
     expect(eventData("incident.updated", { incident: 7 })).toEqual({
       incident: "7",
     });
+    expect(eventData("status_page.deleted", { status_page: 2 })).toEqual({
+      status_page: "2",
+    });
+    expect(
+      eventData("page_component.created", { page_component: 12 }),
+    ).toEqual({ page_component: "12" });
     expect(eventData("webhook.test", {})).toEqual({});
   });
 

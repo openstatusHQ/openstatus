@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
@@ -67,6 +68,10 @@ export async function updatePageGeneral(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -107,6 +112,10 @@ export async function updatePageCustomDomain(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
 
     return { existingDomain: existing.customDomain };
@@ -174,6 +183,10 @@ export async function updatePagePasswordProtection(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -219,6 +232,10 @@ export async function updatePageAppearance(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -255,6 +272,10 @@ export async function updatePageCustomTheme(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -289,6 +310,10 @@ export async function updatePageLinks(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }
@@ -332,6 +357,10 @@ export async function updatePageLocales(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -369,6 +398,10 @@ export async function updatePageTimezone(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -403,6 +436,10 @@ export async function updatePageSubscriptionChannels(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }
@@ -451,6 +488,10 @@ export async function updatePageConfiguration(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }

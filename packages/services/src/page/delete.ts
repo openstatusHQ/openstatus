@@ -1,5 +1,10 @@
 import { eq } from "@openstatus/db";
-import { maintenance, page, statusReport } from "@openstatus/db/src/schema";
+import {
+  maintenance,
+  page,
+  pageComponent,
+  statusReport,
+} from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
@@ -25,9 +30,14 @@ export async function deletePage(args: {
       workspaceId: ctx.workspace.id,
     });
 
-    // the cascade removes its reports, maintenances and their updates
+    // the cascade removes its components, reports, maintenances and updates
     await forgetCascadedPageUpdates({ tx, scope: { pageId: existing.id } });
-    const [reports, maintenances] = await Promise.all([
+    const [components, reports, maintenances] = await Promise.all([
+      tx
+        .select({ id: pageComponent.id })
+        .from(pageComponent)
+        .where(eq(pageComponent.pageId, existing.id))
+        .all(),
       tx
         .select({ id: statusReport.id })
         .from(statusReport)
@@ -48,8 +58,16 @@ export async function deletePage(args: {
       before: existing,
     });
 
-    // one `*.deleted` per cascaded row, as their own deletes would send
+    // its `deleted`, then one per cascaded row, as their own deletes would send
     await emitEvents(tx, ctx, [
+      {
+        type: "status_page.deleted",
+        data: { status_page: String(existing.id) },
+      },
+      ...components.map(({ id }) => ({
+        type: "page_component.deleted" as const,
+        data: { page_component: String(id) },
+      })),
       ...reports.map(({ id }) => ({
         type: "status_report.deleted" as const,
         data: { status_report: String(id) },

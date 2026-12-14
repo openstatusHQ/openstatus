@@ -8,6 +8,13 @@ export const decimalIdSchema = z
 const statusReportData = z.strictObject({ status_report: decimalIdSchema });
 const maintenanceData = z.strictObject({ maintenance: decimalIdSchema });
 const incidentData = z.strictObject({ incident: decimalIdSchema });
+const monitorData = z.strictObject({ monitor: decimalIdSchema });
+const statusPageData = z.strictObject({ status_page: decimalIdSchema });
+const pageComponentData = z.strictObject({ page_component: decimalIdSchema });
+const notificationData = z.strictObject({ notification: decimalIdSchema });
+const privateLocationData = z.strictObject({
+  private_location: decimalIdSchema,
+});
 
 type EventDefinition = {
   description: string;
@@ -19,7 +26,8 @@ type EventDefinition = {
  * Every event type openstatus sends. `*.updated` also covers the updates of a
  * status report or maintenance (added, edited, deleted): `data` names the
  * parent, the resource a receiver can fetch. Resolving is a change like any
- * other and sends `*.updated`.
+ * other and sends `*.updated`. A page component has its own get, so its
+ * changes send `page_component.*`, not the status page's `updated`.
  */
 export const webhookEvents = {
   "status_report.created": {
@@ -60,6 +68,72 @@ export const webhookEvents = {
   "incident.deleted": {
     description: "An incident was deleted.",
     data: incidentData,
+  },
+  "monitor.created": {
+    description: "A monitor was created or cloned.",
+    data: monitorData,
+  },
+  "monitor.updated": {
+    description:
+      "A monitor's configuration changed: its settings, schedule, regions, tags or notification channels, or it was paused or resumed. Not sent when its status changes.",
+    data: monitorData,
+  },
+  "monitor.deleted": {
+    description: "A monitor was deleted.",
+    data: monitorData,
+  },
+  "status_page.created": {
+    description: "A status page was created.",
+    data: statusPageData,
+  },
+  "status_page.updated": {
+    description:
+      "A status page's settings changed: its details, appearance, domain, access, locales or subscription channels.",
+    data: statusPageData,
+  },
+  "status_page.deleted": {
+    description: "A status page was deleted.",
+    data: statusPageData,
+  },
+  "page_component.created": {
+    description: "A component was added to a status page.",
+    data: pageComponentData,
+  },
+  "page_component.updated": {
+    description:
+      "A status page component changed: its name, description, visibility, order or group.",
+    data: pageComponentData,
+  },
+  "page_component.deleted": {
+    description:
+      "A component was removed from a status page, or went with its page or monitor.",
+    data: pageComponentData,
+  },
+  "notification.created": {
+    description: "A notification channel was created.",
+    data: notificationData,
+  },
+  "notification.updated": {
+    description:
+      "A notification channel changed, or the monitors it alerts for.",
+    data: notificationData,
+  },
+  "notification.deleted": {
+    description: "A notification channel was deleted.",
+    data: notificationData,
+  },
+  "private_location.created": {
+    description: "A private location was created.",
+    data: privateLocationData,
+  },
+  "private_location.updated": {
+    description:
+      "A private location's name, metadata or monitors changed. Not sent when its health status changes.",
+    data: privateLocationData,
+  },
+  "private_location.deleted": {
+    description: "A private location was deleted.",
+    data: privateLocationData,
   },
   "webhook.test": {
     description: 'Sent by "Send test event" to one endpoint; not subscribable.',

@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError, ValidationError } from "../errors";
+import { type EmittableEvent, emitEvents } from "../webhook/emit";
 import {
   assertNoPublicHeartbeat,
   assertPageInWorkspace,
@@ -48,6 +49,17 @@ export async function updatePageComponentOrder(args: {
   }
 
   await withTransaction(ctx, async (tx) => {
+    const events: EmittableEvent[] = [];
+    const componentEvent = (
+      verb: "created" | "updated" | "deleted",
+      id: number,
+    ) => {
+      events.push({
+        type: `page_component.${verb}`,
+        data: { page_component: String(id) },
+      });
+    };
+
     await assertPageInWorkspace({
       tx,
       pageId: input.pageId,
@@ -219,6 +231,7 @@ export async function updatePageComponentOrder(args: {
           entityId: row.id,
           before: row,
         });
+        componentEvent("deleted", row.id);
       }
     }
 
@@ -435,6 +448,7 @@ export async function updatePageComponentOrder(args: {
             before,
             after,
           });
+          componentEvent("updated", after.id);
         } else {
           await emitAudit(tx, ctx, {
             action: "page_component.create",
@@ -442,6 +456,7 @@ export async function updatePageComponentOrder(args: {
             entityId: after.id,
             after,
           });
+          componentEvent("created", after.id);
         }
       }
     }
@@ -494,6 +509,7 @@ export async function updatePageComponentOrder(args: {
           before,
           after,
         });
+        componentEvent("updated", after.id);
       } else {
         const [created] = await tx
           .insert(pageComponent)
@@ -519,7 +535,10 @@ export async function updatePageComponentOrder(args: {
           entityId: created.id,
           after: created,
         });
+        componentEvent("created", created.id);
       }
     }
+
+    await emitEvents(tx, ctx, events);
   });
 }

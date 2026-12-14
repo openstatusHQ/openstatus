@@ -10,6 +10,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   assertSchedulingWithinPlan,
   dropStoredRetiredRegions,
@@ -97,6 +98,10 @@ export async function updateMonitorSchedulingRegions(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -151,6 +156,10 @@ export async function updateMonitorTags(args: {
       before: { tagIds: [...existingTagIds].sort() },
       after: { tagIds: [...validatedTags].sort() },
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -204,6 +213,10 @@ export async function updateMonitorNotifiers(args: {
       entityId: existing.id,
       before: { notificationIds: [...existingNotifierIds].sort() },
       after: { notificationIds: [...validatedNotifiers].sort() },
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
