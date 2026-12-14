@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { SECRET_ROTATION_GRACE_SECONDS } from "../constants";
+import { SECRET_PREFIX, SECRET_ROTATION_GRACE_SECONDS } from "../constants";
 import {
   activeSecrets,
   generateSecret,
@@ -21,14 +21,13 @@ describe("generateSecret", () => {
 describe("isWebhookSecret", () => {
   test("accepts only the generated format", () => {
     expect(isWebhookSecret(generateSecret())).toBe(true);
-    expect(isWebhookSecret("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw")).toBe(
-      true,
-    );
-    expect(isWebhookSecret("MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw")).toBe(false);
+    // The Standard Webhooks spec's example key, kept apart from the prefix so
+    // secret scanners do not read it as a Stripe signing secret.
+    const key = "MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
+    expect(isWebhookSecret(`${SECRET_PREFIX}${key}`)).toBe(true);
+    expect(isWebhookSecret(key)).toBe(false);
     expect(isWebhookSecret("whsec_short")).toBe(false);
-    expect(isWebhookSecret("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaS=")).toBe(
-      false,
-    );
+    expect(isWebhookSecret(`${SECRET_PREFIX}${key.slice(0, -1)}=`)).toBe(false);
   });
 });
 
