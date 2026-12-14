@@ -46,6 +46,17 @@ export function isProblem(s: MdStatus): boolean {
   return (SEVERITY[s.indicator] ?? 0) > 0 || s.status === "under_maintenance";
 }
 
+/**
+ * The provider's own reading. The router raises "none" to "minor" when enough
+ * users report a problem (`escalated`), and its `report` mutation is still
+ * reachable although no page calls it, so the raise is undone here.
+ */
+export function providerStatus<T extends MdStatus & { escalated: boolean }>(
+  s: T,
+): T {
+  return s.escalated ? { ...s, indicator: "none", escalated: false } : s;
+}
+
 function worstFirst<T extends MdStatus>(a: T, b: T): number {
   return (SEVERITY[b.indicator] ?? 0) - (SEVERITY[a.indicator] ?? 0);
 }

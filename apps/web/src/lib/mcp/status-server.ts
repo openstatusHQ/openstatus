@@ -19,6 +19,7 @@ import {
 import {
   type MdIncident,
   mdText,
+  providerStatus,
   renderComponentMarkdown,
   renderServiceMarkdown,
 } from "./status-render";
@@ -224,7 +225,10 @@ function guarded<Args>(
 }
 
 async function loadGrid() {
-  return getQueryClient().fetchQuery(trpc.externalService.grid.queryOptions());
+  const grid = await getQueryClient().fetchQuery(
+    trpc.externalService.grid.queryOptions(),
+  );
+  return grid.map(providerStatus);
 }
 
 type GridItem = Awaited<ReturnType<typeof loadGrid>>[number];

@@ -41,6 +41,8 @@ export function GET() {
       // The answer never changes, and crawlers will ask for every old URL.
       "Cache-Control": "public, max-age=3600, s-maxage=86400",
       "X-Robots-Tag": "noindex",
+      // The same URL answers markdown when asked (`/api/markdown`).
+      Vary: "Accept, Accept-Encoding",
     },
   });
 }

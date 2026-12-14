@@ -222,7 +222,14 @@ beforeEach(() => {
       indicator: "minor",
       status: "degraded_performance",
     }),
-    service({ slug: "mangadex", name: "MangaDex" }),
+    // Raised to "minor" by user reports alone: the provider says operational.
+    service({
+      slug: "mangadex",
+      name: "MangaDex",
+      indicator: "minor",
+      escalated: true,
+      reporters: 12,
+    }),
   ];
 });
 
@@ -505,6 +512,18 @@ describe("search_services", () => {
     expect(result.content[0].text).toContain("showing 1");
   });
 
+  test("shows a service raised by user reports as the provider reports it", async () => {
+    const result = await callTool("search_services", { query: "mangadex" });
+    expect(result.structuredContent?.services).toEqual([
+      {
+        slug: "mangadex",
+        name: "MangaDex",
+        status: "operational",
+        message: "All Systems Operational",
+      },
+    ]);
+  });
+
   test("rejects a blank query instead of matching every service", async () => {
     const result = await callTool("search_services", { query: "   " });
     expect(result.isError).toBe(true);
@@ -526,7 +545,7 @@ describe("search_services", () => {
 });
 
 describe("list_current_outages", () => {
-  test("lists provider issues, worst first", async () => {
+  test("lists provider issues, worst first, and none raised by user reports", async () => {
     const result = await callTool("list_current_outages");
     expect(result.structuredContent?.services?.map((s) => s.slug)).toEqual([
       "epic-games",

@@ -7,6 +7,7 @@ import { getQueryClient, trpc } from "@/lib/trpc/server";
 import {
   type MdIncident,
   getComponentFullName,
+  providerStatus,
   renderComponentMarkdown,
   renderServiceMarkdown,
 } from "./status-render";
@@ -88,8 +89,8 @@ export async function loadStatusDetail(
       url: service.url,
       statusPageUrl: service.statusPageUrl,
       description: service.description,
-      // The provider's own reading. `detail.effective` also folds in user
-      // reports, which nothing collects since the `/status` pages were removed.
+      // The provider's own reading: `detail.effective` also folds in user
+      // reports.
       effective: {
         indicator: latest?.indicator ?? "",
         status: latest?.status ?? "",
@@ -105,7 +106,7 @@ export async function loadStatusDetail(
       recentIncidents: recent.supported
         ? recent.incidents.map((i) => toMdIncident(i, service.statusPageUrl))
         : null,
-      components: comps.supported ? comps.components : null,
+      components: comps.supported ? comps.components.map(providerStatus) : null,
       history: detail.history,
       historyDays: HISTORY_DAYS,
     },
@@ -116,15 +117,20 @@ export async function loadStatusComponent(
   serviceSlug: string,
   componentSlug: string,
 ): Promise<StatusComponentDetail | null> {
-  const { service, component, history, incidents } =
-    await getQueryClient().fetchQuery(
-      trpc.externalService.component.queryOptions({
-        serviceSlug,
-        componentSlug,
-        days: HISTORY_DAYS,
-      }),
-    );
-  if (!service || !component) return null;
+  const {
+    service,
+    component: reported,
+    history,
+    incidents,
+  } = await getQueryClient().fetchQuery(
+    trpc.externalService.component.queryOptions({
+      serviceSlug,
+      componentSlug,
+      days: HISTORY_DAYS,
+    }),
+  );
+  if (!service || !reported) return null;
+  const component = providerStatus(reported);
   if (service.slug !== serviceSlug || component.slug !== componentSlug) {
     return {
       moved: {

@@ -8,12 +8,14 @@ type Input = Record<string, unknown>;
 // One answer per procedure, set by each test. `fetchQuery` just runs the read.
 const answers = vi.hoisted(() => ({
   current: {} as Record<string, (input: Input) => unknown>,
+  calls: [] as { name: string; input: Input }[],
 }));
 
 vi.mock("@/lib/trpc/server", () => {
   const procedure = (name: string) => ({
     queryOptions: (input: Input = {}) => ({
       queryFn: async () => {
+        answers.calls.push({ name, input });
         const answer = answers.current[name];
         if (!answer) throw new Error(`no answer set for ${name}`);
         return answer(input);
@@ -124,6 +126,7 @@ function component(
 }
 
 beforeEach(() => {
+  answers.calls = [];
   answers.current = {
     incidents: () => ({ supported: true, incidents: [] }),
     components: () => ({ supported: false, components: [] }),
@@ -195,6 +198,45 @@ describe("loadStatusDetail", () => {
     });
   });
 
+  test("reads the slug asked for, with 45 days of history", async () => {
+    answers.current.detail = () => detail();
+
+    await loadService("acme");
+
+    expect(answers.calls).toEqual([
+      { name: "detail", input: { slug: "acme", days: 45 } },
+      { name: "incidents", input: { slug: "acme" } },
+      { name: "components", input: { slug: "acme", days: 1 } },
+    ]);
+  });
+
+  test("undoes a component status raised by user reports", async () => {
+    answers.current.detail = () => detail();
+    answers.current.components = (): Ext["components"] => ({
+      supported: true,
+      components: [
+        {
+          id: 1,
+          slug: "api",
+          name: "API",
+          description: null,
+          groupName: null,
+          position: 0,
+          indicator: "minor",
+          status: "operational",
+          lastFetchedAt: Date.now(),
+          escalated: true,
+          history: [],
+          incidents: [],
+        },
+      ],
+    });
+
+    const args = await loadService("acme");
+
+    expect(args.components?.[0].indicator).toBe("none");
+  });
+
   test("still loads when a secondary read fails", async () => {
     answers.current.detail = () => detail();
     answers.current.incidents = () => {
@@ -227,6 +269,26 @@ describe("loadStatusComponent", () => {
     expect(await loadStatusComponent("acme", "old-api")).toEqual({
       moved: { serviceSlug: "acme", componentSlug: "api", name: "API" },
     });
+  });
+
+  test("reads the component asked for and undoes a status raised by user reports", async () => {
+    answers.current.component = () =>
+      component({
+        indicator: "minor",
+        status: "operational",
+        escalated: true,
+        reporters: 9,
+      });
+
+    const args = await loadComponent("acme", "api");
+
+    expect(answers.calls).toEqual([
+      {
+        name: "component",
+        input: { serviceSlug: "acme", componentSlug: "api", days: 45 },
+      },
+    ]);
+    expect(args.component.indicator).toBe("none");
   });
 
   test("keeps a fresh reading as the current status", async () => {
