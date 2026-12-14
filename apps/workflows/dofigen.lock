@@ -108,6 +108,8 @@ effective: |
         source: packages/regions/package.json
       - target: packages/services/package.json
         source: packages/services/package.json
+      - target: packages/outbox/package.json
+        source: packages/outbox/package.json
       - target: packages/subscriptions/package.json
         source: packages/subscriptions/package.json
       - target: packages/utils/package.json
@@ -179,7 +181,7 @@ images:
           digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
 resources:
   dofigen.yml:
-    hash: 87d747c4362912511368a3a57b619f1718d5236f296e83612b4de879a5b4132c
+    hash: 8bec758812c217b678903d9323ea975bf278af4897b27ab531c81a9874f65bd5
     content: |
       ignore:
         - node_modules
@@ -224,6 +226,7 @@ resources:
             - packages/importers/package.json
             - packages/regions/package.json
             - packages/services/package.json
+            - packages/outbox/package.json
             - packages/subscriptions/package.json
             - packages/utils/package.json
             - packages/tsconfig/package.json
