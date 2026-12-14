@@ -25,7 +25,7 @@ CREATE INDEX `outbox_claim_idx` ON `outbox` (`kind`,`next_attempt_at`) WHERE "ou
 CREATE INDEX `outbox_ordering_idx` ON `outbox` (`ordering_key`) WHERE "outbox"."delivery_status" = 'pending';--> statement-breakpoint
 CREATE INDEX `outbox_subject_idx` ON `outbox` (`subject_key`);--> statement-breakpoint
 CREATE TABLE `outbox_dead_letter` (
-	`id` integer PRIMARY KEY NOT NULL,
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`outbox_id` integer NOT NULL,
 	`kind` text NOT NULL,
 	`dedup_key` text NOT NULL,

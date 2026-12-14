@@ -11,7 +11,7 @@ const LEASE_SLACK_MS = 5_000;
 
 export type LaneKindTiming = {
   timeoutMs: number;
-  /** `deliverBatch`: one call for every row of the kind in the claim. */
+  /** `deliverBatch`: one call takes all rows of the kind in the claim. */
   batched: boolean;
   /** Has a `load`, which runs, bounded by its timeout, before any send. */
   hasLoad: boolean;

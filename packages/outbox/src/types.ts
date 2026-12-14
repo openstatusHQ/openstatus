@@ -182,13 +182,15 @@ export type Store = {
   /** Pending rows only. */
   settleSkipped: (entries: { id: number; reason: string }[]) => Promise<void>;
   /**
-   * Pending rows only. Writes `next_attempt_at = unixepoch() + delaySeconds`
-   * on the database clock.
+   * Pending rows `workerId` still holds: a peer may have reclaimed one whose
+   * lease lapsed. Writes `next_attempt_at = unixepoch() + delaySeconds`.
    */
   reschedule: (
     entries: { id: number; error: string; delaySeconds: number }[],
+    workerId: string,
   ) => Promise<void>;
-  release: (ids: number[]) => Promise<void>;
+  /** Rows `workerId` still holds. */
+  release: (ids: number[], workerId: string) => Promise<void>;
   releaseWorker: (args: {
     workerId: string;
     exceptIds: number[];

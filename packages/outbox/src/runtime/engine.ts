@@ -617,7 +617,7 @@ export function createOutboxEngine<TLanes extends string>(
     }
     if (skipped.length > 0) await store.settleSkipped(skipped);
     const toRelease = released.filter((id) => !releasedByStop.has(id));
-    if (toRelease.length > 0) await store.release(toRelease);
+    if (toRelease.length > 0) await store.release(toRelease, workerId);
     if (retried.length > 0) {
       await store.reschedule(
         retried.map((result) => ({
@@ -625,6 +625,7 @@ export function createOutboxEngine<TLanes extends string>(
           error: result.error,
           delaySeconds: result.delaySeconds,
         })),
+        workerId,
       );
     }
     const committedDead = await commitDead(dead);

@@ -13,6 +13,8 @@ on:
       - "packages/outbox/**"
       - "packages/services/**"
       - "packages/subscriptions/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
 jobs:
   deploy-workflows:
