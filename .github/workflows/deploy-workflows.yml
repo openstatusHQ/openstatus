@@ -10,6 +10,9 @@ on:
       - "packages/utils/**"
       - "packages/tsconfig/**"
       - "packages/notifications/**"
+      - "packages/outbox/**"
+      - "packages/services/**"
+      - "packages/subscriptions/**"
       - "pnpm-workspace.yaml"
 jobs:
   deploy-workflows:

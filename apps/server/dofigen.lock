@@ -96,6 +96,8 @@ effective: |
         source: packages/locales/package.json
       - target: packages/services/package.json
         source: packages/services/package.json
+      - target: packages/outbox/package.json
+        source: packages/outbox/package.json
       - target: packages/importers/package.json
         source: packages/importers/package.json
     build:
@@ -173,7 +175,7 @@ images:
           digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
 resources:
   dofigen.yml:
-    hash: 0dc1a75aefd286dd5d286f26f360e3460d3b5f59fb3fd63621122c4af0a7266e
+    hash: 7712d46b5941857e23df040e3c4c2443ea41277acabf66c740be03ea413401d3
     content: |
       # Files to exclude from Docker context
       ignore:
@@ -230,6 +232,7 @@ resources:
             - packages/theme-store/package.json
             - packages/locales/package.json
             - packages/services/package.json
+            - packages/outbox/package.json
             - packages/importers/package.json
           run:
             # Node 25+ no longer bundles corepack

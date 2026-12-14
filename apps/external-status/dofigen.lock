@@ -52,6 +52,8 @@ effective: |
         source: packages/regions/package.json
       - target: packages/services/package.json
         source: packages/services/package.json
+      - target: packages/outbox/package.json
+        source: packages/outbox/package.json
       - target: packages/status-fetcher/package.json
         source: packages/status-fetcher/package.json
       - target: packages/subscriptions/package.json
@@ -149,7 +151,7 @@ images:
           digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
 resources:
   dofigen.yml:
-    hash: 5425faebd20c5ddaef5e3103512daa974596f265393c9193637e1eeac345cbe6
+    hash: c8eb70f295933c09546afd5d2458a4d688fb386d629210be23570e0072926df0
     content: |
       ignore:
         - node_modules
@@ -182,6 +184,7 @@ resources:
             - packages/notifications/base/package.json
             - packages/regions/package.json
             - packages/services/package.json
+            - packages/outbox/package.json
             - packages/status-fetcher/package.json
             - packages/subscriptions/package.json
             - packages/test-utils/package.json
