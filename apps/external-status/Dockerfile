@@ -22,6 +22,7 @@ RUN \
     --mount=type=bind,target=packages/notifications/base/package.json,source=packages/notifications/base/package.json \
     --mount=type=bind,target=packages/regions/package.json,source=packages/regions/package.json \
     --mount=type=bind,target=packages/services/package.json,source=packages/services/package.json \
+    --mount=type=bind,target=packages/outbox/package.json,source=packages/outbox/package.json \
     --mount=type=bind,target=packages/status-fetcher/package.json,source=packages/status-fetcher/package.json \
     --mount=type=bind,target=packages/subscriptions/package.json,source=packages/subscriptions/package.json \
     --mount=type=bind,target=packages/test-utils/package.json,source=packages/test-utils/package.json \
