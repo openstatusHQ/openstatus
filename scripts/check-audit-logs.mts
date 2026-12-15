@@ -36,6 +36,9 @@ function documented(): Map<string, Row> {
     const cells = line.split("|").map((c) => c.trim());
     const entity = /^`(\w+)`$/.exec(cells[1] ?? "");
     if (!entity) continue;
+    if (rows.has(entity[1])) {
+      throw new Error(`${DOC} has two rows for \`${entity[1]}\``);
+    }
     rows.set(entity[1], {
       verbs: words(cells[2] ?? ""),
       redacted: words(cells[3] ?? ""),

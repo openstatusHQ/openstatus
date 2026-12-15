@@ -33,8 +33,8 @@ Go is not covered: run `go test ./...` in `apps/checker` and
 
 ## Reference
 
-Read the one for what you change. Each table in them is held to the code by
-the check named, so a change to one side fails until the other follows.
+Read the one for what you change. Where a check is named, it holds the file's
+tables to the code, so a change to one side fails until the other follows.
 
 - `docs/SCOPES.md` — every scope and what requires it (`pnpm check:scopes`)
 - `docs/AUDIT_LOGS.md` — what a mutation records in the audit log, and what is

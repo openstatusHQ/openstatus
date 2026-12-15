@@ -1,7 +1,8 @@
 # Audit logs
 
-Every mutation in `packages/services` leaves one row in `audit_log`, written
-on the mutation's own transaction:
+A mutation in `packages/services` that changes what a workspace holds leaves
+a row in `audit_log`, written on the mutation's own transaction. A no-op
+update and the writes under "Mutations without an audit row" leave none.
 
 ```ts
 await withTransaction(ctx, async (tx) => {
