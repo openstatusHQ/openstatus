@@ -6,6 +6,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { InternalServiceError } from "../errors";
 import { assertWithinLimit } from "../limits";
 import type { Monitor } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   assertSchedulingWithinPlan,
   generateHeartbeatToken,
@@ -72,6 +73,10 @@ export async function cloneMonitor(args: {
       entityId: row.id,
       after: await monitorAuditSnapshot(row),
       metadata: { clonedFromMonitorId: source.id },
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.created",
+      data: { monitor: String(row.id) },
     });
 
     return selectMonitorSchema.parse(row);

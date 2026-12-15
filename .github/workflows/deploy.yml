@@ -15,6 +15,7 @@ on:
       - "packages/locales/**"
       - "packages/notifications/**"
       - "packages/outbox/**"
+      - "packages/webhook/**"
       - "packages/proto/**"
       - "packages/regions/**"
       - "packages/services/**"

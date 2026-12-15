@@ -9,6 +9,8 @@ const SECRET_FIELDS: Partial<Record<AuditEntityType, readonly string[]>> = {
   // Webhook URLs, routing and API keys live inside the provider config.
   notification: ["data"],
   page_subscriber: ["token", "webhookUrl"],
+  // A receiver URL can carry a token, as a subscriber's webhook URL can.
+  webhook_endpoint: ["url", "secret", "previousSecret"],
 };
 
 export const REDACTED = "[redacted]";

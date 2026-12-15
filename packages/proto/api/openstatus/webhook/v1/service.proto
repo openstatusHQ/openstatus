@@ -1,0 +1,275 @@
+syntax = "proto3";
+
+package openstatus.webhook.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/event/v1/event.proto";
+import "openstatus/webhook/v1/webhook.proto";
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/webhook/v1;webhookv1";
+
+// WebhookService manages the workspace's webhook endpoints and the deliveries
+// sent to them. Each delivery is a POST of an openstatus.event.v1.Event as
+// JSON, signed per Standard Webhooks.
+service WebhookService {
+  // CreateWebhookEndpoint registers an endpoint and returns it with its signing secret.
+  rpc CreateWebhookEndpoint(CreateWebhookEndpointRequest) returns (CreateWebhookEndpointResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument."
+    };
+  }
+
+  // GetWebhookEndpoint retrieves an endpoint by ID, with its signing secret.
+  rpc GetWebhookEndpoint(GetWebhookEndpointRequest) returns (GetWebhookEndpointResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Returns an endpoint with its signing secret, and after a rotation the previous secret with the time it stops signing. Because it reveals the secret it needs notifications:write, not notifications:read."
+    };
+  }
+
+  // ListWebhookEndpoints returns the workspace's endpoints, oldest first, without their secrets.
+  rpc ListWebhookEndpoints(ListWebhookEndpointsRequest) returns (ListWebhookEndpointsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // UpdateWebhookEndpoint edits an endpoint, or disables or re-enables it.
+  rpc UpdateWebhookEndpoint(UpdateWebhookEndpointRequest) returns (UpdateWebhookEndpointResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Edits the URL, description or event types of an endpoint; fields left out are kept. Setting status to disabled stops deliveries: pending ones fail. Setting it to active re-enables an endpoint whatever disabled it; deliveries that failed meanwhile stay failed and can be replayed."
+    };
+  }
+
+  // DeleteWebhookEndpoint removes an endpoint and its deliveries.
+  rpc DeleteWebhookEndpoint(DeleteWebhookEndpointRequest) returns (DeleteWebhookEndpointResponse);
+
+  // RotateWebhookEndpointSecret replaces the signing secret of an endpoint.
+  rpc RotateWebhookEndpointSecret(RotateWebhookEndpointSecretRequest) returns (RotateWebhookEndpointSecretResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Generates a new signing secret. For 24 hours deliveries carry a signature for the new and the previous secret, so receivers can switch over without dropping events."
+    };
+  }
+
+  // SendWebhookTestEvent sends a webhook.test event to one endpoint.
+  rpc SendWebhookTestEvent(SendWebhookTestEventRequest) returns (SendWebhookTestEventResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Records a webhook.test event with empty data and queues one delivery of it to this endpoint, whatever event types it subscribes to. A disabled endpoint fails with failed_precondition. Follow the outcome with GetWebhookDelivery."
+    };
+  }
+
+  // ListWebhookDeliveries returns the deliveries sent to an endpoint, newest first.
+  rpc ListWebhookDeliveries(ListWebhookDeliveriesRequest) returns (ListWebhookDeliveriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (gnostic.openapi.v3.operation) = {
+      description: "Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor."
+    };
+  }
+
+  // GetWebhookDelivery retrieves a delivery with its event and the exact body sent.
+  rpc GetWebhookDelivery(GetWebhookDeliveryRequest) returns (GetWebhookDeliveryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // ReplayWebhookDelivery sends a delivery's event to its endpoint again, as a new delivery.
+  rpc ReplayWebhookDelivery(ReplayWebhookDeliveryRequest) returns (ReplayWebhookDeliveryResponse) {
+    option (gnostic.openapi.v3.operation) = {
+      description: "Queues a new delivery (trigger replay, new ID and so a new webhook-id) of the same event to the same endpoint. The body is the same, so receivers that dedupe on the event id ignore it once handled. A delivery that is still pending, or a disabled endpoint, fails with failed_precondition."
+    };
+  }
+}
+
+// CreateWebhookEndpointRequest is the request to register a webhook endpoint.
+message CreateWebhookEndpointRequest {
+  // HTTPS URL to POST events to (required). Literal private, loopback and
+  // link-local IPs and internal hostnames are rejected.
+  string url = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 2048
+      uri: true
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "https://api.example.com/webhooks/openstatus"}}
+  ];
+
+  // What the endpoint is for (optional, up to 256 characters).
+  optional string description = 2 [(buf.validate.field).string.max_len = 256];
+
+  // Event types to receive (required, at least one). See
+  // openstatus.event.v1.Event.type for the values; webhook.test cannot be
+  // subscribed to.
+  repeated string event_types = 3 [
+    (buf.validate.field).repeated = {
+      min_items: 1
+      max_items: 50
+      items: {
+        string: {max_len: 64}
+      }
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "[\"status_report.created\", \"status_report.updated\"]"}}
+  ];
+}
+
+// CreateWebhookEndpointResponse is the response after registering an endpoint.
+message CreateWebhookEndpointResponse {
+  // The created endpoint, with its signing secret.
+  WebhookEndpoint endpoint = 1;
+}
+
+// GetWebhookEndpointRequest is the request to get an endpoint by ID.
+message GetWebhookEndpointRequest {
+  // ID of the endpoint to retrieve (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// GetWebhookEndpointResponse is the response containing the endpoint.
+message GetWebhookEndpointResponse {
+  // The requested endpoint, with its signing secret.
+  WebhookEndpoint endpoint = 1;
+}
+
+// ListWebhookEndpointsRequest is the request to list endpoints.
+message ListWebhookEndpointsRequest {}
+
+// ListWebhookEndpointsResponse is the response containing the endpoints.
+message ListWebhookEndpointsResponse {
+  // The workspace's endpoints, oldest first, without their secrets.
+  repeated WebhookEndpoint endpoints = 1;
+}
+
+// UpdateWebhookEndpointRequest is the request to edit an endpoint.
+message UpdateWebhookEndpointRequest {
+  option (buf.validate.message).cel = {
+    id: "description_or_clear_description"
+    message: "set either description or clear_description, not both"
+    expression: "!(has(this.description) && has(this.clear_description) && this.clear_description)"
+  };
+
+  // ID of the endpoint to update (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+
+  // New HTTPS URL (optional).
+  optional string url = 2 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 2048
+    uri: true
+  }];
+
+  // New description (optional, up to 256 characters).
+  optional string description = 3 [(buf.validate.field).string.max_len = 256];
+
+  // Set to true to remove the description. Cannot be combined with description.
+  optional bool clear_description = 4;
+
+  // Event types to receive, replacing the current ones (optional). Empty
+  // keeps the current types.
+  repeated string event_types = 5 [(buf.validate.field).repeated = {
+    max_items: 50
+    items: {
+      string: {max_len: 64}
+    }
+  }];
+
+  // Disable (stops deliveries) or re-enable the endpoint (optional).
+  optional WebhookEndpointStatus status = 6 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+// UpdateWebhookEndpointResponse is the response after updating an endpoint.
+message UpdateWebhookEndpointResponse {
+  // The updated endpoint, without its secrets.
+  WebhookEndpoint endpoint = 1;
+}
+
+// DeleteWebhookEndpointRequest is the request to delete an endpoint.
+message DeleteWebhookEndpointRequest {
+  // ID of the endpoint to delete (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// DeleteWebhookEndpointResponse is the response after deleting an endpoint.
+message DeleteWebhookEndpointResponse {
+  // Whether the deletion was successful.
+  bool success = 1;
+}
+
+// RotateWebhookEndpointSecretRequest is the request to rotate an endpoint's signing secret.
+message RotateWebhookEndpointSecretRequest {
+  // ID of the endpoint (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// RotateWebhookEndpointSecretResponse is the response containing the new secret.
+message RotateWebhookEndpointSecretResponse {
+  // The endpoint with its new secret and the previous one.
+  WebhookEndpoint endpoint = 1;
+}
+
+// SendWebhookTestEventRequest is the request to send a test event to an endpoint.
+message SendWebhookTestEventRequest {
+  // ID of the endpoint (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// SendWebhookTestEventResponse is the response containing the queued test delivery.
+message SendWebhookTestEventResponse {
+  // The recorded webhook.test event.
+  openstatus.event.v1.Event event = 1;
+
+  // The queued delivery of it.
+  WebhookDelivery delivery = 2;
+}
+
+// ListWebhookDeliveriesRequest is the request to list an endpoint's deliveries.
+message ListWebhookDeliveriesRequest {
+  // ID of the endpoint (required).
+  string endpoint_id = 1 [(buf.validate.field).string.min_len = 1];
+
+  // Cursor from a previous response's next_cursor.
+  optional string cursor = 2 [(buf.validate.field).string.max_len = 64];
+
+  // Maximum number of deliveries to return (1-100, defaults to 50).
+  optional int32 limit = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+}
+
+// ListWebhookDeliveriesResponse is the response containing deliveries.
+message ListWebhookDeliveriesResponse {
+  // Deliveries, newest first.
+  repeated WebhookDelivery deliveries = 1;
+
+  // Cursor for the next page, unset on the last page.
+  optional string next_cursor = 2;
+}
+
+// GetWebhookDeliveryRequest is the request to get a delivery by ID.
+message GetWebhookDeliveryRequest {
+  // ID of the delivery to retrieve (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// GetWebhookDeliveryResponse is the response containing the delivery.
+message GetWebhookDeliveryResponse {
+  // The requested delivery.
+  WebhookDelivery delivery = 1;
+
+  // The event it sends.
+  openstatus.event.v1.Event event = 2;
+
+  // The exact request body every attempt of the delivery sends and signs.
+  string payload = 3;
+}
+
+// ReplayWebhookDeliveryRequest is the request to replay a delivery.
+message ReplayWebhookDeliveryRequest {
+  // ID of the delivery to replay (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// ReplayWebhookDeliveryResponse is the response containing the new delivery.
+message ReplayWebhookDeliveryResponse {
+  // The new delivery, pending.
+  WebhookDelivery delivery = 1;
+}

@@ -198,8 +198,7 @@ describe("getResponseLogDetails", () => {
     expect(value(data, "DNS")).toBe("0%0 ms");
   });
 
-  // statusCode is nullable, but TableCellNumber renders Number(null) as 0.
-  it.skip("does not show 0 for a missing status code", () => {
+  it("does not show 0 for a missing status code", () => {
     const data = getResponseLogDetails(
       input,
       asFixture<Output>({ ...log, statusCode: null }),

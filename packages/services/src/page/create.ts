@@ -11,6 +11,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
 import { assertWithinLimit } from "../limits";
 import type { Page } from "../types";
+import { emitEvent, emitEvents } from "../webhook/emit";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
@@ -92,6 +93,7 @@ export async function createPage(args: {
       .returning()
       .get();
 
+    let components: { id: number }[] = [];
     if (monitorIds.length > 0) {
       const validMonitors = await validateMonitorIdsActive({
         tx,
@@ -122,7 +124,10 @@ export async function createPage(args: {
           limit: "page-components",
           delta: pageComponentValues.length,
         });
-        await tx.insert(pageComponent).values(pageComponentValues).run();
+        components = await tx
+          .insert(pageComponent)
+          .values(pageComponentValues)
+          .returning({ id: pageComponent.id });
       }
     }
 
@@ -133,6 +138,13 @@ export async function createPage(args: {
       after: row,
       metadata: { slug: row.slug },
     });
+    await emitEvents(tx, ctx, [
+      { type: "status_page.created", data: { status_page: String(row.id) } },
+      ...components.map(({ id }) => ({
+        type: "page_component.created" as const,
+        data: { page_component: String(id) },
+      })),
+    ]);
 
     // `selectPageSchema.parse` normalises the drizzle row into the
     // `Page` shape callers expect: `authEmailDomains` / `allowedIpRanges`
@@ -189,6 +201,10 @@ export async function newPage(args: {
       entityId: row.id,
       after: row,
       metadata: { slug: row.slug, source: "new" },
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.created",
+      data: { status_page: String(row.id) },
     });
 
     // `selectPageSchema.parse` normalises the drizzle row into the

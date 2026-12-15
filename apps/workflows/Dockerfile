@@ -35,6 +35,7 @@ RUN \
     --mount=type=bind,target=packages/regions/package.json,source=packages/regions/package.json \
     --mount=type=bind,target=packages/services/package.json,source=packages/services/package.json \
     --mount=type=bind,target=packages/outbox/package.json,source=packages/outbox/package.json \
+    --mount=type=bind,target=packages/webhook/package.json,source=packages/webhook/package.json \
     --mount=type=bind,target=packages/subscriptions/package.json,source=packages/subscriptions/package.json \
     --mount=type=bind,target=packages/utils/package.json,source=packages/utils/package.json \
     --mount=type=bind,target=packages/tsconfig/package.json,source=packages/tsconfig/package.json \

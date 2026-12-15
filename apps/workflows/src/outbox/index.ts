@@ -10,6 +10,7 @@ import {
 import {
   attachMonitorNotificationHandler,
   attachPageUpdateHandlers,
+  attachWebhookHandlers,
 } from "./handlers";
 
 const logtape = getLogger(["workflow", "outbox"]);
@@ -22,19 +23,22 @@ const logger: OutboxLogger = {
   error: (message, properties) => logtape.error(message, properties),
 };
 
-export type Lane = "alerts" | "fanout" | "subscribers" | "hooks";
+export type Lane = "alerts" | "fanout" | "subscribers" | "hooks" | "webhooks";
 export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
- * `fanout` is the only lane that polls: its rows are written by mutations
- * outside workflows. The fan-out handler wakes `subscribers` (email) and
- * `hooks` (webhook, Slack) in process for the rows it writes.
+ * `fanout` and `webhooks` poll: their rows are written by mutations outside
+ * workflows. The fan-out handler wakes `subscribers` (email) and `hooks`
+ * (webhook, Slack) in process for the rows it writes. `webhooks` carries both
+ * the webhook-event fan-out and the deliveries it writes, and POSTs to
+ * customer URLs like `hooks`.
  */
 export const LANES = {
   alerts: { batch: 20, concurrency: 5 },
   fanout: { batch: 5, concurrency: 5, pollMs: 5_000 },
   subscribers: { batch: 100, concurrency: 2 },
   hooks: { batch: 50, concurrency: 10 },
+  webhooks: { batch: 50, concurrency: 10, pollMs: 5_000 },
 } satisfies Record<Lane, LaneConfig>;
 
 /**
@@ -56,6 +60,7 @@ export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   instance = createOutbox<Lane>({ db, lanes: LANES, logger });
   attachPageUpdateHandlers(instance);
   attachMonitorNotificationHandler(instance);
+  attachWebhookHandlers(instance);
   return instance;
 }
 

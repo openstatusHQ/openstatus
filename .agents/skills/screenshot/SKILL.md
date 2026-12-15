@@ -29,7 +29,7 @@ into `-` (`feat/dashboard-activity-lists` gives
 commit). `--label before` / `--label after` nest a set one level deeper, for
 comparisons. It prints the PNG paths and writes `index.html` in that folder,
 a gallery of every shot in it. Read the PNGs with the Read tool and
-judge against `DESIGN.md`. Files are `<name>.desktop.png` and
+judge against `docs/DESIGN.md`. Files are `<name>.desktop.png` and
 `<name>.mobile.png`, where the name is the path with every run of non-word
 characters turned into `-` (`/incidents/1` gives `incidents-1`). Light only by
 default; `--theme dark` or `--theme both` adds `<name>.<device>.dark.png`.

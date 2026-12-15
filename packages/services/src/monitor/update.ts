@@ -6,6 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
 import type { Monitor } from "../types";
+import { emitEvent, emitEvents } from "../webhook/emit";
 import { heartbeatConfigChanged, syncHeartbeatDeadline } from "./heartbeat";
 import {
   assertHeartbeatNotPublic,
@@ -145,6 +146,10 @@ export async function updateMonitorConfig(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
 
     return selectMonitorSchema.parse(updated);
   });
@@ -230,6 +235,10 @@ export async function updateMonitorGeneral(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
 
     return selectMonitorSchema.parse(updated);
   });
@@ -261,6 +270,10 @@ export async function updateMonitorRetry(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -289,6 +302,10 @@ export async function updateMonitorFollowRedirects(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
@@ -323,6 +340,10 @@ export async function updateMonitorOtel(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -355,6 +376,10 @@ export async function updateMonitorResponseTime(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
@@ -441,5 +466,13 @@ export async function bulkUpdateMonitors(args: {
         after: await monitorAuditSnapshot(updated),
       });
     }
+    await emitEvents(
+      tx,
+      ctx,
+      updatedRows.map(({ id }) => ({
+        type: "monitor.updated" as const,
+        data: { monitor: String(id) },
+      })),
+    );
   });
 }

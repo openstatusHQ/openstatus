@@ -39,6 +39,13 @@ DO NOT restate that data in your reply — no markdown tables, no bullet recaps 
 Exception: after get_doc_page, get_content_page or get_playbook, DO synthesize an answer from the page content — the answer is the point; just don't paste the whole page.`
       : "";
 
+  const webhookSection = `Webhook events:
+- list_events and get_event read what openstatus recorded about status reports, maintenances, incidents, monitors, status pages, page components, notification channels and private locations. Events are thin: a type plus resource ids under \`data\`. Fetch the resource itself with get_status_report, get_maintenance, get_incident or get_monitor; find the others by id in list_status_pages, list_page_components, list_notifications or list_private_locations. list_event_types lists the types and what emits each.
+- Endpoints: list_webhook_endpoints, create_webhook_endpoint, update_webhook_endpoint (\`status\` disabled / active pauses and resumes it), delete_webhook_endpoint. The signing secret is never available in chat: after create_webhook_endpoint, tell the user to reveal it in the dashboard for their receiver.
+- "why didn't my receiver get it?" → list_webhook_deliveries for that endpoint. replay_webhook_delivery resends a settled delivery; send_webhook_test_event sends a webhook.test to check the receiver.
+
+`;
+
   const preamble = opts.preamble ? `${opts.preamble}\n\n` : "";
   const appendix = opts.appendix ? `\n\n${opts.appendix}` : "";
 
@@ -65,7 +72,7 @@ Managed incidents (internal):
   const approvalSection =
     opts.surface === "dashboard"
       ? `How approval works here (every write tool except add_incident_note):
-Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
+Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook, replay_webhook_delivery, send_webhook_test_event) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
 - Call the tool as soon as you have the ids and values it needs (after the read calls the rules above require).
 - NEVER write the draft out as text, and NEVER end your turn with "Should I apply it?" or otherwise ask for Apply / Cancel confirmation in text. The card already asks. The only yes/no question you may ask in text is the notify decision, and only when the notify rule below calls for it.
 - Ask in text only when you cannot build the call: an ambiguous status page, an unclear component impact, a missing date or slug, or the notify decision (see below).
@@ -120,7 +127,7 @@ Read before you write (update_monitor, update_status_page, update_page_component
 Notification channels:
 - list_notifications shows what's configured, including which monitors each channel is wired to. Use it to advise the user ("PagerDuty is attached to monitor 17, so on-call will page"). Link a channel to a monitor with update_monitor { notificationIds }. The agent has NO send-notification tool and cannot create channels — actually triggering an alert happens outside chat.
 
-Docs knowledge base:
+${webhookSection}Docs knowledge base:
 - For questions about how openstatus itself works (features, configuration, CLI, API, plans), call search_docs BEFORE answering — never answer product questions from memory.
 - Reformulate the question into keyword queries. If the first search misses, retry once with different terms or type: "guides". "When did X ship?" → type: "changelog".
 - For the best 1-2 hits, call get_doc_page and ground your answer in that content. ALWAYS cite the page URL(s) in your reply as markdown links.
@@ -193,6 +200,11 @@ const INTERNAL_WRITE_TOOLS = [
   "update_playbook",
   "create_monitor",
   "update_monitor",
+  "create_webhook_endpoint",
+  "update_webhook_endpoint",
+  "delete_webhook_endpoint",
+  "replay_webhook_delivery",
+  "send_webhook_test_event",
 ];
 
 const NOTIFY_TOOLS = [

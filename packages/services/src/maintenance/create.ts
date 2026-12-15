@@ -10,6 +10,7 @@ import {
 import { ConflictError } from "../errors";
 import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { Maintenance, MaintenanceUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   assertPageInWorkspace,
   updatePageComponentAssociations,
@@ -106,6 +107,18 @@ export async function createMaintenance(args: {
       entityId: initialUpdate.id,
       after: initialUpdate,
       metadata: { maintenanceId: record.id },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance.created",
+      data: { maintenance: String(record.id) },
+    });
+    await emitEvent(tx, ctx, {
+      type: "maintenance_update.created",
+      data: {
+        maintenance_update: String(initialUpdate.id),
+        maintenance: String(record.id),
+      },
     });
 
     return { maintenance: record, initialUpdate };

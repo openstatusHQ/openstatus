@@ -1,0 +1,137 @@
+syntax = "proto3";
+
+package openstatus.webhook.v1;
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/webhook/v1;webhookv1";
+
+// WebhookEndpointStatus is whether an endpoint receives deliveries.
+enum WebhookEndpointStatus {
+  WEBHOOK_ENDPOINT_STATUS_UNSPECIFIED = 0;
+  WEBHOOK_ENDPOINT_STATUS_ACTIVE = 1;
+  WEBHOOK_ENDPOINT_STATUS_DISABLED = 2;
+}
+
+// WebhookEndpointDisabledReason is why an endpoint is disabled.
+enum WebhookEndpointDisabledReason {
+  WEBHOOK_ENDPOINT_DISABLED_REASON_UNSPECIFIED = 0;
+  // Disabled with UpdateWebhookEndpoint or from the dashboard.
+  WEBHOOK_ENDPOINT_DISABLED_REASON_MANUAL = 1;
+  // A delivery kept failing for 24 hours with no successful delivery since.
+  WEBHOOK_ENDPOINT_DISABLED_REASON_FAILING = 2;
+  // The endpoint answered 410 Gone.
+  WEBHOOK_ENDPOINT_DISABLED_REASON_GONE = 3;
+}
+
+// WebhookDeliveryTrigger is what created a delivery.
+enum WebhookDeliveryTrigger {
+  WEBHOOK_DELIVERY_TRIGGER_UNSPECIFIED = 0;
+  // An event the endpoint subscribes to.
+  WEBHOOK_DELIVERY_TRIGGER_EVENT = 1;
+  // ReplayWebhookDelivery.
+  WEBHOOK_DELIVERY_TRIGGER_REPLAY = 2;
+  // SendWebhookTestEvent.
+  WEBHOOK_DELIVERY_TRIGGER_TEST = 3;
+}
+
+// WebhookDeliveryStatus is the outcome of a delivery.
+enum WebhookDeliveryStatus {
+  WEBHOOK_DELIVERY_STATUS_UNSPECIFIED = 0;
+  // Not delivered yet; attempts are retried with backoff for up to 24 hours.
+  WEBHOOK_DELIVERY_STATUS_PENDING = 1;
+  // The endpoint answered with a 2xx status.
+  WEBHOOK_DELIVERY_STATUS_SUCCESS = 2;
+  // Retries ran out, the endpoint answered 410, or it was disabled or deleted.
+  WEBHOOK_DELIVERY_STATUS_FAILED = 3;
+}
+
+// WebhookEndpoint is a URL the workspace's events are sent to, signed per
+// Standard Webhooks (webhook-id, webhook-timestamp and webhook-signature
+// headers).
+message WebhookEndpoint {
+  // Unique identifier for the endpoint.
+  string id = 1;
+
+  // HTTPS URL the events are POSTed to.
+  string url = 2;
+
+  // What the endpoint is for.
+  optional string description = 3;
+
+  // Event types the endpoint receives. See openstatus.event.v1.Event.type for
+  // the values.
+  repeated string event_types = 4;
+
+  // Whether the endpoint receives deliveries.
+  WebhookEndpointStatus status = 5;
+
+  // Why the endpoint is disabled (set while disabled).
+  optional WebhookEndpointDisabledReason disabled_reason = 6;
+
+  // Timestamp when the endpoint was disabled (RFC 3339 format, set while disabled).
+  optional string disabled_at = 7;
+
+  // Signing secret, `whsec_` followed by the base64 key. Only set by
+  // CreateWebhookEndpoint, GetWebhookEndpoint and RotateWebhookEndpointSecret.
+  optional string secret = 8;
+
+  // The secret before the last rotation, set once the endpoint has been
+  // rotated. Deliveries are signed with it too until
+  // previous_secret_expires_at, 24 hours after the rotation. Only set where
+  // secret is.
+  optional string previous_secret = 9;
+
+  // Timestamp when previous_secret stops signing (RFC 3339 format); it may
+  // be in the past.
+  optional string previous_secret_expires_at = 10;
+
+  // Timestamp when the endpoint was created (RFC 3339 format).
+  string created_at = 11;
+
+  // Timestamp when the endpoint was last updated (RFC 3339 format).
+  string updated_at = 12;
+}
+
+// WebhookDelivery is one event sent to one endpoint, with the outcome of its
+// latest attempt. Its ID is the webhook-id header, stable across the retries
+// of the delivery; a replay is a new delivery with a new ID.
+message WebhookDelivery {
+  // Unique identifier for the delivery.
+  string id = 1;
+
+  // ID of the event sent (openstatus.event.v1.EventService.GetEvent).
+  string event_id = 2;
+
+  // Type of the event sent.
+  string event_type = 3;
+
+  // ID of the endpoint the event was sent to.
+  string endpoint_id = 4;
+
+  // What created the delivery.
+  WebhookDeliveryTrigger trigger = 5;
+
+  // Outcome of the delivery.
+  WebhookDeliveryStatus status = 6;
+
+  // Number of attempts made so far.
+  int32 attempts = 7;
+
+  // HTTP status of the latest attempt's response.
+  optional int32 response_status = 8;
+
+  // Body of the latest attempt's response, truncated to 1024 characters.
+  optional string response_body = 9;
+
+  // Why the latest attempt failed (network error, timeout, blocked URL,
+  // endpoint disabled).
+  optional string last_error = 10;
+
+  // Timestamp of the latest attempt (RFC 3339 format).
+  optional string last_attempt_at = 11;
+
+  // Timestamp when the delivery succeeded or failed for good (RFC 3339 format).
+  optional string completed_at = 12;
+
+  // Timestamp when the delivery was created (RFC 3339 format).
+  string created_at = 13;
+}

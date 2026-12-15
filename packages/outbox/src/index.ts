@@ -7,6 +7,7 @@ export type {
   DrainSummary,
   EnqueueInput,
   Handler,
+  KindBackoff,
   KindDefinition,
   LaneConfig,
   OutboxLogger,

@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
+import { emitEvents } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { DeleteMaintenanceInput } from "./schemas";
 
@@ -28,7 +29,7 @@ export async function deleteMaintenance(args: {
     });
 
     // the cascade removes the updates; nothing may be sent for them after
-    await forgetCascadedPageUpdates({
+    const { maintenance_update: updates } = await forgetCascadedPageUpdates({
       tx,
       scope: { maintenanceId: existing.id },
     });
@@ -40,5 +41,19 @@ export async function deleteMaintenance(args: {
       entityId: existing.id,
       before: existing,
     });
+
+    await emitEvents(tx, ctx, [
+      {
+        type: "maintenance.deleted",
+        data: { maintenance: String(existing.id) },
+      },
+      ...updates.map(({ id }) => ({
+        type: "maintenance_update.deleted" as const,
+        data: {
+          maintenance_update: String(id),
+          maintenance: String(existing.id),
+        },
+      })),
+    ]);
   });
 }

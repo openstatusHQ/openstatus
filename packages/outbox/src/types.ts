@@ -44,6 +44,14 @@ export type KindDefinition<TPayload> = {
   deadlineSeconds: number;
   /** How long a settled row of this kind is kept. */
   retentionDays: number;
+  /** The wait before a retry; defaults to 1 s doubling up to 30 s. */
+  backoff?: KindBackoff;
+};
+
+/** `min(baseSeconds × 2^attempt, capSeconds)`, jittered over its upper half. */
+export type KindBackoff = {
+  baseSeconds: number;
+  capSeconds: number;
 };
 
 export type EnqueueInput<TPayload> = {

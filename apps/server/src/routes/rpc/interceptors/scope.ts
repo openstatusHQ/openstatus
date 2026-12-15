@@ -14,7 +14,9 @@ export const RPC_SERVICE_GROUP: Record<string, ScopeGroup> = {
   "openstatus.incident.v1.IncidentService": "incidents",
   "openstatus.maintenance.v1.MaintenanceService": "incidents",
   "openstatus.playbook.v1.PlaybookService": "incidents",
+  "openstatus.event.v1.EventService": "incidents",
   "openstatus.notification.v1.NotificationService": "notifications",
+  "openstatus.webhook.v1.WebhookService": "notifications",
 };
 
 /**
@@ -31,22 +33,27 @@ export const RPC_METHOD_GROUP: Record<string, ScopeGroup> = {
   "openstatus.status_page.v1.StatusPageService/ListSubscribers": "subscribers",
 };
 
+/** Reads that return a credential, so they need the group's `:write`. */
+export const RPC_WRITE_SCOPED_READS = new Set([
+  "openstatus.webhook.v1.WebhookService/GetWebhookEndpoint",
+]);
+
 /**
  * Scope a method needs, or `null` for unmapped services. Reads are the
  * methods the proto marks `NO_SIDE_EFFECTS`, with the `Get*`/`List*` prefix
- * as a fallback.
+ * as a fallback, minus `RPC_WRITE_SCOPED_READS`.
  */
 export function requiredScopeFor(
   serviceTypeName: string,
   method: { name: string; idempotency?: MethodOptions_IdempotencyLevel },
 ): RequiredScope | null {
-  const group =
-    RPC_METHOD_GROUP[`${serviceTypeName}/${method.name}`] ??
-    RPC_SERVICE_GROUP[serviceTypeName];
+  const key = `${serviceTypeName}/${method.name}`;
+  const group = RPC_METHOD_GROUP[key] ?? RPC_SERVICE_GROUP[serviceTypeName];
   if (!group) return null;
   const read =
-    method.idempotency === MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS ||
-    /^(Get|List)[A-Z]/.test(method.name);
+    !RPC_WRITE_SCOPED_READS.has(key) &&
+    (method.idempotency === MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS ||
+      /^(Get|List)[A-Z]/.test(method.name));
   return `${group}:${read ? "read" : "write"}`;
 }
 

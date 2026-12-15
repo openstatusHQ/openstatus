@@ -49,6 +49,14 @@ tags:
     description: |
       Read and write the team's playbooks: how they run incidents, write on the status
       page, schedule maintenance and write postmortems. One playbook per slug.
+  - name: WebhookService
+    description: |
+      Register webhook endpoints that receive the workspace's events, signed per Standard
+      Webhooks, and inspect and replay the deliveries sent to them.
+  - name: EventService
+    description: |
+      Read the workspace's events: what changed on status reports, maintenances and
+      incidents. The same envelope webhook endpoints receive.
   - name: MaintenanceService
     description: |
       Schedule maintenance windows for status page components. Subscribers can be

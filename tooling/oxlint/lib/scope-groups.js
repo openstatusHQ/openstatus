@@ -42,7 +42,7 @@ export function takesServiceContext(param) {
   );
 }
 
-/** Service folder → scope group, mirroring SCOPES.md. */
+/** Service folder → scope group, mirroring docs/SCOPES.md. */
 export const FOLDER_GROUP = {
   monitor: "monitors",
   "monitor-tag": "monitors",

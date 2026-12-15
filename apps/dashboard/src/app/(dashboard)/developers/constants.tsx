@@ -1,5 +1,8 @@
 import type { IconType } from "@openstatus/icons";
-import { ApiKey, Terminal } from "@openstatus/icons";
+import { ApiKey, Terminal, Webhook } from "@openstatus/icons";
+
+export const WEBHOOKS_DOCS =
+  "https://www.openstatus.dev/docs/reference/webhooks";
 
 export const DEVELOPER_TABS: {
   value: string;
@@ -12,6 +15,12 @@ export const DEVELOPER_TABS: {
     label: "API Keys",
     icon: ApiKey,
     docs: "https://api.openstatus.dev/openapi",
+  },
+  {
+    value: "webhooks",
+    label: "Webhooks",
+    icon: Webhook,
+    docs: WEBHOOKS_DOCS,
   },
   {
     value: "cli",

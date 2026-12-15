@@ -238,6 +238,26 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
     event: Events.TestNotification,
   },
 
+  // WebhookService
+  "openstatus.webhook.v1.WebhookService/CreateWebhookEndpoint": {
+    event: Events.CreateWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/UpdateWebhookEndpoint": {
+    event: Events.UpdateWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/DeleteWebhookEndpoint": {
+    event: Events.DeleteWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/RotateWebhookEndpointSecret": {
+    event: Events.RotateWebhookEndpointSecret,
+  },
+  "openstatus.webhook.v1.WebhookService/SendWebhookTestEvent": {
+    event: Events.SendWebhookTestEvent,
+  },
+  "openstatus.webhook.v1.WebhookService/ReplayWebhookDelivery": {
+    event: Events.ReplayWebhookDelivery,
+  },
+
   // PrivateLocationService
   "openstatus.private_location.v1.PrivateLocationService/CreatePrivateLocation":
     {

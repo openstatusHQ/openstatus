@@ -8,8 +8,9 @@ import {
   statusReportUpdateToPageComponents,
 } from "@openstatus/db/src/schema";
 
-import type { DB } from "../context";
+import type { DB, ServiceContext } from "../context";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 
 export type ValidatedPageComponents = {
   componentIds: number[];
@@ -303,4 +304,36 @@ export async function getPageComponentIdsForReport(
     .where(eq(statusReportsToPageComponents.statusReportId, statusReportId))
     .all();
   return rows.map((r) => r.pageComponentId);
+}
+
+/**
+ * `status_report_update.<verb>` for a change to one update, then the report's
+ * `updated`: the report a receiver fetches holds its updates.
+ */
+export async function emitStatusReportUpdateChanged(
+  tx: DB,
+  ctx: ServiceContext,
+  verb: "created" | "updated" | "deleted",
+  update: { id: number; statusReportId: number },
+): Promise<void> {
+  await emitEvent(tx, ctx, {
+    type: `status_report_update.${verb}`,
+    data: {
+      status_report_update: String(update.id),
+      status_report: String(update.statusReportId),
+    },
+  });
+  await emitStatusReportChanged(tx, ctx, update.statusReportId);
+}
+
+/** `status_report.updated` for a change to the report itself. */
+export async function emitStatusReportChanged(
+  tx: DB,
+  ctx: ServiceContext,
+  statusReportId: number,
+): Promise<void> {
+  await emitEvent(tx, ctx, {
+    type: "status_report.updated",
+    data: { status_report: String(statusReportId) },
+  });
 }

@@ -6,6 +6,7 @@ import NextLink from "next/link";
 
 import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
 import { Code } from "@/components/common/code";
+import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { Note, NoteButton } from "@/components/common/note/note";
@@ -277,6 +278,21 @@ const tools = [
     ],
   },
   {
+    group: "Webhooks",
+    items: [
+      "list_event_types",
+      "list_events",
+      "get_event",
+      "list_webhook_endpoints",
+      "list_webhook_deliveries",
+      "create_webhook_endpoint",
+      "update_webhook_endpoint",
+      "delete_webhook_endpoint",
+      "replay_webhook_delivery",
+      "send_webhook_test_event",
+    ],
+  },
+  {
     group: "Content",
     items: [
       "search_docs",
@@ -379,16 +395,12 @@ export default function Page() {
           Publishing tools always ask whether to notify subscribers before they
           run. Nothing is sent without an explicit yes.
         </Note>
-        <Stack as="ul" gap="2">
-          {prompts.map((item) => (
-            <Stack as="li" gap="0.5" key={item.prompt}>
-              <Text as="p" tone="muted" size="xs">
-                {item.description}
-              </Text>
-              <Code>{item.prompt}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={prompts.map((item) => ({
+            label: item.description,
+            code: item.prompt,
+          }))}
+        />
       </Section>
       <Section id="tools">
         <SectionHeader>
@@ -403,16 +415,12 @@ export default function Page() {
             carry no workspace data.
           </SectionDescription>
         </SectionHeader>
-        <Stack as="ul" gap="2">
-          {tools.map((tool) => (
-            <Stack as="li" gap="0.5" key={tool.group}>
-              <Text as="p" tone="muted" size="xs">
-                {tool.group}
-              </Text>
-              <Code>{tool.items.join("\n")}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={tools.map((tool) => ({
+            label: tool.group,
+            code: tool.items.join("\n"),
+          }))}
+        />
       </Section>
     </SectionGroup>
   );

@@ -256,6 +256,7 @@ export const docsNav: DocsNavSection[] = [
       { slug: "reference/api-rate-limits", label: "API Rate Limits" },
       { slug: "reference/cli-reference", label: "CLI Reference" },
       { slug: "reference/mcp-server", label: "MCP Server" },
+      { slug: "reference/webhooks", label: "Webhooks" },
       { slug: "reference/dns-monitor", label: "DNS Monitor Reference" },
       { slug: "reference/grpc-monitor", label: "gRPC Monitor Reference" },
       {

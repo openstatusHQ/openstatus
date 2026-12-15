@@ -46,6 +46,12 @@ jobs:
       - name: 🧰 Agent tool lists
         run: pnpm check:agent-tools
 
+      - name: 🧾 Audit log table
+        run: pnpm check:audit-logs
+
+      - name: 📨 Event tables
+        run: pnpm check:events
+
       - name: 📡 RPC maps
         run: pnpm check:rpc
 

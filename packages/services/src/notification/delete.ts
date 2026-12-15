@@ -4,6 +4,7 @@ import { notification } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { emitEvent } from "../webhook/emit";
 import { getNotificationInWorkspace } from "./internal";
 import { DeleteNotificationInput } from "./schemas";
 
@@ -33,6 +34,10 @@ export async function deleteNotification(args: {
       entityType: "notification",
       entityId: existing.id,
       before: existing,
+    });
+    await emitEvent(tx, ctx, {
+      type: "notification.deleted",
+      data: { notification: String(existing.id) },
     });
   });
 }

@@ -10,6 +10,7 @@ import {
 } from "../context";
 import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { MaintenanceUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { AddMaintenanceUpdateInput } from "./schemas";
 
@@ -58,6 +59,18 @@ export async function addMaintenanceUpdate(args: {
       entityId: created.id,
       after: created,
       metadata: { maintenanceId: record.id },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance_update.created",
+      data: {
+        maintenance_update: String(created.id),
+        maintenance: String(record.id),
+      },
+    });
+    await emitEvent(tx, ctx, {
+      type: "maintenance.updated",
+      data: { maintenance: String(record.id) },
     });
 
     return created;

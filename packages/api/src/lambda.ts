@@ -6,6 +6,7 @@ import { slackUserRouter } from "./router/slackUser";
 import { ssoRouter } from "./router/sso";
 import { stripeRouter } from "./router/stripe";
 import { subscriberNotificationRouter } from "./router/subscriber-notification";
+import { webhookEndpointRouter } from "./router/webhookEndpoint";
 import { createTRPCRouter } from "./trpc";
 // Deployed to /trpc/lambda/**
 export const lambdaRouter = createTRPCRouter({
@@ -17,6 +18,7 @@ export const lambdaRouter = createTRPCRouter({
   blob: blobRouter,
   subscriberNotification: subscriberNotificationRouter,
   sso: ssoRouter,
+  webhookEndpoint: webhookEndpointRouter,
 });
 
 export { stripe } from "./router/stripe/shared";

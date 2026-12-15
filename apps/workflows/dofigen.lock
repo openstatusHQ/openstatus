@@ -78,6 +78,8 @@ effective: |
         source: packages/services/package.json
       - target: packages/outbox/package.json
         source: packages/outbox/package.json
+      - target: packages/webhook/package.json
+        source: packages/webhook/package.json
       - target: packages/subscriptions/package.json
         source: packages/subscriptions/package.json
       - target: packages/utils/package.json
@@ -227,6 +229,7 @@ resources:
             - packages/regions/package.json
             - packages/services/package.json
             - packages/outbox/package.json
+            - packages/webhook/package.json
             - packages/subscriptions/package.json
             - packages/utils/package.json
             - packages/tsconfig/package.json

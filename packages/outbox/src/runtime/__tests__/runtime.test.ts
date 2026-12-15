@@ -9,7 +9,7 @@ import type {
   Store,
 } from "../../types";
 import { createOutboxEngine } from "../engine";
-import { laneWorstCaseMs, leaseSeconds } from "../timing";
+import { backoffMs, laneWorstCaseMs, leaseSeconds } from "../timing";
 import { createMemoryStore } from "./memory-store";
 
 const START = Date.UTC(2026, 11, 14, 12, 0, 0);
@@ -438,6 +438,68 @@ describe("retry", () => {
 
     const summary = await outbox.drain("alerts");
     expect(summary.nextRetryMs).toBe(30_000);
+  });
+
+  const slowKind: KindDefinition<Payload> = {
+    ...kind("test.slow", "alerts"),
+    backoff: { baseSeconds: 60, capSeconds: 4 * 60 * 60 },
+  };
+  const failing = {
+    deliver: async (): Promise<DeliveryOutcome> => {
+      throw new Error("endpoint down");
+    },
+  };
+
+  test("a kind's own backoff sets the wait", async () => {
+    const { outbox, insert, rows } = setup({ random: () => 0 });
+    outbox.handle(slowKind, failing);
+    const row = insert({ kind: slowKind.kind, payload: { n: 1 } });
+
+    const summary = await outbox.drain("alerts");
+
+    // attempts is 1 after the claim: ceiling 120s, jitter 0 → 60s.
+    expect(summary).toMatchObject({ retried: 1, nextRetryMs: 60_000 });
+    expect(rows.get(row.id)).toMatchObject({
+      deliveryStatus: "pending",
+      nextAttemptAt: START / 1000 + 60,
+    });
+  });
+
+  test("a kind's own backoff is capped at its capSeconds", async () => {
+    const { outbox, insert } = setup({ random: () => 1 });
+    outbox.handle(slowKind, failing);
+    insert({
+      kind: slowKind.kind,
+      payload: { n: 1 },
+      attempts: 20,
+      deadlineAt: START / 1000 + 24 * 60 * 60,
+    });
+
+    const summary = await outbox.drain("alerts");
+    expect(summary.nextRetryMs).toBe(4 * 60 * 60 * 1000);
+  });
+
+  test("a kind's own backoff decides when a retry is past the deadline", async () => {
+    const { outbox, insert, deadLetters } = setup({ random: () => 0 });
+    outbox.handle(slowKind, failing);
+    // The default backoff (1s) would retry; this kind's 60s lands past it.
+    insert({
+      kind: slowKind.kind,
+      payload: { n: 1 },
+      deadlineAt: START / 1000 + 30,
+    });
+
+    const summary = await outbox.drain("alerts");
+    expect(summary).toMatchObject({ dead: 1, retried: 0 });
+    expect(deadLetters[0]?.error).toContain("endpoint down");
+  });
+
+  test("the default backoff is unchanged: 1s doubling, capped at 30s", () => {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const ceiling = Math.min(1000 * 2 ** attempt, 30_000);
+      expect(backoffMs(attempt, () => 0)).toBe(ceiling / 2);
+      expect(backoffMs(attempt, () => 1)).toBe(ceiling);
+    }
   });
 
   test("a retry that would land past the deadline is a dead letter", async () => {

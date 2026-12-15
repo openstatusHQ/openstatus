@@ -15,6 +15,7 @@ import { registerPageTools } from "./tools/page";
 import { registerPlaybookTools } from "./tools/playbook";
 import { registerPrivateLocationTools } from "./tools/private-location";
 import { registerStatusReportTools } from "./tools/status-report";
+import { registerWebhookTools } from "./tools/webhook";
 import { registerWorkspaceTools } from "./tools/workspace";
 
 type McpRegistrar = (server: McpServer, ctx: ServiceContext) => void;
@@ -56,6 +57,7 @@ export function createMcpServer(
   registerPlaybookTools(server, ctx);
   registerMonitorTools(server, ctx);
   registerNotificationTools(server, ctx);
+  registerWebhookTools(server, ctx);
   registerPrivateLocationTools(server, ctx);
   registerWorkspaceTools(server, ctx);
   registerAuditTools(server, ctx);

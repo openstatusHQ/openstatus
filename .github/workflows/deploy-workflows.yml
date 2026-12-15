@@ -11,6 +11,7 @@ on:
       - "packages/tsconfig/**"
       - "packages/notifications/**"
       - "packages/outbox/**"
+      - "packages/webhook/**"
       - "packages/services/**"
       - "packages/subscriptions/**"
       - "package.json"

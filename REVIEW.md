@@ -10,7 +10,7 @@ ratchet metric or a `check:*` script; `/retro` proposes which.
 ## What not to report
 
 `pnpm verify` is CI's `Check` job. Formatting, lint, types, tRPC naming and
-tracking, scope tables, agent tool lists, RPC maps, toolchain pins, the migration
+tracking, scope, audit-log and event tables, agent tool lists, RPC maps, toolchain pins, the migration
 count, design-token classes and escape hatches without a reason are held there. Do not repeat them in a review.
 
 ## Rules not covered by checks

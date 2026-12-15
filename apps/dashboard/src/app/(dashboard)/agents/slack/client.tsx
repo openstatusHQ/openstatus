@@ -1,11 +1,9 @@
 "use client";
 
 import { Info } from "@openstatus/icons";
-import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 
-import { Code } from "@/components/common/code";
+import { CodeList } from "@/components/common/code-list";
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
 import {
@@ -110,16 +108,12 @@ export function Client() {
           Mention the @openstatus bot to trigger a response. This keeps threads
           clean without the bot spamming your team.
         </Note>
-        <Stack as="ul" gap="2">
-          {messages.map((message, i) => (
-            <Stack as="li" gap="0.5" key={i}>
-              <Text as="p" tone="muted" size="xs">
-                {message.description}
-              </Text>
-              <Code>{message.message}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={messages.map((message) => ({
+            label: message.description,
+            code: message.message,
+          }))}
+        />
       </Section>
       <Section id="commands">
         <SectionHeader>
@@ -134,16 +128,12 @@ export function Client() {
           Subscribing also joins the bot to the channel. Private channels
           require /invite @openstatus first.
         </Note>
-        <Stack as="ul" gap="2">
-          {commands.map((command, i) => (
-            <Stack as="li" gap="0.5" key={i}>
-              <Text as="p" tone="muted" size="xs">
-                {command.description}
-              </Text>
-              <Code>{command.command}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={commands.map((command) => ({
+            label: command.description,
+            code: command.command,
+          }))}
+        />
       </Section>
     </SectionGroup>
   );

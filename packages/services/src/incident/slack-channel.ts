@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ConflictError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   appendIncidentEvent,
   assertNotClosed,
@@ -76,6 +77,10 @@ export async function bindIncidentSlackChannel(args: {
       after: updated,
       metadata: { slackTeamId: input.teamId, slackChannelId: input.channelId },
     });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
+    });
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,
       type: "slack_channel_bound",
@@ -117,6 +122,10 @@ export async function unbindIncidentSlackChannel(args: {
       entityId: updated.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
     });
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,

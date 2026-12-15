@@ -206,6 +206,7 @@ catalog:
   sharp: 0.35.5
   slugify: 1.6.9
   sonner: 2.0.8
+  standardwebhooks: 1.4.2
   stripe: 22.6.2
   sugar-high: 2.7.0
   superjson: 2.2.7

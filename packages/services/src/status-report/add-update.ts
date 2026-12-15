@@ -15,6 +15,7 @@ import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
+  emitStatusReportUpdateChanged,
   getCurrentImpactsForReport,
   getReportInWorkspace,
   insertUpdateComponentImpacts,
@@ -141,6 +142,8 @@ export async function addStatusReportUpdate(args: {
       after: withComponentImpacts(newUpdate, writtenImpacts),
       metadata: { statusReportId: report.id },
     });
+
+    await emitStatusReportUpdateChanged(tx, ctx, "created", newUpdate);
 
     return { statusReport: updatedReport, statusReportUpdate: newUpdate };
   });

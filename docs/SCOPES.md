@@ -22,16 +22,16 @@ mount. Lint (`openstatus/services-no-legacy-scope`) rejects a bare `"read"` /
 | `monitors:write` | yes | itself, `write`, `*` | create, update, delete monitors and private locations; link tags and notification channels; on-demand checks and probes; open, auto-resolve, acknowledge, resolve, excuse or unexcuse monitor incidents; freeze uptime; create, update, end, delete maintenance windows |
 | `pages:read` | yes | itself, `pages:write`, `read`, `write`, `*` | list pages and components, slug and custom-domain lookups, import preview |
 | `pages:write` | yes | itself, `write`, `*` | create, update, delete pages, components and groups; provider import (also needs `monitors:write` and `incidents:write`, plus `subscribers:write` when subscribers are included) |
-| `incidents:read` | yes | itself, `incidents:write`, `read`, `write`, `*` | list status reports, managed incidents, their events, postmortems, maintenances, playbooks; subscriber delivery status and failures of an update |
+| `incidents:read` | yes | itself, `incidents:write`, `read`, `write`, `*` | list status reports, managed incidents, their events, postmortems, maintenances, playbooks; subscriber delivery status and failures of an update; webhook events (a delivery's own event is also readable with `notifications:read`) |
 | `incidents:write` | yes | itself, `write`, `*` | every mutation on status reports, updates, managed incidents, postmortems, maintenances, and their notifications; create, update, delete playbooks (the text the agent follows) |
-| `notifications:read` | yes | itself, `notifications:write`, `read`, `write`, `*` | list notification channels (credentials never returned) |
-| `notifications:write` | yes | itself, `write`, `*` | create, update, delete channels; send a test notification |
+| `notifications:read` | yes | itself, `notifications:write`, `read`, `write`, `*` | list notification channels (credentials never returned); list webhook endpoints (secrets never returned) and their deliveries, each with its event's type, and read one delivery with its event (type and ids) and the exact body sent |
+| `notifications:write` | yes | itself, `write`, `*` | create, update, delete channels; send a test notification; create, reveal, update, rotate the secret of, delete webhook endpoints; send a test event; replay a delivery |
 | `subscribers:read` | yes | itself, `subscribers:write`, `read`, `write`, `*` | list and count subscribers (emails, webhook targets); the recipients of failed deliveries |
 | `subscribers:write` | yes | itself, `write`, `*` | create, update, unsubscribe, delete subscribers; test webhooks |
 | `read` | yes, legacy | itself, `write`, `*` | every `<group>:read`; the audit-log verbs and tools (snapshots span every group) |
 | `write` | yes, legacy | itself, `*` | every `<group>:read` and `<group>:write`. Full access for Terraform, the CLI and CI |
 | `*` | no | itself | super-admin token and dev keys only. Satisfies everything, including `admin` |
-| `admin` | never held | `*` | required by workspace, billing, members, invitations, API keys, OAuth clients, SSO, integrations and account deletion. No key or grant can reach these |
+| `admin` | never held | `*` | required by workspace, billing, members, invitations, API keys, OAuth clients, SSO, integrations, and account deletion. No key or grant can reach these |
 | `any` | never held | any non-empty credential | public content and docs tools, `get_workspace`, `submit_feedback`, `/v1/whoami` |
 
 Matching lives in one place, `packages/services/src/auth/matches-scope.ts`.
@@ -53,7 +53,7 @@ key form read it.
 | --- | --- | --- |
 | Service verbs | `requireScope(ctx, …)` first line of every exported verb | see the table below |
 | V1 REST | `requireGroupScope(group)` per sub-router, `GET`/`HEAD` → `:read`, else `:write` | `/monitor`, `/check` → monitors · `/page` → pages · `/status_report`, `/status_report_update`, `/incident`, `/maintenance` → incidents · `/notification` → notifications · `/page_subscriber` → subscribers · `/whoami` → `any` |
-| RPC (ConnectRPC) | `scopeInterceptor` after auth, then the service verb | `MonitorService`, `PrivateLocationService` → monitors · `StatusPageService` → pages, except methods matching `/subscri/i` → subscribers · `StatusReportService`, `IncidentService`, `MaintenanceService`, `PlaybookService` → incidents · `NotificationService` → notifications · `HealthService` unmapped. Read = proto `NO_SIDE_EFFECTS` or `Get*`/`List*` |
+| RPC (ConnectRPC) | `scopeInterceptor` after auth, then the service verb | `MonitorService`, `PrivateLocationService` → monitors · `StatusPageService` → pages, except methods matching `/subscri/i` → subscribers · `StatusReportService`, `IncidentService`, `MaintenanceService`, `PlaybookService`, `EventService` → incidents · `NotificationService`, `WebhookService` → notifications · `HealthService` unmapped. Read = proto `NO_SIDE_EFFECTS` or `Get*`/`List*`, except the reads in `RPC_WRITE_SCOPED_READS` that return a credential (`GetWebhookEndpoint`), which need `:write` |
 | MCP, dashboard chat, Slack | tool `scope` filters `tools/list`; the verb gates the call | see the tool table |
 | OAuth | `parseScopeParam` validates the request, `decideSession` checks granted ⊆ requested | 12 settable values |
 
@@ -69,10 +69,10 @@ checks `notifications:write` itself and is not a verb.
 | `monitors:write` | createMonitor, cloneMonitor, deleteMonitor, deleteMonitors, setMonitorStatus, bulkUpdateMonitors, updateMonitorConfig, updateMonitorGeneral, updateMonitorFollowRedirects, updateMonitorOtel, updateMonitorResponseTime, updateMonitorRetry, updateMonitorNotifiers, updateMonitorSchedulingRegions, updateMonitorTags, syncMonitorTags, updateMonitorHeartbeat, regenerateHeartbeatToken, triggerMonitorRun, runMonitorCheck, streamMonitorPreview, createPrivateLocation, updatePrivateLocation, deletePrivateLocation, setPrivateLocationStatus, createMonitorIncident, autoResolveMonitorIncidents, acknowledgeMonitorIncident, resolveMonitorIncident, excuseMonitorIncident, unexcuseMonitorIncident, freezeMonitorMonth, attachFrozenBadRanges, createMaintenanceWindow, updateMaintenanceWindow, endMaintenanceWindow, deleteMaintenanceWindow, runImport (with `pages:write`, `incidents:write`, and `subscribers:write` when subscribers are included) |
 | `pages:read` | listPages, getPage, getPageRow, getPageCustomDomain, assertCustomDomainInWorkspace, getSlugAvailable, listPageComponents, getPageComponent, getPageComponentDailySummary, listPageComponentGroups, previewImport |
 | `pages:write` | createPage, newPage, deletePage, updatePageGeneral, updatePageAppearance, updatePageConfiguration, updatePageTimezone, updatePageSubscriptionChannels, updatePageCustomDomain, updatePageCustomTheme, updatePageLinks, updatePageLocales, updatePagePasswordProtection, createPageComponent, updatePageComponent, deletePageComponent, updatePageComponentOrder, createPageComponentGroup, updatePageComponentGroup, deletePageComponentGroup, runImport (with `monitors:write`, `incidents:write`, and `subscribers:write` when subscribers are included) |
-| `incidents:read` | incidentSlackReady, listStatusReports, getStatusReport, listIncidents, getIncident, getIncidentBySlackChannel, getIncidentForStatusReport, listLinkedStatusReportIds, listIncidentEvents, getIncidentEvent, getPostmortem, listMaintenances, getMaintenance, getMaintenanceUpdate, listAllIncidents, getIncidentOrThrow, listPlaybooks, getPlaybook, loadPlaybookSection, getPageUpdateDelivery, listPageUpdateDeliveries, listPageUpdateFailures |
+| `incidents:read` | incidentSlackReady, listStatusReports, getStatusReport, listIncidents, getIncident, getIncidentBySlackChannel, getIncidentForStatusReport, listLinkedStatusReportIds, listIncidentEvents, getIncidentEvent, getPostmortem, listMaintenances, getMaintenance, getMaintenanceUpdate, listAllIncidents, getIncidentOrThrow, listPlaybooks, getPlaybook, loadPlaybookSection, getPageUpdateDelivery, listPageUpdateDeliveries, listPageUpdateFailures, listEvents, getEvent |
 | `incidents:write` | generatePostmortemDraft, openIncidentSlackChannel, announceIncidentChange, announceInChannel, createStatusReport, updateStatusReport, deleteStatusReport, addStatusReportUpdate, resolveStatusReport, updateStatusReportUpdate, deleteStatusReportUpdate, notifyStatusReport, declareIncident, updateIncident, setIncidentStatus, acknowledgeIncident, closeIncident, deleteIncident, addIncidentNote, linkIncidentStatusReport, unlinkIncidentStatusReport, bindIncidentSlackChannel, unbindIncidentSlackChannel, draftPostmortem, approvePostmortem, createMaintenance, updateMaintenance, deleteMaintenance, addMaintenanceUpdate, updateMaintenanceUpdate, deleteMaintenanceUpdate, notifyMaintenance, createPlaybook, updatePlaybook, deletePlaybook, runImport (unless status reports are left out) |
-| `notifications:read` | listNotifications, getNotification, getNotificationLimit |
-| `notifications:write` | createNotification, updateNotification, deleteNotification |
+| `notifications:read` | listNotifications, getNotification, getNotificationLimit, listWebhookEndpoints, listWebhookDeliveries (each with its event's type), getWebhookDelivery (with its event's type and ids, the one event read outside `incidents:read`: events are thin, and a delivery is not legible without its event) |
+| `notifications:write` | createNotification, updateNotification, deleteNotification, createWebhookEndpoint, getWebhookEndpoint (returns the signing secret), updateWebhookEndpoint, rotateWebhookEndpointSecret, deleteWebhookEndpoint, sendWebhookTestEvent, replayWebhookDelivery |
 | `subscribers:read` | listPageSubscribers, countPageSubscribers; `listAuditLogs` / `getAuditLog` hide `page_subscriber` rows without it; `listPageUpdateFailures` (needs `incidents:read`) returns recipients only with it |
 | `subscribers:write` | createPageSubscriber, subscribeEmailInWorkspace, updatePageSubscriberChannel, unsubscribePageSubscriber, deletePageSubscriber, sendPageSubscriberTestWebhook, runImport (when subscribers are included) |
 | `read` | listAuditLogs, getAuditLog (the audit log spans every group) |
@@ -99,15 +99,19 @@ write each row through `freezeMonitorMonth` or `attachFrozenBadRanges` as a
 | `monitors:write` | create_monitor, update_monitor |
 | `pages:read` | list_status_pages, list_page_components |
 | `pages:write` | create_status_page, update_status_page, add_page_component, update_page_component, create_component_group, update_component_group |
-| `incidents:read` | list_status_reports, get_status_report, list_incidents, get_incident, get_postmortem, list_maintenances, get_maintenance, list_playbooks, get_playbook |
+| `incidents:read` | list_status_reports, get_status_report, list_incidents, get_incident, get_postmortem, list_maintenances, get_maintenance, list_playbooks, get_playbook, list_events, get_event |
 | `incidents:write` | create_status_report, update_status_report, add_status_report_update, update_status_report_update, delete_status_report_update, resolve_status_report, declare_incident, update_incident, set_incident_status, resolve_incident, add_incident_note, draft_postmortem, approve_postmortem, create_maintenance, update_maintenance, add_maintenance_update, update_maintenance_update, delete_maintenance_update, create_playbook, update_playbook |
-| `notifications:read` | list_notifications |
+| `notifications:read` | list_notifications, list_webhook_endpoints, list_webhook_deliveries |
+| `notifications:write` | create_webhook_endpoint, update_webhook_endpoint, delete_webhook_endpoint, replay_webhook_delivery, send_webhook_test_event |
 | `read` | list_audit_logs, get_audit_log |
-| `any` | get_workspace, search_docs, get_doc_page, search_content, get_content_page, submit_feedback |
+| `any` | get_workspace, search_docs, get_doc_page, search_content, get_content_page, submit_feedback, list_event_types |
 
-No tool uses `notifications:write`, `subscribers:*` or `admin` on purpose:
-channel secrets and subscriber emails stay out of transcripts, and admin is
-never reachable by a credential.
+No tool uses `subscribers:*` or `admin` on purpose: subscriber emails stay
+out of transcripts, and admin is never reachable by a credential. The
+`notifications:write` tools manage webhook endpoints only, and no tool
+returns a credential: channel config, an endpoint's URL beyond its host and
+its signing secret stay out of transcripts (no tool reveals or rotates the
+secret).
 
 ## Adding a scope requirement
 

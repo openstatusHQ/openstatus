@@ -1,0 +1,142 @@
+---
+title: "Webhooks"
+hero: "Signed webhook events for your own systems and agents"
+seo:
+  title: "Webhook Events for Status Pages and Incidents — openstatus"
+  description: "Signed, thin webhook events when your openstatus workspace changes. Standard Webhooks signatures, retries for 24 hours, a delivery log and replays."
+publishedAt: "2026-12-14"
+updatedAt: "2026-12-14"
+author: "Maximilian Kaske"
+description: "Register an HTTPS endpoint and openstatus sends it a small signed event when resources in your workspace are created, updated, or deleted — your receiver fetches the current state from the API or the MCP server."
+category: "Product"
+faq:
+  - question: "Why does an event carry ids instead of the resource?"
+    answer: "So a receiver always works with the current state. A delivery can be retried or replayed hours later; if it carried a copy of the resource, a late delivery could overwrite newer data with an old snapshot. With only the event type and ids in the body, your receiver fetches the resource from the API or the MCP server and reads it as it is now."
+  - question: "How do I verify that a delivery came from openstatus?"
+    answer: "Every delivery is signed with HMAC-SHA256 following Standard Webhooks, using the endpoint's whsec_ signing secret. Pass the raw body and the headers to the standardwebhooks package, or check the signature with a few lines of Node's crypto module. Reject requests whose webhook-timestamp is more than 5 minutes from your clock."
+  - question: "What happens when my endpoint is down?"
+    answer: "Any response other than a 2xx or a 410 Gone is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A 410 Gone stops at once and disables the endpoint, and so does a delivery that runs out of retries with nothing delivered to the endpoint since. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there."
+  - question: "How is this different from the webhook notification channel?"
+    answer: "The webhook notification channel alerts your on-call team when a monitor goes down, degrades, or recovers, with monitor and check details in the body. Webhook subscribers send the updates published on a status page to its audience. Webhook events are for your own integrations: they are signed, carry only ids, and are configured under Developers > Webhooks."
+  - question: "Can I use webhook events today?"
+    answer: "Yes. Webhook events are in beta and available in every workspace: add an endpoint under Developers > Webhooks. Event types and the delivery log may still change while in beta."
+---
+
+Webhook events tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared. Use them to update an internal dashboard, open a ticket, post to a channel of your choosing, or wake an agent that reads the change and acts on it.
+
+Webhook events are in beta and available in every workspace. Event types and the delivery log may still change while in beta. Add an endpoint under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks).
+
+## Quickstart
+
+Add an `https` endpoint under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks), pick the event types it should receive, and copy its signing secret. Then verify each delivery with the [`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) package:
+
+```bash
+npm i standardwebhooks
+```
+
+```ts
+import { Webhook } from "standardwebhooks";
+
+const webhook = new Webhook(process.env.OPENSTATUS_WEBHOOK_SECRET!);
+
+export async function POST(request: Request) {
+  const body = await request.text();
+  try {
+    webhook.verify(body, Object.fromEntries(request.headers));
+  } catch {
+    return new Response("Invalid signature", { status: 400 });
+  }
+
+  // Deduplicate on the event id, then fetch the resource in data from the API.
+  return new Response(null, { status: 204 });
+}
+```
+
+**Send test event** delivers a `webhook.test` event to the endpoint, so you can check the receiver before anything real happens.
+
+## What you can do
+
+- Show an incident inside your own product: on `status_report.created` and `status_report_update.created`, fetch the report and render a banner or update a help-center article.
+- Link support tickets to a status report when it opens; on `status_report_update.created`, fetch the report and annotate the tickets, or close them once its status is `resolved`.
+- Tell your platform team when a monitor, status page, or notification channel is edited or deleted.
+- Hand an event to an agent, which reads the resource through the [MCP server](/tooling/mcp-server) and drafts the next update; the [event types](/docs/reference/webhooks#event-types) reference lists every type.
+- Subscribe each endpoint to only the event types it needs, up to 10 endpoints per workspace.
+- Read every delivery attempt with its response status and body, and replay a delivery once it has succeeded or failed.
+- Manage endpoints and read past events from the dashboard, the [API](/tooling/api), or the [MCP server](/tooling/mcp-server).
+
+## Thin events
+
+An event carries its type and the ids of the resources involved, never a snapshot of them:
+
+```json
+{
+  "id": "1234",
+  "type": "status_report.created",
+  "timestamp": "2026-12-14T10:30:00.000Z",
+  "data": { "status_report": "45" }
+}
+```
+
+Your receiver fetches the resource by that id — `GetStatusReport` on the API, `get_status_report` over MCP — and reads it as it is now. A late or retried delivery cannot overwrite newer data with an old copy, and the body holds nothing beyond ids.
+
+## Delivery and replay
+
+Any `2xx` response within 15 seconds counts as delivered. A `410 Gone` stops at once and disables the endpoint. Other responses, timeouts, and connection errors are retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. When a delivery runs out of retries and nothing has been delivered to the endpoint since, the endpoint is disabled too. The workspace's members get an email when an endpoint is disabled automatically.
+
+Delivery is at least once and unordered: deduplicate on the body `id`, and use the `timestamp` field or fetch the resource rather than relying on arrival order. Each endpoint keeps a delivery log with the attempt count, the last response status and body, the last error, and the exact payload sent. Events and deliveries are kept for 90 days.
+
+## Events, alerts, and subscriber webhooks
+
+openstatus sends three kinds of HTTP callbacks, configured in different places:
+
+- **Webhook events** (this page) are for your own integrations: signed, ids only, sent when a resource in your workspace changes. A monitor's configuration changing is an event; its status changing is not.
+- **The [webhook notification channel](/docs/reference/notification#webhook)** alerts your on-call team when a monitor goes down, degrades, or recovers, with monitor and check details in the body.
+- **[Webhook subscribers](/docs/reference/subscriber#webhook-subscribers)** send the status report and maintenance updates published on a status page to its audience.
+
+## Auth & scopes
+
+Each endpoint has its own `whsec_` signing secret. Deliveries follow [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md): an HMAC-SHA256 signature over the `webhook-id`, the `webhook-timestamp`, and the raw body, so any Standard Webhooks library verifies it, or a few lines of [Node's `crypto`](/docs/reference/webhooks#without-dependencies). **Rotate** issues a new secret, and the previous one keeps signing alongside it for 24 hours.
+
+Over the API and MCP, listing endpoints and their deliveries needs `notifications:read`; creating, changing, or deleting an endpoint, sending a test event, or replaying a delivery needs `notifications:write`. The MCP tools never return the signing secret.
+
+## Other surfaces
+
+- Want to fetch the resource an event points at? Call the [API](/tooling/api) with an API key.
+- Want Claude or ChatGPT to read events or manage endpoints? See the [MCP server](/tooling/mcp-server).
+- Want your on-call team alerted when a monitor fails? Use a [notification channel](/docs/reference/notification).
+
+## Reference
+
+Event types, headers, signature verification, and delivery behaviour in the [webhooks reference](/docs/reference/webhooks).
+
+## Frequently asked questions
+
+<Details summary="Why does an event carry ids instead of the resource?" headingLevel={3}>
+
+So a receiver always works with the current state. A delivery can be retried or replayed hours later; if it carried a copy of the resource, a late delivery could overwrite newer data with an old snapshot. With only the event type and ids in the body, your receiver fetches the resource from the API or the MCP server and reads it as it is now.
+
+</Details>
+
+<Details summary="How do I verify that a delivery came from openstatus?" headingLevel={3}>
+
+Every delivery is signed with HMAC-SHA256 following Standard Webhooks, using the endpoint's `whsec_` signing secret. Pass the raw body and the headers to the `standardwebhooks` package, or check the signature with a few lines of Node's `crypto` module. Reject requests whose `webhook-timestamp` is more than 5 minutes from your clock.
+
+</Details>
+
+<Details summary="What happens when my endpoint is down?" headingLevel={3}>
+
+Any response other than a `2xx` or a `410 Gone` is retried with exponential backoff, from 1 minute up to 4 hours between attempts, for 24 hours after the first attempt. A `410 Gone` stops at once and disables the endpoint, and so does a delivery that runs out of retries with nothing delivered to the endpoint since. Every attempt is in the endpoint's delivery log, and a succeeded or failed delivery can be replayed from there.
+
+</Details>
+
+<Details summary="How is this different from the webhook notification channel?" headingLevel={3}>
+
+The webhook notification channel alerts your on-call team when a monitor goes down, degrades, or recovers, with monitor and check details in the body. Webhook subscribers send the updates published on a status page to its audience. Webhook events are for your own integrations: they are signed, carry only ids, and are configured under Developers > Webhooks.
+
+</Details>
+
+<Details summary="Can I use webhook events today?" headingLevel={3}>
+
+Yes. Webhook events are in beta and available in every workspace: add an endpoint under Developers > Webhooks. Event types and the delivery log may still change while in beta.
+
+</Details>

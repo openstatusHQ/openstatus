@@ -122,6 +122,131 @@
         "additionalProperties": true,
         "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details."
       },
+      "openstatus.event.v1.Event": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier for the event. Webhook receivers dedupe on it."
+          },
+          "type": {
+            "type": "string",
+            "title": "type",
+            "description": "Event type, `resource.past_tense_verb`: created, updated or deleted of\n status_report, maintenance, incident, monitor, status_page,\n page_component, notification and private_location (e.g.\n monitor.updated), and webhook.test (sent only by\n WebhookService.SendWebhookTestEvent). New types may be added; ignore\n types you do not handle."
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "timestamp",
+            "description": "Timestamp when the event was recorded (RFC 3339 format)."
+          },
+          "data": {
+            "type": "object",
+            "title": "data",
+            "additionalProperties": {
+              "type": "string",
+              "title": "value"
+            },
+            "description": "The resources the event is about: resource name to ID. Each type carries\n the key its resource names: status_report\n (StatusReportService.GetStatusReport), maintenance\n (MaintenanceService.GetMaintenance), incident (IncidentService.GetIncident),\n monitor (MonitorService.GetMonitor), status_page\n (StatusPageService.GetStatusPage), page_component\n (StatusPageService.GetPageComponent), notification\n (NotificationService.GetNotification) and private_location\n (PrivateLocationService.GetPrivateLocation). webhook.test is empty."
+          }
+        },
+        "title": "Event",
+        "additionalProperties": false,
+        "description": "Event is something that happened in the workspace, recorded thin: its type\n and the IDs of the resources it is about, never a snapshot. Fetch the\n resources with their own Get method. It is the same envelope a webhook\n endpoint receives as the request body."
+      },
+      "openstatus.event.v1.Event.DataEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "key"
+          },
+          "value": {
+            "type": "string",
+            "title": "value"
+          }
+        },
+        "title": "DataEntry",
+        "additionalProperties": false
+      },
+      "openstatus.event.v1.GetEventRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the event to retrieve (required)."
+          }
+        },
+        "title": "GetEventRequest",
+        "additionalProperties": false,
+        "description": "GetEventRequest is the request to get an event by ID."
+      },
+      "openstatus.event.v1.GetEventResponse": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "title": "event",
+            "description": "The requested event.",
+            "$ref": "#/components/schemas/openstatus.event.v1.Event"
+          }
+        },
+        "title": "GetEventResponse",
+        "additionalProperties": false,
+        "description": "GetEventResponse is the response containing the event."
+      },
+      "openstatus.event.v1.ListEventsRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["string", "null"],
+            "examples": ["status_report.created"],
+            "title": "type",
+            "maxLength": 64,
+            "minLength": 1,
+            "description": "Only return events of this type (optional), e.g. status_report.created.\n See Event.type for the values."
+          },
+          "cursor": {
+            "type": ["string", "null"],
+            "title": "cursor",
+            "maxLength": 64,
+            "description": "Cursor from a previous response's next_cursor."
+          },
+          "limit": {
+            "type": ["integer", "null"],
+            "title": "limit",
+            "maximum": 100,
+            "minimum": 1,
+            "format": "int32",
+            "description": "Maximum number of events to return (1-100, defaults to 50)."
+          }
+        },
+        "title": "ListEventsRequest",
+        "additionalProperties": false,
+        "description": "ListEventsRequest is the request to list events."
+      },
+      "openstatus.event.v1.ListEventsResponse": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.event.v1.Event"
+            },
+            "title": "events",
+            "description": "Events, newest first."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "title": "next_cursor",
+            "description": "Cursor for the next page, unset on the last page."
+          }
+        },
+        "title": "ListEventsResponse",
+        "additionalProperties": false,
+        "description": "ListEventsResponse is the response containing events."
+      },
       "openstatus.health.v1.CheckRequest": {
         "type": "object",
         "properties": {
@@ -8042,6 +8167,570 @@
         "title": "UpdateStatusReportUpdateResponse",
         "additionalProperties": false,
         "description": "UpdateStatusReportUpdateResponse is the response after editing a status report update."
+      },
+      "openstatus.webhook.v1.CreateWebhookEndpointRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "examples": ["https://api.example.com/webhooks/openstatus"],
+            "title": "url",
+            "maxLength": 2048,
+            "minLength": 1,
+            "format": "uri",
+            "description": "HTTPS URL to POST events to (required). Literal private, loopback and\n link-local IPs and internal hostnames are rejected."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "title": "description",
+            "maxLength": 256,
+            "description": "What the endpoint is for (optional, up to 256 characters)."
+          },
+          "eventTypes": {
+            "type": "array",
+            "examples": [["status_report.created", "status_report.updated"]],
+            "items": {
+              "type": "string",
+              "examples": [["status_report.created", "status_report.updated"]],
+              "maxLength": 64
+            },
+            "title": "event_types",
+            "maxItems": 50,
+            "minItems": 1,
+            "description": "Event types to receive (required, at least one). See\n openstatus.event.v1.Event.type for the values; webhook.test cannot be\n subscribed to."
+          }
+        },
+        "title": "CreateWebhookEndpointRequest",
+        "additionalProperties": false,
+        "description": "CreateWebhookEndpointRequest is the request to register a webhook endpoint."
+      },
+      "openstatus.webhook.v1.CreateWebhookEndpointResponse": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "title": "endpoint",
+            "description": "The created endpoint, with its signing secret.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpoint"
+          }
+        },
+        "title": "CreateWebhookEndpointResponse",
+        "additionalProperties": false,
+        "description": "CreateWebhookEndpointResponse is the response after registering an endpoint."
+      },
+      "openstatus.webhook.v1.DeleteWebhookEndpointRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the endpoint to delete (required)."
+          }
+        },
+        "title": "DeleteWebhookEndpointRequest",
+        "additionalProperties": false,
+        "description": "DeleteWebhookEndpointRequest is the request to delete an endpoint."
+      },
+      "openstatus.webhook.v1.DeleteWebhookEndpointResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "success",
+            "description": "Whether the deletion was successful."
+          }
+        },
+        "title": "DeleteWebhookEndpointResponse",
+        "additionalProperties": false,
+        "description": "DeleteWebhookEndpointResponse is the response after deleting an endpoint."
+      },
+      "openstatus.webhook.v1.GetWebhookDeliveryRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the delivery to retrieve (required)."
+          }
+        },
+        "title": "GetWebhookDeliveryRequest",
+        "additionalProperties": false,
+        "description": "GetWebhookDeliveryRequest is the request to get a delivery by ID."
+      },
+      "openstatus.webhook.v1.GetWebhookDeliveryResponse": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "title": "delivery",
+            "description": "The requested delivery.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDelivery"
+          },
+          "event": {
+            "title": "event",
+            "description": "The event it sends.",
+            "$ref": "#/components/schemas/openstatus.event.v1.Event"
+          },
+          "payload": {
+            "type": "string",
+            "title": "payload",
+            "description": "The exact request body every attempt of the delivery sends and signs."
+          }
+        },
+        "title": "GetWebhookDeliveryResponse",
+        "additionalProperties": false,
+        "description": "GetWebhookDeliveryResponse is the response containing the delivery."
+      },
+      "openstatus.webhook.v1.GetWebhookEndpointRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the endpoint to retrieve (required)."
+          }
+        },
+        "title": "GetWebhookEndpointRequest",
+        "additionalProperties": false,
+        "description": "GetWebhookEndpointRequest is the request to get an endpoint by ID."
+      },
+      "openstatus.webhook.v1.GetWebhookEndpointResponse": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "title": "endpoint",
+            "description": "The requested endpoint, with its signing secret.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpoint"
+          }
+        },
+        "title": "GetWebhookEndpointResponse",
+        "additionalProperties": false,
+        "description": "GetWebhookEndpointResponse is the response containing the endpoint."
+      },
+      "openstatus.webhook.v1.ListWebhookDeliveriesRequest": {
+        "type": "object",
+        "properties": {
+          "endpointId": {
+            "type": "string",
+            "title": "endpoint_id",
+            "minLength": 1,
+            "description": "ID of the endpoint (required)."
+          },
+          "cursor": {
+            "type": ["string", "null"],
+            "title": "cursor",
+            "maxLength": 64,
+            "description": "Cursor from a previous response's next_cursor."
+          },
+          "limit": {
+            "type": ["integer", "null"],
+            "title": "limit",
+            "maximum": 100,
+            "minimum": 1,
+            "format": "int32",
+            "description": "Maximum number of deliveries to return (1-100, defaults to 50)."
+          }
+        },
+        "title": "ListWebhookDeliveriesRequest",
+        "additionalProperties": false,
+        "description": "ListWebhookDeliveriesRequest is the request to list an endpoint's deliveries."
+      },
+      "openstatus.webhook.v1.ListWebhookDeliveriesResponse": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDelivery"
+            },
+            "title": "deliveries",
+            "description": "Deliveries, newest first."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "title": "next_cursor",
+            "description": "Cursor for the next page, unset on the last page."
+          }
+        },
+        "title": "ListWebhookDeliveriesResponse",
+        "additionalProperties": false,
+        "description": "ListWebhookDeliveriesResponse is the response containing deliveries."
+      },
+      "openstatus.webhook.v1.ListWebhookEndpointsRequest": {
+        "type": "object",
+        "title": "ListWebhookEndpointsRequest",
+        "additionalProperties": false,
+        "description": "ListWebhookEndpointsRequest is the request to list endpoints."
+      },
+      "openstatus.webhook.v1.ListWebhookEndpointsResponse": {
+        "type": "object",
+        "properties": {
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpoint"
+            },
+            "title": "endpoints",
+            "description": "The workspace's endpoints, oldest first, without their secrets."
+          }
+        },
+        "title": "ListWebhookEndpointsResponse",
+        "additionalProperties": false,
+        "description": "ListWebhookEndpointsResponse is the response containing the endpoints."
+      },
+      "openstatus.webhook.v1.ReplayWebhookDeliveryRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the delivery to replay (required)."
+          }
+        },
+        "title": "ReplayWebhookDeliveryRequest",
+        "additionalProperties": false,
+        "description": "ReplayWebhookDeliveryRequest is the request to replay a delivery."
+      },
+      "openstatus.webhook.v1.ReplayWebhookDeliveryResponse": {
+        "type": "object",
+        "properties": {
+          "delivery": {
+            "title": "delivery",
+            "description": "The new delivery, pending.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDelivery"
+          }
+        },
+        "title": "ReplayWebhookDeliveryResponse",
+        "additionalProperties": false,
+        "description": "ReplayWebhookDeliveryResponse is the response containing the new delivery."
+      },
+      "openstatus.webhook.v1.RotateWebhookEndpointSecretRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the endpoint (required)."
+          }
+        },
+        "title": "RotateWebhookEndpointSecretRequest",
+        "additionalProperties": false,
+        "description": "RotateWebhookEndpointSecretRequest is the request to rotate an endpoint's signing secret."
+      },
+      "openstatus.webhook.v1.RotateWebhookEndpointSecretResponse": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "title": "endpoint",
+            "description": "The endpoint with its new secret and the previous one.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpoint"
+          }
+        },
+        "title": "RotateWebhookEndpointSecretResponse",
+        "additionalProperties": false,
+        "description": "RotateWebhookEndpointSecretResponse is the response containing the new secret."
+      },
+      "openstatus.webhook.v1.SendWebhookTestEventRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the endpoint (required)."
+          }
+        },
+        "title": "SendWebhookTestEventRequest",
+        "additionalProperties": false,
+        "description": "SendWebhookTestEventRequest is the request to send a test event to an endpoint."
+      },
+      "openstatus.webhook.v1.SendWebhookTestEventResponse": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "title": "event",
+            "description": "The recorded webhook.test event.",
+            "$ref": "#/components/schemas/openstatus.event.v1.Event"
+          },
+          "delivery": {
+            "title": "delivery",
+            "description": "The queued delivery of it.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDelivery"
+          }
+        },
+        "title": "SendWebhookTestEventResponse",
+        "additionalProperties": false,
+        "description": "SendWebhookTestEventResponse is the response containing the queued test delivery."
+      },
+      "openstatus.webhook.v1.UpdateWebhookEndpointRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the endpoint to update (required)."
+          },
+          "url": {
+            "type": ["string", "null"],
+            "title": "url",
+            "maxLength": 2048,
+            "minLength": 1,
+            "format": "uri",
+            "description": "New HTTPS URL (optional)."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "title": "description",
+            "maxLength": 256,
+            "description": "New description (optional, up to 256 characters)."
+          },
+          "clearDescription": {
+            "type": ["boolean", "null"],
+            "title": "clear_description",
+            "description": "Set to true to remove the description. Cannot be combined with description."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "title": "event_types",
+            "maxItems": 50,
+            "description": "Event types to receive, replacing the current ones (optional). Empty\n keeps the current types."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpointStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "not": {
+              "enum": ["WEBHOOK_ENDPOINT_STATUS_UNSPECIFIED"]
+            },
+            "title": "status",
+            "description": "Disable (stops deliveries) or re-enable the endpoint (optional)."
+          }
+        },
+        "title": "UpdateWebhookEndpointRequest",
+        "additionalProperties": false,
+        "description": "UpdateWebhookEndpointRequest is the request to edit an endpoint.\ndescription_or_clear_description // set either description or clear_description, not both\n"
+      },
+      "openstatus.webhook.v1.UpdateWebhookEndpointResponse": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "title": "endpoint",
+            "description": "The updated endpoint, without its secrets.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpoint"
+          }
+        },
+        "title": "UpdateWebhookEndpointResponse",
+        "additionalProperties": false,
+        "description": "UpdateWebhookEndpointResponse is the response after updating an endpoint."
+      },
+      "openstatus.webhook.v1.WebhookDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier for the delivery."
+          },
+          "eventId": {
+            "type": "string",
+            "title": "event_id",
+            "description": "ID of the event sent (openstatus.event.v1.EventService.GetEvent)."
+          },
+          "eventType": {
+            "type": "string",
+            "title": "event_type",
+            "description": "Type of the event sent."
+          },
+          "endpointId": {
+            "type": "string",
+            "title": "endpoint_id",
+            "description": "ID of the endpoint the event was sent to."
+          },
+          "trigger": {
+            "title": "trigger",
+            "description": "What created the delivery.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDeliveryTrigger"
+          },
+          "status": {
+            "title": "status",
+            "description": "Outcome of the delivery.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookDeliveryStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "attempts",
+            "format": "int32",
+            "description": "Number of attempts made so far."
+          },
+          "responseStatus": {
+            "type": ["integer", "null"],
+            "title": "response_status",
+            "format": "int32",
+            "description": "HTTP status of the latest attempt's response."
+          },
+          "responseBody": {
+            "type": ["string", "null"],
+            "title": "response_body",
+            "description": "Body of the latest attempt's response, truncated to 1024 characters."
+          },
+          "lastError": {
+            "type": ["string", "null"],
+            "title": "last_error",
+            "description": "Why the latest attempt failed (network error, timeout, blocked URL,\n endpoint disabled)."
+          },
+          "lastAttemptAt": {
+            "type": ["string", "null"],
+            "title": "last_attempt_at",
+            "description": "Timestamp of the latest attempt (RFC 3339 format)."
+          },
+          "completedAt": {
+            "type": ["string", "null"],
+            "title": "completed_at",
+            "description": "Timestamp when the delivery succeeded or failed for good (RFC 3339 format)."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "created_at",
+            "description": "Timestamp when the delivery was created (RFC 3339 format)."
+          }
+        },
+        "title": "WebhookDelivery",
+        "additionalProperties": false,
+        "description": "WebhookDelivery is one event sent to one endpoint, with the outcome of its\n latest attempt. Its ID is the webhook-id header, stable across the retries\n of the delivery; a replay is a new delivery with a new ID."
+      },
+      "openstatus.webhook.v1.WebhookDeliveryStatus": {
+        "type": "string",
+        "title": "WebhookDeliveryStatus",
+        "enum": [
+          "WEBHOOK_DELIVERY_STATUS_UNSPECIFIED",
+          "WEBHOOK_DELIVERY_STATUS_PENDING",
+          "WEBHOOK_DELIVERY_STATUS_SUCCESS",
+          "WEBHOOK_DELIVERY_STATUS_FAILED"
+        ],
+        "description": "WebhookDeliveryStatus is the outcome of a delivery."
+      },
+      "openstatus.webhook.v1.WebhookDeliveryTrigger": {
+        "type": "string",
+        "title": "WebhookDeliveryTrigger",
+        "enum": [
+          "WEBHOOK_DELIVERY_TRIGGER_UNSPECIFIED",
+          "WEBHOOK_DELIVERY_TRIGGER_EVENT",
+          "WEBHOOK_DELIVERY_TRIGGER_REPLAY",
+          "WEBHOOK_DELIVERY_TRIGGER_TEST"
+        ],
+        "description": "WebhookDeliveryTrigger is what created a delivery."
+      },
+      "openstatus.webhook.v1.WebhookEndpoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier for the endpoint."
+          },
+          "url": {
+            "type": "string",
+            "title": "url",
+            "description": "HTTPS URL the events are POSTed to."
+          },
+          "description": {
+            "type": ["string", "null"],
+            "title": "description",
+            "description": "What the endpoint is for."
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "event_types",
+            "description": "Event types the endpoint receives. See openstatus.event.v1.Event.type for\n the values."
+          },
+          "status": {
+            "title": "status",
+            "description": "Whether the endpoint receives deliveries.",
+            "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpointStatus"
+          },
+          "disabledReason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.WebhookEndpointDisabledReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "disabled_reason",
+            "description": "Why the endpoint is disabled (set while disabled)."
+          },
+          "disabledAt": {
+            "type": ["string", "null"],
+            "title": "disabled_at",
+            "description": "Timestamp when the endpoint was disabled (RFC 3339 format, set while disabled)."
+          },
+          "secret": {
+            "type": ["string", "null"],
+            "title": "secret",
+            "description": "Signing secret, `whsec_` followed by the base64 key. Only set by\n CreateWebhookEndpoint, GetWebhookEndpoint and RotateWebhookEndpointSecret."
+          },
+          "previousSecret": {
+            "type": ["string", "null"],
+            "title": "previous_secret",
+            "description": "The secret before the last rotation, set once the endpoint has been\n rotated. Deliveries are signed with it too until\n previous_secret_expires_at, 24 hours after the rotation. Only set where\n secret is."
+          },
+          "previousSecretExpiresAt": {
+            "type": ["string", "null"],
+            "title": "previous_secret_expires_at",
+            "description": "Timestamp when previous_secret stops signing (RFC 3339 format); it may\n be in the past."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "created_at",
+            "description": "Timestamp when the endpoint was created (RFC 3339 format)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "updated_at",
+            "description": "Timestamp when the endpoint was last updated (RFC 3339 format)."
+          }
+        },
+        "title": "WebhookEndpoint",
+        "additionalProperties": false,
+        "description": "WebhookEndpoint is a URL the workspace's events are sent to, signed per\n Standard Webhooks (webhook-id, webhook-timestamp and webhook-signature\n headers)."
+      },
+      "openstatus.webhook.v1.WebhookEndpointDisabledReason": {
+        "type": "string",
+        "title": "WebhookEndpointDisabledReason",
+        "enum": [
+          "WEBHOOK_ENDPOINT_DISABLED_REASON_UNSPECIFIED",
+          "WEBHOOK_ENDPOINT_DISABLED_REASON_MANUAL",
+          "WEBHOOK_ENDPOINT_DISABLED_REASON_FAILING",
+          "WEBHOOK_ENDPOINT_DISABLED_REASON_GONE"
+        ],
+        "description": "WebhookEndpointDisabledReason is why an endpoint is disabled."
+      },
+      "openstatus.webhook.v1.WebhookEndpointStatus": {
+        "type": "string",
+        "title": "WebhookEndpointStatus",
+        "enum": [
+          "WEBHOOK_ENDPOINT_STATUS_UNSPECIFIED",
+          "WEBHOOK_ENDPOINT_STATUS_ACTIVE",
+          "WEBHOOK_ENDPOINT_STATUS_DISABLED"
+        ],
+        "description": "WebhookEndpointStatus is whether an endpoint receives deliveries."
       }
     }
   },
@@ -8076,6 +8765,14 @@
       "description": "Read and write the team's playbooks: how they run incidents, write on the status\npage, schedule maintenance and write postmortems. One playbook per slug.\n"
     },
     {
+      "name": "WebhookService",
+      "description": "Register webhook endpoints that receive the workspace's events, signed per Standard\nWebhooks, and inspect and replay the deliveries sent to them.\n"
+    },
+    {
+      "name": "EventService",
+      "description": "Read the workspace's events: what changed on status reports, maintenances and\nincidents. The same envelope webhook endpoints receive.\n"
+    },
+    {
       "name": "MaintenanceService",
       "description": "Schedule maintenance windows for status page components. Subscribers can be\nnotified automatically when maintenance is created.\n"
     },
@@ -8089,6 +8786,180 @@
     }
   ],
   "paths": {
+    "/rpc/openstatus.event.v1.EventService/GetEvent": {
+      "get": {
+        "tags": ["EventService"],
+        "summary": "GetEvent",
+        "description": "GetEvent retrieves an event by ID.",
+        "operationId": "EventService_GetEvent.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.GetEventRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.GetEventResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["EventService"],
+        "summary": "GetEvent",
+        "description": "GetEvent retrieves an event by ID.",
+        "operationId": "EventService_GetEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.event.v1.GetEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.GetEventResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.event.v1.EventService/ListEvents": {
+      "get": {
+        "tags": ["EventService"],
+        "summary": "ListEvents",
+        "description": "Returns the workspace's events, newest first, optionally of one type. Page through results by passing next_cursor back as cursor. An unknown type fails with invalid_argument.",
+        "operationId": "EventService_ListEvents.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.ListEventsRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.ListEventsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["EventService"],
+        "summary": "ListEvents",
+        "description": "Returns the workspace's events, newest first, optionally of one type. Page through results by passing next_cursor back as cursor. An unknown type fails with invalid_argument.",
+        "operationId": "EventService_ListEvents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.event.v1.ListEventsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.event.v1.ListEventsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rpc/openstatus.health.v1.HealthService/Check": {
       "get": {
         "tags": ["HealthService"],
@@ -13259,6 +14130,568 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/openstatus.status_report.v1.UpdateStatusReportUpdateResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/CreateWebhookEndpoint": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "CreateWebhookEndpoint",
+        "description": "Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument.",
+        "operationId": "WebhookService_CreateWebhookEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.CreateWebhookEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.CreateWebhookEndpointResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/DeleteWebhookEndpoint": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "DeleteWebhookEndpoint",
+        "description": "DeleteWebhookEndpoint removes an endpoint and its deliveries.",
+        "operationId": "WebhookService_DeleteWebhookEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.DeleteWebhookEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.DeleteWebhookEndpointResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/GetWebhookDelivery": {
+      "get": {
+        "tags": ["WebhookService"],
+        "summary": "GetWebhookDelivery",
+        "description": "GetWebhookDelivery retrieves a delivery with its event and the exact body sent.",
+        "operationId": "WebhookService_GetWebhookDelivery.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookDeliveryRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookDeliveryResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "GetWebhookDelivery",
+        "description": "GetWebhookDelivery retrieves a delivery with its event and the exact body sent.",
+        "operationId": "WebhookService_GetWebhookDelivery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookDeliveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookDeliveryResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/GetWebhookEndpoint": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "GetWebhookEndpoint",
+        "description": "Returns an endpoint with its signing secret, and after a rotation the previous secret with the time it stops signing. Because it reveals the secret it needs notifications:write, not notifications:read.",
+        "operationId": "WebhookService_GetWebhookEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.GetWebhookEndpointResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/ListWebhookDeliveries": {
+      "get": {
+        "tags": ["WebhookService"],
+        "summary": "ListWebhookDeliveries",
+        "description": "Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor.",
+        "operationId": "WebhookService_ListWebhookDeliveries.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookDeliveriesRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookDeliveriesResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "ListWebhookDeliveries",
+        "description": "Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor.",
+        "operationId": "WebhookService_ListWebhookDeliveries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookDeliveriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookDeliveriesResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/ListWebhookEndpoints": {
+      "get": {
+        "tags": ["WebhookService"],
+        "summary": "ListWebhookEndpoints",
+        "description": "ListWebhookEndpoints returns the workspace's endpoints, oldest first, without their secrets.",
+        "operationId": "WebhookService_ListWebhookEndpoints.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookEndpointsRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookEndpointsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "ListWebhookEndpoints",
+        "description": "ListWebhookEndpoints returns the workspace's endpoints, oldest first, without their secrets.",
+        "operationId": "WebhookService_ListWebhookEndpoints",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookEndpointsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ListWebhookEndpointsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/ReplayWebhookDelivery": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "ReplayWebhookDelivery",
+        "description": "Queues a new delivery (trigger replay, new ID and so a new webhook-id) of the same event to the same endpoint. The body is the same, so receivers that dedupe on the event id ignore it once handled. A delivery that is still pending, or a disabled endpoint, fails with failed_precondition.",
+        "operationId": "WebhookService_ReplayWebhookDelivery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.ReplayWebhookDeliveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.ReplayWebhookDeliveryResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/RotateWebhookEndpointSecret": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "RotateWebhookEndpointSecret",
+        "description": "Generates a new signing secret. For 24 hours deliveries carry a signature for the new and the previous secret, so receivers can switch over without dropping events.",
+        "operationId": "WebhookService_RotateWebhookEndpointSecret",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.RotateWebhookEndpointSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.RotateWebhookEndpointSecretResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/SendWebhookTestEvent": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "SendWebhookTestEvent",
+        "description": "Records a webhook.test event with empty data and queues one delivery of it to this endpoint, whatever event types it subscribes to. A disabled endpoint fails with failed_precondition. Follow the outcome with GetWebhookDelivery.",
+        "operationId": "WebhookService_SendWebhookTestEvent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.SendWebhookTestEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.SendWebhookTestEventResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.webhook.v1.WebhookService/UpdateWebhookEndpoint": {
+      "post": {
+        "tags": ["WebhookService"],
+        "summary": "UpdateWebhookEndpoint",
+        "description": "Edits the URL, description or event types of an endpoint; fields left out are kept. Setting status to disabled stops deliveries: pending ones fail. Setting it to active re-enables an endpoint whatever disabled it; deliveries that failed meanwhile stay failed and can be replayed.",
+        "operationId": "WebhookService_UpdateWebhookEndpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.webhook.v1.UpdateWebhookEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.webhook.v1.UpdateWebhookEndpointResponse"
                 }
               }
             }

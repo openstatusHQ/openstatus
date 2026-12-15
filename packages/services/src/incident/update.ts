@@ -4,6 +4,7 @@ import { type Incident, incident } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { emitEvent } from "../webhook/emit";
 import {
   appendIncidentEvent,
   assertMember,
@@ -70,6 +71,10 @@ export async function updateIncident(args: {
       entityId: updated.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
     });
 
     if (patch.severity !== undefined) {

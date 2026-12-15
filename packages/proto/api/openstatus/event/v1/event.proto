@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package openstatus.event.v1;
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/event/v1;eventv1";
+
+// Event is something that happened in the workspace, recorded thin: its type
+// and the IDs of the resources it is about, never a snapshot. Fetch the
+// resources with their own Get method. It is the same envelope a webhook
+// endpoint receives as the request body.
+message Event {
+  // Unique identifier for the event. Webhook receivers dedupe on it.
+  string id = 1;
+
+  // Event type, `resource.past_tense_verb`: created, updated or deleted of
+  // status_report, maintenance, incident, monitor, status_page,
+  // page_component, notification and private_location (e.g.
+  // monitor.updated), and webhook.test (sent only by
+  // WebhookService.SendWebhookTestEvent). New types may be added; ignore
+  // types you do not handle.
+  string type = 2;
+
+  // Timestamp when the event was recorded (RFC 3339 format).
+  string timestamp = 3;
+
+  // The resources the event is about: resource name to ID. Each type carries
+  // the key its resource names: status_report
+  // (StatusReportService.GetStatusReport), maintenance
+  // (MaintenanceService.GetMaintenance), incident (IncidentService.GetIncident),
+  // monitor (MonitorService.GetMonitor), status_page
+  // (StatusPageService.GetStatusPage), page_component
+  // (StatusPageService.GetPageComponent), notification
+  // (NotificationService.GetNotification) and private_location
+  // (PrivateLocationService.GetPrivateLocation). webhook.test is empty.
+  map<string, string> data = 4;
+}

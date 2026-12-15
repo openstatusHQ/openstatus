@@ -54,6 +54,7 @@ builders:
       - packages/locales/package.json
       - packages/services/package.json
       - packages/outbox/package.json
+      - packages/webhook/package.json
       - packages/importers/package.json
     run:
       # Node 25+ no longer bundles corepack

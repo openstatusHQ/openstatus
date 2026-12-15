@@ -41,7 +41,7 @@ const BASE_IMPORTS = {
         "@react-spring/*",
       ],
       message:
-        'CSS transitions only; there is no animation library in this repo. See DESIGN.md "Motion".',
+        'CSS transitions only; there is no animation library in this repo. See docs/DESIGN.md "Motion".',
     },
     {
       group: [
@@ -354,7 +354,7 @@ export default defineConfig({
       },
     },
     {
-      // Locked files compose kit parts (DESIGN.md "Where things live"). The
+      // Locked files compose kit parts (docs/DESIGN.md "Where things live"). The
       // kit folders and the files that cannot use them are excluded.
       files: [
         "apps/dashboard/src/**/*.tsx",
