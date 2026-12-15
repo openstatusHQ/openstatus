@@ -22,8 +22,9 @@ const INSERT_CHUNK = 200;
 // Keys already recorded per transaction: a mutation that runs another inside
 // its transaction (a report edit that edits its latest update) records one
 // `*.updated`, not two. Keyed on the handle, so it lives as long as the tx.
-// A key outlives a savepoint that rolls back, so a caller must not catch an
-// error inside its transaction and carry on: the same event would be dropped.
+// A savepoint has its own handle and so its own keys, which go with it. Do not
+// emit on the outer handle from inside a savepoint: if it rolls back the key
+// stays, and the same event emitted later in the transaction is dropped.
 const recorded = new WeakMap<object, Set<string>>();
 
 /**
