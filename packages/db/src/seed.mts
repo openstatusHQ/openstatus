@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/libsql";
 
 import { env } from "../env.mjs";
 import {
+  event,
   externalService,
   frozenMonitorUptime,
   incident,
@@ -26,12 +27,15 @@ import {
   statusReportsToPageComponents,
   user,
   usersToWorkspaces,
+  webhookDelivery,
+  webhookEndpoint,
   workspace,
 } from "./schema";
 import { externalServicesSeed } from "./seed/external-services";
 import { frozenUptimeSeed } from "./seed/frozen-uptime";
 import { TEAM_WORKSPACE_LIMITS } from "./seed/limits";
 import { monitorIncidentsSeed } from "./seed/monitor-incidents";
+import { webhooksSeed } from "./seed/webhooks";
 
 async function main() {
   if (
@@ -824,6 +828,11 @@ async function main() {
     .values(externalServicesSeed)
     .onConflictDoNothing()
     .run();
+
+  const webhooks = webhooksSeed();
+  await db.insert(webhookEndpoint).values(webhooks.endpoints).run();
+  await db.insert(event).values(webhooks.events).run();
+  await db.insert(webhookDelivery).values(webhooks.deliveries).run();
 
   process.exit(0);
 }
