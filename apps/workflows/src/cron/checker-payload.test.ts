@@ -359,6 +359,20 @@ describe("publishCheckerTasks", () => {
     expect(buffers[1]).toBe(buffers[2]);
   });
 
+  test("never reuses a payload across monitors, even when interleaved", async () => {
+    const { published, publisher } = recordingPublisher();
+    const a = monitorRow({ id: 1 });
+    const b = monitorRow({ id: 2 });
+
+    const result = await publishCheckerTasks(
+      [input({ row: a }), input({ row: b }), input({ row: a })],
+      "1m",
+      publisher,
+    );
+    expect(result.success).toBe(3);
+    expect(published.map((p) => p.payload.monitorId)).toEqual(["1", "2", "1"]);
+  });
+
   test("deduplicates repeated error messages", async () => {
     const publisher: CheckerPublisher = {
       publish: () => Promise.reject(new Error("same transport error")),

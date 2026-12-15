@@ -77,15 +77,15 @@ describe("sendCheckerTasks", () => {
     expect(listMonitorsToCheckMock).not.toHaveBeenCalled();
   });
 
-  test("processes monitors in chunks and skips poison rows", async () => {
+  test("reads every status in one call before publishing and skips poison rows", async () => {
     listMonitorsToCheckMock.mockResolvedValue([
       rawMonitorRow({ id: 1, regions: "ams" }),
       rawMonitorRow({ id: 2, headers: "{bad-json" }),
       rawMonitorRow({ id: 3, regions: "iad" }),
     ]);
-    listMonitorRegionStatusesMock
-      .mockResolvedValueOnce([{ monitorId: 1, region: "ams", status: "error" }])
-      .mockResolvedValueOnce([]);
+    listMonitorRegionStatusesMock.mockResolvedValueOnce([
+      { monitorId: 1, region: "ams", status: "error" },
+    ]);
 
     const published: { topic: string; monitorId: string; status: string }[] =
       [];
@@ -103,7 +103,6 @@ describe("sendCheckerTasks", () => {
 
     const result = await sendCheckerTasks("1m", {
       publisher,
-      chunkSize: 1,
       now: 1_700_000_000_000,
     });
 
@@ -113,19 +112,53 @@ describe("sendCheckerTasks", () => {
       invalid: 1,
       skipped: false,
     });
-    expect(listMonitorRegionStatusesMock).toHaveBeenCalledTimes(2);
-    expect(listMonitorRegionStatusesMock).toHaveBeenNthCalledWith(1, {
+    expect(listMonitorRegionStatusesMock).toHaveBeenCalledTimes(1);
+    expect(listMonitorRegionStatusesMock).toHaveBeenCalledWith({
       db: {},
-      monitorIds: [1],
-    });
-    expect(listMonitorRegionStatusesMock).toHaveBeenNthCalledWith(2, {
-      db: {},
-      monitorIds: [3],
+      monitorIds: [1, 3],
     });
     expect(published).toEqual([
       { topic: "checker-ams", monitorId: "1", status: "error" },
       { topic: "checker-iad", monitorId: "3", status: "active" },
     ]);
+  });
+
+  // The route retries a thrown dispatch from scratch, so a read failing after
+  // some monitors were published would send those monitors twice.
+  test("publishes nothing when the status read fails", async () => {
+    listMonitorsToCheckMock.mockResolvedValue(
+      Array.from({ length: 600 }, (_, i) =>
+        rawMonitorRow({ id: i + 1, regions: "ams" }),
+      ),
+    );
+    // fails on any read that covers monitor 300, i.e. not the first 250
+    listMonitorRegionStatusesMock.mockImplementation(
+      async ({ monitorIds }: { monitorIds: number[] }) => {
+        if (monitorIds.includes(300)) throw new Error("SQLITE_BUSY");
+        return [];
+      },
+    );
+    const publish = vi.fn(async () => "1");
+
+    await expect(
+      sendCheckerTasks("1m", { publisher: { publish } }),
+    ).rejects.toThrow("SQLITE_BUSY");
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  test("does not throw once publishing has started, even if every publish fails", async () => {
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, regions: "ams,iad" }),
+      rawMonitorRow({ id: 2, regions: "fra", assertions: "{not-json" }),
+    ]);
+    listMonitorRegionStatusesMock.mockResolvedValueOnce([]);
+    countPausedMonitorsMock.mockRejectedValueOnce(new Error("count failed"));
+    const publisher: CheckerPublisher = {
+      publish: () => Promise.reject(new Error("pubsub down")),
+    };
+
+    const result = await sendCheckerTasks("1m", { publisher });
+    expect(result).toMatchObject({ success: 0, failed: 3 });
   });
 
   test("throws if every monitor row fails validation", async () => {

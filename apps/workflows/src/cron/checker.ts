@@ -1,7 +1,6 @@
 import { PubSub, type Topic } from "@google-cloud/pubsub";
 import { getLogger } from "@logtape/logtape";
 import { selectMonitorStatusSchema } from "@openstatus/db/src/schema";
-import type { Region } from "@openstatus/db/src/schema/constants";
 import {
   countPausedMonitors,
   listMonitorRegionStatuses,
@@ -25,9 +24,6 @@ export const isAuthorizedDomain = (url: string) => {
 
 const logger = getLogger("workflow");
 const otelLogger = getLogger(["workflow-otel"]);
-
-const DEFAULT_DISPATCH_CHUNK_SIZE = 250;
-const MAX_UNIQUE_ERRORS = 20;
 
 const monitorStatusRowSchema = selectMonitorStatusSchema.pick({
   monitorId: true,
@@ -83,12 +79,11 @@ export function createPublisher(pubsub: PubSub): ManagedPublisher {
     publish: (name, data, attributes) => {
       let topic = topics.get(name);
       if (!topic) {
+        // No flowControlOptions: plain publishMessage ignores them (only
+        // topic.flowControlled() applies them). publishCheckerTasks bounds the
+        // in-flight publishes instead.
         topic = pubsub.topic(name, {
           batching: { maxMessages: 1000, maxMilliseconds: 10 },
-          flowControlOptions: {
-            maxOutstandingMessages: 2000,
-            maxOutstandingBytes: 16 * 1024 * 1024,
-          },
         });
         topics.set(name, topic);
       }
@@ -122,7 +117,7 @@ export type SendCheckerTasksResult = {
 export type SendCheckerTasksDeps = {
   db?: typeof defaultDb;
   publisher?: CheckerPublisher | null;
-  chunkSize?: number;
+  publishConcurrency?: number;
   now?: number;
 };
 
@@ -148,7 +143,6 @@ export async function sendCheckerTasks(
   }
 
   const db = deps.db ?? defaultDb;
-  const chunkSize = Math.max(1, deps.chunkSize ?? DEFAULT_DISPATCH_CHUNK_SIZE);
   const timestamp = deps.now ?? Date.now();
 
   const rawMonitors = await listMonitorsToCheck({ db, periodicity });
@@ -189,62 +183,50 @@ export async function sendCheckerTasks(
     return { success: 0, failed: 0, invalid: invalidCount, skipped: false };
   }
 
-  let totalTasks = 0;
-  let success = 0;
-  let failed = 0;
-  const failedByRegion: Partial<Record<Region, number>> = {};
-  const uniqueErrors = new Set<string>();
+  // Every read happens before the first publish. The route retries a thrown
+  // dispatch from scratch, and a Pub/Sub message cannot be unsent, so nothing
+  // past this point may throw: a mid-dispatch failure would publish the
+  // monitors already sent a second time. `listMonitorRegionStatuses` chunks
+  // the ids itself to stay under SQLite's variable limit.
+  const rawStatuses = await listMonitorRegionStatuses({
+    db,
+    monitorIds: monitors.map((m) => m.id),
+  });
 
-  for (let i = 0; i < monitors.length; i += chunkSize) {
-    const chunk = monitors.slice(i, i + chunkSize);
-    const monitorIds = chunk.map((m) => m.id);
-    const rawStatuses = await listMonitorRegionStatuses({ db, monitorIds });
-
-    const statusMap = new Map<
-      number,
-      z.infer<typeof monitorStatusRowSchema>[]
-    >();
-    for (const raw of rawStatuses) {
-      const parsed = monitorStatusRowSchema.safeParse(raw);
-      if (!parsed.success) {
-        logger.error("Failed to parse monitor status row", {
-          monitor_id: raw.monitorId,
-          error_message: parsed.error.message,
-        });
-        continue;
-      }
-      const list = statusMap.get(parsed.data.monitorId) ?? [];
-      list.push(parsed.data);
-      statusMap.set(parsed.data.monitorId, list);
+  const statusMap = new Map<number, z.infer<typeof monitorStatusRowSchema>[]>();
+  for (const raw of rawStatuses) {
+    const parsed = monitorStatusRowSchema.safeParse(raw);
+    if (!parsed.success) {
+      logger.error("Failed to parse monitor status row", {
+        monitor_id: raw.monitorId,
+        error_message: parsed.error.message,
+      });
+      continue;
     }
-
-    const taskInputs = buildTaskInputs({
-      monitors: chunk,
-      statusesByMonitor: statusMap,
-      periodicity,
-      timestamp,
-    });
-    totalTasks += taskInputs.length;
-
-    const chunkResult = await publishCheckerTasks(
-      taskInputs,
-      periodicity,
-      activePublisher,
-    );
-    success += chunkResult.success;
-    failed += chunkResult.failed;
-    for (const [region, count] of Object.entries(chunkResult.failedByRegion)) {
-      const r = region as Region;
-      failedByRegion[r] = (failedByRegion[r] ?? 0) + (count ?? 0);
-    }
-    for (const err of chunkResult.errors) {
-      if (uniqueErrors.size >= MAX_UNIQUE_ERRORS) break;
-      uniqueErrors.add(err);
-    }
+    const list = statusMap.get(parsed.data.monitorId) ?? [];
+    list.push(parsed.data);
+    statusMap.set(parsed.data.monitorId, list);
   }
 
+  const taskInputs = buildTaskInputs({
+    monitors,
+    statusesByMonitor: statusMap,
+    periodicity,
+    timestamp,
+  });
+
+  // One stream for the whole tick: chunking here would drain the pipeline at
+  // every chunk boundary and leave the client's batches half empty.
+  const { success, failed, failedByRegion, errors } = await publishCheckerTasks(
+    taskInputs,
+    periodicity,
+    activePublisher,
+    {
+      concurrency: deps.publishConcurrency,
+    },
+  );
+
   if (failed > 0) {
-    const errors = [...uniqueErrors];
     logger.error("Pub/Sub publish failed", {
       periodicity,
       failed_by_region: failedByRegion,
@@ -256,7 +238,7 @@ export async function sendCheckerTasks(
   await emitDispatch(success, failed);
   logger.info("Completed cron job", {
     periodicity,
-    total_tasks: totalTasks,
+    total_tasks: taskInputs.length,
     success_count: success,
     failed_count: failed,
     duration_ms: Date.now() - timestamp,
