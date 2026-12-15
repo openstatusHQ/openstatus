@@ -178,7 +178,10 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 
 		// let's retry at least once if the status code is not successful.
 		if !isSuccessfull && called < retry {
-			return struct{}{}, fmt.Errorf("unable to ping: %v with status %v", res, res.Status)
+			if res.Error != "" {
+				return struct{}{}, fmt.Errorf("unable to ping %s: %s", req.URL, res.Error)
+			}
+			return struct{}{}, fmt.Errorf("unable to ping %s: status %d", req.URL, res.Status)
 		}
 
 		result = res
@@ -189,7 +192,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		if isSuccessfull {
 			data.Error = 0
 			if req.DegradedAfter != 0 && res.Latency > req.DegradedAfter {
-				data.Body = res.Body
+				data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
 
 			} else {
 				data.Body = ""
@@ -198,6 +201,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 			// Small trick to avoid sending the body at the moment to TB
 		} else {
 			data.Error = 1
+			data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
 			result.Error = "Error"
 		}
 
