@@ -19,7 +19,10 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
-import { FormCardContent } from "@/components/content/form/card";
+import {
+  FormCardContent,
+  FormCardSeparator,
+} from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
@@ -96,7 +99,7 @@ export function WebhookEndpointForm({
   return (
     <Form {...form}>
       <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
-        <FormCardContent>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="url"
@@ -127,6 +130,9 @@ export function WebhookEndpointForm({
               </FormItem>
             )}
           />
+        </FormCardContent>
+        <FormCardSeparator />
+        <FormCardContent>
           <FormField
             control={form.control}
             name="eventTypes"
