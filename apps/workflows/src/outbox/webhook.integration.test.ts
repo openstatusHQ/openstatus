@@ -219,7 +219,9 @@ beforeAll(async () => {
     req.on("end", () => {
       const path = req.url ?? "/";
       received.push({ path, headers: req.headers, body });
-      (responders.get(path) ?? respondWith(404))(res);
+      const respond = responders.get(path);
+      if (typeof respond === "function") respond(res);
+      else respondWith(404)(res);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

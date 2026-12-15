@@ -21,7 +21,14 @@ function html(node: ReactNode) {
 }
 
 function text(node: ReactNode) {
-  return html(node).replace(/<[^>]+>/g, "");
+  // repeat until stable so no tag can be left behind by a nested match
+  let out = html(node);
+  let previous: string;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]+>/g, "");
+  } while (out !== previous);
+  return out;
 }
 
 function refsOf(node: ReactNode) {
