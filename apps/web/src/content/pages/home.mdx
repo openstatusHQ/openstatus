@@ -140,6 +140,7 @@ Ask the openstatus agent in the incident thread. It drafts the status report, yo
 - [MCP server](/tooling/mcp-server)
 - [CLI](/tooling/cli)
 - [API](/tooling/api)
+- [Webhooks](/tooling/webhooks)
 
 </div>
 <div>
@@ -277,12 +278,13 @@ The incident's audit log, with the newest entry at the top. From oldest to newes
 
 ## For humans and agents
 
-Every action in the dashboard is reachable programmatically. One API key, four ways in.
+Every action in the dashboard is reachable programmatically. One API key, four ways in, and signed events on the way out.
 
 - [CLI](/tooling/cli) for the terminal and CI, with `--json` output for scripts.
 - [API](/tooling/api) with typed endpoints, an OpenAPI spec and a Node SDK.
 - [MCP server](/tooling/mcp-server) so Claude, ChatGPT or Cursor can run it for you.
 - [Terraform](/tooling/terraform) to keep monitors, status pages and notifications as HCL.
+- [Webhooks](/tooling/webhooks) to tell your own systems and agents when a report, incident or monitor changes.
 
 ## Flat pricing
 
