@@ -131,7 +131,8 @@ for (const name of list("NOTIFY_TOOLS")) {
   }
 }
 
-// Slack: a write is in the approval list, or covered by the incident section.
+// Slack: a write is in the approval list (always, or where its feature is
+// on), or covered by the incident section.
 const slack = read(SLACK_PROMPT);
 const approvalList = toolNames(
   between(slack, "Calling a write tool (", ")", SLACK_PROMPT),
@@ -139,13 +140,26 @@ const approvalList = toolNames(
 const incidentSection = toolNames(
   between(slack, "const INCIDENT_SECTION = `", "`;", SLACK_PROMPT),
 );
+// Named in the approval list only where the `webhook-events` feature is on.
+const webhookApprovals = toolNames(
+  between(
+    slack,
+    "const webhookWriteTools = options.webhookEvents",
+    ":",
+    SLACK_PROMPT,
+  ),
+);
 for (const name of approvalList) {
   if (!writes.has(name)) {
     problems.push(`${SLACK_PROMPT} approval list: remove ${name}`);
   }
 }
 for (const name of writes) {
-  if (!approvalList.has(name) && !incidentSection.has(name)) {
+  if (
+    !approvalList.has(name) &&
+    !incidentSection.has(name) &&
+    !webhookApprovals.has(name)
+  ) {
     problems.push(`${SLACK_PROMPT} approval list: add ${name}`);
   }
 }
