@@ -60,7 +60,7 @@ export function CreateWebhookEndpointSheet({
     <>
       <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
-        <FormSheetContent>
+        <FormSheetContent width="lg">
           <FormSheetHeader>
             <FormSheetTitle>Add webhook endpoint</FormSheetTitle>
             <FormSheetDescription>
@@ -166,7 +166,7 @@ export function EditWebhookEndpointSheet({
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
-      <FormSheetContent>
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Edit webhook endpoint</FormSheetTitle>
           <FormSheetDescription>
