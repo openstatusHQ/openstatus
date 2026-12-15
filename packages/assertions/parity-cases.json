@@ -1277,6 +1277,50 @@
         "records": ["1.1.1.1", "mail.example.com."]
       },
       "want": true
+    },
+    {
+      "type": "status",
+      "compare": "invalid",
+      "target": 200,
+      "input": {
+        "status": 200
+      },
+      "want": false,
+      "unvalidated": true
+    },
+    {
+      "type": "textBody",
+      "compare": "invalid",
+      "target": "ok",
+      "input": {
+        "body": "ok"
+      },
+      "want": false,
+      "unvalidated": true
+    },
+    {
+      "type": "header",
+      "compare": "invalid",
+      "key": "content-type",
+      "target": "application/json",
+      "input": {
+        "headers": {
+          "content-type": "application/json"
+        }
+      },
+      "want": false,
+      "unvalidated": true
+    },
+    {
+      "type": "dnsRecord",
+      "compare": "invalid",
+      "key": "A",
+      "target": "1.1.1.1",
+      "input": {
+        "records": ["1.1.1.1"]
+      },
+      "want": false,
+      "unvalidated": true
     }
   ]
 }
