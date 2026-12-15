@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/assertions"
+	"github.com/openstatushq/openstatus/apps/checker/pkg/otel"
 	v1 "github.com/openstatushq/openstatus/apps/checker/proto/private_location/v1"
 	"github.com/openstatushq/openstatus/apps/checker/request"
 )
@@ -61,7 +62,11 @@ func evaluateRecordAssertions(recordAssertions []*v1.RecordAssertion, res *check
 		case request.RecordAAAA:
 			isSuccessful = assert.RecordEvaluate(res.AAAA)
 		case request.RecordCNAME:
-			isSuccessful = assert.RecordEvaluate([]string{res.CNAME})
+			var cnames []string
+			if res.CNAME != "" {
+				cnames = []string{res.CNAME}
+			}
+			isSuccessful = assert.RecordEvaluate(cnames)
 		case request.RecordMX:
 			isSuccessful = assert.RecordEvaluate(res.MX)
 		case request.RecordNS:
@@ -85,9 +90,9 @@ func evaluateRecordAssertions(recordAssertions []*v1.RecordAssertion, res *check
 // an outage.
 var errRetryBudgetExpired = errors.New("DNS retry budget expired")
 
-func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivateRegionData, error) {
+func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region string) (*DNSPrivateRegionData, error) {
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -96,11 +101,15 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 		degradedAfter = *monitor.DegradedAt
 	}
 
+	req := dnsCheckerRequest(monitor)
+
 	// One budget for the whole retry loop: checker.Dns honours the deadline, so
-	// each attempt is bounded by whatever is left of it.
+	// each attempt is bounded by whatever is left of it. Keep the parent ctx
+	// intact so OTel export still completes when the probe timeout expires.
+	retryCtx := ctx
 	if monitor.Timeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeoutCause(ctx, time.Duration(monitor.Timeout)*time.Millisecond, errRetryBudgetExpired)
+		retryCtx, cancel = context.WithTimeoutCause(ctx, time.Duration(monitor.Timeout)*time.Millisecond, errRetryBudgetExpired)
 		defer cancel()
 	}
 
@@ -108,9 +117,15 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 	var lastFailure *DNSPrivateRegionData
 
 	op := func() (*DNSPrivateRegionData, error) {
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		called++
 		start := time.Now().UTC().UnixMilli()
-		res, lookupErr := checker.Dns(ctx, monitor.Uri)
+		res, lookupErr := checker.Dns(retryCtx, monitor.Uri)
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		latency := time.Now().UTC().UnixMilli() - start
 
 		data, err := newDNSData(monitor.Uri, start, latency)
@@ -165,7 +180,7 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 		return data, nil
 	}
 
-	data, err := backoff.Retry(ctx, op,
+	data, err := backoff.Retry(retryCtx, op,
 		backoff.WithMaxTries(uint(retry)),
 		backoff.WithBackOff(backoff.NewExponentialBackOff()),
 	)
@@ -173,14 +188,27 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 	// without this the pending failure is lost and no outage is ingested.
 	if err != nil && lastFailure != nil && errors.Is(err, errRetryBudgetExpired) {
 		lastFailure.Attempts = called
+		if ctx.Err() == nil {
+			recordDNSOtel(ctx, req, lastFailure.Latency, true, region)
+		}
 		return lastFailure, nil
+	}
+
+	if err != nil {
+		if ctx.Err() == nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+			recordDNSOtel(ctx, req, 0, true, region)
+		}
+		return data, err
 	}
 
 	if data != nil {
 		data.Attempts = called
+		if ctx.Err() == nil {
+			recordDNSOtel(ctx, req, data.Latency, data.Error == 1, region)
+		}
 	}
 
-	return data, err
+	return data, nil
 }
 
 func newDNSData(uri string, start, latency int64) (*DNSPrivateRegionData, error) {
@@ -197,4 +225,22 @@ func newDNSData(uri string, start, latency int64) (*DNSPrivateRegionData, error)
 		CronTimestamp: start,
 		Records:       map[string][]string{},
 	}, nil
+}
+
+func dnsCheckerRequest(monitor *v1.DNSMonitor) request.DNSCheckerRequest {
+	req := request.DNSCheckerRequest{URI: monitor.Uri}
+	if otelCfg := monitor.GetOtelConfig(); otelCfg.GetEndpoint() != "" {
+		req.OtelConfig.Endpoint = otelCfg.GetEndpoint()
+		req.OtelConfig.Headers = headersToMap(otelCfg.GetHeaders())
+	}
+
+	return req
+}
+
+func recordDNSOtel(ctx context.Context, req request.DNSCheckerRequest, latency int64, isError bool, region string) {
+	if req.OtelConfig.Endpoint == "" {
+		return
+	}
+
+	otel.RecordDNSMetrics(ctx, req, latency, isError, region)
 }

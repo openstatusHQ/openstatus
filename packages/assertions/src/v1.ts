@@ -79,6 +79,11 @@ function evaluateNumber(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }
@@ -163,6 +168,11 @@ function evaluateString(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }
@@ -207,6 +217,11 @@ function evaluateRecord(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }

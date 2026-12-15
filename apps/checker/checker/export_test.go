@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"context"
 	"net"
 	"testing"
 )
@@ -21,4 +22,14 @@ func SetResolverForTest(t *testing.T, r *net.Resolver) {
 	previous := resolver
 	resolver = r
 	t.Cleanup(func() { resolver = previous })
+}
+
+// SetGRPCTCPDialForTest swaps the TCP dial function used by CheckGRPC so tests
+// can simulate a blackholed address without relying on external routing.
+func SetGRPCTCPDialForTest(t *testing.T, fn func(context.Context, string) (net.Conn, error)) {
+	t.Helper()
+
+	previous := grpcTCPDial
+	grpcTCPDial = fn
+	t.Cleanup(func() { grpcTCPDial = previous })
 }

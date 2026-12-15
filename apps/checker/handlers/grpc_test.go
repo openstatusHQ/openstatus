@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/tinybird"
+	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -168,7 +170,7 @@ func TestGRPCHandler_FailureResponseKeepsJobTypeAndRegion(t *testing.T) {
 	require.True(t, ok, "timing must be present on the failure response")
 	assert.Greater(t, timing["dnsStart"], float64(0), "resolution was attempted")
 	assert.Greater(t, timing["dnsDone"], float64(0), "127.0.0.1 resolves")
-	assert.Greater(t, timing["connectStart"], float64(0), "the dial was attempted")
+	assert.Equal(t, float64(0), timing["connectStart"], "the port is closed, so incomplete connect phase is cleared")
 	assert.Equal(t, float64(0), timing["connectDone"], "the port is closed, so connect never completed")
 
 	// OK(0) on a check that never reached the server would make a refused
@@ -228,7 +230,7 @@ func TestGRPCHandler_FailureEventCarriesTiming(t *testing.T) {
 	var timing checker.Timing
 	require.NoError(t, json.Unmarshal([]byte(event.Timing), &timing))
 	assert.Greater(t, timing.DnsStart, int64(0), "resolution was attempted")
-	assert.Greater(t, timing.ConnectStart, int64(0), "the dial was attempted")
+	assert.Zero(t, timing.ConnectStart, "incomplete connect phase is cleared when port is closed")
 	assert.Zero(t, timing.ConnectDone, "the port is closed, so connect never completed")
 }
 
@@ -352,4 +354,24 @@ func TestGRPCHandler_UnimplementedRowCarriesServingStatus(t *testing.T) {
 	assert.Equal(t, "UNIMPLEMENTED", event.ServingStatus)
 	// Still an unhealthy check — only its visibility to the pipes changed.
 	assert.Equal(t, "error", event.RequestStatus)
+}
+
+func TestRunGRPCCheck_CancelledContextSkipsRecording(t *testing.T) {
+	var sent [][]byte
+	h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := h.RunGRPCCheck(ctx, request.GRPCCheckerRequest{
+		URI:         grpcTestServer(t, grpc_health_v1.HealthCheckResponse_SERVING),
+		TLS:         "plaintext",
+		Timeout:     1000,
+		Retry:       1,
+		Status:      "error",
+		WorkspaceID: "1",
+		MonitorID:   "1",
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, sent)
 }

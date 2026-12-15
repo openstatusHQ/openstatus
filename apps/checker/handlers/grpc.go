@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -42,8 +43,9 @@ type GRPCData struct {
 	Error uint8 `json:"error"`
 }
 
-func grpcCheck(req request.GRPCCheckerRequest) (checker.GRPCResult, error) {
+func grpcCheck(ctx context.Context, req request.GRPCCheckerRequest) (checker.GRPCResult, error) {
 	return checker.CheckGRPC(
+		ctx,
 		req.Timeout,
 		req.URI,
 		req.Service,
@@ -108,7 +110,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 	var recordErr error
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -132,12 +134,16 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 
 	op := func() (struct{}, error) {
 		called++
-		res, err := grpcCheck(req)
+		res, err := grpcCheck(ctx, req)
 		lastResult = res
 		if err != nil {
 			// Only a call that never reached the server is worth repeating. A
 			// server answering NOT_SERVING will answer the same three more times.
-			return struct{}{}, fmt.Errorf("unable to check grpc %s", err)
+			wrapped := fmt.Errorf("unable to check grpc %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) || errors.Is(err, checker.ErrInvalidTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		timingAsString, err := json.Marshal(res.Timing)
@@ -146,15 +152,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 		}
 
 		timestamp := time.Now().UTC().UnixMilli()
-		degraded := res.Healthy && req.DegradedAfter > 0 && res.Latency > req.DegradedAfter
-
-		requestStatus := "success"
-		switch {
-		case !res.Healthy:
-			requestStatus = "error"
-		case degraded:
-			requestStatus = "degraded"
-		}
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, res.Healthy, res.Latency, req.DegradedAfter)
 
 		errorFlag := uint8(0)
 		errorMessage := ""
@@ -180,7 +178,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			CronTimestamp: req.CronTimestamp,
 			Trigger:       trigger,
 			URI:           req.URI,
-			RequestStatus: requestStatus,
+			RequestStatus: reqStatus,
 		}
 
 		response = checker.GRPCResponse{
@@ -197,28 +195,15 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			JobType:       "grpc",
 		}
 
-		switch {
-		case !res.Healthy && req.Status != "error":
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		if changed {
+			var message string
+			if !res.Healthy {
+				message = res.Message
+			}
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "error",
-				Message:       res.Message,
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-		case degraded && req.Status != "degraded":
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-		case res.Healthy && !degraded && req.Status != "active":
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
+				Status:        newStatus,
+				Message:       message,
 				Region:        h.Region,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       res.Latency,
@@ -234,6 +219,9 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
 		// A marshal failure leaves the column empty rather than dropping the row:
 		// the rest of the failure record is still worth ingesting.
 		timingAsString, timingErr := json.Marshal(lastResult.Timing)
@@ -262,13 +250,15 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
 			recordErr = err
 		}
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "error",
-			Message:       err.Error(),
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-		})
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
 
 		// Only the success path inside op() fills these in, so a check that
 		// exhausted its retries would otherwise be returned under `?data=true`
@@ -281,7 +271,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 		response.GRPCCode = lastResult.GRPCCode
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordGRPCMetrics(ctx, req, response, h.Region)
 	}
 
@@ -292,28 +282,9 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 	ctx := c.Request.Context()
 	dataSourceName := "check_grpc_response__v0"
 
-	region := c.Param("region")
-	if region == "" {
-		c.String(http.StatusBadRequest, "region is required")
-
+	region, ok := h.acceptRegion(c)
+	if !ok {
 		return
-	}
-
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-
-		return
-	}
-
-	if h.CloudProvider == "fly" {
-		// if the request has been routed to a wrong region, we forward it to the correct one.
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-
-			return
-		}
 	}
 
 	var req request.GRPCCheckerRequest
@@ -329,7 +300,7 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 	var response checker.GRPCResponse
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -341,10 +312,14 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 
 	op := func() (struct{}, error) {
 		timestamp := time.Now().UTC().UnixMilli()
-		res, err := grpcCheck(req)
+		res, err := grpcCheck(ctx, req)
 		lastResult = res
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check grpc %s", err)
+			wrapped := fmt.Errorf("unable to check grpc %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) || errors.Is(err, checker.ErrInvalidTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		errorFlag := uint8(0)
@@ -398,7 +373,7 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 		return struct{}{}, nil
 	}
 
-	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)))
+	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget))
 	if err != nil {
 		response.JobType = "grpc"
 		response.Region = h.Region

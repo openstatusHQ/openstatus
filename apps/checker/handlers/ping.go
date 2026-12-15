@@ -43,30 +43,12 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	dataSourceName := "check_response_http__v0"
-	region := c.Param("region")
-
-	if region == "" {
-		c.String(http.StatusBadRequest, "region is required")
-
+	region, ok := h.acceptRegion(c)
+	if !ok {
 		return
 	}
 
 	fmt.Printf("Start of /ping/%s\n", region)
-
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-
-		return
-	}
-
-	if h.CloudProvider == "fly" {
-		if region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-
-			return
-		}
-	}
 
 	requestClient := checker.NewHTTPClient(45*time.Second, true)
 	// Keep Go's default policy here: a redirect loop is an error, not the last
@@ -106,10 +88,13 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 			Body:    req.Body,
 		}
 
-		r, err := checker.Http(c.Request.Context(), requestClient, input)
+		r, err := httpCheck(c.Request.Context(), requestClient, input)
 
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
+			return struct{}{}, backoff.Permanent(fmt.Errorf("unable to ping: %w", err))
+		}
+		if r.Error != "" && r.Status != 0 {
+			return struct{}{}, fmt.Errorf("unable to ping: %s", r.Error)
 		}
 
 		timingAsString, err := json.Marshal(r.Timing)
@@ -127,7 +112,7 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 			WorkspaceId: req.WorkspaceId,
 			StatusCode:  r.Status,
 			Latency:     r.Latency,
-			Body:        r.Body,
+			Body:        checker.TruncateBody(r.Body, checker.MaxStoredBodyBytes),
 			Headers:     string(headersAsString),
 			Timestamp:   r.Timestamp,
 			Timing:      string(timingAsString),
@@ -145,7 +130,7 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 
 		return struct{}{}, nil
 	}
-	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3)); err != nil {
+	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "url not reachable"})
 
 		return

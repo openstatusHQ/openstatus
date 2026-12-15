@@ -62,6 +62,43 @@ func TestMonitors_TCPMonitorNoOtelConfig(t *testing.T) {
 	}
 }
 
+func TestMonitors_DNSMonitorOtelConfig(t *testing.T) {
+	db := testDB()
+	db.MustExec(
+		"UPDATE monitor SET otel_endpoint = ?, otel_headers = ? WHERE id = 7",
+		"https://otel.example.com:4318",
+		`[{"key":"Authorization","value":"Bearer dns-token"}]`,
+	)
+
+	h := server.NewPrivateLocationServer(db, getTBClient(context.Background()))
+	req := connect.NewRequest(&private_locationv1.MonitorsRequest{})
+	req.Header().Set("openstatus-token", "my-secret-key")
+
+	resp, err := h.Monitors(context.Background(), req)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	msg := resp.Msg
+	if len(msg.DnsMonitors) != 1 {
+		t.Fatalf("expected 1 DNS monitor, got %d", len(msg.DnsMonitors))
+	}
+
+	otel := msg.DnsMonitors[0].OtelConfig
+	if otel == nil {
+		t.Fatalf("expected OtelConfig, got nil")
+	}
+	if otel.Endpoint != "https://otel.example.com:4318" {
+		t.Errorf("expected endpoint 'https://otel.example.com:4318', got '%s'", otel.Endpoint)
+	}
+	if len(otel.Headers) != 1 {
+		t.Fatalf("expected 1 otel header, got %d", len(otel.Headers))
+	}
+	if otel.Headers[0].Key != "Authorization" || otel.Headers[0].Value != "Bearer dns-token" {
+		t.Errorf("unexpected otel header: %+v", otel.Headers[0])
+	}
+}
+
 func TestParseOtelHeaders(t *testing.T) {
 	tests := []struct {
 		name string

@@ -85,6 +85,8 @@ func (h Handler) DNSHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, data)
 }
 
+var dnsCheck = checker.Dns
+
 // RunDNSCheck probes and records one cron DNS check. A nil error means the
 // result was recorded, whether the monitor passed or not.
 func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest) (DNSResponse, error) {
@@ -106,7 +108,7 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	trigger := cronTrigger(req.Trigger)
 
 	retry := defaultRetry
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	}
 
@@ -116,13 +118,6 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		return DNSResponse{}, e
 	}
 
-	statusMap := map[string]string{
-		"active":   "success",
-		"error":    "error",
-		"degraded": "degraded",
-	}
-	requestStatus := statusMap[req.Status]
-
 	data := DNSResponse{
 		ID:            id.String(),
 		Region:        h.Region,
@@ -131,7 +126,6 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		WorkspaceID:   workspaceId,
 		MonitorID:     monitorId,
 		CronTimestamp: req.CronTimestamp,
-		RequestStatus: requestStatus,
 		Timestamp:     time.Now().UTC().UnixMilli(),
 	}
 
@@ -148,10 +142,13 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		attemptCtx, cancel := dnsAttemptContext(ctx, req.Timeout)
 		defer cancel()
 		start := time.Now().UTC().UnixMilli()
-		response, err := checker.Dns(attemptCtx, req.URI)
+		response, err := dnsCheck(attemptCtx, req.URI)
 		latency = time.Now().UTC().UnixMilli() - start
 
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, backoff.Permanent(ctx.Err())
+			}
 			// A resolver error is a failed check, not a pass with no records.
 			isSuccessful = false
 			return nil, err
@@ -174,6 +171,9 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	}
 
 	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget))
+	if ctx.Err() != nil {
+		return data, ctx.Err()
+	}
 	data.Latency = latency
 	data.Attempts = called
 	if result != nil {
@@ -189,40 +189,27 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	}
 
 	// Status update logic
-	switch {
-	case !isSuccessful:
+	isHealthy := err == nil && isSuccessful
+	newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, isHealthy, latency, req.DegradedAfter)
+	data.RequestStatus = reqStatus
+	var message string
+	if !isHealthy {
 		log.Ctx(ctx).Debug().Msg("DNS check failed")
-		data.RequestStatus = "error"
 		data.Error = 1
-		data.ErrorMessage = err.Error()
-		if req.Status != "error" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "error",
-				Region:        h.Region,
-				Message:       err.Error(),
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
+		if err != nil {
+			data.ErrorMessage = err.Error()
+			message = err.Error()
 		}
-	case isSuccessful && req.DegradedAfter > 0 && latency > req.DegradedAfter && req.Status != "degraded":
-		checker.UpdateStatus(ctx, checker.UpdateData{
+	}
+	if changed {
+		updateStatus(ctx, checker.UpdateData{
 			MonitorId:     req.MonitorID,
-			Status:        "degraded",
+			Status:        newStatus,
 			Region:        h.Region,
+			Message:       message,
 			CronTimestamp: req.CronTimestamp,
 			Latency:       latency,
 		})
-		data.RequestStatus = "degraded"
-	case isSuccessful && ((req.DegradedAfter == 0 && req.Status != "active") || (latency < req.DegradedAfter && req.DegradedAfter != 0 && req.Status != "active")):
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "active",
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-			Latency:       latency,
-		})
-		data.RequestStatus = "success"
 	}
 
 	var recordErr error
@@ -234,7 +221,7 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		recordErr = err
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordDNSMetrics(ctx, req, latency, err != nil || !isSuccessful, h.Region)
 	}
 
@@ -246,20 +233,8 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 	dataSourceName := "check_response_dns__v0"
 	const defaultRetry = 3
 
-	// Authorization check
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+	if _, ok := h.acceptRegion(c); !ok {
 		return
-	}
-
-	// Fly region forwarding
-	if h.CloudProvider == "fly" {
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-			return
-		}
 	}
 
 	// Parse request
@@ -273,7 +248,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 	ctx = withMonitorLogger(ctx, req.MonitorID, req.WorkspaceID)
 
 	retry := defaultRetry
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	}
 
@@ -314,7 +289,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 		attemptCtx, cancel := dnsAttemptContext(ctx, req.Timeout)
 		defer cancel()
 		start := time.Now().UTC().UnixMilli()
-		response, err := checker.Dns(attemptCtx, req.URI)
+		response, err := dnsCheck(attemptCtx, req.URI)
 		latency = time.Now().UTC().UnixMilli() - start
 
 		if err != nil {
@@ -337,7 +312,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 		return response, nil
 	}
 
-	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)))
+	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget))
 	data.Latency = latency
 
 	if len(req.RawAssertions) > 0 {
@@ -383,7 +358,11 @@ func EvaluateDNSAssertions(rawAssertions []json.RawMessage, response *checker.Dn
 		case request.RecordAAAA:
 			isSuccessfull = assert.RecordEvaluate(response.AAAA)
 		case request.RecordCNAME:
-			isSuccessfull = assert.RecordEvaluate([]string{response.CNAME})
+			var cnames []string
+			if response.CNAME != "" {
+				cnames = []string{response.CNAME}
+			}
+			isSuccessfull = assert.RecordEvaluate(cnames)
 		case request.RecordMX:
 			isSuccessfull = assert.RecordEvaluate(response.MX)
 		case request.RecordNS:
