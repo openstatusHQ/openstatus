@@ -39,7 +39,7 @@ export const columns: ColumnDef<Delivery>[] = [
   },
   {
     accessorKey: "responseStatus",
-    header: "HTTP",
+    header: "Response",
     cell: ({ row }) => (
       <TableCellNumber
         value={row.original.responseStatus}

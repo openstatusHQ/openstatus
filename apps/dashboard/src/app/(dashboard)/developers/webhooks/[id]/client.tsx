@@ -1,20 +1,14 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Edit, Inbox, Pause, Play, Send } from "@openstatus/icons";
+import { Inbox, Send } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
-import { toast } from "sonner";
+import { useCallback } from "react";
 
 import { EventTypeBadges } from "@/components/common/badge/event-type-badges";
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
@@ -48,19 +42,16 @@ import {
 import { SectionGroup } from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/webhook-deliveries/columns";
 import { DataTableRowDetails } from "@/components/data-table/webhook-deliveries/data-table-row-details";
-import { QuickActions } from "@/components/dropdowns/quick-actions";
-import { EditWebhookEndpointDialog } from "@/components/forms/webhook-endpoint/dialog";
+import {
+  useSendWebhookTestEvent,
+  WebhookEndpointActions,
+} from "@/components/dropdowns/webhook-endpoint-actions";
 import { SigningSecret } from "@/components/forms/webhook-endpoint/signing-secret";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
-import {
-  DELIVERIES_PAGE_SIZE,
-  endpointHost,
-  endpointStatus,
-} from "@/data/webhooks.client";
+import { DELIVERIES_PAGE_SIZE, endpointStatus } from "@/data/webhooks.client";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
-import { errorMessage } from "@/lib/trpc/error";
 
 type Delivery =
   RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
@@ -70,8 +61,6 @@ const PENDING_POLL_MS = 5_000;
 export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const [editOpen, setEditOpen] = useState(false);
   const { data: endpoint } = useQuery(
     trpc.webhookEndpoint.get.queryOptions({ id }),
   );
@@ -89,40 +78,7 @@ export function Client({ id }: { id: number }) {
         : false,
   });
 
-  const updateMutation = useMutation(
-    trpc.webhookEndpoint.update.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.list.queryKey(),
-        });
-        // disabling fails the pending deliveries
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
-            endpointId: id,
-          }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.getDelivery.pathKey(),
-        });
-      },
-    }),
-  );
-  const sendTestMutation = useMutation(
-    trpc.webhookEndpoint.sendTest.mutationOptions({
-      onSuccess: () =>
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
-            endpointId: id,
-          }),
-        }),
-    }),
-  );
-  const deleteMutation = useMutation(
-    trpc.webhookEndpoint.delete.mutationOptions(),
-  );
+  const test = useSendWebhookTestEvent(id);
 
   const active = endpoint?.status === "active";
   const rowComponent = useCallback(
@@ -132,16 +88,7 @@ export function Client({ id }: { id: number }) {
     [active],
   );
 
-  const canSendTest = active && !sendTestMutation.isPending;
-  async function sendTest() {
-    const promise = sendTestMutation.mutateAsync({ id });
-    toast.promise(promise, {
-      loading: "Sending...",
-      success: "Test event queued",
-      error: (error) => errorMessage(error),
-    });
-    await promise.catch(() => undefined);
-  }
+  const canSendTest = active && !test.isPending;
 
   if (!endpoint) return null;
 
@@ -158,68 +105,12 @@ export function Client({ id }: { id: number }) {
             </Text>
           </DetailTitle>
           <DetailActions>
-            <QuickActions
-              actions={[
-                {
-                  id: "send-test",
-                  label: "Send test event",
-                  icon: Send,
-                  variant: "default",
-                  // a disabled endpoint is sent nothing; one test at a time
-                  onClick: canSendTest ? sendTest : undefined,
-                },
-                {
-                  id: "edit",
-                  label: "Edit",
-                  icon: Edit,
-                  variant: "default",
-                  onClick: () => setEditOpen(true),
-                },
-                {
-                  id: "status",
-                  label: active ? "Disable" : "Enable",
-                  icon: active ? Pause : Play,
-                  variant: "default",
-                  onClick: async () => {
-                    const promise = updateMutation.mutateAsync({
-                      id,
-                      status: active ? "disabled" : "active",
-                    });
-                    toast.promise(promise, {
-                      loading: active ? "Disabling..." : "Enabling...",
-                      success: active ? "Disabled" : "Enabled",
-                      error: (error) => errorMessage(error),
-                    });
-                    await promise.catch(() => undefined);
-                  },
-                },
-              ]}
-              deleteAction={{
-                confirmationValue: endpointHost(endpoint.url),
-                description:
-                  "The endpoint and its delivery log are deleted, and nothing more is sent to it. This cannot be undone.",
-                submitAction: async () => {
-                  await deleteMutation.mutateAsync({ id });
-                  router.push("/developers/webhooks");
-                  await queryClient.invalidateQueries({
-                    queryKey: trpc.webhookEndpoint.list.queryKey(),
-                  });
-                  queryClient.removeQueries({
-                    queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
-                  });
-                  queryClient.removeQueries({
-                    queryKey: trpc.webhookEndpoint.getSecret.queryKey({ id }),
-                  });
-                },
-              }}
+            <WebhookEndpointActions
+              endpoint={endpoint}
+              onDeleted={() => router.push("/developers/webhooks")}
             />
           </DetailActions>
         </DetailTitleRow>
-        <EditWebhookEndpointDialog
-          endpoint={endpoint}
-          open={editOpen}
-          onOpenChange={setEditOpen}
-        />
         {endpoint.description ? (
           <DetailDescription>{endpoint.description}</DetailDescription>
         ) : null}
@@ -272,7 +163,7 @@ export function Client({ id }: { id: number }) {
                           <Button
                             size="sm"
                             disabled={!canSendTest}
-                            onClick={sendTest}
+                            onClick={test.send}
                           >
                             <Send />
                             Send test event

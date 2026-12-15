@@ -66,7 +66,7 @@ export function listWebhookDeliveriesTable(
       { key: "eventType", header: "Event" },
       { key: "trigger", header: "Trigger" },
       { key: "status", header: "Status" },
-      { key: "http", header: "HTTP" },
+      { key: "http", header: "Response" },
       { key: "attempts", header: "Attempts" },
       { key: "createdAt", header: "Created" },
       { key: "id", header: "ID" },

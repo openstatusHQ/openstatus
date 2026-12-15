@@ -1,7 +1,6 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Tooltip,
@@ -28,17 +27,11 @@ export const columns: ColumnDef<WebhookEndpoint>[] = [
     header: "Endpoint",
     meta: { cellClassName: "max-w-[260px]" },
     cell: ({ row }) => (
-      <Stack gap="0.5">
-        <TableCellLink
-          href={`/developers/webhooks/${row.original.id}`}
-          value={row.original.url}
-        />
-        {row.original.description ? (
-          <Text tone="muted" size="xs" truncate>
-            {row.original.description}
-          </Text>
-        ) : null}
-      </Stack>
+      <TableCellLink
+        href={`/developers/webhooks/${row.original.id}`}
+        value={row.original.url}
+        description={row.original.description}
+      />
     ),
   },
   {
