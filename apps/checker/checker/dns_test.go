@@ -168,9 +168,30 @@ func TestDns_RunsLookupsConcurrently(t *testing.T) {
 	}
 }
 
+func TestDns_ToleratesNSLookupErrorOnSubdomain(t *testing.T) {
+	useStubResolver(t, map[string]stubRecords{
+		"api.example.test": {
+			txt:     []string{"ok"},
+			nsRCode: dnsmessage.RCodeServerFailure,
+		},
+	})
+
+	data, err := checker.Dns(t.Context(), "api.example.test")
+	if err != nil {
+		t.Fatalf("Dns() error = %v", err)
+	}
+	if len(data.NS) != 0 {
+		t.Errorf("Dns() expected no NS records, got %v", data.NS)
+	}
+	if len(data.TXT) != 1 || data.TXT[0] != "ok" {
+		t.Errorf("Dns() TXT records = %v, want [ok]", data.TXT)
+	}
+}
+
 type stubRecords struct {
-	txt []string
-	ns  []string
+	txt     []string
+	ns      []string
+	nsRCode dnsmessage.RCode
 }
 
 // Points the package resolver at a local UDP server answering from records:
@@ -235,6 +256,8 @@ func stubAnswer(query []byte, records map[string]stubRecords) ([]byte, error) {
 	rcode := dnsmessage.RCodeSuccess
 	if !known {
 		rcode = dnsmessage.RCodeNameError
+	} else if question.Type == dnsmessage.TypeNS && record.nsRCode != 0 {
+		rcode = record.nsRCode
 	}
 
 	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{
@@ -261,7 +284,7 @@ func stubAnswer(query []byte, records map[string]stubRecords) ([]byte, error) {
 			}
 		}
 	}
-	if question.Type == dnsmessage.TypeNS {
+	if question.Type == dnsmessage.TypeNS && record.nsRCode == 0 {
 		for _, ns := range record.ns {
 			nsName, err := dnsmessage.NewName(ns)
 			if err != nil {

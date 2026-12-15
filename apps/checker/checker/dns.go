@@ -68,9 +68,8 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 
 	g.Go(func() error {
 		ns, err := lookupNS(gctx, host)
-		if err != nil && !isNotFound(err) {
-			logger.Warn().Err(err).Msg("DNS NS record lookup failed")
-			return fmt.Errorf("failed to lookup NS record: %w", err)
+		if err != nil && !isNotFound(err) && gctx.Err() == nil {
+			logger.Debug().Err(err).Msg("DNS NS record lookup failed")
 		}
 		nsRecords = ns
 		return nil
@@ -104,7 +103,7 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 		txtRecords = []string{}
 	}
 
-	// MX and TXT tolerate lookup errors, but an expired deadline means those
+	// MX, NS, and TXT tolerate lookup errors, but an expired deadline means those
 	// records are unknown rather than absent — don't report that as a success.
 	if err := ctx.Err(); err != nil {
 		logger.Warn().Err(err).Msg("DNS lookup did not complete before the deadline")
@@ -167,14 +166,10 @@ func lookupMX(ctx context.Context, domain string) []string {
 func lookupNS(ctx context.Context, domain string) ([]string, error) {
 	hosts := []string{}
 	nsRecords, err := resolver.LookupNS(ctx, domain)
-	if err != nil {
-		return nil, err
-	}
-
 	for _, ns := range nsRecords {
 		hosts = append(hosts, ns.Host)
 	}
-	return hosts, nil
+	return hosts, err
 }
 
 func lookupTXT(ctx context.Context, domain string) []string {
