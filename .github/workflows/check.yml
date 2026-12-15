@@ -46,6 +46,9 @@ jobs:
       - name: 🧰 Agent tool lists
         run: pnpm check:agent-tools
 
+      - name: 📨 Event tables
+        run: pnpm check:events
+
       - name: 📡 RPC maps
         run: pnpm check:rpc
 
