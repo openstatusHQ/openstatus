@@ -9,7 +9,7 @@ import { EventIdInput, ListEventsInput } from "./schemas";
 
 // Events carry only a type and ids. Browsing them needs `incidents:read`, whatever
 // resource they name; a delivery's own event is readable with
-// `notifications:read` too. Not gated on the flag: a workspace without it has none.
+// `notifications:read` too.
 
 /**
  * The workspace's events, newest first, optionally of one type. Pass the

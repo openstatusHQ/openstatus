@@ -32,7 +32,6 @@ import {
   type CreateWebhookEndpointInput,
   createWebhookEndpoint,
   deleteWebhookEndpoint,
-  disableWebhookEndpoint,
   getWebhookEndpoint,
   listWebhookEndpoints,
   loadDeliveryForAttempt,
@@ -304,24 +303,6 @@ describe("createWebhookEndpoint", () => {
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
   });
-
-  test("disableWebhookEndpoint stays out of a key's reach", async () => {
-    await withTestTransaction(async (tx) => {
-      const { id } = await create(tx);
-      await expect(
-        disableWebhookEndpoint({
-          ctx: withDb(
-            tx,
-            makeApiKeyCtx(ctx.workspace, {
-              keyId: "k_webhook_write",
-              scopes: ["write"],
-            }),
-          ),
-          input: { id, reason: "failing" },
-        }),
-      ).rejects.toBeInstanceOf(ForbiddenError);
-    });
-  });
 });
 
 describe("list and get", () => {
@@ -424,36 +405,6 @@ describe("updateWebhookEndpoint", () => {
         status: "active",
         disabledReason: null,
         disabledAt: null,
-      });
-    });
-  });
-
-  test("disableWebhookEndpoint keeps the first reason", async () => {
-    await withTestTransaction(async (tx) => {
-      const endpoint = await create(tx);
-      const system = withDb(tx, {
-        ...ctx,
-        actor: { type: "system", job: "webhook-delivery" },
-      });
-      const gone = await disableWebhookEndpoint({
-        ctx: system,
-        input: { id: endpoint.id, reason: "gone", deliveryId: 1 },
-      });
-      expect(gone.disabledReason).toBe("gone");
-      const again = await disableWebhookEndpoint({
-        ctx: system,
-        input: { id: endpoint.id, reason: "failing" },
-      });
-      expect(again.disabledReason).toBe("gone");
-      const [audit] = await readAuditLog({
-        workspaceId: ctx.workspace.id,
-        entityType: "webhook_endpoint",
-        entityId: endpoint.id,
-        db: tx,
-      });
-      expect(audit).toMatchObject({
-        actorType: "system",
-        metadata: { deliveryId: 1 },
       });
     });
   });

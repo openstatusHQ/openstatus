@@ -8,14 +8,10 @@ import { InternalServiceError } from "../errors";
 import type { WebhookEndpoint } from "../types";
 import {
   abandonPendingDeliveries,
-  disableEndpointInTx,
   endpointAuditSnapshot,
   getEndpointInWorkspace,
 } from "./internal";
-import {
-  DisableWebhookEndpointInput,
-  UpdateWebhookEndpointInput,
-} from "./schemas";
+import { UpdateWebhookEndpointInput } from "./schemas";
 
 /**
  * Edit url, description and event types, and disable or re-enable. Disabling
@@ -81,37 +77,5 @@ export async function updateWebhookEndpoint(args: {
     });
 
     return updated;
-  });
-}
-
-/**
- * Disable with a reason, in a transaction of its own; the delivery side calls
- * `disableEndpointInTx` inside its own. Not gated on the flag, so an endpoint
- * can always be stopped. Already disabled: returned as is, the first reason stands.
- */
-// oxlint-disable-next-line openstatus/services-mutation-guards -- the update and its `webhook_endpoint.update` audit row live in `disableEndpointInTx`
-export async function disableWebhookEndpoint(args: {
-  ctx: ServiceContext;
-  input: DisableWebhookEndpointInput;
-}): Promise<WebhookEndpoint> {
-  const { ctx } = args;
-  requireScope(ctx, "admin");
-  const input = DisableWebhookEndpointInput.parse(args.input);
-
-  return withTransaction(ctx, async (tx) => {
-    const existing = await getEndpointInWorkspace({
-      tx,
-      id: input.id,
-      workspaceId: ctx.workspace.id,
-    });
-    return disableEndpointInTx(
-      tx,
-      ctx,
-      existing,
-      input.reason,
-      input.deliveryId !== undefined
-        ? { deliveryId: input.deliveryId }
-        : undefined,
-    );
   });
 }

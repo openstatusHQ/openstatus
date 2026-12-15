@@ -32,10 +32,9 @@ export { pruneEvents } from "./prune";
 export { replayWebhookDelivery } from "./replay";
 export { rotateWebhookEndpointSecret } from "./rotate";
 export { sendWebhookTestEvent } from "./send-test";
-export { disableWebhookEndpoint, updateWebhookEndpoint } from "./update";
+export { updateWebhookEndpoint } from "./update";
 export {
   CreateWebhookEndpointInput,
-  DisableWebhookEndpointInput,
   EventIdInput,
   ListEventsInput,
   ListWebhookDeliveriesInput,

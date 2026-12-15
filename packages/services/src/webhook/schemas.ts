@@ -1,7 +1,4 @@
-import {
-  webhookEndpointDisabledReason,
-  webhookEndpointStatus,
-} from "@openstatus/db/src/schema";
+import { webhookEndpointStatus } from "@openstatus/db/src/schema";
 import { safeUrlSchema } from "@openstatus/utils";
 import {
   subscribableEventTypeSchema,
@@ -95,16 +92,6 @@ export const UpdateWebhookEndpointInput = z.object({
 });
 export type UpdateWebhookEndpointInput = z.input<
   typeof UpdateWebhookEndpointInput
->;
-
-export const DisableWebhookEndpointInput = z.object({
-  id,
-  reason: z.enum(webhookEndpointDisabledReason),
-  /** The delivery that made the delivery side disable it, kept in the audit row. */
-  deliveryId: id.optional(),
-});
-export type DisableWebhookEndpointInput = z.infer<
-  typeof DisableWebhookEndpointInput
 >;
 
 /** `cursor` is the last id of the previous page; pages run newest first. */

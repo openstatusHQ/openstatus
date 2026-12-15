@@ -83,6 +83,8 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | `private_location.deleted` | A private location is deleted. | `private_location` | — |
 | `webhook.test` | You send a test event to one endpoint. Cannot be subscribed to. | empty | — |
 
+Missing an event? [Contact us](mailto:ping@openstatus.dev) and tell us what you want to react to.
+
 Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/openstatus.<package>.v1.<Service>/`, with the service and scope below, and takes the id from `data`. The MCP server has a get tool for status reports, maintenances, incidents, and monitors; for the other resources, find the id in the list tool's result. After a `*.deleted` event, a fetch returns not found.
 
 | Resource | API method | Scope |

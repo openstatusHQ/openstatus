@@ -21,6 +21,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { Link } from "@/components/common/link/link";
 import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import {
@@ -146,7 +147,8 @@ export function WebhookEndpointForm({
                 </FormControl>
                 <FormDescription>
                   Each request carries the event type and resource ids; fetch
-                  the rest from the API.
+                  the rest from the API. Missing an event?{" "}
+                  <Link href="mailto:ping@openstatus.dev">Contact us</Link>
                 </FormDescription>
                 <FormMessage />
               </FormItem>

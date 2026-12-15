@@ -151,9 +151,8 @@ export async function postWebhookEvent(opts: {
 
 /**
  * Tells every member of the workspace that a delivery disabled one of its
- * endpoints, from what the disable returned: no flag-gated read. Best-effort:
- * the endpoint is already disabled, so a failure here is logged and
- * reported, never retried.
+ * endpoints, from what the disable returned. Best-effort: the endpoint is
+ * already disabled, so a failure here is logged and reported, never retried.
  */
 export async function notifyEndpointDisabled(args: {
   endpoint: DisabledWebhookEndpoint;
