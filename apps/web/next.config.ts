@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
+import { CONTEXT7_ASK_LINK } from "./src/lib/context7-ask";
+
 // Read the MCP server version at build time from apps/server/package.json so the
 // `serverInfo.version` we publish in /.well-known/mcp/server-card.json never drifts.
 // Falls back to "0.0.0" if the sibling app isn't present in the build context (e.g.
@@ -41,6 +43,7 @@ const homepageLinkHeader = [
   '<https://www.openstatus.dev/llms-full.txt>; rel="alternate"; type="text/plain"; title="llms-full"',
   '<https://www.openstatus.dev/terms>; rel="terms-of-service"',
   '<https://www.openstatus.dev/privacy>; rel="privacy-policy"',
+  CONTEXT7_ASK_LINK,
 ].join(", ");
 
 const agentDiscoveryHeaders = [
@@ -122,6 +125,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
+      {
+        // Every page advertises the Context7 search endpoint. The home page
+        // already carries it in the discovery Link header above.
+        source: "/:path+",
+        headers: [{ key: "Link", value: CONTEXT7_ASK_LINK }],
+      },
       { source: "/", headers: agentDiscoveryHeaders },
     ];
   },

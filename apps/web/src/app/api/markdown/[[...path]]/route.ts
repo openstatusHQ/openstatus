@@ -7,6 +7,7 @@ import {
 import { convertMdxToMarkdown } from "@/content/convert";
 import { generateOssFriendsMarkdown } from "@/content/oss-friends";
 import { resolveContent } from "@/content/utils/resolve";
+import { withContext7AskSection } from "@/lib/context7-ask";
 
 export const runtime = "nodejs"; // Need fs access for content loading
 
@@ -36,27 +37,33 @@ export async function GET(
 
     // The `/status` directory was removed; see `app/status/[[...path]]`.
     if (pathSegments?.[0] === "status") {
-      return new NextResponse(statusDirectoryGoneMarkdown(), {
-        status: 410,
-        headers: {
-          ...MARKDOWN_HEADERS,
-          "Cache-Control": "public, max-age=3600, s-maxage=86400",
-          "X-Robots-Tag": "noindex",
-          "X-Content-Source": "gone",
+      return new NextResponse(
+        withContext7AskSection(statusDirectoryGoneMarkdown()),
+        {
+          status: 410,
+          headers: {
+            ...MARKDOWN_HEADERS,
+            "Cache-Control": "public, max-age=3600, s-maxage=86400",
+            "X-Robots-Tag": "noindex",
+            "X-Content-Source": "gone",
+          },
         },
-      });
+      );
     }
 
     if (pathname === "/oss-friends") {
-      return new NextResponse(await generateOssFriendsMarkdown(), {
-        status: 200,
-        headers: {
-          ...MARKDOWN_HEADERS,
-          "Cache-Control":
-            "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
-          "X-Content-Source": "oss-friends",
+      return new NextResponse(
+        withContext7AskSection(await generateOssFriendsMarkdown()),
+        {
+          status: 200,
+          headers: {
+            ...MARKDOWN_HEADERS,
+            "Cache-Control":
+              "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+            "X-Content-Source": "oss-friends",
+          },
         },
-      });
+      );
     }
 
     // Resolve content (MDX or listing)
@@ -66,14 +73,17 @@ export async function GET(
       // A dead link is where an agent most needs a way back, so the 404 body
       // is markdown pointing at the sitemap, llms.txt and the API description
       // rather than a bare status line.
-      return new NextResponse(notFoundMarkdown(pathname), {
-        status: 404,
-        headers: {
-          ...MARKDOWN_HEADERS,
-          "Cache-Control": "public, max-age=60, s-maxage=60",
-          "X-Content-Source": "not-found",
+      return new NextResponse(
+        withContext7AskSection(notFoundMarkdown(pathname)),
+        {
+          status: 404,
+          headers: {
+            ...MARKDOWN_HEADERS,
+            "Cache-Control": "public, max-age=60, s-maxage=60",
+            "X-Content-Source": "not-found",
+          },
         },
-      });
+      );
     }
 
     let markdown: string;
@@ -91,7 +101,7 @@ export async function GET(
     }
 
     // Return with appropriate headers
-    return new NextResponse(markdown, {
+    return new NextResponse(withContext7AskSection(markdown), {
       status: 200,
       headers: {
         ...MARKDOWN_HEADERS,
