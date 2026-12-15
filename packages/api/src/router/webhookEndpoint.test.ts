@@ -6,8 +6,6 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { lambdaRouter } from "../lambda";
 import { createInnerTRPCContext } from "../trpc";
 
-// The flag is read from the env at call time; each test sets it.
-
 let ownWorkspaceId: number;
 let otherWorkspaceId: number;
 

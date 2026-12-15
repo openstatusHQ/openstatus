@@ -30,7 +30,7 @@ function: `emitEvent`, `emitEvents`, or a helper named `emit…Changed`.
 | `status_report_update` | `status_report_update` | `data` names the update and its report; the report's `status_report.updated` is sent too |
 | `maintenance` | `maintenance` | |
 | `maintenance_update` | `maintenance_update` | `data` names the update and its maintenance; the maintenance's `maintenance.updated` is sent too |
-| `incident` | `incident` | every change is `incident.updated`, a status change and a resolve included |
+| `incident` | `incident` | every change after the declare is `incident.updated`, a status change and a resolve included |
 | `monitor` | `monitor` | configuration only; a monitor going down or recovering is not an event |
 | `page` | `status_page` | |
 | `page_component` | `page_component` | not `status_page.updated` |

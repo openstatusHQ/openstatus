@@ -66,9 +66,6 @@ The shape of the layer:
   helpers in each entity's `internal.ts`.
 - **`emitAudit(tx, ctx, entry)`** runs inside the same transaction; a failed
   audit insert rolls back the mutation (fail-closed).
-- **`emitEvent(tx, ctx, event)`** records the webhook event next to the audit
-  row, on the same transaction and fail-closed as well. `EVENTS.md` lists
-  which audited entities have events; `pnpm check:events` keeps it true.
 - **Errors** are `ServiceError` subclasses (`NotFoundError`, `ForbiddenError`,
   …); routers convert them with `toTRPCError`.
 

@@ -32,13 +32,14 @@ function table(md: string, heading: string): Map<string, string> {
   return rows;
 }
 
+// `webhook.test` is sent on request, never recorded by a mutation.
+const TEST_FAMILY = "webhook";
+
 /** Families the catalog can deliver: `monitor` for `monitor.created`. */
 function catalogFamilies(): Set<string> {
   const families = new Set<string>();
-  for (const match of read(CATALOG).matchAll(
-    /^\s+"(\w+)\.(?:created|updated|deleted)": \{$/gm,
-  )) {
-    families.add(match[1]);
+  for (const match of read(CATALOG).matchAll(/^\s+"(\w+)\.\w+": \{$/gm)) {
+    if (match[1] !== TEST_FAMILY) families.add(match[1]);
   }
   return families;
 }
@@ -88,9 +89,7 @@ function auditedFunctions(): Audited[] {
           entities.add(literal[1]);
         }
       }
-      if (entities.size > 0) {
-        audited.push({ file, name, entities, emits: EMITS.test(body) });
-      }
+      audited.push({ file, name, entities, emits: EMITS.test(body) });
     }
   }
   return audited;
@@ -124,6 +123,11 @@ for (const [entity, family] of withEvents) {
 const seenEntities = new Set<string>();
 const silent = new Set<string>();
 for (const fn of audited) {
+  if (fn.entities.size === 0) {
+    problems.push(
+      `${fn.file}: \`${fn.name}\` calls emitAudit with no literal \`action: "<entity>.<verb>"\` this check can read. Write the action inline`,
+    );
+  }
   for (const entity of fn.entities) {
     seenEntities.add(entity);
     if (!withEvents.has(entity) && !withoutEvents.has(entity)) {

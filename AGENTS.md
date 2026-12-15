@@ -19,7 +19,9 @@ Go is not covered: run `go test ./...` in `apps/checker` and
 ## Architecture
 
 - **`packages/services` owns every workspace-scoped mutation.** tRPC routers,
-  Hono routes, MCP tools and jobs are thin adapters over it.
+  Hono routes, MCP tools and jobs are thin adapters over it. A mutation writes
+  its audit row (`emitAudit`) and, where `EVENTS.md` gives its entity an event
+  family, its webhook event (`emitEvent`) on the same transaction.
 - **Turso (libSQL) holds application data, Tinybird holds monitoring
   time-series.** They are linked by id only: no cross-store transaction, no
   join across the boundary, no referential integrity.
