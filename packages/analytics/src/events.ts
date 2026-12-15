@@ -164,6 +164,10 @@ export const Events = {
     name: "private_location_deleted",
     channel: "private_location",
   },
+  ConfigureOtel: {
+    name: "otel_export_configured",
+    channel: "monitor",
+  },
   AcknowledgeIncident: {
     name: "incident_acknowledged",
     channel: "incident",
@@ -280,12 +284,24 @@ export const Events = {
     name: "workspace_upgraded",
     channel: "billing",
   },
+  // A workspace started paying: a checkout without trial, or a trial that
+  // converted. `workspace_upgraded` alone misses the second half.
+  StartSubscription: {
+    name: "subscription_started",
+    channel: "billing",
+  },
   StripePortal: {
     name: "stripe_portal",
     channel: "billing",
   },
   DowngradeWorkspace: {
     name: "workspace_downgraded",
+    channel: "billing",
+  },
+  // A paying workspace's last subscription ended: the churn counterpart of
+  // `subscription_started`. A trial that ends unpaid is `trial_expired`.
+  EndSubscription: {
+    name: "subscription_ended",
     channel: "billing",
   },
   StartTrial: {

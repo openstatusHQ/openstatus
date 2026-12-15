@@ -1,0 +1,176 @@
+---
+title: "Atlassian Statuspage vs openstatus"
+publishedAt: "2026-12-14"
+author: "openstatus"
+description: "Statuspage prices a public page by subscriber count: 5,000 subscribers is the $399/mo Business plan. openstatus is $30/mo with no subscriber limit, a custom domain and the uptime checks behind the page. Open source, with an importer."
+category: "company"
+faq:
+  - question: "How much does Atlassian Statuspage cost?"
+    answer: "Public pages are free up to 100 subscribers, then $29/month (Hobby, 250 subscribers, 5 team members), $99/month (Startup, 1,000 subscribers, 10 team members), $399/month (Business, 5,000 subscribers, 25 team members) and $1,499/month (Enterprise, 25,000 subscribers, 50 team members). Private pages are priced separately, from $79/month. List prices from atlassian.com/software/statuspage/pricing, checked December 2026."
+  - question: "What does a status page with 5,000 subscribers cost on each?"
+    answer: "On Statuspage, 5,000 subscribers is the Business plan at $399/month. On openstatus it is the Starter plan at $30/month: plans do not limit subscribers, and the price does not change as the list grows."
+  - question: "Does Atlassian Statuspage monitor my services?"
+    answer: "No. Atlassian's documentation says Statuspage doesn't ping your servers or endpoints. Component status changes when a person changes it, or when a monitoring tool you run elsewhere tells Statuspage through email automation, the API or an integration. openstatus runs HTTP, TCP and DNS checks itself and a component can take its status from a monitor."
+  - question: "Can I move my Statuspage data to openstatus?"
+    answer: "Yes. The importer reads the Statuspage API with your API key and brings over components, component groups, incidents with every update, scheduled maintenances and email subscribers. SMS, Slack, Teams and webhook subscribers are not imported. You see a preview before anything is written."
+  - question: "Will tools that read my Statuspage JSON keep working?"
+    answer: "Yes, if they read the public API. An openstatus page answers on the same paths in the same shape: /api/v2/summary.json, status.json, components.json, incidents.json, incidents/unresolved.json and the scheduled-maintenances endpoints. Component and incident ids change, because they are new records."
+  - question: "Is there an open-source alternative to Atlassian Statuspage?"
+    answer: "openstatus is open source under AGPL-3.0. You can use the hosted service or run it yourself with Docker. Statuspage is a hosted product only."
+  - question: "What does Statuspage have that openstatus does not?"
+    answer: "SMS notifications for subscribers, custom HTML and JavaScript on the page, and audience-specific pages that show different components to different customers. If you depend on one of those, Statuspage is the better fit."
+---
+
+## Looking for an Atlassian Statuspage alternative?
+
+**TL;DR:** Statuspage charges by how many people subscribe to your page. openstatus charges one flat price. A page with 5,000 subscribers is $399/month on Statuspage and $30/month on openstatus, and the openstatus page comes with the monitors that tell it when something is down.
+
+Statuspage is the status page most people have seen, and it does that job well. The two things teams run into are the bill and the gap behind the page.
+
+The bill grows with your audience. Public pages come in subscriber tiers: 250, 1,000, 5,000, 25,000. Your product gets more popular, more customers click "Subscribe", and you move from $99 to $399 a month without using a single new feature.
+
+The gap is that Statuspage does not know whether your API is up. In Atlassian's words, "Statuspage doesn't ping your servers or endpoints to check the status". A component turns red when someone on your team changes it, or when a monitoring tool you pay for separately sends an email or an API call. Until then the page says "All Systems Operational".
+
+Openstatus is the open-source status page, backed by real checks. The checks run from 27 regions, a component can follow a monitor, and the price is the same at 50 subscribers and at 50,000.
+
+## What 5,000 subscribers costs
+
+| Subscribers | Statuspage plan | Statuspage | openstatus Starter |
+| ----------- | --------------- | ---------- | ------------------ |
+| 100         | Free            | $0         | $30/mo             |
+| 250         | Hobby           | $29/mo     | $30/mo             |
+| 1,000       | Startup         | $99/mo     | $30/mo             |
+| 5,000       | Business        | $399/mo    | $30/mo             |
+| 25,000      | Enterprise      | $1,499/mo  | $30/mo             |
+
+Statuspage figures are list prices for public pages from atlassian.com/software/statuspage/pricing, checked December 2026. Each tier also caps team members: 2, 5, 10, 25 and 50.
+
+Two things to read with that table:
+
+- **Below 250 subscribers Statuspage is cheaper.** Its free plan covers 100 subscribers, without a custom domain. The openstatus free plan has no subscribers and no custom domain either, so a page on your own domain with a subscribe button starts at $30.
+- **openstatus Starter has its own limits.** One status page, 20 components and 20 monitors, each checked from up to six regions. Pro is $100/month for five pages, 50 components and 50 monitors on all 27 regions. No paid plan counts subscribers or team members.
+
+## Feature Comparison
+
+| Feature                         | openstatus                                   | Atlassian Statuspage                          |
+| ------------------------------- | -------------------------------------------- | --------------------------------------------- |
+| Uptime monitoring               | Yes: HTTP, TCP and DNS from 27 regions       | No                                            |
+| How a component changes status  | From its monitor, or by hand                 | By hand, email automation, API or integration |
+| Custom domain                   | From Starter ($30/mo)                        | From Hobby ($29/mo)                           |
+| Subscribers                     | No limit on paid plans                       | 100 to 25,000, by plan                        |
+| Subscriber notifications        | Email, Slack, webhook, RSS, Atom, JSON       | Email on every plan, SMS and webhook from Startup ($99/mo) |
+| Component subscriptions         | Yes                                          | From Business ($399/mo)                       |
+| Team members                    | Unlimited on paid plans                      | 2 to 50, by plan                              |
+| Private pages                   | Password from Starter; magic link and IP range as add-ons | Separate plans from $79/mo       |
+| Custom CSS, HTML, JavaScript    | Themes; no custom HTML or JavaScript         | CSS from Startup, HTML and JS from Business   |
+| Statuspage API v2 JSON          | Yes, same paths and shape                    | Yes                                           |
+| CLI and Terraform               | Yes                                          | REST API                                      |
+| Open source                     | Yes (AGPL-3.0)                               | No                                            |
+| Self-hosting                    | Yes                                          | No                                            |
+
+## Backed by real checks
+
+A status page is a promise that you will tell customers when something breaks. On most pages a person keeps that promise, usually the one who is also fixing the outage.
+
+On openstatus you add a monitor for the endpoint and connect it to the component. The monitor checks from the regions you pick, as often as every minute on Starter and every 30 seconds on Pro. When it opens an incident the component changes, and the alert reaches your team in Slack, PagerDuty or email. You still write the status report yourself, in your own words, and subscribers get it when you publish.
+
+The uptime bars of a monitored component come from the same check results your team sees in the dashboard.
+
+- [Uptime monitoring](/uptime-monitoring)
+- [Status page](/status-page)
+
+## Migrating from Statuspage
+
+The importer reads the Statuspage API with your API key and shows a preview before it writes anything.
+
+1. **Copy your API key** in Statuspage: select your avatar, then **API info**
+2. **Open the importer** in [**Status Pages > Components**](https://app.openstatus.dev/status-pages/_/components#import), pick Atlassian Statuspage and paste the key
+3. **Preview**, choose what to bring over, and run the import
+4. **Connect monitors** to the imported components
+5. **Point your custom domain** at openstatus
+
+What comes over: components and their groups, incidents with every update and postmortem, scheduled maintenances, and email subscribers with their component selections. What does not: SMS, Slack, Teams and webhook subscribers, page design, metrics and templates.
+
+Anything that polls your Statuspage JSON keeps working once the domain points at openstatus. The page answers on `/api/v2/summary.json`, `status.json`, `components.json`, `incidents.json` and the scheduled-maintenances endpoints in the shape Statuspage's public API returns.
+
+The [migration guide](/guides/migrate-from-atlassian-statuspage) has every step, the field mapping and the limits.
+
+## When to Choose openstatus
+
+- Your subscriber list is past 250 and you do not want the bill to follow it
+- You want the page to know when a service is down, without wiring a second tool into it
+- Everyone on the team should be able to post an update, without counting seats
+- You want an **open-source** product you can read, fork or self-host
+- You manage infrastructure as code and want the page in the CLI or Terraform too
+
+## When to Choose Atlassian Statuspage
+
+- Your subscribers expect **SMS** notifications
+- You need **custom HTML or JavaScript** on the page
+- You need **audience-specific pages** that show each customer only their own components
+- Your company runs on Jira and Atlassian Guard and wants one vendor and one login
+- You have fewer than 100 subscribers and the free plan covers you
+
+## Related Resources
+
+- [How to migrate from Atlassian Statuspage](/guides/migrate-from-atlassian-statuspage)
+- [Top five Atlassian Statuspage alternatives](/guides/top-five-atlassian-statuspage-alternatives)
+- [Public vs private status pages](/guides/public-vs-private-status-pages)
+- [Self-hosting openstatus](/docs/guides/self-hosting-openstatus)
+- [Status page reference](/docs/reference/status-page)
+- [Pricing](/pricing)
+
+## Frequently asked questions
+
+<Details summary="How much does Atlassian Statuspage cost?">
+
+Public pages are free up to 100 subscribers, then $29/month (Hobby, 250 subscribers, 5 team members), $99/month (Startup, 1,000 subscribers, 10 team members), $399/month (Business, 5,000 subscribers, 25 team members) and $1,499/month (Enterprise, 25,000 subscribers, 50 team members). Private pages are priced separately, from $79/month. List prices from atlassian.com/software/statuspage/pricing, checked December 2026.
+
+</Details>
+
+<Details summary="What does a status page with 5,000 subscribers cost on each?">
+
+On Statuspage, 5,000 subscribers is the Business plan at $399/month. On openstatus it is the Starter plan at $30/month: plans do not limit subscribers, and the price does not change as the list grows.
+
+</Details>
+
+<Details summary="Does Atlassian Statuspage monitor my services?">
+
+No. Atlassian's documentation says Statuspage doesn't ping your servers or endpoints. Component status changes when a person changes it, or when a monitoring tool you run elsewhere tells Statuspage through email automation, the API or an integration. openstatus runs HTTP, TCP and DNS checks itself and a component can take its status from a monitor.
+
+</Details>
+
+<Details summary="Can I move my Statuspage data to openstatus?">
+
+Yes. The importer reads the Statuspage API with your API key and brings over components, component groups, incidents with every update, scheduled maintenances and email subscribers. SMS, Slack, Teams and webhook subscribers are not imported. You see a preview before anything is written.
+
+</Details>
+
+<Details summary="Will tools that read my Statuspage JSON keep working?">
+
+Yes, if they read the public API. An openstatus page answers on the same paths in the same shape: /api/v2/summary.json, status.json, components.json, incidents.json, incidents/unresolved.json and the scheduled-maintenances endpoints. Component and incident ids change, because they are new records.
+
+</Details>
+
+<Details summary="Is there an open-source alternative to Atlassian Statuspage?">
+
+openstatus is open source under AGPL-3.0. You can use the hosted service or run it yourself with Docker. Statuspage is a hosted product only.
+
+</Details>
+
+<Details summary="What does Statuspage have that openstatus does not?">
+
+SMS notifications for subscribers, custom HTML and JavaScript on the page, and audience-specific pages that show different components to different customers. If you depend on one of those, Statuspage is the better fit.
+
+</Details>
+
+---
+
+Your status page on your own domain, $30 a month at any subscriber count
+
+<Actions source="compare-statuspage">
+  <ButtonLink href="https://app.openstatus.dev" variant="default">Create your status page</ButtonLink>
+  <ButtonLink href="/guides/migrate-from-atlassian-statuspage" variant="ghost">Migration guide</ButtonLink>
+</Actions>
+
+---

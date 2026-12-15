@@ -37,6 +37,9 @@ jobs:
           - name: subscriptions
             filter: "--filter=@openstatus/subscriptions"
             database: true
+          - name: outbox
+            filter: "--filter=@openstatus/outbox"
+            database: true
           - name: rest
             filter: >-
               --filter=!@openstatus/services
@@ -44,6 +47,7 @@ jobs:
               --filter=!@openstatus/api
               --filter=!@openstatus/workflows
               --filter=!@openstatus/subscriptions
+              --filter=!@openstatus/outbox
             database: false
     services:
       sqld:

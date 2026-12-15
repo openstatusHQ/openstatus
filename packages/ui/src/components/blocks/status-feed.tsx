@@ -271,7 +271,6 @@ export function StatusFeed({
                 )}
                 <StatusEventTimelineMaintenance
                   maintenance={{
-                    title: maintenance.title,
                     message: maintenance.message,
                     maintenanceUpdates: maintenance.maintenanceUpdates,
                     from: maintenance.from,

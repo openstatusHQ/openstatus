@@ -55,6 +55,11 @@ function isRetryableSendError(error: { name: string }): boolean {
   return !NON_RETRYABLE_RESEND_ERRORS.has(error.name);
 }
 
+/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`). */
+export type PageUpdateBatchResult =
+  | { ok: true }
+  | { ok: false; code: string; retryable: boolean };
+
 // split an array into chunks of a given size.
 function chunk<T>(array: T[], size: number): T[][] {
   const result: T[][] = [];
@@ -268,6 +273,76 @@ export class EmailClient {
     console.log(
       `Sent page update email to ${req.subscribers.length} subscribers`,
     );
+  }
+
+  /**
+   * No chunking (the claim is the chunk) and no in-process retry (the outbox row
+   * is the retry). Never throws; `code` never quotes a recipient.
+   */
+  public async sendPageUpdateBatch(
+    req: Omit<
+      PageUpdateProps,
+      "unsubscribeUrl" | "manageUrl" | "statusPageUrl"
+    > & {
+      subscribers: Array<{ email: string; token: string }>;
+      pageSlug: string;
+      customDomain?: string | null;
+      /** Must be stable across retries of the same recipients. */
+      idempotencyKey: string;
+      /** Aborts the request; it then reads as a retryable failure. */
+      signal?: AbortSignal;
+    },
+  ): Promise<PageUpdateBatchResult> {
+    if (req.subscribers.length === 0) return { ok: true };
+    if (req.subscribers.length > 100) {
+      return {
+        ok: false,
+        code: "too_many_recipients",
+        retryable: false,
+      };
+    }
+
+    if (env.NODE_ENV === "development") {
+      console.log(
+        `Sending page update emails to ${req.subscribers.length} subscribers`,
+      );
+      return { ok: true };
+    }
+
+    const statusPageBaseUrl = req.customDomain
+      ? `https://${req.customDomain}`
+      : `https://${req.pageSlug}.openstatus.dev`;
+    const { subscribers, idempotencyKey, signal, ...props } = req;
+
+    try {
+      const result = await this.client.batch.send(
+        subscribers.map((subscriber) => ({
+          from: statusPageFrom(req.pageTitle),
+          subject: pageUpdateSubject(req),
+          to: subscriber.email,
+          react: (
+            <PageUpdateEmail
+              {...props}
+              statusPageUrl={statusPageBaseUrl}
+              unsubscribeUrl={`${statusPageBaseUrl}/unsubscribe/${subscriber.token}`}
+              manageUrl={`${statusPageBaseUrl}/manage/${subscriber.token}`}
+            />
+          ),
+        })),
+        { idempotencyKey, signal },
+      );
+      if (result.error) {
+        return {
+          ok: false,
+          code: result.error.name,
+          retryable: isRetryableSendError(result.error),
+        };
+      }
+      return { ok: true };
+    } catch {
+      // A network failure or an SDK throw; the request may not have arrived.
+      return { ok: false, code: "request_failed", retryable: true };
+    }
   }
 
   public async sendTeamInvitation(req: TeamInvitationProps & { to: string }) {

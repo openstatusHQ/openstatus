@@ -9,6 +9,7 @@ import {
   withTransaction,
 } from "../context";
 import { ConflictError } from "../errors";
+import { forgetPageUpdateDeliveries } from "../page-update/enqueue";
 import { touchMaintenance } from "./add-update";
 import { getMaintenanceUpdateInWorkspace } from "./internal";
 import { DeleteMaintenanceUpdateInput } from "./schemas";
@@ -44,6 +45,11 @@ export async function deleteMaintenanceUpdate(args: {
     await tx
       .delete(maintenanceUpdate)
       .where(eq(maintenanceUpdate.id, existing.id));
+    await forgetPageUpdateDeliveries({
+      tx,
+      type: "maintenance_update",
+      updates: [existing],
+    });
     await touchMaintenance(tx, existing.maintenanceId, actorUserId);
 
     await emitAudit(tx, ctx, {

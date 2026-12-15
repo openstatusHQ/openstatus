@@ -25,6 +25,9 @@ type DnsResponse struct {
 var resolver = net.DefaultResolver
 
 func Dns(ctx context.Context, host string) (*DnsResponse, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	logger := log.Ctx(ctx).With().Str("monitor", host).Logger()
 
 	// Run all record-type lookups concurrently so total probe latency reflects

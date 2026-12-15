@@ -32,15 +32,15 @@ import {
 import { FormDescriptionLead } from "@/components/content/form/fields";
 import { FormRoot } from "@/components/content/form/layout";
 import { FormCardItem } from "@/components/content/form/layout";
+import {
+  OptionList,
+  type OptionListItem,
+} from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   EmptyStateContainer,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
-import {
-  CheckboxTree,
-  type CheckboxTreeItem,
-} from "@/components/ui/checkbox-tree";
 
 const headerSchema = z.object({
   key: z.string().min(1, "Key is required"),
@@ -132,7 +132,7 @@ export function FormSubscriber({
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   /** When true, channel type is locked (editing an existing subscriber). */
   editMode?: boolean;
@@ -383,7 +383,10 @@ export function FormSubscriber({
                 </FormDescription>
                 {items.length ? (
                   <FormControl>
-                    <CheckboxTree
+                    <OptionList
+                      noun="components"
+                      // empty means the whole page, which an explicit "all" would not
+                      selectAll={false}
                       items={items}
                       value={field.value ?? []}
                       onValueChange={field.onChange}

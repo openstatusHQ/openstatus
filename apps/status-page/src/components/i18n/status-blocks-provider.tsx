@@ -69,6 +69,11 @@ export function StatusBlocksProvider({
         identified: t("Identified"),
         investigating: t("Investigating"),
       },
+      maintenanceStatus: {
+        scheduled: t("Scheduled"),
+        in_progress: t("In progress"),
+        completed: t("Completed"),
+      },
       requestStatus: {
         success: t("Normal"),
         degraded: t("Degraded"),

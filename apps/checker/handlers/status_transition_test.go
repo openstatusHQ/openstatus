@@ -277,7 +277,7 @@ func TestRunTCPCheck_CancelledContextSkipsRecording(t *testing.T) {
 		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
 
 		_, err := h.RunTCPCheck(ctx, request.TCPCheckerRequest{
-			URI: "example.com:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+			URI: "192.0.2.1:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
 		})
 		require.ErrorIs(t, err, context.Canceled)
 		assert.Empty(t, sent)
@@ -298,7 +298,7 @@ func TestRunTCPCheck_CancelledContextSkipsRecording(t *testing.T) {
 		h := Handler{TbClient: sliceTinybird{sent: &sent}, Region: "local"}
 
 		_, err := h.RunTCPCheck(ctx, request.TCPCheckerRequest{
-			URI: "example.com:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
+			URI: "192.0.2.1:443", WorkspaceID: "1", MonitorID: "1", Status: "active", Timeout: 1000, Retry: 1,
 		})
 		require.ErrorIs(t, err, context.Canceled)
 		assert.Empty(t, sent)

@@ -55,20 +55,26 @@ import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
   SectionTitle,
 } from "@/components/content/layout/section";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
 import { CalculationSelect } from "@/components/status-page-history/calculation-select";
+import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { HistoryOverview } from "@/components/status-page-history/history-overview";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
 import { UptimeCalculation } from "@/components/status-pages/uptime-calculation";
+import { useHighlightThreshold } from "@/data/history-highlight.client";
 import { historyMetric, historyRows } from "@/data/status-page-history";
 import {
   UPTIME_DOCS_URL,
   UPTIME_MODES,
 } from "@/data/uptime-calculation.client";
 import { defaultHistoryPeriod } from "@/data/uptime-history.client";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { buildExampleHistory } from "./examples";
@@ -83,6 +89,7 @@ export function Client() {
   const [{ calculation, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
   const [openDialog, setOpenDialog] = useState(false);
+  const [threshold, setThreshold] = useHighlightThreshold();
   const [openConfirm, setOpenConfirm] = useState(false);
   const queryClient = useQueryClient();
 
@@ -174,23 +181,46 @@ export function Client() {
       month={month}
       onMonthChange={(next) => setSearchParams({ month: next })}
       timeZone={history.timeZone}
-      uptime={uptime}
       mode={current.value}
       isPreview={isPreview}
+      threshold={isLimited ? null : threshold}
     />
   );
 
   return (
     <SectionGroup>
       <Section id="history">
-        <SectionHeader>
-          <SectionTitle>{page?.title}</SectionTitle>
-          <SectionDescription>
-            {isLimited
-              ? "Example data. Upgrade to see your page's long-term uptime."
-              : `Downtime per month, built from your page's components. Months and days in ${history.timeZone}.`}
-          </SectionDescription>
-        </SectionHeader>
+        <SectionHeaderRow>
+          <SectionHeader>
+            <SectionTitle>{page?.title}</SectionTitle>
+            <SectionDescription>
+              {isLimited
+                ? "Example data. Upgrade to see your page's long-term uptime."
+                : `Uptime per month, built from your page's components. Months and days in ${history.timeZone}.`}
+            </SectionDescription>
+          </SectionHeader>
+          {/* example data is not for sharing */}
+          {isLimited || !page ? null : (
+            <SectionHeaderActions>
+              <ShareImageDialog
+                name={page.title}
+                images={[
+                  {
+                    value: "history",
+                    label: "History",
+                    // a page with many components: the full length grows with them, up to the image's cap
+                    full: true,
+                    url: shareUrl(`/api/share/status-page/${id}/history`, {
+                      months: period,
+                      threshold,
+                      calculation,
+                    }),
+                  },
+                ]}
+              />
+            </SectionHeaderActions>
+          )}
+        </SectionHeaderRow>
         {!isLimited ? (
           <Text as="div">
             {isPreview ? "Previewing" : "Uptime counted by"}{" "}
@@ -220,6 +250,13 @@ export function Client() {
             ) : (
               "like your public page."
             )}
+          </Text>
+        ) : null}
+        {!isLimited ? (
+          <Text as="div" tone="muted">
+            {threshold === null ? null : "Highlighting component months "}
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
+            Kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
@@ -275,7 +312,8 @@ export function Client() {
               limit="uptime-history"
             />
           </BillingOverlayContainer>
-        ) : hasAnyData ? (
+        ) : // a page without components gets the overview's own "No components"
+        hasAnyData || rows.length === 0 ? (
           overview
         ) : (
           <EmptyStateContainer>

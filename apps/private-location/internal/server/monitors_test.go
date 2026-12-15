@@ -173,6 +173,33 @@ func TestMonitors_InvalidToken(t *testing.T) {
 	}
 }
 
+// Fetching the monitor list counts as contact: an agent with no monitors
+// assigned never ingests, and would otherwise read as "never seen".
+func TestMonitors_RecordsLastSeen(t *testing.T) {
+	db := testDB()
+	db.MustExec("DELETE FROM private_location_to_monitor")
+	h := server.NewPrivateLocationServer(db, getTBClient(context.Background()))
+
+	req := connect.NewRequest(&private_locationv1.MonitorsRequest{})
+	req.Header().Set("openstatus-token", "my-secret-key")
+
+	resp, err := h.Monitors(context.Background(), req)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if n := len(resp.Msg.HttpMonitors) + len(resp.Msg.TcpMonitors) + len(resp.Msg.DnsMonitors); n != 0 {
+		t.Fatalf("expected no monitors, got %d", n)
+	}
+
+	var lastSeen sql.NullInt64
+	if err := db.Get(&lastSeen, "SELECT last_seen_at FROM private_location WHERE token = ?", "my-secret-key"); err != nil {
+		t.Fatalf("reading last_seen_at: %v", err)
+	}
+	if !lastSeen.Valid {
+		t.Errorf("expected last_seen_at to be set after a monitor fetch")
+	}
+}
+
 func TestMonitors_ReturnsHTTPTCPAndDNSMonitors(t *testing.T) {
 	h := server.NewPrivateLocationServer(testDB(), getTBClient(context.Background()))
 

@@ -91,6 +91,7 @@ function trackMcpRequest(
     workspaceName: workspace.name || workspace.slug,
     plan: workspace.plan,
     source: "mcp",
+    profileProperties: { kind: "api" },
     location: c.req.header("x-forwarded-for"),
     userAgent: c.req.header("user-agent"),
   })

@@ -26,8 +26,9 @@ import {
   FormCardSeparator,
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -47,7 +48,7 @@ export function FormWhatsApp({
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   // Sender number shown in the anti-spam hint; unset on self-hosted installs.
   const senderPhoneNumber = process.env.NEXT_PUBLIC_WHATSAPP_PHONE_NUMBER;
@@ -213,17 +214,10 @@ export function FormWhatsApp({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />

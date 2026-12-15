@@ -460,7 +460,7 @@ describe("getUptimeHistory", () => {
       });
 
       expect(res.mode).toBe("requests");
-      expect(res.months.length).toBe(12);
+      expect(res.months.length).toBe(6);
       expect(res.months[res.months.length - 1]).toBe(key(0));
       const row = res.rows[0];
       expect(row.component.type).toBe("monitor");

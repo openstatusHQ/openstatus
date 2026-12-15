@@ -4,6 +4,7 @@ import { page } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { forgetCascadedPageUpdates } from "../page-update/enqueue";
 import { getPageInWorkspace } from "./internal";
 import { DeletePageInput } from "./schemas";
 
@@ -23,6 +24,8 @@ export async function deletePage(args: {
       workspaceId: ctx.workspace.id,
     });
 
+    // the cascade removes its reports, maintenances and their updates
+    await forgetCascadedPageUpdates({ tx, scope: { pageId: existing.id } });
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {

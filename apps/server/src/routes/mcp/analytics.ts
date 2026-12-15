@@ -31,6 +31,7 @@ export function trackToolSuccess(ctx: ServiceContext, toolName: string): void {
     workspaceName: workspace.name || workspace.slug,
     plan: workspace.plan,
     source: "mcp",
+    profileProperties: { kind: "api" },
   })
     .then((analytics) => analytics.track({ ...event, tool: toolName }))
     .catch(() => {});

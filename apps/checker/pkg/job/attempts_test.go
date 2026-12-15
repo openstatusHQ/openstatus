@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
+	"github.com/openstatushq/openstatus/apps/checker/internal/dnsstub"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/job"
 	v1 "github.com/openstatushq/openstatus/apps/checker/proto/private_location/v1"
 )
@@ -61,11 +62,14 @@ func TestTCPJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
 }
 
 func TestDNSJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
+	// Both attempts must fit in one retry budget, so lookups have to fail fast.
+	dnsstub.UseNXDomain(t)
+
 	data, err := job.NewJobRunner().DNSJob(context.Background(), &v1.DNSMonitor{
 		Uri:     "openstatus-does-not-resolve.invalid",
 		Timeout: 5000,
 		Retry:   2,
-	})
+	}, "test-region")
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, data.Attempts)
@@ -230,11 +234,12 @@ func TestJobs_NegativeRetryFallsBackToDefaultThree(t *testing.T) {
 	})
 
 	t.Run("dns", func(t *testing.T) {
+		dnsstub.UseNXDomain(t)
 		data, err := job.NewJobRunner().DNSJob(context.Background(), &v1.DNSMonitor{
 			Uri:     "openstatus-does-not-resolve.invalid",
 			Timeout: 5000,
 			Retry:   -1,
-		})
+		}, "test-region")
 		require.NoError(t, err)
 		assert.Equal(t, 3, data.Attempts)
 	})

@@ -17,33 +17,29 @@ import {
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
-  MetricStrip,
-  MetricStripAside,
-  MetricStripItem,
-  MetricStripLabel,
-  MetricStripRow,
-  MetricStripValue,
-} from "@/components/content/chart/metric-strip";
-import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
   SectionTitle,
 } from "@/components/content/layout/section";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { MonitorHistoryOverview } from "@/components/monitor-history/monitor-history-overview";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
+import { HighlightSelect } from "@/components/status-page-history/highlight-select";
 import { PeriodSelect } from "@/components/status-page-history/period-select";
+import { useHighlightThreshold } from "@/data/history-highlight.client";
 import {
-  type Checks,
-  checkSuccess,
+  type HistorySource,
   historyMonths,
+  historySourceLabel,
   sumChecks,
 } from "@/data/monitor-history.client";
 import {
   exampleReportMonths,
-  formatAvailability,
   rarelyOpensOutages,
   reportRange,
 } from "@/data/monitor-report.client";
@@ -54,38 +50,17 @@ import {
   exampleUptimeCounts,
 } from "@/data/uptime-history.client";
 import { useNow } from "@/hooks/use-now";
-import { formatDurationShort, formatNumber } from "@/lib/formatter";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
-
-function ChecksItem({
-  label,
-  checks,
-}: {
-  label: string;
-  checks: Checks | null;
-}) {
-  return (
-    <MetricStripItem>
-      <MetricStripLabel>{label}</MetricStripLabel>
-      <MetricStripValue>
-        {formatAvailability(checkSuccess(checks))}
-        {checks && checks.error > 0 ? (
-          <MetricStripAside wide>
-            {formatNumber(checks.error)} failed
-          </MetricStripAside>
-        ) : null}
-      </MetricStripValue>
-    </MetricStripItem>
-  );
-}
 
 export function Client() {
   const { id } = useParams<{ id: string }>();
   const monitorId = Number.parseInt(id);
   const trpc = useTRPC();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [threshold, setThreshold] = useHighlightThreshold();
   const [{ source: requestedSource, period, month }, setSearchParams] =
     useQueryStates(searchParamsParsers);
 
@@ -138,9 +113,22 @@ export function Client() {
   const source =
     requestedSource === "runs" && !showRuns ? "requests" : requestedSource;
   const incidents = examples ? [] : report.incidents;
+  const target = examples ? null : threshold;
   const months = historyMonths(reportMonths, incidents, requests, runs);
   const since = checkHistorySince(history?.days ?? []);
   const partial = source === "runs" ? history?.runsPartial : history?.partial;
+
+  const shareImage = (value: HistorySource) => ({
+    value,
+    label: historySourceLabel[value],
+    // a landscape holds half a year: the full length shows every month
+    full: true,
+    url: shareUrl(`/api/share/monitor/${id}/history`, {
+      source: value,
+      months: periodMonths,
+      threshold,
+    }),
+  });
 
   const overview = (
     <MonitorHistoryOverview
@@ -157,22 +145,47 @@ export function Client() {
       month={month}
       onMonthChange={(next) => setSearchParams({ month: next })}
       now={now}
+      target={target}
+      totals={{
+        availability: examples ? null : report.availability,
+        requests: sumChecks(requests),
+        runs: sumChecks(runs),
+      }}
+      showChecks={!isLimited}
     />
   );
 
   return (
     <SectionGroup>
       <Section id="history">
-        <SectionHeader>
-          <SectionTitle>{monitor.name}</SectionTitle>
-          <SectionDescription>
-            {isLimited
-              ? "Example data. Upgrade to keep your monitor's history."
-              : source === "outages"
-                ? "Downtime per month from outages. Excused outages count as up."
-                : `Share of ${source} that passed, independent of outages.`}
-          </SectionDescription>
-        </SectionHeader>
+        <SectionHeaderRow>
+          <SectionHeader>
+            <SectionTitle>{monitor.name}</SectionTitle>
+            <SectionDescription>
+              {isLimited
+                ? "Example data. Upgrade to keep your monitor's history."
+                : source === "outages"
+                  ? "Downtime per month from outages. Excused outages count as up."
+                  : `Share of ${source} that passed, independent of outages.`}
+            </SectionDescription>
+          </SectionHeader>
+          {/* example data is not for sharing */}
+          {isLimited ? null : (
+            <SectionHeaderActions>
+              <ShareImageDialog
+                name={monitor.name}
+                choice="Measured by"
+                defaultValue={source}
+                images={[
+                  shareImage("outages"),
+                  shareImage("requests"),
+                  // only with runs to draw: a failed read keeps the tab, not an image
+                  ...(showRuns && runs.length > 0 ? [shareImage("runs")] : []),
+                ]}
+              />
+            </SectionHeaderActions>
+          )}
+        </SectionHeaderRow>
         {!isLimited ? (
           <Text as="div">
             {source === "outages"
@@ -188,6 +201,13 @@ export function Client() {
               }
             />
             . Months and days in UTC.
+          </Text>
+        ) : null}
+        {!isLimited ? (
+          <Text as="div" tone="muted">
+            {threshold === null ? null : "Highlighting months "}
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
+            Kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
@@ -229,42 +249,6 @@ export function Client() {
             be incomplete.
           </Note>
         ) : null}
-        <MetricStrip>
-          <MetricStripRow>
-            <MetricStripItem>
-              <MetricStripLabel>Availability</MetricStripLabel>
-              <MetricStripValue>
-                {formatAvailability(report.availability)}
-                <MetricStripAside wide>outages</MetricStripAside>
-              </MetricStripValue>
-            </MetricStripItem>
-            {isLimited ? null : (
-              <>
-                <ChecksItem label="Requests" checks={sumChecks(requests)} />
-                {showRuns ? (
-                  <ChecksItem label="Runs" checks={sumChecks(runs)} />
-                ) : null}
-              </>
-            )}
-            <MetricStripItem>
-              <MetricStripLabel>Downtime</MetricStripLabel>
-              <MetricStripValue>
-                {report.downtimeMs > 0
-                  ? formatDurationShort(report.downtimeMs)
-                  : "—"}
-                {report.excusedMs > 0 ? (
-                  <MetricStripAside wide>
-                    {formatDurationShort(report.excusedMs)} excused
-                  </MetricStripAside>
-                ) : null}
-              </MetricStripValue>
-            </MetricStripItem>
-            <MetricStripItem>
-              <MetricStripLabel>Outages</MetricStripLabel>
-              <MetricStripValue>{report.outageCount}</MetricStripValue>
-            </MetricStripItem>
-          </MetricStripRow>
-        </MetricStrip>
       </Section>
       <Section id="history-overview">
         {isLimited ? (

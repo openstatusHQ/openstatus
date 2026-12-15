@@ -14,6 +14,7 @@ import {
 } from "../context";
 import { ConflictError, NotFoundError } from "../errors";
 import { linkIncidentStatusReport } from "../incident/link-status-report";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import {
   insertUpdateComponentImpacts,
@@ -101,6 +102,15 @@ export async function createStatusReport(args: {
       tx,
       statusReportUpdateId: initialUpdate.id,
       componentImpacts,
+    });
+
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "status_report_update",
+      update: initialUpdate,
+      pageId: newReport.pageId,
     });
 
     // membership + impacts live in join tables — surface them in the

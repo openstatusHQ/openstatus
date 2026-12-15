@@ -173,7 +173,7 @@ function NextSteps({ url, method }: { url: string; method: string }) {
       <ToolNote flush>
         Same URL, different place:{" "}
         <Link variant="plain" href={`/play/checker?${checker.toString()}`}>
-          run it from 28 regions
+          run it from 27 regions
         </Link>{" "}
         or{" "}
         <Anchor

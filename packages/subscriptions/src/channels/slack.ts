@@ -25,7 +25,14 @@ export interface SlackClient {
 
 export interface SlackChannelDeps {
   store: SlackAnchorStore;
-  createClient: (token: string) => SlackClient;
+  /**
+   * `singleAttempt`: no SDK retries and a request timeout, for the outbox,
+   * which retries itself and whose claim an attempt must not outlast.
+   */
+  createClient: (
+    token: string,
+    options?: { singleAttempt?: boolean },
+  ) => SlackClient;
   getBotToken: (teamId: string) => Promise<string | null>;
   softUnsubscribe: (subscriberId: number) => Promise<void>;
 }
@@ -49,10 +56,41 @@ const TOKEN_TERMINAL_ERRORS = new Set([
   "not_authed",
 ]);
 
-// Returned by a delivery when the team token is invalid, signalling the caller
-// to abort the remaining members of that team.
-const TEAM_TOKEN_INVALID = Symbol("slack_team_token_invalid");
-type DeliveryOutcome = typeof TEAM_TOKEN_INVALID | undefined;
+/**
+ * How one delivery to one Slack subscriber ended. `code` is Slack's error code
+ * (`channel_not_found`, `token_revoked`, …), never a message.
+ */
+export type SlackDeliveryResult =
+  /**
+   * Posted. `tokenInvalid`: the reply went out, but re-rendering the root
+   * then found the team's token invalid, so the team's next post will fail.
+   */
+  | { status: "delivered"; tokenInvalid?: string }
+  /** An earlier attempt for this (event, subscriber, update) already posted. */
+  | { status: "duplicate" }
+  /** The team's bot token is invalid; the subscriber is left intact. */
+  | { status: "token_invalid"; code: string }
+  /** The channel is gone for good; the subscriber was soft-unsubscribed. */
+  | { status: "channel_gone"; code: string }
+  /** No bot token stored for the subscriber's team. */
+  | { status: "no_token" }
+  /** The subscriber or update lacks what a Slack post needs. */
+  | { status: "invalid"; reason: string }
+  /**
+   * Anything else, retriable. `in_flight`: another attempt holds the claim, or
+   * died holding it; the claim expires and a later retry posts.
+   */
+  | { status: "failed"; code?: string };
+
+type SlackCall =
+  | { ok: true; result: SlackPostResult }
+  | {
+      ok: false;
+      failure: Exclude<
+        SlackDeliveryResult,
+        { status: "delivered" | "duplicate" | "no_token" | "invalid" }
+      >;
+    };
 
 // WebClient throws `WebAPIPlatformError` carrying `data.error`; this is the
 // only place we reach into that SDK error shape.
@@ -102,29 +140,29 @@ export function createSlackChannel(deps: SlackChannelDeps) {
   async function runSlack(
     subscriberId: number,
     fn: () => Promise<SlackPostResult>,
-  ): Promise<SlackPostResult | null | typeof TEAM_TOKEN_INVALID> {
+  ): Promise<SlackCall> {
     try {
-      return await fn();
+      return { ok: true, result: await fn() };
     } catch (error) {
       if (error instanceof Error) {
         const code = slackErrorCode(error);
         if (code && TOKEN_TERMINAL_ERRORS.has(code)) {
-          return TEAM_TOKEN_INVALID;
+          return { ok: false, failure: { status: "token_invalid", code } };
         }
         if (code && CHANNEL_TERMINAL_ERRORS.has(code)) {
           await deps.softUnsubscribe(subscriberId);
           console.error(
             `slack: terminal error '${code}' for subscriber ${subscriberId} — unsubscribed`,
           );
-          return null;
+          return { ok: false, failure: { status: "channel_gone", code } };
         }
         console.error(
           `slack: delivery failed for subscriber ${subscriberId}: ${error.message}`,
         );
-      } else {
-        console.error(`slack: delivery failed for subscriber ${subscriberId}`);
+        return { ok: false, failure: { status: "failed", code } };
       }
-      return null;
+      console.error(`slack: delivery failed for subscriber ${subscriberId}`);
+      return { ok: false, failure: { status: "failed" } };
     }
   }
 
@@ -135,7 +173,7 @@ export function createSlackChannel(deps: SlackChannelDeps) {
     sub: Subscription,
     channelId: string,
     pageUpdate: PageUpdate,
-  ): Promise<DeliveryOutcome> {
+  ): Promise<SlackDeliveryResult> {
     const event: SlackThreadEvent = {
       kind: pageUpdate.status === "maintenance" ? "maintenance" : "report",
       id: pageUpdate.id,
@@ -143,12 +181,25 @@ export function createSlackChannel(deps: SlackChannelDeps) {
     const updateId = pageUpdate.updateId;
     if (updateId == null) {
       console.error(`slack: ${event.kind} ${event.id} missing updateId`);
-      return;
+      return { status: "invalid", reason: "missing_update_id" };
     }
 
-    // Atomic dedupe: only the caller that wins this reservation posts. On a
-    // failed post we release it below so the delivery stays retriable.
-    if (!(await deps.store.reserveDelivery(event, sub.id, updateId))) return;
+    // Atomic dedupe: only the caller that wins this claim posts. A failed
+    // post releases it below; a claim nobody confirmed expires and is retried.
+    const claimId = crypto.randomUUID();
+    const claim = await deps.store.reserveDelivery(
+      event,
+      sub.id,
+      updateId,
+      claimId,
+    );
+    if (claim === "delivered") return { status: "duplicate" };
+    if (claim === "in_flight") return { status: "failed", code: "in_flight" };
+    // The post went out, so a failed confirm must not fail the delivery.
+    const confirm = () =>
+      deps.store.confirmDelivery(event, sub.id, updateId, claimId).catch(() => {
+        console.error(`slack: confirm failed for subscriber ${sub.id}`);
+      });
 
     const anchor = await deps.store.getAnchor(event, sub.id);
     const root = buildRootMessage(pageUpdate, sub);
@@ -160,20 +211,22 @@ export function createSlackChannel(deps: SlackChannelDeps) {
           attachments: root.attachments,
         }),
       );
-      if (!res || res === TEAM_TOKEN_INVALID) {
-        await deps.store.releaseDelivery(event, sub.id, updateId);
-        return res === TEAM_TOKEN_INVALID ? TEAM_TOKEN_INVALID : undefined;
+      if (!res.ok) {
+        await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
+        return res.failure;
       }
-      if (res.ts) {
+      // before the anchor write: a throw there must not leave the claim open
+      await confirm();
+      if (res.result.ts) {
         // Stash this first update so the next one can backfill it into the
         // thread before the root is re-rendered and its content lost.
         await deps.store.setAnchor(event, sub.id, {
-          ts: res.ts,
+          ts: res.result.ts,
           channelId,
           pendingRootReply: buildReplyMessage(pageUpdate),
         });
       }
-      return;
+      return { status: "delivered" };
     }
 
     // The first update only ever lived in the root. Before we overwrite the
@@ -188,11 +241,9 @@ export function createSlackChannel(deps: SlackChannelDeps) {
           blocks: backfill.blocks,
         }),
       );
-      if (!backfillRes || backfillRes === TEAM_TOKEN_INVALID) {
-        await deps.store.releaseDelivery(event, sub.id, updateId);
-        return backfillRes === TEAM_TOKEN_INVALID
-          ? TEAM_TOKEN_INVALID
-          : undefined;
+      if (!backfillRes.ok) {
+        await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
+        return backfillRes.failure;
       }
       // Clear before posting the current reply: if that reply fails and the
       // delivery is retried, the first update must not be backfilled twice.
@@ -211,12 +262,14 @@ export function createSlackChannel(deps: SlackChannelDeps) {
         blocks: reply.blocks,
       }),
     );
-    if (!replyRes || replyRes === TEAM_TOKEN_INVALID) {
-      await deps.store.releaseDelivery(event, sub.id, updateId);
-      return replyRes === TEAM_TOKEN_INVALID ? TEAM_TOKEN_INVALID : undefined;
+    if (!replyRes.ok) {
+      await deps.store.releaseDelivery(event, sub.id, updateId, claimId);
+      return replyRes.failure;
     }
+    await confirm();
 
-    // Re-render the root so its emoji/status track the latest state.
+    // Re-render the root so its emoji/status track the latest state. The
+    // reply is posted, so any failure here still counts as delivered.
     const updateRes = await runSlack(sub.id, () =>
       client.update({
         channel: anchor.channelId,
@@ -224,7 +277,19 @@ export function createSlackChannel(deps: SlackChannelDeps) {
         attachments: root.attachments,
       }),
     );
-    if (updateRes === TEAM_TOKEN_INVALID) return TEAM_TOKEN_INVALID;
+    if (!updateRes.ok && updateRes.failure.status === "token_invalid") {
+      return { status: "delivered", tokenInvalid: updateRes.failure.code };
+    }
+    return { status: "delivered" };
+  }
+
+  function destination(
+    sub: Subscription,
+  ): { channelId: string; teamId: string } | null {
+    const channelId = sub.slackChannelId;
+    const teamId = parseTeamId(sub.channelConfig);
+    if (!channelId || !teamId) return null;
+    return { channelId, teamId };
   }
 
   async function sendNotifications(
@@ -237,15 +302,14 @@ export function createSlackChannel(deps: SlackChannelDeps) {
     >();
     for (const sub of subscriptions) {
       if (sub.channelType !== "slack") continue;
-      const channelId = sub.slackChannelId;
-      const teamId = parseTeamId(sub.channelConfig);
-      if (!channelId || !teamId) {
+      const dest = destination(sub);
+      if (!dest) {
         console.error(`slack: subscriber ${sub.id} missing channelId/teamId`);
         continue;
       }
-      const members = byTeam.get(teamId) ?? [];
-      members.push({ sub, channelId });
-      byTeam.set(teamId, members);
+      const members = byTeam.get(dest.teamId) ?? [];
+      members.push({ sub, channelId: dest.channelId });
+      byTeam.set(dest.teamId, members);
     }
 
     await Promise.allSettled(
@@ -265,7 +329,10 @@ export function createSlackChannel(deps: SlackChannelDeps) {
             channelId,
             pageUpdate,
           );
-          if (outcome === TEAM_TOKEN_INVALID) {
+          if (
+            outcome.status === "token_invalid" ||
+            (outcome.status === "delivered" && outcome.tokenInvalid)
+          ) {
             console.error(
               `slack: team ${teamId} bot token invalid — aborting ${members.length} deliveries; subscribers left intact (reconnect the Slack app)`,
             );
@@ -276,13 +343,48 @@ export function createSlackChannel(deps: SlackChannelDeps) {
     );
   }
 
-  return { sendNotifications };
+  /**
+   * One delivery to one subscriber, for the outbox: the same threading,
+   * dedupe reservation and terminal-error handling as `sendNotifications`,
+   * with the outcome returned instead of logged away.
+   */
+  async function deliver(
+    sub: Subscription,
+    pageUpdate: PageUpdate,
+  ): Promise<SlackDeliveryResult> {
+    const dest = destination(sub);
+    if (sub.channelType !== "slack" || !dest) {
+      return { status: "invalid", reason: "missing_channel_or_team" };
+    }
+    const token = await deps.getBotToken(dest.teamId);
+    if (!token) return { status: "no_token" };
+    return deliverThreaded(
+      deps.createClient(token, { singleAttempt: true }),
+      sub,
+      dest.channelId,
+      pageUpdate,
+    );
+  }
+
+  return { sendNotifications, deliver };
 }
+
+// One delivery makes at most three calls: far inside the five-minute claim.
+const SINGLE_ATTEMPT_TIMEOUT_MS = 8_000;
 
 const defaultChannel = createSlackChannel({
   store: createRedisAnchorStore(),
-  createClient: (token) => {
-    const web = new WebClient(token);
+  createClient: (token, options) => {
+    const web = new WebClient(
+      token,
+      options?.singleAttempt
+        ? {
+            retryConfig: { retries: 0 },
+            rejectRateLimitedCalls: true,
+            timeout: SINGLE_ATTEMPT_TIMEOUT_MS,
+          }
+        : undefined,
+    );
     return {
       postMessage: (args) => web.chat.postMessage(args),
       update: (args) => web.chat.update(args),
@@ -297,6 +399,14 @@ export async function sendSlackNotifications(
   pageUpdate: PageUpdate,
 ): Promise<void> {
   return defaultChannel.sendNotifications(subscriptions, pageUpdate);
+}
+
+/** One delivery to one Slack subscriber through the default channel. */
+export async function deliverSlackPageUpdate(
+  subscription: Subscription,
+  pageUpdate: PageUpdate,
+): Promise<SlackDeliveryResult> {
+  return defaultChannel.deliver(subscription, pageUpdate);
 }
 
 export async function validateSlackConfig(

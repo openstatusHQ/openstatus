@@ -12,6 +12,7 @@ on:
       - "packages/importers/**"
       - "packages/locales/**"
       - "packages/notifications/base/**"
+      - "packages/outbox/**"
       - "packages/regions/**"
       - "packages/services/**"
       - "packages/status-fetcher/**"

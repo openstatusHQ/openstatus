@@ -74,7 +74,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
   starter: {
     title: "Starter",
     id: "starter",
-    description: "Perfect for uptime monitoring",
+    description: "A branded status page on your own domain",
     price: {
       monthly: { USD: 30, EUR: 30 },
       yearly: { USD: 300, EUR: 300 },
@@ -186,7 +186,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
   team: {
     title: "Pro",
     id: "team",
-    description: "Perfect for global synthetic monitoring",
+    description: "More status pages, checked from every region",
     price: {
       monthly: { USD: 100, EUR: 100 },
       yearly: { USD: 1_000, EUR: 1_000 },

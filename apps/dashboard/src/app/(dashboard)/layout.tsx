@@ -2,12 +2,12 @@ import {
   SidebarInset,
   SidebarProvider,
 } from "@openstatus/ui/components/ui/sidebar";
-import { cookies } from "next/headers";
 
 import { CommandMenu } from "@/components/command-menu/command-menu";
 import { CommandMenuProvider } from "@/components/command-menu/provider";
 import { DismissedNotesProvider } from "@/components/common/note/dismissible";
 import { AppSidebar } from "@/components/nav/app-sidebar";
+import { getDismissedNotes } from "@/lib/dismissed-notes";
 import {
   LEFT_SIDEBAR_COOKIE,
   getSidebarDefaultOpen,
@@ -20,11 +20,7 @@ export default async function Layout({
   children: React.ReactNode;
 }) {
   const defaultOpen = await getSidebarDefaultOpen(LEFT_SIDEBAR_COOKIE, true);
-  const cookieStore = await cookies();
-  const dismissedNotes = cookieStore
-    .getAll()
-    .filter((c) => c.name.startsWith("note_") && c.value === "false")
-    .map((c) => c.name);
+  const dismissedNotes = await getDismissedNotes();
 
   return (
     <DismissedNotesProvider dismissed={dismissedNotes}>

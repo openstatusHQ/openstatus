@@ -34,10 +34,10 @@ import { columns } from "@/components/data-table/subscribers/columns";
 import { SubscribersDataTableToolbar } from "@/components/data-table/subscribers/data-table-toolbar";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormSheetSubscriber } from "@/components/forms/subscriber/sheet";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { toComponentOptions } from "@/data/page-components.client";
 import { getPageUrl } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -101,7 +101,7 @@ export default function Page() {
   if (!workspace) return null;
 
   const isLimited = workspace.limits["status-subscribers"] === false;
-  const items = toCheckboxTreeItems(
+  const items = toComponentOptions(
     components ?? [],
     page?.pageComponentGroups ?? [],
   );

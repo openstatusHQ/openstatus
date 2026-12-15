@@ -3,15 +3,13 @@ import { withBusyRetry } from "@openstatus/services";
 import { listHeartbeatSweepCandidates } from "@openstatus/services/monitor";
 import { HEARTBEAT_REGION, formatHeartbeatSeconds } from "@openstatus/utils";
 
-import { triggerNotifications } from "../checker/alerting";
-import { enqueueOutbox } from "../checker/outbox";
 import {
-  EVENT_TYPE,
   type TransitionInput,
   type TransitionResult,
   applyStatusTransition,
   evaluateTransition,
 } from "../checker/transition";
+import { wakeAlertDrainer } from "../checker/wake";
 import { env } from "../env";
 
 const logger = getLogger(["workflow-otel"]);
@@ -41,24 +39,6 @@ async function transition(input: TransitionInput): Promise<TransitionResult> {
   return evaluateTransition(input);
 }
 
-async function deliver(
-  input: TransitionInput,
-  result: Extract<TransitionResult, { kind: "evaluated" }>,
-) {
-  if (result.outboxRows.some((row) => row.deliveryStatus === "pending")) {
-    enqueueOutbox(result.outboxRows.map((row) => row.id));
-  } else if (result.outboxRows.length > 0) {
-    await triggerNotifications({
-      monitorId: String(input.monitorId),
-      message: input.message,
-      notifType: EVENT_TYPE[input.status],
-      cronTimestamp: input.cronTimestamp,
-      regions: result.affectedRegions,
-      incidentId: result.incidentId ?? undefined,
-    });
-  }
-}
-
 export async function handleHeartbeatSweepCron(now = Date.now()) {
   const candidates = await withBusyRetry(() =>
     listHeartbeatSweepCandidates({ now }),
@@ -85,7 +65,6 @@ export async function handleHeartbeatSweepCron(now = Date.now()) {
           ? missedPingMessage(row)
           : undefined,
       deadlineSeconds: Math.floor(env().OUTBOX_DEADLINE_MS / 1000),
-      rolloutPct: env().OUTBOX_ROLLOUT_PCT,
     };
 
     const result = await transition(input);
@@ -99,7 +78,7 @@ export async function handleHeartbeatSweepCron(now = Date.now()) {
       overdue,
       outbox_rows: result.outboxRows.length,
     });
-    await deliver(input, result);
+    wakeAlertDrainer(result);
   }
 
   return { candidates: candidates.length, down, recovered };

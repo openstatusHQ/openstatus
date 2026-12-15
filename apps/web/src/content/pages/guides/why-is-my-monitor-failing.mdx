@@ -84,7 +84,7 @@ Internal services, staging, and APIs behind an allowlist will reject the probe o
 
 The single biggest source of false alerts is the single-location check. openstatus addresses it by design:
 
-- **Multi-region by default** — checks run from up to 28 regions, in parallel.
+- **Multi-region by default** — checks run from up to 27 regions, in parallel.
 - **Retry before counting a failure** — a failing check is retried before it's recorded as down, so a one-off network hiccup never reaches the alerting stage.
 - **Majority confirmation before alerting** — more than 50% of the regions running a monitor have to fail before it pages you. An isolated probe-side blip in one or two regions is ignored.
 - **The right check type** — HTTP, TCP, and DNS monitors so resolution and connectivity problems are reported as what they are, not as a vague failure.
@@ -133,7 +133,7 @@ Yes. An expired, misconfigured, or incomplete certificate chain causes checks to
 
 ---
 
-**openstatus checks from up to 28 regions and only alerts when they agree** — fewer false positives, real outages caught fast. Open-source, free to start.
+**openstatus checks from up to 27 regions and only alerts when they agree** — fewer false positives, real outages caught fast. Open-source, free to start.
 
 <ButtonLink href="https://app.openstatus.dev?ref=guide-monitor-failing">Try openstatus free</ButtonLink>
 

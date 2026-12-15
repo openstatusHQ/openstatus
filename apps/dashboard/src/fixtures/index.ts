@@ -3,9 +3,12 @@ import type { ComponentType } from "react";
 import { EmptyStateFixture } from "./empty-state";
 import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
+import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
+import { OptionListFixture } from "./option-list";
 import { PrimitivesFixture } from "./primitives";
 import { SectionFixture } from "./section";
+import { SharePreviewFixture } from "./share-preview";
 import { StatusFixture } from "./status";
 import { TableCellFixture } from "./table-cell";
 
@@ -14,9 +17,12 @@ export const fixtures: Record<string, ComponentType> = {
   "empty-state": EmptyStateFixture,
   "form-card": FormCardFixture,
   inline: InlineFixture,
+  "month-table": MonthTableFixture,
   note: NoteFixture,
+  "option-list": OptionListFixture,
   primitives: PrimitivesFixture,
   section: SectionFixture,
+  "share-preview": SharePreviewFixture,
   status: StatusFixture,
   "table-cell": TableCellFixture,
 };

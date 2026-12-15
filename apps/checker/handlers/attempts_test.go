@@ -16,6 +16,7 @@ import (
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
+	"github.com/openstatushq/openstatus/apps/checker/internal/dnsstub"
 	"github.com/openstatushq/openstatus/apps/checker/request"
 )
 
@@ -136,6 +137,9 @@ func TestRunTCPCheck_RecordsAttemptsOnSuccess(t *testing.T) {
 }
 
 func TestRunDNSCheck_RecordsAttempts(t *testing.T) {
+	// Both attempts must fit in one retry budget, so lookups have to fail fast.
+	dnsstub.UseNXDomain(t)
+
 	var sent [][]byte
 	h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
 

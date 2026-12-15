@@ -6,7 +6,10 @@ import type {
   StatusReportImpact,
   StatusReportUpdate,
 } from "@openstatus/ui/components/blocks/status.types";
-import { worstStatusReportImpact } from "@openstatus/ui/components/blocks/status.utils";
+import {
+  getMaintenanceStatus,
+  worstStatusReportImpact,
+} from "@openstatus/ui/components/blocks/status.utils";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
   HoverCard,
@@ -24,6 +27,7 @@ import { cn } from "@openstatus/ui/lib/utils";
 import { Slot } from "@radix-ui/react-slot";
 import { formatDistanceStrict } from "date-fns";
 import { Check } from "lucide-react";
+import { useEffect, useReducer } from "react";
 
 // ============================================================================
 // Container Components
@@ -358,7 +362,7 @@ export function StatusEventAside({
   return (
     <div
       data-slot="status-event-aside"
-      className="border border-transparent lg:absolute lg:top-0 lg:-left-32 lg:h-full"
+      className="border border-transparent lg:absolute lg:top-0 lg:right-full lg:mr-4 lg:h-full lg:w-max lg:min-w-28"
     >
       <div className={cn("lg:sticky lg:top-0 lg:left-0", className)} {...props}>
         {children}
@@ -632,7 +636,6 @@ export function StatusEventTimelineReportUpdate({
 }
 
 interface StatusMaintenanceUpdate {
-  title: string;
   /** Fallback body when no `maintenanceUpdates` are given. */
   message?: string;
   from: Date;
@@ -644,10 +647,42 @@ interface StatusMaintenanceUpdate {
   }[];
 }
 
+// setTimeout overflows past 2^31-1 ms and would fire immediately.
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
+/** `getMaintenanceStatus`, re-evaluated when `from` or `to` passes. */
+function useMaintenanceStatus(maintenance: { from: Date; to: Date }) {
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const from = maintenance.from.getTime();
+  const to = maintenance.to.getTime();
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const now = Date.now();
+      const next = [from, to].find((t) => t > now);
+      if (next === undefined) return;
+      timer = setTimeout(
+        () => {
+          rerender();
+          arm();
+        },
+        // 1 ms past the boundary: firing exactly on it would still read the old status
+        Math.min(next - now + 1, MAX_TIMEOUT),
+      );
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [from, to]);
+
+  return getMaintenanceStatus(maintenance);
+}
+
 /**
  * StatusEventTimelineMaintenance - Timeline entry for maintenance windows
  *
- * Displays a maintenance window with title, date range and duration. The
+ * Displays a maintenance window with its status (Scheduled, In progress,
+ * Completed), date range and duration. The
  * oldest update is the announcement and later ones follow as dated notes;
  * `message` is only used when no updates are given.
  * Uses a blue dot indicator to distinguish from incident updates.
@@ -655,20 +690,19 @@ interface StatusMaintenanceUpdate {
  * The date range is formatted and split to allow individual StatusTimestamp
  * components for each date, providing rich hover details.
  *
- * @param maintenance - The maintenance data (title, message, from, to dates)
- * @param withDot - Whether to show the blue maintenance dot (default: true)
+ * @param maintenance - The maintenance data (message, from, to dates)
+ * @param withDot - Whether to show the maintenance dot (default: true)
  *
  * @example
  * ```tsx
  * <StatusEventTimelineMaintenance
  *   maintenance={{
- *     title: "Database Upgrade",
  *     message: "Upgrading to PostgreSQL 15",
  *     from: new Date("2024-01-20T02:00:00Z"),
  *     to: new Date("2024-01-20T04:00:00Z")
  *   }}
  * />
- * // Displays: [●] Database Upgrade · Jan 20, 2:00 AM - 4:00 AM (for 2 hours)
+ * // Displays: [●] Completed · Jan 20, 2:00 AM - 4:00 AM (for 2 hours)
  * //           Upgrading to PostgreSQL 15
  * ```
  *
@@ -686,6 +720,7 @@ export function StatusEventTimelineMaintenance({
 }) {
   const labels = useStatusBlocksLabels();
   const duration = formatDistanceStrict(maintenance.from, maintenance.to);
+  const status = useMaintenanceStatus(maintenance);
   const { from, to } = labels.formatDateRangeParts(
     maintenance.from,
     maintenance.to,
@@ -722,7 +757,7 @@ export function StatusEventTimelineMaintenance({
         ) : null}
         <div className={cn(updates.length > 0 ? "mb-2" : "mb-0")}>
           <StatusEventTimelineTitle>
-            <span>{maintenance.title}</span>{" "}
+            <span>{labels.maintenanceStatus[status]}</span>{" "}
             <span className="text-muted-foreground/70">·</span>{" "}
             <span className="text-muted-foreground font-mono text-xs">
               <StatusTimestamp date={maintenance.from} variant="rich" asChild>

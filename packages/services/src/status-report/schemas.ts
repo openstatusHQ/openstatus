@@ -37,6 +37,11 @@ export const CreateStatusReportInput = z.object({
   componentImpacts: componentImpactsSchema.optional(),
   /** Incident this report communicates; linked in the same transaction. */
   incidentId: z.number().int().optional(),
+  /**
+   * Notify page subscribers of this update. Written to the outbox in the same
+   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   */
+  notify: z.boolean().optional(),
 });
 export type CreateStatusReportInput = z.infer<typeof CreateStatusReportInput>;
 
@@ -59,6 +64,11 @@ export const AddStatusReportUpdateInput = z.object({
    * impact; naming a component not yet on the report adds it to the report.
    */
   componentImpacts: componentImpactsSchema.optional(),
+  /**
+   * Notify page subscribers of this update. Written to the outbox in the same
+   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   */
+  notify: z.boolean().optional(),
 });
 export type AddStatusReportUpdateInput = z.infer<
   typeof AddStatusReportUpdateInput
@@ -80,6 +90,11 @@ export const ResolveStatusReportInput = z.object({
   statusReportId: z.number().int(),
   message: z.string(),
   date: z.coerce.date().optional(),
+  /**
+   * Notify page subscribers of this update. Written to the outbox in the same
+   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   */
+  notify: z.boolean().optional(),
 });
 export type ResolveStatusReportInput = z.infer<typeof ResolveStatusReportInput>;
 

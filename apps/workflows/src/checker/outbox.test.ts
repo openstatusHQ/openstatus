@@ -5,6 +5,7 @@ import {
   monitor,
   notificationDeadLetter,
   notificationTrigger,
+  outbox,
 } from "@openstatus/db/src/schema";
 import {
   createMonitor,
@@ -12,6 +13,11 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import {
+  monitorNotification,
+  monitorNotificationOrderingKey,
+  monitorSubjectKey,
+} from "@openstatus/services/notification";
 import {
   afterAll,
   afterEach,
@@ -116,6 +122,68 @@ async function insertOutboxRow(overrides: {
   return row;
 }
 
+async function insertGenericRow(cronTimestamp: number) {
+  await db
+    .insert(outbox)
+    .values({
+      kind: monitorNotification.kind,
+      dedupKey: `monitor:${cronTimestamp}:${monitorId}:test:${notificationId}`,
+      orderingKey: monitorNotificationOrderingKey(monitorId, notificationId),
+      subjectKey: monitorSubjectKey(monitorId),
+      workspaceId,
+      payload: { monitorId, notificationId, cronTimestamp },
+      nextAttemptAt: Math.floor(Date.now() / 1000),
+      deadlineAt: Math.floor(Date.now() / 1000) + 300,
+      createdAt: Math.floor(Date.now() / 1000),
+    })
+    .run();
+}
+
+describe("rows of the same channel in the generic outbox", () => {
+  afterEach(async () => {
+    await db
+      .delete(outbox)
+      .where(eq(outbox.subjectKey, monitorSubjectKey(monitorId)))
+      .run();
+  });
+
+  test("waits behind an older pending generic row", async () => {
+    const send = vi
+      .spyOn(providerToFunction.email, "sendAlert")
+      .mockImplementation(() => Promise.resolve());
+    stubs.push(send);
+    const t = Date.now();
+    await insertGenericRow(t - 60_000);
+    await insertOutboxRow({ cronTimestamp: t });
+
+    const summary = await drainOutbox({
+      timeoutMs: 500,
+      monitorIds: [monitorId],
+    });
+
+    expect(summary).toMatchObject({ retried: 1, delivered: 0 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test("does not wait for a newer pending generic row", async () => {
+    const send = vi
+      .spyOn(providerToFunction.email, "sendAlert")
+      .mockImplementation(() => Promise.resolve());
+    stubs.push(send);
+    const t = Date.now();
+    await insertOutboxRow({ cronTimestamp: t - 60_000 });
+    await insertGenericRow(t);
+
+    const summary = await drainOutbox({
+      timeoutMs: 500,
+      monitorIds: [monitorId],
+    });
+
+    expect(summary).toMatchObject({ delivered: 1, retried: 0 });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("drainOutbox", () => {
   test("delivers a row, marks it done and records the send", async () => {
     stubs.push(
@@ -127,7 +195,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -168,7 +235,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -205,7 +271,6 @@ describe("drainOutbox", () => {
     const started = Date.now();
     const summary = await drainOutbox({
       timeoutMs: 100,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -237,7 +302,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(summary.claimed).toBe(1);
@@ -257,7 +321,6 @@ describe("drainOutbox", () => {
 
     const second = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(second.claimed).toBe(1);
@@ -315,7 +378,6 @@ describe("drainOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [smsMonitor.id],
     });
     expect(summary.skipped).toBe(1);
@@ -344,7 +406,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -368,7 +429,6 @@ describe("retry", () => {
     // The backoff is the claim predicate, so nothing is claimable until it ends.
     const again = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(again.claimed).toBe(0);
@@ -390,7 +450,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -420,7 +479,6 @@ describe("retry", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 500,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -453,7 +511,6 @@ describe("shutdownOutbox", () => {
     const row = await insertOutboxRow({ cronTimestamp: Date.now() });
     const drain = drainOutbox({
       timeoutMs: 5000,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
 
@@ -497,7 +554,6 @@ describe("shutdownOutbox", () => {
 
     const summary = await drainOutbox({
       timeoutMs: 100,
-      rolloutPct: 100,
       monitorIds: [monitorId],
     });
     expect(summary.released).toBe(1);

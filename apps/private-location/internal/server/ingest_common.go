@@ -128,6 +128,13 @@ func (h *privateLocationHandler) sendEventAndUpdateLastSeen(ctx context.Context,
 		}
 	}
 
+	h.touchLastSeen(ctx, regionID)
+}
+
+// touchLastSeen records that the agent of a private location reached us. It
+// runs on every ingest and on every monitor-list fetch, so an agent with no
+// monitors assigned still reads as connected instead of "never seen".
+func (h *privateLocationHandler) touchLastSeen(ctx context.Context, regionID int) {
 	// Detached from the request so a cancelled probe still records last_seen_at.
 	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dbTimeout)
 	defer cancel()

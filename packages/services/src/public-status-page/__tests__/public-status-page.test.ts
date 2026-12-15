@@ -276,7 +276,7 @@ describe("getPublicSubscriptionPage", () => {
           visitor: anonymous,
           db: tx,
         }),
-      ).toEqual({ id: page.id });
+      ).toEqual({ id: page.id, workspaceId: teamWorkspaceId });
     });
   });
 

@@ -29,6 +29,10 @@
       "import": "./src/notification/index.ts",
       "types": "./src/notification/index.ts"
     },
+    "./notification/kinds": {
+      "import": "./src/notification/kinds.ts",
+      "types": "./src/notification/kinds.ts"
+    },
     "./page-component": {
       "import": "./src/page-component/index.ts",
       "types": "./src/page-component/index.ts"
@@ -141,6 +145,18 @@
       "import": "./src/page-access/cookie-key.ts",
       "types": "./src/page-access/cookie-key.ts"
     },
+    "./page-update": {
+      "import": "./src/page-update/index.ts",
+      "types": "./src/page-update/index.ts"
+    },
+    "./page-update/kinds": {
+      "import": "./src/page-update/kinds.ts",
+      "types": "./src/page-update/kinds.ts"
+    },
+    "./page-update/delivery-status": {
+      "import": "./src/page-update/delivery-status.ts",
+      "types": "./src/page-update/delivery-status.ts"
+    },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"
@@ -189,6 +205,7 @@
     "@openstatus/db": "workspace:*",
     "@openstatus/importers": "workspace:*",
     "@openstatus/locales": "workspace:*",
+    "@openstatus/outbox": "workspace:*",
     "@openstatus/regions": "workspace:*",
     "@openstatus/subscriptions": "workspace:*",
     "@openstatus/theme-store": "workspace:*",

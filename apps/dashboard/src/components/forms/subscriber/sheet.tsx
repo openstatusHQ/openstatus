@@ -3,6 +3,7 @@
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
   FormSheetBody,
   FormSheetContent,
@@ -18,12 +19,11 @@ import {
   type SubmitPayload,
   type SubscriberFormValues,
 } from "@/components/forms/subscriber/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
 
 type FormSheetSubscriberProps = {
   children?: React.ReactNode;
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   editMode?: boolean;
   title?: string;

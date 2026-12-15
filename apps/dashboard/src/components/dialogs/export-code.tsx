@@ -3,7 +3,6 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -19,6 +18,7 @@ import type { DialogProps } from "@radix-ui/react-dialog";
 
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
 import {
   DialogCodeBlock,
   DialogCodeBlockAction,
@@ -42,7 +42,7 @@ export function ExportCodeDialog(props: DialogProps) {
 
   return (
     <Dialog {...props}>
-      <DialogContent>
+      <DialogContentScroll>
         <DialogHeader>
           <DialogTitle>Export Configuration</DialogTitle>
           <DialogDescription>
@@ -83,7 +83,7 @@ export function ExportCodeDialog(props: DialogProps) {
             </Stack>
           </TabsContent>
         </Tabs>
-      </DialogContent>
+      </DialogContentScroll>
     </Dialog>
   );
 }

@@ -3,11 +3,11 @@ title: "Uptime Monitoring"
 publishedAt: "2025-11-10"
 updatedAt: "2026-10-16"
 seo:
-  title: "Website & API Uptime Monitoring from 28 Regions"
-  description: "Uptime monitoring for websites and APIs. Checks from 28 regions every 30s, alerts to Slack, PagerDuty and email, monitoring as code."
+  title: "Website & API Uptime Monitoring from 27 Regions"
+  description: "Uptime monitoring for websites and APIs. Checks from 27 regions every 30s, alerts to Slack, PagerDuty and email, monitoring as code."
 hero: "Uptime monitoring for websites, APIs and services"
 author: "Thibault Le Ouay Ducasse"
-description: "Monitor your websites, APIs and services from 28 regions. Get alerted the moment a check fails an assertion or exceeds your threshold."
+description: "Monitor your websites, APIs and services from 27 regions. Get alerted the moment a check fails an assertion or exceeds your threshold."
 category: "Product"
 faq:
   - question: "What is uptime monitoring?"
@@ -21,7 +21,7 @@ faq:
   - question: "How do I monitor a REST or GraphQL API?"
     answer: "Create an HTTP monitor pointing at the endpoint, choose the method, and add any headers your API needs for authentication. For GraphQL, send a POST with the query in the body. Then add assertions on the status code, response headers, or body content so the monitor verifies the response is correct rather than merely present, and set a threshold so slow responses register as degraded."
   - question: "How much does uptime monitoring cost?"
-    answer: "The free Hobby plan includes one monitor at a 10-minute interval with no credit card. Paid plans start at $30/month for Starter (20 monitors, 1-minute checks, 6 regions per monitor), $100/month for Pro (50 monitors, 30-second checks, all 28 regions), and $500/month for Scale. Annual billing gives you two months free."
+    answer: "The free Hobby plan includes one monitor at a 10-minute interval with no credit card. Paid plans start at $30/month for Starter (20 monitors, 1-minute checks, 6 regions per monitor), $100/month for Pro (50 monitors, 30-second checks, all 27 regions), and $500/month for Scale. Annual billing gives you two months free."
   - question: "How many regions should I monitor from?"
     answer: "Start with 3-5 regions covering your main user geographies. More regions provide better global coverage but use more check quota. For critical services, monitor from all major regions (North America, Europe, Asia) to catch regional issues quickly."
   - question: "Why monitor from multiple cloud providers instead of just one?"
@@ -75,7 +75,7 @@ The monitor overview for Checkout API, checked every minute: 99.94% uptime, 4 of
 
 **2. Probe**
 
-<Subtle>Checkers in 28 regions run the request and record status, timing and body.</Subtle>
+<Subtle>Checkers in 27 regions run the request and record status, timing and body.</Subtle>
 
 </div>
 <div>
@@ -94,7 +94,7 @@ The monitor overview for Checkout API, checked every minute: 99.94% uptime, 4 of
 </div>
 </Grid>
 
-## 28 regions, three clouds
+## 27 regions, three clouds
 
 <Grid variant="borderless" sticky>
 <div>
@@ -110,7 +110,7 @@ Probes run on Fly.io, Koyeb and Railway, so a provider incident never blinds you
 
 <SrOnly>
 
-Per-region latency for the last check: London 4,388 ms, Amsterdam 4,102 ms, Paris 4,051 ms and Frankfurt 3,970 ms, all 503; Virginia 231 ms and San Jose 244 ms, both 200. 6 of the 28 regions are selected.
+Per-region latency for the last check: London 4,388 ms, Amsterdam 4,102 ms, Paris 4,051 ms and Frankfurt 3,970 ms, all 503; Virginia 231 ms and San Jose 244 ms, both 200. 6 of the 27 regions are selected.
 
 </SrOnly>
 
@@ -145,9 +145,9 @@ Any method, custom headers, a request body. Assert on status code, header and bo
 <Grid variant="borderless" sticky>
 <div>
 
-A failed assertion from one region is noise; from half your regions it is an alert. Route it to Slack, Discord, PagerDuty, Opsgenie, email, SMS or a webhook, with the failing requests attached.
+A failed assertion from one region is noise; from half your regions it is an alert. Route it to Slack, Discord, PagerDuty, Opsgenie, email, WhatsApp or a webhook, with the failing requests attached.
 
-Telegram, Google Chat, Microsoft Teams, WhatsApp, Grafana OnCall and ntfy are there too.
+Telegram, Google Chat, Microsoft Teams, Grafana OnCall and ntfy are there too.
 
 - [Notification channels](/docs/reference/notification)
 
@@ -305,7 +305,7 @@ Create an HTTP monitor pointing at the endpoint, choose the method, and add any 
 
 <Details summary="How much does uptime monitoring cost?" headingLevel={3}>
 
-The free Hobby plan includes one monitor at a 10-minute interval with no credit card. Paid plans start at $30/month for Starter (20 monitors, 1-minute checks, 6 regions per monitor), $100/month for Pro (50 monitors, 30-second checks, all 28 regions), and $500/month for Scale. Annual billing gives you two months free.
+The free Hobby plan includes one monitor at a 10-minute interval with no credit card. Paid plans start at $30/month for Starter (20 monitors, 1-minute checks, 6 regions per monitor), $100/month for Pro (50 monitors, 30-second checks, all 27 regions), and $500/month for Scale. Annual billing gives you two months free.
 
 </Details>
 

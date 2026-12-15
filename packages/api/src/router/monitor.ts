@@ -239,7 +239,15 @@ export const monitorRouter = createTRPCRouter({
     }),
 
   updateOtel: protectedProcedure
-    .meta({ track: Events.UpdateMonitor })
+    .meta({
+      track: Events.ConfigureOtel,
+      // An empty endpoint switches the export off.
+      trackResult: ({ input }) => ({
+        enabled: Boolean(
+          (input as { otelEndpoint?: string } | undefined)?.otelEndpoint,
+        ),
+      }),
+    })
     .input(
       z.object({
         id: z.number(),
@@ -263,7 +271,17 @@ export const monitorRouter = createTRPCRouter({
     }),
 
   updateSchedulingRegions: protectedProcedure
-    .meta({ track: Events.UpdateMonitor })
+    .meta({
+      track: Events.UpdateMonitor,
+      // More than zero is a monitor running on a private location.
+      trackResult: ({ input }) => {
+        const locations = (input as { privateLocations?: unknown } | undefined)
+          ?.privateLocations;
+        return {
+          privateLocations: Array.isArray(locations) ? locations.length : 0,
+        };
+      },
+    })
     .input(
       z.object({
         id: z.number(),

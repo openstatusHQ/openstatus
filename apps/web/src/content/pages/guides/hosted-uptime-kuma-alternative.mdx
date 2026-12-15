@@ -15,7 +15,7 @@ faq:
   - question: "Does openstatus support self-hosting like Uptime Kuma?"
     answer: "Yes. openstatus is AGPL-3.0 licensed and fully self-hostable with Docker, so you can run it on your own infrastructure the same way you run Uptime Kuma. The difference is that you also have the option of the managed service — with Uptime Kuma, self-hosting is the only option."
   - question: "Can openstatus monitor from multiple regions unlike Uptime Kuma?"
-    answer: "Yes. openstatus checks from 28 regions across 3 cloud providers, and all selected regions fire simultaneously rather than in rotation. Uptime Kuma checks from the single server you run it on, so it cannot distinguish a regional outage from a global one. Matching that with Uptime Kuma means running a separate instance per region."
+    answer: "Yes. openstatus checks from 27 regions across 3 cloud providers, and all selected regions fire simultaneously rather than in rotation. Uptime Kuma checks from the single server you run it on, so it cannot distinguish a regional outage from a global one. Matching that with Uptime Kuma means running a separate instance per region."
   - question: "Is openstatus free like Uptime Kuma?"
     answer: "Uptime Kuma is free to run if you cover your own hosting. openstatus has a permanent free plan for the managed service (1 monitor, 6 regions), paid plans from $30/month, and is also free to self-host under AGPL-3.0."
 ---
@@ -39,14 +39,14 @@ None of this means Kuma is wrong. It means at a certain point you want the same 
 | | Uptime Kuma | openstatus |
 | --- | --- | --- |
 | Hosting | Self-hosted only | Managed cloud **or** self-host |
-| Check locations | Single (your server) | 28 regions, checked in parallel |
+| Check locations | Single (your server) | 27 regions, checked in parallel |
 | Resilience | Single point of failure | Distributed, managed infrastructure |
 | Status page | Yes | Yes (custom domains, subscribers) |
 | Monitoring as code | No | Terraform, CLI, MCP server |
 | Open-source | Yes (MIT) | Yes (AGPL-3.0) |
 | Upkeep | You | Us (or you, if self-hosting) |
 
-The point that matters most: openstatus checks from **28 regions at once**. A failure has to show up across multiple continents before it alerts, which kills the single-location false positives Kuma can't avoid — and tells you immediately whether an outage is global or just one region.
+The point that matters most: openstatus checks from **27 regions at once**. A failure has to show up across multiple continents before it alerts, which kills the single-location false positives Kuma can't avoid — and tells you immediately whether an outage is global or just one region.
 
 And if your reason for choosing Uptime Kuma was *"I want to own it"*, you don't have to give that up. openstatus is open-source and self-hostable too — the checker runs as a small Docker image. You can start on the managed cloud and move to self-hosted later, or run both.
 
@@ -57,7 +57,7 @@ And if your reason for choosing Uptime Kuma was *"I want to own it"*, you don't 
 | Open-source         | Yes                 | Yes                      |
 | Hosting model       | SaaS or self-hosted | Self-hosted only         |
 | Multi-cloud         | 3 cloud providers   | Single server            |
-| Multi-region        | 28 regions          | 1 (your server location) |
+| Multi-region        | 27 regions          | 1 (your server location) |
 | OTel Export         | Yes                 | No                       |
 | GitHub Action       | Yes                 | No                       |
 | Team members        | Unlimited           | Unlimited                |
@@ -71,7 +71,7 @@ And if your reason for choosing Uptime Kuma was *"I want to own it"*, you don't 
 | Software cost       | Free (Hobby), $30/mo (Starter), $100/mo (Pro) | Free                                  |
 | Infrastructure cost | $0 (managed SaaS)                             | Your server cost ($5-20+/mo VPS)      |
 | Maintenance         | None (managed)                                | You manage updates, backups, uptime   |
-| Multi-region        | Included (28 regions)                         | Requires additional server per region |
+| Multi-region        | Included (27 regions)                         | Requires additional server per region |
 | Status page         | Included                                      | Included                              |
 
 Uptime Kuma is free software, but running it requires a server. A basic VPS costs $5-20/month, and you're responsible for updates, backups, and keeping the monitoring server itself online. Openstatus's managed SaaS eliminates that overhead. To get multi-region monitoring with Uptime Kuma, you'd need to run separate instances in each region.
@@ -136,7 +136,7 @@ Yes. openstatus is AGPL-3.0 licensed and fully self-hostable with Docker, so you
 
 <Details summary="Can openstatus monitor from multiple regions unlike Uptime Kuma?">
 
-Yes. openstatus checks from 28 regions across 3 cloud providers, and all selected regions fire simultaneously rather than in rotation. Uptime Kuma checks from the single server you run it on, so it cannot distinguish a regional outage from a global one. Matching that with Uptime Kuma means running a separate instance per region.
+Yes. openstatus checks from 27 regions across 3 cloud providers, and all selected regions fire simultaneously rather than in rotation. Uptime Kuma checks from the single server you run it on, so it cannot distinguish a regional outage from a global one. Matching that with Uptime Kuma means running a separate instance per region.
 
 </Details>
 

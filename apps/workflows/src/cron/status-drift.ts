@@ -3,9 +3,8 @@ import { withBusyRetry } from "@openstatus/services";
 import { listStatusDriftCandidates } from "@openstatus/services/monitor";
 import * as Sentry from "@sentry/node";
 
-import { triggerNotifications } from "../checker/alerting";
-import { enqueueOutbox } from "../checker/outbox";
-import { EVENT_TYPE, evaluateTransition } from "../checker/transition";
+import { evaluateTransition } from "../checker/transition";
+import { wakeAlertDrainer } from "../checker/wake";
 import { env } from "../env";
 
 const logger = getLogger(["workflow"]);
@@ -36,7 +35,6 @@ export async function repairStatusDrift(workspaceId?: number) {
       status: candidate.status,
       cronTimestamp: Date.now(),
       deadlineSeconds: Math.floor(env().OUTBOX_DEADLINE_MS / 1000),
-      rolloutPct: env().OUTBOX_ROLLOUT_PCT,
     });
 
     if (result.kind !== "evaluated" || !result.transitioned) continue;
@@ -49,17 +47,7 @@ export async function repairStatusDrift(workspaceId?: number) {
     });
 
     // A repair that does not deliver is the failure it exists to fix.
-    if (result.outboxRows.some((row) => row.deliveryStatus === "pending")) {
-      enqueueOutbox(result.outboxRows.map((row) => row.id));
-    } else if (result.outboxRows.length > 0) {
-      await triggerNotifications({
-        monitorId: String(candidate.monitor_id),
-        notifType: EVENT_TYPE[candidate.status],
-        cronTimestamp: Date.now(),
-        regions: result.affectedRegions,
-        incidentId: result.incidentId ?? undefined,
-      });
-    }
+    wakeAlertDrainer(result);
   }
 
   if (repaired > 0) {

@@ -17,6 +17,7 @@ import {
   FormPrivateLocation,
   type FormValues,
 } from "@/components/forms/private-location/form";
+import type { MonitorOption } from "@/data/monitors.client";
 
 export function FormSheetPrivateLocation({
   children,
@@ -26,7 +27,7 @@ export function FormSheetPrivateLocation({
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  monitors: { id: number; name: string; url: string }[];
+  monitors: MonitorOption[];
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);

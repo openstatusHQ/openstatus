@@ -1,6 +1,5 @@
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -11,6 +10,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Link } from "@/components/common/link/link";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ContactForm, type FormValues } from "./form";
@@ -41,7 +41,7 @@ export function FormDialogSupportContact({
           {children}
         </DialogTrigger>
       ) : null}
-      <DialogContent>
+      <DialogContentScroll>
         <DialogHeader>
           <DialogTitle>Support</DialogTitle>
           <DialogDescription>
@@ -72,7 +72,7 @@ export function FormDialogSupportContact({
             setOpen(false);
           }}
         />
-      </DialogContent>
+      </DialogContentScroll>
     </Dialog>
   );
 }

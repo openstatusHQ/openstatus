@@ -30,6 +30,7 @@ type DNSMonitor struct {
 	Periodicity      string                 `protobuf:"bytes,5,opt,name=periodicity,proto3" json:"periodicity,omitempty"`
 	Retry            int64                  `protobuf:"varint,6,opt,name=retry,proto3" json:"retry,omitempty"`
 	RecordAssertions []*RecordAssertion     `protobuf:"bytes,13,rep,name=record_assertions,json=recordAssertions,proto3" json:"record_assertions,omitempty"`
+	OtelConfig       *OtelConfig            `protobuf:"bytes,20,opt,name=otel_config,json=otelConfig,proto3" json:"otel_config,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -113,11 +114,18 @@ func (x *DNSMonitor) GetRecordAssertions() []*RecordAssertion {
 	return nil
 }
 
+func (x *DNSMonitor) GetOtelConfig() *OtelConfig {
+	if x != nil {
+		return x.OtelConfig
+	}
+	return nil
+}
+
 var File_private_location_v1_dns_monitor_proto protoreflect.FileDescriptor
 
 const file_private_location_v1_dns_monitor_proto_rawDesc = "" +
 	"\n" +
-	"%private_location/v1/dns_monitor.proto\x12\x13private_location.v1\x1a$private_location/v1/assertions.proto\"\x89\x02\n" +
+	"%private_location/v1/dns_monitor.proto\x12\x13private_location.v1\x1a$private_location/v1/assertions.proto\x1a\x1eprivate_location/v1/otel.proto\"\xcb\x02\n" +
 	"\n" +
 	"DNSMonitor\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
@@ -127,7 +135,9 @@ const file_private_location_v1_dns_monitor_proto_rawDesc = "" +
 	"degradedAt\x88\x01\x01\x12 \n" +
 	"\vperiodicity\x18\x05 \x01(\tR\vperiodicity\x12\x14\n" +
 	"\x05retry\x18\x06 \x01(\x03R\x05retry\x12Q\n" +
-	"\x11record_assertions\x18\r \x03(\v2$.private_location.v1.RecordAssertionR\x10recordAssertionsB\x0e\n" +
+	"\x11record_assertions\x18\r \x03(\v2$.private_location.v1.RecordAssertionR\x10recordAssertions\x12@\n" +
+	"\votel_config\x18\x14 \x01(\v2\x1f.private_location.v1.OtelConfigR\n" +
+	"otelConfigB\x0e\n" +
 	"\f_degraded_atBJZHgithub.com/openstatushq/openstatus/packages/proto/private_location/v1;v1b\x06proto3"
 
 var (
@@ -146,14 +156,16 @@ var file_private_location_v1_dns_monitor_proto_msgTypes = make([]protoimpl.Messa
 var file_private_location_v1_dns_monitor_proto_goTypes = []any{
 	(*DNSMonitor)(nil),      // 0: private_location.v1.DNSMonitor
 	(*RecordAssertion)(nil), // 1: private_location.v1.RecordAssertion
+	(*OtelConfig)(nil),      // 2: private_location.v1.OtelConfig
 }
 var file_private_location_v1_dns_monitor_proto_depIdxs = []int32{
 	1, // 0: private_location.v1.DNSMonitor.record_assertions:type_name -> private_location.v1.RecordAssertion
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	2, // 1: private_location.v1.DNSMonitor.otel_config:type_name -> private_location.v1.OtelConfig
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_private_location_v1_dns_monitor_proto_init() }
@@ -162,6 +174,7 @@ func file_private_location_v1_dns_monitor_proto_init() {
 		return
 	}
 	file_private_location_v1_assertions_proto_init()
+	file_private_location_v1_otel_proto_init()
 	file_private_location_v1_dns_monitor_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

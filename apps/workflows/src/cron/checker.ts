@@ -1,23 +1,20 @@
 import { PubSub, type Topic } from "@google-cloud/pubsub";
 import { getLogger } from "@logtape/logtape";
-import {
-  selectMonitorSchema,
-  selectMonitorStatusSchema,
-} from "@openstatus/db/src/schema";
+import { selectMonitorStatusSchema } from "@openstatus/db/src/schema";
 import {
   countPausedMonitors,
   listMonitorRegionStatuses,
   listMonitorsToCheck,
 } from "@openstatus/services/monitor";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { env } from "../env";
-import { db } from "../lib/db";
+import { db as defaultDb } from "../lib/db";
 import {
   type CheckerPublisher,
   type Periodicity,
-  type TaskInput,
   buildTaskInputs,
+  parseDispatchMonitors,
   publishCheckerTasks,
 } from "./checker-payload";
 
@@ -27,6 +24,12 @@ export const isAuthorizedDomain = (url: string) => {
 
 const logger = getLogger("workflow");
 const otelLogger = getLogger(["workflow-otel"]);
+
+const monitorStatusRowSchema = selectMonitorStatusSchema.pick({
+  monitorId: true,
+  region: true,
+  status: true,
+});
 
 /**
  * Check if GCP Pub/Sub is properly configured.
@@ -50,9 +53,13 @@ function isGcpConfigured(): boolean {
   );
 }
 
+type ManagedPublisher = CheckerPublisher & {
+  close: () => Promise<void>;
+};
+
 // Only initialize the Pub/Sub publisher if GCP credentials are properly configured
 // This allows self-hosted deployments to run without GCP Pub/Sub
-let publisher: CheckerPublisher | null = null;
+let publisher: ManagedPublisher | null = null;
 
 if (isGcpConfigured()) {
   const options = {
@@ -65,12 +72,16 @@ if (isGcpConfigured()) {
   publisher = createPublisher(new PubSub(options));
 }
 
-function createPublisher(pubsub: PubSub): CheckerPublisher {
+export function createPublisher(pubsub: PubSub): ManagedPublisher {
   const topics = new Map<string, Topic>();
+  let closed = false;
   return {
     publish: (name, data, attributes) => {
       let topic = topics.get(name);
       if (!topic) {
+        // No flowControlOptions: plain publishMessage ignores them (only
+        // topic.flowControlled() applies them). publishCheckerTasks bounds the
+        // in-flight publishes instead.
         topic = pubsub.topic(name, {
           batching: { maxMessages: 1000, maxMilliseconds: 10 },
         });
@@ -78,40 +89,82 @@ function createPublisher(pubsub: PubSub): CheckerPublisher {
       }
       return topic.publishMessage({ data, attributes });
     },
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      await Promise.allSettled([...topics.values()].map((t) => t.flush()));
+      await pubsub.close();
+    },
   };
 }
 
+export function isCheckerPublisherConfigured(): boolean {
+  return publisher !== null;
+}
+
+export async function closeCheckerPublisher(): Promise<void> {
+  if (!publisher) return;
+  await publisher.close();
+}
+
+export type SendCheckerTasksResult = {
+  success: number;
+  failed: number;
+  invalid: number;
+  skipped: boolean;
+};
+
+export type SendCheckerTasksDeps = {
+  db?: typeof defaultDb;
+  publisher?: CheckerPublisher | null;
+  publishConcurrency?: number;
+  now?: number;
+};
+
 export async function sendCheckerTasks(
   periodicity: Periodicity,
-): Promise<{ success: number; failed: number }> {
+  deps: SendCheckerTasksDeps = {},
+): Promise<SendCheckerTasksResult> {
+  const activePublisher =
+    deps.publisher !== undefined ? deps.publisher : publisher;
+
   // If GCP is not configured, skip task creation
-  if (!publisher) {
+  if (!activePublisher) {
     logger.warn("GCP Pub/Sub not configured - skipping checker tasks", {
       periodicity,
     });
-    return { success: 0, failed: 0 };
+    otelLogger.info("checker_dispatch", {
+      periodicity,
+      skipped: true,
+      reason: "gcp_not_configured",
+      duration_ms: 0,
+    });
+    return { success: 0, failed: 0, invalid: 0, skipped: true };
   }
 
-  const timestamp = Date.now();
+  const db = deps.db ?? defaultDb;
+  const timestamp = deps.now ?? Date.now();
 
-  const result = await listMonitorsToCheck({ db, periodicity });
+  const rawMonitors = await listMonitorsToCheck({ db, periodicity });
 
   logger.info("Starting cron job", {
     periodicity,
-    monitor_count: result.length,
+    monitor_count: rawMonitors.length,
   });
 
-  const monitors = z.array(selectMonitorSchema).safeParse(result);
-  if (!monitors.success) {
-    logger.error(`Error while fetching the monitors ${monitors.error}`);
-    throw new Error("Error while fetching the monitors");
+  const { monitors, invalidCount } = parseDispatchMonitors(rawMonitors);
+  if (rawMonitors.length > 0 && monitors.length === 0) {
+    throw new Error(
+      "Error while fetching the monitors: all monitor rows failed validation",
+    );
   }
 
   // the dispatch runs after its request returned, so this is its only line in Axiom
   const emitDispatch = async (success: number, failed: number) =>
     otelLogger.info("checker_dispatch", {
       periodicity,
-      monitor_count: result.length,
+      monitor_count: rawMonitors.length,
+      invalid_count: invalidCount,
       // a count that fails must not fail a dispatch that already went out
       paused_count: await countPausedMonitors({
         db,
@@ -123,23 +176,26 @@ export async function sendCheckerTasks(
       duration_ms: Date.now() - timestamp,
     });
 
-  if (monitors.data.length === 0) {
+  if (monitors.length === 0) {
     logger.info("No monitors to check", { periodicity });
     // all paused must not look like a cron that never ran
     await emitDispatch(0, 0);
-    return { success: 0, failed: 0 };
+    return { success: 0, failed: 0, invalid: invalidCount, skipped: false };
   }
 
-  // Batch fetch all monitor statuses in a single query (N+1 fix)
-  const monitorIds = monitors.data.map((m) => m.id);
-  const rawStatuses = await listMonitorRegionStatuses({ db, monitorIds });
+  // Every read happens before the first publish. The route retries a thrown
+  // dispatch from scratch, and a Pub/Sub message cannot be unsent, so nothing
+  // past this point may throw: a mid-dispatch failure would publish the
+  // monitors already sent a second time. `listMonitorRegionStatuses` chunks
+  // the ids itself to stay under SQLite's variable limit.
+  const rawStatuses = await listMonitorRegionStatuses({
+    db,
+    monitorIds: monitors.map((m) => m.id),
+  });
 
-  const statusMap = new Map<
-    number,
-    z.infer<typeof selectMonitorStatusSchema>[]
-  >();
+  const statusMap = new Map<number, z.infer<typeof monitorStatusRowSchema>[]>();
   for (const raw of rawStatuses) {
-    const parsed = selectMonitorStatusSchema.safeParse(raw);
+    const parsed = monitorStatusRowSchema.safeParse(raw);
     if (!parsed.success) {
       logger.error("Failed to parse monitor status row", {
         monitor_id: raw.monitorId,
@@ -147,23 +203,37 @@ export async function sendCheckerTasks(
       });
       continue;
     }
-    const list = statusMap.get(raw.monitorId) ?? [];
+    const list = statusMap.get(parsed.data.monitorId) ?? [];
     list.push(parsed.data);
-    statusMap.set(raw.monitorId, list);
+    statusMap.set(parsed.data.monitorId, list);
   }
 
   const taskInputs = buildTaskInputs({
-    monitors: monitors.data,
+    monitors,
     statusesByMonitor: statusMap,
     periodicity,
     timestamp,
   });
 
-  const { success, failed } = await publishToPubSub(
+  // One stream for the whole tick: chunking here would drain the pipeline at
+  // every chunk boundary and leave the client's batches half empty.
+  const { success, failed, failedByRegion, errors } = await publishCheckerTasks(
     taskInputs,
     periodicity,
-    publisher,
+    activePublisher,
+    {
+      concurrency: deps.publishConcurrency,
+    },
   );
+
+  if (failed > 0) {
+    logger.error("Pub/Sub publish failed", {
+      periodicity,
+      failed_by_region: failedByRegion,
+      error_message: errors[0],
+      errors,
+    });
+  }
 
   await emitDispatch(success, failed);
   logger.info("Completed cron job", {
@@ -181,21 +251,5 @@ export async function sendCheckerTasks(
     });
   }
 
-  return { success, failed };
-}
-
-async function publishToPubSub(
-  taskInputs: TaskInput[],
-  periodicity: Periodicity,
-  publisher: CheckerPublisher,
-) {
-  const result = await publishCheckerTasks(taskInputs, periodicity, publisher);
-  if (result.failed > 0) {
-    logger.error("Pub/Sub publish failed", {
-      periodicity,
-      failed_by_region: result.failedByRegion,
-      error_message: result.errors[0],
-    });
-  }
-  return result;
+  return { success, failed, invalid: invalidCount, skipped: false };
 }

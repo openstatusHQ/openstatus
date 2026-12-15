@@ -9,6 +9,8 @@ import {
   selectNotificationSchema,
 } from "@openstatus/db/src/schema";
 import {
+  alertChannelKey,
+  oldestPendingInGenericOutbox,
   claimOutboxRows,
   deadLetterOutboxRows,
   discardOutboxRows,
@@ -30,6 +32,27 @@ import { checkerAudit } from "../utils/audit-log";
 import { providerToFunction } from "./utils";
 
 const logger = getLogger(["workflow"]);
+// `workflow` drops info: the delivery lines reach Axiom through this category
+const otelLogger = getLogger(["workflow-otel"]);
+
+/** One line per row of a drain: the only trace a clean send leaves in the logs. */
+function logDelivery(
+  row: OutboxRow,
+  outcome: "delivered" | "skipped" | "retry" | "dead",
+  detail?: string,
+): void {
+  otelLogger.info("notification_delivery", {
+    monitor_id: row.monitorId,
+    notification_id: row.notificationId,
+    workspace_id: row.workspaceId,
+    provider: row.provider,
+    event_type: row.eventType,
+    outcome,
+    // the claim counted this attempt already
+    attempts: row.attempts,
+    ...(detail === undefined ? {} : { detail: detail.slice(0, 500) }),
+  });
+}
 
 const CLAIM_LIMIT = 20;
 const DELIVERY_CONCURRENCY = 5;
@@ -102,6 +125,8 @@ type DeliveryDeps = {
   notifications: Map<number, Notification>;
   incidents: Map<number, MonitorIncident>;
   smsBlocked: Map<number, boolean>;
+  /** Per channel, the oldest `cronTimestamp` pending in the generic `outbox`. */
+  pendingInGeneric: Map<string, number>;
 };
 
 async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
@@ -152,7 +177,10 @@ async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
   ];
   const smsBlocked = await loadSmsQuotaBlocked({ workspaceIds: smsWorkspaces });
 
-  return { monitors, notifications, incidents, smsBlocked };
+  // only after a workspace moved back from the generic outbox
+  const pendingInGeneric = await oldestPendingInGenericOutbox(rows);
+
+  return { monitors, notifications, incidents, smsBlocked, pendingInGeneric };
 }
 
 function deliverRow(
@@ -162,6 +190,15 @@ function deliverRow(
 ): Effect.Effect<DeliveryOutcome> {
   return Effect.gen(function* () {
     if (shuttingDown) return { kind: "released", row } as const;
+
+    // Its recovery here must not overtake an alert the other drainer still owes.
+    const olderInGeneric = deps.pendingInGeneric.get(alertChannelKey(row));
+    if (olderInGeneric !== undefined && olderInGeneric < row.cronTimestamp) {
+      return retryOrDead(
+        row,
+        "an older alert is pending in the generic outbox",
+      );
+    }
 
     const monitorRow = deps.monitors.get(row.monitorId);
     const notificationRow = deps.notifications.get(row.notificationId);
@@ -205,22 +242,25 @@ function deliverRow(
 
     if (Exit.isSuccess(exit)) return { kind: "delivered", row } as const;
 
-    // The backoff is written to the row rather than slept through, so a retry
-    // survives this process and either machine can pick it up.
-    const error = String(exit.cause);
-    const delayMs = backoffMs(row.attempts);
-    if (Date.now() + delayMs >= row.deadlineAt * 1000) {
-      return { kind: "dead", row, error } as const;
-    }
-
-    return {
-      kind: "retry",
-      row,
-      error,
-      delayMs,
-      nextAttemptAt: Math.ceil((Date.now() + delayMs) / 1000),
-    } as const;
+    return retryOrDead(row, String(exit.cause));
   });
+}
+
+// The backoff is written to the row rather than slept through, so a retry
+// survives this process and either machine can pick it up.
+function retryOrDead(row: OutboxRow, error: string): DeliveryOutcome {
+  const delayMs = backoffMs(row.attempts);
+  if (Date.now() + delayMs >= row.deadlineAt * 1000) {
+    return { kind: "dead", row, error };
+  }
+
+  return {
+    kind: "retry",
+    row,
+    error,
+    delayMs,
+    nextAttemptAt: Math.ceil((Date.now() + delayMs) / 1000),
+  };
 }
 
 async function commitDelivered(rows: OutboxRow[]): Promise<void> {
@@ -295,7 +335,6 @@ async function commitDead(
 export type DrainOptions = {
   limit?: number;
   timeoutMs?: number;
-  rolloutPct?: number;
   /** Restrict the drain to these monitors. */
   monitorIds?: number[];
 };
@@ -312,12 +351,9 @@ export function drainOutbox(options: DrainOptions = {}): Promise<DrainSummary> {
 async function runDrain(options: DrainOptions): Promise<DrainSummary> {
   const limit = options.limit ?? CLAIM_LIMIT;
   const timeoutMs = options.timeoutMs ?? env().NOTIFICATION_TIMEOUT_MS;
-  const rolloutPct = options.rolloutPct ?? env().OUTBOX_ROLLOUT_PCT;
-  // At rolloutPct 0 the inline sender is still authoritative: nothing is claimable.
   const rows = await claimOutboxRows({
     workerId,
     limit,
-    rolloutPct,
     leaseSeconds: leaseSeconds(limit, timeoutMs),
     monitorIds: options.monitorIds,
   });
@@ -351,10 +387,14 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
   const retried = outcomes.filter((outcome) => outcome.kind === "retry");
   const dead = outcomes.filter((outcome) => outcome.kind === "dead");
 
+  // Each outcome is logged once its own commit landed, so a later commit that
+  // throws does not hide the rows already settled.
   await commitDelivered(delivered);
+  for (const row of delivered) logDelivery(row, "delivered");
   await settleSkippedOutboxRows(
     skipped.map((outcome) => ({ id: outcome.row.id, reason: outcome.reason })),
   );
+  for (const { row, reason } of skipped) logDelivery(row, "skipped", reason);
   await releaseOutboxRows(released.map((row) => row.id));
   await rescheduleOutboxRows(
     retried.map((outcome) => ({
@@ -363,7 +403,9 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
       nextAttemptAt: outcome.nextAttemptAt,
     })),
   );
+  for (const { row, error } of retried) logDelivery(row, "retry", error);
   await commitDead(dead);
+  for (const { row, error } of dead) logDelivery(row, "dead", error);
 
   return {
     claimed: rows.length,
@@ -382,8 +424,8 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
 const EXPIRED_GRACE_SECONDS = 60 * 60;
 
 /**
- * A row can expire without ever being claimed: the rollout gate excluded it, or
- * nothing drained for longer than the deadline. Claiming it later would page
+ * A row can expire without ever being claimed: nothing drained for longer than
+ * the deadline. Claiming it later would page
  * someone about an outage that is long over, so the claim skips expired rows and
  * this sweep retires them. `attempts > 0` means a worker claimed it and it still
  * never landed, which is a dead letter; `attempts = 0` means we never owned it.
@@ -435,7 +477,6 @@ export async function drainUntilEmpty(
   const resolved: DrainOptions = {
     limit: options.limit ?? CLAIM_LIMIT,
     timeoutMs: options.timeoutMs ?? env().NOTIFICATION_TIMEOUT_MS,
-    rolloutPct: options.rolloutPct ?? env().OUTBOX_ROLLOUT_PCT,
     monitorIds: options.monitorIds,
   };
 

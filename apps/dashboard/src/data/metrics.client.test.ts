@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clampInterval,
   getMonitorListMetrics,
   getRegionAxisMax,
   hasMetricsData,
@@ -20,6 +21,18 @@ describe("isPaidPeriod", () => {
     expect(isPaidPeriod("14d")).toBe(true);
     expect(isPaidPeriod("7d")).toBe(false);
     expect(isPaidPeriod("1d")).toBe(false);
+  });
+});
+
+describe("clampInterval", () => {
+  it("keeps an interval the period allows", () => {
+    expect(clampInterval("7d", 30)).toBe(30);
+  });
+
+  it("snaps into the period's bounds", () => {
+    expect(clampInterval("90d", 5)).toBe(1440);
+    expect(clampInterval("30d", 5)).toBe(240);
+    expect(clampInterval("1d", 1440)).toBe(240);
   });
 });
 

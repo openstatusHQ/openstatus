@@ -347,7 +347,7 @@ Self-hosted deployments need external cron scheduling for background tasks. With
     The `private-location-health` cron job monitors your private location probes and sends email notifications when they go offline or recover.
 
     **What it does:**
-    - Checks if private location agents have reported recently (within the last 15 minutes)
+    - Checks if private location agents have reported recently (within the last 30 minutes)
     - Transitions status from `active` → `error` when an agent stops reporting
     - Transitions status from `error` → `active` when an agent resumes reporting  
     - Sends email notifications to workspace members on status transitions

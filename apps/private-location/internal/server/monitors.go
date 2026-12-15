@@ -194,6 +194,11 @@ func (h *privateLocationHandler) Monitors(ctx context.Context, req *connect.Requ
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 
+	// A fetch is a heartbeat: with no monitors assigned the agent sends no
+	// results, and the location would otherwise stay "never seen" while the
+	// agent runs fine.
+	h.touchLastSeen(ctx, location.ID)
+
 	monitorsCtx, cancelMonitors := context.WithTimeout(ctx, dbTimeout)
 	defer cancelMonitors()
 
@@ -355,6 +360,7 @@ func toDNSMonitor(ctx context.Context, monitor database.Monitor) *private_locati
 		Periodicity:      monitor.Periodicity,
 		Retry:            int64(monitor.Retry),
 		RecordAssertions: ParseRecordAssertions(ctx, monitor.Assertions),
+		OtelConfig:       buildOtelConfig(ctx, monitor),
 	}
 }
 

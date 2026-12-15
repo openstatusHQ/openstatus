@@ -12,7 +12,6 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
   DialogClose,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -42,6 +41,7 @@ import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
 import {
   FormCard,
   FormCardContent,
@@ -454,7 +454,7 @@ function FormConfigurationDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent>
+      <DialogContentScroll>
         <DialogHeader>
           <DialogTitle>Status Page Configuration</DialogTitle>
           <DialogDescription>
@@ -492,7 +492,7 @@ function FormConfigurationDialog({
             {isPending ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </DialogContentScroll>
     </Dialog>
   );
 }

@@ -15,10 +15,15 @@ import {
   monitorStatusTable,
   notification,
   notificationsToMonitors,
+  outbox as genericOutbox,
   selectMonitorSchema,
 } from "@openstatus/db/src/schema";
-import { withBusyRetry } from "@openstatus/services";
+import { isFeatureEnabled, withBusyRetry } from "@openstatus/services";
 import { monitorIncidentAuditStatement } from "@openstatus/services/monitor-incident";
+import {
+  monitorNotification,
+  monitorSubjectKey,
+} from "@openstatus/services/notification/kinds";
 import { HEARTBEAT_REGION, statusRegions } from "@openstatus/utils";
 
 import { checkerAudit } from "../utils/audit-log";
@@ -45,17 +50,24 @@ export type TransitionInput = {
   message?: string;
   latency?: number;
   deadlineSeconds: number;
-  /** Monitors outside this gate are still delivered by the inline sender. */
-  rolloutPct: number;
 };
 
 export type OutboxRowRef = {
   id: number;
   notificationId: number;
   provider: NotificationProvider;
-  /** `pending` means the drainer owns delivery; `settled` means the inline sender does. */
-  deliveryStatus: "pending" | "settled";
 };
+
+/** The store a transition's alerts were written to: each has its own drainer. */
+export type OutboxTarget = "legacy" | "generic";
+
+/** `monitor-outbox` workspaces write to the generic `outbox`. */
+export function outboxTargetOf(workspaceId: number | null): OutboxTarget {
+  return workspaceId !== null &&
+    isFeatureEnabled({ id: workspaceId }, "monitor-outbox")
+    ? "generic"
+    : "legacy";
+}
 
 export type TransitionResult =
   | { kind: "unchanged" }
@@ -66,6 +78,7 @@ export type TransitionResult =
       quorumCount: number;
       regionCount: number;
       affectedRegions: string[];
+      outboxTarget: OutboxTarget;
       outboxRows: OutboxRowRef[];
       incidentId: number | null;
       incidentCreatedId: number | null;
@@ -91,7 +104,6 @@ type OutboxInsertRow = {
   notification_id: number;
   incident_id: number | null;
   provider: NotificationProvider;
-  delivery_status: "pending" | "settled";
 };
 
 function journalStatement(
@@ -198,16 +210,12 @@ function outboxStatement(
   guard: SQL,
 ) {
   const dedupPrefix = `${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
-  // Outside the rollout the inline sender owns this delivery, so the row is
-  // written already consumed: it still feeds the shadow diff, but raising
-  // OUTBOX_ROLLOUT_PCT can never make the drainer re-send it.
-  const owned = sql`(${monitor.id} % 100) < ${input.rolloutPct}`;
 
   return db.all<OutboxInsertRow>(sql`
     INSERT INTO ${notificationOutbox}
       (dedup_key, monitor_id, workspace_id, notification_id, provider, event_type,
        from_status, to_status, cron_timestamp, incident_id, payload,
-       delivery_status, outcome, next_attempt_at, deadline_at, created_at)
+       delivery_status, next_attempt_at, deadline_at, created_at)
     SELECT
       ${dedupPrefix} || ${notification.id},
       ${monitor.id}, ${monitor.workspaceId}, ${notification.id},
@@ -218,8 +226,7 @@ function outboxStatement(
           AND ${monitorIncidentTable.resolvedAt} IS NULL
         ORDER BY id DESC LIMIT 1),
       ${JSON.stringify(payload)},
-      CASE WHEN ${owned} THEN 'pending' ELSE 'settled' END,
-      CASE WHEN ${owned} THEN NULL ELSE 'inline' END,
+      'pending',
       unixepoch(), unixepoch() + ${input.deadlineSeconds}, unixepoch()
     FROM ${monitor}
     JOIN ${notificationsToMonitors}
@@ -230,7 +237,65 @@ function outboxStatement(
       AND ${monitor.status} <> ${input.status}
       AND ${guard}
     ON CONFLICT (dedup_key) DO NOTHING
-    RETURNING id, notification_id, incident_id, provider, delivery_status
+    RETURNING id, notification_id, incident_id, provider
+  `);
+}
+
+/**
+ * The same insert against the generic `outbox`: what were columns are facts in
+ * `payload`, and the ordering group becomes `ordering_key`. `RETURNING` reads
+ * them back so the caller sees the same shape from either store.
+ */
+function genericOutboxStatement(
+  input: TransitionInput,
+  payload: NotificationOutboxPayload,
+  guard: SQL,
+) {
+  const subjectKey = monitorSubjectKey(input.monitorId);
+  const dedupPrefix = `monitor:${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
+  const orderingPrefix = `${subjectKey}:notification:`;
+
+  return db.all<OutboxInsertRow>(sql`
+    INSERT INTO ${genericOutbox}
+      (kind, dedup_key, ordering_key, subject_key, workspace_id, payload,
+       delivery_status, next_attempt_at, deadline_at, created_at)
+    SELECT
+      ${monitorNotification.kind},
+      ${dedupPrefix} || ${notification.id},
+      ${orderingPrefix} || ${notification.id},
+      ${subjectKey},
+      ${monitor.workspaceId},
+      json_object(
+        'monitorId', ${monitor.id},
+        'notificationId', ${notification.id},
+        'incidentId', (SELECT id FROM ${monitorIncidentTable}
+          WHERE ${monitorIncidentTable.monitorId} = ${monitor.id}
+            AND ${monitorIncidentTable.resolvedAt} IS NULL
+          ORDER BY id DESC LIMIT 1),
+        'provider', ${notification.provider},
+        'eventType', ${EVENT_TYPE[input.status]},
+        'fromStatus', ${monitor.status},
+        'toStatus', ${input.status},
+        'cronTimestamp', ${input.cronTimestamp},
+        'regions', json(${JSON.stringify(payload.regions)}),
+        'statusCode', ${payload.statusCode ?? null},
+        'message', ${payload.message ?? null},
+        'latency', ${payload.latency ?? null}),
+      'pending',
+      unixepoch(), unixepoch() + ${input.deadlineSeconds}, unixepoch()
+    FROM ${monitor}
+    JOIN ${notificationsToMonitors}
+      ON ${notificationsToMonitors.monitorId} = ${monitor.id}
+    JOIN ${notification}
+      ON ${notification.id} = ${notificationsToMonitors.notificationId}
+    WHERE ${monitor.id} = ${input.monitorId}
+      AND ${monitor.status} <> ${input.status}
+      AND ${guard}
+    ON CONFLICT (dedup_key) DO NOTHING
+    RETURNING id,
+      json_extract(payload, '$.notificationId') AS notification_id,
+      json_extract(payload, '$.incidentId') AS incident_id,
+      json_extract(payload, '$.provider') AS provider
   `);
 }
 
@@ -344,7 +409,11 @@ export async function evaluateTransition(
           new Date(input.observedAt ?? input.cronTimestamp),
         )})`;
   const journal = journalStatement(input, regionsJson, regionCount, guard);
-  const outbox = outboxStatement(input, payload, guard);
+  const outboxTarget = outboxTargetOf(parsed.data.workspaceId);
+  const outbox =
+    outboxTarget === "generic"
+      ? genericOutboxStatement(input, payload, guard)
+      : outboxStatement(input, payload, guard);
   const cas = casStatement(input, guard);
 
   let journalRows: JournalRow[];
@@ -399,11 +468,11 @@ export async function evaluateTransition(
     quorumCount: journalRows[0]?.quorum_count ?? 0,
     regionCount,
     affectedRegions,
+    outboxTarget,
     outboxRows: outboxRows.map((row) => ({
       id: row.id,
       notificationId: row.notification_id,
       provider: row.provider,
-      deliveryStatus: row.delivery_status,
     })),
     incidentId: outboxRows[0]?.incident_id ?? null,
     incidentCreatedId,

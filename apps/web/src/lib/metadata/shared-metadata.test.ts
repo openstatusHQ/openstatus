@@ -163,10 +163,10 @@ describe("getListingMetadata", () => {
     const meta = getListingMetadata({
       title: "T",
       description: "D",
-      path: "/status",
-      ogImage: `${BASE_URL}/api/og/external-service`,
+      path: "/play",
+      ogImage: `${BASE_URL}/api/og/checker`,
     });
-    expect(twitterImage(meta)).toBe(`${BASE_URL}/api/og/external-service`);
+    expect(twitterImage(meta)).toBe(`${BASE_URL}/api/og/checker`);
   });
 });
 
@@ -189,10 +189,11 @@ describe("markdown alternate", () => {
 });
 
 describe("home.mdx and the root-layout fallback", () => {
-  test("say the same thing, so neither drifts unnoticed", () => {
+  // The title only: home.mdx writes its own description, which is also the
+  // line under the hero, while DESCRIPTION is the fallback for other pages.
+  test("share a title, so neither drifts unnoticed", () => {
     const home = getHomePage();
     expect(home.metadata.title).toBe(HOMEPAGE_TITLE);
-    expect(home.metadata.description).toBe(DESCRIPTION);
     expect(defaultMetadata.title).toEqual(
       expect.objectContaining({ default: HOMEPAGE_TITLE }),
     );

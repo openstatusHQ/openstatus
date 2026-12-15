@@ -33,6 +33,11 @@ export const CreateMaintenanceInput = z
     to: coercedDate,
     pageId: z.number().int(),
     pageComponentIds: z.array(z.number().int()).default([]),
+    /**
+     * Notify page subscribers of this update. Written to the outbox in the same
+     * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+     */
+    notify: z.boolean().optional(),
   })
   .refine((v) => v.from < v.to, {
     path: ["to"],
@@ -56,6 +61,11 @@ export const AddMaintenanceUpdateInput = z.object({
   maintenanceId: z.number().int(),
   message: z.string().min(1),
   date: pastDate.optional(),
+  /**
+   * Notify page subscribers of this update. Written to the outbox in the same
+   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   */
+  notify: z.boolean().optional(),
 });
 export type AddMaintenanceUpdateInput = z.infer<
   typeof AddMaintenanceUpdateInput
