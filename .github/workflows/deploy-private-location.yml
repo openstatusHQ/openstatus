@@ -6,6 +6,12 @@ on:
     paths:
       - "apps/private-location/**"
       - "apps/checker/**"
+# One deploy at a time: overlapping flyctl deploys fight over machine leases
+# and can leave machines stopped. Queue the next push, never cancel a rollout.
+concurrency:
+  group: fly-deploy-private-location
+  cancel-in-progress: false
+
 jobs:
   deploy-private-location:
     name: Deploy Private Location

@@ -27,6 +27,12 @@ on:
       - "pnpm-workspace.yaml"
 permissions:
   contents: read
+# One deploy at a time: overlapping flyctl deploys fight over machine leases
+# and can leave machines stopped. Queue the next push, never cancel a rollout.
+concurrency:
+  group: fly-deploy-external-status
+  cancel-in-progress: false
+
 jobs:
   deploy-external-status:
     name: Deploy External Status
