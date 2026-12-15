@@ -1,6 +1,4 @@
-// Package dnsstub gives tests a resolver that answers on loopback, so a test
-// about what a probe does with a failed lookup does not wait on the runner's
-// own DNS.
+// Package dnsstub gives tests a resolver that answers on loopback.
 package dnsstub
 
 import (
@@ -11,15 +9,9 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// UseNXDomain points net.DefaultResolver, which the checker resolves through,
-// at a local server that answers every query with NXDOMAIN, and restores it
-// when the test ends.
-//
-// The runner's resolver is not guaranteed to refuse a reserved name quickly: on
-// CI it has taken a whole 5 s retry budget to give up on a ".invalid" host,
-// which left no time for the second attempt the test was counting.
-//
-// It swaps process-wide state, so a test using it must not run in parallel.
+// UseNXDomain makes every lookup fail fast with NXDOMAIN until the test ends:
+// the runner's own resolver can take seconds to refuse a ".invalid" name.
+// It swaps process-wide state, so the test must not run in parallel.
 func UseNXDomain(t testing.TB) {
 	t.Helper()
 
@@ -42,8 +34,7 @@ func UseNXDomain(t testing.TB) {
 	}()
 
 	serverAddr := conn.LocalAddr().String()
-	// Set the fields rather than replace the resolver: the checker holds the
-	// pointer, and a Resolver must not be copied.
+	// Fields, not the pointer: the checker already holds net.DefaultResolver.
 	preferGo, dial := net.DefaultResolver.PreferGo, net.DefaultResolver.Dial
 	net.DefaultResolver.PreferGo = true
 	net.DefaultResolver.Dial = func(ctx context.Context, _, _ string) (net.Conn, error) {

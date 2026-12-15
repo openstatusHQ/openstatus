@@ -1916,17 +1916,18 @@ describe("StatusPageService.RemoveComponent", () => {
         .get();
       expect(row).toBeDefined();
     } finally {
+      // Neither delete goes by the component id alone: once RemoveComponent
+      // has removed the row, SQLite can hand its id to another suite's insert.
       await db
         .delete(auditLog)
         .where(
           and(
+            eq(auditLog.workspaceId, 1),
             eq(auditLog.entityType, "page_component"),
             eq(auditLog.entityId, String(component.id)),
+            eq(auditLog.action, "page_component.delete"),
           ),
         );
-      // Only if RemoveComponent left it behind, and never by id alone: once
-      // the row is gone SQLite hands its id to the next insert, which may be
-      // another suite's component.
       await db
         .delete(pageComponent)
         .where(

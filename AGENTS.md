@@ -29,6 +29,21 @@ Go is not covered: run `go test ./...` in `apps/checker` and
   `packages/assertions/parity-cases.json`, which both suites run.
 - **Shared UI comes from `@openstatus/ui`.** Do not fork a primitive into an app.
 
+## Tests that share a database
+
+Test files in a package run in parallel against one sqld.
+
+- **sqld answers `SQLITE_BUSY` instead of queueing** a statement that arrives
+  during a WAL checkpoint, or a deferred batch whose snapshot went stale.
+  `defineTestConfig(import.meta.dirname, { database: true })` installs
+  `packages/db/src/test/busy-retry.ts`, which retries `execute` and `batch` on
+  the shared client. Do not wrap individual call sites.
+- **SQLite reuses a rowid.** Most tables are not `AUTOINCREMENT`, so when the
+  row with the highest id is deleted the next insert gets that id, and that
+  insert may come from another file. Assert a row is gone, and clean up, by
+  something only your suite wrote (a prefixed name, your workspace id), not by
+  an id whose row a test already deleted.
+
 ## Package context
 
 Read the one for the area you touch.

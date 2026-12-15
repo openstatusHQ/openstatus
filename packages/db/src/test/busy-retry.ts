@@ -1,17 +1,6 @@
-// Vitest setup file for every package whose suites share one sqld (see
-// `database` in @openstatus/test-utils/vitest).
-//
-// sqld answers SQLITE_BUSY instead of queueing in two cases the suites cannot
-// avoid once test files run in parallel: a statement that arrives while the WAL
-// is being checkpointed, and a deferred batch whose read snapshot went stale
-// before its first write. Neither statement was applied, so sending it again is
-// safe, and that is all this does: `execute` and `batch` on the shared client
-// are retried with backoff.
-//
-// It is installed on the client, not around call sites, because the refused
-// statement is as often one the code under test issued as one the test did.
-// Interactive transactions are left alone: one cannot be replayed from here,
-// and `withTransaction` in @openstatus/services already retries it whole.
+// Vitest setup file (`database: true` in @openstatus/test-utils/vitest): sqld
+// refuses a statement with SQLITE_BUSY instead of queueing it. A refused
+// statement was not applied, so `execute` and `batch` are sent again.
 
 import { db } from "../db";
 
@@ -38,8 +27,7 @@ function retryWhenBusy<F extends (...args: any[]) => Promise<unknown>>(fn: F) {
         return await fn(...args);
       } catch (err) {
         if (attempt === MAX_ATTEMPTS || !isBusy(err)) throw err;
-        // 20 ms doubling to 1.28 s, about 2.5 s in total, jittered so files
-        // refused by the same checkpoint do not all come back at once.
+        // Jittered so files refused together do not all come back at once.
         const delay = BASE_DELAY_MS * 2 ** (attempt - 1);
         await new Promise((resolve) =>
           setTimeout(resolve, delay * (0.5 + Math.random())),

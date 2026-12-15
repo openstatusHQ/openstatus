@@ -14,8 +14,8 @@ async function collect<T>(gen: AsyncGenerator<T>) {
 
 describe("yieldMany", () => {
   it("yields values in settle order, not input order", async () => {
-    // Settled by hand: three timers a few milliseconds apart fire out of order
-    // when the runner stalls between creating them.
+    // Settled by hand, out of input order: timers a few milliseconds apart are
+    // not guaranteed to fire in order on a stalled runner.
     const slow = Promise.withResolvers<string>();
     const fast = Promise.withResolvers<string>();
     const mid = Promise.withResolvers<string>();

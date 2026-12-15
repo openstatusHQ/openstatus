@@ -11,15 +11,11 @@ type Options = {
   /** Loaded into `process.env` for every test file, relative to the package. */
   envFile?: string;
   include?: string[];
-  /**
-   * The suites talk to the shared sqld: retry the statements it refuses with
-   * SQLITE_BUSY (see `packages/db/src/test/busy-retry.ts`).
-   */
+  /** The suites share one sqld: retry the statements it refuses as busy. */
   database?: boolean;
 };
 
-// By path, not by package name: this package has no dependency on
-// `@openstatus/db`, and the setup file has to resolve from every package root.
+// By path: this package does not depend on `@openstatus/db`.
 const busyRetrySetup = resolve(
   import.meta.dirname,
   "../../db/src/test/busy-retry.ts",

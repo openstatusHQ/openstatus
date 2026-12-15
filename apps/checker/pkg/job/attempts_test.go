@@ -61,8 +61,7 @@ func TestTCPJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
 }
 
 func TestDNSJob_RecordsAttemptsWhenEveryAttemptFails(t *testing.T) {
-	// Both attempts have to fit in one retry budget, so the lookups must fail
-	// fast rather than at the pace of the runner's resolver.
+	// Both attempts must fit in one retry budget, so lookups have to fail fast.
 	dnsstub.UseNXDomain(t)
 
 	data, err := job.NewJobRunner().DNSJob(context.Background(), &v1.DNSMonitor{
