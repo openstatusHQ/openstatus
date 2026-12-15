@@ -266,6 +266,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		now := time.Now().UTC().UnixMilli()
 		data := PingData{
 			Attempts:      called,
 			ID:            req.RequestID,
@@ -274,7 +275,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 			Region:        h.Region,
 			Message:       err.Error(),
 			CronTimestamp: req.CronTimestamp,
-			Timestamp:     req.CronTimestamp,
+			Timestamp:     now,
 			MonitorID:     req.MonitorID,
 			WorkspaceID:   req.WorkspaceID,
 			Error:         1,
@@ -298,6 +299,11 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 				CronTimestamp: req.CronTimestamp,
 			})
 		}
+
+		result.Region = h.Region
+		result.JobType = "http"
+		result.Error = err.Error()
+		result.Timestamp = now
 	}
 
 	if req.OtelConfig.Endpoint != "" {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type RoundTripFunc func(req *http.Request) *http.Response
@@ -113,5 +115,48 @@ func TestHandler_PingRegion(t *testing.T) {
 
 		assert.Equal(t, 200, w.Code)
 		fmt.Println(w.Body.String())
+	})
+
+	t.Run("it retries and skips tinybird ingestion on body read error", func(t *testing.T) {
+		var attempts atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			attempts.Add(1)
+			hj, ok := w.(http.Hijacker)
+			require.True(t, ok)
+			conn, bufrw, err := hj.Hijack()
+			require.NoError(t, err)
+			_, _ = bufrw.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\npartial")
+			_ = bufrw.Flush()
+			_ = conn.Close()
+		}))
+		defer srv.Close()
+
+		var sent [][]byte
+		h := handlers.Handler{
+			TbClient:      capturingTinybird(t, &sent),
+			Secret:        "test",
+			CloudProvider: "fly",
+			Region:        "local",
+		}
+		router := gin.New()
+		router.POST("/ping/:region", h.PingRegionHandler)
+
+		dataJson, err := json.Marshal(request.PingRequest{
+			URL:       srv.URL,
+			Method:    http.MethodGet,
+			RequestId: 1,
+		})
+		require.NoError(t, err)
+
+		w := httptest.NewRecorder()
+		req, err := http.NewRequest(http.MethodPost, "/ping/local", strings.NewReader(string(dataJson)))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Basic test")
+		router.ServeHTTP(w, req)
+
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.JSONEq(t, `{"message":"url not reachable"}`, w.Body.String())
+		assert.Equal(t, int32(3), attempts.Load())
+		assert.Empty(t, sent)
 	})
 }
