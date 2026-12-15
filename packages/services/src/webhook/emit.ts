@@ -31,7 +31,7 @@ const recorded = new WeakMap<object, Set<string>>();
  * Fail-closed like `emitAudit`: a type or `data` the catalog does not accept
  * throws and rolls the mutation back. The same type and `data` twice in one
  * transaction is recorded once. Returns the event id, or `null` when nothing
- * was recorded. `EVENTS.md` says which mutations must call it.
+ * was recorded. `docs/EVENTS.md` says which mutations must call it.
  */
 export async function emitEvent(
   tx: DB,

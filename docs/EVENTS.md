@@ -1,7 +1,7 @@
 # Events
 
 A mutation that changes a resource an integration can follow records a
-webhook event next to its audit row:
+webhook event next to its audit row (`docs/AUDIT_LOGS.md`):
 
 ```ts
 await emitAudit(tx, ctx, { action: "monitor.update", … });

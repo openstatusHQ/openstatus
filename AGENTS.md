@@ -20,8 +20,8 @@ Go is not covered: run `go test ./...` in `apps/checker` and
 
 - **`packages/services` owns every workspace-scoped mutation.** tRPC routers,
   Hono routes, MCP tools and jobs are thin adapters over it. A mutation writes
-  its audit row (`emitAudit`) and, where `EVENTS.md` gives its entity an event
-  family, its webhook event (`emitEvent`) on the same transaction.
+  its audit row (`emitAudit`) and, where `docs/EVENTS.md` gives its entity an
+  event family, its webhook event (`emitEvent`) on the same transaction.
 - **Turso (libSQL) holds application data, Tinybird holds monitoring
   time-series.** They are linked by id only: no cross-store transaction, no
   join across the boundary, no referential integrity.
@@ -30,6 +30,19 @@ Go is not covered: run `go test ./...` in `apps/checker` and
   boundary; change both sides in one PR and add a case to
   `packages/assertions/parity-cases.json`, which both suites run.
 - **Shared UI comes from `@openstatus/ui`.** Do not fork a primitive into an app.
+
+## Reference
+
+Read the one for what you change. Each table in them is held to the code by
+the check named, so a change to one side fails until the other follows.
+
+- `docs/SCOPES.md` — every scope and what requires it (`pnpm check:scopes`)
+- `docs/AUDIT_LOGS.md` — what a mutation records in the audit log, and what is
+  redacted (`pnpm check:audit-logs`)
+- `docs/EVENTS.md` — which mutations record a webhook event
+  (`pnpm check:events`)
+- `docs/DESIGN.md` — how UI should look and where its parts live
+- `docs/adr/README.md` — why the architecture below is what it is. Frozen.
 
 ## Package context
 

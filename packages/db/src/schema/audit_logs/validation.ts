@@ -155,7 +155,6 @@ const maintenanceUpdateActions = [
 const monitorIncidentActions = [
   action("monitor_incident.create", "monitor_incident", intId),
   action("monitor_incident.update", "monitor_incident", intId),
-  action("monitor_incident.delete", "monitor_incident", intId),
 ] as const;
 
 const incidentActions = [

@@ -4,7 +4,7 @@ const isLowercase = (name) => /^[a-z]/.test(name);
 
 /**
  * Feature and route files compose components. Raw tags live in kits, where a
- * repeated visual becomes a named part once (DESIGN.md "Where things live").
+ * repeated visual becomes a named part once (docs/DESIGN.md "Where things live").
  */
 export default {
   meta: {

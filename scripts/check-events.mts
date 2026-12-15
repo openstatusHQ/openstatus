@@ -1,6 +1,6 @@
 /**
  * Fails when an audited mutation in `packages/services/src` is not accounted
- * for in EVENTS.md: it records a webhook event, its entity has no event
+ * for in docs/EVENTS.md: it records a webhook event, its entity has no event
  * family, or the function is listed as recording none on purpose.
  *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
@@ -14,13 +14,14 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVICES = "packages/services/src";
 const CATALOG = "packages/webhook/src/events.ts";
+const DOC = "docs/EVENTS.md";
 
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 
 /** First column → second column of the table under `heading`. */
 function table(md: string, heading: string): Map<string, string> {
   const start = md.indexOf(heading);
-  if (start === -1) throw new Error(`EVENTS.md has no "${heading}" section`);
+  if (start === -1) throw new Error(`${DOC} has no "${heading}" section`);
   const next = md.indexOf("\n## ", start + heading.length);
   const rows = new Map<string, string>();
   for (const row of md
@@ -95,7 +96,7 @@ function auditedFunctions(): Audited[] {
   return audited;
 }
 
-const md = read("EVENTS.md");
+const md = read(DOC);
 const withEvents = table(md, "## Audited entities with events");
 const withoutEvents = table(md, "## Audited entities without events");
 const exempt = table(md, "## Verbs that audit without an event");
@@ -159,10 +160,10 @@ for (const name of exempt.keys()) {
 }
 
 if (problems.length > 0) {
-  console.error("EVENTS.md is out of date:");
+  console.error(`${DOC} is out of date:`);
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
 console.log(
-  `EVENTS.md matches the code (${audited.length} audited functions, ${families.size} event families).`,
+  `${DOC} matches the code (${audited.length} audited functions, ${families.size} event families).`,
 );
