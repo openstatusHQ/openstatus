@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"strings"
 
 	"github.com/rs/zerolog/log"
+	"golang.org/x/sync/errgroup"
 )
 
 type DnsResponse struct {
@@ -27,17 +27,66 @@ var resolver = net.DefaultResolver
 func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 	logger := log.Ctx(ctx).With().Str("monitor", host).Logger()
 
-	// A host can legitimately carry no address or CNAME (e.g. a TXT-only
+	// Run all record-type lookups concurrently so total probe latency reflects
+	// the slowest lookup rather than the sum of 5 sequential round trips.
+	// A host can legitimately carry no address, CNAME, or NS (e.g. a TXT-only
 	// record), so a not-found answer is an empty set, not a failed check.
-	ips, err := resolver.LookupIP(ctx, "ip", host)
-	if err != nil && !isNotFound(err) {
-		logger.Warn().Err(err).Msg("DNS IP lookup failed")
-		return nil, fmt.Errorf("failed to lookup IPs: %w", err)
+	var (
+		ips        []net.IP
+		cname      string
+		mxRecords  []string
+		nsRecords  []string
+		txtRecords []string
+	)
+
+	g, gctx := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		resolved, err := resolver.LookupIP(gctx, "ip", host)
+		if err != nil && !isNotFound(err) {
+			logger.Warn().Err(err).Msg("DNS IP lookup failed")
+			return fmt.Errorf("failed to lookup IPs: %w", err)
+		}
+		ips = resolved
+		return nil
+	})
+
+	g.Go(func() error {
+		c, err := lookupCNAME(gctx, host)
+		if err != nil && !isNotFound(err) {
+			logger.Warn().Err(err).Msg("DNS CNAME record lookup failed")
+			return fmt.Errorf("failed to lookup CNAME record: %w", err)
+		}
+		cname = c
+		return nil
+	})
+
+	g.Go(func() error {
+		mxRecords = lookupMX(gctx, host)
+		return nil
+	})
+
+	g.Go(func() error {
+		ns, err := lookupNS(gctx, host)
+		if err != nil && !isNotFound(err) {
+			logger.Warn().Err(err).Msg("DNS NS record lookup failed")
+			return fmt.Errorf("failed to lookup NS record: %w", err)
+		}
+		nsRecords = ns
+		return nil
+	})
+
+	g.Go(func() error {
+		txtRecords = lookupTXT(gctx, host)
+		return nil
+	})
+
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 
 	A := []string{}
 	AAAA := []string{}
-
 	for _, ip := range ips {
 		if ip.To4() != nil {
 			A = append(A, ip.String())
@@ -45,19 +94,15 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 			AAAA = append(AAAA, ip.String())
 		}
 	}
-	CNAME, err := lookupCNAME(ctx, host)
-	if err != nil && !isNotFound(err) {
-		logger.Warn().Err(err).Msg("DNS CNAME record lookup failed")
-		return nil, fmt.Errorf("failed to lookup CNAME record: %w", err)
+	if mxRecords == nil {
+		mxRecords = []string{}
 	}
-	MXRecords := lookupMX(ctx, host)
-
-	NS, err := lookupNS(ctx, host)
-	if err != nil && !isNotFound(err) {
-		logger.Warn().Err(err).Msg("DNS NS record lookup failed")
-		return nil, fmt.Errorf("failed to lookup NS record: %w", err)
+	if nsRecords == nil {
+		nsRecords = []string{}
 	}
-	TXT := lookupTXT(ctx, host)
+	if txtRecords == nil {
+		txtRecords = []string{}
+	}
 
 	// MX and TXT tolerate lookup errors, but an expired deadline means those
 	// records are unknown rather than absent — don't report that as a success.
@@ -66,7 +111,7 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 		return nil, fmt.Errorf("DNS lookup for %s did not complete: %w", host, err)
 	}
 
-	if len(A) == 0 && len(AAAA) == 0 && CNAME == "" && len(MXRecords) == 0 && len(NS) == 0 && len(TXT) == 0 {
+	if len(A) == 0 && len(AAAA) == 0 && cname == "" && len(mxRecords) == 0 && len(nsRecords) == 0 && len(txtRecords) == 0 {
 		logger.Warn().Msg("DNS lookup returned no records")
 		return nil, fmt.Errorf("no DNS records found for %s", host)
 	}
@@ -74,10 +119,10 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 	response := &DnsResponse{
 		A:     A,
 		AAAA:  AAAA,
-		CNAME: CNAME,
-		MX:    MXRecords,
-		NS:    NS,
-		TXT:   TXT,
+		CNAME: cname,
+		MX:    mxRecords,
+		NS:    nsRecords,
+		TXT:   txtRecords,
 	}
 
 	return response, nil
@@ -86,10 +131,14 @@ func Dns(ctx context.Context, host string) (*DnsResponse, error) {
 // FormatDNSRecords flattens a lookup into the per-record-type map shape that
 // both the public handler and the private-location probe report.
 func FormatDNSRecords(result *DnsResponse) map[string][]string {
+	cnames := []string{}
+	if result.CNAME != "" {
+		cnames = []string{result.CNAME}
+	}
 	return map[string][]string{
 		"A":     append([]string{}, result.A...),
 		"AAAA":  append([]string{}, result.AAAA...),
-		"CNAME": {result.CNAME},
+		"CNAME": cnames,
 		"MX":    append([]string{}, result.MX...),
 		"NS":    append([]string{}, result.NS...),
 		"TXT":   append([]string{}, result.TXT...),
@@ -116,12 +165,7 @@ func lookupMX(ctx context.Context, domain string) []string {
 }
 
 func lookupNS(ctx context.Context, domain string) ([]string, error) {
-
 	hosts := []string{}
-	isSubdomain := isSubdomain(domain)
-	if isSubdomain {
-		return hosts, nil
-	}
 	nsRecords, err := resolver.LookupNS(ctx, domain)
 	if err != nil {
 		return nil, err
@@ -151,12 +195,4 @@ func lookupTXT(ctx context.Context, domain string) []string {
 func isNotFound(err error) bool {
 	var dnsErr *net.DNSError
 	return errors.As(err, &dnsErr) && dnsErr.IsNotFound
-}
-
-func isSubdomain(domain string) bool {
-	parent := strings.Split(domain, ".")
-	if len(parent) < 3 {
-		return false
-	}
-	return true
 }

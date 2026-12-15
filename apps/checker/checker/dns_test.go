@@ -124,13 +124,63 @@ func TestDns_ReturnsErrorWhenNoRecords(t *testing.T) {
 	}
 }
 
+func TestDns_QueriesNSForMultiPartTLDAndTrailingDot(t *testing.T) {
+	useStubResolver(t, map[string]stubRecords{
+		"example.co.uk":    {ns: []string{"ns1.example.co.uk."}},
+		"example.com":      {ns: []string{"ns1.example.com."}},
+		"sub.example.test": {ns: []string{"ns1.sub.example.test."}},
+	})
+
+	for _, tc := range []struct {
+		host string
+		want string
+	}{
+		{host: "example.co.uk", want: "ns1.example.co.uk."},
+		{host: "example.com.", want: "ns1.example.com."},
+		{host: "sub.example.test", want: "ns1.sub.example.test."},
+	} {
+		data, err := checker.Dns(t.Context(), tc.host)
+		if err != nil {
+			t.Fatalf("Dns(%q) error = %v", tc.host, err)
+		}
+		if len(data.NS) != 1 || data.NS[0] != tc.want {
+			t.Errorf("Dns(%q) NS = %v, want [%s]", tc.host, data.NS, tc.want)
+		}
+	}
+}
+
+func TestDns_RunsLookupsConcurrently(t *testing.T) {
+	useDelayedStubResolver(t, map[string]stubRecords{
+		"concurrent.example.test": {txt: []string{"ok"}},
+	}, 50*time.Millisecond)
+
+	start := time.Now()
+	data, err := checker.Dns(t.Context(), "concurrent.example.test")
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("Dns() error = %v", err)
+	}
+	if len(data.TXT) != 1 || data.TXT[0] != "ok" {
+		t.Fatalf("Dns() TXT = %v, want [ok]", data.TXT)
+	}
+	if elapsed >= 200*time.Millisecond {
+		t.Fatalf("Dns() took %v with 50ms per-query delay, expected concurrent execution (<200ms)", elapsed)
+	}
+}
+
 type stubRecords struct {
 	txt []string
+	ns  []string
 }
 
 // Points the package resolver at a local UDP server answering from records:
 // a known name gets its records (or an empty answer), anything else NXDOMAIN.
 func useStubResolver(t *testing.T, records map[string]stubRecords) {
+	t.Helper()
+	useDelayedStubResolver(t, records, 0)
+}
+
+func useDelayedStubResolver(t *testing.T, records map[string]stubRecords, delay time.Duration) {
 	t.Helper()
 
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -146,9 +196,15 @@ func useStubResolver(t *testing.T, records map[string]stubRecords) {
 			if err != nil {
 				return
 			}
-			if reply, err := stubAnswer(buf[:n], records); err == nil {
-				conn.WriteToUDP(reply, addr)
-			}
+			packet := append([]byte(nil), buf[:n]...)
+			go func() {
+				if delay > 0 {
+					time.Sleep(delay)
+				}
+				if reply, err := stubAnswer(packet, records); err == nil {
+					_, _ = conn.WriteToUDP(reply, addr)
+				}
+			}()
 		}
 	}()
 
@@ -201,6 +257,18 @@ func stubAnswer(query []byte, records map[string]stubRecords) ([]byte, error) {
 		for _, txt := range record.txt {
 			hdr := dnsmessage.ResourceHeader{Name: question.Name, Class: dnsmessage.ClassINET, TTL: 60}
 			if err := b.TXTResource(hdr, dnsmessage.TXTResource{TXT: []string{txt}}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if question.Type == dnsmessage.TypeNS {
+		for _, ns := range record.ns {
+			nsName, err := dnsmessage.NewName(ns)
+			if err != nil {
+				return nil, err
+			}
+			hdr := dnsmessage.ResourceHeader{Name: question.Name, Class: dnsmessage.ClassINET, TTL: 60}
+			if err := b.NSResource(hdr, dnsmessage.NSResource{NS: nsName}); err != nil {
 				return nil, err
 			}
 		}

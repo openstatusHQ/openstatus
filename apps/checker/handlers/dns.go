@@ -362,7 +362,11 @@ func EvaluateDNSAssertions(rawAssertions []json.RawMessage, response *checker.Dn
 		case request.RecordAAAA:
 			isSuccessfull = assert.RecordEvaluate(response.AAAA)
 		case request.RecordCNAME:
-			isSuccessfull = assert.RecordEvaluate([]string{response.CNAME})
+			var cnames []string
+			if response.CNAME != "" {
+				cnames = []string{response.CNAME}
+			}
+			isSuccessfull = assert.RecordEvaluate(cnames)
 		case request.RecordMX:
 			isSuccessfull = assert.RecordEvaluate(response.MX)
 		case request.RecordNS:

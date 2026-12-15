@@ -59,7 +59,7 @@ func TestFormatDNSRecords(t *testing.T) {
 			expected: map[string][]string{
 				"A":     {},
 				"AAAA":  {},
-				"CNAME": {""},
+				"CNAME": {},
 				"MX":    {},
 				"NS":    {},
 				"TXT":   {},
@@ -151,6 +151,19 @@ func TestEvaluateDNSAssertions(t *testing.T) {
 				},
 			},
 			wantSuccess: true,
+			wantErr:     false,
+		},
+		{
+			name: "Empty CNAME fails eq empty string",
+			args: args{
+				rawAssertions: []json.RawMessage{
+					json.RawMessage(`{"key":"CNAME","compare":"eq","target":""}`),
+				},
+				response: &checker.DnsResponse{
+					CNAME: "",
+				},
+			},
+			wantSuccess: false,
 			wantErr:     false,
 		},
 		{
