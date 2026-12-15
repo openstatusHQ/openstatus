@@ -11,6 +11,7 @@ import {
   getUnrelatedPages,
   isIndexable,
 } from "@/content/utils";
+import { CONTEXT7_ASK_LLMS_SECTION } from "@/lib/context7-ask";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -33,6 +34,8 @@ export function GET() {
     "# openstatus — full content",
     "",
     `> ${PRODUCT_SUMMARY} Blog posts, changelog entries, guides, use cases, and comparisons live in [llms.txt](https://www.openstatus.dev/llms.txt) as links — not inlined here.`,
+    "",
+    CONTEXT7_ASK_LLMS_SECTION,
     "",
     PRODUCT_CONTEXT_MARKDOWN,
     "",
