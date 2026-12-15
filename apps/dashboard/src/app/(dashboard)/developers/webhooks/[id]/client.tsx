@@ -138,7 +138,8 @@ export function Client({ id }: { id: number }) {
   return (
     <SectionGroup>
       <DetailHeader>
-        <DetailTitleRow>
+        {/* a URL is long: on a narrow screen it takes the line, actions wrap below */}
+        <DetailTitleRow wrap>
           <DetailTitle>
             <Text as="span" font="mono" wrap="break">
               {endpoint.url}

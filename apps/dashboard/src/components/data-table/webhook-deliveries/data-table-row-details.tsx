@@ -26,7 +26,7 @@ type Delivery =
   RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 function formatTimestamp(date: Date | null) {
-  return date ? format(date, "LLL dd, HH:mm:ss") : "—";
+  return date ? format(date, "LLL d, HH:mm") : "—";
 }
 
 export function DataTableRowDetails({
@@ -109,7 +109,7 @@ export function DataTableRowDetails({
               value={formatTimestamp(delivery.createdAt)}
             />
             <CopyRow
-              label="Last attempt"
+              label="Attempted"
               value={formatTimestamp(delivery.lastAttemptAt)}
             />
             <CopyRow

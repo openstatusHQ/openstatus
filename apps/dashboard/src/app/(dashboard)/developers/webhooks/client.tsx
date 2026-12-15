@@ -32,8 +32,8 @@ export function Client() {
         <SectionHeader>
           <SectionTitle>Webhooks</SectionTitle>
           <SectionDescription>
-            Get a signed POST request when a status report, maintenance or
-            incident is created, updated or deleted.
+            Get a signed POST request when a status report, incident, monitor or
+            another resource is created, updated or deleted.
           </SectionDescription>
         </SectionHeader>
         {workspace.features.includes("webhook-events") ? (
