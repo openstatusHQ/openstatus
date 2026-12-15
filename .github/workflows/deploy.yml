@@ -28,6 +28,12 @@ on:
       - "packages/utils/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+# One deploy at a time: overlapping flyctl deploys fight over machine leases
+# and can leave machines stopped. Queue the next push, never cancel a rollout.
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Deploy API
