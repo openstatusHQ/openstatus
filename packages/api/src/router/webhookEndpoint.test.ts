@@ -7,8 +7,6 @@ import { lambdaRouter } from "../lambda";
 import { createInnerTRPCContext } from "../trpc";
 
 // The flag is read from the env at call time; each test sets it.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
 
 let ownWorkspaceId: number;
 let otherWorkspaceId: number;
@@ -38,33 +36,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
   await db
     .delete(workspace)
     .where(inArray(workspace.id, [ownWorkspaceId, otherWorkspaceId]));
 });
 
-describe("webhook-events flag off", () => {
-  beforeAll(() => {
-    processEnv.OPENSTATUS_FEATURES = "";
-  });
-
-  test("list is FORBIDDEN", async () => {
-    await expect(
-      callerFor(ownWorkspaceId).webhookEndpoint.list(),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Feature not enabled: webhook-events",
-    });
-  });
-});
-
-describe("webhook-events flag on", () => {
-  beforeAll(() => {
-    processEnv.OPENSTATUS_FEATURES = "webhook-events";
-  });
-
+describe("webhookEndpoint", () => {
   test("create, test send, deliveries, rotate, delete", async () => {
     const caller = callerFor(ownWorkspaceId);
 

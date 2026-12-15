@@ -53,7 +53,6 @@ export const listEventTypesTool: AgentTool<
   description: `List every webhook event type openstatus records, with what emits it. \`subscribable\` types are the values create_webhook_endpoint and update_webhook_endpoint accept; ${TEST_EVENT_TYPE} is sent only by send_webhook_test_event. The catalog, not workspace data.`,
   scope: "any",
   destructive: false,
-  feature: "webhook-events",
   inputSchema: ListEventTypesInput,
   outputSchema: ListEventTypesOutput,
   async run() {
@@ -99,7 +98,6 @@ export const listEventsTool: AgentTool<
   description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages and their components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
   scope: "incidents:read",
   destructive: false,
-  feature: "webhook-events",
   inputSchema: ListEventsInput,
   outputSchema: ListEventsOutput,
   async run({ ctx, input }) {
@@ -126,7 +124,6 @@ export const getEventTool: AgentTool<
   description: `Get one webhook event by id: the same body its webhook deliveries carry. ${THIN_EVENTS}`,
   scope: "incidents:read",
   destructive: false,
-  feature: "webhook-events",
   inputSchema: GetEventInput,
   outputSchema: EventOutput,
   async run({ ctx, input }) {

@@ -1,5 +1,5 @@
 import { subscribableEventTypes } from "@openstatus/webhook";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
@@ -10,20 +10,11 @@ import type { DB, ServiceContext } from "../../context";
 import { emitEvent } from "../../webhook";
 import { agentTools, isAgentToolAvailable } from "../index";
 
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
 let ctx: ServiceContext;
 
 beforeAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = "webhook-events";
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
-});
-
-afterAll(() => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 const withDb = (tx: DB): ServiceContext => ({ ...ctx, db: tx });
@@ -42,20 +33,7 @@ const WEBHOOK_TOOLS = [
 ];
 
 describe("webhook agent tools", () => {
-  test("hidden while the webhook-events feature is off", () => {
-    delete processEnv.OPENSTATUS_FEATURES;
-    try {
-      for (const tool of WEBHOOK_TOOLS) {
-        expect(isAgentToolAvailable(tool, { id: 999_999 }), tool.name).toBe(
-          false,
-        );
-      }
-    } finally {
-      processEnv.OPENSTATUS_FEATURES = "webhook-events";
-    }
-  });
-
-  test("available while the webhook-events feature is on", () => {
+  test("available in every workspace", () => {
     for (const tool of WEBHOOK_TOOLS) {
       expect(isAgentToolAvailable(tool, { id: 999_999 }), tool.name).toBe(true);
     }

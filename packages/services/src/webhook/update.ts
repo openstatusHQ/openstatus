@@ -5,7 +5,6 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { InternalServiceError } from "../errors";
-import { requireFeature } from "../features";
 import type { WebhookEndpoint } from "../types";
 import {
   abandonPendingDeliveries,
@@ -30,7 +29,6 @@ export async function updateWebhookEndpoint(args: {
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
   requireScope(ctx, "notifications:write");
-  requireFeature(ctx, "webhook-events");
   const input = UpdateWebhookEndpointInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {

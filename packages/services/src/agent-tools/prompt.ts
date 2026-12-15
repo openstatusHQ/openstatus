@@ -16,8 +16,6 @@ export type AgentSystemPromptOptions = {
    * false the model passes `notify: false` and never asks about it.
    */
   canNotifySubscribers: boolean;
-  /** Whether the `webhook-events` feature, and so its tools, is on for the workspace. */
-  webhookEvents?: boolean;
   /** Appended after the shared core, e.g. `buildPlaybookSection`. */
   appendix?: string;
 };
@@ -41,14 +39,12 @@ DO NOT restate that data in your reply — no markdown tables, no bullet recaps 
 Exception: after get_doc_page, get_content_page or get_playbook, DO synthesize an answer from the page content — the answer is the point; just don't paste the whole page.`
       : "";
 
-  const webhookSection = opts.webhookEvents
-    ? `Webhook events:
+  const webhookSection = `Webhook events:
 - list_events and get_event read what openstatus recorded about status reports, maintenances, incidents, monitors, status pages, page components, notification channels and private locations. Events are thin: a type plus resource ids under \`data\`. Fetch the resource itself with get_status_report, get_maintenance, get_incident or get_monitor; find the others by id in list_status_pages, list_page_components, list_notifications or list_private_locations. list_event_types lists the types and what emits each.
 - Endpoints: list_webhook_endpoints, create_webhook_endpoint, update_webhook_endpoint (\`status\` disabled / active pauses and resumes it), delete_webhook_endpoint. The signing secret is never available in chat: after create_webhook_endpoint, tell the user to reveal it in the dashboard for their receiver.
 - "why didn't my receiver get it?" → list_webhook_deliveries for that endpoint. replay_webhook_delivery resends a settled delivery; send_webhook_test_event sends a webhook.test to check the receiver.
 
-`
-    : "";
+`;
 
   const preamble = opts.preamble ? `${opts.preamble}\n\n` : "";
   const appendix = opts.appendix ? `\n\n${opts.appendix}` : "";
@@ -76,7 +72,7 @@ Managed incidents (internal):
   const approvalSection =
     opts.surface === "dashboard"
       ? `How approval works here (every write tool except add_incident_note):
-Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook${opts.webhookEvents ? ", replay_webhook_delivery, send_webhook_test_event" : ""}) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
+Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, declare_incident, set_incident_status, draft_postmortem, approve_postmortem, update_playbook, replay_webhook_delivery, send_webhook_test_event) does NOT execute it. The dashboard renders an approval card with Apply / Cancel showing what will change, and nothing changes until the user clicks Apply. The card is how you ask.
 - Call the tool as soon as you have the ids and values it needs (after the read calls the rules above require).
 - NEVER write the draft out as text, and NEVER end your turn with "Should I apply it?" or otherwise ask for Apply / Cancel confirmation in text. The card already asks. The only yes/no question you may ask in text is the notify decision, and only when the notify rule below calls for it.
 - Ask in text only when you cannot build the call: an ambiguous status page, an unclear component impact, a missing date or slug, or the notify decision (see below).
@@ -211,15 +207,6 @@ const INTERNAL_WRITE_TOOLS = [
   "send_webhook_test_event",
 ];
 
-// Hidden, with their tools, where the `webhook-events` feature is off.
-const WEBHOOK_WRITE_TOOLS = new Set([
-  "create_webhook_endpoint",
-  "update_webhook_endpoint",
-  "delete_webhook_endpoint",
-  "replay_webhook_delivery",
-  "send_webhook_test_event",
-]);
-
 const NOTIFY_TOOLS = [
   "create_status_report",
   "add_status_report_update",
@@ -234,12 +221,7 @@ const NOTIFY_TOOLS = [
  */
 export function buildMcpServerInstructions(opts: {
   canNotifySubscribers: boolean;
-  /** Whether the `webhook-events` feature, and so its tools, is on for the workspace. */
-  webhookEvents?: boolean;
 }): string {
-  const internalWrites = opts.webhookEvents
-    ? INTERNAL_WRITE_TOOLS
-    : INTERNAL_WRITE_TOOLS.filter((name) => !WEBHOOK_WRITE_TOOLS.has(name));
   const notifyRule = opts.canNotifySubscribers
     ? `- Notify tools (${NOTIFY_TOOLS.join(", ")}): ask "Notify subscribers? yes/no" for every such call, as part of its confirmation. An answer covers that one call only — never reuse an earlier answer, even within the same report. Notifications dispatch only on that call and cannot be sent or recalled later.`
     : `- This workspace plan does not support subscriber notifications. Always pass \`notify: false\` and do not ask about notifications.`;
@@ -248,7 +230,7 @@ export function buildMcpServerInstructions(opts: {
 
 Confirm every write before calling it. Do not count on the client showing its own approval prompt — it may not.
 - Public writes (${PUBLIC_WRITE_TOOLS.join(", ")}): before calling, show the user exactly what will be published — the status page, status, the full message text as it will appear, affected components and their impact — and ask them to confirm.
-- Internal writes (${internalWrites.join(", ")}): before calling, summarize the change in one or two lines and ask them to confirm.
+- Internal writes (${INTERNAL_WRITE_TOOLS.join(", ")}): before calling, summarize the change in one or two lines and ask them to confirm.
 ${notifyRule}
 - Call the tool only after the user explicitly approves that specific change in their latest message. A request to make a change ("post an update", "resolve it") is not approval of wording you drafted — show the draft first.
 - Each write needs its own confirmation. Approval of one call never carries over to the next. If the user changes the draft, show the revised version and confirm again.

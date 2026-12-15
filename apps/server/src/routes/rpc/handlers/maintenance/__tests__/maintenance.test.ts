@@ -3,6 +3,7 @@ import {
   maintenance,
   maintenanceUpdate,
   maintenancesToPageComponents,
+  outbox,
   page,
   pageComponent,
   pageSubscriber,
@@ -309,6 +310,8 @@ afterAll(async () => {
     await db.delete(page).where(eq(page.id, testPageId));
   }
   if (testWorkspaceId) {
+    // webhook fan-out rows reference the workspace without a cascade
+    await db.delete(outbox).where(eq(outbox.workspaceId, testWorkspaceId));
     await db.delete(workspace).where(eq(workspace.id, testWorkspaceId));
   }
 });

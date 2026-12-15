@@ -6,7 +6,6 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { InternalServiceError } from "../errors";
-import { requireFeature } from "../features";
 import type { WebhookEndpoint } from "../types";
 import { endpointAuditSnapshot, getEndpointInWorkspace } from "./internal";
 import { WebhookEndpointIdInput } from "./schemas";
@@ -22,7 +21,6 @@ export async function rotateWebhookEndpointSecret(args: {
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
   requireScope(ctx, "notifications:write");
-  requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {

@@ -5,7 +5,6 @@ import { buildPayload } from "@openstatus/webhook";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { NotFoundError } from "../errors";
-import { requireFeature } from "../features";
 import type { EventRecord, WebhookDelivery } from "../types";
 import { getEndpointInWorkspace } from "./internal";
 import { ListWebhookDeliveriesInput, WebhookDeliveryIdInput } from "./schemas";
@@ -30,7 +29,6 @@ export async function listWebhookDeliveries(args: {
 }): Promise<{ data: WebhookDeliveryListItem[]; nextCursor: number | null }> {
   const { ctx } = args;
   requireScope(ctx, "notifications:read");
-  requireFeature(ctx, "webhook-events");
   const input = ListWebhookDeliveriesInput.parse(args.input);
   const db = getReadDb(ctx);
 
@@ -71,7 +69,6 @@ export async function getWebhookDelivery(args: {
 }): Promise<WebhookDeliveryDetail> {
   const { ctx } = args;
   requireScope(ctx, "notifications:read");
-  requireFeature(ctx, "webhook-events");
   const input = WebhookDeliveryIdInput.parse(args.input);
   const db = getReadDb(ctx);
 

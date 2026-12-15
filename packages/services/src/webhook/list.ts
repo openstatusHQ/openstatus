@@ -3,7 +3,6 @@ import { webhookEndpoint } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
-import { requireFeature } from "../features";
 import type { WebhookEndpoint } from "../types";
 import {
   type PublicWebhookEndpoint,
@@ -19,7 +18,6 @@ export async function listWebhookEndpoints(args: {
 }): Promise<PublicWebhookEndpoint[]> {
   const { ctx } = args;
   requireScope(ctx, "notifications:read");
-  requireFeature(ctx, "webhook-events");
   ListWebhookEndpointsInput.parse(args.input ?? {});
   const db = getReadDb(ctx);
 
@@ -40,7 +38,6 @@ export async function getWebhookEndpoint(args: {
 }): Promise<WebhookEndpoint> {
   const { ctx } = args;
   requireScope(ctx, "notifications:write");
-  requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
   return getEndpointInWorkspace({
     tx: getReadDb(ctx),

@@ -1,6 +1,5 @@
 import type { Workspace } from "@openstatus/db/src/schema/workspaces/validation";
 import type { ServiceContext } from "@openstatus/services";
-import { isWebhookEventsEnabled } from "@openstatus/services/webhook";
 import { stepCountIs, streamText } from "ai";
 import type { Tool } from "ai";
 
@@ -83,9 +82,7 @@ export async function runAgent(
 
   const result = streamText({
     model: SLACK_AGENT_MODEL,
-    system: buildSystemPrompt(workspace.name ?? "Unknown", contextNote, {
-      webhookEvents: isWebhookEventsEnabled(workspace),
-    }),
+    system: buildSystemPrompt(workspace.name ?? "Unknown", contextNote),
     messages,
     tools,
     stopWhen: stepCountIs(MAX_STEPS),

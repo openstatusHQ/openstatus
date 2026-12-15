@@ -23,12 +23,7 @@ export {
   type RecordedAttempt,
   recordDeliveryAttempt,
 } from "./delivery";
-export {
-  type EmittableEvent,
-  emitEvent,
-  emitEvents,
-  isWebhookEventsEnabled,
-} from "./emit";
+export { type EmittableEvent, emitEvent, emitEvents } from "./emit";
 export { getEvent, listEvents } from "./events";
 export { fanoutEvent, type WebhookFanoutResult } from "./fanout";
 export { type PublicWebhookEndpoint } from "./internal";

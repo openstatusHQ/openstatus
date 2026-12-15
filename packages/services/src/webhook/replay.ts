@@ -5,7 +5,6 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError, PreconditionFailedError } from "../errors";
-import { requireFeature } from "../features";
 import type { WebhookDeliveryListItem } from "./deliveries";
 import {
   deliveryAuditSnapshot,
@@ -26,7 +25,6 @@ export async function replayWebhookDelivery(args: {
 }): Promise<WebhookDeliveryListItem> {
   const { ctx } = args;
   requireScope(ctx, "notifications:write");
-  requireFeature(ctx, "webhook-events");
   const input = WebhookDeliveryIdInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {

@@ -6,7 +6,7 @@ import {
   outbox,
 } from "@openstatus/db/src/schema";
 import { createPage } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
@@ -43,26 +43,13 @@ import { emitEvent, emitEvents } from "../emit";
 import { eventSubjectKey, webhookFanout } from "../kinds";
 
 // A mutation records a thin event and enqueues its fan-out in its own
-// transaction, and only for workspaces with the `webhook-events` flag.
-
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
-function setFlag(on: boolean) {
-  if (on) processEnv.OPENSTATUS_FEATURES = "webhook-events";
-  else delete processEnv.OPENSTATUS_FEATURES;
-}
+// transaction.
 
 let ctx: ServiceContext;
 
 beforeAll(async () => {
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
-});
-
-afterAll(() => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 async function readEvents(tx: DB, workspaceId = ctx.workspace.id) {
@@ -151,20 +138,7 @@ async function unlinkTrail(tx: DB, incidentId: number) {
 }
 
 describe("emitEvent", () => {
-  test("is a no-op while the flag is off", async () => {
-    setFlag(false);
-    await withTestTransaction(async (tx) => {
-      const id = await emitEvent(tx, withDb(tx), {
-        type: "status_report.created",
-        data: { status_report: "1" },
-      });
-      expect(id).toBeNull();
-      expect(await readEvents(tx)).toEqual([]);
-    });
-  });
-
-  test("records the event and enqueues its fan-out with the flag on", async () => {
-    setFlag(true);
+  test("records the event and enqueues its fan-out", async () => {
     await withTestTransaction(async (tx) => {
       const id = await emitEvent(tx, withDb(tx), {
         type: "status_report.created",
@@ -196,7 +170,6 @@ describe("emitEvent", () => {
   });
 
   test("rolls back with the mutation's transaction", async () => {
-    setFlag(true);
     await expect(
       withTransaction(ctx, async (tx) => {
         await emitEvent(tx, ctx, {
@@ -221,7 +194,6 @@ describe("emitEvent", () => {
   });
 
   test("records the same type and data once per transaction", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const event = {
         type: "incident.updated",
@@ -236,7 +208,6 @@ describe("emitEvent", () => {
   });
 
   test("fails closed on data the catalog rejects", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       await expect(
         emitEvent(tx, withDb(tx), {
@@ -257,7 +228,6 @@ describe("emitEvent", () => {
 
 describe("mutations emit events", () => {
   test("status reports: created, updated (resolving too), deleted, each with its updates", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const created = await createReport(tx, page.id);
@@ -345,7 +315,6 @@ describe("mutations emit events", () => {
   });
 
   test("a report edit that edits its latest update records one updated for each", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const { statusReport } = await createReport(tx, page.id);
@@ -365,7 +334,6 @@ describe("mutations emit events", () => {
   });
 
   test("maintenances: created, updated, deleted, each with its updates", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const created = await createMaintenance({
@@ -432,7 +400,6 @@ describe("mutations emit events", () => {
   });
 
   test("incidents: created, then only updated on resolve", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const incident = await declareIncident({
         ctx: withDb(tx),
@@ -451,7 +418,6 @@ describe("mutations emit events", () => {
   });
 
   test("incidents: deleted", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const declared = await declareIncident({
         ctx: withDb(tx),
@@ -467,7 +433,6 @@ describe("mutations emit events", () => {
   });
 
   test("linking, unlinking and deleting the linked report each record incident.updated", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const { statusReport } = await createReport(tx, page.id);
@@ -498,57 +463,44 @@ describe("mutations emit events", () => {
     });
   });
 
-  test.each([
-    ["on", true],
-    ["off", false],
-  ])(
-    "deleting a page unlinks its reports' incidents as a report delete does (flag %s)",
-    async (_, flag) => {
-      setFlag(flag);
-      await withTestTransaction(async (tx) => {
-        const viaReport = await createPage(ctx.workspace.id, {}, tx);
-        const viaPage = await createPage(ctx.workspace.id, {}, tx);
-        const directReport = await createReport(tx, viaReport.id);
-        const cascadedReport = await createReport(tx, viaPage.id);
-        const direct = await declareLinked(tx, directReport.statusReport.id);
-        const cascaded = await declareLinked(
-          tx,
-          cascadedReport.statusReport.id,
-        );
+  test("deleting a page unlinks its reports' incidents as a report delete does", async () => {
+    await withTestTransaction(async (tx) => {
+      const viaReport = await createPage(ctx.workspace.id, {}, tx);
+      const viaPage = await createPage(ctx.workspace.id, {}, tx);
+      const directReport = await createReport(tx, viaReport.id);
+      const cascadedReport = await createReport(tx, viaPage.id);
+      const direct = await declareLinked(tx, directReport.statusReport.id);
+      const cascaded = await declareLinked(tx, cascadedReport.statusReport.id);
 
-        await inOwnTx(tx, (ctx) =>
-          deleteStatusReport({
-            ctx,
-            input: { id: directReport.statusReport.id },
-          }),
-        );
-        await inOwnTx(tx, (ctx) =>
-          deletePage({ ctx, input: { id: viaPage.id } }),
-        );
+      await inOwnTx(tx, (ctx) =>
+        deleteStatusReport({
+          ctx,
+          input: { id: directReport.statusReport.id },
+        }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        deletePage({ ctx, input: { id: viaPage.id } }),
+      );
 
-        const expected = {
-          statusReportId: null,
-          lastAudit: {
-            action: "incident.update",
-            after: { statusReportId: null },
-          },
-          timeline: [
-            "declared",
-            "status_report_linked",
-            "status_report_unlinked",
-          ],
-          events: flag
-            ? ["incident.created", "incident.updated", "incident.updated"]
-            : [],
-        };
-        expect(await unlinkTrail(tx, direct.id)).toEqual(expected);
-        expect(await unlinkTrail(tx, cascaded.id)).toEqual(expected);
-      });
-    },
-  );
+      const expected = {
+        statusReportId: null,
+        lastAudit: {
+          action: "incident.update",
+          after: { statusReportId: null },
+        },
+        timeline: [
+          "declared",
+          "status_report_linked",
+          "status_report_unlinked",
+        ],
+        events: ["incident.created", "incident.updated", "incident.updated"],
+      };
+      expect(await unlinkTrail(tx, direct.id)).toEqual(expected);
+      expect(await unlinkTrail(tx, cascaded.id)).toEqual(expected);
+    });
+  });
 
   test("deleting a page records its deleted and one per cascaded report, maintenance and update", async () => {
-    setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const report = await createReport(tx, page.id);
@@ -591,19 +543,6 @@ describe("mutations emit events", () => {
           },
         },
       ]);
-    });
-  });
-
-  test("no events while the flag is off", async () => {
-    setFlag(false);
-    await withTestTransaction(async (tx) => {
-      const page = await createPage(ctx.workspace.id, {}, tx);
-      await createReport(tx, page.id);
-      await declareIncident({
-        ctx: withDb(tx),
-        input: { title: "API down", severity: "minor" },
-      });
-      expect(await readEvents(tx)).toEqual([]);
     });
   });
 });

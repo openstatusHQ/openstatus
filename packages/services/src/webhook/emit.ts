@@ -8,8 +8,6 @@ import {
 } from "@openstatus/webhook";
 
 import type { DB, ServiceContext } from "../context";
-import { isFeatureEnabled } from "../features";
-import type { Workspace } from "../types";
 import { eventSubjectKey, webhookFanout } from "./kinds";
 
 /** What a mutation records: any catalog type but `webhook.test`. */
@@ -21,14 +19,6 @@ export type EmittableEvent = Extract<
 /** Rows per insert: three bound values each, well under SQLite's limit. */
 const INSERT_CHUNK = 200;
 
-/**
- * While the flag exists, events are recorded only for workspaces it lists, or
- * for every workspace when `OPENSTATUS_FEATURES` names the flag.
- */
-export function isWebhookEventsEnabled(workspace: Pick<Workspace, "id">) {
-  return isFeatureEnabled(workspace, "webhook-events");
-}
-
 // Keys already recorded per transaction: a mutation that runs another inside
 // its transaction (a report edit that edits its latest update) records one
 // `*.updated`, not two. Keyed on the handle, so it lives as long as the tx.
@@ -36,13 +26,12 @@ const recorded = new WeakMap<object, Set<string>>();
 
 /**
  * Record an event inside the caller's transaction and enqueue its fan-out on
- * the same transaction, so both commit with the mutation or not at all. A
- * no-op unless the `webhook-events` flag is on for the workspace.
+ * the same transaction, so both commit with the mutation or not at all.
  *
  * Fail-closed like `emitAudit`: a type or `data` the catalog does not accept
  * throws and rolls the mutation back. The same type and `data` twice in one
  * transaction is recorded once. Returns the event id, or `null` when nothing
- * was recorded.
+ * was recorded. `EVENTS.md` says which mutations must call it.
  */
 export async function emitEvent(
   tx: DB,
@@ -59,9 +48,7 @@ export async function emitEvents(
   ctx: ServiceContext,
   entries: readonly EmittableEvent[],
 ): Promise<number[]> {
-  if (entries.length === 0 || !isWebhookEventsEnabled(ctx.workspace)) {
-    return [];
-  }
+  if (entries.length === 0) return [];
 
   const seen = recorded.get(tx) ?? new Set<string>();
   recorded.set(tx, seen);

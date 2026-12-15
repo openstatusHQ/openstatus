@@ -7,7 +7,7 @@ description: "Signed webhook events for status reports, maintenances, incidents,
 Webhooks tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared, a monitor was paused, a component was added to a status page. openstatus POSTs a small signed JSON event to every endpoint you register, and your receiver fetches the current state of the resource from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server). For an overview of what webhook events are for and how they differ from alerts, see [Webhooks](/tooling/webhooks).
 
 <Aside type="note">
-Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) page is not available and no events are recorded.
+Webhook events are in beta and available in every workspace. Event types and the delivery log may still change while in beta. Add an endpoint under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks).
 </Aside>
 
 Events are **thin**: they carry the event type and the ids of the resources involved, never a snapshot of them. A receiver always reads the resource as it is now, so a late or retried delivery cannot overwrite newer data with an old copy.
@@ -248,20 +248,16 @@ Each endpoint lists its deliveries, newest first, with the attempt count, the la
 
 ### MCP
 
-The [MCP server](/docs/reference/mcp-server#events-and-webhooks) offers `list_webhook_endpoints` and `list_webhook_deliveries` (`notifications:read`), and `create_webhook_endpoint`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `replay_webhook_delivery` and `send_webhook_test_event` (`notifications:write`). They appear only in workspaces where webhook events are enabled.
+The [MCP server](/docs/reference/mcp-server#events-and-webhooks) offers `list_webhook_endpoints` and `list_webhook_deliveries` (`notifications:read`), and `create_webhook_endpoint`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `replay_webhook_delivery` and `send_webhook_test_event` (`notifications:write`).
 
 The MCP tools never return the signing secret, and show an endpoint's URL as its host only. After creating an endpoint through MCP, reveal the secret in the dashboard or with `GetWebhookEndpoint`.
-
-### Self-hosting
-
-On a self-hosted instance, set `OPENSTATUS_FEATURES=webhook-events` in the environment of the openstatus services to turn webhook events on for every workspace.
 
 ## Reading events
 
 Every recorded event can be read back for 90 days, whether or not an endpoint received it.
 
 - **API.** `EventService`, under `/rpc/openstatus.event.v1.EventService/`, has `ListEvents` (newest first, optional `type` filter, `limit` from 1 to 100, default 50, and `nextCursor` to pass back as `cursor`) and `GetEvent` by `id`. Both need `incidents:read` and return the same `id`, `type`, `timestamp` and `data` a delivery's body carries.
-- **MCP.** `list_events` and `get_event` read the same events with `incidents:read`, and `list_event_types` lists the [event types](#event-types) on any scope. Like the endpoint tools, they appear only where webhook events are enabled.
+- **MCP.** `list_events` and `get_event` read the same events with `incidents:read`, and `list_event_types` lists the [event types](#event-types) on any scope.
 
 ## Related resources
 

@@ -76,7 +76,7 @@ The server only advertises tools the credential can call. Read only sees `list_*
 
 ## Tools
 
-The server exposes 65 tools (63 on plans without the `audit-log` feature), grouped by resource: 60 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The 10 [event and webhook tools](#events-and-webhooks) appear only where webhook events are enabled for the workspace; without them there are 55 tools, or 53 on plans without `audit-log`. The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
+The server exposes 65 tools (63 on plans without the `audit-log` feature), grouped by resource: 60 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
 
 ### Pages
 
@@ -167,7 +167,7 @@ There is no delete tool: a playbook is deleted in the dashboard. The server inst
 
 ### Events and webhooks
 
-The event and webhook tools appear only in workspaces where webhook events are enabled; elsewhere they are absent from `tools/list`. Events are thin (a type plus resource ids), and no tool returns an endpoint's signing secret or full URL. See the [Webhooks reference](/docs/reference/webhooks).
+Events are thin (a type plus resource ids), and no tool returns an endpoint's signing secret or full URL. See the [Webhooks reference](/docs/reference/webhooks).
 
 | Tool                      | Scope | Purpose |
 |---------------------------|------|---------|

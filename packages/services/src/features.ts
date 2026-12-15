@@ -9,9 +9,6 @@ const featureWorkspaces = {
   // Monitor alerts are written to the generic `outbox` instead of
   // `notification_outbox`. Removed with the legacy store and drainer.
   "monitor-outbox": [1, 3],
-  // Mutations record webhook events and endpoints can be managed. Removed once
-  // webhook events are generally available.
-  "webhook-events": [1, 3],
 } satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;

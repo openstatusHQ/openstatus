@@ -19,12 +19,12 @@ faq:
   - question: "How is this different from the webhook notification channel?"
     answer: "The webhook notification channel alerts your on-call team when a monitor goes down, degrades, or recovers, with monitor and check details in the body. Webhook subscribers send the updates published on a status page to its audience. Webhook events are for your own integrations: they are signed, carry only ids, and are configured under Developers > Webhooks."
   - question: "Can I use webhook events today?"
-    answer: "Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the Developers > Webhooks page is not available and no events are recorded. On a self-hosted instance, set OPENSTATUS_FEATURES=webhook-events to turn them on for every workspace."
+    answer: "Yes. Webhook events are in beta and available in every workspace: add an endpoint under Developers > Webhooks. Event types and the delivery log may still change while in beta."
 ---
 
 Webhook events tell your own systems that something changed in your workspace: a status report was published, a maintenance was rescheduled, an incident was declared. Use them to update an internal dashboard, open a ticket, post to a channel of your choosing, or wake an agent that reads the change and acts on it.
 
-Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) page is not available and no events are recorded.
+Webhook events are in beta and available in every workspace. Event types and the delivery log may still change while in beta. Add an endpoint under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks).
 
 ## Quickstart
 
@@ -134,6 +134,6 @@ The webhook notification channel alerts your on-call team when a monitor goes do
 
 <Details summary="Can I use webhook events today?" headingLevel={3}>
 
-Webhook events are being rolled out and may not be enabled for your workspace yet. Until they are, the Developers > Webhooks page is not available and no events are recorded. On a self-hosted instance, set `OPENSTATUS_FEATURES=webhook-events` to turn them on for every workspace.
+Yes. Webhook events are in beta and available in every workspace: add an endpoint under Developers > Webhooks. Event types and the delivery log may still change while in beta.
 
 </Details>

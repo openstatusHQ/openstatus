@@ -11,7 +11,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { unlinkIncidentFromStatusReport } from "../incident/link-status-report";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
-import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
+import { emitEvents } from "../webhook/emit";
 import { getPageInWorkspace } from "./internal";
 import { DeletePageInput } from "./schemas";
 
@@ -50,20 +50,18 @@ export async function deletePage(args: {
       });
     }
     // read only to name the cascaded rows in their webhook events
-    const [components, maintenances] = isWebhookEventsEnabled(ctx.workspace)
-      ? await Promise.all([
-          tx
-            .select({ id: pageComponent.id })
-            .from(pageComponent)
-            .where(eq(pageComponent.pageId, existing.id))
-            .all(),
-          tx
-            .select({ id: maintenance.id })
-            .from(maintenance)
-            .where(eq(maintenance.pageId, existing.id))
-            .all(),
-        ])
-      : [[], []];
+    const [components, maintenances] = await Promise.all([
+      tx
+        .select({ id: pageComponent.id })
+        .from(pageComponent)
+        .where(eq(pageComponent.pageId, existing.id))
+        .all(),
+      tx
+        .select({ id: maintenance.id })
+        .from(maintenance)
+        .where(eq(maintenance.pageId, existing.id))
+        .all(),
+    ]);
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {

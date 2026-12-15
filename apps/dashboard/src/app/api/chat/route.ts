@@ -13,7 +13,6 @@ import {
   setChatSessionMessages,
 } from "@openstatus/services/chat-session";
 import { loadPlaybookSection } from "@openstatus/services/playbook";
-import { isWebhookEventsEnabled } from "@openstatus/services/webhook";
 import {
   type UIMessage,
   convertToModelMessages,
@@ -162,7 +161,6 @@ export async function POST(req: NextRequest) {
       workspaceName: ctx.workspace.name ?? "Unknown",
       surface: "dashboard",
       canNotifySubscribers: ctx.workspace.limits["status-subscribers"] === true,
-      webhookEvents: isWebhookEventsEnabled(ctx.workspace),
       appendix: playbookSection || undefined,
     }),
     messages: modelMessages,

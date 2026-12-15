@@ -45,12 +45,6 @@ import { app } from "../../../../../index";
 const WEBHOOK = "openstatus.webhook.v1.WebhookService";
 const EVENT = "openstatus.event.v1.EventService";
 
-// The flag is read from the env at call time; it is on for this whole file
-// except where a test turns it off.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "webhook-events";
-
 type Auth = Record<string, string>;
 
 function post(service: string, method: string, body: JsonObject, auth: Auth) {
@@ -162,9 +156,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
-
   const workspaces = [workspaceId, otherWorkspaceId];
   const endpoints = await db
     .select({ id: webhookEndpoint.id })
@@ -463,26 +454,6 @@ describe("WebhookService", () => {
       key,
     );
     expect(badId.code).toBe("invalid_argument");
-  });
-
-  test("is permission_denied while the feature is off for the workspace", async () => {
-    processEnv.OPENSTATUS_FEATURES = "";
-    try {
-      const res = await rpcError(
-        WEBHOOK,
-        "CreateWebhookEndpoint",
-        { url: URL_, eventTypes: ["incident.created"] },
-        key,
-      );
-      expect(res.status).toBe(403);
-      expect(res.code).toBe("permission_denied");
-      expect(res.message).toContain("Feature not enabled: webhook-events");
-
-      const list = await rpcError(WEBHOOK, "ListWebhookEndpoints", {}, key);
-      expect(list.code).toBe("permission_denied");
-    } finally {
-      processEnv.OPENSTATUS_FEATURES = "webhook-events";
-    }
   });
 });
 

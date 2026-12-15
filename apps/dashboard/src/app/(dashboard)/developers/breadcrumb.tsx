@@ -19,13 +19,9 @@ export function Breadcrumb() {
       ? childId
       : undefined;
   const trpc = useTRPC();
-  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: endpoints } = useQuery({
     ...trpc.webhookEndpoint.list.queryOptions(),
-    enabled:
-      endpointId !== undefined &&
-      (!currentTab?.feature ||
-        workspace?.features.includes(currentTab.feature) === true),
+    enabled: endpointId !== undefined,
   });
 
   return (

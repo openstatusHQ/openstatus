@@ -46,11 +46,6 @@ import { LANES, type Lane } from "./index";
 // SSRF guard is swapped out, because the server listens on loopback, and
 // Resend is a spy.
 
-// Resolved once for the file: the services read the flag from the env.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "webhook-events";
-
 /** A rescheduled row is put this far out, so it is not due again in this file. */
 const AHEAD_MS = 10 * 60_000;
 const TIMEOUT_MS = 300;
@@ -249,8 +244,6 @@ afterAll(async () => {
       .where(inArray(webhookEndpoint.workspaceId, ids));
   }
   sendEmail.mockRestore();
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 describe("webhook events through the outbox", () => {

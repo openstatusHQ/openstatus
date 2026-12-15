@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 
-import { WebhooksUnavailable } from "@/app/(dashboard)/developers/webhooks/client";
 import { DELIVERIES_PAGE_SIZE } from "@/data/webhooks.client";
 import {
   HydrateClient,
@@ -21,13 +20,6 @@ export default async function Page({
   if (!Number.isInteger(endpointId) || endpointId <= 0) return notFound();
 
   const queryClient = getQueryClient();
-  const workspace = await queryClient.fetchQuery(
-    trpc.workspace.get.queryOptions(),
-  );
-  if (!workspace.features.includes("webhook-events")) {
-    return <WebhooksUnavailable />;
-  }
-
   await Promise.all([
     fetchQueryOrNotFound(
       trpc.webhookEndpoint.get.queryOptions({ id: endpointId }),

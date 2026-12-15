@@ -11,7 +11,7 @@ import {
   SECRET_ROTATION_GRACE_SECONDS,
   isWebhookSecret,
 } from "@openstatus/webhook";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { ZodError } from "zod";
 
 import {
@@ -45,23 +45,14 @@ import {
   webhookEndpointSubjectKey,
 } from "../kinds";
 
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
 let ctx: ServiceContext;
 let otherCtx: ServiceContext;
 
 beforeAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = "webhook-events";
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
   const other = await createWorkspaceFixture("team");
   otherCtx = makeUserCtx(other.workspace, { userId: other.userId });
-});
-
-afterAll(() => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 const withDb = (tx: DB, base = ctx): ServiceContext => ({ ...base, db: tx });
@@ -330,20 +321,6 @@ describe("createWebhookEndpoint", () => {
         }),
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
-  });
-
-  test("unavailable while the flag is off", async () => {
-    delete processEnv.OPENSTATUS_FEATURES;
-    try {
-      await withTestTransaction(async (tx) => {
-        await expect(create(tx)).rejects.toBeInstanceOf(ForbiddenError);
-        await expect(
-          listWebhookEndpoints({ ctx: withDb(tx) }),
-        ).rejects.toBeInstanceOf(ForbiddenError);
-      });
-    } finally {
-      processEnv.OPENSTATUS_FEATURES = "webhook-events";
-    }
   });
 });
 

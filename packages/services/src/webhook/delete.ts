@@ -5,7 +5,6 @@ import { forget } from "@openstatus/outbox";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
-import { requireFeature } from "../features";
 import { endpointAuditSnapshot, getEndpointInWorkspace } from "./internal";
 import { webhookEndpointSubjectKey } from "./kinds";
 import { WebhookEndpointIdInput } from "./schemas";
@@ -20,7 +19,6 @@ export async function deleteWebhookEndpoint(args: {
 }): Promise<void> {
   const { ctx } = args;
   requireScope(ctx, "notifications:write");
-  requireFeature(ctx, "webhook-events");
   const input = WebhookEndpointIdInput.parse(args.input);
 
   await withTransaction(ctx, async (tx) => {

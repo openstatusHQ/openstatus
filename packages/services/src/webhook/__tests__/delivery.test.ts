@@ -6,7 +6,7 @@ import {
   webhookEndpoint,
 } from "@openstatus/db/src/schema";
 import { buildPayload } from "@openstatus/webhook";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
@@ -40,20 +40,11 @@ import {
   webhookEndpointSubjectKey,
 } from "../kinds";
 
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
 let ctx: ServiceContext;
 
 beforeAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = "webhook-events";
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
-});
-
-afterAll(() => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 const withDb = (tx: DB, base = ctx): ServiceContext => ({ ...base, db: tx });

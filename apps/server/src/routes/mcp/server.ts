@@ -1,7 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ServiceContext } from "@openstatus/services";
 import { buildMcpServerInstructions } from "@openstatus/services/agent-tools";
-import { isWebhookEventsEnabled } from "@openstatus/services/webhook";
 
 import packageJson from "../../../package.json" with { type: "json" };
 import { registerPublicResources } from "./resources";
@@ -47,7 +46,6 @@ export function createMcpServer(
       instructions: buildMcpServerInstructions({
         canNotifySubscribers:
           ctx.workspace.limits["status-subscribers"] === true,
-        webhookEvents: isWebhookEventsEnabled(ctx.workspace),
       }),
     },
   );

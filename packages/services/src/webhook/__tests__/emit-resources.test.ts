@@ -5,7 +5,7 @@ import {
   createPage as createPageRow,
   createPageComponent as createPageComponentRow,
 } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
@@ -45,20 +45,11 @@ import {
 // The monitor, status page, page component, notification and private
 // location families: one event per audited change, cascades included.
 
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
 let ctx: ServiceContext;
 
 beforeAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = "webhook-events";
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
-});
-
-afterAll(() => {
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 async function readEvents(tx: DB) {
