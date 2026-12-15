@@ -38,6 +38,7 @@ Annual billing gives 2 months free (Starter $300/yr, Pro $1,000/yr, Scale $5,000
 - **OpenTelemetry** — Export synthetic check metrics to any OTLP endpoint
 - **SDK** — Node.js SDK on JSR (@openstatus/sdk-node)
 - **MCP server** — Streamable-HTTP MCP at https://api.openstatus.dev/mcp with OAuth 2.1, for status reports, maintenance windows, and monitor reads; every mutation lands in the audit log
+- **Webhook events** — Signed, thin events (Standard Webhooks) sent to your own HTTPS endpoint when status reports, maintenance windows, incidents, monitors, status pages, or notification channels are created, updated, or deleted; retried for 24 hours, with a delivery log and replays
 - **Open-source** — AGPL-3.0-licensed, self-hostable, 9k+ GitHub stars
 
 ## Key Differentiators
