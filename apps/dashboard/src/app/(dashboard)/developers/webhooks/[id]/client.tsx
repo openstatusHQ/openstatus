@@ -158,7 +158,7 @@ export function Client({ id }: { id: number }) {
                         Every request sent to this endpoint shows up here. Send
                         a test event to try it.
                       </EmptyStateDescription>
-                      {active ? (
+                      {active && deliveries.isSuccess ? (
                         <EmptyStateActions>
                           <Button
                             size="sm"
