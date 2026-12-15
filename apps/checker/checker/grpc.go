@@ -3,6 +3,7 @@ package checker
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	grpcbackoff "google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -18,6 +20,9 @@ import (
 	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 )
+
+// ErrInvalidTarget means the gRPC target string is not a valid host:port.
+var ErrInvalidTarget = errors.New("invalid target")
 
 type GRPCTLSMode string
 
@@ -106,13 +111,18 @@ func (g *grpcTimer) set(apply func(t *GRPCResponseTiming)) {
 func (g *grpcTimer) snapshot() GRPCResponseTiming {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.timing
+	timing := g.timing
+	timing.clearIncompletePhases()
+	return timing
 }
 
 // CheckGRPC calls grpc.health.v1.Health/Check on target. A non-nil error means
 // the RPC never completed; a completed call with a bad answer is reported
 // through the result instead.
-func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map[string]string) (GRPCResult, error) {
+func CheckGRPC(parentCtx context.Context, timeoutMs int64, target, service string, mode GRPCTLSMode, md map[string]string) (GRPCResult, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
 	if timeoutMs <= 0 {
 		timeoutMs = grpcDefaultTimeout
 	}
@@ -126,32 +136,37 @@ func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map
 	host, _, err := net.SplitHostPort(target)
 	if err != nil {
 		return GRPCResult{GRPCCode: int64(codes.Unavailable)},
-			fmt.Errorf("invalid target %q: expected host:port", target)
+			fmt.Errorf("%w %q: expected host:port", ErrInvalidTarget, target)
 	}
 
 	// One deadline for resolve, dial, handshake and call. Splitting them would
 	// let a stalled DNS lookup run past the timeout the user configured.
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeoutMs)*time.Millisecond)
+	probeTimeout := time.Duration(timeoutMs) * time.Millisecond
+	probeCtx, cancel := context.WithTimeout(parentCtx, probeTimeout)
 	defer cancel()
 
 	timer := &grpcTimer{}
 
-	conn, err := grpc.NewClient(target,
+	conn, err := grpc.NewClient("passthrough:///"+target,
 		grpc.WithTransportCredentials(grpcCredentials(mode, host, timer)),
-		grpc.WithContextDialer(grpcDialer(timer)),
+		grpc.WithContextDialer(grpcDialer(probeCtx, timer)),
+		grpc.WithConnectParams(grpc.ConnectParams{
+			Backoff:           grpcbackoff.DefaultConfig,
+			MinConnectTimeout: probeTimeout,
+		}),
 		grpc.WithStatsHandler(&grpcStatsHandler{timer: timer}),
 	)
 	if err != nil {
 		return GRPCResult{
 			Timing:   timer.snapshot(),
 			GRPCCode: int64(codes.Unavailable),
-		}, fmt.Errorf("dial error: %w", err)
+		}, fmt.Errorf("%w: dial error: %w", ErrInvalidTarget, err)
 	}
 	defer conn.Close()
 
-	callCtx := ctx
+	callCtx := probeCtx
 	if len(md) > 0 {
-		callCtx = metadata.NewOutgoingContext(ctx, metadata.New(md))
+		callCtx = metadata.NewOutgoingContext(probeCtx, metadata.New(md))
 	}
 
 	start := time.Now()
@@ -189,7 +204,14 @@ func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map
 		}
 
 		result.Latency = 0
-		return result, fmt.Errorf("%s", grpcTransportMessage(code, err, timeoutMs))
+		if parentCtx.Err() != nil {
+			return result, parentCtx.Err()
+		}
+		msg := grpcTransportMessage(code, err, timeoutMs)
+		if msg == ErrPrivateTarget.Error() {
+			return result, ErrPrivateTarget
+		}
+		return result, fmt.Errorf("%s", msg)
 	}
 
 	servingStatus := grpcServingStatusName(res.GetStatus())
@@ -305,17 +327,43 @@ func (c *timingCredentials) Clone() credentials.TransportCredentials {
 	return &timingCredentials{TransportCredentials: c.TransportCredentials.Clone(), timer: c.timer}
 }
 
+var grpcTCPDial = func(ctx context.Context, addr string) (net.Conn, error) {
+	dialer := net.Dialer{Control: guardControl}
+	return dialer.DialContext(ctx, "tcp", addr)
+}
+
+// bindProbeContext clamps grpc-go's subchannel connect context (which defaults
+// to a 20s minConnectTimeout and >=1s backoff floor) down to the probe's own
+// deadline and cancellation signal so DNS lookups and multi-IP fallback stay
+// within the monitor's configured timeout.
+func bindProbeContext(ctx, probeCtx context.Context) (context.Context, context.CancelFunc) {
+	var cancel context.CancelFunc
+	if deadline, ok := probeCtx.Deadline(); ok {
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+	} else {
+		ctx, cancel = context.WithCancel(ctx)
+	}
+	stop := context.AfterFunc(probeCtx, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
+	}
+}
+
 // grpcDialer resolves and connects by hand so the two phases can be timed
 // apart, the way httptrace splits them for HTTP.
-func grpcDialer(timer *grpcTimer) func(context.Context, string) (net.Conn, error) {
+func grpcDialer(probeCtx context.Context, timer *grpcTimer) func(context.Context, string) (net.Conn, error) {
 	return func(ctx context.Context, addr string) (net.Conn, error) {
+		dialCtx, cancel := bindProbeContext(ctx, probeCtx)
+		defer cancel()
+
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, err
 		}
 
-		timer.set(func(t *GRPCResponseTiming) { t.DnsStart = grpcNow() })
-		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		timer.set(func(t *GRPCResponseTiming) { *t = GRPCResponseTiming{DnsStart: grpcNow()} })
+		ips, err := resolver.LookupIPAddr(dialCtx, host)
 		if err != nil {
 			return nil, err
 		}
@@ -325,8 +373,7 @@ func grpcDialer(timer *grpcTimer) func(context.Context, string) (net.Conn, error
 		timer.set(func(t *GRPCResponseTiming) { t.DnsDone = grpcNow() })
 
 		timer.set(func(t *GRPCResponseTiming) { t.ConnectStart = grpcNow() })
-		dialer := net.Dialer{Control: guardControl}
-		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ips[0].String(), port))
+		conn, err := dialWithFallback(dialCtx, ips, port, grpcTCPDial)
 		if err != nil {
 			return nil, err
 		}
@@ -334,6 +381,39 @@ func grpcDialer(timer *grpcTimer) func(context.Context, string) (net.Conn, error
 
 		return conn, nil
 	}
+}
+
+// dialWithFallback splits remaining deadline across non-final IPs so a blackholed
+// first address (e.g., broken IPv6 from RFC 6724 sorting) cannot consume the whole budget.
+func dialWithFallback(
+	ctx context.Context,
+	ips []net.IPAddr,
+	port string,
+	dial func(context.Context, string) (net.Conn, error),
+) (net.Conn, error) {
+	var dialErr error
+	for i, ip := range ips {
+		attemptCtx := ctx
+		cancel := func() {}
+		if i < len(ips)-1 {
+			if deadline, ok := ctx.Deadline(); ok {
+				if remaining := time.Until(deadline); remaining > 0 {
+					attemptCtx, cancel = context.WithTimeout(ctx, remaining/time.Duration(len(ips)-i))
+				}
+			}
+		}
+
+		var conn net.Conn
+		conn, dialErr = dial(attemptCtx, net.JoinHostPort(ip.String(), port))
+		cancel()
+		if dialErr == nil {
+			return conn, nil
+		}
+		if errors.Is(dialErr, ErrPrivateTarget) || ctx.Err() != nil {
+			return nil, dialErr
+		}
+	}
+	return nil, dialErr
 }
 
 // grpcStatsHandler times the call itself: headers back is the first byte, the

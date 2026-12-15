@@ -3,15 +3,20 @@ package checker_test
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -173,6 +178,36 @@ func Test_HttpDecodesBinaryBodyForAnyContentTypeCase(t *testing.T) {
 	assert.Equal(t, []byte("hello"), got)
 }
 
+type errReadCloser struct {
+	err error
+}
+
+func (e errReadCloser) Read([]byte) (int, error) { return 0, e.err }
+func (e errReadCloser) Close() error             { return nil }
+
+func Test_HttpBodyReadErrorReturnsResponseWithError(t *testing.T) {
+	hdr := make(http.Header)
+	hdr.Set("X-Test", "preserved")
+
+	client := NewTestClient(func(req *http.Request) *http.Response {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       errReadCloser{err: io.ErrUnexpectedEOF},
+			Header:     hdr,
+		}
+	})
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    "https://openstat.us",
+		Method: http.MethodGet,
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.Contains(t, res.Error, "Cannot read response body")
+	assert.Equal(t, "preserved", res.Headers["X-Test"])
+}
+
 func Test_HttpRequestIDHeader(t *testing.T) {
 	type customHeader = struct {
 		Key   string `json:"key"`
@@ -214,4 +249,118 @@ func Test_HttpRequestIDHeader(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestTruncateBody(t *testing.T) {
+	t.Run("caps ASCII exactly at limit", func(t *testing.T) {
+		got := checker.TruncateBody(strings.Repeat("a", 20), 10)
+		assert.Equal(t, strings.Repeat("a", 10), got)
+	})
+
+	t.Run("does not split multi-byte UTF-8 rune", func(t *testing.T) {
+		// Each emoji is 4 UTF-8 bytes.
+		input := strings.Repeat("🚀", 5)
+		got := checker.TruncateBody(input, 10)
+		assert.True(t, utf8.ValidString(got))
+		assert.Equal(t, "🚀🚀", got)
+	})
+
+	t.Run("non-UTF-8 binary payload keeps bounded JSON size without walking back to empty", func(t *testing.T) {
+		input := strings.Repeat("\x80", 100)
+		got := checker.TruncateBody(input, 60)
+		assert.NotEmpty(t, got)
+		encoded, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, len(encoded)-2, 60)
+	})
+
+	t.Run("HTML escaping stays within JSON limit", func(t *testing.T) {
+		input := strings.Repeat("<>", 20)
+		got := checker.TruncateBody(input, 20)
+		assert.Equal(t, "<><", got)
+		encoded, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, len(encoded)-2, 20)
+	})
+
+	t.Run("non-positive limit returns empty string", func(t *testing.T) {
+		assert.Empty(t, checker.TruncateBody("abc", 0))
+		assert.Empty(t, checker.TruncateBody("abc", -5))
+	})
+}
+
+func Test_HttpRedirectResetsTimingBetweenHops(t *testing.T) {
+	hop2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("final"))
+	}))
+	defer hop2.Close()
+
+	hop1 := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, hop2.URL, http.StatusFound)
+	}))
+	defer hop1.Close()
+
+	client := &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			DisableKeepAlives: true,
+			TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
+		},
+	}
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    hop1.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.Equal(t, "final", res.Body)
+	assert.Zero(t, res.Timing.TlsHandshakeStart, "TLS timing from HTTPS hop 1 must not leak into plain HTTP hop 2")
+	assert.Zero(t, res.Timing.TlsHandshakeDone, "TLS timing from HTTPS hop 1 must not leak into plain HTTP hop 2")
+	assert.NotZero(t, res.Timing.ConnectStart)
+	assert.NotZero(t, res.Timing.FirstByteDone)
+}
+
+func Test_HttpLatencyIncludesBodyTransfer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		time.Sleep(50 * time.Millisecond)
+		_, _ = w.Write([]byte("delayed-body"))
+	}))
+	defer srv.Close()
+
+	client := checker.NewHTTPClient(5*time.Second, false)
+	defer client.CloseIdleConnections()
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    srv.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusOK, res.Status)
+	assert.GreaterOrEqual(t, res.Latency, int64(45))
+	assert.GreaterOrEqual(t, res.Timing.TransferDone-res.Timing.TransferStart, int64(40))
+}
+
+func Test_HttpPreservesMultiValueHeaders(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Add("Set-Cookie", "a=1")
+		w.Header().Add("Set-Cookie", "b=2")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	client := checker.NewHTTPClient(5*time.Second, false)
+	defer client.CloseIdleConnections()
+
+	res, err := checker.Http(context.Background(), client, request.HttpCheckerRequest{
+		URL:    srv.URL,
+		Method: http.MethodGet,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, "a=1, b=2", res.Headers["Set-Cookie"])
 }

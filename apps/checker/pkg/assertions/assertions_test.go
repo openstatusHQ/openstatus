@@ -69,6 +69,12 @@ func TestIntTarget_IntEvaluate(t *testing.T) {
 		{
 			name: "lower than equal false", fields: fields{Comparator: request.NumberLowerThan, Target: 200}, args: args{value: 201}, want: false,
 		},
+		{
+			name: "empty comparator fails closed", fields: fields{Comparator: "", Target: 200}, args: args{value: 200}, want: false,
+		},
+		{
+			name: "unknown comparator fails closed", fields: fields{Comparator: "invalid", Target: 200}, args: args{value: 200}, want: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -191,6 +197,18 @@ func TestRecordTarget_RecordEvaluate(t *testing.T) {
 			args:   args{s: []string{}},
 			want:   false,
 		},
+		{
+			name:   "Empty comparator fails closed",
+			fields: fields{Comparator: "", Target: "foo"},
+			args:   args{s: []string{"foo"}},
+			want:   false,
+		},
+		{
+			name:   "Unknown comparator fails closed",
+			fields: fields{Comparator: "invalid", Target: "foo"},
+			args:   args{s: []string{"foo"}},
+			want:   false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -202,5 +220,14 @@ func TestRecordTarget_RecordEvaluate(t *testing.T) {
 				t.Errorf("RecordTarget.RecordEvaluate() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStringTargetType_UnknownComparatorReturnsFalse(t *testing.T) {
+	for _, cmp := range []request.StringComparator{"", "invalid"} {
+		target := StringTargetType{Comparator: cmp, Target: "ok"}
+		if target.StringEvaluate("ok") {
+			t.Errorf("StringEvaluate(%q) = true, want false", cmp)
+		}
 	}
 }

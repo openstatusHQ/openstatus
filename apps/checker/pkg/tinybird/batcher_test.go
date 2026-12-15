@@ -123,6 +123,27 @@ func TestBatcher(t *testing.T) {
 		require.Len(t, api.recorded(), 1)
 	})
 
+	t.Run("it should flush active batch before appending a row that would exceed MaxBytes", func(t *testing.T) {
+		t.Parallel()
+		api := &fakeEventsAPI{}
+		opts := options()
+		opts.FlushInterval = time.Hour
+		opts.MaxBytes = len(eventLine) + 4
+		b := tinybird.NewBatcher(api.client(), "apiKey", opts)
+
+		first := make(chan error, 1)
+		go func() { first <- b.SendEvent(t.Context(), "event", "test") }()
+		require.Eventually(t, func() bool { return b.PendingRows("test") == 1 }, time.Second, time.Millisecond)
+
+		require.NoError(t, b.SendEvent(t.Context(), "second-event", "test"))
+		require.NoError(t, <-first)
+
+		requests := api.recorded()
+		require.Len(t, requests, 2)
+		require.Len(t, requests[0].lines, 1)
+		require.Len(t, requests[1].lines, 1)
+	})
+
 	t.Run("it should keep data sources in separate requests", func(t *testing.T) {
 		t.Parallel()
 		api := &fakeEventsAPI{}

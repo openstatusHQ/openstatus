@@ -62,7 +62,11 @@ func evaluateRecordAssertions(recordAssertions []*v1.RecordAssertion, res *check
 		case request.RecordAAAA:
 			isSuccessful = assert.RecordEvaluate(res.AAAA)
 		case request.RecordCNAME:
-			isSuccessful = assert.RecordEvaluate([]string{res.CNAME})
+			var cnames []string
+			if res.CNAME != "" {
+				cnames = []string{res.CNAME}
+			}
+			isSuccessful = assert.RecordEvaluate(cnames)
 		case request.RecordMX:
 			isSuccessful = assert.RecordEvaluate(res.MX)
 		case request.RecordNS:
@@ -88,7 +92,7 @@ var errRetryBudgetExpired = errors.New("DNS retry budget expired")
 
 func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region string) (*DNSPrivateRegionData, error) {
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -113,9 +117,15 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region stri
 	var lastFailure *DNSPrivateRegionData
 
 	op := func() (*DNSPrivateRegionData, error) {
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		called++
 		start := time.Now().UTC().UnixMilli()
 		res, lookupErr := checker.Dns(retryCtx, monitor.Uri)
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		latency := time.Now().UTC().UnixMilli() - start
 
 		data, err := newDNSData(monitor.Uri, start, latency)
@@ -178,12 +188,14 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region stri
 	// without this the pending failure is lost and no outage is ingested.
 	if err != nil && lastFailure != nil && errors.Is(err, errRetryBudgetExpired) {
 		lastFailure.Attempts = called
-		recordDNSOtel(ctx, req, lastFailure.Latency, true, region)
+		if ctx.Err() == nil {
+			recordDNSOtel(ctx, req, lastFailure.Latency, true, region)
+		}
 		return lastFailure, nil
 	}
 
 	if err != nil {
-		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		if ctx.Err() == nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			recordDNSOtel(ctx, req, 0, true, region)
 		}
 		return data, err
@@ -191,7 +203,9 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor, region stri
 
 	if data != nil {
 		data.Attempts = called
-		recordDNSOtel(ctx, req, data.Latency, data.Error == 1, region)
+		if ctx.Err() == nil {
+			recordDNSOtel(ctx, req, data.Latency, data.Error == 1, region)
+		}
 	}
 
 	return data, nil

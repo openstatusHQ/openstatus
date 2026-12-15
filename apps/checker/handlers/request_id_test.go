@@ -78,9 +78,9 @@ func TestRunHTTPCheck_SameRequestIDOnEveryAttempt(t *testing.T) {
 	}
 }
 
-// checker.Http reports a failed client.Do as a response, so a dropped connection
-// is recorded by the last attempt. Only a failed body read reaches the all-failed
-// fallback row after the request was sent. The message shows which path ran.
+// checker.Http reports both client.Do and body-read failures as a response, so
+// a dropped connection or truncated body is recorded by the last attempt.
+// TestRunHTTPCheck_FallbackRowHasID covers the all-failed fallback path.
 func TestRunHTTPCheck_TransportFailureKeepsRequestID(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -98,13 +98,13 @@ func TestRunHTTPCheck_TransportFailureKeepsRequestID(t *testing.T) {
 			message: "Connection closed by server",
 		},
 		{
-			name: "body cut short records the fallback row",
+			name: "body cut short records the last attempt",
 			respond: func(t *testing.T, w http.ResponseWriter) {
 				w.Header().Set("Content-Length", "10")
 				_, err := w.Write([]byte("short"))
 				assert.NoError(t, err)
 			},
-			message: "unable to ping",
+			message: "Cannot read response body",
 		},
 	}
 
