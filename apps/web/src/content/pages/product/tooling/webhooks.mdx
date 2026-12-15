@@ -56,7 +56,10 @@ export async function POST(request: Request) {
 
 ## What you can do
 
-- React to incidents, status reports, maintenances, and configuration changes such as an edited monitor or status page from your own systems and agents; the [event types](/docs/reference/webhooks#event-types) reference lists every type.
+- Show an incident inside your own product: on `status_report.created` and `status_report_update.created`, fetch the report and render a banner or update a help-center article.
+- Link support tickets to a status report when it opens, and annotate or close them when an update arrives with status `resolved`.
+- Tell your platform team when a monitor, status page, or notification channel is edited or deleted.
+- Hand an event to an agent, which reads the resource through the [MCP server](/tooling/mcp-server) and drafts the next update; the [event types](/docs/reference/webhooks#event-types) reference lists every type.
 - Subscribe each endpoint to only the event types it needs, up to 10 endpoints per workspace.
 - Read every delivery attempt with its response status and body, and replay a delivery once it has succeeded or failed.
 - Manage endpoints and read past events from the dashboard, the [API](/tooling/api), or the [MCP server](/tooling/mcp-server).
