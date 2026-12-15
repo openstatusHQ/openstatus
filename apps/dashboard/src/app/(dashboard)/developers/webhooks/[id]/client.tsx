@@ -13,7 +13,7 @@ import {
 } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { EventTypeBadges } from "@/components/common/badge/event-type-badges";
@@ -70,6 +70,7 @@ export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [editOpen, setEditOpen] = useState(false);
   const { data: endpoint } = useQuery(
     trpc.webhookEndpoint.get.queryOptions({ id }),
   );
@@ -138,39 +139,40 @@ export function Client({ id }: { id: number }) {
   return (
     <SectionGroup>
       <DetailHeader>
-        {/* a URL is long: on a narrow screen it takes the line, actions wrap below */}
-        <DetailTitleRow wrap>
+        <DetailTitleRow>
           <DetailTitle>
             <Text as="span" font="mono" wrap="break">
               {endpoint.url}
             </Text>
           </DetailTitle>
           <DetailActions>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!active || sendTestMutation.isPending}
-              title={active ? undefined : "Enable the endpoint to send events"}
-              onClick={() => {
-                const promise = sendTestMutation.mutateAsync({ id });
-                toast.promise(promise, {
-                  loading: "Sending...",
-                  success: "Test event queued",
-                  error: (error) => errorMessage(error),
-                });
-              }}
-            >
-              <Send />
-              Send test event
-            </Button>
-            <EditWebhookEndpointDialog endpoint={endpoint}>
-              <Button size="sm" variant="outline">
-                <Edit />
-                Edit
-              </Button>
-            </EditWebhookEndpointDialog>
             <QuickActions
               actions={[
+                {
+                  id: "send-test",
+                  label: "Send test event",
+                  icon: Send,
+                  variant: "default",
+                  // a disabled endpoint is sent nothing
+                  onClick: active
+                    ? async () => {
+                        const promise = sendTestMutation.mutateAsync({ id });
+                        toast.promise(promise, {
+                          loading: "Sending...",
+                          success: "Test event queued",
+                          error: (error) => errorMessage(error),
+                        });
+                        await promise.catch(() => undefined);
+                      }
+                    : undefined,
+                },
+                {
+                  id: "edit",
+                  label: "Edit",
+                  icon: Edit,
+                  variant: "default",
+                  onClick: () => setEditOpen(true),
+                },
                 {
                   id: "status",
                   label: active ? "Disable" : "Enable",
@@ -211,6 +213,11 @@ export function Client({ id }: { id: number }) {
             />
           </DetailActions>
         </DetailTitleRow>
+        <EditWebhookEndpointDialog
+          endpoint={endpoint}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+        />
         {endpoint.description ? (
           <DetailDescription>{endpoint.description}</DetailDescription>
         ) : null}

@@ -142,14 +142,15 @@ export function CreateWebhookEndpointDialog({
 
 export function EditWebhookEndpointDialog({
   endpoint,
-  children,
+  open,
+  onOpenChange: setOpen,
 }: {
   endpoint: Endpoint;
-  children: React.ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
 
   const updateMutation = useMutation(
     trpc.webhookEndpoint.update.mutationOptions(),
@@ -157,7 +158,6 @@ export function EditWebhookEndpointDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
       <FormDialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();

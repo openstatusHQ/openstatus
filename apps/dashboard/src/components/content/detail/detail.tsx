@@ -57,25 +57,16 @@ export function DetailActions({
   );
 }
 
-/**
- * Title on the left, `DetailActions` on the right, on one line. `wrap` gives
- * a long title (a URL) the whole line on a narrow screen, actions below it.
- */
+/** Title on the left, `DetailActions` on the right, on one line. */
 export function DetailTitleRow({
   children,
   className,
-  wrap,
   ...props
-}: React.ComponentProps<"div"> & { wrap?: boolean }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="detail-title-row"
-      className={cn(
-        "flex items-start justify-between gap-4",
-        wrap &&
-          "flex-wrap *:data-[slot=detail-title]:basis-full sm:*:data-[slot=detail-title]:basis-0",
-        className,
-      )}
+      className={cn("flex items-start justify-between gap-4", className)}
       {...props}
     >
       {children}
