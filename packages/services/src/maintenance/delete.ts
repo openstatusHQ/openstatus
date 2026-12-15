@@ -1,11 +1,11 @@
 import { eq } from "@openstatus/db";
-import { maintenance, maintenanceUpdate } from "@openstatus/db/src/schema";
+import { maintenance } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
-import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
+import { emitEvents } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { DeleteMaintenanceInput } from "./schemas";
 
@@ -29,18 +29,10 @@ export async function deleteMaintenance(args: {
     });
 
     // the cascade removes the updates; nothing may be sent for them after
-    await forgetCascadedPageUpdates({
+    const { maintenance_update: updates } = await forgetCascadedPageUpdates({
       tx,
       scope: { maintenanceId: existing.id },
     });
-    // read only to name the cascaded updates in their webhook events
-    const updates = isWebhookEventsEnabled(ctx.workspace)
-      ? await tx
-          .select({ id: maintenanceUpdate.id })
-          .from(maintenanceUpdate)
-          .where(eq(maintenanceUpdate.maintenanceId, existing.id))
-          .all()
-      : [];
     await tx.delete(maintenance).where(eq(maintenance.id, existing.id));
 
     await emitAudit(tx, ctx, {

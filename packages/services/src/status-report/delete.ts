@@ -14,7 +14,7 @@ import {
   forgetCascadedPageUpdates,
   forgetPageUpdateDeliveries,
 } from "../page-update/enqueue";
-import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
+import { emitEvents } from "../webhook/emit";
 import { recomputeReportStatus } from "./derive-status";
 import {
   emitStatusReportUpdateChanged,
@@ -51,18 +51,10 @@ export async function deleteStatusReport(args: {
       statusReportId: report.id,
     });
     // the cascade removes the updates; nothing may be sent for them after
-    await forgetCascadedPageUpdates({
+    const { status_report_update: updates } = await forgetCascadedPageUpdates({
       tx,
       scope: { statusReportId: report.id },
     });
-    // read only to name the cascaded updates in their webhook events
-    const updates = isWebhookEventsEnabled(ctx.workspace)
-      ? await tx
-          .select({ id: statusReportUpdate.id })
-          .from(statusReportUpdate)
-          .where(eq(statusReportUpdate.statusReportId, report.id))
-          .all()
-      : [];
     await tx.delete(statusReport).where(eq(statusReport.id, report.id));
 
     await emitAudit(tx, ctx, {
