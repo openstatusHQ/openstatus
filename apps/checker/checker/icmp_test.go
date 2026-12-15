@@ -1,8 +1,11 @@
 package checker_test
 
 import (
+	"context"
+	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 )
@@ -66,5 +69,29 @@ func TestPingICMP_ZeroTimeoutStillProbes(t *testing.T) {
 	}
 	if res.PacketsReceived == 0 {
 		t.Errorf("PingICMP() received no replies from loopback: %+v", res)
+	}
+}
+
+func TestPingICMP_RespectsTimeoutDuringDNSResolution(t *testing.T) {
+	checker.SetResolverForTest(t, &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	})
+
+	start := time.Now()
+	_, err := checker.PingICMP(150, "slow.invalid")
+	elapsed := time.Since(start)
+
+	if err == nil {
+		t.Fatal("PingICMP() expected a resolve error when DNS stalls past timeout")
+	}
+	if !strings.Contains(err.Error(), "resolve error") {
+		t.Errorf("PingICMP() error = %v, want resolve error", err)
+	}
+	if elapsed > 1000*time.Millisecond {
+		t.Errorf("PingICMP() took %v, expected DNS resolution to stop near the 150ms timeout", elapsed)
 	}
 }
