@@ -1,0 +1,148 @@
+---
+title: "Webhook events and the boring table behind them"
+description: "We shipped signed webhook events. The part that makes them reliable is an outbox: a database table that remembers what we still have to send. How it works, and how one generic outbox now covers alerts, subscriber updates and webhooks."
+author: "Maximilian Kaske"
+publishedAt: "2026-12-18"
+category: "engineering"
+image: "/assets/posts/webhook-events-boring-outbox/webhook-events-boring-outbox.png"
+---
+
+openstatus can now tell your systems when something changes in your workspace. Register an endpoint, and when someone publishes a status report or pauses a monitor, we send you this:
+
+```json
+{
+  "id": "1234",
+  "type": "status_report.created",
+  "timestamp": "2026-12-14T10:30:00.000Z",
+  "data": { "status_report": "45" }
+}
+```
+
+Four fields and a signature. The payload is this small on purpose: it tells you what changed, and you get the rest from the [API](https://api.openstatus.dev/openapi).
+
+- **Almost no breaking changes.** A status report can change its shape and the webhook stays the same. There's only one place that describes what a status report looks like, and that's the API.
+- **Always the current data.** A retried webhook can arrive hours late. If it contained the full report, you might overwrite fresh data with an old copy.
+- **Nothing sensitive in transit.** The webhook only has ids. Reading the actual content still takes an API key.
+
+Webhook events cover changes in your workspace, but not alerts yet: a monitor going down still reaches you through your [notification channels](/docs/reference/notification).
+
+You can send that webhook with a `fetch` and some optimism. This post is about why we didn't, and it's mostly about a database table.
+
+## Where do you put the fetch?
+
+Say you publish a status report. We write it to the database and want to send a webhook. There are two obvious places for the `fetch`, and both are wrong.
+
+**Before the commit.** The webhook goes out, then the transaction rolls back. We just told you about a status report that doesn't exist.
+
+**After the commit.** The report is saved, then the process restarts before the request goes out. Now the report exists and nobody will ever tell you. A deploy at the wrong moment is enough.
+
+The way out is to not send anything. You write down that you _have to_ send something, in the same transaction as the change itself. Either both rows exist or neither does. Our [audit log](/blog/audit-humans-and-agents) follows the same rule: if the change commits, so does the record of it. The difference is that an outbox row still has work to do. A worker picks up the note later, sends it, and retries if that fails.
+
+<Image
+  alt="Sending before saving can announce a report that doesn't exist, saving before sending can lose the message, and an outbox saves the report and a to-do together"
+  src="/assets/posts/webhook-events-boring-outbox/where-to-fetch.png"
+  width={2400}
+  height={1350}
+/>
+
+This is called the transactional outbox pattern. It's a to-do list in your database. Nobody has ever been excited about it, and it works.
+
+## We already had one for alerts
+
+Monitor alerts were already running on an outbox. If one message has to arrive, it's the one telling you that your site is down. When a monitor changes its status, the new status and the alerts we owe you are written together, and a worker delivers them.
+
+We designed that table for exactly one job, with columns like `monitor_id`, `from_status`, `to_status` and `incident_id`. That made it easy to read and easy to query, but it couldn't hold anything that isn't a monitor changing its status.
+
+## Why now
+
+Alerts aren't the only thing we send. When you publish a status page update, it goes to everyone who subscribed by email, Slack or webhook. With webhook events, a third type of message joined the list.
+
+All three need the same things: write the message together with the change, retry it, and stop at some point. What differs is the content and how long it's worth retrying. A dedicated table made sense for one use case. For three, we'd be maintaining the same worker three times.
+
+So we turned the pattern into a generic outbox that alerts, subscriber updates and webhook events all run on. One table, with a `kind` and a JSON `payload` instead of monitor columns. Every kind brings its own rules:
+
+```ts
+export const webhookDelivery = defineKind({
+  kind: "webhook.delivery",
+  lane: "webhooks",
+  payload: z.object({ deliveryId: z.number().int() }),
+  deadlineSeconds: 24 * 60 * 60,
+  retentionDays: 7,
+  backoff: { baseSeconds: 60, capSeconds: 4 * 60 * 60 },
+});
+```
+
+The deadline is where the kinds differ most. A monitor alert gets five minutes, because being paged about an outage from this morning helps no one. A subscriber update gets six hours. A webhook gets a full day, since your endpoint might be down for the night and you'd still like to know.
+
+A `lane` is a queue with its own batch size and concurrency. It keeps a slow webhook endpoint from holding up someone's alert.
+
+## How a row gets picked up
+
+The worker asks the table for rows that are due and locks them in the same statement. Simplified, it's one query:
+
+```sql
+UPDATE outbox
+SET locked_by = :worker,
+    locked_until = unixepoch() + :lease,
+    attempts = attempts + 1
+WHERE id IN (
+  SELECT id FROM outbox
+  WHERE delivery_status = 'pending'
+    AND kind IN (:kinds)
+    AND next_attempt_at <= unixepoch()
+    AND deadline_at > unixepoch()
+    AND (locked_until IS NULL OR locked_until < unixepoch())
+  ORDER BY id
+  LIMIT :batch
+)
+RETURNING *;
+```
+
+Two workers can't claim the same row at the same time, and the lock expires on its own. If a worker dies halfway through, its rows become available again and another one takes over.
+
+If a send fails, we move `next_attempt_at` into the future and release the lock. The retry lives in the table, not in memory, so it survives a deploy. Past `deadline_at`, the row moves to a dead letter table, where we can see what never made it and why.
+
+## What was left for webhooks
+
+For the delivery, not much: two new kinds, one to find the subscribed endpoints and one to send the request. Signing, the API and the dashboard were still regular work, but nobody had to write another retry loop. That's why webhooks come now and not earlier: with the generic outbox in place, most of the delivery work was already done.
+
+Almost all our changes already go through one services package that writes an audit row in the same transaction. Webhook events are one more call next to it:
+
+```ts
+await emitAudit(tx, ctx, { action: "monitor.update", /* … */ });
+await emitEvent(tx, ctx, { type: "monitor.updated", data: { monitor: String(id) } });
+```
+
+`emitEvent` saves the event and adds one row to the outbox. The worker turns that into one delivery per subscribed endpoint, so if you have three endpoints and one is down, only that one gets retried.
+
+<Image
+  alt="The change, its audit row, the event and an outbox row are saved in one transaction. A worker fans the outbox row out into one delivery per endpoint, and a failed delivery goes back to the outbox for up to 24 hours"
+  src="/assets/posts/webhook-events-boring-outbox/outbox-flow.png"
+  width={2400}
+  height={1350}
+/>
+
+A CI check fails if someone audits a new kind of change without deciding whether it's also an event.
+
+One thing you'll notice on your side: you might get the same event twice. If your server handles a request but the response gets lost, we can't know, so we send it again. An outbox gives you "at least once", not "exactly once". Deduplicate on the `id`.
+
+If your endpoint keeps failing, we wait a minute or two, then roughly double it each time, up to four hours. After 24 hours we stop. If nothing else got through in the meantime, we disable the endpoint and send you an email.
+
+Every delivery is in the dashboard with its payload, the number of attempts and the last error. Once it has succeeded or failed for good, you can replay it.
+
+<Image
+  alt="Deliveries of a webhook endpoint, with a pending notification.updated event opened: its payload, eight attempts and the last error, a request that timed out after 15 seconds"
+  src="/assets/posts/webhook-events-boring-outbox/webhook-deliveries.png"
+  width={2576}
+  height={1449}
+/>
+
+## What doesn't send an event
+
+Imports from other providers don't, on purpose, because nobody wants a few hundred webhooks about last year's incidents. Changes through our legacy `/v1` API don't either, so use the [current API](https://api.openstatus.dev/openapi) if you rely on webhooks.
+
+## Try it
+
+Webhook events are in beta and available in every workspace. Add an endpoint under [**Developers > Webhooks**](https://app.openstatus.dev/developers/webhooks) and hit **Send test event**. The [reference](/docs/reference/webhooks) has all event types and how to verify the signature.
+
+If an event is missing, [tell us](mailto:ping@openstatus.dev). Adding one is pretty boring now.
