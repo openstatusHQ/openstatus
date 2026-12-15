@@ -10,7 +10,6 @@ import { TableCellText } from "@/components/common/table-cell/text";
 import {
   deliveryStatusVariant,
   deliveryTriggerLabel,
-  httpStatusVariant,
 } from "@/data/webhooks.client";
 
 type Delivery =
@@ -35,16 +34,6 @@ export const columns: ColumnDef<Delivery>[] = [
       <StatusBadge variant={deliveryStatusVariant[row.original.status]}>
         {row.original.status}
       </StatusBadge>
-    ),
-  },
-  {
-    accessorKey: "responseStatus",
-    header: "Response",
-    cell: ({ row }) => (
-      <TableCellNumber
-        value={row.original.responseStatus}
-        variant={httpStatusVariant(row.original.responseStatus)}
-      />
     ),
   },
   {
