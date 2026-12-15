@@ -13,13 +13,6 @@ import {
   AlertDialogTitle,
 } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@openstatus/ui/components/ui/dialog";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
@@ -27,7 +20,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { InlineCode } from "@/components/common/inline/code";
-import { FormDialogContent } from "@/components/content/form/fields";
+import {
+  FormSheetBody,
+  FormSheetContent,
+  FormSheetDescription,
+  FormSheetFooter,
+  FormSheetHeader,
+  FormSheetTitle,
+  FormSheetTrigger,
+  FormSheetWithDirtyProtection,
+} from "@/components/content/form/sheet";
 import { isSubscribableEventType } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -35,7 +37,7 @@ import { WebhookEndpointForm } from "./form";
 
 type Endpoint = RouterOutputs["webhookEndpoint"]["get"];
 
-export function CreateWebhookEndpointDialog({
+export function CreateWebhookEndpointSheet({
   children,
   disabled,
 }: {
@@ -56,43 +58,47 @@ export function CreateWebhookEndpointDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>{children}</DialogTrigger>
-        <FormDialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            document.body.style.pointerEvents = "";
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Add webhook endpoint</DialogTitle>
-            <DialogDescription>
+      <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
+        <FormSheetTrigger asChild>{children}</FormSheetTrigger>
+        <FormSheetContent>
+          <FormSheetHeader>
+            <FormSheetTitle>Add webhook endpoint</FormSheetTitle>
+            <FormSheetDescription>
               openstatus sends a signed POST request to this URL for every event
               you select.
-            </DialogDescription>
-          </DialogHeader>
-          <WebhookEndpointForm
-            submitLabel="Add endpoint"
-            submitDisabled={disabled}
-            onCancel={() => setOpen(false)}
-            onSubmit={async (values) => {
-              const data = await createMutation.mutateAsync({
-                url: values.url.trim(),
-                description: values.description?.trim() || null,
-                eventTypes: values.eventTypes,
-              });
-              if (!data) {
-                throw new Error("Failed to create webhook endpoint");
-              }
-              await queryClient.invalidateQueries({
-                queryKey: trpc.webhookEndpoint.list.queryKey(),
-              });
-              setCreated({ id: data.id, secret: data.secret });
-              setOpen(false);
-            }}
-          />
-        </FormDialogContent>
-      </Dialog>
+            </FormSheetDescription>
+          </FormSheetHeader>
+          <FormSheetBody>
+            <WebhookEndpointForm
+              id="webhook-endpoint-create-form"
+              onSubmit={async (values) => {
+                const data = await createMutation.mutateAsync({
+                  url: values.url.trim(),
+                  description: values.description?.trim() || null,
+                  eventTypes: values.eventTypes,
+                });
+                if (!data) {
+                  throw new Error("Failed to create webhook endpoint");
+                }
+                await queryClient.invalidateQueries({
+                  queryKey: trpc.webhookEndpoint.list.queryKey(),
+                });
+                setCreated({ id: data.id, secret: data.secret });
+                setOpen(false);
+              }}
+            />
+          </FormSheetBody>
+          <FormSheetFooter>
+            <Button
+              type="submit"
+              form="webhook-endpoint-create-form"
+              disabled={disabled}
+            >
+              Add endpoint
+            </Button>
+          </FormSheetFooter>
+        </FormSheetContent>
+      </FormSheetWithDirtyProtection>
       <AlertDialog open={!!created} onOpenChange={() => setCreated(null)}>
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
@@ -140,7 +146,7 @@ export function CreateWebhookEndpointDialog({
   );
 }
 
-export function EditWebhookEndpointDialog({
+export function EditWebhookEndpointSheet({
   endpoint,
   open,
   onOpenChange: setOpen,
@@ -152,53 +158,56 @@ export function EditWebhookEndpointDialog({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
+  const formId = `webhook-endpoint-edit-form-${endpoint.id}`;
+
   const updateMutation = useMutation(
     trpc.webhookEndpoint.update.mutationOptions(),
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <FormDialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          document.body.style.pointerEvents = "";
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>Edit webhook endpoint</DialogTitle>
-          <DialogDescription>
+    <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
+      <FormSheetContent>
+        <FormSheetHeader>
+          <FormSheetTitle>Edit webhook endpoint</FormSheetTitle>
+          <FormSheetDescription>
             Changes apply to events recorded from now on.
-          </DialogDescription>
-        </DialogHeader>
-        <WebhookEndpointForm
-          submitLabel="Save"
-          defaultValues={{
-            url: endpoint.url,
-            description: endpoint.description ?? "",
-            eventTypes: endpoint.eventTypes.filter(isSubscribableEventType),
-          }}
-          onCancel={() => setOpen(false)}
-          onSubmit={async (values) => {
-            await updateMutation.mutateAsync({
-              id: endpoint.id,
-              url: values.url.trim(),
-              description: values.description?.trim() || null,
-              eventTypes: values.eventTypes,
-            });
-            await Promise.all([
-              queryClient.invalidateQueries({
-                queryKey: trpc.webhookEndpoint.get.queryKey({
-                  id: endpoint.id,
+          </FormSheetDescription>
+        </FormSheetHeader>
+        <FormSheetBody>
+          <WebhookEndpointForm
+            id={formId}
+            defaultValues={{
+              url: endpoint.url,
+              description: endpoint.description ?? "",
+              eventTypes: endpoint.eventTypes.filter(isSubscribableEventType),
+            }}
+            onSubmit={async (values) => {
+              await updateMutation.mutateAsync({
+                id: endpoint.id,
+                url: values.url.trim(),
+                description: values.description?.trim() || null,
+                eventTypes: values.eventTypes,
+              });
+              await Promise.all([
+                queryClient.invalidateQueries({
+                  queryKey: trpc.webhookEndpoint.get.queryKey({
+                    id: endpoint.id,
+                  }),
                 }),
-              }),
-              queryClient.invalidateQueries({
-                queryKey: trpc.webhookEndpoint.list.queryKey(),
-              }),
-            ]);
-            setOpen(false);
-          }}
-        />
-      </FormDialogContent>
-    </Dialog>
+                queryClient.invalidateQueries({
+                  queryKey: trpc.webhookEndpoint.list.queryKey(),
+                }),
+              ]);
+              setOpen(false);
+            }}
+          />
+        </FormSheetBody>
+        <FormSheetFooter>
+          <Button type="submit" form={formId}>
+            Save
+          </Button>
+        </FormSheetFooter>
+      </FormSheetContent>
+    </FormSheetWithDirtyProtection>
   );
 }

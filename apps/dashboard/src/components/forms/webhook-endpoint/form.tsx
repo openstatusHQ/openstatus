@@ -1,9 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { DialogFooter } from "@openstatus/ui/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -16,14 +13,16 @@ import {
 import { Input } from "@openstatus/ui/components/ui/input";
 import { subscribableEventTypeSchema } from "@openstatus/webhook";
 import { isTRPCClientError } from "@trpc/client";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
+import { FormCardContent } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   eventTypeOptions,
   isSubscribableEventType,
@@ -45,21 +44,14 @@ export const schema = z.object({
 
 export type FormValues = z.infer<typeof schema>;
 
-interface WebhookEndpointFormProps {
-  defaultValues?: Partial<FormValues>;
-  onSubmit: (values: FormValues) => Promise<void>;
-  onCancel?: () => void;
-  submitDisabled?: boolean;
-  submitLabel?: string;
-}
-
 export function WebhookEndpointForm({
   defaultValues,
   onSubmit,
-  onCancel,
-  submitDisabled,
-  submitLabel = "Create",
-}: WebhookEndpointFormProps) {
+  ...props
+}: Omit<React.ComponentProps<"form">, "onSubmit"> & {
+  defaultValues?: Partial<FormValues>;
+  onSubmit: (values: FormValues) => Promise<void>;
+}) {
   const [isPending, startTransition] = useTransition();
 
   const form = useForm<FormValues>({
@@ -70,6 +62,12 @@ export function WebhookEndpointForm({
       eventTypes: defaultValues?.eventTypes ?? [],
     },
   });
+
+  const { setIsDirty } = useFormSheetDirty();
+  const formIsDirty = form.formState.isDirty;
+  useEffect(() => {
+    setIsDirty(formIsDirty);
+  }, [formIsDirty, setIsDirty]);
 
   function submitAction(values: FormValues) {
     if (isPending) return;
@@ -97,8 +95,8 @@ export function WebhookEndpointForm({
 
   return (
     <Form {...form}>
-      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
-        <Stack gap="4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent>
           <FormField
             control={form.control}
             name="url"
@@ -154,15 +152,7 @@ export function WebhookEndpointForm({
               </FormItem>
             )}
           />
-          <DialogFooter>
-            <Button variant="outline" type="button" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isPending || submitDisabled}>
-              {submitLabel}
-            </Button>
-          </DialogFooter>
-        </Stack>
+        </FormCardContent>
       </FormRoot>
     </Form>
   );

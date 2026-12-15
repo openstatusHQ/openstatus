@@ -16,7 +16,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { DataTable } from "@/components/data-table/settings/webhook-endpoint/data-table";
-import { CreateWebhookEndpointDialog } from "@/components/forms/webhook-endpoint/dialog";
+import { CreateWebhookEndpointSheet } from "@/components/forms/webhook-endpoint/sheet";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function FormWebhookEndpoints() {
@@ -48,11 +48,11 @@ export function FormWebhookEndpoints() {
           </Link>
           .
         </FormCardFooterInfo>
-        <CreateWebhookEndpointDialog disabled={limitReached}>
+        <CreateWebhookEndpointSheet disabled={limitReached}>
           <Button size="sm" disabled={limitReached}>
             Add endpoint
           </Button>
-        </CreateWebhookEndpointDialog>
+        </CreateWebhookEndpointSheet>
       </FormCardFooter>
     </FormCard>
   );

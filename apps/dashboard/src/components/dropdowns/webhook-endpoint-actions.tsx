@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { QuickActions } from "@/components/dropdowns/quick-actions";
-import { EditWebhookEndpointDialog } from "@/components/forms/webhook-endpoint/dialog";
+import { EditWebhookEndpointSheet } from "@/components/forms/webhook-endpoint/sheet";
 import { endpointHost } from "@/data/webhooks.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
@@ -137,7 +137,7 @@ export function WebhookEndpointActions({
           },
         }}
       />
-      <EditWebhookEndpointDialog
+      <EditWebhookEndpointSheet
         endpoint={endpoint}
         open={editOpen}
         onOpenChange={setEditOpen}
