@@ -1,6 +1,6 @@
 module github.com/openstatushq/openstatus/apps/private-location
 
-go 1.27.3
+go 1.27.5
 
 require (
 	connectrpc.com/connect v1.19.1

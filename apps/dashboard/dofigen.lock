@@ -1,55 +1,36 @@
 effective: |
   builders:
-    install:
-      fromImage:
-        path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
-      label:
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
-        org.opencontainers.image.base.name: docker.io/node:24-slim
-      workdir: /app
-      env:
-        PATH: $PNPM_HOME:$PATH
-        PNPM_HOME: /pnpm
-      copy:
-      - fromBuilder: manifests
-        paths:
-        - /out/
-        target: /app/
-      run:
-      - corepack enable pnpm
-      - pnpm install --frozen-lockfile --filter=@openstatus/dashboard...
     builder:
       fromImage:
         path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       label:
         org.opencontainers.image.base.name: docker.io/node:24-slim
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       workdir: /app
       env:
         NEXT_PUBLIC_URL: http://localhost:3002
-        PROJECT_ID_VERCEL: test
-        AUTH_SECRET: build-time-placeholder-min-32-chars-long
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
-        DATABASE_URL: http://libsql:8080
-        PNPM_HOME: /pnpm
-        PATH: $PNPM_HOME:$PATH
-        UNKEY_API_ID: test
-        OPENPANEL_CLIENT_SECRET: test
-        SELF_HOST: 'true'
-        UPSTASH_REDIS_REST_URL: https://test.upstash.io
-        RESEND_API_KEY: test
-        DATABASE_AUTH_TOKEN: test
         VERCEL_AUTH_BEARER_TOKEN: test
-        STRIPE_SECRET_KEY: test
-        TINY_BIRD_API_KEY: test
-        NODE_ENV: production
-        CRON_SECRET: test
-        TEAM_ID_VERCEL: test
-        NEXT_PUBLIC_SELF_HOST: 'true'
+        PROJECT_ID_VERCEL: test
         UPSTASH_REDIS_REST_TOKEN: test
+        NEXT_PUBLIC_SELF_HOST: 'true'
+        STRIPE_SECRET_KEY: test
+        UPSTASH_REDIS_REST_URL: https://test.upstash.io
+        OPENPANEL_CLIENT_SECRET: test
+        PATH: $PNPM_HOME:$PATH
+        AUTH_SECRET: build-time-placeholder-min-32-chars-long
+        DATABASE_AUTH_TOKEN: test
+        DATABASE_URL: http://libsql:8080
+        UNKEY_API_ID: test
+        CRON_SECRET: test
+        SELF_HOST: 'true'
+        NODE_ENV: production
         UNKEY_TOKEN: test
+        PNPM_HOME: /pnpm
+        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
+        TINY_BIRD_API_KEY: test
+        RESEND_API_KEY: test
+        TEAM_ID_VERCEL: test
       copy:
       - paths:
         - .
@@ -72,10 +53,10 @@ effective: |
     manifests:
       fromImage:
         path: node
-        digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       label:
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
         org.opencontainers.image.base.name: docker.io/node:24-slim
-        org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
       workdir: /app
       copy:
       - paths:
@@ -85,13 +66,32 @@ effective: |
       - mkdir -p /out
       - cp pnpm-workspace.yaml pnpm-lock.yaml package.json /out/
       - find apps packages -name package.json -not -path '*/node_modules/*' -exec cp --parents {} /out/ \;
+    install:
+      fromImage:
+        path: node
+        digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+      label:
+        org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+        org.opencontainers.image.base.name: docker.io/node:24-slim
+      workdir: /app
+      env:
+        PATH: $PNPM_HOME:$PATH
+        PNPM_HOME: /pnpm
+      copy:
+      - fromBuilder: manifests
+        paths:
+        - /out/
+        target: /app/
+      run:
+      - corepack enable pnpm
+      - pnpm install --frozen-lockfile --filter=@openstatus/dashboard...
   fromImage:
     path: node
-    digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
   label:
-    org.opencontainers.image.base.digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
     org.opencontainers.image.base.name: docker.io/node:24-slim
-    io.dofigen.version: 2.8.0
+    io.dofigen.version: 2.9.0
   user:
     user: '1000'
     group: '1000'
@@ -135,7 +135,7 @@ images:
     library:
       node:
         24-slim:
-          digest: sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+          digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
     hash: faa334a75307a18788b8e2818ac6b7fd9f43ad79700e0c0b30162771f67f334b

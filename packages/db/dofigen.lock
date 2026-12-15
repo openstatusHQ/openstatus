@@ -7,8 +7,8 @@ effective: |
         path: node
         digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       label:
-        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
         org.opencontainers.image.stage: install
+        org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
         org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       workdir: /app/
       run:
@@ -40,14 +40,14 @@ effective: |
     path: node
     digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
   label:
-    org.opencontainers.image.description: One-shot database migration runner for OpenStatus
-    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
-    org.opencontainers.image.authors: OpenStatus Team
-    org.opencontainers.image.title: OpenStatus DB Migrate
-    io.dofigen.version: 2.8.0
     org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
-    org.opencontainers.image.vendor: OpenStatus
+    org.opencontainers.image.title: OpenStatus DB Migrate
+    org.opencontainers.image.description: One-shot database migration runner for OpenStatus
+    io.dofigen.version: 2.9.0
     org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
+    org.opencontainers.image.authors: OpenStatus Team
+    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
+    org.opencontainers.image.vendor: OpenStatus
   workdir: /app/packages/db
   copy:
   - paths:
