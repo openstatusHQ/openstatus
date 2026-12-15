@@ -153,18 +153,19 @@ export function Client({ id }: { id: number }) {
                   label: "Send test event",
                   icon: Send,
                   variant: "default",
-                  // a disabled endpoint is sent nothing
-                  onClick: active
-                    ? async () => {
-                        const promise = sendTestMutation.mutateAsync({ id });
-                        toast.promise(promise, {
-                          loading: "Sending...",
-                          success: "Test event queued",
-                          error: (error) => errorMessage(error),
-                        });
-                        await promise.catch(() => undefined);
-                      }
-                    : undefined,
+                  // a disabled endpoint is sent nothing; one test at a time
+                  onClick:
+                    active && !sendTestMutation.isPending
+                      ? async () => {
+                          const promise = sendTestMutation.mutateAsync({ id });
+                          toast.promise(promise, {
+                            loading: "Sending...",
+                            success: "Test event queued",
+                            error: (error) => errorMessage(error),
+                          });
+                          await promise.catch(() => undefined);
+                        }
+                      : undefined,
                 },
                 {
                   id: "edit",
