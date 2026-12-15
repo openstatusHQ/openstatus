@@ -774,13 +774,15 @@ describe("MonitorService.DeleteMonitor", () => {
     );
     expect(res.status).toBe(200);
 
-    // Verify the page component was removed
+    // Looked up by the monitor, not by the component's own id: the component
+    // row is gone, so SQLite can hand its id to another suite's insert, while
+    // the monitor is only soft-deleted and keeps its id.
     const afterDelete = await db
       .select()
       .from(pageComponent)
-      .where(eq(pageComponent.id, component.id))
-      .get();
-    expect(afterDelete).toBeUndefined();
+      .where(eq(pageComponent.monitorId, mon.id))
+      .all();
+    expect(afterDelete).toEqual([]);
   });
 });
 
