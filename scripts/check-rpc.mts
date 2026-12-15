@@ -3,8 +3,8 @@
  * public service has a scope group in `RPC_SERVICE_GROUP`, every mutating
  * method has an analytics entry in `RPC_EVENT_MAP` or is listed in
  * `RPC_UNTRACKED_METHODS`, and every `RPC_WRITE_SCOPED_READS` entry is a
- * method the proto does not mark `NO_SIDE_EFFECTS` (Connect would serve it
- * over GET).
+ * `Get*`/`List*` method the proto does not mark `NO_SIDE_EFFECTS` (Connect
+ * would otherwise serve it over GET).
  *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
  */
@@ -108,6 +108,10 @@ for (const key of mapKeys(SCOPE, "RPC_METHOD_GROUP")) {
   }
 }
 
+// The `Get*`/`List*` fallback `requiredScopeFor` treats as a read.
+const isReadName = (key: string) =>
+  /^(Get|List)[A-Z]/.test(key.split("/")[1] ?? "");
+
 const writeScopedReads = setEntries(SCOPE, "RPC_WRITE_SCOPED_READS");
 for (const key of writeScopedReads) {
   const method = methods.find((m) => m.key === key);
@@ -117,6 +121,12 @@ for (const key of writeScopedReads) {
     problems.push(
       `${SCOPE} RPC_WRITE_SCOPED_READS: ${key} must not be NO_SIDE_EFFECTS`,
     );
+  } else if (!isReadName(key)) {
+    // anything else is already write-scoped; listing it must not exempt a
+    // mutation from tracking
+    problems.push(
+      `${SCOPE} RPC_WRITE_SCOPED_READS: ${key} is not a Get*/List* method`,
+    );
   }
 }
 
@@ -125,7 +135,7 @@ const mutating = new Set(
     .filter(
       (m) =>
         !m.read &&
-        !writeScopedReads.has(m.key) &&
+        !(writeScopedReads.has(m.key) && isReadName(m.key)) &&
         !UNSCOPED_SERVICES.some((s) => m.key.startsWith(s)),
     )
     .map((m) => m.key),

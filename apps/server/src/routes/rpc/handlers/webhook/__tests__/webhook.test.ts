@@ -537,7 +537,7 @@ describe("WebhookService scopes", () => {
     expect(listed.status).toBe(200);
 
     const reveal = await get("GetWebhookEndpoint", { id: endpoint.id });
-    expect(reveal.status).not.toBe(200);
+    expect(reveal.status).toBe(405);
     expect(await reveal.text()).not.toContain(endpoint.secret);
   });
 

@@ -321,6 +321,14 @@ describe("EmailClient.sendPrivateLocationAlert", () => {
     expect(batchSend).toHaveBeenCalledTimes(0);
   });
 
+  test("sends at most 100 recipients per batch", async () => {
+    const to = Array.from({ length: 150 }, (_, i) => `m${i}@example.com`);
+    await client.sendPrivateLocationAlert({ ...req, to });
+    expect(batchSend.mock.calls.map((call) => call[0].length)).toEqual([
+      100, 50,
+    ]);
+  });
+
   test("swallows a non rate-limit failure", async () => {
     batchSend.mockRestore();
     batchSend = vi
@@ -375,12 +383,27 @@ describe("EmailClient.sendWebhookEndpointDisabled", () => {
     expect(batchSend).toHaveBeenCalledTimes(0);
   });
 
-  test("swallows a non rate-limit failure", async () => {
+  test("sends at most 100 recipients per batch", async () => {
+    const to = Array.from({ length: 250 }, (_, i) => `m${i}@example.com`);
+    await client.sendWebhookEndpointDisabled({ ...req, to });
+    expect(batchSend.mock.calls.map((call) => call[0].length)).toEqual([
+      100, 100, 50,
+    ]);
+    expect(
+      batchSend.mock.calls.flatMap((call) =>
+        call[0].map((e: { to: string }) => e.to),
+      ),
+    ).toEqual(to);
+  });
+
+  test("a failure reaches the caller", async () => {
     batchSend.mockRestore();
     batchSend = vi
       .spyOn(client.client.batch, "send")
       .mockImplementation(() => Promise.resolve(fail));
-    await client.sendWebhookEndpointDisabled(req);
+    await expect(client.sendWebhookEndpointDisabled(req)).rejects.toEqual({
+      name: "application_error",
+    });
     expect(batchSend).toHaveBeenCalledTimes(1);
   });
 });

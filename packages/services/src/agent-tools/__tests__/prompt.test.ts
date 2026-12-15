@@ -160,7 +160,11 @@ describe("webhook events", () => {
   test("the tools are named only where the feature is on", () => {
     expect(webhookTools.length).toBeGreaterThan(0);
     for (const surface of ["dashboard", "slack"] as const) {
-      const on = buildAgentSystemPrompt({ ...base, surface, webhookEvents: true });
+      const on = buildAgentSystemPrompt({
+        ...base,
+        surface,
+        webhookEvents: true,
+      });
       const off = buildAgentSystemPrompt({ ...base, surface });
       expect(names(on)).toEqual(webhookTools.map((t) => t.name));
       expect(off).not.toContain("Webhook events");

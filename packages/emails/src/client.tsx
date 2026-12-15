@@ -520,24 +520,26 @@ export class EmailClient {
           monitorCount={req.monitorCount}
         />,
       );
-      const result = await this.client.batch.send(
-        req.to.map((to) => ({
-          from: SYSTEM_FROM,
-          replyTo: SUPPORT_EMAIL,
-          subject,
-          to,
-          html,
-        })),
-      );
-
-      if (result.error) {
-        if (result.error?.name === "rate_limit_exceeded") {
-          throw result.error;
-        }
-        console.error(
-          `Error sending private location alert to ${req.to}: ${result.error}`,
+      for (const recipients of chunk(req.to, 100)) {
+        const result = await this.client.batch.send(
+          recipients.map((to) => ({
+            from: SYSTEM_FROM,
+            replyTo: SUPPORT_EMAIL,
+            subject,
+            to,
+            html,
+          })),
         );
-        return;
+
+        if (result.error) {
+          if (result.error?.name === "rate_limit_exceeded") {
+            throw result.error;
+          }
+          console.error(
+            `Error sending private location alert to ${req.to}: ${result.error}`,
+          );
+          return;
+        }
       }
 
       console.log(`Sent private location ${req.status} email to ${req.to}`);
@@ -548,6 +550,7 @@ export class EmailClient {
     }
   }
 
+  /** Throws on any failure: the caller decides whether a missed notice matters. */
   public async sendWebhookEndpointDisabled(
     req: Omit<WebhookEndpointDisabledProps, "disabledAt"> & {
       to: string[];
@@ -565,17 +568,17 @@ export class EmailClient {
       return;
     }
 
-    try {
-      const html = await render(
-        <WebhookEndpointDisabledEmail
-          endpointHost={req.endpointHost}
-          description={req.description}
-          reason={req.reason}
-          disabledAt={req.disabledAt.toISOString()}
-        />,
-      );
+    const html = await render(
+      <WebhookEndpointDisabledEmail
+        endpointHost={req.endpointHost}
+        description={req.description}
+        reason={req.reason}
+        disabledAt={req.disabledAt.toISOString()}
+      />,
+    );
+    for (const recipients of chunk(req.to, 100)) {
       const result = await this.client.batch.send(
-        req.to.map((to) => ({
+        recipients.map((to) => ({
           from: SYSTEM_FROM,
           replyTo: SUPPORT_EMAIL,
           subject,
@@ -583,22 +586,9 @@ export class EmailClient {
           html,
         })),
       );
-
-      if (result.error) {
-        if (result.error?.name === "rate_limit_exceeded") {
-          throw result.error;
-        }
-        console.error(
-          `Error sending webhook endpoint disabled email to ${req.to}: ${result.error}`,
-        );
-        return;
-      }
-
-      console.log(`Sent webhook endpoint disabled email to ${req.to}`);
-    } catch (err) {
-      console.error(
-        `Error sending webhook endpoint disabled email to ${req.to}: ${err}`,
-      );
+      if (result.error) throw result.error;
     }
+
+    console.log(`Sent webhook endpoint disabled email to ${req.to}`);
   }
 }

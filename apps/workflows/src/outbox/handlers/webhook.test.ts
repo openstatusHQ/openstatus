@@ -13,6 +13,7 @@ import {
   webhookFanout,
 } from "@openstatus/services/webhook/kinds";
 import {
+  DELIVERY_TIMEOUT_MS,
   RESPONSE_BODY_MAX_CHARS,
   buildPayload,
   generateSecret,
@@ -157,7 +158,7 @@ describe("attachWebhookHandlers", () => {
   });
 
   test("an attempt's handler outlives the request's own timeout", () => {
-    expect(DELIVERY_HANDLER_TIMEOUT_MS).toBeGreaterThan(15_000);
+    expect(DELIVERY_HANDLER_TIMEOUT_MS).toBeGreaterThan(DELIVERY_TIMEOUT_MS);
   });
 });
 
