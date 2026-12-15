@@ -29,8 +29,9 @@ export const columns: ColumnDef<WebhookEndpoint>[] = [
     cell: ({ row }) => (
       <TableCellLink
         href={`/developers/webhooks/${row.original.id}`}
-        value={row.original.url}
-        description={row.original.description}
+        // the description is the name; without one the URL stands alone
+        value={row.original.description || row.original.url}
+        description={row.original.description ? row.original.url : null}
       />
     ),
   },
