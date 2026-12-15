@@ -101,9 +101,13 @@ export function Client({ id }: { id: number }) {
       <DetailHeader>
         <DetailTitleRow>
           <DetailTitle>
-            <Text as="span" font="mono" wrap="break">
-              {endpoint.url}
-            </Text>
+            {endpoint.description ? (
+              endpoint.description
+            ) : (
+              <Text as="span" font="mono" wrap="break">
+                {endpoint.url}
+              </Text>
+            )}
           </DetailTitle>
           <DetailActions>
             <WebhookEndpointActions
@@ -113,7 +117,11 @@ export function Client({ id }: { id: number }) {
           </DetailActions>
         </DetailTitleRow>
         {endpoint.description ? (
-          <DetailDescription>{endpoint.description}</DetailDescription>
+          <DetailDescription>
+            <Text as="span" font="mono" wrap="break">
+              {endpoint.url}
+            </Text>
+          </DetailDescription>
         ) : null}
       </DetailHeader>
       <DetailContent>

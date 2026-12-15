@@ -24,6 +24,8 @@ export function Breadcrumb() {
     enabled: endpointId !== undefined,
   });
 
+  const endpoint = endpoints?.find((e) => e.id === endpointId);
+
   return (
     <NavBreadcrumb
       items={[
@@ -43,10 +45,11 @@ export function Breadcrumb() {
               },
               {
                 type: "page" as const,
-                label:
-                  endpoints
-                    ?.find((e) => e.id === endpointId)
-                    ?.url.replace(/^https:\/\//i, "") ?? `Endpoint ${child}`,
+                // the description is the endpoint's name; the URL stands in
+                label: endpoint
+                  ? endpoint.description ||
+                    endpoint.url.replace(/^https:\/\//i, "")
+                  : `Endpoint ${child}`,
               },
             ]
           : currentTab
