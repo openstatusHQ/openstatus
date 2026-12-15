@@ -40,6 +40,7 @@ import {
   PropertyValue,
 } from "@/components/content/detail/property-list";
 import {
+  EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
@@ -131,6 +132,17 @@ export function Client({ id }: { id: number }) {
     [active],
   );
 
+  const canSendTest = active && !sendTestMutation.isPending;
+  async function sendTest() {
+    const promise = sendTestMutation.mutateAsync({ id });
+    toast.promise(promise, {
+      loading: "Sending...",
+      success: "Test event queued",
+      error: (error) => errorMessage(error),
+    });
+    await promise.catch(() => undefined);
+  }
+
   if (!endpoint) return null;
 
   const status = endpointStatus(endpoint);
@@ -154,18 +166,7 @@ export function Client({ id }: { id: number }) {
                   icon: Send,
                   variant: "default",
                   // a disabled endpoint is sent nothing; one test at a time
-                  onClick:
-                    active && !sendTestMutation.isPending
-                      ? async () => {
-                          const promise = sendTestMutation.mutateAsync({ id });
-                          toast.promise(promise, {
-                            loading: "Sending...",
-                            success: "Test event queued",
-                            error: (error) => errorMessage(error),
-                          });
-                          await promise.catch(() => undefined);
-                        }
-                      : undefined,
+                  onClick: canSendTest ? sendTest : undefined,
                 },
                 {
                   id: "edit",
@@ -266,6 +267,18 @@ export function Client({ id }: { id: number }) {
                         Every request sent to this endpoint shows up here. Send
                         a test event to try it.
                       </EmptyStateDescription>
+                      {active ? (
+                        <EmptyStateActions>
+                          <Button
+                            size="sm"
+                            disabled={!canSendTest}
+                            onClick={sendTest}
+                          >
+                            <Send />
+                            Send test event
+                          </Button>
+                        </EmptyStateActions>
+                      ) : null}
                     </>
                   )}
                 </DataTableEmpty>
