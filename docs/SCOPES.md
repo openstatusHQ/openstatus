@@ -31,7 +31,7 @@ mount. Lint (`openstatus/services-no-legacy-scope`) rejects a bare `"read"` /
 | `read` | yes, legacy | itself, `write`, `*` | every `<group>:read`; the audit-log verbs and tools (snapshots span every group) |
 | `write` | yes, legacy | itself, `*` | every `<group>:read` and `<group>:write`. Full access for Terraform, the CLI and CI |
 | `*` | no | itself | super-admin token and dev keys only. Satisfies everything, including `admin` |
-| `admin` | never held | `*` | required by workspace, billing, members, invitations, API keys, OAuth clients, SSO, integrations, account deletion, and disabling a webhook endpoint as the delivery side. No key or grant can reach these |
+| `admin` | never held | `*` | required by workspace, billing, members, invitations, API keys, OAuth clients, SSO, integrations, and account deletion. No key or grant can reach these |
 | `any` | never held | any non-empty credential | public content and docs tools, `get_workspace`, `submit_feedback`, `/v1/whoami` |
 
 Matching lives in one place, `packages/services/src/auth/matches-scope.ts`.
