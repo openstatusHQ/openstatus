@@ -14,6 +14,7 @@ import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
+import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
@@ -291,16 +292,12 @@ export default function Page() {
             to read more.
           </SectionDescription>
         </SectionHeader>
-        <Stack as="ul" gap="2">
-          {commands.map((command, i) => (
-            <Stack as="li" gap="0.5" key={i}>
-              <Text as="p" tone="muted" size="xs">
-                {command.description}
-              </Text>
-              <Code>{command.command}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={commands.map((command) => ({
+            label: command.description,
+            code: command.command,
+          }))}
+        />
       </Section>
       <Section id="skills">
         <SectionHeader>

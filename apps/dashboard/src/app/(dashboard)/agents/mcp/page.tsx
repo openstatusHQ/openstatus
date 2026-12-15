@@ -6,6 +6,7 @@ import NextLink from "next/link";
 
 import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
 import { Code } from "@/components/common/code";
+import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { Note, NoteButton } from "@/components/common/note/note";
@@ -17,7 +18,6 @@ import {
   SectionHeader,
   SectionTitle,
 } from "@/components/content/layout/section";
-import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 const ENDPOINT = "https://api.openstatus.dev/mcp";
 
@@ -279,8 +279,6 @@ const tools = [
   },
   {
     group: "Webhooks",
-    // the server registers these only with the flag on
-    feature: "webhook-events" as const,
     items: [
       "list_event_types",
       "list_events",
@@ -309,14 +307,7 @@ const tools = [
   },
 ];
 
-export default async function Page() {
-  const workspace = await getQueryClient().fetchQuery(
-    trpc.workspace.get.queryOptions(),
-  );
-  const visibleTools = tools.filter(
-    (tool) => !tool.feature || workspace.features.includes(tool.feature),
-  );
-
+export default function Page() {
   return (
     <SectionGroup>
       <Section id="mcp-server">
@@ -404,16 +395,12 @@ export default async function Page() {
           Publishing tools always ask whether to notify subscribers before they
           run. Nothing is sent without an explicit yes.
         </Note>
-        <Stack as="ul" gap="2">
-          {prompts.map((item) => (
-            <Stack as="li" gap="0.5" key={item.prompt}>
-              <Text as="p" tone="muted" size="xs">
-                {item.description}
-              </Text>
-              <Code>{item.prompt}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={prompts.map((item) => ({
+            label: item.description,
+            code: item.prompt,
+          }))}
+        />
       </Section>
       <Section id="tools">
         <SectionHeader>
@@ -428,16 +415,12 @@ export default async function Page() {
             carry no workspace data.
           </SectionDescription>
         </SectionHeader>
-        <Stack as="ul" gap="2">
-          {visibleTools.map((tool) => (
-            <Stack as="li" gap="0.5" key={tool.group}>
-              <Text as="p" tone="muted" size="xs">
-                {tool.group}
-              </Text>
-              <Code>{tool.items.join("\n")}</Code>
-            </Stack>
-          ))}
-        </Stack>
+        <CodeList
+          items={tools.map((tool) => ({
+            label: tool.group,
+            code: tool.items.join("\n"),
+          }))}
+        />
       </Section>
     </SectionGroup>
   );
