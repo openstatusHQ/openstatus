@@ -294,6 +294,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	now := func() int64 { return time.Now().UTC().UnixMilli() }
 
 	trace := &httptrace.ClientTrace{
+		GetConn:           func(_ string) { timer.set(func(t *Timing) { *t = Timing{} }) },
 		DNSStart:          func(_ httptrace.DNSStartInfo) { timer.set(func(t *Timing) { t.DnsStart = now() }) },
 		DNSDone:           func(_ httptrace.DNSDoneInfo) { timer.set(func(t *Timing) { t.DnsDone = now() }) },
 		ConnectStart:      func(_, _ string) { timer.set(func(t *Timing) { t.ConnectStart = now() }) },
@@ -318,9 +319,9 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	start := time.Now()
 
 	response, err := client.Do(req)
-	latency := time.Since(start).Milliseconds()
 
 	if err != nil {
+		latency := time.Since(start).Milliseconds()
 		errorMsg := httpErrorMessage(err, latency)
 		timing := timer.snapshot()
 
@@ -346,11 +347,12 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBodyBytes))
 
 	timer.set(func(t *Timing) { t.TransferDone = now() })
+	latency := time.Since(start).Milliseconds()
 	timing := timer.snapshot()
 
-	headers := make(map[string]string)
-	for key := range response.Header {
-		headers[key] = response.Header.Get(key)
+	headers := make(map[string]string, len(response.Header))
+	for key, values := range response.Header {
+		headers[key] = strings.Join(values, ", ")
 	}
 
 	if err != nil {
