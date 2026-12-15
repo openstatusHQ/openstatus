@@ -149,7 +149,7 @@ const webhookApprovals = toolNames(
     SLACK_PROMPT,
   ),
 );
-for (const name of approvalList) {
+for (const name of [...approvalList, ...webhookApprovals]) {
   if (!writes.has(name)) {
     problems.push(`${SLACK_PROMPT} approval list: remove ${name}`);
   }
