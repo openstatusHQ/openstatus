@@ -51,6 +51,47 @@ export const eventTypeOptions: OptionListItem<string>[] = (() => {
   }));
 })();
 
+export type EventTypeSummary = {
+  /** `status_report.*` for a whole resource, the type itself otherwise. */
+  label: string;
+  /** The types the label stands for. */
+  types: string[];
+};
+
+/**
+ * An endpoint's event types, shortest honest form: "All events" when it has
+ * the whole catalog, `resource.*` for a resource it has every type of, and
+ * the remaining types one by one. Catalog order; unknown types come last.
+ */
+export function summarizeEventTypes(
+  types: readonly string[],
+): EventTypeSummary[] {
+  const selected = new Set(types);
+  const summary: EventTypeSummary[] = [];
+  for (const group of eventTypeOptions) {
+    const all = (group.children ?? []).map((child) => child.id);
+    const own = all.filter((type) => selected.has(type));
+    for (const type of own) selected.delete(type);
+    if (own.length > 1 && own.length === all.length) {
+      summary.push({ label: `${group.id}.*`, types: own });
+    } else {
+      summary.push(...own.map((type) => ({ label: type, types: [type] })));
+    }
+  }
+  if (
+    selected.size === 0 &&
+    types.length > 0 &&
+    summary.length === eventTypeOptions.length &&
+    summary.every((item) => item.label.endsWith(".*"))
+  ) {
+    return [{ label: "All events", types: [...types] }];
+  }
+  return [
+    ...summary,
+    ...[...selected].map((type) => ({ label: type, types: [type] })),
+  ];
+}
+
 export function isSubscribableEventType(
   value: string,
 ): value is SubscribableEventType {

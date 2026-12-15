@@ -7,6 +7,7 @@ import {
   httpStatusVariant,
   latestDelivery,
   previousSecretExpiry,
+  summarizeEventTypes,
 } from "./webhooks.client";
 
 describe("eventTypeOptions", () => {
@@ -90,5 +91,39 @@ describe("previousSecretExpiry", () => {
     expect(
       previousSecretExpiry({ previousSecretExpiresAt: null }, now),
     ).toBeNull();
+  });
+});
+
+describe("summarizeEventTypes", () => {
+  it("is one entry for the whole catalog", () => {
+    expect(summarizeEventTypes(subscribableEventTypes)).toEqual([
+      { label: "All events", types: subscribableEventTypes },
+    ]);
+  });
+
+  it("collapses a resource only when every one of its types is there", () => {
+    expect(
+      summarizeEventTypes([
+        "incident.created",
+        "status_report.deleted",
+        "status_report.created",
+        "status_report.updated",
+      ]).map((item) => item.label),
+    ).toEqual(["status_report.*", "incident.created"]);
+  });
+
+  it("keeps a type the catalog does not know, and does not call that all", () => {
+    expect(
+      summarizeEventTypes([...subscribableEventTypes, "legacy.thing"]).map(
+        (item) => item.label,
+      ),
+    ).toEqual([
+      ...eventTypeOptions.map((group) => `${group.id}.*`),
+      "legacy.thing",
+    ]);
+  });
+
+  it("is empty for no types", () => {
+    expect(summarizeEventTypes([])).toEqual([]);
   });
 });
