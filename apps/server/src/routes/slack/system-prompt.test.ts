@@ -46,7 +46,22 @@ describe("buildSystemPrompt", () => {
     expect(on).toContain("Webhooks (write tools render an approval card)");
     expect(on).toContain("list_webhook_deliveries");
     expect(off).not.toContain("Webhooks (");
-    for (const name of ["list_event_types", "list_events", "get_event"]) {
+    const writeTools = [
+      "create_webhook_endpoint",
+      "update_webhook_endpoint",
+      "delete_webhook_endpoint",
+      "replay_webhook_delivery",
+      "send_webhook_test_event",
+    ];
+    for (const name of writeTools) {
+      expect(on).toMatch(new RegExp(`\\b${name}\\b`));
+    }
+    for (const name of [
+      "list_event_types",
+      "list_events",
+      "get_event",
+      ...writeTools,
+    ]) {
       expect(off).not.toMatch(new RegExp(`\\b${name}\\b`));
     }
   });
