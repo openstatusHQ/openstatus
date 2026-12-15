@@ -92,6 +92,9 @@ export const monitor = sqliteTable(
     index("monitor_workspace_id_active_idx")
       .on(t.workspaceId)
       .where(sql`${t.deletedAt} IS NULL`),
+    index("monitor_dispatch_periodicity_idx")
+      .on(t.periodicity)
+      .where(sql`${t.active} = 1 AND ${t.deletedAt} IS NULL`),
     uniqueIndex("monitor_heartbeat_token_idx")
       .on(t.heartbeatToken)
       .where(sql`${t.heartbeatToken} IS NOT NULL`),
