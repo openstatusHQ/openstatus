@@ -62,6 +62,13 @@ export async function deleteMaintenanceUpdate(args: {
     });
 
     await emitEvent(tx, ctx, {
+      type: "maintenance_update.deleted",
+      data: {
+        maintenance_update: String(existing.id),
+        maintenance: String(existing.maintenanceId),
+      },
+    });
+    await emitEvent(tx, ctx, {
       type: "maintenance.updated",
       data: { maintenance: String(existing.maintenanceId) },
     });

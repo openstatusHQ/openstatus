@@ -1,9 +1,11 @@
 import { eq } from "@openstatus/db";
 import {
   maintenance,
+  maintenanceUpdate,
   page,
   pageComponent,
   statusReport,
+  statusReportUpdate,
 } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
@@ -47,20 +49,45 @@ export async function deletePage(args: {
       });
     }
     // read only to name the cascaded rows in their webhook events
-    const [components, maintenances] = isWebhookEventsEnabled(ctx.workspace)
-      ? await Promise.all([
-          tx
-            .select({ id: pageComponent.id })
-            .from(pageComponent)
-            .where(eq(pageComponent.pageId, existing.id))
-            .all(),
-          tx
-            .select({ id: maintenance.id })
-            .from(maintenance)
-            .where(eq(maintenance.pageId, existing.id))
-            .all(),
-        ])
-      : [[], []];
+    const [components, maintenances, reportUpdates, maintenanceUpdates] =
+      isWebhookEventsEnabled(ctx.workspace)
+        ? await Promise.all([
+            tx
+              .select({ id: pageComponent.id })
+              .from(pageComponent)
+              .where(eq(pageComponent.pageId, existing.id))
+              .all(),
+            tx
+              .select({ id: maintenance.id })
+              .from(maintenance)
+              .where(eq(maintenance.pageId, existing.id))
+              .all(),
+            tx
+              .select({
+                id: statusReportUpdate.id,
+                statusReportId: statusReportUpdate.statusReportId,
+              })
+              .from(statusReportUpdate)
+              .innerJoin(
+                statusReport,
+                eq(statusReportUpdate.statusReportId, statusReport.id),
+              )
+              .where(eq(statusReport.pageId, existing.id))
+              .all(),
+            tx
+              .select({
+                id: maintenanceUpdate.id,
+                maintenanceId: maintenanceUpdate.maintenanceId,
+              })
+              .from(maintenanceUpdate)
+              .innerJoin(
+                maintenance,
+                eq(maintenanceUpdate.maintenanceId, maintenance.id),
+              )
+              .where(eq(maintenance.pageId, existing.id))
+              .all(),
+          ])
+        : [[], [], [], []];
     await tx.delete(page).where(eq(page.id, existing.id));
 
     await emitAudit(tx, ctx, {
@@ -87,6 +114,20 @@ export async function deletePage(args: {
       ...maintenances.map(({ id }) => ({
         type: "maintenance.deleted" as const,
         data: { maintenance: String(id) },
+      })),
+      ...reportUpdates.map(({ id, statusReportId }) => ({
+        type: "status_report_update.deleted" as const,
+        data: {
+          status_report_update: String(id),
+          status_report: String(statusReportId),
+        },
+      })),
+      ...maintenanceUpdates.map(({ id, maintenanceId }) => ({
+        type: "maintenance_update.deleted" as const,
+        data: {
+          maintenance_update: String(id),
+          maintenance: String(maintenanceId),
+        },
       })),
     ]);
   });

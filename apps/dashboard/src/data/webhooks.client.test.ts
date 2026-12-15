@@ -14,7 +14,9 @@ describe("eventTypeOptions", () => {
   it("groups every subscribable type under a labelled resource", () => {
     expect(eventTypeOptions.map((group) => group.label)).toEqual([
       "Status reports",
+      "Status report updates",
       "Maintenances",
+      "Maintenance updates",
       "Incidents",
       "Monitors",
       "Status pages",

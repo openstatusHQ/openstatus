@@ -145,6 +145,13 @@ async function rewriteLatestUpdate(
       after: created,
       metadata: { maintenanceId },
     });
+    await emitEvent(tx, ctx, {
+      type: "maintenance_update.created",
+      data: {
+        maintenance_update: String(created.id),
+        maintenance: String(maintenanceId),
+      },
+    });
     return;
   }
 
@@ -168,5 +175,12 @@ async function rewriteLatestUpdate(
     before: latest,
     after: updated,
     metadata: { maintenanceId },
+  });
+  await emitEvent(tx, ctx, {
+    type: "maintenance_update.updated",
+    data: {
+      maintenance_update: String(updated.id),
+      maintenance: String(maintenanceId),
+    },
   });
 }

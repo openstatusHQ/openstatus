@@ -14,10 +14,10 @@ import {
   forgetCascadedPageUpdates,
   forgetPageUpdateDeliveries,
 } from "../page-update/enqueue";
-import { emitEvent } from "../webhook/emit";
+import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
 import { recomputeReportStatus } from "./derive-status";
 import {
-  emitStatusReportChanged,
+  emitStatusReportUpdateChanged,
   getReportInWorkspace,
   getReportUpdateInWorkspace,
 } from "./internal";
@@ -55,6 +55,14 @@ export async function deleteStatusReport(args: {
       tx,
       scope: { statusReportId: report.id },
     });
+    // read only to name the cascaded updates in their webhook events
+    const updates = isWebhookEventsEnabled(ctx.workspace)
+      ? await tx
+          .select({ id: statusReportUpdate.id })
+          .from(statusReportUpdate)
+          .where(eq(statusReportUpdate.statusReportId, report.id))
+          .all()
+      : [];
     await tx.delete(statusReport).where(eq(statusReport.id, report.id));
 
     await emitAudit(tx, ctx, {
@@ -64,10 +72,19 @@ export async function deleteStatusReport(args: {
       before: report,
     });
 
-    await emitEvent(tx, ctx, {
-      type: "status_report.deleted",
-      data: { status_report: String(report.id) },
-    });
+    await emitEvents(tx, ctx, [
+      {
+        type: "status_report.deleted",
+        data: { status_report: String(report.id) },
+      },
+      ...updates.map(({ id }) => ({
+        type: "status_report_update.deleted" as const,
+        data: {
+          status_report_update: String(id),
+          status_report: String(report.id),
+        },
+      })),
+    ]);
   });
 }
 
@@ -122,6 +139,6 @@ export async function deleteStatusReportUpdate(args: {
       metadata: { statusReportId: existing.statusReportId },
     });
 
-    await emitStatusReportChanged(tx, ctx, existing.statusReportId);
+    await emitStatusReportUpdateChanged(tx, ctx, "deleted", existing);
   });
 }

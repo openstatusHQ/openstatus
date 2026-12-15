@@ -62,6 +62,13 @@ export async function addMaintenanceUpdate(args: {
     });
 
     await emitEvent(tx, ctx, {
+      type: "maintenance_update.created",
+      data: {
+        maintenance_update: String(created.id),
+        maintenance: String(record.id),
+      },
+    });
+    await emitEvent(tx, ctx, {
       type: "maintenance.updated",
       data: { maintenance: String(record.id) },
     });

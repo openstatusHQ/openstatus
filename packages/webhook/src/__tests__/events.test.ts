@@ -24,9 +24,15 @@ describe("catalog", () => {
       "status_report.created",
       "status_report.updated",
       "status_report.deleted",
+      "status_report_update.created",
+      "status_report_update.updated",
+      "status_report_update.deleted",
       "maintenance.created",
       "maintenance.updated",
       "maintenance.deleted",
+      "maintenance_update.created",
+      "maintenance_update.updated",
+      "maintenance_update.deleted",
       "incident.created",
       "incident.updated",
       "incident.deleted",
@@ -62,12 +68,18 @@ describe("catalog", () => {
     );
   });
 
-  test("every family has created, updated and deleted, each with one data key", () => {
+  test("every family has created, updated and deleted; data names the resource, and an update its parent too", () => {
     const families = new Map<string, string[]>();
     for (const type of subscribableEventTypes) {
       const [resource = "", verb = ""] = type.split(".");
       families.set(resource, [...(families.get(resource) ?? []), verb]);
-      expect(Object.keys(webhookEvents[type].data.shape)).toEqual([resource]);
+      const parent = resource.endsWith("_update")
+        ? [resource.slice(0, -"_update".length)]
+        : [];
+      expect(Object.keys(webhookEvents[type].data.shape)).toEqual([
+        resource,
+        ...parent,
+      ]);
     }
     for (const verbs of families.values()) {
       expect(verbs).toEqual(["created", "updated", "deleted"]);

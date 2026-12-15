@@ -135,6 +135,13 @@ export async function createStatusReport(args: {
       type: "status_report.created",
       data: { status_report: String(newReport.id) },
     });
+    await emitEvent(tx, ctx, {
+      type: "status_report_update.created",
+      data: {
+        status_report_update: String(initialUpdate.id),
+        status_report: String(newReport.id),
+      },
+    });
 
     if (input.incidentId !== undefined) {
       await linkIncidentStatusReport({

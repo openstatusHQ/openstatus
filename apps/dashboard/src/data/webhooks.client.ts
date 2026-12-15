@@ -16,7 +16,9 @@ export const DELIVERIES_PAGE_SIZE = 25;
 
 const resourceLabels: Record<string, string> = {
   status_report: "Status reports",
+  status_report_update: "Status report updates",
   maintenance: "Maintenances",
+  maintenance_update: "Maintenance updates",
   incident: "Incidents",
   monitor: "Monitors",
   status_page: "Status pages",

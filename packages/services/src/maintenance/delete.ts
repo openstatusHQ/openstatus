@@ -1,11 +1,11 @@
 import { eq } from "@openstatus/db";
-import { maintenance } from "@openstatus/db/src/schema";
+import { maintenance, maintenanceUpdate } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { forgetCascadedPageUpdates } from "../page-update/enqueue";
-import { emitEvent } from "../webhook/emit";
+import { emitEvents, isWebhookEventsEnabled } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { DeleteMaintenanceInput } from "./schemas";
 
@@ -33,6 +33,14 @@ export async function deleteMaintenance(args: {
       tx,
       scope: { maintenanceId: existing.id },
     });
+    // read only to name the cascaded updates in their webhook events
+    const updates = isWebhookEventsEnabled(ctx.workspace)
+      ? await tx
+          .select({ id: maintenanceUpdate.id })
+          .from(maintenanceUpdate)
+          .where(eq(maintenanceUpdate.maintenanceId, existing.id))
+          .all()
+      : [];
     await tx.delete(maintenance).where(eq(maintenance.id, existing.id));
 
     await emitAudit(tx, ctx, {
@@ -42,9 +50,18 @@ export async function deleteMaintenance(args: {
       before: existing,
     });
 
-    await emitEvent(tx, ctx, {
-      type: "maintenance.deleted",
-      data: { maintenance: String(existing.id) },
-    });
+    await emitEvents(tx, ctx, [
+      {
+        type: "maintenance.deleted",
+        data: { maintenance: String(existing.id) },
+      },
+      ...updates.map(({ id }) => ({
+        type: "maintenance_update.deleted" as const,
+        data: {
+          maintenance_update: String(id),
+          maintenance: String(existing.id),
+        },
+      })),
+    ]);
   });
 }

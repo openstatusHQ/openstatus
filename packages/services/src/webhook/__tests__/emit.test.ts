@@ -22,13 +22,22 @@ import {
   setIncidentStatus,
   unlinkIncidentStatusReport,
 } from "../../incident";
-import { createMaintenance, deleteMaintenance } from "../../maintenance";
+import {
+  addMaintenanceUpdate,
+  createMaintenance,
+  deleteMaintenance,
+  deleteMaintenanceUpdate,
+  updateMaintenance,
+  updateMaintenanceUpdate,
+} from "../../maintenance";
 import { deletePage } from "../../page";
 import {
   addStatusReportUpdate,
   createStatusReport,
   deleteStatusReport,
+  deleteStatusReportUpdate,
   updateStatusReport,
+  updateStatusReportUpdate,
 } from "../../status-report";
 import { emitEvent, emitEvents } from "../emit";
 import { eventSubjectKey, webhookFanout } from "../kinds";
@@ -247,71 +256,119 @@ describe("emitEvent", () => {
 });
 
 describe("mutations emit events", () => {
-  test("status reports: created, updated (resolving too), deleted", async () => {
+  test("status reports: created, updated (resolving too), deleted, each with its updates", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
-      const { statusReport } = await createReport(tx, page.id);
+      const created = await createReport(tx, page.id);
+      const { statusReport } = created;
       const data = { status_report: String(statusReport.id) };
+      const update = (id: number) => ({
+        status_report_update: String(id),
+        ...data,
+      });
       expect(await readEvents(tx)).toMatchObject([
         { type: "status_report.created", data },
+        {
+          type: "status_report_update.created",
+          data: update(created.initialUpdate.id),
+        },
       ]);
 
-      await addStatusReportUpdate({
-        ctx: withDb(tx),
-        input: {
-          statusReportId: statusReport.id,
-          status: "identified",
-          message: "Found it",
+      const identified = await inOwnTx(tx, (ctx) =>
+        addStatusReportUpdate({
+          ctx,
+          input: {
+            statusReportId: statusReport.id,
+            status: "identified",
+            message: "Found it",
+          },
+        }),
+      );
+      // the update's own event, then the report that holds it
+      expect((await readEvents(tx)).slice(2)).toMatchObject([
+        {
+          type: "status_report_update.created",
+          data: update(identified.statusReportUpdate.id),
         },
-      });
-      expect((await types(tx)).slice(1)).toEqual(["status_report.updated"]);
+        { type: "status_report.updated", data },
+      ]);
 
-      await addStatusReportUpdate({
-        ctx: withDb(tx),
-        input: {
-          statusReportId: statusReport.id,
-          status: "resolved",
-          message: "Fixed",
+      const edited = await inOwnTx(tx, (ctx) =>
+        updateStatusReportUpdate({
+          ctx,
+          input: { id: identified.statusReportUpdate.id, message: "Found" },
+        }),
+      );
+      const resolved = await inOwnTx(tx, (ctx) =>
+        addStatusReportUpdate({
+          ctx,
+          input: {
+            statusReportId: statusReport.id,
+            status: "resolved",
+            message: "Fixed",
+          },
+        }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        deleteStatusReportUpdate({ ctx, input: { id: edited.id } }),
+      );
+      // resolving is an update like any other: no `resolved` verb
+      expect((await readEvents(tx)).slice(4)).toMatchObject([
+        { type: "status_report_update.updated", data: update(edited.id) },
+        { type: "status_report.updated", data },
+        {
+          type: "status_report_update.created",
+          data: update(resolved.statusReportUpdate.id),
         },
-      });
-      // resolving sends only `updated`, and the earlier `updated` of this
-      // transaction is not recorded twice
-      expect((await types(tx)).slice(1)).toEqual(["status_report.updated"]);
+        { type: "status_report.updated", data },
+        { type: "status_report_update.deleted", data: update(edited.id) },
+        { type: "status_report.updated", data },
+      ]);
 
-      await deleteStatusReport({
-        ctx: withDb(tx),
-        input: { id: statusReport.id },
-      });
-      const events = await readEvents(tx);
-      expect(events.at(-1)).toMatchObject({
-        type: "status_report.deleted",
-        data,
-      });
+      await inOwnTx(tx, (ctx) =>
+        deleteStatusReport({ ctx, input: { id: statusReport.id } }),
+      );
+      // the report's `deleted`, then one per update that went with it
+      expect((await readEvents(tx)).slice(10)).toMatchObject([
+        { type: "status_report.deleted", data },
+        {
+          type: "status_report_update.deleted",
+          data: update(created.initialUpdate.id),
+        },
+        {
+          type: "status_report_update.deleted",
+          data: update(resolved.statusReportUpdate.id),
+        },
+      ]);
     });
   });
 
-  test("a report edit that edits its latest update records one updated", async () => {
+  test("a report edit that edits its latest update records one updated for each", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
       const { statusReport } = await createReport(tx, page.id);
-      await updateStatusReport({
-        ctx: withDb(tx),
-        input: { id: statusReport.id, status: "resolved" },
-      });
+      await inOwnTx(tx, (ctx) =>
+        updateStatusReport({
+          ctx,
+          input: { id: statusReport.id, status: "resolved" },
+        }),
+      );
       expect(await types(tx)).toEqual([
         "status_report.created",
+        "status_report_update.created",
+        "status_report_update.updated",
         "status_report.updated",
       ]);
     });
   });
 
-  test("maintenances: created and deleted", async () => {
+  test("maintenances: created, updated, deleted, each with its updates", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
-      const { maintenance } = await createMaintenance({
+      const created = await createMaintenance({
         ctx: withDb(tx),
         input: {
           title: "DB upgrade",
@@ -321,14 +378,55 @@ describe("mutations emit events", () => {
           pageId: page.id,
         },
       });
-      await deleteMaintenance({
-        ctx: withDb(tx),
-        input: { id: maintenance.id },
+      const data = { maintenance: String(created.maintenance.id) };
+      const update = (id: number) => ({
+        maintenance_update: String(id),
+        ...data,
       });
-      const data = { maintenance: String(maintenance.id) };
+      const added = await inOwnTx(tx, (ctx) =>
+        addMaintenanceUpdate({
+          ctx,
+          input: { maintenanceId: created.maintenance.id, message: "Halfway" },
+        }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        updateMaintenanceUpdate({
+          ctx,
+          input: { id: added.id, message: "Almost done" },
+        }),
+      );
+      // the maintenance's message is its newest update's text
+      await inOwnTx(tx, (ctx) =>
+        updateMaintenance({
+          ctx,
+          input: { id: created.maintenance.id, message: "Done soon" },
+        }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        deleteMaintenanceUpdate({ ctx, input: { id: added.id } }),
+      );
+      await inOwnTx(tx, (ctx) =>
+        deleteMaintenance({ ctx, input: { id: created.maintenance.id } }),
+      );
       expect(await readEvents(tx)).toMatchObject([
         { type: "maintenance.created", data },
+        {
+          type: "maintenance_update.created",
+          data: update(created.initialUpdate.id),
+        },
+        { type: "maintenance_update.created", data: update(added.id) },
+        { type: "maintenance.updated", data },
+        { type: "maintenance_update.updated", data: update(added.id) },
+        { type: "maintenance.updated", data },
+        { type: "maintenance_update.updated", data: update(added.id) },
+        { type: "maintenance.updated", data },
+        { type: "maintenance_update.deleted", data: update(added.id) },
+        { type: "maintenance.updated", data },
         { type: "maintenance.deleted", data },
+        {
+          type: "maintenance_update.deleted",
+          data: update(created.initialUpdate.id),
+        },
       ]);
     });
   });
@@ -449,12 +547,13 @@ describe("mutations emit events", () => {
     },
   );
 
-  test("deleting a page records its deleted and one per cascaded report and maintenance", async () => {
+  test("deleting a page records its deleted and one per cascaded report, maintenance and update", async () => {
     setFlag(true);
     await withTestTransaction(async (tx) => {
       const page = await createPage(ctx.workspace.id, {}, tx);
-      const { statusReport } = await createReport(tx, page.id);
-      const { maintenance } = await createMaintenance({
+      const report = await createReport(tx, page.id);
+      const { statusReport } = report;
+      const scheduled = await createMaintenance({
         ctx: withDb(tx),
         input: {
           title: "DB upgrade",
@@ -464,9 +563,10 @@ describe("mutations emit events", () => {
           pageId: page.id,
         },
       });
+      const { maintenance } = scheduled;
       await deletePage({ ctx: withDb(tx), input: { id: page.id } });
       const events = await readEvents(tx);
-      expect(events.slice(2)).toMatchObject([
+      expect(events.slice(4)).toMatchObject([
         { type: "status_page.deleted", data: { status_page: String(page.id) } },
         {
           type: "status_report.deleted",
@@ -475,6 +575,20 @@ describe("mutations emit events", () => {
         {
           type: "maintenance.deleted",
           data: { maintenance: String(maintenance.id) },
+        },
+        {
+          type: "status_report_update.deleted",
+          data: {
+            status_report_update: String(report.initialUpdate.id),
+            status_report: String(statusReport.id),
+          },
+        },
+        {
+          type: "maintenance_update.deleted",
+          data: {
+            maintenance_update: String(scheduled.initialUpdate.id),
+            maintenance: String(maintenance.id),
+          },
         },
       ]);
     });

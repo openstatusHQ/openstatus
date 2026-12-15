@@ -18,6 +18,7 @@ import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
   emitStatusReportChanged,
+  emitStatusReportUpdateChanged,
   getComponentImpactsForUpdate,
   getPageComponentIdsForReport,
   getReportInWorkspace,
@@ -251,7 +252,7 @@ export async function updateStatusReportUpdate(args: {
       metadata: { statusReportId: existing.statusReportId },
     });
 
-    await emitStatusReportChanged(tx, ctx, existing.statusReportId);
+    await emitStatusReportUpdateChanged(tx, ctx, "updated", updated);
 
     return updated;
   });

@@ -6,7 +6,15 @@ export const decimalIdSchema = z
   .regex(/^[1-9]\d*$/, "must be a positive integer as a decimal string");
 
 const statusReportData = z.strictObject({ status_report: decimalIdSchema });
+const statusReportUpdateData = z.strictObject({
+  status_report_update: decimalIdSchema,
+  status_report: decimalIdSchema,
+});
 const maintenanceData = z.strictObject({ maintenance: decimalIdSchema });
+const maintenanceUpdateData = z.strictObject({
+  maintenance_update: decimalIdSchema,
+  maintenance: decimalIdSchema,
+});
 const incidentData = z.strictObject({ incident: decimalIdSchema });
 const monitorData = z.strictObject({ monitor: decimalIdSchema });
 const statusPageData = z.strictObject({ status_page: decimalIdSchema });
@@ -18,15 +26,18 @@ const privateLocationData = z.strictObject({
 
 type EventDefinition = {
   description: string;
-  /** Resource name to id, never a snapshot: each key has a ConnectRPC get. */
+  /**
+   * Resource name to id, never a snapshot. An update also names its parent,
+   * the resource a receiver fetches to read it.
+   */
   data: z.ZodObject;
 };
 
 /**
- * Every event type openstatus sends. `*.updated` also covers the updates of a
- * status report or maintenance (added, edited, deleted): `data` names the
- * parent, the resource a receiver can fetch. Resolving is a change like any
- * other and sends `*.updated`. A page component has its own get, so its
+ * Every event type openstatus sends. A change to an update of a status report
+ * or maintenance sends its own `*_update.*` and the parent's `*.updated`, as
+ * the parent a receiver fetches holds its updates. Resolving is a change like
+ * any other: an update is created and the report is updated. A page component has its own get, so its
  * changes send `page_component.*`, not the status page's `updated`.
  */
 export const webhookEvents = {
@@ -43,6 +54,21 @@ export const webhookEvents = {
     description: "A status report was deleted.",
     data: statusReportData,
   },
+  "status_report_update.created": {
+    description:
+      "An update was added to a status report, its first one included.",
+    data: statusReportUpdateData,
+  },
+  "status_report_update.updated": {
+    description:
+      "An update of a status report was edited: its message, status, date or affected components.",
+    data: statusReportUpdateData,
+  },
+  "status_report_update.deleted": {
+    description:
+      "An update of a status report was deleted, or went with its report.",
+    data: statusReportUpdateData,
+  },
   "maintenance.created": {
     description: "A maintenance was scheduled.",
     data: maintenanceData,
@@ -55,6 +81,20 @@ export const webhookEvents = {
   "maintenance.deleted": {
     description: "A maintenance was deleted.",
     data: maintenanceData,
+  },
+  "maintenance_update.created": {
+    description:
+      "An update was added to a maintenance, its first one included.",
+    data: maintenanceUpdateData,
+  },
+  "maintenance_update.updated": {
+    description: "An update of a maintenance was edited: its message or date.",
+    data: maintenanceUpdateData,
+  },
+  "maintenance_update.deleted": {
+    description:
+      "An update of a maintenance was deleted, or went with its maintenance.",
+    data: maintenanceUpdateData,
   },
   "incident.created": {
     description: "An incident was declared.",
