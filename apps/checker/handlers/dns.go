@@ -246,20 +246,8 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 	dataSourceName := "check_response_dns__v0"
 	const defaultRetry = 3
 
-	// Authorization check
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+	if _, ok := h.acceptRegion(c); !ok {
 		return
-	}
-
-	// Fly region forwarding
-	if h.CloudProvider == "fly" {
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-			return
-		}
 	}
 
 	// Parse request
@@ -337,7 +325,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 		return response, nil
 	}
 
-	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)))
+	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget))
 	data.Latency = latency
 
 	if len(req.RawAssertions) > 0 {

@@ -209,7 +209,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 				monitor := m
 				c := context.Background()
 				log.Printf("Starting DNS job for monitor %s (%s)", monitor.Id, monitor.Uri)
-				data, err := mm.JobRunner.DNSJob(c, monitor)
+				data, err := mm.JobRunner.DNSJob(c, monitor, res.Msg.Region)
 				if err != nil {
 					log.Printf("DNS monitor check failed for %s (%s): %v", monitor.Id, monitor.Uri, err)
 					return err

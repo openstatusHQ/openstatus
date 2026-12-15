@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -27,8 +28,6 @@ type Handler struct {
 	Region        string
 }
 
-// Authorization could be handle by middleware
-
 // withMonitorLogger tags every log line of a check with the monitor it belongs
 // to: the probed URL alone does not say which workspace to look at.
 func withMonitorLogger(ctx context.Context, monitorID, workspaceID string) context.Context {
@@ -49,27 +48,65 @@ func (e InvalidRequestError) Error() string {
 	return e.Reason
 }
 
-// acceptCron answers the request itself when it is unauthorized or belongs to
-// another fly region, and reports whether the handler should go on.
-func (h Handler) acceptCron(c *gin.Context) bool {
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+func (h Handler) authorize(c *gin.Context) bool {
+	if h.Secret == "" {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return false
+	}
+
+	got := c.GetHeader("Authorization")
+	want := "Basic " + h.Secret
+	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return false
+	}
+
+	return true
+}
+
+func (h Handler) replayRegion(c *gin.Context, targetRegion string) bool {
+	if h.CloudProvider == "fly" && targetRegion != "" && targetRegion != h.Region {
+		c.Header("fly-replay", fmt.Sprintf("region=%s", targetRegion))
+		c.String(http.StatusAccepted, "Forwarding request to %s", targetRegion)
+		c.Abort()
 
 		return false
 	}
 
-	if h.CloudProvider == "fly" {
-		// if the request has been routed to a wrong region, we forward it to the correct one.
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
+	return true
+}
 
-			return false
-		}
+// acceptCron answers the request itself when it is unauthorized or belongs to
+// another fly region, and reports whether the handler should go on.
+func (h Handler) acceptCron(c *gin.Context) bool {
+	if !h.authorize(c) {
+		return false
 	}
 
-	return true
+	return h.replayRegion(c, c.GetHeader("fly-prefer-region"))
+}
+
+// acceptRegion answers the request itself when it is unauthorized, missing
+// :region, or belongs to another fly region, and returns the requested region
+// and whether the handler should go on.
+func (h Handler) acceptRegion(c *gin.Context) (string, bool) {
+	if !h.authorize(c) {
+		return "", false
+	}
+
+	region := c.Param("region")
+	if region == "" {
+		c.String(http.StatusBadRequest, "region is required")
+		c.Abort()
+
+		return "", false
+	}
+
+	if !h.replayRegion(c, region) {
+		return "", false
+	}
+
+	return region, true
 }
 
 func cronTrigger(trigger string) string {
