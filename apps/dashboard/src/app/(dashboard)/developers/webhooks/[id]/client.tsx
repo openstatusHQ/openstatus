@@ -5,6 +5,7 @@ import { Inbox, Send } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
+import { EVENT_RETENTION_DAYS } from "@openstatus/webhook";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
@@ -127,6 +128,9 @@ export function Client({ id }: { id: number }) {
                   </DetailSectionCount>
                 ) : null}
               </DetailSectionTitle>
+              <Text tone="muted" size="xs">
+                Kept for {EVENT_RETENTION_DAYS} days
+              </Text>
             </DetailSectionHeader>
             <DataTable
               columns={columns}
