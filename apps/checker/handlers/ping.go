@@ -106,10 +106,10 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 			Body:    req.Body,
 		}
 
-		r, err := checker.Http(c.Request.Context(), requestClient, input)
+		r, err := httpCheck(c.Request.Context(), requestClient, input)
 
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
+			return struct{}{}, backoff.Permanent(fmt.Errorf("unable to ping: %w", err))
 		}
 		if r.Error != "" && r.Status != 0 {
 			return struct{}{}, fmt.Errorf("unable to ping: %s", r.Error)
@@ -130,7 +130,7 @@ func (h Handler) PingRegionHandler(c *gin.Context) {
 			WorkspaceId: req.WorkspaceId,
 			StatusCode:  r.Status,
 			Latency:     r.Latency,
-			Body:        r.Body,
+			Body:        checker.TruncateBody(r.Body, checker.MaxStoredBodyBytes),
 			Headers:     string(headersAsString),
 			Timestamp:   r.Timestamp,
 			Timing:      string(timingAsString),

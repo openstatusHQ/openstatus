@@ -138,6 +138,60 @@ func TestGRPCTimerSnapshotClearsIncompletePhases(t *testing.T) {
 	}
 }
 
+func TestGRPCTimerSnapshotClearsInvertedPhases(t *testing.T) {
+	timer := &grpcTimer{}
+	timer.set(func(t *GRPCResponseTiming) {
+		t.DnsStart = 200
+		t.DnsDone = 150
+		t.ConnectStart = 200
+		t.ConnectDone = 210
+	})
+
+	snapshot := timer.snapshot()
+	if snapshot.DnsStart != 0 || snapshot.DnsDone != 0 {
+		t.Fatalf("inverted DNS phase must be cleared, got %+v", snapshot)
+	}
+	if snapshot.ConnectStart != 200 || snapshot.ConnectDone != 210 {
+		t.Fatalf("valid Connect phase must survive snapshot, got %+v", snapshot)
+	}
+}
+
+func TestGRPCDialer_ResetsTimingAcrossAttempts(t *testing.T) {
+	prevDial := grpcTCPDial
+	grpcTCPDial = func(context.Context, string) (net.Conn, error) {
+		return nil, errors.New("dial failed")
+	}
+	t.Cleanup(func() { grpcTCPDial = prevDial })
+
+	timer := &grpcTimer{}
+	timer.set(func(t *GRPCResponseTiming) {
+		t.DnsStart = 10
+		t.DnsDone = 20
+		t.ConnectStart = 20
+		t.ConnectDone = 30
+		t.TlsHandshakeStart = 30
+		t.TlsHandshakeDone = 40
+	})
+
+	before := time.Now().UTC().UnixMilli()
+	dial := grpcDialer(context.Background(), timer)
+	_, err := dial(context.Background(), "127.0.0.1:443")
+	if err == nil {
+		t.Fatal("expected dial error")
+	}
+
+	snapshot := timer.snapshot()
+	if snapshot.DnsStart < before || snapshot.DnsDone < snapshot.DnsStart {
+		t.Fatalf("expected fresh DNS timing >= %d, got %+v", before, snapshot)
+	}
+	if snapshot.ConnectStart != 0 || snapshot.ConnectDone != 0 {
+		t.Fatalf("stale/incomplete Connect timing must be cleared, got %+v", snapshot)
+	}
+	if snapshot.TlsHandshakeStart != 0 || snapshot.TlsHandshakeDone != 0 {
+		t.Fatalf("stale TLS timing must be cleared, got %+v", snapshot)
+	}
+}
+
 func TestDialWithFallback_BlackholedFirstIPFallsBack(t *testing.T) {
 	t.Run("falls back to second IP when first is blackholed", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)

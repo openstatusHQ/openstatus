@@ -224,7 +224,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 		}
 
 		if isSuccessful {
-			if req.DegradedAfter != 0 && res.Latency > req.DegradedAfter {
+			if requestStatus == "degraded" {
 				data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
 			}
 		} else {

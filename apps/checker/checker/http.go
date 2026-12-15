@@ -36,8 +36,9 @@ type Timing struct {
 }
 
 // clearIncompletePhases zeroes any phase whose start or done hook never
-// fired (e.g. a timeout before the first byte). Downstream computes
-// done - start, so a lone epoch timestamp would yield a huge negative duration.
+// fired (e.g. a timeout before the first byte), or whose timestamps are
+// inverted (done < start, e.g. a redial overwriting start before done).
+// Downstream computes done - start, so either case would yield a negative duration.
 func (t *Timing) clearIncompletePhases() {
 	for _, phase := range [][2]*int64{
 		{&t.DnsStart, &t.DnsDone},
@@ -46,7 +47,7 @@ func (t *Timing) clearIncompletePhases() {
 		{&t.FirstByteStart, &t.FirstByteDone},
 		{&t.TransferStart, &t.TransferDone},
 	} {
-		if *phase[0] == 0 || *phase[1] == 0 {
+		if *phase[0] == 0 || *phase[1] == 0 || *phase[1] < *phase[0] {
 			*phase[0], *phase[1] = 0, 0
 		}
 	}

@@ -362,7 +362,7 @@ func grpcDialer(probeCtx context.Context, timer *grpcTimer) func(context.Context
 			return nil, err
 		}
 
-		timer.set(func(t *GRPCResponseTiming) { t.DnsStart = grpcNow() })
+		timer.set(func(t *GRPCResponseTiming) { *t = GRPCResponseTiming{DnsStart: grpcNow()} })
 		ips, err := resolver.LookupIPAddr(dialCtx, host)
 		if err != nil {
 			return nil, err

@@ -311,6 +311,28 @@ func TestHTTPJob_BodyCapAndRetryError(t *testing.T) {
 		assert.Contains(t, err.Error(), "Request failed with status code 500")
 		assert.NotContains(t, err.Error(), secretMarker)
 	})
+
+	t.Run("negative DegradedAt does not persist response body", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("response-body"))
+		}))
+		defer srv.Close()
+
+		degradedAt := int64(-1)
+		monitor := &v1.HTTPMonitor{
+			Url:        srv.URL,
+			Method:     "GET",
+			Timeout:    5000,
+			Retry:      1,
+			DegradedAt: &degradedAt,
+		}
+
+		data, err := job.NewJobRunner().HTTPJob(context.Background(), monitor, "test-region")
+		require.NoError(t, err)
+		assert.Equal(t, "success", data.RequestStatus)
+		assert.Empty(t, data.Body)
+	})
 }
 
 func TestHTTPJob_TransportErrorFailsDespiteAssertions(t *testing.T) {

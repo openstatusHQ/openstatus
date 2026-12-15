@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
+	"github.com/openstatushq/openstatus/apps/checker/request"
 )
 
 // SetRetryBudgetForTest overrides the retry budget for one test.
@@ -33,4 +35,13 @@ func SetDNSCheckForTest(t *testing.T, fn func(context.Context, string) (*checker
 	prev := dnsCheck
 	dnsCheck = fn
 	t.Cleanup(func() { dnsCheck = prev })
+}
+
+// SetHTTPCheckForTest overrides the HTTP prober for one test.
+func SetHTTPCheckForTest(t *testing.T, fn func(context.Context, *http.Client, request.HttpCheckerRequest) (checker.Response, error)) {
+	t.Helper()
+
+	prev := httpCheck
+	httpCheck = fn
+	t.Cleanup(func() { httpCheck = prev })
 }
