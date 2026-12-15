@@ -10,6 +10,25 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
+/** `DELIVERY_DEADLINE_SECONDS` in `@openstatus/webhook`, which db cannot import. */
+const DEADLINE = 24 * HOUR;
+
+/**
+ * The attempts a delivery that keeps failing has made `age` after its first
+ * one, on the delivery backoff (`min(60 s x 2^attempt, 4 h)`), and when the
+ * last of them ran.
+ */
+function failingRound(age: number): { attempts: number; lastAt: number } {
+  let attempts = 1;
+  let lastAt = 0;
+  for (;;) {
+    const next = lastAt + Math.min(MIN * 2 ** (attempts - 1), 4 * HOUR);
+    if (next > Math.min(age, DEADLINE)) return { attempts, lastAt };
+    lastAt = next;
+    attempts += 1;
+  }
+}
+
 /** A fresh signing secret per seed run, so no secret lives in the repo. */
 const secret = () => `whsec_${randomBytes(24).toString("base64")}`;
 
@@ -76,7 +95,11 @@ const STORY: [type: string, data: Record<string, string>][] = [
   ["monitor.updated", { monitor: "2" }],
 ];
 
-/** Every way a finished attempt round looks, cycled over the story. */
+/**
+ * Every way an attempt round ends, cycled over the story. A failed one has no
+ * `attempts`: `deliver` works them out from its age, and leaves it pending
+ * while it is still inside the deadline.
+ */
 const OUTCOMES: Pick<
   InsertDelivery,
   "status" | "attempts" | "responseStatus" | "responseBody" | "lastError"
@@ -102,7 +125,6 @@ const OUTCOMES: Pick<
   },
   {
     status: "failed",
-    attempts: 6,
     responseStatus: 503,
     responseBody: '{"error":"service unavailable"}',
     lastError: "HTTP 503",
@@ -119,13 +141,14 @@ const OUTCOMES: Pick<
     responseStatus: 200,
     responseBody: '{"ok":true}',
   },
-  { status: "failed", attempts: 6, lastError: "Request timed out after 15s" },
+  { status: "failed", lastError: "Request timed out after 15s" },
 ];
 
 /**
  * Workspace 1's webhooks: three endpoints (everything, a subset, one disabled
  * for failing), a few days of events, and their deliveries in every state the
- * dashboard draws: delivered, retried, failed, replayed, a test, one pending.
+ * dashboard draws: delivered, retried, still retrying, failed, replayed, a
+ * test, one not yet sent.
  */
 export function webhooksSeed(): {
   endpoints: InsertEndpoint[];
@@ -135,6 +158,22 @@ export function webhooksSeed(): {
   const now = Date.now();
   const firstAt = now - 3 * DAY;
   const step = (3 * DAY - 20 * MIN) / (STORY.length - 1);
+
+  const events: InsertEvent[] = STORY.map(([type, data], i) => ({
+    id: i + 1,
+    workspaceId: 1,
+    type,
+    data,
+    createdAt: new Date(firstAt + i * step),
+  }));
+
+  // the legacy receiver was disabled when the first delivery it was sent
+  // ran out its deadline
+  const firstLegacy = events.find((e) => e.type === "monitor.updated");
+  const legacyDisabledAt = new Date(
+    ((firstLegacy?.createdAt as Date | undefined)?.getTime() ?? firstAt) +
+      DEADLINE,
+  );
 
   const endpoints: InsertEndpoint[] = [
     {
@@ -173,19 +212,11 @@ export function webhooksSeed(): {
       secret: secret(),
       status: "disabled",
       disabledReason: "failing",
-      disabledAt: new Date(firstAt + 12 * HOUR),
+      disabledAt: legacyDisabledAt,
       createdAt: new Date(now - 90 * DAY),
-      updatedAt: new Date(firstAt + 12 * HOUR),
+      updatedAt: legacyDisabledAt,
     },
   ];
-
-  const events: InsertEvent[] = STORY.map(([type, data], i) => ({
-    id: i + 1,
-    workspaceId: 1,
-    type,
-    data,
-    createdAt: new Date(firstAt + i * step),
-  }));
 
   const deliveries: InsertDelivery[] = [];
   const deliver = (
@@ -194,20 +225,37 @@ export function webhooksSeed(): {
     rest: Partial<InsertDelivery>,
   ) => {
     const createdAt = e.createdAt as Date;
-    const pending = rest.status === "pending";
-    // a failed round ran its whole backoff; a delivered one took seconds
-    const took =
-      rest.status === "failed" ? 8 * HOUR : (rest.attempts ?? 1) * 4000;
-    const done = new Date(Math.min(createdAt.getTime() + took, now));
-    deliveries.push({
+    const base = {
       id: deliveries.length + 1,
       workspaceId: 1,
       eventId: e.id as number,
       endpointId,
-      trigger: "event",
+      trigger: "event" as const,
       createdAt,
-      lastAttemptAt: pending ? null : done,
-      completedAt: pending ? null : done,
+    };
+    if (rest.status === "failed" && rest.attempts === undefined) {
+      // it fails until the deadline, and is still retrying before that
+      const age = now - createdAt.getTime();
+      const { attempts, lastAt } = failingRound(age);
+      const expired = age >= DEADLINE;
+      deliveries.push({
+        ...base,
+        ...rest,
+        status: expired ? "failed" : "pending",
+        attempts,
+        lastAttemptAt: new Date(createdAt.getTime() + lastAt),
+        completedAt: expired ? new Date(createdAt.getTime() + DEADLINE) : null,
+      });
+      return;
+    }
+    const unsent = rest.status === "pending";
+    const done = new Date(
+      Math.min(createdAt.getTime() + (rest.attempts ?? 1) * 4000, now),
+    );
+    deliveries.push({
+      ...base,
+      lastAttemptAt: unsent ? null : done,
+      completedAt: unsent ? null : done,
       ...rest,
     });
   };
@@ -218,14 +266,20 @@ export function webhooksSeed(): {
       if (!endpoint.eventTypes.includes(e.type)) continue;
       const createdAt = e.createdAt as Date;
       if (endpoint.status === "disabled") {
-        // only what it was sent before it was disabled, all failed
-        if (createdAt < (endpoint.disabledAt as Date)) {
+        // only what it was sent before it was disabled, all failed: the
+        // first by its deadline, the rest abandoned when the endpoint went
+        const disabledAt = endpoint.disabledAt as Date;
+        if (createdAt < disabledAt) {
+          const age = disabledAt.getTime() - createdAt.getTime();
+          const { attempts, lastAt } = failingRound(age);
           deliver(e, endpoint.id as number, {
             status: "failed",
-            attempts: 6,
+            attempts,
             responseStatus: 500,
             responseBody: '{"error":"upstream timeout"}',
-            lastError: "HTTP 500",
+            lastError: age >= DEADLINE ? "HTTP 500" : "Endpoint disabled",
+            lastAttemptAt: new Date(createdAt.getTime() + lastAt),
+            completedAt: disabledAt,
           });
         }
         continue;
@@ -239,8 +293,9 @@ export function webhooksSeed(): {
       if (!outcome) continue;
       deliver(e, endpoint.id as number, outcome);
       // a failed delivery someone replayed once the receiver was back
-      if (outcome.status === "failed" && endpoint.id === 1 && i % 2 === 0) {
-        const at = new Date(Math.min(createdAt.getTime() + 9 * HOUR, now));
+      const replayAt = createdAt.getTime() + DEADLINE + HOUR;
+      if (outcome.status === "failed" && endpoint.id === 1 && replayAt < now) {
+        const at = new Date(replayAt);
         deliver(e, 1, {
           trigger: "replay",
           status: "success",
