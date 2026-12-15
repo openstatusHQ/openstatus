@@ -91,7 +91,7 @@ var errRetryBudgetExpired = errors.New("DNS retry budget expired")
 
 func (jobRunner) DNSJob(parentCtx context.Context, monitor *v1.DNSMonitor) (*DNSPrivateRegionData, error) {
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 

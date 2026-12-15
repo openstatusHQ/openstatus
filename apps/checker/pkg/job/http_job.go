@@ -71,7 +71,7 @@ func httpFailureMessage(res checker.Response, statusOK bool) string {
 func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region string) (*HttpPrivateRegionData, error) {
 
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -131,7 +131,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			return nil, backoff.Permanent(ctx.Err())
 		}
 		if err != nil {
-			return nil, fmt.Errorf("unable to ping: %w", err)
+			return nil, backoff.Permanent(fmt.Errorf("unable to ping: %w", err))
 		}
 		lastRes = res
 
@@ -160,7 +160,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 
 					a, err := ProtoStringAssertionToComparator(assertion.Comparator)
 					if err != nil {
-						return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing header assertion comparator: %w", err))
 					}
 					assert := assertions.HeaderTarget{
 						Comparator: a,
@@ -175,7 +175,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 				for _, assertion := range monitor.StatusCodeAssertions {
 					a, err := ProtoNumberAssertionToComparator(assertion.Comparator)
 					if err != nil {
-						return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing status code assertion comparator: %w", err))
 					}
 
 					assert := assertions.StatusTarget{
@@ -189,7 +189,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 				for _, assertion := range monitor.BodyAssertions {
 					a, err := ProtoStringAssertionToComparator(assertion.Comparator)
 					if err != nil {
-						return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing body assertion comparator: %w", err))
 					}
 					assert := assertions.StringTargetType{
 						Comparator: a,
@@ -233,7 +233,7 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			// Mark the recorded response as errored so OTel emits the error counter
 			// for non-2xx / failed assertions, matching the public checker.
 			lastRes.Error = "Error"
-			if called < int(retry) {
+			if called < int(retry) && !res.Permanent {
 				return nil, fmt.Errorf("unable to ping %s: %s", req.URL, data.Message)
 			}
 		}

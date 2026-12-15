@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -95,7 +96,7 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 	trigger := cronTrigger(req.Trigger)
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -113,7 +114,11 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 			if ctx.Err() != nil {
 				return struct{}{}, backoff.Permanent(ctx.Err())
 			}
-			return struct{}{}, fmt.Errorf("unable to check tcp %s", err)
+			wrapped := fmt.Errorf("unable to check tcp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		timingAsString, err := json.Marshal(res)
@@ -269,10 +274,14 @@ func (h Handler) TCPHandlerRegion(c *gin.Context) {
 	op := func() (struct{}, error) {
 		called++
 		timestamp := time.Now().UTC().UnixMilli()
-		res, err := checker.PingTCP(ctx, req.Timeout, req.URI)
+		res, err := pingTCP(ctx, req.Timeout, req.URI)
 
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check tcp %s", err)
+			wrapped := fmt.Errorf("unable to check tcp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		response = checker.TCPResponse{

@@ -85,6 +85,8 @@ func (h Handler) DNSHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, data)
 }
 
+var dnsCheck = checker.Dns
+
 // RunDNSCheck probes and records one cron DNS check. A nil error means the
 // result was recorded, whether the monitor passed or not.
 func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest) (DNSResponse, error) {
@@ -106,7 +108,7 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	trigger := cronTrigger(req.Trigger)
 
 	retry := defaultRetry
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	}
 
@@ -140,7 +142,7 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		attemptCtx, cancel := dnsAttemptContext(ctx, req.Timeout)
 		defer cancel()
 		start := time.Now().UTC().UnixMilli()
-		response, err := checker.Dns(attemptCtx, req.URI)
+		response, err := dnsCheck(attemptCtx, req.URI)
 		latency = time.Now().UTC().UnixMilli() - start
 
 		if err != nil {
@@ -258,7 +260,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 	ctx = withMonitorLogger(ctx, req.MonitorID, req.WorkspaceID)
 
 	retry := defaultRetry
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	}
 
@@ -299,7 +301,7 @@ func (h Handler) DNSHandlerRegion(c *gin.Context) {
 		attemptCtx, cancel := dnsAttemptContext(ctx, req.Timeout)
 		defer cancel()
 		start := time.Now().UTC().UnixMilli()
-		response, err := checker.Dns(attemptCtx, req.URI)
+		response, err := dnsCheck(attemptCtx, req.URI)
 		latency = time.Now().UTC().UnixMilli() - start
 
 		if err != nil {

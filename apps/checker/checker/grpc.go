@@ -21,6 +21,9 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+// ErrInvalidTarget means the gRPC target string is not a valid host:port.
+var ErrInvalidTarget = errors.New("invalid target")
+
 type GRPCTLSMode string
 
 const (
@@ -133,7 +136,7 @@ func CheckGRPC(parentCtx context.Context, timeoutMs int64, target, service strin
 	host, _, err := net.SplitHostPort(target)
 	if err != nil {
 		return GRPCResult{GRPCCode: int64(codes.Unavailable)},
-			fmt.Errorf("invalid target %q: expected host:port", target)
+			fmt.Errorf("%w %q: expected host:port", ErrInvalidTarget, target)
 	}
 
 	// One deadline for resolve, dial, handshake and call. Splitting them would
@@ -157,7 +160,7 @@ func CheckGRPC(parentCtx context.Context, timeoutMs int64, target, service strin
 		return GRPCResult{
 			Timing:   timer.snapshot(),
 			GRPCCode: int64(codes.Unavailable),
-		}, fmt.Errorf("dial error: %w", err)
+		}, fmt.Errorf("%w: dial error: %w", ErrInvalidTarget, err)
 	}
 	defer conn.Close()
 
@@ -204,7 +207,11 @@ func CheckGRPC(parentCtx context.Context, timeoutMs int64, target, service strin
 		if parentCtx.Err() != nil {
 			return result, parentCtx.Err()
 		}
-		return result, fmt.Errorf("%s", grpcTransportMessage(code, err, timeoutMs))
+		msg := grpcTransportMessage(code, err, timeoutMs)
+		if msg == ErrPrivateTarget.Error() {
+			return result, ErrPrivateTarget
+		}
+		return result, fmt.Errorf("%s", msg)
 	}
 
 	servingStatus := grpcServingStatusName(res.GetStatus())

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -109,7 +110,7 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 	var recordErr error
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -138,7 +139,11 @@ func (h Handler) RunGRPCCheck(ctx context.Context, req request.GRPCCheckerReques
 		if err != nil {
 			// Only a call that never reached the server is worth repeating. A
 			// server answering NOT_SERVING will answer the same three more times.
-			return struct{}{}, fmt.Errorf("unable to check grpc %s", err)
+			wrapped := fmt.Errorf("unable to check grpc %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) || errors.Is(err, checker.ErrInvalidTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		timingAsString, err := json.Marshal(res.Timing)
@@ -314,7 +319,7 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 	var response checker.GRPCResponse
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -329,7 +334,11 @@ func (h Handler) GRPCHandlerRegion(c *gin.Context) {
 		res, err := grpcCheck(ctx, req)
 		lastResult = res
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check grpc %s", err)
+			wrapped := fmt.Errorf("unable to check grpc %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) || errors.Is(err, checker.ErrInvalidTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		errorFlag := uint8(0)

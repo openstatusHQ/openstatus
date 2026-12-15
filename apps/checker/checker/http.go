@@ -85,6 +85,7 @@ type Response struct {
 	Timestamp int64             `json:"timestamp"`
 	Status    int               `json:"status,omitempty"`
 	Timing    Timing            `json:"timing"`
+	Permanent bool              `json:"-"`
 }
 
 // maxResponseBodyBytes caps the read of a probed response body so a large body
@@ -337,6 +338,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 			Timestamp: start.UTC().UnixMilli(),
 			Error:     errorMsg,
 			Status:    0,
+			Permanent: errors.Is(err, ErrPrivateTarget),
 		}, nil
 	}
 
