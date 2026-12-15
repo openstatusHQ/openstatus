@@ -110,7 +110,7 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 
 	op := func() (struct{}, error) {
 		called++
-		res, err := checker.PingICMP(req.Timeout, req.URI)
+		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
 		}
@@ -182,6 +182,9 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
 		id, e := uuid.NewV7()
 		if e != nil {
 			log.Ctx(ctx).Error().Err(e).Msg("failed to send event to tinybird")
@@ -226,7 +229,7 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 		response.Error = 1
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordICMPMetrics(ctx, req, response, h.Region)
 	}
 
@@ -275,7 +278,7 @@ func (h Handler) ICMPHandlerRegion(c *gin.Context) {
 
 	op := func() (struct{}, error) {
 		timestamp := time.Now().UTC().UnixMilli()
-		res, err := checker.PingICMP(req.Timeout, req.URI)
+		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
 		}

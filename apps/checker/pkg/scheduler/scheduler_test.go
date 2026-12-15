@@ -417,3 +417,90 @@ func TestMonitorManager_GRPCJobErrorSkipsIngest(t *testing.T) {
 		t.Error("a failed job must not be forwarded to IngestGRPC")
 	}
 }
+
+type ctxCapturingJobRunner struct {
+	mockJobRunner
+	gotCtx chan context.Context
+}
+
+func (r *ctxCapturingJobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region string) (*job.HttpPrivateRegionData, error) {
+	r.gotCtx <- ctx
+	return &job.HttpPrivateRegionData{}, nil
+}
+
+func TestMonitorManager_PropagatesShutdownContextToJobs(t *testing.T) {
+	shutdownCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	httpMonitor := &v1.HTTPMonitor{Id: "http-ctx", Url: "https://openstat.us", Periodicity: "1h"}
+	client := &mockClient{
+		MonitorsFunc: func(ctx context.Context, req *connect.Request[v1.MonitorsRequest]) (*connect.Response[v1.MonitorsResponse], error) {
+			return connect.NewResponse(&v1.MonitorsResponse{
+				HttpMonitors: []*v1.HTTPMonitor{httpMonitor},
+				Region:       "frankfurt-dc1",
+			}), nil
+		},
+		IngestHTTPFunc: func(ctx context.Context, req *connect.Request[v1.IngestHTTPRequest]) (*connect.Response[v1.IngestHTTPResponse], error) {
+			return connect.NewResponse(&v1.IngestHTTPResponse{}), nil
+		},
+	}
+
+	jobRunner := &ctxCapturingJobRunner{gotCtx: make(chan context.Context, 1)}
+	s := tasks.New()
+	defer s.Stop()
+
+	mm := &scheduler.MonitorManager{
+		Client:    client,
+		JobRunner: jobRunner,
+		Scheduler: s,
+		Ctx:       shutdownCtx,
+	}
+	mm.UpdateMonitors(context.Background())
+
+	runScheduledTask(t, mm.Scheduler, "http-ctx")
+	jobCtx := <-jobRunner.gotCtx
+	if jobCtx.Err() != nil {
+		t.Fatalf("expected job context to be active before shutdown, got %v", jobCtx.Err())
+	}
+
+	cancel()
+	if !errors.Is(jobCtx.Err(), context.Canceled) {
+		t.Fatalf("expected cancelling MonitorManager context to cancel job context, got %v", jobCtx.Err())
+	}
+}
+
+func TestMonitorManager_NilCtxDoesNotUseUpdateMonitorsCtx(t *testing.T) {
+	refreshCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	httpMonitor := &v1.HTTPMonitor{Id: "http-nil-ctx", Url: "https://openstat.us", Periodicity: "1h"}
+	client := &mockClient{
+		MonitorsFunc: func(ctx context.Context, req *connect.Request[v1.MonitorsRequest]) (*connect.Response[v1.MonitorsResponse], error) {
+			return connect.NewResponse(&v1.MonitorsResponse{
+				HttpMonitors: []*v1.HTTPMonitor{httpMonitor},
+				Region:       "frankfurt-dc1",
+			}), nil
+		},
+		IngestHTTPFunc: func(ctx context.Context, req *connect.Request[v1.IngestHTTPRequest]) (*connect.Response[v1.IngestHTTPResponse], error) {
+			return connect.NewResponse(&v1.IngestHTTPResponse{}), nil
+		},
+	}
+
+	jobRunner := &ctxCapturingJobRunner{gotCtx: make(chan context.Context, 1)}
+	s := tasks.New()
+	defer s.Stop()
+
+	mm := &scheduler.MonitorManager{
+		Client:    client,
+		JobRunner: jobRunner,
+		Scheduler: s,
+	}
+	mm.UpdateMonitors(refreshCtx)
+	cancel()
+
+	runScheduledTask(t, mm.Scheduler, "http-nil-ctx")
+	jobCtx := <-jobRunner.gotCtx
+	if jobCtx.Err() != nil {
+		t.Fatalf("expected nil mm.Ctx to default to background even after refreshCtx cancels, got %v", jobCtx.Err())
+	}
+}

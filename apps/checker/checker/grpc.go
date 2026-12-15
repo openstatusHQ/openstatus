@@ -116,7 +116,10 @@ func (g *grpcTimer) snapshot() GRPCResponseTiming {
 // CheckGRPC calls grpc.health.v1.Health/Check on target. A non-nil error means
 // the RPC never completed; a completed call with a bad answer is reported
 // through the result instead.
-func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map[string]string) (GRPCResult, error) {
+func CheckGRPC(parentCtx context.Context, timeoutMs int64, target, service string, mode GRPCTLSMode, md map[string]string) (GRPCResult, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
 	if timeoutMs <= 0 {
 		timeoutMs = grpcDefaultTimeout
 	}
@@ -136,14 +139,14 @@ func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map
 	// One deadline for resolve, dial, handshake and call. Splitting them would
 	// let a stalled DNS lookup run past the timeout the user configured.
 	probeTimeout := time.Duration(timeoutMs) * time.Millisecond
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	probeCtx, cancel := context.WithTimeout(parentCtx, probeTimeout)
 	defer cancel()
 
 	timer := &grpcTimer{}
 
 	conn, err := grpc.NewClient("passthrough:///"+target,
 		grpc.WithTransportCredentials(grpcCredentials(mode, host, timer)),
-		grpc.WithContextDialer(grpcDialer(ctx, timer)),
+		grpc.WithContextDialer(grpcDialer(probeCtx, timer)),
 		grpc.WithConnectParams(grpc.ConnectParams{
 			Backoff:           grpcbackoff.DefaultConfig,
 			MinConnectTimeout: probeTimeout,
@@ -158,9 +161,9 @@ func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map
 	}
 	defer conn.Close()
 
-	callCtx := ctx
+	callCtx := probeCtx
 	if len(md) > 0 {
-		callCtx = metadata.NewOutgoingContext(ctx, metadata.New(md))
+		callCtx = metadata.NewOutgoingContext(probeCtx, metadata.New(md))
 	}
 
 	start := time.Now()
@@ -198,6 +201,9 @@ func CheckGRPC(timeoutMs int64, target, service string, mode GRPCTLSMode, md map
 		}
 
 		result.Latency = 0
+		if parentCtx.Err() != nil {
+			return result, parentCtx.Err()
+		}
 		return result, fmt.Errorf("%s", grpcTransportMessage(code, err, timeoutMs))
 	}
 

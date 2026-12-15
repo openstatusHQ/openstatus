@@ -89,7 +89,7 @@ func evaluateRecordAssertions(recordAssertions []*v1.RecordAssertion, res *check
 // an outage.
 var errRetryBudgetExpired = errors.New("DNS retry budget expired")
 
-func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivateRegionData, error) {
+func (jobRunner) DNSJob(parentCtx context.Context, monitor *v1.DNSMonitor) (*DNSPrivateRegionData, error) {
 	retry := monitor.Retry
 	if retry == 0 {
 		retry = 3
@@ -102,9 +102,10 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 
 	// One budget for the whole retry loop: checker.Dns honours the deadline, so
 	// each attempt is bounded by whatever is left of it.
+	ctx := parentCtx
 	if monitor.Timeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeoutCause(ctx, time.Duration(monitor.Timeout)*time.Millisecond, errRetryBudgetExpired)
+		ctx, cancel = context.WithTimeoutCause(parentCtx, time.Duration(monitor.Timeout)*time.Millisecond, errRetryBudgetExpired)
 		defer cancel()
 	}
 
@@ -112,9 +113,15 @@ func (jobRunner) DNSJob(ctx context.Context, monitor *v1.DNSMonitor) (*DNSPrivat
 	var lastFailure *DNSPrivateRegionData
 
 	op := func() (*DNSPrivateRegionData, error) {
+		if parentCtx.Err() != nil {
+			return nil, backoff.Permanent(parentCtx.Err())
+		}
 		called++
 		start := time.Now().UTC().UnixMilli()
 		res, lookupErr := checker.Dns(ctx, monitor.Uri)
+		if parentCtx.Err() != nil {
+			return nil, backoff.Permanent(parentCtx.Err())
+		}
 		latency := time.Now().UTC().UnixMilli() - start
 
 		data, err := newDNSData(monitor.Uri, start, latency)

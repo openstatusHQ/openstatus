@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/tinybird"
+	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -352,4 +354,24 @@ func TestGRPCHandler_UnimplementedRowCarriesServingStatus(t *testing.T) {
 	assert.Equal(t, "UNIMPLEMENTED", event.ServingStatus)
 	// Still an unhealthy check — only its visibility to the pipes changed.
 	assert.Equal(t, "error", event.RequestStatus)
+}
+
+func TestRunGRPCCheck_CancelledContextSkipsRecording(t *testing.T) {
+	var sent [][]byte
+	h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := h.RunGRPCCheck(ctx, request.GRPCCheckerRequest{
+		URI:         grpcTestServer(t, grpc_health_v1.HealthCheckResponse_SERVING),
+		TLS:         "plaintext",
+		Timeout:     1000,
+		Retry:       1,
+		Status:      "error",
+		WorkspaceID: "1",
+		MonitorID:   "1",
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, sent)
 }

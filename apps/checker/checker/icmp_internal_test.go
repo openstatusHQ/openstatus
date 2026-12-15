@@ -2,6 +2,7 @@ package checker
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"sync"
@@ -264,7 +265,10 @@ func TestResolveICMPTarget_PrefersIPv4OverIPv6(t *testing.T) {
 		},
 	})
 
-	dual, err := resolveICMPTarget(time.Now().Add(time.Second), "dualstack.example")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	dual, err := resolveICMPTarget(ctx, "dualstack.example")
 	if err != nil {
 		t.Fatalf("resolveICMPTarget(dualstack) error = %v", err)
 	}
@@ -272,11 +276,60 @@ func TestResolveICMPTarget_PrefersIPv4OverIPv6(t *testing.T) {
 		t.Fatalf("resolveICMPTarget(dualstack) = %s, want 192.0.2.1", dual.IP)
 	}
 
-	v6Only, err := resolveICMPTarget(time.Now().Add(time.Second), "v6only.example")
+	v6Only, err := resolveICMPTarget(ctx, "v6only.example")
 	if err != nil {
 		t.Fatalf("resolveICMPTarget(v6only) error = %v", err)
 	}
 	if !v6Only.IP.Equal(net.ParseIP("2001:db8::1")) {
 		t.Fatalf("resolveICMPTarget(v6only) = %s, want 2001:db8::1", v6Only.IP)
 	}
+}
+
+type silentPacketConn struct {
+	net.PacketConn
+}
+
+func (c silentPacketConn) WriteTo(b []byte, _ net.Addr) (int, error) {
+	return len(b), nil
+}
+
+func TestPingICMP_TimeoutAndCancelWithPacketConn(t *testing.T) {
+	prevListen := listenICMPFn
+	listenICMPFn = func(string, string) (net.PacketConn, bool, error) {
+		pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
+		if err != nil {
+			return nil, false, err
+		}
+		return silentPacketConn{PacketConn: pc}, false, nil
+	}
+	t.Cleanup(func() { listenICMPFn = prevListen })
+
+	t.Run("probe timeout returns timeout instead of context deadline exceeded", func(t *testing.T) {
+		_, err := PingICMP(context.Background(), 120, "127.0.0.1")
+		if err == nil {
+			t.Fatal("PingICMP() expected timeout error, got nil")
+		}
+		if err.Error() != "timeout" {
+			t.Fatalf("PingICMP() error = %q, want %q", err.Error(), "timeout")
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("PingICMP() probe timeout must not leak context.DeadlineExceeded: %v", err)
+		}
+	})
+
+	t.Run("parent cancellation unblocks read and returns context.Canceled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(30*time.Millisecond, cancel)
+
+		start := time.Now()
+		_, err := PingICMP(ctx, 5000, "127.0.0.1")
+		elapsed := time.Since(start)
+
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
+		}
+		if elapsed >= 500*time.Millisecond {
+			t.Fatalf("PingICMP() took %v after context cancellation, expected <500ms", elapsed)
+		}
+	})
 }

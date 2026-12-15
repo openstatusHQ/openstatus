@@ -3,6 +3,7 @@ package job_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -219,5 +220,24 @@ func TestGRPCJobRespectsContextCancellation(t *testing.T) {
 		Retry:   5,
 	}, "ams"); err == nil {
 		t.Fatal("expected the cancelled context to end the job")
+	}
+}
+
+func TestGRPCJob_CancelledContextReturnsErrorWithSingleRetry(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	data, err := job.NewJobRunner().GRPCJob(ctx, &v1.GRPCMonitor{
+		Id:      "1",
+		Uri:     closedGRPCPort(t),
+		TlsMode: "plaintext",
+		Timeout: 5000,
+		Retry:   1,
+	}, "ams")
+	if data != nil {
+		t.Fatalf("expected nil data on cancelled context, got %+v", data)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }

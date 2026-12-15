@@ -110,6 +110,9 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 		res, err := pingTCP(ctx, req.Timeout, req.URI)
 
 		if err != nil {
+			if ctx.Err() != nil {
+				return struct{}{}, backoff.Permanent(ctx.Err())
+			}
 			return struct{}{}, fmt.Errorf("unable to check tcp %s", err)
 		}
 
@@ -173,6 +176,9 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
 
 		id, e := uuid.NewV7()
 		if e != nil {
@@ -210,7 +216,7 @@ func (h Handler) RunTCPCheck(ctx context.Context, req request.TCPCheckerRequest)
 		response.Error = 1
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordTCPMetrics(ctx, req, response, h.Region)
 	}
 

@@ -144,6 +144,9 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		latency = time.Now().UTC().UnixMilli() - start
 
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, backoff.Permanent(ctx.Err())
+			}
 			// A resolver error is a failed check, not a pass with no records.
 			isSuccessful = false
 			return nil, err
@@ -166,6 +169,9 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	}
 
 	result, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget))
+	if ctx.Err() != nil {
+		return data, ctx.Err()
+	}
 	data.Latency = latency
 	data.Attempts = called
 	if result != nil {
@@ -213,7 +219,7 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		recordErr = err
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordDNSMetrics(ctx, req, latency, err != nil || !isSuccessful, h.Region)
 	}
 

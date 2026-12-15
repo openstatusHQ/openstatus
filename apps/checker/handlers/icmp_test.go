@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
+	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -105,4 +107,23 @@ func TestICMPHandler_FailureTinybirdRowHasTimestampAndErrorMessage(t *testing.T)
 	assert.Equal(t, uint8(1), row.Error)
 	assert.Greater(t, row.Timestamp, int64(0))
 	assert.NotEmpty(t, row.ErrorMessage)
+}
+
+func TestRunICMPCheck_CancelledContextSkipsRecording(t *testing.T) {
+	var sent [][]byte
+	h := handlers.Handler{TbClient: capturingTinybird(t, &sent), Region: "local"}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := h.RunICMPCheck(ctx, request.ICMPCheckerRequest{
+		URI:         "192.0.2.1",
+		Timeout:     500,
+		Retry:       1,
+		Status:      "error",
+		WorkspaceID: "1",
+		MonitorID:   "1",
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, sent)
 }
