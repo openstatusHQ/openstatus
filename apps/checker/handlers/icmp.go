@@ -122,16 +122,6 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 
 		latency := res.Latency
 
-		var requestStatus = ""
-		switch req.Status {
-		case "active":
-			requestStatus = "success"
-		case "error":
-			requestStatus = "error"
-		case "degraded":
-			requestStatus = "degraded"
-		}
-
 		id, err := uuid.NewV7()
 		if err != nil {
 			return struct{}{}, fmt.Errorf("error while generating uuid %w", err)
@@ -157,7 +147,6 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			CronTimestamp:   req.CronTimestamp,
 			Trigger:         trigger,
 			URI:             req.URI,
-			RequestStatus:   requestStatus,
 		}
 
 		response = checker.ICMPResponse{
@@ -172,37 +161,16 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			JobType:         "icmp",
 		}
 
-		if req.DegradedAfter == 0 && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, true, latency, req.DegradedAfter)
+		data.RequestStatus = reqStatus
+		if changed {
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "active",
+				Status:        newStatus,
 				Region:        h.Region,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       latency,
 			})
-			data.RequestStatus = "success"
-		}
-
-		if (req.DegradedAfter > 0 && latency < req.DegradedAfter) && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "success"
-		}
-
-		if req.DegradedAfter > 0 && latency > req.DegradedAfter && req.Status != "degraded" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "degraded"
 		}
 
 		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
@@ -238,13 +206,15 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
 			recordErr = err
 		}
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "error",
-			Message:       err.Error(),
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-		})
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
 
 		// Only the success path inside op() fills these in, so a check that
 		// exhausted its retries would otherwise be returned under `?data=true`

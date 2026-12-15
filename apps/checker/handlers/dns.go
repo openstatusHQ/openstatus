@@ -116,13 +116,6 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		return DNSResponse{}, e
 	}
 
-	statusMap := map[string]string{
-		"active":   "success",
-		"error":    "error",
-		"degraded": "degraded",
-	}
-	requestStatus := statusMap[req.Status]
-
 	data := DNSResponse{
 		ID:            id.String(),
 		Region:        h.Region,
@@ -131,7 +124,6 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 		WorkspaceID:   workspaceId,
 		MonitorID:     monitorId,
 		CronTimestamp: req.CronTimestamp,
-		RequestStatus: requestStatus,
 		Timestamp:     time.Now().UTC().UnixMilli(),
 	}
 
@@ -189,40 +181,27 @@ func (h Handler) RunDNSCheck(ctx context.Context, req request.DNSCheckerRequest)
 	}
 
 	// Status update logic
-	switch {
-	case !isSuccessful:
+	isHealthy := err == nil && isSuccessful
+	newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, isHealthy, latency, req.DegradedAfter)
+	data.RequestStatus = reqStatus
+	var message string
+	if !isHealthy {
 		log.Ctx(ctx).Debug().Msg("DNS check failed")
-		data.RequestStatus = "error"
 		data.Error = 1
-		data.ErrorMessage = err.Error()
-		if req.Status != "error" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "error",
-				Region:        h.Region,
-				Message:       err.Error(),
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
+		if err != nil {
+			data.ErrorMessage = err.Error()
+			message = err.Error()
 		}
-	case isSuccessful && req.DegradedAfter > 0 && latency > req.DegradedAfter && req.Status != "degraded":
-		checker.UpdateStatus(ctx, checker.UpdateData{
+	}
+	if changed {
+		updateStatus(ctx, checker.UpdateData{
 			MonitorId:     req.MonitorID,
-			Status:        "degraded",
+			Status:        newStatus,
 			Region:        h.Region,
+			Message:       message,
 			CronTimestamp: req.CronTimestamp,
 			Latency:       latency,
 		})
-		data.RequestStatus = "degraded"
-	case isSuccessful && ((req.DegradedAfter == 0 && req.Status != "active") || (latency < req.DegradedAfter && req.DegradedAfter != 0 && req.Status != "active")):
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "active",
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-			Latency:       latency,
-		})
-		data.RequestStatus = "success"
 	}
 
 	var recordErr error

@@ -10,8 +10,27 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
 
+	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/pkg/tinybird"
 )
+
+var updateStatus = checker.UpdateStatus
+
+// evaluateStatusTransition returns the monitor status ("active", "degraded",
+// or "error"), the Tinybird requestStatus ("success", "degraded", or "error"),
+// and whether the status changed from currentStatus.
+// A check is degraded strictly when degradedAfter > 0 && latency > degradedAfter;
+// latency == degradedAfter is healthy.
+func evaluateStatusTransition(currentStatus string, isHealthy bool, latency, degradedAfter int64) (newStatus, requestStatus string, changed bool) {
+	switch {
+	case !isHealthy:
+		return "error", "error", currentStatus != "error"
+	case degradedAfter > 0 && latency > degradedAfter:
+		return "degraded", "degraded", currentStatus != "degraded"
+	default:
+		return "active", "success", currentStatus != "active"
+	}
+}
 
 // retryBudget stops scheduling new attempts once a cron check's retry loop has
 // run this long. The attempt in flight still finishes, so the worst case is

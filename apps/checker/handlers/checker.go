@@ -18,6 +18,8 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/request"
 )
 
+var httpCheck = checker.Http
+
 type statusCode int
 
 func (s statusCode) IsSuccessful() bool {
@@ -123,7 +125,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 	op := func() (struct{}, error) {
 		called++
 		attemptCtx := log.Ctx(ctx).With().Int("attempt", called).Logger().WithContext(ctx)
-		res, err := checker.Http(attemptCtx, requestClient, req)
+		res, err := httpCheck(attemptCtx, requestClient, req)
 
 		if err != nil {
 			return struct{}{}, fmt.Errorf("unable to ping: %w", err)
@@ -138,16 +140,6 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		headersAsString, err := json.Marshal(res.Headers)
 		if err != nil {
 			return struct{}{}, fmt.Errorf("error while parsing headers %s: %w", req.URL, err)
-		}
-
-		var requestStatus = ""
-		switch req.Status {
-		case "active":
-			requestStatus = "success"
-		case "error":
-			requestStatus = "error"
-		case "degraded":
-			requestStatus = "degraded"
 		}
 
 		data := PingData{
@@ -166,7 +158,6 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 			Headers:       string(headersAsString),
 			Body:          string(res.Body),
 			Trigger:       trigger,
-			RequestStatus: requestStatus,
 			Message:       res.Error,
 		}
 
@@ -188,15 +179,16 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		result.Region = h.Region
 		result.JobType = "http"
 
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, isSuccessfull, res.Latency, req.DegradedAfter)
+		data.RequestStatus = reqStatus
+
 		// it's in error if not successful
 		if isSuccessfull {
 			data.Error = 0
-			if req.DegradedAfter != 0 && res.Latency > req.DegradedAfter {
+			if reqStatus == "degraded" {
 				data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
-
 			} else {
 				data.Body = ""
-
 			}
 			// Small trick to avoid sending the body at the moment to TB
 		} else {
@@ -207,54 +199,20 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 
 		data.Assertions = assertionAsString
 
-		if !isSuccessfull && req.Status != "error" {
-			// Q: Why here we do not check if the status was previously active?
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		if changed {
+			var message string
+			if !isSuccessfull {
+				message = res.Error
+			}
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "error",
+				Status:        newStatus,
 				StatusCode:    res.Status,
 				Region:        h.Region,
-				Message:       res.Error,
+				Message:       message,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       res.Latency,
 			})
-			data.RequestStatus = "error"
-		}
-		// it's degraded
-		if isSuccessfull && req.DegradedAfter > 0 && res.Latency > req.DegradedAfter && req.Status != "degraded" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				StatusCode:    res.Status,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-			data.RequestStatus = "degraded"
-		}
-		// it's active
-		if isSuccessfull && req.DegradedAfter == 0 && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
-				Region:        h.Region,
-				StatusCode:    res.Status,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-			data.RequestStatus = "success"
-		}
-		// it's active
-		if isSuccessfull && res.Latency < req.DegradedAfter && req.DegradedAfter != 0 && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
-				Region:        h.Region,
-				StatusCode:    res.Status,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       res.Latency,
-			})
-			data.RequestStatus = "success"
 		}
 
 		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
@@ -291,7 +249,7 @@ func (h Handler) RunHTTPCheck(ctx context.Context, req request.HttpCheckerReques
 		}
 
 		if req.Status != "error" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
 				Status:        "error",
 				Message:       err.Error(),
