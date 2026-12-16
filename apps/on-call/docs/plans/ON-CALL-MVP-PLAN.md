@@ -1983,6 +1983,10 @@ Deferring permissions must not defer the two safeguards above. Every member can
 configure sources, so a stored secret or raw payload viewer would widen access
 to third-party data.
 
+On-call API scopes, any new scope-group registration, and on-call exposure to
+API keys/MCP/RPC are post-MVP planning. The MVP adds no new scope group and
+keeps on-call dashboard-membership-only.
+
 ### 11.3 Proposed future model
 
 Two axes:
@@ -2815,7 +2819,6 @@ Choose one:
 | Voice provider | Voice beta build | Twilio Programmable Voice; no recording |
 | DTMF acknowledgement | Post-beta | Not in beta; voice is delivery only |
 | Mobile app decisions | Mobile build | In MVP; open build questions in [§16.3](#163-mobile-app-tbd-questions): multiple devices, capability set, resolve, roster placement, test page targeting, self-removal reason, offline ack queue, Android full-screen intent, permanent iOS ceiling, mobile app location, Expo push client, handoff/deep links, external dependencies |
-| Services scope literal for on-call reads | First on-call services PR | `packages/services` read verbs must call `requireScope`; choose an allowed literal/group registration while API-key on-call scopes stay deferred and unexposed |
 
 ### 15.3 Risks
 
