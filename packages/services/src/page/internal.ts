@@ -132,8 +132,9 @@ export async function validateMonitorIdsActive(args: {
 }
 
 /**
- * Plan gate for the access-type options on create / update. Mirrors the
- * existing tRPC gates.
+ * Plan gate for the access-type options on create / update. What `current`
+ * already has stays editable: a downgrade keeps a private page private, and its
+ * owner must be able to replace a leaked password.
  */
 export function assertAccessTypeAllowed(
   workspace: Workspace,
@@ -143,23 +144,28 @@ export function assertAccessTypeAllowed(
     allowedIpRanges?: ReadonlyArray<string> | null;
     allowIndex?: boolean;
   },
+  current?: { accessType: string | null; allowIndex: boolean },
 ): void {
   const limits = workspace.limits;
+  const keepsType = current?.accessType === args.accessType;
 
   if (
     limits["password-protection"] === false &&
+    !keepsType &&
     (args.accessType === "password" || args.passwordProtected === true)
   ) {
     throw new LimitExceededError("password-protection", 0);
   }
   if (
     limits["email-domain-protection"] === false &&
+    !keepsType &&
     args.accessType === "email-domain"
   ) {
     throw new LimitExceededError("email-domain-protection", 0);
   }
   if (
     limits["ip-restriction"] === false &&
+    !keepsType &&
     args.accessType === "ip-restriction"
   ) {
     throw new LimitExceededError("ip-restriction", 0);
@@ -172,7 +178,12 @@ export function assertAccessTypeAllowed(
       "At least one IP range is required for IP restriction.",
     );
   }
-  if (args.allowIndex === false && limits["no-index"] === false) {
+  // `false` on a page that turns public is reset by the update, not refused.
+  if (
+    args.allowIndex === false &&
+    limits["no-index"] === false &&
+    current?.allowIndex !== false
+  ) {
     throw new LimitExceededError("no-index", 0);
   }
 }

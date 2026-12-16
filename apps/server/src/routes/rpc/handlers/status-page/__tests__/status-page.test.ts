@@ -4164,6 +4164,43 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
     await db.delete(page).where(eq(page.id, ws2Page.id));
   });
 
+  test("changes the password of a page that is already protected on free", async () => {
+    const kept = await db
+      .insert(page)
+      .values({
+        workspaceId: OTHER_WORKSPACE_ID,
+        title: `${TEST_PREFIX}-kept-pw`,
+        slug: `${TEST_PREFIX}-kept-pw-slug`,
+        description: "Kept private by a downgrade",
+        customDomain: "",
+        accessType: "password",
+        password: "leaked",
+        allowIndex: false,
+      })
+      .returning()
+      .get();
+
+    const res = await connectRequest(
+      "UpdateStatusPage",
+      {
+        id: String(kept.id),
+        accessType: "PAGE_ACCESS_TYPE_PASSWORD_PROTECTED",
+        password: "fresh",
+      },
+      { "x-openstatus-key": String(OTHER_WORKSPACE_ID) },
+    );
+
+    expect(res.status).toBe(200);
+    const after = await db
+      .select()
+      .from(page)
+      .where(eq(page.id, kept.id))
+      .get();
+    expect(after).toMatchObject({ accessType: "password", password: "fresh" });
+
+    await db.delete(page).where(eq(page.id, kept.id));
+  });
+
   test("returns 403 when updating with AUTHENTICATED on free plan", async () => {
     const ws2Page = await db
       .insert(page)

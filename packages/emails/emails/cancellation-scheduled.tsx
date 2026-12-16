@@ -8,16 +8,33 @@ import { BILLING_URL } from "./plan-downgraded";
 export interface CancellationScheduledProps {
   plan: string;
   endsAt: Date;
-  /** Short plain-text lines, e.g. "2 status pages get deleted". */
-  losses: string[];
+  /** Switched off at `endsAt`, e.g. "11 monitors get paused". */
+  paused: string[];
+  /** Gone for good at `trimAt`, e.g. "2 status pages get deleted". */
+  trimmed: string[];
+  trimAt: Date;
 }
 
 export const CANCELLATION_SCHEDULED_SUBJECT = "Your openstatus cancellation";
 
+const Lines = ({ lines }: { lines: string[] }) => (
+  <>
+    {lines.map((line) => (
+      <span key={line}>
+        – {line}
+        <br />
+      </span>
+    ))}
+    <br />
+  </>
+);
+
 const CancellationScheduledEmail = ({
   plan,
   endsAt,
-  losses,
+  paused,
+  trimmed,
+  trimAt,
 }: CancellationScheduledProps) => {
   return (
     <Html>
@@ -35,17 +52,19 @@ const CancellationScheduledEmail = ({
         {formatDay(endsAt)}, nothing changes before then.
         <br />
         <br />
-        {losses.length > 0 ? (
+        {paused.length > 0 ? (
           <>
             On that day the workspace moves to the free plan, which means:
             <br />
-            {losses.map((loss) => (
-              <span key={loss}>
-                – {loss}
-                <br />
-              </span>
-            ))}
+            <Lines lines={paused} />
+          </>
+        ) : null}
+        {trimmed.length > 0 ? (
+          <>
+            Nothing is deleted right away. If you are not back by{" "}
+            {formatDay(trimAt)}, this follows:
             <br />
+            <Lines lines={trimmed} />
           </>
         ) : null}
         Changed your mind? You can{" "}
@@ -67,11 +86,9 @@ const CancellationScheduledEmail = ({
 CancellationScheduledEmail.PreviewProps = {
   plan: "team",
   endsAt: new Date("2026-09-25T00:00:00Z"),
-  losses: [
-    "1 status page gets deleted (Acme API)",
-    "11 monitors get paused",
-    "4 members lose access",
-  ],
+  paused: ["11 monitors get paused"],
+  trimmed: ["1 status page gets deleted (Acme API)", "4 members lose access"],
+  trimAt: new Date("2026-10-09T00:00:00Z"),
 } satisfies CancellationScheduledProps;
 
 export default CancellationScheduledEmail;

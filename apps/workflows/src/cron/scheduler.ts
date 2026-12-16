@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/node";
 import { Cause, Effect, Fiber, Schedule } from "effect";
 
 import { runSentryCron } from "../lib/sentry";
+import { runDowngradeTrimTick } from "./downgrade-trim";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
 import { runOAuthPruneTick } from "./oauth-prune";
@@ -73,7 +74,8 @@ export type ScheduledTask = {
  * at once: the outbox claim is atomic, drift repair is guarded by the same
  * compare-and-swap as a live check, retention deletes and the stale-delivery
  * reconciliation are idempotent, each incident reminder window is claimed in
- * Redis before it is sent, and the uptime freeze writes one write-once row per
+ * Redis before it is sent, a downgrade trim claims its grace row by deleting
+ * it, and the uptime freeze writes one write-once row per
  * monitor and month.
  */
 export const SCHEDULED_TASKS: ScheduledTask[] = [
@@ -131,6 +133,11 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "incident-reminders",
     expression: "*/10 * * * *",
     run: runIncidentRemindersTick,
+  },
+  {
+    name: "downgrade-trim",
+    expression: "52 * * * *",
+    run: () => runDowngradeTrimTick(),
   },
   {
     name: "uptime-freeze-daily",

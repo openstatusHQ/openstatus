@@ -3,10 +3,15 @@
 import { Actions } from "./_components/actions";
 import { Callout } from "./_components/callout";
 import { Footer } from "./_components/footer";
+import { formatLongDay, formatShortDay } from "./_components/format";
 import { Heading, Mono } from "./_components/heading";
 import { KeyValue } from "./_components/key-value";
 import { Layout } from "./_components/layout";
-import { type PlanLoss, planLossRows } from "./_components/plan-loss";
+import {
+  type PlanLoss,
+  pausedRows,
+  trimmedRows,
+} from "./_components/plan-loss";
 import { Signature } from "./_components/signature";
 
 export type PlanDowngradedReason =
@@ -19,6 +24,8 @@ export interface PlanDowngradedProps {
   /** Plan the workspace was on, e.g. "team". */
   previousPlan: string;
   loss: PlanLoss;
+  /** Until then a new subscription restores everything; after it, data is deleted. */
+  trimAt: Date;
   /** Defaults to `subscription_deleted`. */
   reason?: PlanDowngradedReason;
 }
@@ -37,15 +44,14 @@ export function planDowngradedSubject(props: PlanDowngradedProps): string {
     ? "Your trial ended"
     : "Your workspace is on the free plan";
   return pages > 0
-    ? `${lead} — ${pages} status page${pages === 1 ? "" : "s"} deleted`
+    ? `${lead} — ${pages} status page${pages === 1 ? " gets" : "s get"} deleted on ${formatShortDay(props.trimAt)}`
     : `${lead} — here is what changed`;
 }
 
 const PlanDowngradedEmail = (props: PlanDowngradedProps) => {
   const { loss } = props;
-  const rows = planLossRows(loss, true);
+  const toDelete = trimmedRows(loss, props.trimAt);
   const trial = isTrial(props);
-  const verb = trial ? "upgrading" : "re-subscribing";
   const intro =
     props.reason === "trial_ended"
       ? `Your ${props.previousPlan} trial ended without a payment method`
@@ -54,9 +60,9 @@ const PlanDowngradedEmail = (props: PlanDowngradedProps) => {
         : `Your ${props.previousPlan} subscription ended`;
   return (
     <Layout
-      preview={`What was removed, what survived, and how to ${
-        trial ? "upgrade" : "re-subscribe"
-      }.`}
+      preview={`Nothing is deleted yet. ${
+        trial ? "Upgrade" : "Re-subscribe"
+      } by ${formatShortDay(props.trimAt)} to get everything back.`}
       pill={{ tone: "neutral", label: trial ? "Trial" : "Account change" }}
       footer={<Footer reason={BILLING_FOOTER_REASON} />}
     >
@@ -67,27 +73,25 @@ const PlanDowngradedEmail = (props: PlanDowngradedProps) => {
           </>
         }
       >
-        {intro}, so the workspace was trimmed to what the free plan holds.
+        {intro}, so the paid features are switched off. Nothing has been deleted
+        yet.
       </Heading>
-      {loss.pagesDeleted.length > 0 ? (
-        <Callout title="Deleted status pages cannot be restored">
-          Everything else is reversible: paused monitors keep their history and
-          resume when you switch them back on, and {verb} lets you invite your
-          team again.
-        </Callout>
-      ) : (
-        <Callout title="No status page was deleted">
-          Paused monitors keep their history and resume when you switch them
-          back on, and {verb} lets you invite your team again.
-        </Callout>
-      )}
+      <Callout title={`You have until ${formatLongDay(props.trimAt)}`}>
+        {trial ? "Upgrade" : "Re-subscribe"} before then and we switch your
+        monitors, custom domain and SSO back on, as far as the new plan includes
+        them.
+        {toDelete.length > 0
+          ? " After that the workspace is trimmed to what the free plan holds, and what is deleted cannot be restored."
+          : " After that you switch them back on yourself."}
+      </Callout>
       <KeyValue
         rows={[
           {
             label: "Plan",
             value: `${props.previousPlan}${trial ? " trial" : ""} → free`,
           },
-          ...rows,
+          ...pausedRows(loss, true),
+          ...toDelete,
         ]}
       />
       <Actions
@@ -108,6 +112,7 @@ const PlanDowngradedEmail = (props: PlanDowngradedProps) => {
 PlanDowngradedEmail.PreviewProps = {
   workspaceSlug: "acme-dev",
   previousPlan: "team",
+  trimAt: new Date("2026-10-09T00:00:00Z"),
   loss: {
     monitorsDeactivated: 11,
     pagesDeleted: ["Acme API", "Acme EU"],

@@ -97,3 +97,18 @@ export const UpdateWorkspacePlanInput = z.object({
   reason: z.string().optional(),
 });
 export type UpdateWorkspacePlanInput = z.infer<typeof UpdateWorkspacePlanInput>;
+
+export const RestoreDowngradedWorkspaceInput = z.object({
+  restoreLimits: z.boolean().optional(),
+});
+export type RestoreDowngradedWorkspaceInput = z.infer<
+  typeof RestoreDowngradedWorkspaceInput
+>;
+
+export const TrimExpiredDowngradeInput = z.object({
+  workspaceId: z.number().int(),
+  now: z.date().optional(),
+});
+export type TrimExpiredDowngradeInput = z.infer<
+  typeof TrimExpiredDowngradeInput
+>;

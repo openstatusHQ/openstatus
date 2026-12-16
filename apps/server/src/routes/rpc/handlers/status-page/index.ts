@@ -617,20 +617,22 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
       if (hasAccessType) {
         nextAccessType = protoAccessTypeToDb(reqAccessType);
+        // Editing the protection a page already has needs no plan.
+        const switchesType = nextAccessType !== existing.accessType;
         if (reqAccessType === PageAccessType.PASSWORD_PROTECTED) {
-          checkPasswordProtectionLimit(limits);
+          if (switchesType) checkPasswordProtectionLimit(limits);
           const trimmedPassword = req.password?.trim() ?? "";
           if (!trimmedPassword) throw passwordRequiredError();
           nextPassword = trimmedPassword;
           nextAuthEmailDomains = undefined;
           nextAllowedIpRanges = undefined;
         } else if (reqAccessType === PageAccessType.AUTHENTICATED) {
-          checkEmailDomainProtectionLimit(limits);
+          if (switchesType) checkEmailDomainProtectionLimit(limits);
           nextAuthEmailDomains = validateAuthEmailDomains(req.authEmailDomains);
           nextPassword = null;
           nextAllowedIpRanges = undefined;
         } else if (reqAccessType === PageAccessType.IP_RESTRICTED) {
-          checkIpRestrictionLimit(limits);
+          if (switchesType) checkIpRestrictionLimit(limits);
           nextAllowedIpRanges = validateAllowedIpRanges(
             req.allowedIpRanges ?? "",
           );

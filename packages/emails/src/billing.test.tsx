@@ -25,17 +25,22 @@ import PlanDowngradedEmail, {
 import PlanEndingSoonEmail, {
   planEndingSoonSubject,
 } from "../emails/plan-ending-soon";
+import PlanRestoredEmail, {
+  planRestoredSubject,
+} from "../emails/plan-restored";
+import PlanTrimmedEmail from "../emails/plan-trimmed";
 import TrialEndingEmail, { trialEndingSubject } from "../emails/trial-ending";
 import {
   billingRecipients,
   planLossLines,
   reminderScheduledAt,
-  scheduleMemberAccessEnding,
   schedulePlanEndingSoon,
   sendCancellationScheduled,
+  sendMemberAccessEnding,
   sendMemberRemoved,
   sendOwnershipTransferred,
   sendPlanDowngraded,
+  sendPlanTrimmed,
   sendTrialEnding,
 } from "./billing";
 import { cancelScheduledEmail, delivery, resend, sendEmail } from "./send";
@@ -63,16 +68,25 @@ const nothing = {
 } satisfies PlanLoss;
 
 const endsAt = new Date("2026-09-25T00:00:00Z");
+const trimAt = new Date("2026-10-09T00:00:00Z");
 
 describe("billing templates", () => {
   test("plan-downgraded names deleted pages and counts everything else", async () => {
-    const props = { workspaceSlug: "acme-dev", previousPlan: "team", loss };
+    const props = {
+      workspaceSlug: "acme-dev",
+      previousPlan: "team",
+      loss,
+      trimAt,
+    };
     const html = await render(<PlanDowngradedEmail {...props} />);
     expect(html).toContain("ACCOUNT CHANGE");
     expect(html).toContain("acme-dev");
     expect(html).toContain("team → free");
     expect(html).toContain("Acme API, Acme EU");
-    expect(html).toContain("Deleted status pages cannot be restored");
+    expect(html).toContain("Nothing has been deleted yet");
+    expect(html).toContain("You have until Friday 9 October");
+    expect(html).toContain("what is deleted cannot be restored");
+    expect(html).toContain("Status pages that get deleted");
     expect(html).toContain("11 monitors, oldest stays active");
     expect(html).toContain("4 members");
     expect(html).toContain("status.acme.dev");
@@ -83,7 +97,7 @@ describe("billing templates", () => {
       'href="https://app.openstatus.dev/settings/billing"',
     );
     expect(planDowngradedSubject(props)).toBe(
-      "Your workspace is on the free plan — 2 status pages deleted",
+      "Your workspace is on the free plan — 2 status pages get deleted on 9 Oct",
     );
   });
 
@@ -92,15 +106,42 @@ describe("billing templates", () => {
       workspaceSlug: "acme-dev",
       previousPlan: "starter",
       loss: nothing,
+      trimAt,
     };
     const html = await render(<PlanDowngradedEmail {...props} />);
-    expect(html).toContain("No status page was deleted");
-    expect(html).not.toContain("Status pages deleted");
-    expect(html).not.toContain("Members removed");
+    expect(html).not.toContain("Trimmed on");
+    expect(html).not.toContain("Status pages that get deleted");
+    expect(html).not.toContain("Members that lose access");
     expect(html).not.toContain("SAML SSO");
     expect(planDowngradedSubject(props)).toBe(
       "Your workspace is on the free plan — here is what changed",
     );
+  });
+
+  test("one page and paused monitors: no trim is announced", async () => {
+    const pausedOnly = {
+      ...nothing,
+      monitorsDeactivated: 4,
+      keptPageTitle: "Acme",
+    };
+    const common = { workspaceSlug: "acme-dev", loss: pausedOnly, trimAt };
+    const mails = [
+      <PlanDowngradedEmail {...common} previousPlan="starter" />,
+      <PlanEndingSoonEmail {...common} plan="starter" endsAt={endsAt} />,
+      <TrialEndingEmail
+        {...common}
+        plan="starter"
+        trialEnd={endsAt}
+        trimAt={trimAt}
+        hasPaymentMethod={false}
+      />,
+    ];
+    for (const mail of mails) {
+      const html = await render(mail);
+      expect(html).toContain("4 monitors, oldest stays active");
+      expect(html).not.toContain("Trimmed on");
+      expect(html).not.toContain("is trimmed");
+    }
   });
 
   test("plan-downgraded after a trial says trial and offers upgrade", async () => {
@@ -108,6 +149,7 @@ describe("billing templates", () => {
       workspaceSlug: "acme-dev",
       previousPlan: "team",
       loss,
+      trimAt,
       reason: "trial_ended" as const,
     };
     const html = await render(<PlanDowngradedEmail {...props} />);
@@ -118,7 +160,7 @@ describe("billing templates", () => {
     expect(html).not.toContain("subscription ended");
     expect(html).not.toContain("Re-subscribe");
     expect(planDowngradedSubject(props)).toBe(
-      "Your trial ended — 2 status pages deleted",
+      "Your trial ended — 2 status pages get deleted on 9 Oct",
     );
 
     const cancelled = await render(
@@ -128,7 +170,13 @@ describe("billing templates", () => {
   });
 
   test("plan-ending-soon is dated and in the future tense", async () => {
-    const props = { workspaceSlug: "acme-dev", plan: "team", endsAt, loss };
+    const props = {
+      workspaceSlug: "acme-dev",
+      plan: "team",
+      endsAt,
+      trimAt,
+      loss,
+    };
     const html = await render(<PlanEndingSoonEmail {...props} />);
     expect(html).toContain("ACTION NEEDED");
     expect(html).toContain("Your team plan ends on Friday 25 September");
@@ -151,7 +199,7 @@ describe("billing templates", () => {
     const html = await render(<MemberAccessEndingEmail {...props} />);
     expect(html).toContain("HEADS UP");
     expect(html).toContain("You lose access to Acme on Friday 25 September");
-    expect(html).toContain("team subscription is cancelled");
+    expect(html).toContain("team subscription ended");
     expect(html).toContain("Fri 25 Sep 2026");
     expect(html).toContain("max@acme.dev, thibault@acme.dev");
     expect(html).toContain("you are a member of this workspace");
@@ -162,7 +210,7 @@ describe("billing templates", () => {
     const trial = await render(
       <MemberAccessEndingEmail {...props} reason="trial" owners={[]} />,
     );
-    expect(trial).toContain("team trial ends without a payment method");
+    expect(trial).toContain("team trial ended without a subscription");
     expect(trial).toContain("Ask a workspace owner");
     expect(trial).not.toContain("Ask to keep it");
   });
@@ -213,12 +261,14 @@ describe("billing templates", () => {
       <CancellationScheduledEmail
         plan="team"
         endsAt={endsAt}
-        losses={planLossLines(loss)}
+        trimAt={trimAt}
+        {...planLossLines(loss)}
       />,
     );
     expect(html).toContain("Fri 25 Sep 2026");
     expect(html).toContain("2 status pages get deleted (Acme API, Acme EU)");
     expect(html).toContain("4 members lose access");
+    expect(html).toContain("Fri 9 Oct 2026");
     expect(html).toContain("what made you cancel?");
     expect(html).toContain(
       'href="https://app.openstatus.dev/settings/billing"',
@@ -226,7 +276,13 @@ describe("billing templates", () => {
     expect(html).not.toContain("max-width:600px");
 
     const bare = await render(
-      <CancellationScheduledEmail plan="team" endsAt={endsAt} losses={[]} />,
+      <CancellationScheduledEmail
+        plan="team"
+        endsAt={endsAt}
+        trimAt={trimAt}
+        paused={[]}
+        trimmed={[]}
+      />,
     );
     expect(bare).not.toContain("moves to the free plan");
   });
@@ -236,6 +292,7 @@ describe("billing templates", () => {
       workspaceSlug: "acme-dev",
       plan: "starter",
       trialEnd: endsAt,
+      trimAt,
       hasPaymentMethod: false,
       loss,
     };
@@ -257,6 +314,7 @@ describe("billing templates", () => {
       workspaceSlug: "acme-dev",
       plan: "starter",
       trialEnd: endsAt,
+      trimAt,
       hasPaymentMethod: true,
       loss,
     };
@@ -277,6 +335,7 @@ describe("billing templates", () => {
         workspaceSlug="acme-dev"
         plan="starter"
         trialEnd={endsAt}
+        trimAt={trimAt}
         hasPaymentMethod={false}
         loss={nothing}
       />,
@@ -293,28 +352,32 @@ describe("billing templates", () => {
         monitorsDeactivated: 1,
         membersRemoved: 1,
       }),
-    ).toEqual([
-      "1 status page gets deleted (A)",
-      "1 monitor gets paused",
-      "1 member loses access",
-    ]);
+    ).toEqual({
+      paused: ["1 monitor gets paused"],
+      trimmed: ["1 status page gets deleted (A)", "1 member loses access"],
+    });
   });
 
   test("loss lines cover every destructive change", () => {
     expect(
       planLossLines({
         ...nothing,
+        keptPageTitle: "Acme",
         invitationsDeleted: 2,
         notificationsDeleted: 1,
         customDomains: ["a.dev", "b.dev"],
         sso: true,
       }),
-    ).toEqual([
-      "2 pending invitations get deleted",
-      "1 notification channel gets removed",
-      "the custom domains a.dev, b.dev are released",
-      "SAML SSO turns off",
-    ]);
+    ).toEqual({
+      paused: [
+        "the custom domains a.dev, b.dev are disconnected",
+        "SAML SSO turns off",
+      ],
+      trimmed: [
+        "2 pending invitations get deleted",
+        "1 notification channel gets removed",
+      ],
+    });
   });
 
   test("custom domain label follows the count", async () => {
@@ -322,18 +385,57 @@ describe("billing templates", () => {
       <PlanDowngradedEmail
         workspaceSlug="a"
         previousPlan="team"
+        trimAt={trimAt}
         loss={{ ...nothing, customDomains: ["a.dev"] }}
       />,
     );
-    expect(one).toContain("Custom domain released");
+    expect(one).toContain("Custom domain disconnected");
     const two = await render(
       <PlanDowngradedEmail
         workspaceSlug="a"
         previousPlan="team"
+        trimAt={trimAt}
         loss={{ ...nothing, customDomains: ["a.dev", "b.dev"] }}
       />,
     );
-    expect(two).toContain("Custom domains released");
+    expect(two).toContain("Custom domains disconnected");
+  });
+});
+
+describe("after the grace period", () => {
+  test("plan-restored lists what is back and what is left to do", async () => {
+    const props = {
+      workspaceSlug: "acme-dev",
+      plan: "starter",
+      monitorsResumed: 11,
+      customDomains: ["status.acme.dev"],
+      sso: false,
+      leftToDo: [],
+    };
+    const html = await render(<PlanRestoredEmail {...props} />);
+    expect(html).toContain("11 monitors");
+    expect(html).toContain("Custom domain reconnected");
+    expect(html).not.toContain("SAML SSO");
+    expect(html).not.toContain("Left for you to do");
+    expect(planRestoredSubject(props)).not.toContain("left to do");
+
+    const partial = { ...props, leftToDo: ["Add the domain again."] };
+    expect(await render(<PlanRestoredEmail {...partial} />)).toContain(
+      "Add the domain again.",
+    );
+    expect(planRestoredSubject(partial)).toContain("left to do");
+  });
+
+  test("plan-trimmed says a private page is public now", async () => {
+    const html = await render(
+      <PlanTrimmedEmail
+        workspaceSlug="acme-dev"
+        previousPlan="team"
+        loss={loss}
+      />,
+    );
+    expect(html).toContain("Acme API, Acme EU");
+    expect(html).toContain("Members removed");
   });
 });
 
@@ -402,6 +504,7 @@ describe("send plumbing", () => {
         workspaceSlug="acme-dev"
         plan="starter"
         trialEnd={endsAt}
+        trimAt={trimAt}
         hasPaymentMethod={false}
       />
     ),
@@ -455,89 +558,28 @@ describe("send plumbing", () => {
     expect(await cancelScheduledEmail("email_123")).toBe(false);
   });
 
-  test("scheduleMemberAccessEnding: 3 days ahead, 50 recipients per email", async () => {
-    const now = new Date(endsAt.getTime() - 10 * 86_400_000);
-    const ids = await scheduleMemberAccessEnding({
-      to: Array.from({ length: 60 }, (_, i) => `m${i}@acme.dev`),
-      eventId: "evt_1",
-      workspaceName: "Acme",
-      plan: "team",
-      endsAt,
-      reason: "cancellation",
-      owners: ["max@acme.dev"],
-      now,
-    });
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls.map((c) => c[0].to.length)).toEqual([50, 10]);
-    expect(send.mock.calls[0][0].scheduledAt).toBe("2026-09-22T00:00:00.000Z");
-    expect(send.mock.calls[1][1]).toEqual({
-      idempotencyKey: "stripe:evt_1:member-access-ending:1",
-    });
-    expect(ids.length).toBe(2);
-  });
-
-  test("scheduleMemberAccessEnding chunks a stable order across redeliveries", async () => {
+  test("sendMemberAccessEnding sends now, 50 recipients per email, in a stable order", async () => {
+    const to = Array.from({ length: 60 }, (_, i) => `m${i}@acme.dev`);
     const req = {
       eventId: "evt_1",
       workspaceName: "Acme",
       plan: "team",
-      endsAt,
-      reason: "trial" as const,
-      owners: [],
+      endsAt: trimAt,
+      reason: "cancellation" as const,
+      owners: ["max@acme.dev"],
     };
-    await scheduleMemberAccessEnding({
-      ...req,
-      to: ["b@acme.dev", "a@acme.dev"],
-    });
-    await scheduleMemberAccessEnding({
-      ...req,
-      to: ["a@acme.dev", "b@acme.dev"],
-    });
-    expect(send.mock.calls[0][0].to).toEqual(send.mock.calls[1][0].to);
-  });
-
-  test("scheduleMemberAccessEnding inside the lead window sends now, no ids", async () => {
-    const ids = await scheduleMemberAccessEnding({
-      to: ["a@acme.dev"],
-      eventId: "evt_1",
-      workspaceName: "Acme",
-      plan: "team",
-      endsAt,
-      reason: "trial",
-      owners: [],
-      now: new Date(endsAt.getTime() - 86_400_000),
-    });
-    expect(send).toHaveBeenCalledTimes(1);
+    await sendMemberAccessEnding({ ...req, to });
+    expect(send.mock.calls.map((c) => c[0].to.length)).toEqual([50, 10]);
     expect("scheduledAt" in send.mock.calls[0][0]).toBe(false);
-    expect(ids).toEqual([]);
-
-    const unscheduled = await scheduleMemberAccessEnding({
-      to: ["a@acme.dev"],
-      eventId: "evt_3",
-      workspaceName: "Acme",
-      plan: "team",
-      endsAt,
-      reason: "cancellation",
-      owners: [],
-      schedule: false,
-      now: new Date(endsAt.getTime() - 10 * 86_400_000),
+    expect(send.mock.calls[1][1]).toEqual({
+      idempotencyKey: "stripe:evt_1:member-access-ending:1",
     });
-    expect(send).toHaveBeenCalledTimes(2);
-    expect("scheduledAt" in send.mock.calls[1][0]).toBe(false);
-    expect(unscheduled).toEqual([]);
 
-    expect(
-      await scheduleMemberAccessEnding({
-        to: [],
-        eventId: "evt_2",
-        workspaceName: "Acme",
-        plan: "team",
-        endsAt,
-        reason: "trial",
-        owners: [],
-      }),
-    ).toEqual([]);
-    expect(send).toHaveBeenCalledTimes(2);
+    await sendMemberAccessEnding({ ...req, to: to.toReversed() });
+    expect(send.mock.calls[2][0].to).toEqual(send.mock.calls[0][0].to);
+
+    await sendMemberAccessEnding({ ...req, to: [] });
+    expect(send).toHaveBeenCalledTimes(4);
   });
 
   test("sendMemberRemoved chunks at Resend's 100-email batch limit", async () => {
@@ -579,6 +621,7 @@ describe("send plumbing", () => {
       eventId: "evt_1",
       workspaceSlug: "acme-dev",
       previousPlan: "team",
+      trimAt,
       loss,
     });
     const [payload, options] = send.mock.calls[0];
@@ -588,7 +631,7 @@ describe("send plumbing", () => {
     );
     expect(payload.replyTo).toBe("thibault@openstatus.dev");
     expect(payload.subject).toBe(
-      "Your workspace is on the free plan — 2 status pages deleted",
+      "Your workspace is on the free plan — 2 status pages get deleted on 9 Oct",
     );
     expect(options).toEqual({ idempotencyKey: "stripe:evt_1:plan-downgraded" });
   });
@@ -661,6 +704,7 @@ describe("send plumbing", () => {
       eventId: "evt_2",
       plan: "team",
       endsAt,
+      trimAt,
       loss,
     });
     const [payload, options] = send.mock.calls[0];
@@ -680,6 +724,7 @@ describe("send plumbing", () => {
       workspaceSlug: "acme-dev",
       plan: "team",
       endsAt,
+      trimAt,
       loss,
       now: new Date("2026-09-01T00:00:00Z"),
     });
@@ -700,6 +745,7 @@ describe("send plumbing", () => {
       workspaceSlug: "acme-dev",
       plan: "team",
       endsAt: new Date("2027-03-01T00:00:00Z"),
+      trimAt,
       loss,
       now: new Date("2026-09-01T00:00:00Z"),
     });
@@ -713,6 +759,7 @@ describe("send plumbing", () => {
       eventId: "evt_3",
       workspaceSlug: "acme-dev",
       trialEnd: endsAt,
+      trimAt,
       plan: "starter",
       hasPaymentMethod: false,
       loss,
@@ -726,12 +773,29 @@ describe("send plumbing", () => {
     expect(options).toEqual({ idempotencyKey: "stripe:evt_3:trial-ending" });
   });
 
+  test("sendPlanTrimmed stays quiet when nothing was removed", async () => {
+    const req = {
+      to: ["max@acme.dev"],
+      idempotencyKey: "k",
+      workspaceSlug: "acme-dev",
+      previousPlan: "team",
+    };
+    await sendPlanTrimmed({
+      ...req,
+      loss: { ...nothing, keptPageTitle: "Acme" },
+    });
+    expect(send).toHaveBeenCalledTimes(0);
+    await sendPlanTrimmed({ ...req, loss });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   test("no verb sends without recipients", async () => {
     await sendPlanDowngraded({
       to: [],
       eventId: "e",
       workspaceSlug: "a",
       previousPlan: "team",
+      trimAt,
       loss,
     });
     await sendMemberRemoved({
@@ -745,6 +809,7 @@ describe("send plumbing", () => {
       eventId: "e",
       workspaceSlug: "a",
       trialEnd: endsAt,
+      trimAt,
       plan: "starter",
       hasPaymentMethod: false,
     });

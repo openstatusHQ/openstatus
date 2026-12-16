@@ -31,7 +31,7 @@ export async function vercelFetch(path: string, init?: RequestInit) {
   });
 }
 
-export async function addDomainToVercel(domain: string) {
+export async function addDomainToVercel(domain: string): Promise<void> {
   const response = await vercelFetch(
     `/v9/projects/${env.PROJECT_ID_VERCEL}/domains?teamId=${env.TEAM_ID_VERCEL}`,
     {
@@ -43,11 +43,20 @@ export async function addDomainToVercel(domain: string) {
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     const code = error?.error?.code;
+    // Left behind by a failed release; callers checked that no page holds it.
+    if (code === "domain_already_in_use" && (await isOnOurProject(domain))) {
+      return;
+    }
     console.error("Failed to add domain to Vercel:", { domain, error });
     throw toDomainError(domain, code);
   }
+}
 
-  return response.json();
+async function isOnOurProject(domain: string): Promise<boolean> {
+  const response = await vercelFetch(
+    `/v9/projects/${env.PROJECT_ID_VERCEL}/domains/${encodeURIComponent(domain)}?teamId=${env.TEAM_ID_VERCEL}`,
+  );
+  return response.ok;
 }
 
 export const domainConfigResponseSchema = z.object({

@@ -16,6 +16,17 @@ export {
   previewWorkspaceDowngrade,
 } from "./downgrade";
 export {
+  DOWNGRADE_GRACE_DAYS,
+  type DowngradeGrace,
+  type DowngradeRestore,
+  downgradeTrimAt,
+  getDowngradeGrace,
+  listExpiredDowngradeGraces,
+  restoreDowngradedWorkspace,
+  startDowngradeGrace,
+  trimExpiredDowngrade,
+} from "./downgrade-grace";
+export {
   getTrialDaysLeft,
   isTrialEligibleWorkspace,
   listOwnedTrialWorkspaces,
@@ -36,6 +47,8 @@ export {
   ListWorkspaceOwnersInput,
   ListWorkspacesInput,
   OwnedWorkspacesInput,
+  RestoreDowngradedWorkspaceInput,
+  TrimExpiredDowngradeInput,
   UpdateWorkspaceLimitsInput,
   UpdateWorkspaceNameInput,
   UpdateWorkspacePlanInput,

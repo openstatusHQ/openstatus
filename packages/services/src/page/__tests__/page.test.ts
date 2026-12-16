@@ -34,6 +34,7 @@ import {
   updatePageCustomTheme,
   updatePageGeneral,
   updatePageLocales,
+  updatePagePasswordProtection,
   updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "../update";
@@ -1393,6 +1394,109 @@ describe("updatePageSubscriptionChannels", () => {
           input: { id: p.id, subscriptionChannels: [] },
         }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+});
+
+describe("page access on a plan without protection", () => {
+  const protections = [
+    {
+      accessType: "password",
+      stored: { password: "leaked" },
+      edit: { password: "fresh" },
+      saved: { password: "fresh" },
+    },
+    {
+      accessType: "email-domain",
+      stored: { authEmailDomains: "old.dev" },
+      edit: { authEmailDomains: ["new.dev"] },
+      saved: { authEmailDomains: "new.dev" },
+    },
+    {
+      accessType: "ip-restriction",
+      stored: { allowedIpRanges: "10.0.0.0/24" },
+      edit: { allowedIpRanges: ["10.0.1.0/24"] },
+      saved: { allowedIpRanges: "10.0.1.0/24" },
+    },
+  ] as const;
+
+  async function keptPage(
+    tx: DrizzleTx,
+    values: Partial<typeof pageTable.$inferInsert>,
+  ) {
+    return tx
+      .insert(pageTable)
+      .values({
+        workspaceId: freeCtx.workspace.id,
+        title: "Kept",
+        description: "",
+        slug: `${TEST_PREFIX}-kept`,
+        customDomain: "",
+        allowIndex: false,
+        ...values,
+      })
+      .returning()
+      .get();
+  }
+
+  test.each(protections)(
+    "$accessType: the existing one is editable, another is not",
+    async ({ accessType, stored, edit, saved }) => {
+      await withTestTransaction(async (tx) => {
+        const ctx = { ...freeCtx, db: tx };
+        const kept = await keptPage(tx, { accessType, ...stored });
+
+        await updatePagePasswordProtection({
+          ctx,
+          input: {
+            id: kept.id,
+            accessType,
+            ...edit,
+            ...("allowedIpRanges" in edit && {
+              allowedIpRanges: [...edit.allowedIpRanges],
+            }),
+            ...("authEmailDomains" in edit && {
+              authEmailDomains: [...edit.authEmailDomains],
+            }),
+            allowIndex: false,
+          },
+        });
+        expect(
+          await tx
+            .select()
+            .from(pageTable)
+            .where(eq(pageTable.id, kept.id))
+            .get(),
+        ).toMatchObject({ accessType, ...saved });
+
+        for (const other of protections) {
+          if (other.accessType === accessType) continue;
+          await expect(
+            updatePagePasswordProtection({
+              ctx,
+              input: {
+                id: kept.id,
+                accessType: other.accessType,
+                password: "x",
+                authEmailDomains: ["x.dev"],
+                allowedIpRanges: ["10.0.0.0/24"],
+              },
+            }),
+          ).rejects.toBeInstanceOf(LimitExceededError);
+        }
+      });
+    },
+  );
+
+  test("a public page cannot become protected", async () => {
+    await withTestTransaction(async (tx) => {
+      const kept = await keptPage(tx, { allowIndex: true });
+      await expect(
+        updatePagePasswordProtection({
+          ctx: { ...freeCtx, db: tx },
+          input: { id: kept.id, accessType: "password", password: "x" },
+        }),
+      ).rejects.toBeInstanceOf(LimitExceededError);
     });
   });
 });

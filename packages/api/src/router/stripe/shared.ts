@@ -1,3 +1,5 @@
+import { billingRecipients } from "@openstatus/emails";
+import { listWorkspaceOwners } from "@openstatus/services/workspace";
 import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 
@@ -138,8 +140,8 @@ export async function cancelSupersededSubscriptions(
   // active. A checkout still settling (`incomplete` — async payment method,
   // deferred 3DS) would otherwise leave the customer with nothing active, and
   // the `customer.subscription.deleted` fired by our own cancellation reads
-  // that as "they cancelled": `downgradeWorkspaceToFree` then hard-deletes
-  // pages, deactivates monitors and strips members on the way to free.
+  // that as "they cancelled": `startDowngradeGrace` then pauses monitors and
+  // releases domains, and the trim after it hard-deletes pages.
   if (current.status !== "active") return;
 
   for (const sub of subscriptions) {
@@ -180,6 +182,18 @@ export function customerIdOf(subscription: Stripe.Subscription) {
   return typeof subscription.customer === "string"
     ? subscription.customer
     : subscription.customer.id;
+}
+
+export async function getBillingRecipients(
+  workspaceId: number,
+  customerId: string,
+) {
+  const owners = await listWorkspaceOwners({ input: { workspaceId } });
+  const customer = await stripe.customers.retrieve(customerId);
+  return billingRecipients(
+    owners.map((owner) => owner.email),
+    customer.deleted ? null : customer.email,
+  );
 }
 
 export async function hasPaymentMethod(subscription: Stripe.Subscription) {

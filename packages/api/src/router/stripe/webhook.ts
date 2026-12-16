@@ -2,23 +2,21 @@ import { type EventProps, Events, setupAnalytics } from "@openstatus/analytics";
 import {
   billingRecipients,
   cancelScheduledEmail,
-  scheduleMemberAccessEnding,
   schedulePlanEndingSoon,
   sendCancellationScheduled,
-  sendMemberRemoved,
+  sendMemberAccessEnding,
   sendPlanDowngraded,
   sendTrialEnding,
-  stripeIdempotencyKey,
 } from "@openstatus/emails";
 import type { ServiceContext } from "@openstatus/services";
 import {
-  type DowngradeTrim,
-  downgradeWorkspaceToFree,
+  type DowngradePreview,
+  downgradeTrimAt,
   getWorkspaceByStripeId,
   listWorkspaceOwners,
   markWorkspaceTrialed,
   previewWorkspaceDowngrade,
-  updateWorkspacePlan,
+  startDowngradeGrace,
 } from "@openstatus/services/workspace";
 import { TRPCError } from "@trpc/server";
 import type Stripe from "stripe";
@@ -26,17 +24,18 @@ import { z } from "zod";
 
 import { removeDomainFromVercelIfUnused } from "../../lib/vercel";
 import { createTRPCRouter, publicProcedure } from "../../trpc";
+import { applySubscription } from "./apply-subscription";
 import {
   buildFromSubscriptionOrThrow,
   cancelSupersededSubscriptions,
   customerIdOf,
+  getBillingRecipients,
   getCurrentPeriodEnd,
   getCurrentSubscription,
   hasPaymentMethod,
   isNewerSubscription,
   listLiveSubscriptions,
   stripe,
-  syncedLimits,
   trialEndsAtOf,
 } from "./shared";
 import { billingProps, planChangeDirection, previousPlanOf } from "./utils";
@@ -61,12 +60,9 @@ const webhookProcedure = publicProcedure.input(
 // "plan ends in 3 days" reminder, so a resume can cancel it without a schema
 // change.
 const REMINDER_METADATA_KEY = "reminder_email_id";
-// Comma-separated: one scheduled email per 50 members.
+// Read only: subscriptions may still carry scheduled member reminders, which a
+// resume has to cancel.
 const MEMBER_REMINDER_METADATA_KEY = "member_reminder_email_ids";
-// Stripe caps a metadata value at 500 chars: 13 Resend ids (36 chars + comma).
-// Past that the warning goes out now, as an untracked schedule could not be
-// cancelled on resume.
-const MAX_SCHEDULED_MEMBERS = 13 * 50;
 
 /**
  * Cancels the scheduled owner and member reminders and clears the ids that
@@ -120,30 +116,12 @@ async function getOwnerEmails(workspaceId: number) {
   return owners.map((owner) => owner.email);
 }
 
-async function getBillingRecipients(workspaceId: number, customerId: string) {
-  const owners = await getOwnerEmails(workspaceId);
-  const customer = await stripe.customers.retrieve(customerId);
+function toPlanLoss(preview: DowngradePreview) {
   return {
-    to: billingRecipients(owners, customer.deleted ? null : customer.email),
-    owners: billingRecipients(owners),
-  };
-}
-
-function toPlanLoss(
-  trim: DowngradeTrim,
-  customDomains: string[],
-  sso: boolean,
-) {
-  return {
-    monitorsDeactivated: trim.monitorsDeactivated,
-    pagesDeleted: trim.pagesDeleted,
-    keptPageTitle: trim.keptPageTitle,
-    notificationsDeleted: trim.notificationsDeleted,
-    invitationsDeleted: trim.invitationsDeleted,
+    ...preview,
     // the count, not the notifiable emails: members without one still left
-    membersRemoved: trim.membersRemovedCount,
-    customDomains,
-    sso,
+    membersRemoved: preview.membersRemovedCount,
+    sso: preview.ssoEnabled,
   };
 }
 
@@ -188,18 +166,26 @@ async function sendCancellationEmails(args: {
 }) {
   const { ws, customerId, current, plan, eventId } = args;
   const endsAt = getCurrentPeriodEnd(current);
-  const { to, owners } = await getBillingRecipients(ws.id, customerId);
+  const trimAt = downgradeTrimAt(endsAt);
+  const to = await getBillingRecipients(ws.id, customerId);
   const preview = await previewWorkspaceDowngrade({
     ctx: {
       workspace: ws,
       actor: { type: "system", job: "stripe-subscription-updated" },
     },
   });
-  const loss = toPlanLoss(preview, preview.customDomains, preview.ssoEnabled);
+  const loss = toPlanLoss(preview);
 
   // Independent: a failed confirmation must not suppress the reminder.
   try {
-    await sendCancellationScheduled({ to, eventId, plan, endsAt, loss });
+    await sendCancellationScheduled({
+      to,
+      eventId,
+      plan,
+      endsAt,
+      trimAt,
+      loss,
+    });
   } catch (err) {
     console.error("Failed to send cancellation confirmation:", err);
   }
@@ -210,31 +196,12 @@ async function sendCancellationEmails(args: {
     workspaceSlug: ws.slug,
     plan,
     endsAt,
+    trimAt,
     loss,
   });
-  let memberIds: string[] = [];
-  try {
-    memberIds = await scheduleMemberAccessEnding({
-      to: preview.membersRemoved,
-      eventId,
-      workspaceName: ws.name || ws.slug,
-      plan,
-      endsAt,
-      reason: "cancellation",
-      owners,
-      schedule: preview.membersRemoved.length <= MAX_SCHEDULED_MEMBERS,
-    });
-  } catch (err) {
-    console.error("Failed to schedule member-access-ending emails:", err);
-  }
+  if (!reminderId) return;
 
-  const metadata: Record<string, string> = {};
-  if (reminderId) metadata[REMINDER_METADATA_KEY] = reminderId;
-  if (memberIds.length > 0) {
-    metadata[MEMBER_REMINDER_METADATA_KEY] = memberIds.join(",");
-  }
-  if (Object.keys(metadata).length === 0) return;
-
+  const metadata = { [REMINDER_METADATA_KEY]: reminderId };
   const updated = await stripe.subscriptions.update(current.id, { metadata });
   // A resume handled while we were scheduling found no id to cancel. The
   // update response is the state after our write, so undo the reminders here.
@@ -353,19 +320,14 @@ export const webhookRouter = createTRPCRouter({
     // changes too, so let the audit no-op-skip drop rows where nothing
     // tracked changed. The `stripe-subscription-updated` actor id still
     // identifies the source on the rows that do land.
-    await updateWorkspacePlan({
+    await applySubscription({
       ctx: {
         workspace: ws,
         actor: { type: "system", job: "stripe-subscription-updated" },
       },
-      input: {
-        plan: built.plan,
-        subscriptionId: current.id,
-        endsAt: getCurrentPeriodEnd(current),
-        paidUntil: getCurrentPeriodEnd(current),
-        trialEndsAt: trialEndsAtOf(current),
-        limits: syncedLimits(current, built),
-      },
+      subscription: current,
+      built,
+      eventId: opts.input.event.id,
     });
 
     // Best-effort: the one place the raw event is read instead of live state.
@@ -519,17 +481,12 @@ export const webhookRouter = createTRPCRouter({
       actor: { type: "system", job: "stripe-session-completed" },
     };
 
-    await updateWorkspacePlan({
+    await applySubscription({
       ctx: wsCtx,
-      input: {
-        plan: built.plan,
-        subscriptionId: subscription.id,
-        endsAt: getCurrentPeriodEnd(subscription),
-        paidUntil: getCurrentPeriodEnd(subscription),
-        trialEndsAt: trialEndsAtOf(subscription),
-        limits: syncedLimits(subscription, built),
-        reason: isTrial ? "trial_started" : "checkout_session_completed",
-      },
+      subscription,
+      built,
+      eventId: opts.input.event.id,
+      reason: isTrial ? "trial_started" : "checkout_session_completed",
     });
 
     if (isTrial) {
@@ -609,7 +566,7 @@ export const webhookRouter = createTRPCRouter({
           console.error("Failed to preview trial downgrade:", err);
           return undefined;
         });
-    const { to, owners } = await getBillingRecipients(ws.id, customerId);
+    const to = await getBillingRecipients(ws.id, customerId);
     const trialEnd = new Date(subscription.trial_end * 1000);
     const plan = ws.plan ?? "starter";
     await sendTrialEnding({
@@ -619,29 +576,9 @@ export const webhookRouter = createTRPCRouter({
       trialEnd,
       plan,
       hasPaymentMethod: withCard,
-      loss: preview
-        ? toPlanLoss(preview, preview.customDomains, preview.ssoEnabled)
-        : undefined,
+      loss: preview ? toPlanLoss(preview) : undefined,
+      trimAt: downgradeTrimAt(trialEnd),
     });
-
-    // Best-effort: a failed member warning must not fail the webhook. Sent
-    // now, never scheduled: nothing stores the id to cancel it later.
-    if (preview) {
-      try {
-        await scheduleMemberAccessEnding({
-          to: preview.membersRemoved,
-          eventId: opts.input.event.id,
-          workspaceName: ws.name || ws.slug,
-          plan,
-          endsAt: trialEnd,
-          reason: "trial",
-          owners,
-          schedule: false,
-        });
-      } catch (err) {
-        console.error("Failed to send member-access-ending emails:", err);
-      }
-    }
 
     await trackForWorkspaceOwner({
       ws,
@@ -683,10 +620,9 @@ export const webhookRouter = createTRPCRouter({
       return;
     }
 
-    // System actor — no user is attributable to an involuntary Stripe
-    // cancellation. The service verb runs the whole trim in one audited
-    // transaction; a failed audit insert rolls the downgrade back and the
-    // webhook returns non-2xx so Stripe retries.
+    // System actor: no user is attributable to an involuntary cancellation. A
+    // failed audit insert rolls the downgrade back, and the non-2xx makes
+    // Stripe retry.
     const ctx: ServiceContext = {
       workspace: ws,
       actor: { type: "system", job: "stripe-subscription-deleted" },
@@ -705,12 +641,12 @@ export const webhookRouter = createTRPCRouter({
         : "trial_ended"
       : "subscription_deleted";
 
-    const { customDomains, ssoDisabled, trimmed } =
-      await downgradeWorkspaceToFree({ ctx, input: { reason } });
+    const started = await startDowngradeGrace({ ctx, input: { reason } });
+    if (!started) return;
+    const { preview, trimAt } = started;
 
-    // Best-effort after commit: owners must know what the cascade removed, and
-    // removed members that they lost access, but a mail failure must not fail
-    // the webhook into Stripe retries — nor one mail suppress the other.
+    // Best-effort after commit: a mail failure must not fail the webhook into
+    // Stripe retries, nor one mail suppress the other.
     const eventId = opts.input.event.id;
     let owners: Array<string | null> = [];
     try {
@@ -721,28 +657,31 @@ export const webhookRouter = createTRPCRouter({
         eventId,
         workspaceSlug: ws.slug,
         previousPlan: ws.plan ?? "paid",
-        loss: toPlanLoss(trimmed, customDomains, ssoDisabled),
+        loss: toPlanLoss(preview),
+        trimAt,
         reason,
       });
     } catch (err) {
       console.error("Failed to send plan-downgraded email:", err);
     }
     try {
-      await sendMemberRemoved({
-        to: trimmed.membersRemoved,
-        idempotencyKey: stripeIdempotencyKey(eventId, "member-removed"),
+      await sendMemberAccessEnding({
+        to: preview.membersRemoved,
+        eventId,
         workspaceName: ws.name || ws.slug,
-        reason: "downgrade",
+        plan: ws.plan ?? "paid",
+        endsAt: trimAt,
+        reason: reason === "subscription_deleted" ? "cancellation" : "trial",
         owners: billingRecipients(owners),
       });
     } catch (err) {
-      console.error("Failed to send member-removed emails:", err);
+      console.error("Failed to send member-access-ending emails:", err);
     }
 
     // Free plan has no custom-domain feature — release each domain on Vercel
     // unless another workspace's page still holds it. Best-effort after
     // commit: a Vercel error must not fail the webhook into Stripe retries.
-    for (const domain of customDomains) {
+    for (const domain of preview.customDomains) {
       try {
         await removeDomainFromVercelIfUnused(domain);
       } catch (err) {
