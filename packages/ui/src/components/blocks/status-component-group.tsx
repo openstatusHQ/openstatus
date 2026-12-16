@@ -11,7 +11,6 @@ import {
   CollapsibleTrigger,
 } from "@openstatus/ui/components/ui/collapsible";
 import { cn } from "@openstatus/ui/lib/utils";
-import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /**
@@ -22,7 +21,6 @@ import { useEffect, useState } from "react";
  * - Group title
  * - Aggregate status label (e.g., "Operational", "Degraded")
  * - Status icon with appropriate color
- * - Chevron that turns when the group is open
  * - Expandable/collapsible content area for grouped monitors
  *
  * **Key Features**:
@@ -159,10 +157,6 @@ export function StatusComponentGroup({
           <div className="flex shrink-0 items-center gap-2">
             <StatusComponentStatus className="text-sm" />
             <StatusComponentIcon />
-            <ChevronDown
-              aria-hidden
-              className="text-muted-foreground group-hover/component:text-foreground size-4 transition-transform duration-200 ease-out group-data-[state=open]/component:rotate-180 motion-reduce:transition-none"
-            />
           </div>
         </CollapsibleTrigger>
         <CollapsibleContent
