@@ -335,7 +335,7 @@ override created, and source degraded are optional and off by default.
 | Table | Holds |
 | --- | --- |
 | `on_call_slack_mirror` | Workspace, nullable `schedule_id`, Slack team ID, channel ID, cached name, enabled, connection state (`needs_reconnect`) |
-| `on_call_page_event` | Append-only page timeline: kind, actor, surface, payload, time |
+| `on_call_page_event` | Append-only page timeline: `id` (autoincrement so audit `entityId` is never reused after purge), `page_id`, `kind`, `surface`/source, actor, typed `payload`, `created_at`; indexed by `(page_id, created_at, id)`. Every append emits `on_call_page_event.create` in the same transaction; rows are never updated and are deleted only by retention purge (batched, no per-row audit) or page cascade |
 | `on_call_slack_anchor` | Root message pointer per mirror and page: channel ID, `root_ts`, message metadata with page ID |
 | `outbox` row, kind `oncall.slack.mirror` | One row per mirror and event: dedup key, subject key, ordering key, status, attempts, deadline, error |
 
@@ -652,9 +652,10 @@ workspace.
 
 Separate:
 
-- **Source type:** adapter definition. Only generic webhook exists.
-- **Source instance:** workspace-owned connection with its own secret and mapping.
-- **Event:** one received delivery.
+- **Source type:** adapter definition. Only generic webhook exists (provider templates are UI presets).
+- **Source instance:** `on_call_event_source`, workspace-owned connection with its own secret and mapping.
+- **Event:** `on_call_source_event`, one received delivery, normalized fields only.
+- **Parse failure:** `on_call_parse_failure`, invalid payload record: reason, source, time, payload hash, no body.
 - **Alert:** stable condition shared by open, update, and resolve events.
 
 Every event belongs to one source instance. Every page belongs to one source
@@ -827,18 +828,29 @@ Source detail shows:
 - Activation blocked while the workspace has no Ready device.
 
 Normalized fields and failure reasons are shown. Raw payloads are not displayed
-in the MVP. Delay transport: when a step fires, its next escalation wait is persisted as
-`next_escalation_at` and a delayed `oncall.escalation` outbox row
-(`delaySeconds: 300`, `deadlineSeconds: 120`). The `apps/workflows` `oncall`
-lane (`pollMs: 1000`) claims the due row and calls the services verb
-`advanceEscalation(pageId, expectedStep)`, which compare-and-sets on page state
-and resolves the roster active at fire time. Acknowledge/resolve cancel the
-escalation subject row; a terminal failure for all devices of a step cancels it
-and advances immediately. A minute `oncall-escalation-sweep` scheduler task
-catches expired or missing rows using `next_escalation_at`. No Cloud Tasks and
-no primary cron paging.
+in the MVP. Readiness is defined in [§8](#8-device-readiness).
 
-Readiness is defined in [§8](#8-device-readiness).
+#### Audit boundary for inbound provider events
+
+Inbound provider deliveries are operational data, not audit-log entries:
+
+- Accepted normalized events live in `on_call_source_event` (90 days, 90-day
+  class in §12.2); invalid records live in `on_call_parse_failure` (30 days, no
+  body); dedupe identity lives 30 days (§12.2).
+- No `emitAudit` row per accepted delivery, duplicate, parse failure, auth
+  failure, replay rejection, disabled-source rejection, rate-limit rejection,
+  push delivery attempt, or outbox row. These use source counters
+  (last auth/validation error, duplicate count, route miss count, rejected
+  count) and the event log.
+- Provider source configuration changes are audited:
+  `on_call_event_source.create` / `.update` (mapping, severity routes,
+  enable/disable, credential rotation/revocation; deletion only if a delete
+  source action is added — MVP exposes disable instead). `secret` and
+  `previousSecret` are redacted to `[redacted]` in audit snapshots while
+  `changed_fields` still records the rotation. Source secret rotation grace is
+  24 h.
+- This is the documented "system ingest / delivery bookkeeping" exception in
+  the repo audit conventions, alongside status-page subscriber ingest.
 
 ### 4.11 Open items
 
@@ -917,6 +929,17 @@ Device readiness changes the wait, not the step order.
 - Accepted delivery without acknowledgement keeps the five-minute delay.
 - A terminal failure for every device of a step counts as no acknowledgement.
 - With no secondary, keep the page open and show the unreachable warning.
+
+Delay transport: when a step fires, its next escalation wait is persisted as
+`next_escalation_at` and a delayed `oncall.escalation` outbox row
+(`delaySeconds: 300`, `deadlineSeconds: 120`). The `apps/workflows` `oncall`
+lane (`pollMs: 1000`) claims the due row and calls the services verb
+`advanceEscalation(pageId, expectedStep)`, which compare-and-sets on page state
+and resolves the roster active at fire time. Acknowledge/resolve cancel the
+escalation subject row; a terminal failure for all devices of a step cancels it
+and advances immediately. A minute `oncall-escalation-sweep` scheduler task
+catches expired or missing rows using `next_escalation_at`. No Cloud Tasks and
+no primary cron paging.
 
 Readiness is defined in [§8](#8-device-readiness).
 
@@ -1192,6 +1215,94 @@ role-gated with future permissions. Raw payloads are not displayed in the MVP.
 | Slack mirror timeline | Yes. Read-only copy of the same facts |
 | Slack mirror delivery error | Warning only, never a delivery failure |
 | Configuration audit view | Deferred |
+
+#### Page timeline audit
+
+The page timeline (`on_call_page_event`) mirrors `incident_event`:
+
+- **Append-only rows.** `on_call_page_event` holds `id` (autoincrement so audit
+  `entityId` is never reused after retention deletes), `page_id` (FK cascade),
+  `kind`, `surface`/source, actor (`actor_user_id` nullable + source/source_ref),
+  typed `payload`, and `created_at`, indexed on `(page_id, created_at, id)`.
+  Rows are never updated; deletion is only the batched retention purge (no
+  per-row audit) or page cascade deletion. Step snapshot, delivery attempt and
+  outbox rows are bookkeeping and are not audited individually.
+- **Single writer.** `appendOnCallPageEvent(tx, ctx, args)` in
+  `packages/services/src/on-call/internal.ts` is the only insert path. It writes
+  the row and, on the same transaction, calls `emitAudit`:
+  ```ts
+  await emitAudit(tx, ctx, {
+    action: "on_call_page_event.create",
+    entityType: "on_call_page_event",
+    entityId: event.id,
+    after: event,
+    metadata: { pageId: args.pageId, kind: args.kind },
+  });
+  ```
+- **Audit catalog has create only for `on_call_page_event`.** No update/delete
+  variants exist; `optionalMetadata: true` covers `{ pageId, kind }`.
+- **Parent page transitions audit too.** Following the incident pattern,
+  `on_call_page` has audit actions `create` and `update` (page created by
+  system/webhook; step fired, ack, resolve, reopen, severity update are
+  `update` with `before`/`after`). A transition emits `on_call_page.update` and
+  appends the timeline event (`on_call_page_event.create`). A duplicate timer,
+  retry, or ack/resolve no-op writes neither row. No page delete in MVP; if
+  added, emit `on_call_page.delete` and bulk-delete events without per-event
+  delete audit (as `deleteIncident` does).
+- **Reads stay separate.** The page timeline is read from `on_call_page_event`
+  by services verbs and is visible to every workspace member per the matrix
+  above. The audit log is read through the audit-log read path/scope/window; it
+  is not rendered as the timeline and is not surfaced in the dashboard in the
+  MVP. Audit rows outlive page events (180 days vs 90 days).
+- **Payload allowlist.** `payload` is small typed metadata only: ids, step
+  positions, target user id, actor/ack surface, outcome codes, counts, warning
+  reasons. Never raw event payload, source/previous secret, phone number, push
+  token, or provider diagnostics. Secrets/phone/push tokens are redacted in
+  audit snapshots and absent from timeline payloads.
+
+#### Audit catalog and root-doc handoff
+
+Proposed catalog entities/verbs for on-call (all append-only timeline entries
+and internal configuration are in `docs/EVENTS.md` **"Audited entities without
+events"**; no on-call customer webhook event family exists in the MVP):
+
+| Audit entity | Verbs | Redacted fields | Notes |
+| --- | --- | --- | --- |
+| `on_call_page` | `create`, `update` | | lifecycle transitions; no delete in MVP |
+| `on_call_page_event` | `create` | | append-only timeline |
+| `on_call_schedule` | `create`, `update` | | one schedule per workspace |
+| `on_call_shift_series` | `create`, `update`, `delete` | | recurrence series edits |
+| `on_call_shift` | `create`, `update`, `delete` | | dated shifts, exceptions, cancel |
+| `on_call_override` | `create`, `delete` | | `delete` is member cancel; self-removal creates an override; expiry is passive (no delete/audit row) |
+| `on_call_event_source` | `create`, `update` | `secret`, `previousSecret` | disable/rotate are `update`; route/mapping changes audited; add `delete` only if a delete-source action is added |
+| `on_call_slack_mirror` | `create`, `update` | | connect, disconnect-as-disable, reconnect are `update`; add `delete` only if a mirror-delete action is added |
+| `on_call_device` / `on_call_contact` (mobile/voice) | define when built | `phone`, push token if stored | mobile in MVP, close with build |
+| `on_call_retention` | `create` | | one system row per purge run (run id) with per-class counts |
+
+Documentation scope for this plan update is only `apps/on-call/docs/plans/`.
+The implementation PR must add the corresponding rows/columns to root
+`docs/AUDIT_LOGS.md` and `docs/EVENTS.md` (outside this plan folder) or
+`pnpm check:audit-logs` / `pnpm check:events` will fail; the tables above are the
+verbatim handoff content. Inbound provider event persistence/dedupe/counter and
+delivery/outbox writes get the documented inline lint reason under
+`openstatus/services-mutation-guards` and a row in the root "Mutations without
+an audit row" list when those docs are updated.
+
+#### Audit acceptance scenarios
+
+1. Acknowledge emits `on_call_page.update` and `on_call_page_event.create` in one
+   transaction; duplicate ack/resolve writes neither.
+2. Step fired/unreachable/terminal delivery failure appends a page event and its
+   `on_call_page_event.create` audit row with system actor.
+3. Inbound accepted delivery, duplicate, parse failure, auth failure and push
+   attempt write no audit row; source create/update/rotate does.
+4. Rotating a source secret redacts `secret`/`previousSecret` while
+   `changed_fields` shows the rotation.
+5. Retention purge deletes page events older than 90 days without per-row delete
+   audits, writes one `on_call_retention.create` system row, and leaves audit
+   rows through 180 days.
+6. Page event payloads contain no raw payload, secret, phone number, push token,
+   or provider diagnostics.
 
 Responder is an assignment. In the MVP every workspace member may configure the
 schedule, acknowledge, resolve, and view the page timeline.
@@ -2008,11 +2119,11 @@ beta.
 | Class | Example | Sensitivity |
 | --- | --- | --- |
 | Raw webhook payload | Full provider JSON | Highest. May contain PII, hostnames, secrets. **Not stored in the MVP** |
-| Normalized event | Action, severity, title, summary, time | Medium |
-| Parse failure record | Reason, source, time, payload hash | Low, if no body is kept |
-| Page, step, delivery history | Who was paged, when, delivery result | Medium. Names and times |
+| Normalized event (`on_call_source_event`) | Action, severity, title, summary, time | Medium |
+| Parse failure record (`on_call_parse_failure`) | Reason, source, time, payload hash | Low, if no body is kept |
+| Page, step, delivery history (`on_call_page_event` timeline + delivery rows) | Who was paged, when, delivery result | Medium. Names and times |
 | Audit log | Configuration and page actions | Medium |
-| Dedupe identity | Provider event id hash | Low |
+| Dedupe identity (per source) | Provider event id hash | Low |
 | Device token | Hashed token, device metadata | High if leaked |
 | Source signing secret | Current secret, previous secret, grace expiry | High. Credential |
 | Slack mirror outbox | Channel ID, message timestamp, status; dead letters | Low |
@@ -2024,9 +2135,9 @@ beta.
 | Data | Retention |
 | --- | --- |
 | Raw webhook payload | Never stored in MVP |
-| Normalized event | 90 days |
-| Parse failure record | 30 days (reason, source, time, payload hash; no body) |
-| Page, step, delivery | 90 days |
+| Normalized event (`on_call_source_event`) | 90 days |
+| Parse failure record (`on_call_parse_failure`) | 30 days (reason, source, time, payload hash; no body) |
+| Page, step, delivery (`on_call_page_event` timeline included) | 90 days |
 | Audit log | 180 days |
 | Dedupe identity | 30 days |
 | Revoked device token | 30 days |
@@ -2091,8 +2202,8 @@ not an authentication failure.
   construction (delete by age and class).
 - Overlapping runs are safe because workflows' scheduler can run tasks on both
   machines at once; no separate lease table is required.
-- Every purge writes one system audit row with counts per class following
-  `docs/AUDIT_LOGS.md` conventions.
+- Every purge writes one `on_call_retention.create` system audit row with counts
+  per class following `docs/AUDIT_LOGS.md` conventions.
 - Health reports the last successful purge and rows removed; a failed purge is a
   health warning, not a silent log line.
 - Support can count expired rows without deleting them (read verb).
@@ -2102,6 +2213,14 @@ not an authentication failure.
   posted stay in Slack under Slack's retention.
 - A verified phone number is deleted by the member-removal hook when the member
   leaves the workspace (same hook revokes their device tokens), not on a timer.
+- Retention purge deletes `on_call_page_event` rows older than 90 days in
+  batches without per-row delete audit; the audit rows remain through their
+  180-day retention and purge writes one aggregate system audit row
+  (`on_call_retention.create`) with counts per class.
+- Inbound provider events (`on_call_source_event` 90 days,
+  `on_call_parse_failure` 30 days) are purged as data classes; no per-delivery
+  audit row is created. Source configuration mutations are audited with
+  redacted secrets (§6.7, §4.10).
 
 ### 12.8 Security and compliance
 
@@ -2220,9 +2339,11 @@ Platform/third-party setup does not block the dashboard/services/workflows base.
 
 #### M1 — Schedule calendar, dashboard shell, platform wiring
 
-- On-call tables + migration in `packages/db`.
+- On-call tables + migration in `packages/db` (including `on_call_page_event`).
 - On-call services modules in `packages/services` and tRPC router in
   `packages/api` (dashboard `/api/trpc/lambda` + `protectedProcedure`).
+- Audit catalog entries for schedule/shift/series/override/config entities and
+  root-doc handoff list recorded in [§6.7](#67-audit-visibility).
 - Outbox kind definitions and `apps/workflows` `oncall` lane skeleton.
 - Dashboard shell and overview using existing session + workspace resolution.
 - One-time shifts.
@@ -2272,6 +2393,9 @@ works.
 - Immutable step snapshots across shift and override boundaries.
 - Restart safety (persisted due time, claim/lease, compare-and-set).
 - Page list and page detail with the full timeline.
+- `appendOnCallPageEvent` single writer: timeline row + `on_call_page_event.create`
+  audit in the same transaction; page transition audits (`on_call_page.create/update`);
+  inbound source events not audited.
 - Readiness warnings and source activation gate on Ready devices.
 
 **Evidence:** primary does not answer; secondary is paged; acknowledgement stops
@@ -2656,6 +2780,10 @@ Choose one:
 | Source payload limits | Request body 1 MiB; mapped title 512 chars; summary 2 KiB |
 | Dead letters | 90 days (engine constant), documented exception; mirror settled rows 30 days |
 | Raw payload | Never stored and not displayed in MVP |
+| Page timeline naming | `on_call_page_event` append-only timeline; inbound normalized events `on_call_source_event`; source config `on_call_event_source`; invalid payloads `on_call_parse_failure` |
+| Page timeline audit | Every append goes through `appendOnCallPageEvent` and emits `on_call_page_event.create` on the same transaction (mirrors `incident_event`); page transition emits `on_call_page.update`; create-only event action; audit 180 days vs timeline 90 days |
+| Inbound provider event audit | No per-row audit for deliveries, duplicates, parse/auth/replay failures or delivery attempts; only source config mutations audited (secrets redacted); event data retained 90 days, parse failures 30 days, dedupe 30 days |
+| Audit log retention | 180 days |
 | Delivery diagnostics | Summary in MVP; provider-level detail deferred |
 | Readiness | Computed live; never stored as a flag |
 | Unready responder | Warn and require confirmation; never block shift save |
@@ -2687,6 +2815,7 @@ Choose one:
 | Voice provider | Voice beta build | Twilio Programmable Voice; no recording |
 | DTMF acknowledgement | Post-beta | Not in beta; voice is delivery only |
 | Mobile app decisions | Mobile build | In MVP; open build questions in [§16.3](#163-mobile-app-tbd-questions): multiple devices, capability set, resolve, roster placement, test page targeting, self-removal reason, offline ack queue, Android full-screen intent, permanent iOS ceiling, mobile app location, Expo push client, handoff/deep links, external dependencies |
+| Services scope literal for on-call reads | First on-call services PR | `packages/services` read verbs must call `requireScope`; choose an allowed literal/group registration while API-key on-call scopes stay deferred and unexposed |
 
 ### 15.3 Risks
 
@@ -2720,8 +2849,9 @@ Choose one:
 
 History documents (`PRD.md`, `DESIGN.md`, `TECH.md`, `PLAN.md`, the numbered
 `00`–`14` plans, and `plans/README.md`) are frozen and carry superseded /
-consolidated banners. Do not edit their bodies. The only exception is extending
-the known-stale list in `TECH.md`'s superseded banner.
+consolidated banners. Do not edit their bodies or banners. Newly discovered
+stale parts are recorded in this plan; documentation changes for planning live
+only in `apps/on-call/docs/plans/`.
 
 Current truth lives in this plan, `EVENT_SOURCES.md`, and `INDEX.md`:
 
@@ -2772,6 +2902,7 @@ Finish with delivery milestones that have named owners and capacity.
 | [3.11](#311-acceptance-scenarios) | Schedule calendar (14) |
 | [4.12](#412-acceptance-scenarios) | Event sources (15) |
 | [5.10](#510-acceptance-scenarios) | Escalation and pages (17) |
+| [6.7](#67-audit-visibility) | Audit visibility and page timeline audit (6) |
 | [6.10](#610-product-acceptance-scenarios) | Acknowledgement awareness (10) |
 | [7.10](#710-acceptance-scenarios) | Mobile and push (12) |
 | [8.9](#89-acceptance-scenarios) | Device readiness (16) |
