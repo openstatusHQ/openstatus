@@ -1,6 +1,9 @@
 import { StatusBannerTabsTrigger } from "@openstatus/ui/components/blocks/status-banner";
 import { StatusBlankTitle } from "@openstatus/ui/components/blocks/status-blank";
-import { StatusComponentLatencySkeleton } from "@openstatus/ui/components/blocks/status-component";
+import {
+  StatusComponentLatencySkeleton,
+  StatusComponentTitle,
+} from "@openstatus/ui/components/blocks/status-component";
 import { StatusEventTitle } from "@openstatus/ui/components/blocks/status-events";
 import { StatusContent } from "@openstatus/ui/components/blocks/status-layout";
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
@@ -106,7 +109,23 @@ export function StatusLatencyLabel({
   return (
     <span
       data-slot="status-latency-label"
-      className={cn("text-muted-foreground/70", className)}
+      className={cn("text-muted-foreground/70 max-sm:sr-only", className)}
+      {...props}
+    />
+  );
+}
+
+/** A monitor name that wraps to two lines on phones instead of truncating. */
+export function StatusMonitorTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof StatusComponentTitle>) {
+  return (
+    <StatusComponentTitle
+      className={cn(
+        "max-sm:line-clamp-2 max-sm:wrap-break-word max-sm:whitespace-normal",
+        className,
+      )}
       {...props}
     />
   );

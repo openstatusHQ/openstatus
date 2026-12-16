@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "@openstatus/icons";
 import {
   StatusComponentIcon,
   StatusComponentStatus,
@@ -44,24 +45,28 @@ export function StatusComponentGroup({
     <Collapsible
       defaultOpen={defaultOpen}
       className={cn(
-        "-mx-3",
-        "bg-muted/50 hover:border-border/50 data-[state=open]:border-border/50 data-[state=open]:bg-muted/50 rounded-lg border border-transparent",
+        "bg-muted/50 hover:border-border/50 data-[state=open]:border-border/50 rounded-lg border border-transparent",
         className,
       )}
     >
       <CollapsibleTrigger
         className={cn(
           "group/component flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 font-mono font-medium",
-          "cursor-pointer",
+          "hover:bg-muted cursor-pointer transition-colors duration-150 motion-reduce:transition-none",
+          "focus-visible:ring-ring/50 outline-none focus-visible:ring-3",
           className,
         )}
         data-variant={status}
         {...props}
       >
-        {title}
-        <div className="flex items-center gap-2">
+        <span className="min-w-0 truncate">{title}</span>
+        <div className="flex shrink-0 items-center gap-2">
           <StatusComponentStatus className="text-sm" />
           <StatusComponentIcon />
+          <ChevronDown
+            aria-hidden
+            className="text-muted-foreground group-hover/component:text-foreground size-4 transition-transform duration-200 ease-out group-data-[state=open]/component:rotate-180 motion-reduce:transition-none"
+          />
         </div>
       </CollapsibleTrigger>
       <CollapsibleContent
