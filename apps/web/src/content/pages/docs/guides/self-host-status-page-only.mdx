@@ -8,7 +8,7 @@ faq:
   - question: "Should I self-host my status page?"
     answer: "Self-host if you need the status page inside your own network, have compliance rules about where incident data lives, or want to run it at infrastructure cost rather than per-seat pricing. Do not self-host if the page is your primary outage communication channel and it would share infrastructure with the systems it reports on - a status page that goes down with your product is worse than no status page."
   - question: "Can I self-host only the status page, without monitoring?"
-    answer: "Yes. The lightweight Docker Compose stack runs four services - database, one-shot migration runner, dashboard, and status page - and omits automated monitoring, analytics, the API server, and private location probes. It suits teams who already have monitoring elsewhere and manage incidents manually."
+    answer: "Yes. The lightweight Docker Compose stack runs five services - database, one-shot migration runner, background worker, dashboard, and status page - and omits automated monitoring, analytics, the API server, and private location probes. It suits teams who already have monitoring elsewhere and manage incidents manually."
   - question: "Is self-hosting a status page free?"
     answer: "The software is free and open-source under AGPL-3.0, but running it is not. You pay for the host, the storage backing the database, TLS certificates and a domain, plus your own time for upgrades, backups, and keeping the thing online. For a status page specifically, that last item is the real cost, because it has to stay up precisely when the rest of your infrastructure does not."
   - question: "Where should I host a self-hosted status page?"
@@ -46,7 +46,7 @@ You want a status page to communicate incidents and maintenance to your users, b
 
 ## Solution
 
-openstatus provides a lightweight Docker Compose setup that runs only 4 services: a database, a one-shot migration runner, the dashboard, and the status page. This is ideal for teams who only want to self-host the status page without monitoring, or for teams that manage incidents manually using external monitoring tools.
+openstatus provides a lightweight Docker Compose setup that runs only 5 services: a database, a one-shot migration runner, a background worker, the dashboard, and the status page. This is ideal for teams who only want to self-host the status page without monitoring, or for teams that manage incidents manually using external monitoring tools.
 
 ## Lightweight vs full
 
@@ -56,6 +56,7 @@ The lightweight stack strips away all monitoring infrastructure. Here's what eac
 |---------|------|-------------|
 | Status page | Yes | Yes |
 | Dashboard | Yes | Yes |
+| Subscriber notifications | Yes | Yes |
 | Database (libSQL) | Yes | Yes |
 | Automated monitoring | Yes | **No** |
 | Analytics & charts (Tinybird) | Yes | **No** |
@@ -94,7 +95,7 @@ If you need automated monitoring, follow the [full self-hosting guide](/docs/gui
       ```bash
       openssl rand -base64 32
       ```
-    - `RESEND_API_KEY` — required for magic link login emails. Get a key from [resend.com](https://resend.com).
+    - `RESEND_API_KEY` — required for magic link login emails and subscriber notification emails. Get a key from [resend.com](https://resend.com).
 
     Optionally, you can configure GitHub or Google OAuth providers by filling in the `AUTH_GITHUB_*` or `AUTH_GOOGLE_*` variables in the same file.
 
@@ -155,6 +156,7 @@ If you need automated monitoring, follow the [full self-hosting guide](/docs/gui
 |---------|-----------|-----------|---------|
 | libsql | openstatus-libsql | 8080 | Database (HTTP API) |
 | db-migrate | openstatus-db-migrate | — | One-shot database migration (exits after completion) |
+| workflows | openstatus-workflows | — | Background worker, delivers subscriber notifications |
 | dashboard | openstatus-dashboard | 3000 | Admin interface |
 | status-page | openstatus-status-page | 3001 | Public status page |
 
@@ -176,6 +178,11 @@ docker compose -f docker-compose-lightweight.yaml logs <service-name>
 
 **Magic link emails not arriving:** Verify that `RESEND_API_KEY` is set correctly in `.env.docker`.
 
+**Subscribers are not notified:** The `workflows` service sends the notifications the dashboard queues. Check that it is healthy and that `RESEND_API_KEY` is set:
+```bash
+docker compose -f docker-compose-lightweight.yaml logs workflows
+```
+
 **Dashboard shows errors on first load:** The `db-migrate` service may still be running. Check its status:
 ```bash
 docker compose -f docker-compose-lightweight.yaml ps
@@ -193,7 +200,7 @@ Self-host if you need the status page inside your own network, have compliance r
 
 <Details summary="Can I self-host only the status page, without monitoring?">
 
-Yes. The lightweight Docker Compose stack runs four services — database, one-shot migration runner, dashboard, and status page — and omits automated monitoring, analytics, the API server, and private location probes. It suits teams who already have monitoring elsewhere and manage incidents manually.
+Yes. The lightweight Docker Compose stack runs five services — database, one-shot migration runner, background worker, dashboard, and status page — and omits automated monitoring, analytics, the API server, and private location probes. It suits teams who already have monitoring elsewhere and manage incidents manually.
 
 </Details>
 

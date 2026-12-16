@@ -7,7 +7,6 @@ import {
 } from "@openstatus/db/src/schema";
 import {
   afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -40,14 +39,6 @@ const TEST_PREFIX = "svc-status-report-outbox-test";
 
 let ctx: ServiceContext;
 let pageId: number;
-
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
-function setFlag(on: boolean) {
-  if (on) processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
-  else delete processEnv.OPENSTATUS_FEATURES;
-}
 
 function withoutSubscribers(c: ServiceContext): ServiceContext {
   return {
@@ -107,21 +98,13 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 beforeEach(() => {
   dispatchStatusReportUpdate.mockClear();
 });
 
-afterEach(() => {
-  setFlag(false);
-});
-
-describe("flag on", () => {
-  beforeEach(() => setFlag(true));
-
+describe("status report subscriber notifications", () => {
   test("createStatusReport with notify writes one fan-out row", async () => {
     await withTestTransaction(async (tx) => {
       const { initialUpdate } = await create({ ...ctx, db: tx }, true);
@@ -270,33 +253,6 @@ describe("flag on", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]?.orderingKey).toBe(`page:${pageId}`);
       expect(dispatchStatusReportUpdate).not.toHaveBeenCalled();
-    });
-  });
-});
-
-describe("flag off", () => {
-  test("notify is accepted and ignored", async () => {
-    await withTestTransaction(async (tx) => {
-      const { initialUpdate } = await create({ ...ctx, db: tx }, true);
-      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(0);
-    });
-  });
-
-  test("notifyStatusReport dispatches inline", async () => {
-    await withTestTransaction(async (tx) => {
-      const c = { ...ctx, db: tx };
-      const { initialUpdate } = await create(c, true);
-
-      const notified = await notifyStatusReport({
-        ctx: c,
-        input: { statusReportUpdateId: initialUpdate.id },
-      });
-
-      expect(notified).toBe(true);
-      expect(dispatchStatusReportUpdate).toHaveBeenCalledExactlyOnceWith(
-        initialUpdate.id,
-      );
-      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(0);
     });
   });
 });

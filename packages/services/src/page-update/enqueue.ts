@@ -8,24 +8,12 @@ import {
 import { enqueue, forgetMany } from "@openstatus/outbox";
 
 import type { DB, ServiceContext } from "../context";
-import { isFeatureEnabled } from "../features";
-import type { Workspace } from "../types";
 import {
   type PageUpdateType,
   pageOrderingKey,
   pageUpdateFanout,
   pageUpdateSubjectKey,
 } from "./kinds";
-
-/**
- * While the flag exists, the outbox path runs only for workspaces it lists,
- * or for every workspace when `OPENSTATUS_FEATURES` names the flag.
- */
-export function isSubscriberOutboxEnabled(
-  workspace: Pick<Workspace, "id">,
-): boolean {
-  return isFeatureEnabled(workspace, "subscriber-outbox");
-}
 
 /** The columns of an update row its subject key is built from. */
 export type PageUpdateRef = { id: number; createdAt: Date | null };
@@ -79,11 +67,7 @@ export async function enqueuePageUpdateFanoutIfCurrent(
   return enqueuePageUpdateFanout(args);
 }
 
-/**
- * The mutations' `notify`: enqueues only when it is set and the flag is on.
- * With the flag off `notify` is ignored and callers dispatch through
- * `notifyStatusReport` / `notifyMaintenance` as before.
- */
+/** The mutations' `notify`: enqueues only when it is set. */
 export async function enqueuePageUpdateOnNotify(args: {
   tx: DB;
   ctx: ServiceContext;
@@ -93,7 +77,7 @@ export async function enqueuePageUpdateOnNotify(args: {
   pageId: number | null;
 }): Promise<boolean> {
   const { notify, ...rest } = args;
-  if (!notify || !isSubscriberOutboxEnabled(args.ctx.workspace)) return false;
+  if (!notify) return false;
   return enqueuePageUpdateFanout(rest);
 }
 
@@ -104,7 +88,7 @@ const subjectKeysOf = (type: PageUpdateType, updates: PageUpdateRef[]) =>
 
 /**
  * On the caller's transaction, so nothing is sent for an update that no longer
- * exists. Not gated on the flag, so it runs for every workspace.
+ * exists.
  */
 export async function forgetPageUpdateDeliveries(args: {
   tx: DB;

@@ -7,7 +7,6 @@ import {
 } from "@openstatus/db/src/schema";
 import {
   afterAll,
-  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -40,14 +39,6 @@ const TEST_PREFIX = "svc-maintenance-outbox-test";
 
 let ctx: ServiceContext;
 let pageId: number;
-
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
-function setFlag(on: boolean) {
-  if (on) processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
-  else delete processEnv.OPENSTATUS_FEATURES;
-}
 
 function withoutSubscribers(c: ServiceContext): ServiceContext {
   return {
@@ -108,22 +99,13 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 beforeEach(() => {
   dispatchMaintenanceUpdate.mockClear();
-  setFlag(false);
 });
 
-afterEach(() => {
-  setFlag(false);
-});
-
-describe("flag on", () => {
-  beforeEach(() => setFlag(true));
-
+describe("maintenance subscriber notifications", () => {
   test("createMaintenance with notify writes one fan-out row", async () => {
     await withTestTransaction(async (tx) => {
       const { initialUpdate } = await create({ ...ctx, db: tx }, true);
@@ -291,33 +273,6 @@ describe("flag on", () => {
 
       expect(await enqueueAs(initialUpdate)).toBe(true);
       expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(1);
-    });
-  });
-});
-
-describe("flag off", () => {
-  test("notify is accepted and ignored", async () => {
-    await withTestTransaction(async (tx) => {
-      const { initialUpdate } = await create({ ...ctx, db: tx }, true);
-      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(0);
-    });
-  });
-
-  test("notifyMaintenance dispatches inline", async () => {
-    await withTestTransaction(async (tx) => {
-      const c = { ...ctx, db: tx };
-      const { initialUpdate } = await create(c, true);
-
-      const notified = await notifyMaintenance({
-        ctx: c,
-        input: { maintenanceUpdateId: initialUpdate.id },
-      });
-
-      expect(notified).toBe(true);
-      expect(dispatchMaintenanceUpdate).toHaveBeenCalledExactlyOnceWith(
-        initialUpdate.id,
-      );
-      expect(await rowsFor(tx, initialUpdate.id)).toHaveLength(0);
     });
   });
 });

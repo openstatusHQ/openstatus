@@ -22,8 +22,7 @@ import {
 
 import { app } from "../../../../index";
 
-// With the `subscriber-outbox` flag on, an RPC publish with `notify` writes
-// the update's fan-out row once (the mutation's; the handler's notify call is
+// An RPC publish with `notify` writes the update's fan-out row once (the mutation's; the handler's notify call is
 // a no-op on the same key) and dispatches nothing inline.
 
 const subscriptionSpies = (globalThis as Record<string, unknown>)
@@ -31,11 +30,6 @@ const subscriptionSpies = (globalThis as Record<string, unknown>)
   dispatchStatusReportUpdate: Mock;
   dispatchMaintenanceUpdate: Mock;
 };
-
-// The flag is read from the env at call time; it is on for this whole file.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
 
 const TEST_PREFIX = "rpc-subscriber-outbox-test";
 
@@ -107,8 +101,6 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 beforeEach(() => {
@@ -116,7 +108,7 @@ beforeEach(() => {
   subscriptionSpies.dispatchMaintenanceUpdate.mockClear();
 });
 
-describe("StatusReportService with the flag on", () => {
+describe("StatusReportService", () => {
   test("create and add-update with notify enqueue one fan-out row each, nothing inline", async () => {
     const created = await connectRequest(
       "status_report.v1.StatusReportService",
@@ -166,7 +158,7 @@ describe("StatusReportService with the flag on", () => {
   });
 });
 
-describe("MaintenanceService with the flag on", () => {
+describe("MaintenanceService", () => {
   test("create and add-update with notify enqueue one fan-out row each, nothing inline", async () => {
     const from = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const created = await connectRequest(
