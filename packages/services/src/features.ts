@@ -2,11 +2,7 @@ import type { ServiceContext } from "./context";
 import { ForbiddenError } from "./errors";
 import type { Workspace } from "./types";
 
-const featureWorkspaces = {
-  // Monitor alerts are written to the generic `outbox` instead of
-  // `notification_outbox`. Removed with the legacy store and drainer.
-  "monitor-outbox": [1, 3],
-} satisfies Record<string, ReadonlyArray<number>>;
+const featureWorkspaces = {} satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;
 

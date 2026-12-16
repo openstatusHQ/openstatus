@@ -14,15 +14,8 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   type WorkspaceFixture,
   createWorkspaceFixture,
-  withTestTransaction,
 } from "../../../test/helpers";
-import type { DB } from "../../context";
-import {
-  claimNotificationTrigger,
-  listOutboxRowsWithoutTrigger,
-  listTriggersWithoutOutboxRow,
-  pruneNotificationOutbox,
-} from "../index.ts";
+import { pruneNotificationOutbox } from "../index.ts";
 
 let fixture: WorkspaceFixture;
 
@@ -58,64 +51,15 @@ function outboxRow(args: {
   };
 }
 
-async function pair(tx: DB) {
-  const m = await createMonitor(fixture.workspace.id, {}, tx);
-  const n = await createNotification(fixture.workspace.id, {}, tx);
+async function pair() {
+  const m = await createMonitor(fixture.workspace.id);
+  const n = await createNotification(fixture.workspace.id);
   return { monitorId: m.id, notificationId: n.id };
 }
 
-describe("outbox shadow", () => {
-  test("lists each side's rows that the other side lacks, since the cutoff", async () => {
-    await withTestTransaction(async (tx) => {
-      const since = Date.now() - 60_000;
-      const now = Math.floor(Date.now() / 1000);
-      const matched = await pair(tx);
-      const outboxOnly = await pair(tx);
-      const triggerOnly = await pair(tx);
-      const stale = await pair(tx);
-
-      await tx
-        .insert(notificationOutbox)
-        .values([
-          outboxRow({ ...matched, cronTimestamp: since + 1, createdAt: now }),
-          outboxRow({ ...outboxOnly, cronTimestamp: since, createdAt: now }),
-          outboxRow({ ...stale, cronTimestamp: since - 1, createdAt: now }),
-        ])
-        .run();
-      for (const input of [
-        { ...matched, cronTimestamp: since + 1 },
-        { ...triggerOnly, cronTimestamp: since + 2 },
-      ]) {
-        await claimNotificationTrigger({ input, db: tx });
-      }
-
-      const missingTrigger = await listOutboxRowsWithoutTrigger({
-        since,
-        db: tx,
-      });
-      const missingOutbox = await listTriggersWithoutOutboxRow({
-        since,
-        db: tx,
-      });
-      const mine = new Set(
-        [matched, outboxOnly, triggerOnly, stale].map((p) => p.monitorId),
-      );
-      const own = <T extends { monitorId: number | null }>(rows: T[]) =>
-        rows.filter((r) => r.monitorId !== null && mine.has(r.monitorId));
-
-      expect(own(missingTrigger)).toEqual([
-        { ...outboxOnly, cronTimestamp: since },
-      ]);
-      expect(own(missingOutbox)).toEqual([
-        { ...triggerOnly, cronTimestamp: since + 2 },
-      ]);
-    });
-  });
-});
-
 describe("pruneNotificationOutbox", () => {
   test("deletes only rows created before each cutoff", async () => {
-    const p = await pair(db);
+    const p = await pair();
     // epoch-adjacent timestamps: no real row is this old
     await db
       .insert(notificationOutbox)

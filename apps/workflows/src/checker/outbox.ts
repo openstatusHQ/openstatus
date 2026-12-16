@@ -25,11 +25,13 @@ import {
   loadSmsQuotaBlocked,
 } from "@openstatus/services/notification";
 import * as Sentry from "@sentry/node";
-import { Effect, Exit, Queue } from "effect";
+import { Effect, Exit } from "effect";
 
 import { env } from "../env";
 import { checkerAudit } from "../utils/audit-log";
 import { providerToFunction } from "./utils";
+
+// Delivers rows left in `notification_outbox`; alerts are written to `outbox`.
 
 const logger = getLogger(["workflow"]);
 // `workflow` drops info: the delivery lines reach Axiom through this category
@@ -81,7 +83,6 @@ type DeliveryOutcome =
       kind: "retry";
       row: OutboxRow;
       error: string;
-      delayMs: number;
       nextAttemptAt: number;
     }
   | { kind: "dead"; row: OutboxRow; error: string };
@@ -93,8 +94,6 @@ export type DrainSummary = {
   released: number;
   retried: number;
   dead: number;
-  /** Time until the earliest backoff this drain wrote, so the caller can wake. */
-  nextRetryMs: number | null;
 };
 
 let shuttingDown = false;
@@ -177,7 +176,7 @@ async function loadDeps(rows: OutboxRow[]): Promise<DeliveryDeps> {
   ];
   const smsBlocked = await loadSmsQuotaBlocked({ workspaceIds: smsWorkspaces });
 
-  // only after a workspace moved back from the generic outbox
+  // a machine on the previous deploy can write here after a newer one moved on
   const pendingInGeneric = await oldestPendingInGenericOutbox(rows);
 
   return { monitors, notifications, incidents, smsBlocked, pendingInGeneric };
@@ -258,7 +257,6 @@ function retryOrDead(row: OutboxRow, error: string): DeliveryOutcome {
     kind: "retry",
     row,
     error,
-    delayMs,
     nextAttemptAt: Math.ceil((Date.now() + delayMs) / 1000),
   };
 }
@@ -268,8 +266,7 @@ async function commitDelivered(rows: OutboxRow[]): Promise<void> {
   await settleDeliveredOutboxRows(rows);
 
   // Best-effort: the rows are settled and the triggers written. Throwing here
-  // would abort the rest of the drain's commits and take the consumer loop down
-  // with it, for a telemetry write.
+  // would abort the rest of the drain's commits, for a telemetry write.
   try {
     await Promise.all(
       rows.map((row) =>
@@ -365,7 +362,6 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
       released: 0,
       retried: 0,
       dead: 0,
-      nextRetryMs: null,
     };
   }
 
@@ -414,10 +410,6 @@ async function runDrain(options: DrainOptions): Promise<DrainSummary> {
     released: released.length,
     retried: retried.length,
     dead: dead.length,
-    nextRetryMs:
-      retried.length === 0
-        ? null
-        : Math.min(...retried.map((outcome) => outcome.delayMs)),
   };
 }
 
@@ -460,7 +452,7 @@ export async function sweepExpiredOutbox(): Promise<{
   return { deadLettered: abandoned.length, discarded: neverOwned.length };
 }
 
-/** Drains until the queue is empty, so one wake-up clears a whole burst. */
+/** Drains until the queue is empty, so one run clears a whole burst. */
 export async function drainUntilEmpty(
   options: DrainOptions = {},
 ): Promise<DrainSummary> {
@@ -471,7 +463,6 @@ export async function drainUntilEmpty(
     released: 0,
     retried: 0,
     dead: 0,
-    nextRetryMs: null,
   };
 
   const resolved: DrainOptions = {
@@ -488,56 +479,10 @@ export async function drainUntilEmpty(
     total.released += summary.released;
     total.retried += summary.retried;
     total.dead += summary.dead;
-    if (summary.nextRetryMs !== null) {
-      total.nextRetryMs =
-        total.nextRetryMs === null
-          ? summary.nextRetryMs
-          : Math.min(total.nextRetryMs, summary.nextRetryMs);
-    }
     if (summary.claimed < (resolved.limit ?? CLAIM_LIMIT)) break;
   }
 
   return total;
-}
-
-const wakeQueue = Effect.runSync(Queue.make<number>());
-
-/** The durable state is the outbox row; this only decides when we look. */
-export function enqueueOutbox(ids: number[]): void {
-  for (const id of ids) {
-    Queue.offerUnsafe(wakeQueue, id);
-  }
-}
-
-const retryTimers = new Set<ReturnType<typeof setTimeout>>();
-
-/**
- * The backoff is already durable in `next_attempt_at` and the safety-net cron
- * would find it; this only makes the wait match the backoff instead of the cron.
- */
-function scheduleRetryWake(delayMs: number): void {
-  if (shuttingDown) return;
-  const timer = setTimeout(() => {
-    retryTimers.delete(timer);
-    Queue.offerUnsafe(wakeQueue, 0);
-  }, delayMs);
-  retryTimers.add(timer);
-}
-
-export function startOutboxConsumer(): void {
-  const loop = Effect.gen(function* () {
-    while (!shuttingDown) {
-      yield* Queue.takeAll(wakeQueue);
-      const summary = yield* Effect.promise(() => drainUntilEmpty());
-      if (summary.nextRetryMs !== null) scheduleRetryWake(summary.nextRetryMs);
-    }
-  });
-
-  void Effect.runPromise(loop).catch((error) => {
-    logger.error("Outbox consumer stopped", {
-      error_message: errorMessage(error),
-    });
-  });
 }
 
 /**
@@ -546,9 +491,6 @@ export function startOutboxConsumer(): void {
  */
 export async function shutdownOutbox(graceMs?: number): Promise<void> {
   shuttingDown = true;
-  for (const timer of retryTimers) clearTimeout(timer);
-  retryTimers.clear();
-  await Effect.runPromise(Queue.shutdown(wakeQueue));
   await waitForDrains(graceMs ?? env().NOTIFICATION_TIMEOUT_MS + 5_000);
 
   // Anything still sending keeps its lease: the provider call can succeed after

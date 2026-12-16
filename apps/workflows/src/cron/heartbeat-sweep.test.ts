@@ -7,7 +7,7 @@ import {
   monitorHeartbeatState,
   monitorIncidentTable,
   monitorMaintenanceWindow,
-  notificationOutbox,
+  outbox,
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
@@ -20,6 +20,10 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import {
+  type MonitorNotificationPayload,
+  monitorSubjectKey,
+} from "@openstatus/services/notification";
 import {
   afterAll,
   afterEach,
@@ -69,6 +73,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db
     .delete(monitorMaintenanceWindow)
     .where(eq(monitorMaintenanceWindow.workspaceId, workspaceId))
@@ -144,12 +149,14 @@ async function openIncidents(monitorId: number) {
     .all();
 }
 
-async function outboxFor(monitorId: number) {
-  return db
-    .select()
-    .from(notificationOutbox)
-    .where(eq(notificationOutbox.monitorId, monitorId))
+async function alertsOf(monitorId: number) {
+  const rows = await db
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(eq(outbox.subjectKey, monitorSubjectKey(monitorId)))
+    .orderBy(outbox.id)
     .all();
+  return rows.map((row) => row.payload as MonitorNotificationPayload);
 }
 
 describe("handleHeartbeatSweepCron", () => {
@@ -165,8 +172,8 @@ describe("handleHeartbeatSweepCron", () => {
     expect(incidents[0]?.startedAt?.getTime()).toBe(
       Math.floor((lastPing + HOUR_MS + GRACE_MS) / 1000) * 1000,
     );
-    const outbox = await outboxFor(row.id);
-    expect(outbox.map((r) => r.eventType)).toEqual(["alert"]);
+    const alerts = await alertsOf(row.id);
+    expect(alerts.map((r) => r.eventType)).toEqual(["alert"]);
   });
 
   test("a second sweep does not alert again", async () => {
@@ -175,7 +182,7 @@ describe("handleHeartbeatSweepCron", () => {
     await handleHeartbeatSweepCron();
     await handleHeartbeatSweepCron();
 
-    expect(await outboxFor(row.id)).toHaveLength(1);
+    expect(await alertsOf(row.id)).toHaveLength(1);
     expect(await openIncidents(row.id)).toHaveLength(1);
   });
 
@@ -189,7 +196,7 @@ describe("handleHeartbeatSweepCron", () => {
 
     expect(await statusOf(row.id)).toBe("active");
     expect(await openIncidents(row.id)).toHaveLength(0);
-    const events = (await outboxFor(row.id)).map((r) => r.eventType).sort();
+    const events = (await alertsOf(row.id)).map((r) => r.eventType);
     expect(events).toEqual(["alert", "recovery"]);
   });
 
@@ -206,9 +213,7 @@ describe("handleHeartbeatSweepCron", () => {
     expect(incidents[0]?.startedAt?.getTime()).toBe(
       Math.floor(failedAt / 1000) * 1000,
     );
-    expect((await outboxFor(row.id)).map((r) => r.eventType)).toEqual([
-      "alert",
-    ]);
+    expect((await alertsOf(row.id)).map((r) => r.eventType)).toEqual(["alert"]);
 
     await ping(row.id, Date.now());
     await handleHeartbeatSweepCron();
@@ -225,14 +230,14 @@ describe("handleHeartbeatSweepCron", () => {
     await handleHeartbeatSweepCron();
 
     expect(await statusOf(row.id)).toBe("error");
-    expect(await outboxFor(row.id)).toHaveLength(1);
+    expect(await alertsOf(row.id)).toHaveLength(1);
   });
 
   test("a heartbeat on time is left alone", async () => {
     const row = await createHeartbeat(Date.now());
     await handleHeartbeatSweepCron();
     expect(await statusOf(row.id)).toBe("active");
-    expect(await outboxFor(row.id)).toHaveLength(0);
+    expect(await alertsOf(row.id)).toHaveLength(0);
   });
 
   test("a heartbeat waiting for its first ping never alerts", async () => {
@@ -245,7 +250,7 @@ describe("handleHeartbeatSweepCron", () => {
     await handleHeartbeatSweepCron();
 
     expect(await statusOf(row.id)).toBe("active");
-    expect(await outboxFor(row.id)).toHaveLength(0);
+    expect(await alertsOf(row.id)).toHaveLength(0);
   });
 
   test("a paused heartbeat is skipped", async () => {
@@ -339,7 +344,7 @@ describe("handleHeartbeatSweepCron", () => {
 
     await handleHeartbeatSweepCron(now);
     expect(await statusOf(row.id)).toBe("active");
-    expect(await outboxFor(row.id)).toHaveLength(0);
+    expect(await alertsOf(row.id)).toHaveLength(0);
 
     await handleHeartbeatSweepCron(to + 1000);
     expect(await statusOf(row.id)).toBe("error");

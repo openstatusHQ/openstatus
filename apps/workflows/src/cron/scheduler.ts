@@ -85,7 +85,7 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: handleOutboxDrainCron,
   },
   {
-    // Separate from the monitor outbox's task, so neither delays the other.
+    // Separate from the `notification_outbox` task, so neither delays the other.
     name: "generic-outbox-drain",
     expression: "* * * * *",
     run: handleGenericOutboxDrainCron,

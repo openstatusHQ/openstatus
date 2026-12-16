@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { dispose, getLogger } from "@logtape/logtape";
 import * as Sentry from "@sentry/node";
 
-import { shutdownOutbox, startOutboxConsumer } from "./checker/outbox";
+import { shutdownOutbox } from "./checker/outbox";
 import { drainCheckerDispatches } from "./cron";
 import { closeCheckerPublisher } from "./cron/checker";
 import {
@@ -28,7 +28,6 @@ logger.info("Starting server", {
   environment: NODE_ENV,
 });
 
-startOutboxConsumer();
 const outbox = initOutbox(primaryDb);
 outbox.start();
 startScheduler();

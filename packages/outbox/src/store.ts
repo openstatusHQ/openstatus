@@ -27,8 +27,14 @@ type _OutboxRowMatchesTable = Assert<
   Equals<OutboxRow, typeof outbox.$inferSelect>
 >;
 
-/** The `outbox` table behind the `Store` the runtime drives. */
-export function createStore(db: OutboxDb): Store {
+/**
+ * The `outbox` table behind the `Store` the runtime drives. `workspaceIds`
+ * limits what it claims and expires, so test suites sharing a database stay apart.
+ */
+export function createStore(
+  db: OutboxDb,
+  options: { workspaceIds?: number[] } = {},
+): Store {
   /** Runs a non-empty list of statements as one atomic batch. */
   const batch = async (statements: SettleStatement[]) => {
     const [first, ...rest] = statements;
@@ -37,6 +43,14 @@ export function createStore(db: OutboxDb): Store {
   };
 
   const pending = eq(outbox.deliveryStatus, "pending");
+  const { workspaceIds } = options;
+  const scope =
+    workspaceIds === undefined
+      ? sql``
+      : sql` AND o.workspace_id IN (${sql.join(
+          workspaceIds.map((id) => sql`${id}`),
+          sql`, `,
+        )})`;
 
   /** The rows of these kinds the claim may take, as `o`; shared with the probe. */
   const claimable = (kinds: string[], leaseSeconds: number) => {
@@ -46,7 +60,7 @@ export function createStore(db: OutboxDb): Store {
     );
     return sql`SELECT o.id FROM ${outbox} o
               WHERE o.delivery_status = 'pending'
-                AND o.kind IN (${kindList})
+                AND o.kind IN (${kindList})${scope}
                 AND o.next_attempt_at <= unixepoch()
                 AND o.deadline_at > unixepoch()
                 AND (o.locked_until IS NULL OR o.locked_until < unixepoch())
@@ -241,6 +255,7 @@ export function createStore(db: OutboxDb): Store {
             and(
               eq(outbox.deliveryStatus, "pending"),
               lt(outbox.deadlineAt, before),
+              workspaceIds && inArray(outbox.workspaceId, workspaceIds),
             ),
           )
           .orderBy(asc(outbox.id))
