@@ -4,6 +4,7 @@ import {
   outboxDeadLetter,
   outboxSummary,
 } from "@openstatus/db/src/schema";
+import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 
 import { cancel } from "../cancel";
@@ -51,19 +52,28 @@ describe("claim", () => {
     expect(await claim("worker-b")).toEqual([]);
   });
 
-  test("a store scoped to a workspace leaves other rows alone", async () => {
-    await insertRow({ kind, subjectKey, deadlineAt: now() + 60 });
-    const scoped = createStore(db, { workspaceIds: [2_000_000_000] });
+  test("a store scoped to a workspace sees only that workspace's rows", async () => {
+    const { workspace: mine } = await createTestWorkspace();
+    const { workspace: other } = await createTestWorkspace();
+    const row = { kind, subjectKey, deadlineAt: now() + 60 };
+    await insertRow({ ...row, workspaceId: other.id });
+    await insertRow({ ...row, workspaceId: null });
+
+    const scoped = createStore(db, { workspaceIds: [mine.id] });
     const args = { kinds: [kind], leaseSeconds: 30 };
+    const claimScoped = () =>
+      scoped.claim({ ...args, workerId: "worker-a", limit: 20 });
+    const expiring = () =>
+      scoped.listExpired({ before: now() + 120, limit: 1000 });
 
     expect(await scoped.hasDue(args)).toBe(false);
-    expect(
-      await scoped.claim({ ...args, workerId: "worker-a", limit: 20 }),
-    ).toEqual([]);
-    expect(
-      await scoped.listExpired({ before: now() + 120, limit: 1000 }),
-    ).toEqual([]);
-    expect(await due([kind])).toBe(true);
+    expect(await claimScoped()).toEqual([]);
+    expect(await expiring()).toEqual([]);
+
+    const own = await insertRow({ ...row, workspaceId: mine.id });
+    expect(await scoped.hasDue(args)).toBe(true);
+    expect(ids(await expiring())).toEqual([own.id]);
+    expect(ids(await claimScoped())).toEqual([own.id]);
   });
 
   test("an older row of another kind blocks the same ordering key", async () => {

@@ -29,11 +29,10 @@ export type WorkflowsOutbox = Outbox<Lane>;
 /**
  * `fanout` and `webhooks` poll: their rows are written by mutations outside
  * workflows. `alerts` is woken by the transition and polls as a backstop: its
- * deadline is minutes, and the minute drain waits for every lane.
- * The fan-out handler wakes `subscribers` (email) and `hooks`
- * (webhook, Slack) in process for the rows it writes. `webhooks` carries both
- * the webhook-event fan-out and the deliveries it writes, and POSTs to
- * customer URLs like `hooks`.
+ * deadline is minutes, and the minute drain waits for every lane. The fan-out
+ * handler wakes `subscribers` (email) and `hooks` (webhook, Slack) in process
+ * for the rows it writes. `webhooks` carries both the webhook-event fan-out and
+ * the deliveries it writes, and POSTs to customer URLs like `hooks`.
  */
 export const LANES = {
   alerts: { batch: 20, concurrency: 5, pollMs: 5_000 },
