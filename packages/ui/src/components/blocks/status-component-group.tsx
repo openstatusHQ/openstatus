@@ -11,6 +11,7 @@ import {
   CollapsibleTrigger,
 } from "@openstatus/ui/components/ui/collapsible";
 import { cn } from "@openstatus/ui/lib/utils";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /**
@@ -21,6 +22,7 @@ import { useEffect, useState } from "react";
  * - Group title
  * - Aggregate status label (e.g., "Operational", "Degraded")
  * - Status icon with appropriate color
+ * - Chevron that turns when the group is open
  * - Expandable/collapsible content area for grouped monitors
  *
  * **Key Features**:
@@ -139,8 +141,7 @@ export function StatusComponentGroup({
         defaultOpen={defaultOpen}
         data-slot="status-component-group"
         className={cn(
-          "-mx-3",
-          "bg-muted/50 hover:border-border/50 data-[state=open]:border-border/50 data-[state=open]:bg-muted/50 rounded-lg border border-transparent",
+          "bg-muted/50 hover:border-border/50 data-[state=open]:border-border/50 rounded-lg border border-transparent",
           className,
         )}
       >
@@ -148,15 +149,20 @@ export function StatusComponentGroup({
           data-slot="status-component-group-trigger"
           className={cn(
             "group/component flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 font-mono font-medium",
-            "cursor-pointer",
+            "hover:bg-muted cursor-pointer transition-colors duration-150 motion-reduce:transition-none",
+            "focus-visible:ring-ring/50 outline-none focus-visible:ring-3",
             className,
           )}
           data-variant={status}
         >
-          {title}
-          <div className="flex items-center gap-2">
+          <span className="min-w-0 truncate">{title}</span>
+          <div className="flex shrink-0 items-center gap-2">
             <StatusComponentStatus className="text-sm" />
             <StatusComponentIcon />
+            <ChevronDown
+              aria-hidden
+              className="text-muted-foreground group-hover/component:text-foreground size-4 transition-transform duration-200 ease-out group-data-[state=open]/component:rotate-180 motion-reduce:transition-none"
+            />
           </div>
         </CollapsibleTrigger>
         <CollapsibleContent

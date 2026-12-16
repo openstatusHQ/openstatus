@@ -242,6 +242,7 @@
       "type": "registry:block",
       "title": "Status Component Group",
       "description": "Collapsible group wrapper for status components",
+      "dependencies": ["lucide-react"],
       "registryDependencies": [
         "status-component",
         "status-types",
