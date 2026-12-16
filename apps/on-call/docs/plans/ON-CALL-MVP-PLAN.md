@@ -2,6 +2,7 @@
 
 **Status:** Draft
 **Date:** 2026-12-05
+**Updated:** 2026-12-16
 **Scope:** MVP to design-partner beta, with beta voice fallback
 **Team model:** One team, one schedule, primary and secondary responders
 **Consolidates:** `README.md` and `00`–`14` in this folder
@@ -16,13 +17,17 @@ scope. OpenStatus monitors are not an on-call event source in the MVP.
 The numbered source files are kept for history. Where they and this document
 disagree, this document wins.
 
-Decisions added after consolidation: a read-only Slack audit mirror
+Decisions added after consolidation: a read-only Slack audit mirror on the
+generic outbox with DB anchors and the existing shared Slack bot
 ([§2.7](#27-slack-audit-mirror)), membership-only access that never reads the
 workspace role column ([§2.4](#24-scope-assumptions), [§11.1](#111-mvp-access-rule)),
-schedule-owned timezone only ([§3.2](#32-shift-model)), a dashboard-first build
-order ([§13.3](#133-milestones)), a voice wake-up fallback deferred to beta
-([§15.1](#151-locked-decisions)), and `apps/on-call` as its own deployable using
-`apps/workflows` only for wall-clock jobs ([§2.8](#28-service-boundary)).
+schedule-owned timezone only ([§3.2](#32-shift-model)), provider-compatible
+webhook auth modes for Datadog, Sentry and New Relic ([§4.8](#48-authentication-and-safety)),
+a dashboard-only implementation with all async work in `apps/workflows`
+([§2.8](#28-service-boundary)), a dashboard-first build order
+([§13.3](#133-milestones)), locked retention posture B
+([§12](#12-retention-and-failure-handling)), and a voice wake-up fallback
+deferred to beta ([§15.1](#151-locked-decisions)).
 
 ## Canonical story
 
@@ -40,19 +45,19 @@ This scenario is the primary acceptance test for the MVP.
 | [1](#1-product-brief) | Problem, user, golden path, principles |
 | [2](#2-mvp-scope) | What ships, what does not, success |
 | [3](#3-schedule-and-coverage) | User-defined shifts, recurrence, exceptions, overrides |
-| [4](#4-event-sources) | Generic webhook, source setup, event lifecycle, deduplication |
+| [4](#4-event-sources) | Provider webhook sources, auth modes, source setup, event lifecycle, deduplication |
 | [5](#5-escalation-pages-and-acknowledgement) | Severity routing, policies, page lifecycle, acknowledgement |
 | [6](#6-acknowledgement-awareness-and-audit) | Acknowledgement notifications and audit visibility |
 | [7](#7-mobile-and-push) | Expo app, device registration, push, DND, acknowledgement |
 | [8](#8-device-readiness) | Readiness levels, schedule warnings, unreachable escalation |
-| [9](#9-identity-and-access) | NextAuth reuse, dashboard calls, mobile handoff, device token |
+| [9](#9-identity-and-access) | Auth.js v5 tRPC workspace auth, mobile handoff and device token |
 | [10](#10-dashboard) | Overview, calendar, source setup, page detail, self-removal |
 | [11](#11-permissions-future-scope) | Roles, on-call API scopes, page and audit access (deferred) |
-| [12](#12-retention-and-failure-handling-open) | Retention options, invalid events, degraded sources, purge (open) |
+| [12](#12-retention-and-failure-handling) | Retention posture, invalid events, degraded sources, purge (locked) |
 | [13](#13-delivery-plan) | Vertical slice, milestones, dependencies, order |
 | [14](#14-design-partner-beta) | Recruitment, onboarding, metrics, support, exit gates |
 | [15](#15-decisions-and-risks) | Locked decisions, open decisions, risks |
-| [16](#16-appendix) | Acceptance-scenario index |
+| [16](#16-appendix) | Acceptance-scenario index, mobile app TBD questions |
 
 ---
 
@@ -134,7 +139,7 @@ the page.
 - Multiple teams.
 - Multiple schedules per team.
 - OpenStatus monitors as an on-call source.
-- Named vendor integrations.
+- Named vendor OAuth/SDK integrations (provider setup templates and webhook auth modes are in scope).
 - Cross-source alert correlation.
 - Email, SMS, or voice paging.
 - Paging, acknowledging, or resolving from Slack.
@@ -154,7 +159,7 @@ the page.
 3. Shift recurrence and per-occurrence exceptions.
 4. Role overrides for a date and time window.
 5. Short self-removal with full-cover check.
-6. Generic signed webhook event sources.
+6. Generic webhook event sources with provider-compatible auth modes.
 7. Source severity mapping and routing.
 8. Escalation from primary to secondary.
 9. Page acknowledgement from dashboard and notification.
@@ -187,17 +192,22 @@ the page.
 - Acknowledge from notification.
 - Show current notification and DND state.
 
-#### Server
+#### Server and background
 
-- Receive and persist generic webhook events.
+On-call runs inside the existing dashboard/platform services; there is no
+separate deployable.
+
+- Receive and persist provider webhook events (dashboard API route + services).
 - Normalise, deduplicate, and route events.
 - Resolve the active shift and role.
-- Run escalation.
-- Send push and record delivery state.
-- Verify device tokens and enforce workspace membership.
+- Run escalation, including delayed `oncall.escalation` outbox rows.
+- Send push and record delivery state (apps/workflows outbox handler).
+- Verify device tokens and enforce workspace membership where applicable.
 - Emit audit history.
-- Mirror the page timeline to one Slack channel, best-effort.
-- Serve an internal HMAC API for the dashboard and for scheduled jobs.
+- Mirror the page timeline to one Slack channel, best-effort (apps/workflows
+  outbox handler).
+- Run scheduled maintenance (retention purge, token expiry, degraded source)
+  from `apps/workflows`.
 
 ### 2.3 Explicit exclusions
 
@@ -216,7 +226,8 @@ the page.
 - Automatic incident creation.
 - Public API or Terraform provider.
 - Role-based on-call permissions and on-call API scopes.
-- Raw event payload viewer.
+- A separate on-call deployable, worker process, or service-to-service HMAC API.
+- Raw event payload viewer (raw payload is never stored in the MVP).
 - Billing enforcement.
 
 ### 2.4 Scope assumptions
@@ -232,7 +243,14 @@ the page.
 - A page can also be resolved manually.
 - Any workspace member may configure on-call, acknowledge, and resolve.
 - A source secret is shown once at creation or rotation and never returned again.
-- Raw event payloads are not displayed in the MVP.
+  The previous secret remains accepted for a 24 h rotation grace window.
+- Source auth is one of: Sentry hex HMAC of the raw body, a static bearer header
+  token for Datadog/New Relic, or optional Standard Webhooks for scripted senders.
+- Event identity and alert identity are required payload mappings, not headers.
+- Maximum request body is 1 MiB; mapped title is capped at 512 chars and summary
+  at 2 KiB.
+- Raw event payloads are never stored and never displayed in the MVP.
+- On-call tables live in `packages/db` and share the single migration history.
 - Readiness warns on an unready responder. It does not block a shift save.
 - On-call reads workspace membership only. It never reads the workspace role
   column.
@@ -279,8 +297,14 @@ timeline where they work, without making Slack part of the paging path.
 
 #### Shape
 
-- One channel per workspace. The user types `#on-call`; the server resolves it
-  to a channel ID and stores the ID with the name as a display cache.
+- One channel per workspace. The user picks or types `#on-call`; the server
+  resolves it to a channel ID and stores the ID with the name as a display cache.
+- Reuse the workspace's existing Slack agent install (`integration` row,
+  `name = "slack-agent"`). If Slack is already connected for status-page
+  subscriptions there is no second install or reconnect: the same bot token posts
+  status-page updates and on-call pages. If not connected, the existing dashboard
+  install flow connects it once. The mirror row stores team ID + channel ID, so a
+  reinstall that rotates the bot token keeps working without re-picking a channel.
 - One root message per page: severity, title, source, primary, secondary,
   current step, state, and a link to the page.
 - Every lifecycle event is a thread reply under that root message.
@@ -303,29 +327,52 @@ override created, and source degraded are optional and off by default.
 - Membership gates mirror configuration. The workspace role column is not read.
 - Mention a responder through the existing `slack_user` mapping and fall back to
   a display name when unmapped.
+- The mirror uses only the existing Slack bot scopes. Adding a scope would be a
+  shared-app manifest change and force reconnect for subscriptions too.
 
 #### Data
 
 | Table | Holds |
 | --- | --- |
-| `on_call_slack_mirror` | Workspace, nullable `schedule_id`, Slack team ID, channel ID, cached name, enabled |
+| `on_call_slack_mirror` | Workspace, nullable `schedule_id`, Slack team ID, channel ID, cached name, enabled, connection state (`needs_reconnect`) |
 | `on_call_page_event` | Append-only page timeline: kind, actor, surface, payload, time |
-| `on_call_slack_outbox` | One row per mirror and event: status, attempts, lease, error |
-| `on_call_slack_anchor` | Root message pointer per mirror and page: channel ID, `root_ts` |
+| `on_call_slack_anchor` | Root message pointer per mirror and page: channel ID, `root_ts`, message metadata with page ID |
+| `outbox` row, kind `oncall.slack.mirror` | One row per mirror and event: dedup key, subject key, ordering key, status, attempts, deadline, error |
 
-The bot token is never stored here. Resolve it from the existing `integration`
-row at send time, as the page-subscriber Slack channel does.
+The mirror row stores no credential. Resolve the bot token at send time from the
+existing `integration` row (`name = "slack-agent"`, matching team), as the
+page-subscriber Slack channel does. The Slack message carries metadata with the
+page ID.
+
+Mirror outbox kind configuration:
+
+- `deadlineSeconds: 300`, `retentionDays: 30`,
+  `backoff: { baseSeconds: 5, capSeconds: 60 }`.
+- `dedupKey`: `oncall:page:<pageId>:evt:<eventId>`.
+- `subjectKey` and `orderingKey`: `oncall:page:<pageId>:mirror`, distinct from
+  the escalation subject key.
+- Enqueue in the same transaction that appends the timeline event, so the
+  mirror row exists iff the event exists.
+- Terminal Slack errors (`channel_not_found`, `is_archived`, `invalid_auth`,
+  `token_revoked`, `missing_scope`, …) return `dead` immediately rather than
+  retrying; mark mirror `needs_reconnect` and write a timeline warning.
+  Non-terminal errors retry via outbox backoff; `onDead` writes the warning.
 
 #### Boundary with the rest of the platform
 
-`apps/on-call` owns these tables and drains the outbox in its own worker. It
-reuses the proven patterns, not the tables: claim and lease, retry with backoff,
-dead-letter, dedupe on `(mirror, page, event)`. The monitor notification outbox
-stays monitor-bound and is not borrowed.
+On-call tables live in `packages/db`; the domain verbs that write them
+and the outbox kind declaration live in `packages/services`; the Slack handler
+and lane drain live in `apps/workflows` on the `oncall` lane. There is no
+on-call worker process. The existing Redis anchor store stays for status-page
+subscriptions; on-call mirrors use the DB anchor because they belong to page
+state, root cards are re-rendered on ack/resolve, and the timeline needs a
+durable readable record.
 
-Shared Slack mechanics move into a small `packages/slack` and
-`packages/subscriptions` is refactored onto it, so the repo has one bot-token
-client and one error classification rather than two.
+Shared Slack mechanics are extracted into `packages/slack`: the WebClient
+factory (single-attempt option), bot-token lookup contract, error classification
+(channel-gone vs token-invalid vs retry) and scope helpers. `packages/subscriptions`
+is refactored onto it. On-call owns its page-card builder and its own error
+reaction; the status-page block builders stay in `packages/subscriptions`.
 
 #### Extending later
 
@@ -340,8 +387,8 @@ Both are reachable without reworking delivery:
 
 - `resolveMirrorsForPage` returns `MirrorTarget[]`. Today it returns the
   workspace channel; level 3 returns the page channel too.
-- The outbox keys on mirror ID, not channel ID, so a per-page channel is a new
-  mirror row rather than a new delivery path.
+- The outbox payload keys on mirror ID, not channel ID, so a per-page channel is
+  a new mirror row rather than a new delivery path.
 - The root card is updated from day one, so level 2 adds an actions block to an
   existing message instead of re-posting.
 - Root messages carry Slack message metadata with the page ID, so an interaction
@@ -362,37 +409,60 @@ Both are reachable without reworking delivery:
 5. A renamed channel keeps receiving messages because the ID is unchanged.
 6. Revoking the Slack install marks the mirror as needing reconnect instead of
    retrying forever.
+7. A workspace already connected Slack for status-page subscriptions connects
+   `#on-call` without a second install or reconnect.
 
 ### 2.8 Service boundary
 
-Paging is its own deployable. `apps/on-call` owns the page path end to end;
-`apps/workflows` owns wall-clock jobs and calls back over HMAC. `apps/server` is
-the platform API and is not in the paging path.
+On-call is implemented **inside the existing dashboard and platform services**;
+there is no separate `apps/on-call` deployable, worker, or service-to-service
+HMAC API. `apps/server` is not in the paging path.
 
-The rule: **state machines and anything with a sub-minute SLA live in
-`apps/on-call`. Wall-clock schedules and long-horizon cleanup live in
-`apps/workflows`.** `apps/workflows` never writes on-call tables directly.
+| Layer | Where it lives |
+| --- | --- |
+| Dashboard UI | `apps/dashboard` (`/on-call` and sub-routes use existing session + workspace cookie) |
+| API surface | `packages/api` tRPC procedures behind dashboard `/api/trpc/lambda` and `protectedProcedure` |
+| Domain mutations + outbox kinds | `packages/services` on-call modules (normal services conventions: `emitAudit`, scope lint, etc.) |
+| Schema + migrations | `packages/db` shared migration history (0104+) |
+| Async workers, retries, timers, scheduled tasks | `apps/workflows` outbox `oncall` lane + `SCHEDULED_TASKS` |
+| Public webhook + mobile HTTP entrypoints | Dashboard API route handlers (verify/persist/enqueue; call services) |
+
+The rule: **state machines and synchronous HTTP entrypoints live in the
+dashboard route handlers + `packages/services`; anything async or scheduled
+lives in `apps/workflows`.** `apps/workflows` calls services verbs directly as
+`actor: { type: "system", job }`; it never writes raw SQL to on-call tables.
+If an async capability is missing, add it to `apps/workflows` — do not add a
+second worker.
 
 | Job | Owner | Why |
 | --- | --- | --- |
-| Webhook ingest, signature, replay, dedupe | `apps/on-call`, synchronous | Page path |
-| Shift and override resolution, page creation | `apps/on-call`, one transaction | Page path |
-| Push delivery with retries | `apps/on-call` worker | Sub-minute SLA |
-| Escalation step after the delay | `apps/on-call` schedules a Cloud Tasks delay and handles the callback | Must not wait on a cron tick |
-| Slack mirror outbox drain | `apps/on-call` worker | Owns its tables; best-effort |
-| Retention purge | `apps/workflows` cron to the on-call HMAC API | Daily maintenance |
-| Device-token expiry sweep | `apps/workflows` cron to the on-call HMAC API | Daily maintenance |
-| Source-degraded detection | `apps/workflows` cron to the on-call HMAC API | Threshold check |
+| Webhook ingest: auth, raw-body verify, map, dedupe, page create | Dashboard API route + `packages/services` transaction | Page path |
+| Shift and override resolution, page creation | `packages/services` in the request transaction | Page path |
+| Push delivery with retries + receipts | `apps/workflows` outbox handler (`oncall` lane / Expo client) | Async delivery |
+| Escalation step after the delay | `apps/workflows` `oncall` lane claims delayed `oncall.escalation` outbox row (`delaySeconds: 300`, `deadlineSeconds: 120`), calls services `advanceEscalation`; minute `oncall-escalation-sweep` safety task | Must not wait on a cron tick or lose on restart |
+| Slack mirror outbox drain | `apps/workflows` `oncall` lane handler | Best-effort, owns the kind |
+| Retention purge | `apps/workflows` `SCHEDULED_TASKS` → services verb (`system` actor) | Daily maintenance |
+| Device-token expiry sweep | `apps/workflows` `SCHEDULED_TASKS` → services verb | Daily maintenance |
+| Source-degraded detection | `apps/workflows` `SCHEDULED_TASKS` → services verb | Threshold check |
 | Readiness | Computed live, no job | Never stored as a flag |
 
-`apps/workflows` runs an in-process cron, so a deploy restart delays a tick. That
-is acceptable for a purge and unacceptable for a five-minute escalation, which is
-why the escalation timer is a delayed task rather than a cron entry.
+The `oncall` outbox lane polls at `pollMs: 1000` because its rows are written by
+the dashboard (outside workflows), like the existing `fanout`/`webhooks` lanes.
+The workflows in-process scheduler stays for wall-clock maintenance only; the
+five-minute escalation timer is a durable delayed outbox row plus a safety
+sweep, never a primary cron tick. Cloud Tasks is not used.
 
-All on-call code, routes, worker, and tests live in `apps/on-call`. That needs
-one `oxlint` exemption entry for the app, the same shape as the checker's. The
-dashboard never imports on-call code; it calls the signed HMAC API. A future
-MCP or tRPC surface goes through that API too.
+Dashboard tRPC procedures use the existing auth chain: Auth.js v5 session →
+`workspace-slug` cookie → `resolveActiveWorkspace`, so `ctx.user`/`ctx.workspace`
+are resolved by `protectedProcedure`; the workspace never comes from request
+body. No second auth store, no HMAC claim, no browser on-call token.
+
+Because mutations live in `packages/services`, the repo's service rules apply:
+`emitAudit` on writes, `docs/AUDIT_LOGS.md` + `packages/db` audit catalog
+entries, the `docs/EVENTS.md` decision for each entity, scope literals for read
+verbs, and `pnpm verify`. On-call tests join the existing `services`/`workflows`
+test legs (`createTestWorkspace`); no new deployable, Dockerfile, test leg, or
+`oxlint` DB exemption.
 
 ---
 
@@ -570,11 +640,13 @@ engineer covers the entire requested window.
 
 ### 4.1 Decision
 
-Generic signed webhook is the only MVP event source.
+A generic webhook event source with provider-compatible auth is the only MVP
+event source. Provider setup templates for Datadog, Sentry, and New Relic are UI
+presets (auth instructions + suggested field mapping + sample payload), not
+runtime adapters; named provider OAuth/SDK adapters come after MVP.
 
-OpenStatus monitors are excluded. Named provider adapters come after MVP.
-
-Multiple source instances are allowed per workspace.
+OpenStatus monitors are excluded. Multiple source instances are allowed per
+workspace.
 
 ### 4.2 Source model
 
@@ -592,17 +664,24 @@ Events from different sources are not correlated in the MVP.
 
 ### 4.3 Source setup journey
 
-1. A member selects Generic Webhook.
-2. A member names source.
-3. System shows endpoint and signing secret.
-4. A member sends sample payload.
-5. System shows parsed event: action, alert identity, event identity, severity,
-   title, summary, and time.
-6. A member maps provider severity values.
-7. A member selects escalation policy for each severity and a required default.
-8. A member sends test page.
-9. Responder acknowledges test page.
-10. A member activates source.
+1. A member selects Generic Webhook and a provider template (Datadog, Sentry,
+   New Relic, or Custom).
+2. A member names the source.
+3. System shows the endpoint and the auth setup for that mode:
+   - Sentry: the Client Secret is configured in Sentry's integration and used to
+     verify `Sentry-Hook-Signature`;
+   - Datadog / New Relic: a generated bearer token copied into the provider's
+     custom header (`Authorization: Bearer <token>`);
+   - Custom: optional Standard Webhooks signing secret / copyable signed sample.
+4. A member triggers a test notification from the provider (all three support
+   it) or sends a signed sample.
+5. System shows the parsed event: action, alert identity, event identity,
+   severity, title, summary, and time.
+6. A member maps provider fields and severity values from the suggested mapping.
+7. A member selects escalation route for each severity and a required default.
+8. A member sends a test page.
+9. Responder acknowledges the test page.
+10. A member activates the source.
 
 Source remains inactive until a valid sample and test page complete.
 
@@ -610,7 +689,7 @@ Source remains inactive until a valid sample and test page complete.
 
 Required mapping:
 
-- Event identity.
+- Event identity (a JSON path in the payload; not a header).
 - Alert identity.
 - Action: open, update, resolve.
 - Severity.
@@ -621,8 +700,12 @@ Optional mapping:
 - Summary.
 - Occurred time.
 
-Provider severity maps to critical, major, or minor. Unknown severity uses the
-source fallback and records a warning.
+Provider templates suggest JSON paths for these fields; the operator can edit
+them. Provider severity maps to critical, major, or minor. Unknown severity uses
+the source fallback and records a warning.
+
+Limits: maximum request body 1 MiB; mapped title at most 512 characters and
+summary at most 2 KiB. Over-limit bodies are rejected 413 before parsing.
 
 No user-written code, scripts, or arbitrary transforms.
 
@@ -682,14 +765,36 @@ No team rules, service labels, or expression language in the MVP.
 
 ### 4.8 Authentication and safety
 
-- Per-source shared secret.
-- Signed requests with timestamp.
-- Replay rejection.
-- Maximum payload size.
+Three auth modes are supported. A provider setup template selects the mode and
+prefills the provider instructions and suggested mapping; it is not a runtime
+adapter.
+
+| Auth mode | Used by | Verification |
+| --- | --- | --- |
+| `hmac-sha256-body-hex` | Sentry internal-integration webhooks | `Sentry-Hook-Signature` is the lowercase hex HMAC-SHA256 of the raw request body keyed with the integration Client Secret; compare constant-time. `Sentry-Hook-Timestamp` is an optional best-effort freshness check (±300 s) and is not part of the signed content. |
+| `header-token` | Datadog webhooks, New Relic webhook destinations | Static secret sent in `Authorization: Bearer <secret>` (both support custom headers). Constant-time compare against current, then previous while grace lasts. No body signature; HTTPS-only. |
+| `standard-webhooks` (optional) | Internal or scripted senders | Reuses `@openstatus/webhook` `verify`: `webhook-id`, `webhook-timestamp`, `webhook-signature` (`v1,<base64>` over `id.timestamp.body`). Not used by the three provider templates. |
+
+Common rules:
+
+- Per-source shared credential; shown only at creation or rotation and never
+  returned again.
+- Secret columns: `secret`, `previous_secret`, `previous_secret_expires_at`.
+  Rotation accepts the previous secret for 24 hours
+  (`SECRET_ROTATION_GRACE_SECONDS = 86_400`), then clears it. This covers Sentry
+  too while the operator updates the integration Client Secret.
+- Raw body is read as text and verified **before** JSON parsing. Enforce the
+  1 MiB body cap on `Content-Length` and on the bounded read; reject 413 before
+  parse. Apply the field caps in §4.4.
+- Event identity and alert identity are required payload mappings (§4.4).
+- Replay rejection: Sentry timestamp ±300 s (best-effort, not signed);
+  Datadog/New Relic rely on dedupe on mapped event identity plus header-token
+  secrecy. Duplicate event identity returns 200 with no new effect.
 - Per-source request rate limit.
-- Credential rotation and revocation.
-- Source disable without deleting history.
-- Secret shown only at creation or rotation.
+- Credential revocation; source disable without deleting history.
+- Missing/malformed/bad credential → 401 auth-failure count; stale Sentry
+  timestamp → 401 replay count (§12.4).
+- The source identifier in the URL does not authenticate; the credential does.
 
 ### 4.9 Failure handling
 
@@ -698,7 +803,7 @@ No team rules, service labels, or expression language in the MVP.
 - Unknown severity: use fallback, record warning.
 - No route: use default route.
 - Duplicate event: success without effect.
-- Disabled source: never page.
+- Disabled source: never page; returns 410 Gone (see §12.6).
 - Persistence failure: return failure so sender retries.
 - Paging failure after persistence: retry from stored event.
 
@@ -722,16 +827,28 @@ Source detail shows:
 - Activation blocked while the workspace has no Ready device.
 
 Normalized fields and failure reasons are shown. Raw payloads are not displayed
-in the MVP. Readiness is defined in [§8](#8-device-readiness).
+in the MVP. Delay transport: when a step fires, its next escalation wait is persisted as
+`next_escalation_at` and a delayed `oncall.escalation` outbox row
+(`delaySeconds: 300`, `deadlineSeconds: 120`). The `apps/workflows` `oncall`
+lane (`pollMs: 1000`) claims the due row and calls the services verb
+`advanceEscalation(pageId, expectedStep)`, which compare-and-sets on page state
+and resolves the roster active at fire time. Acknowledge/resolve cancel the
+escalation subject row; a terminal failure for all devices of a step cancels it
+and advances immediately. A minute `oncall-escalation-sweep` scheduler task
+catches expired or missing rows using `next_escalation_at`. No Cloud Tasks and
+no primary cron paging.
+
+Readiness is defined in [§8](#8-device-readiness).
 
 ### 4.11 Open items
 
-- Retention, invalid-event handling, and degraded-source rules. See
-  [§12](#12-retention-and-failure-handling-open), open for senior review.
-- Raw payload display. Deferred with permissions.
 - Active-page severity update behaviour.
-- First named provider adapter after MVP.
+- First named provider runtime adapter after MVP (provider setup templates and
+  auth modes are in the MVP).
 - Mapping version behaviour when configuration changes.
+
+Retention, invalid-event handling, and degraded-source rules are locked in
+[§12](#12-retention-and-failure-handling).
 
 ### 4.12 Acceptance scenarios
 
@@ -745,6 +862,14 @@ in the MVP. Readiness is defined in [§8](#8-device-readiness).
 8. Disabled source cannot page.
 9. Source secret rotation does not break configured source.
 10. Two sources reporting same outage create two pages, as designed.
+11. Sentry hex HMAC accepts a valid raw-body signature and rejects a tampered
+    body or missing signature.
+12. Sentry timestamp outside ±300 s is rejected as replay.
+13. Datadog and New Relic auth succeeds with the configured header token and
+    rejects a missing or wrong token.
+14. Rotating a source credential accepts the previous value during the 24 h
+    grace and rejects it after.
+15. A request body over 1 MiB returns 413 before parsing.
 
 ---
 
@@ -1034,9 +1159,9 @@ All workspace members who can view on-call pages see:
 - Delivery summary.
 - Slack mirror state when a channel is configured.
 
-Admins see full delivery attempts, provider errors, and receipts. Members see
-success or failure summary without raw provider diagnostics, and full detail for
-their own devices.
+Every workspace member sees the delivery success/failure summary without raw
+provider diagnostics, and full detail for their own devices. Provider-level
+diagnostics are not shown in the MVP.
 
 The current on-call roster may differ from the roster that received the page.
 Show both without implying the current roster was paged.
@@ -1119,14 +1244,20 @@ Not in MVP:
 - One Slack channel per page.
 - Voice wake-up fallback. Beta scope, not MVP.
 
-Open:
+Resolved:
 
-- Audit retention period.
-- Plan-level variation for raw payload access.
+- Audit retention is 180 days; raw payload is never stored or displayed;
+  plan-level variation for raw payload access is post-MVP. See
+  [§12](#12-retention-and-failure-handling) and
+  [§15.2](#152-open-decisions).
 
 ---
 
 ## 7. Mobile and push
+
+**Status:** In MVP. Platform and third-party setup (Apple/Firebase/Expo
+accounts, devices, partners) is handled while building the app; open build
+questions are in [§16.3](#163-mobile-app-tbd-questions).
 
 ### 7.1 Purpose
 
@@ -1249,11 +1380,9 @@ Start external work before server implementation.
 
 ### 7.9 Open decisions
 
-- One or many active devices per user.
-- Mobile capability set. See [§9.9](#99-open-decision-mobile-capability-set).
-- Critical Alerts fallback as permanent iOS ceiling.
-- Android full-screen intent requirement.
-- Offline acknowledgement queue behaviour.
+See [§16.3](#163-mobile-app-tbd-questions) for the capability set, device count,
+offline ack queue, Android full-screen intent, and iOS ceiling questions; these
+close while building the mobile app.
 
 ### 7.10 Acceptance scenarios
 
@@ -1353,7 +1482,9 @@ does not decide staffing for the team.
 | Dashboard overview | Current shift readiness and unready responder names |
 | Shift calendar | Readiness badge per responder |
 | Page timeline | Unreachable step, retry attempts, terminal failure, escalation reason |
-| Configuration audit | Readiness snapshot at shift save and source activation |
+
+Readiness snapshots at shift save and source activation are stored for support
+(§8.4 #5, §8.6); a configuration audit view is not surfaced in the MVP (§6.7).
 
 ### 8.8 Push-only limit
 
@@ -1401,51 +1532,66 @@ not a substitute for a Ready device.
 
 ### 9.1 Decision summary
 
-- NextAuth in the dashboard stays the only identity source.
-- Dashboard keeps its session cookie. The browser never receives an on-call
-  token.
-- Dashboard calls on-call directly, server to server, with an HMAC-signed
-  request.
-- Mobile signs in through a dashboard browser handoff and receives an opaque
-  device token.
+- Auth.js v5 (`next-auth` 5 beta) in `apps/dashboard` is the only identity
+  source for workspace members.
+- On-call is built inside the dashboard: its pages use the dashboard session and
+  tRPC; there is no on-call token and no service-to-service HMAC call.
+- `apps/status-page` runs a separate Auth.js instance for status-page viewers;
+  viewers are never workspace members and never reach on-call.
+- Mobile sign-in uses a dashboard browser handoff and receives an opaque device
+  token; build questions are in [§16.3](#163-mobile-app-tbd-questions).
 - Device token lifetime is 90 days, sliding on use.
 - One device token is bound to one user, one workspace, and one device.
-- Mobile capability set remains open. Configuration stays on the dashboard
-  unless the open decision says otherwise.
+- Mobile capability set is parked with the mobile questions.
 
 ### 9.2 Identity source
 
 - Users, accounts, and workspace membership stay in the current tables.
-- Dashboard providers stay unchanged: GitHub, Google, SSO, and Resend magic
-  link.
-- No second user store.
-- No password login.
-- On-call checks membership against the shared database through the shared auth
-  package.
-- On-call never sees the NextAuth cookie.
+- Dashboard providers stay unchanged: GitHub, Google, OIDC SSO when configured,
+  WorkOS SSO when configured, and Resend magic link. Mobile handoff reuses them;
+  no new provider or OAuth client is added for on-call.
+- Auth.js v5 (`next-auth` 5 beta) is the version in the repo; its `auth()` helper
+  is the cached server session lookup and the Drizzle adapter owns the session
+  tables.
+- No second user store. No password login.
+- On-call tables live in `packages/db` and share the single migration history.
+- Membership-only gate: on-call never reads `usersToWorkspaces.role`. Dashboard
+  requests are already scoped by `protectedProcedure`'s active workspace
+  resolution; device-token routes use an existence-only
+  `isWorkspaceMember(db, userId, workspaceId)` helper in
+  `@openstatus/services/member`.
+- On-call never sees a separate auth cookie because it runs in the dashboard;
+  `apps/status-page` viewer auth is separate and out of scope.
 
 ### 9.3 Dashboard access
 
-- Dashboard pages and tRPC keep using the NextAuth session.
-- Dashboard server resolves the session, then calls on-call directly.
-- The call is server to server with an HMAC signature, timestamp, workspace id,
-  and user id.
-- On-call rejects a stale timestamp.
-- On-call derives workspace from the signed claim, never from the request body.
-- Browser holds no on-call credential.
-- Dashboard session lifetime stays at the NextAuth default.
+- Dashboard pages and tRPC keep using the Auth.js v5 session (`auth()`).
+- `protectedProcedure` (`enforceUserIsAuthed` in `packages/api/src/trpc.ts`)
+  resolves `session.user.id` and the `workspace-slug` cookie through
+  `resolveActiveWorkspace`; `ctx.user`, `ctx.workspace`, and `ctx.workspaces` are
+  on every procedure context. A stale or forged cookie only selects among the
+  user's memberships and grants nothing.
+- The workspace comes from `ctx.workspace`, never from request body/input.
+- The browser holds no on-call token. Dashboard session lifetime stays at the
+  Auth.js default.
 - `apps/server` is not in the path. This closes the open question in
   `apps/on-call/docs/TECH.md`.
+- Role column: no on-call branch reads it. `workspace-slug` resolution checks
+  membership via `usersToWorkspaces` rows.
 
 ### 9.4 Mobile sign-in handoff
+
+**Status:** In MVP; routes live in dashboard API route handlers. Build questions
+are in [§16.3](#163-mobile-app-tbd-questions).
 
 1. App opens the system browser to the dashboard sign-in page with a native
    redirect.
 2. User signs in with an existing provider.
 3. Dashboard mints a one-time code bound to user, workspace, and redirect.
 4. Dashboard redirects to `openstatus-oncall://auth?code=...`.
-5. App sends the code and device metadata to on-call.
-6. On-call validates the code, issues a device token, and stores only its hash.
+5. App sends the code and device metadata to a dashboard API route handler.
+6. The route validates the code through services, issues a device token, and
+   stores only its hash.
 7. App stores the token in SecureStore.
 
 Code rules:
@@ -1457,8 +1603,8 @@ Code rules:
 - Bound to the user and workspace at issue time.
 - Rejected if already used or expired.
 
-This reuses every existing identity provider, including SSO. No new OAuth client
-and no API-key scope.
+This reuses every existing identity provider, including SSO and WorkOS. No new
+OAuth client and no API-key scope.
 
 ### 9.5 Device token
 
@@ -1467,7 +1613,7 @@ and no API-key scope.
 | Format | Opaque random string, not a JWT |
 | Storage | Hashed in database, plaintext only on device |
 | Lifetime | 90 days, sliding on use |
-| Scope | On-call `/v1/*` for one user, one workspace, one device |
+| Scope | Dashboard on-call API routes for one user, one workspace, one device |
 | Transport | `Authorization: Bearer` |
 | Revocation | Immediate on device revoke or sign-out |
 | Rotation | New token on refresh, old token invalidated |
@@ -1502,31 +1648,15 @@ and no API-key scope.
 
 ### 9.9 Open decision: mobile capability set
 
-The device token proves a person. It does not decide which product actions the
-phone may perform.
-
-| Option | Includes | Tradeoff |
-| --- | --- | --- |
-| A | Page list and detail, acknowledge, resolve, device registration, test page, read-only current roster | Small surface. Configuration stays on the dashboard |
-| B | A plus self-removal with cover check, and override request for self | Useful when a responder must step away. Adds schedule logic and cover validation to mobile |
-| C | B plus shift and source configuration | Duplicates the dashboard. High-risk on a small screen and a lost phone |
-
-Recommendation: A+ for the MVP. Self-removal is already promised, and the
-responder holds the phone. Configuration stays on the dashboard.
-
-The option and all four sub-questions stay open until the mobile build starts.
-No mobile screen is blocked before then except sign-in and device registration.
-
-1. Is manual resolve a mobile action, or dashboard only?
-2. Does the read-only roster belong on the home screen or behind a tab?
-3. Can a device token request a test page for another responder?
-4. Should self-removal be option B in the MVP?
+In MVP; the option table and all four sub-questions are in
+[§16.3](#163-mobile-app-tbd-questions) and close while building the app.
 
 ### 9.10 Acceptance scenarios
 
 1. Dashboard sign-in works unchanged.
 2. Browser never receives an on-call token.
-3. Dashboard loads the current roster through a direct signed call.
+3. Dashboard loads the current roster through a protectedProcedure whose
+   active workspace is resolved from the session and `workspace-slug` cookie.
 4. Mobile handoff completes and stores a device token.
 5. One-time code cannot be reused.
 6. Expired code is rejected.
@@ -1536,7 +1666,8 @@ No mobile screen is blocked before then except sign-in and device registration.
 10. Removed member loses access on next request.
 11. Acknowledgement from notification records actor and surface.
 12. Token refresh invalidates the previous token.
-13. Stale signed dashboard request is rejected.
+13. A forged `workspace-slug` cookie selects only among the user's memberships
+    and never grants access to another workspace.
 
 ### 9.11 Deferred
 
@@ -1644,7 +1775,9 @@ Shows:
 
 #### 10.2.7 Slack mirror
 
-- Connect the workspace Slack app when it is not connected.
+- Reuse the workspace's existing Slack agent install; if it is not connected,
+  start the existing Slack connect flow once. No second bot or reconnect if
+  status-page subscriptions already connected it.
 - Type or pick a channel; resolve it to a channel ID on save.
 - Reject a channel the bot cannot post to, and reject archived channels.
 - Send a test message.
@@ -1861,151 +1994,149 @@ Implementation when revived:
 
 ---
 
-## 12. Retention and failure handling (open)
+## 12. Retention and failure handling
 
-**Status:** Draft — open questions, senior sign-off required
-**Owner:** Senior platform engineer, named before beta
+**Status:** Locked — posture B (balanced)
+**Owner:** Senior platform engineer; senior + security sign-off is a pre-beta gate
 
-This part is deliberately not locked. Retention durations, failure thresholds,
-and response codes carry legal, security, and support consequences. They need a
-senior decision, not a default chosen during implementation.
-
-The structure below is ready. The numbers and a few behaviours are open.
+Retention durations, failure thresholds, and response codes are locked below.
+The only remaining gate is senior platform engineer + security sign-off before
+beta.
 
 ### 12.1 Data classes
 
 | Class | Example | Sensitivity |
 | --- | --- | --- |
-| Raw webhook payload | Full provider JSON | Highest. May contain PII, hostnames, secrets |
+| Raw webhook payload | Full provider JSON | Highest. May contain PII, hostnames, secrets. **Not stored in the MVP** |
 | Normalized event | Action, severity, title, summary, time | Medium |
 | Parse failure record | Reason, source, time, payload hash | Low, if no body is kept |
 | Page, step, delivery history | Who was paged, when, delivery result | Medium. Names and times |
 | Audit log | Configuration and page actions | Medium |
 | Dedupe identity | Provider event id hash | Low |
 | Device token | Hashed token, device metadata | High if leaked |
-| Slack mirror outbox | Channel ID, message timestamp, status | Low |
+| Source signing secret | Current secret, previous secret, grace expiry | High. Credential |
+| Slack mirror outbox | Channel ID, message timestamp, status; dead letters | Low |
 | Verified phone number (beta) | E.164 number, verification time | High. PII and a call target |
 | Deleted workspace | All of the above | Highest during the deletion window |
 
-### 12.2 Retention options
+### 12.2 Retention policy (posture B — balanced)
 
-Three coherent postures. None is locked.
+| Data | Retention |
+| --- | --- |
+| Raw webhook payload | Never stored in MVP |
+| Normalized event | 90 days |
+| Parse failure record | 30 days (reason, source, time, payload hash; no body) |
+| Page, step, delivery | 90 days |
+| Audit log | 180 days |
+| Dedupe identity | 30 days |
+| Revoked device token | 30 days |
+| Slack mirror outbox (settled rows) | 30 days |
+| Slack mirror dead letters | 90 days — explicit exception |
+| Source signing secret | While source exists; previous secret cleared after 24 h grace expiry |
+| Verified phone number (beta) | Kept while the member is in the workspace |
+| Deleted workspace | 30 days |
+| Backups | 30 days |
 
-| Data | A — Minimal | B — Balanced | C — Long |
-| --- | --- | --- | --- |
-| Raw payload | Do not store | 7 days | 30 days |
-| Normalized event | 30 days | 90 days | 365 days |
-| Parse failure record | 7 days | 30 days | 90 days |
-| Page, step, delivery | 30 days | 90 days | 365 days |
-| Audit log | 90 days | 180 days | 365 days |
-| Dedupe identity | 7 days | 30 days | 30 days |
-| Revoked device token | 7 days | 30 days | 90 days |
-| Slack mirror outbox | 7 days | 30 days | 90 days |
-| Verified phone number (beta) | Kept while the member is in the workspace | Same | Same |
-| Deleted workspace | 30 days | 30 days | 30 days |
+Posture B was chosen over A (minimal exposure, weak debugging/history) and C
+(long history, higher cost and blast radius): it covers a full quarter and every
+realistic sender retry window. Raw payload is never stored.
 
-Tradeoffs:
+### 12.3 Locked baseline
 
-- **A** minimizes exposure and storage. It weakens debugging and partner history.
-- **B** covers a full quarter and every realistic sender retry window.
-- **C** gives long history. It raises cost and the blast radius of any data
-  exposure.
-
-### 12.3 Proposed baseline
-
-Balanced, with conditions:
-
-- Raw payload stays off by default. Turn it on only if support needs it.
-- Raw payload is never displayed in the MVP, even when stored.
+- Raw payload is never stored and never displayed in the MVP.
 - Every class has one purge rule and one owner.
 - Per-plan retention stays out of the MVP.
-
-This is a recommendation for the senior review. It is not locked.
+- The 90-day dead-letter exception is stated in the partner data-processing
+  agreement.
+- Senior platform engineer + security sign-off is required before beta.
 
 ### 12.4 Invalid event taxonomy
 
 | Case | Result | Stored | Page |
 | --- | --- | --- | --- |
-| Missing or bad signature | 401 | Auth failure count | No |
-| Timestamp outside window | 401 | Replay count | No |
-| Body over limit | 413 | Metadata only | No |
-| Valid signature, bad JSON | 400 | Parse failure row | No |
+| Missing or bad auth credential (signature or header token) | 401 | Auth failure count | No |
+| Sentry timestamp outside ±300 s | 401 | Replay count | No |
+| Body over 1 MiB | 413 | Metadata only | No |
+| Valid credential, bad JSON | 400 | Parse failure row | No |
 | Valid JSON, missing required field | 400 | Parse failure row | No |
 | Unknown event action | 400 | Parse failure row | No |
 | Unknown severity | Accepted | Warning on event | Per fallback route |
 | Resolve with no matching alert | Accepted | Unmatched record | No |
 | Duplicate event id | 200 | None new | No second effect |
-| Disabled source | Open | Rejected count | No |
+| Disabled source | 410 | Rejected count | No |
 | Rate limit exceeded | 429 | Rate limit count | No |
 
 ### 12.5 Degraded source
 
-A source becomes degraded after repeated failures.
-
-Open choices:
-
-- Threshold: 3, 5, or 10 failures.
-- Window: 5, 10, or 30 minutes.
-- Counter scope: per source instance, or per source and failure kind.
-- Clearing: next accepted event, or a manual reset.
-- Notification: in-product only, or email to the source owner.
-
-Recommendation: five failures in ten minutes per source instance, auto-clear on
-the next accepted event, in-product only for the MVP.
+Locked: five failures in ten minutes per source instance; auto-clear on the
+next accepted event; in-product only in the MVP. A source becomes degraded after
+repeated failures; detection is a `SCHEDULED_TASKS` periodic job.
 
 ### 12.6 Disabled source response
 
 | Response | Meaning | Effect on sender |
 | --- | --- | --- |
-| 200 | Accepted and ignored | Sender keeps sending forever |
-| 404 | No such source | Sender may disable the integration |
 | 410 | Source gone or disabled | Sender should stop sending |
 
-Recommendation: 410 for a disabled source, 401 for a bad credential. A disabled
-source is not an authentication failure.
+Locked: 410 for a disabled source, 401 for a bad credential. A disabled source is
+not an authentication failure.
 
 ### 12.7 Purge mechanics
 
-- Daily purge job in the on-call service.
-- Work in batches so one run cannot lock the database.
-- Idempotent by construction: delete by age and class.
-- A lease or claim prevents two purge runs overlapping.
-- Every purge writes one system audit row with counts per class.
-- Health reports the last successful purge and the rows removed.
-- A failed purge is a health warning, not a silent log line.
-- Support can count expired rows without deleting them.
-- The Slack mirror outbox follows the same purge. Messages already posted stay
-  in Slack under Slack's own retention.
-- A verified phone number is deleted when the member leaves the workspace, not
-  on a timer.
+- `apps/workflows` `SCHEDULED_TASKS` runs `oncall-retention` daily,
+  `oncall-token-expiry` daily, and `oncall-source-degraded` periodically; each
+  task calls a `packages/services` on-call verb directly as
+  `actor: { type: "system", job }`. No HMAC and no HTTP endpoint.
+- Work in batches so one run cannot lock the database; idempotent by
+  construction (delete by age and class).
+- Overlapping runs are safe because workflows' scheduler can run tasks on both
+  machines at once; no separate lease table is required.
+- Every purge writes one system audit row with counts per class following
+  `docs/AUDIT_LOGS.md` conventions.
+- Health reports the last successful purge and rows removed; a failed purge is a
+  health warning, not a silent log line.
+- Support can count expired rows without deleting them (read verb).
+- Slack mirror rows are `oncall.slack.mirror` rows in the shared generic
+  `outbox`; workflows' `generic-outbox-retention` prunes the attached kind by
+  `retentionDays = 30`; dead letters are the 90-day exception; messages already
+  posted stay in Slack under Slack's retention.
+- A verified phone number is deleted by the member-removal hook when the member
+  leaves the workspace (same hook revokes their device tokens), not on a timer.
 
 ### 12.8 Security and compliance
 
-- Raw payload may contain third-party secrets and personal data.
-- Encrypt raw payload at rest if it is stored at all.
-- Support access to stored payloads is logged.
-- Retention applies to backups too. State the backup expiry window.
-- Workspace deletion starts a 30-day clock. State what survives and why.
-- Legal hold is out of scope for the MVP. Say so explicitly.
-- A partner data-processing agreement must state the chosen windows.
+- Raw payload is never stored in the MVP, so there is no stored payload to
+  encrypt or expose.
+- Source signing secrets are credentials: stored only for verification, never
+  logged or returned past the create/rotate response; the previous secret is
+  cleared after the 24 h grace.
+- Retention applies to backups too: backup expiry window is 30 days.
+- Workspace deletion starts a 30-day clock; state what survives and why.
+- Legal hold is out of scope for the MVP.
+- A partner data-processing agreement must state the chosen windows, including
+  the 90-day dead-letter exception.
 - A beta phone number is personal data: encrypted at rest, masked in every
   surface, never included in a push body, a Slack message, or a log line.
 
-### 12.9 Open questions
+### 12.9 Resolved questions
 
-| # | Question | Needed before | Options | Recommendation |
-| --- | --- | --- | --- | --- |
-| 1 | Which retention posture? | Beta | A, B, C | B |
-| 2 | Is raw payload stored at all? | Ingestion build | Never, 7 days, 30 days | Never in MVP |
-| 3 | Does a parse failure keep any body? | Ingestion build | None, redacted excerpt, full body | None |
-| 4 | Degraded threshold and window? | Beta | 3/5/10 failures in 5/10/30 minutes | 5 in 10 minutes |
-| 5 | Does degraded clear automatically? | Beta | Next accepted event, manual reset | Next accepted event |
-| 6 | Disabled source status code? | Source API | 200, 404, 410 | 410 |
-| 7 | Per-plan retention override? | Public launch | MVP, post-MVP | Post-MVP |
-| 8 | Audit retention? | Beta | 90, 180, 365 days | 180 days |
-| 9 | Backup expiry window? | Beta | 7, 30, 90 days | 30 days |
-| 10 | Legal hold support? | Public launch | Now, later, never | Never in MVP |
-| 11 | Who signs off? | Before beta | Senior platform engineer alone, plus security | Both |
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Which retention posture? | B — Balanced |
+| 2 | Is raw payload stored at all? | Never in MVP |
+| 3 | Does a parse failure keep any body? | None; reason and hash only |
+| 4 | Degraded threshold and window? | 5 failures in 10 minutes per source instance |
+| 5 | Does degraded clear automatically? | Next accepted event |
+| 6 | Disabled source status code? | 410 |
+| 7 | Per-plan retention override? | Post-MVP |
+| 8 | Audit retention? | 180 days |
+| 9 | Backup expiry window? | 30 days |
+| 10 | Legal hold support? | Not in MVP |
+| 11 | Who signs off? | Senior platform engineer + security before beta |
+
+Additional locked points: source signing secret data class added; request body cap
+1 MiB, title 512 chars, summary 2 KiB; Slack mirror outbox 30 days with 90-day
+dead-letter exception.
 
 ### 12.10 Acceptance scenarios
 
@@ -2022,16 +2153,17 @@ source is not an authentication failure.
 11. Disabled source is not counted as an auth failure.
 12. Workspace deletion removes rows inside the deletion window.
 13. Support can count expired rows without deleting them.
-14. Slack mirror outbox rows are purged; messages already posted are unaffected.
+14. Slack mirror outbox rows are purged at 30 days; messages already posted are
+    unaffected, and dead letters follow the 90-day exception.
 15. A verified phone number is removed when the member leaves the workspace.
+16. A source's previous secret is rejected after the 24 h rotation grace.
 
 ### 12.11 Next step
 
-Senior review closes questions 1 to 11 and records the chosen posture in one
-place. Hosting and deployment stay deferred until a deploy is required.
-
-No delivery owners and no capacity are assigned. Work proceeds by dependency and
-evidence. Do not attach dates until ownership exists.
+Senior platform engineer + security sign-off before beta records approval of
+this locked posture. On-call uses the existing dashboard + `apps/workflows`
+infrastructure, so no hosting decision remains. Staffing and capacity are still
+unassigned; work proceeds by dependency and evidence.
 
 ---
 
@@ -2056,74 +2188,89 @@ phone.
 
 ### 13.3 Milestones
 
-The dashboard is a first-class path, not an end-stage polish. Browser auth and
-the dashboard-to-on-call call reuse existing NextAuth and HMAC work, and browser
-tests run far faster than device tests. Mobile external work still starts in M0
-so it never becomes the bottleneck.
+The dashboard is a first-class path, not an end-stage polish. Dashboard auth
+and tRPC workspace resolution reuse the existing Auth.js v5 session/cookie
+chain, and all async work runs in `apps/workflows`. Mobile external work is
+handled while building the mobile app; the app is in MVP and M4/M5 follow M3.
+Platform/third-party setup does not block the dashboard/services/workflows base.
 
-#### M0 — Decisions and external starts
+#### M0-A — Decisions baseline (closed)
 
 - Confirm acknowledgement notification and audit visibility rules.
-- Confirm the Slack mirror is read-only and one channel per workspace.
+- Confirm the Slack mirror is read-only, one channel per workspace, on the
+  generic outbox with DB anchors and the shared Slack agent bot.
 - Confirm voice fallback is beta scope.
 - Record MVP access rule: workspace membership only. Permissions deferred.
-- Confirm `apps/on-call` as its own deployable and the `apps/workflows`
-  boundary for wall-clock jobs.
-- Close mobile capability set.
-- Senior review of retention and failure handling.
-- Hosting target deferred. Decide when a deploy is required.
-- Start Critical Alerts entitlement application.
-- Create Expo and Apple/Firebase projects.
-- Recruit first three design partners.
-- Collect real sample webhook payloads.
+- Record implementation: dashboard-only (`apps/dashboard` + `packages/api`
+  tRPC + `packages/services` mutations + `packages/db` schema), async in
+  `apps/workflows`; no separate deployable or HMAC API.
+- Lock retention posture B (senior sign-off before beta).
+- Record provider webhook auth modes for Datadog, Sentry, New Relic.
 
-**Evidence:** named decisions, external applications submitted, sample payloads
-in hand.
+**Evidence:** decisions recorded in this plan.
 
-#### M1 — Schedule calendar and dashboard shell
+#### M0-B — External starts (handled while building the mobile app)
 
-- On-call service skeleton: Hono, Effect layers, HMAC API, health.
-- Dashboard shell and overview.
+- Mobile build checklist: Apple Developer team, Critical Alerts entitlement,
+  APNs key, Firebase/FCM, Expo/EAS project + access token, TestFlight/Play
+  accounts, physical Android/iPhone, partner recruitment and sample payloads.
+- These are started and closed alongside M4/M5 while building the MVP mobile
+  app; they do not block the dashboard/services/workflows base but gate beta
+  evidence. See [§16.3](#163-mobile-app-tbd-questions).
+
+#### M1 — Schedule calendar, dashboard shell, platform wiring
+
+- On-call tables + migration in `packages/db`.
+- On-call services modules in `packages/services` and tRPC router in
+  `packages/api` (dashboard `/api/trpc/lambda` + `protectedProcedure`).
+- Outbox kind definitions and `apps/workflows` `oncall` lane skeleton.
+- Dashboard shell and overview using existing session + workspace resolution.
 - One-time shifts.
 - Recurring shift series.
 - Exceptions and edit scopes.
 - Overlap and gap validation.
 - Four-week preview.
 - Overrides and self-removal cover check.
-- Direct signed server-to-server call from dashboard to on-call.
 
 **Evidence:** a user defines four weeks of coverage and repeats it. Three-person
 rotation is created through three explicit series. The overview reads the
-current primary and secondary from the on-call service, not from a fixture.
+current primary and secondary from real services through tRPC, not from a
+fixture.
 
-#### M2 — Generic webhook ingestion and source UI
+#### M2 — Webhook ingestion and source UI
 
-- Source instance and secret.
-- Signed request validation.
-- Sample preview.
-- Field and severity mapping.
-- Event persistence.
-- Deduplication.
-- Open, update, resolve.
+- Source instance with identity, auth mode, and provider template (Datadog,
+  Sentry, New Relic, Custom).
+- Auth modes: Sentry hex HMAC of raw body (`Sentry-Hook-Signature`), static
+  header token (`Authorization: Bearer`) for Datadog/New Relic, optional
+  Standard Webhooks for scripted senders.
+- Raw-body verification before JSON parse; 1 MiB body cap; replay/dedupe;
+  payload-mapped event and alert identity; mapped field caps.
+- Sample preview; provider test-notification setup path; copyable instructions.
+- Field and severity mapping with provider templates.
+- Event persistence in `packages/db`.
+- Open, update, resolve lifecycle.
 - Severity routes.
 - Source setup screen, event list, and error log.
-- Secret shown once with a rotate action.
+- Secret shown once; rotate action with 24 h grace.
 
-**Evidence:** two different senders deliver real-shaped events. Duplicate and
-resolve behave correctly.
+**Evidence:** Datadog/Sentry/New Relic-shaped or custom events authenticate,
+parse, map and route; duplicate and resolve behave correctly; rotation grace
+works.
 
 #### M3 — Escalation, acknowledgement, and page detail
 
 - Create page from event.
-- Page primary.
-- Delay.
+- Page primary; push delivery + receipts via workflows outbox handler.
+- Delay via durable `oncall.escalation` outbox row (`oncall` lane `pollMs`
+  ~1000) + minute `oncall-escalation-sweep` safety task.
 - Page secondary.
 - Acknowledge from dashboard.
 - Notify paged responders of acknowledgement using normal priority.
 - Resolve from source or manually.
 - Delivery, acknowledgement, and escalation history.
 - Immutable step snapshots across shift and override boundaries.
-- Restart safety.
+- Restart safety (persisted due time, claim/lease, compare-and-set).
 - Page list and page detail with the full timeline.
 - Readiness warnings and source activation gate on Ready devices.
 
@@ -2131,6 +2278,9 @@ resolve behave correctly.
 escalation; paged responders see who acknowledged; page history distinguishes
 paged roster from current roster. A member can run the whole path from the
 dashboard, without the mobile app.
+
+Platform/third-party setup (Apple/Firebase/Expo/EAS/TestFlight/Play, physical
+devices, partners) is handled alongside M4/M5 while building the mobile app.
 
 #### M4 — Mobile push
 
@@ -2165,16 +2315,21 @@ platform level. A stale or revoked device shows Unknown or Unreachable.
 - Readiness badges and unready save confirmation.
 - Empty, loading, error, and session-expired states across screens.
 - Coverage, missing-secondary, and unreachable-responder warnings.
-- Slack mirror: connect channel, resolve name to ID, test message, outbox
-  drain, root card update, thread replies.
-- Shared `packages/slack`, with `packages/subscriptions` refactored onto it.
-- `apps/workflows` wall-clock jobs, each calling the on-call HMAC API: retention
-  purge, device-token expiry, source-degraded detection.
+- Slack mirror: reuse the workspace's existing Slack agent install (no second
+  bot/reconnect), resolve name to ID, test message, generic
+  `oncall.slack.mirror` outbox handler in workflows, root card update, thread
+  replies, `needs_reconnect` on terminal errors.
+- Shared `packages/slack` extraction (client + error classification + scopes),
+  with `packages/subscriptions` refactored onto it; on-call card builder stays
+  in services.
+- `apps/workflows` `SCHEDULED_TASKS` calling services directly as system actor:
+  retention purge, device-token expiry, source-degraded detection.
 
 **Evidence:** a design partner configures a shift and source without support. An
 unready responder produces a warning and a recorded confirmation. A real page
 appears in one Slack channel with a thread for each lifecycle event, and killing
-the Slack install does not change page state.
+the Slack install does not change page state. An existing Slack subscription
+install connects the mirror without reconnect.
 
 #### M7 — Internal dogfood
 
@@ -2463,17 +2618,19 @@ Choose one:
 | Default delay | Five minutes |
 | Critical severity route | Primary-then-secondary policy |
 | Page roles | Primary and secondary only in MVP |
-| MVP source | Generic signed webhook |
+| Implementation | Dashboard-only: `apps/dashboard` + `packages/api` tRPC + `packages/services` mutations + `packages/db` schema; async in `apps/workflows` (`oncall` lane + `SCHEDULED_TASKS`); no separate deployable/HMAC API |
+| Deployment | Existing dashboard + `apps/workflows` infrastructure; no new deployable |
+| MVP source | Generic webhook event source with provider auth modes: Sentry hex HMAC of raw body (`Sentry-Hook-Signature`), static bearer header token for Datadog/New Relic, optional Standard Webhooks |
+| Provider setup | Datadog / Sentry / New Relic templates are UI presets (auth instructions + suggested mapping + sample); no provider OAuth/SDK adapter |
 | OpenStatus monitors | Excluded from MVP on-call |
 | Source instances | Multiple per workspace |
 | Cross-source correlation | Not in MVP |
 | Paging channel | Native push only; Slack never pages |
-| Slack mirror | Read-only audit; one workspace channel with threads |
-| Slack mirror scope | One channel per workspace in MVP; `schedule_id` nullable |
+| Slack mirror | Read-only audit; one workspace channel with threads; generic outbox kind `oncall.slack.mirror` (`deadlineSeconds: 300`, `retentionDays: 30`, backoff 5/60), DB anchors, handler in `apps/workflows` |
+| Slack bot | One shared `slack-agent` install reused by subscriptions and on-call; channel stored by ID + team; no second bot/reconnect |
 | Slack acknowledgement | Not in MVP; card designed for post-MVP buttons |
 | Voice fallback | Beta window; delivery only, no DTMF acknowledgement |
 | Schedule timezone | One IANA zone per schedule; no per-user timezone |
-| On-call deployable | `apps/on-call` owns paging; `apps/workflows` owns wall-clock jobs over HMAC |
 | Workspace role | Never read; membership is the only gate |
 | Acknowledgement | Any workspace member |
 | Actor visibility | Page records who acknowledged and when |
@@ -2482,6 +2639,7 @@ Choose one:
 | Golden path | Ana primary, Rui secondary, Mei override, actor shown |
 | Active page targeting | Resolve shift and override when each step fires |
 | Fired step | Immutable recipient snapshot |
+| Escalation timer | Persisted `next_escalation_at` + delayed `oncall.escalation` outbox row (`delaySeconds: 300`, `deadlineSeconds: 120`) drained by workflows `oncall` lane (`pollMs: 1000`), minute safety sweep; no Cloud Tasks/cron paging |
 | Shift or override transition | No automatic page transfer or repage |
 | No active coverage at step | Record uncovered, page nobody, keep page open |
 | Acknowledgement versus resolve | Both facts persist; resolve never reopens; late ack is no-op |
@@ -2493,8 +2651,11 @@ Choose one:
 | Page visibility | All workspace members see actor, time, and delivery summary |
 | MVP access | Workspace membership only; no on-call role matrix |
 | On-call API scopes | Deferred to future scope |
-| Source secret visibility | Shown once at creation or rotation; never returned after |
-| Raw payload | Not displayed in MVP |
+| Source secret visibility | Shown once at creation or rotation; never returned after; previous accepted 24 h during rotation grace |
+| Source identity | Event identity and alert identity are required payload JSON-path mappings, not headers |
+| Source payload limits | Request body 1 MiB; mapped title 512 chars; summary 2 KiB |
+| Dead letters | 90 days (engine constant), documented exception; mirror settled rows 30 days |
+| Raw payload | Never stored and not displayed in MVP |
 | Delivery diagnostics | Summary in MVP; provider-level detail deferred |
 | Readiness | Computed live; never stored as a flag |
 | Unready responder | Warn and require confirmation; never block shift save |
@@ -2503,8 +2664,10 @@ Choose one:
 | Terminal device failure | Escalate immediately without waiting the delay |
 | Source activation gate | Blocked with zero Ready devices in workspace |
 | iOS readiness ceiling | Time Sensitive only counts as Limited |
-| Identity source | NextAuth in the dashboard only |
-| Dashboard to on-call | Direct server-to-server HMAC call; no browser credential |
+| Retention posture | B — Balanced; raw payload never stored; dead-letter 90-day exception |
+| Identity source | Auth.js v5 (`next-auth` 5 beta) in `apps/dashboard` is the only workspace-member identity source; `apps/status-page` viewer auth is separate |
+| Dashboard access | tRPC `protectedProcedure` resolves session + `workspace-slug` cookie via `resolveActiveWorkspace`; browser holds no on-call token; no HMAC |
+| Mobile app | In MVP; platform/third-party dependencies handled while building the app |
 | Mobile sign-in | Dashboard browser handoff with one-time code |
 | Device token | Opaque, hashed, 90 days sliding, one user and workspace and device |
 | Device token rotation | Refresh invalidates the previous token |
@@ -2514,31 +2677,16 @@ Choose one:
 
 | Decision | Needed before | Recommendation |
 | --- | --- | --- |
-| Audit retention | Beta | Short default; plan-specific later |
 | Raw payload display | Post-MVP | Add with permissions and redaction |
 | Auto-resolve timeout | Beta | No automatic resolve in MVP |
 | Escalation delay configurability | Beta | Five-minute default; configurable later |
-| Multiple devices per user | Mobile | Allow; page all active devices |
-| Mobile capability set | Mobile build | Open; A+ recommended |
-| Mobile resolve action | Mobile build | Open |
-| Roster placement on mobile | Mobile build | Open |
-| Test page targeting | Mobile build | Open |
-| Self-removal reason field | Mobile build | Open |
-| Hosting target | Deferred | Decide when a deploy is required; persistent process, not serverless |
-| Retention posture | Beta | Open; senior sign-off in [§12](#12-retention-and-failure-handling-open) |
-| Raw payload storage | Ingestion build | Off in the MVP |
-| Parse failure body | Ingestion build | None; reason and hash only |
-| Degraded threshold | Beta | Open; five failures in ten minutes recommended |
-| Disabled source response | Source build | 410 recommended |
-| Backup expiry | Beta | Open |
-| Legal hold | Public launch | Not in the MVP |
-| First named provider adapter | Post-MVP | Choose from partner demand |
-| Permanent iOS ceiling | Partner commitment | Accept Time Sensitive if Critical Alerts refused, state clearly |
+| First named provider runtime adapter | Post-MVP | Choose from partner demand; templates/auth modes already cover senders |
 | Billing gate | Public launch | Not enforced during beta |
 | Beta support owner | Before beta | Named person with escalation path |
-| Slack levels 2 and 3 | Partner demand | Build on the [§2.7](#27-slack-audit-mirror) seams; no channel lifecycle before it is asked for |
+| Slack levels 2 and 3 | Partner demand | Build on the [§2.7](#27-slack-audit-mirror) seams; no channel lifecycle before asked for |
 | Voice provider | Voice beta build | Twilio Programmable Voice; no recording |
 | DTMF acknowledgement | Post-beta | Not in beta; voice is delivery only |
+| Mobile app decisions | Mobile build | In MVP; open build questions in [§16.3](#163-mobile-app-tbd-questions): multiple devices, capability set, resolve, roster placement, test page targeting, self-removal reason, offline ack queue, Android full-screen intent, permanent iOS ceiling, mobile app location, Expo push client, handoff/deep links, external dependencies |
 
 ### 15.3 Risks
 
@@ -2549,39 +2697,42 @@ Choose one:
 | Android DND denied | User does not grant access | Show Limited readiness and a warning on shift save |
 | Calendar setup too heavy | Partners create shifts manually each week | Add repeating rotation blocks |
 | Recurrence edits confusing | Partner changes wrong scope | Require explicit edit scope and preview |
-| Generic webhook mapping fails | Real payload has unstable identity | Improve mapping preview; add provider adapter |
+| Provider webhook mapping fails | Real payload has unstable identity | Provider mapping templates; improve preview; add runtime adapter post-MVP |
+| Provider auth mismatch | Sentry signature or Datadog/New Relic header token misconfigured | Setup template instructions, test notification, 401 auth-failure counter visible |
 | Duplicate pages across sources | Two monitoring tools report same incident | Accept in MVP; document; defer correlation |
 | Page storm | Many events at once | Rate limit and coalescing before beta |
 | Missed page erodes trust | Any product-caused miss | Treat as incident; pause beta if repeated |
 | Responsibility unclear | No support owner during beta | Assign before onboarding |
-| Docs drift | Plan and specs disagree | Reconcile before implementation |
-| External approval delays | Apple or store review | Start in M0; maintain Time Sensitive fallback |
-| Membership-only access | Any member can rotate a source secret | Show secrets once, never return them, audit rotation |
+| Docs drift | Plan and specs disagree | History files frozen; current plan in this doc + INDEX + EVENT_SOURCES |
+| Provider auth replay | Replayed signed/header request | Sentry timestamp ±300 s + dedupe; Datadog/New Relic dedupe + header-token secrecy |
+| Membership-only access | Any member can rotate a source secret | Show secrets once, never return them, audit rotation, 24 h grace |
 | Slack failure mistaken for page failure | Partner reads a missing Slack message as a missed page | Mirror failures are warnings; Slack is never the paging channel |
 | Slack firehose unreadable | Many concurrent pages in one channel | Trigger for level 3 per-page channels |
-| Channel renamed or bot removed | Mirror sends fail | Send by channel ID; terminal error disables the mirror and warns |
-| Voice call cannot bypass DND | User has not added the number to Favorites | Onboarding step plus a readiness hint; never treated as a paging guarantee |
-| Cron delays paging | Escalation timer placed in a workflows cron | Escalation uses a Cloud Tasks delay from on-call, never a cron tick |
+| Channel renamed or bot removed | Mirror sends fail | Send by channel ID; terminal error marks mirror `needs_reconnect` and warns |
+| Voice call cannot bypass DND | User has not added the number to Favorites | Onboarding step plus readiness hint; never treated as a paging guarantee |
+| Cron delays paging | Escalation timer placed in a workflows cron | Persisted due time + delayed `oncall.escalation` outbox row on the workflows `oncall` lane (`pollMs: 1000`) + minute safety sweep; never a primary cron tick, no Cloud Tasks |
 | Unready responder silently staffed | Shift saved with no reachable device | Warn, confirm, show badge, escalate on terminal failure |
-| Retention decided ad hoc | Beta nears with no signed posture | Block beta; senior review in [§12](#12-retention-and-failure-handling-open) |
-| No senior owner named | Open questions 1 to 11 drift | Name the owner before beta planning closes |
+| Retention decided ad hoc | Beta nears with no signed posture | Posture B locked; senior platform engineer + security sign-off before beta |
+| No senior owner named | Retention sign-off drifts | Name senior platform engineer + security before beta |
+| External approval delays | Apple/store review | Handle while building the mobile app (M4/M5); maintain Time Sensitive fallback |
 
 ### 15.4 Documentation reconciliation
 
-Before implementation:
+History documents (`PRD.md`, `DESIGN.md`, `TECH.md`, `PLAN.md`, the numbered
+`00`–`14` plans, and `plans/README.md`) are frozen and carry superseded /
+consolidated banners. Do not edit their bodies. The only exception is extending
+the known-stale list in `TECH.md`'s superseded banner.
 
-- Update PRD scope from five features to include webhook ingestion and shift
-  calendar.
-- Replace monitor-specific launch gates with source-to-page gates.
-- Update page model to be source-neutral.
-- Remove monitor attachment from dashboard plan.
-- Replace 200-monitor load test with webhook event load.
-- Add event-source screens to design.
-- Add the Slack mirror settings screen to design.
-- Remove multiple-schedule example from MVP design.
-- Align index with this plan set.
-- Record the `apps/on-call` deployable and the `apps/workflows` boundary in
-  `TECH.md`.
+Current truth lives in this plan, `EVENT_SOURCES.md`, and `INDEX.md`:
+
+- `INDEX.md` carries the current locked-decisions table, the pointer to mobile
+  app TBD questions, the reading order, and the history policy.
+- The five-feature scope, monitor launch gates, monitor-bound page model,
+  200-monitor load test, multiple-schedule example, and the `apps/on-call`
+  deployable are superseded by this plan's scope and the dashboard-only /
+  workflows-async architecture.
+- Event-source detail lives in `EVENT_SOURCES.md`; provider templates and auth
+  modes are recorded there.
 
 ### 15.5 Decision process
 
@@ -2595,14 +2746,14 @@ Every open decision needs:
 
 ### 15.6 Next planning session
 
-Active-page ownership, readiness, and the identity path are locked. Permissions
-and on-call API scopes are deferred. Continue with:
+Decisions baseline, retention posture, implementation architecture, Slack
+mirror, provider webhook auth, and mobile deferral are recorded. Remaining:
 
-1. Senior review of retention and failure handling.
-2. Mobile capability set before the mobile build. Its sub-questions stay open.
-3. Hosting target when a deploy is required. Deferred.
-4. Voice fallback design for the beta window. Provider, OTP method, and the
+1. Mobile app build questions in [§16.3](#163-mobile-app-tbd-questions) while
+   building the app (in MVP).
+2. Voice fallback design for the beta window: provider, OTP method, and
    answer-versus-acknowledge semantics.
+3. Beta support owner named before beta.
 
 No delivery owners and no capacity are assigned. Work is ordered by dependency
 and evidence. No dates until ownership exists.
@@ -2617,16 +2768,16 @@ Finish with delivery milestones that have named owners and capacity.
 
 | Part | Scenarios |
 | --- | --- |
-| [2.7](#27-slack-audit-mirror) | Slack audit mirror (6) |
+| [2.7](#27-slack-audit-mirror) | Slack audit mirror (7) |
 | [3.11](#311-acceptance-scenarios) | Schedule calendar (14) |
-| [4.12](#412-acceptance-scenarios) | Event sources (10) |
+| [4.12](#412-acceptance-scenarios) | Event sources (15) |
 | [5.10](#510-acceptance-scenarios) | Escalation and pages (17) |
 | [6.10](#610-product-acceptance-scenarios) | Acknowledgement awareness (10) |
 | [7.10](#710-acceptance-scenarios) | Mobile and push (12) |
 | [8.9](#89-acceptance-scenarios) | Device readiness (16) |
 | [9.10](#910-acceptance-scenarios) | Identity and access (13) |
 | [10.5](#105-acceptance-scenarios) | Dashboard (15) |
-| [12.10](#1210-acceptance-scenarios) | Retention and failures (15) |
+| [12.10](#1210-acceptance-scenarios) | Retention and failures (16) |
 
 ### 16.2 MVP success checklist
 
@@ -2646,3 +2797,40 @@ From [§2.5](#25-mvp-success-conditions), restated as the gate for beta entry:
 - [ ] Source activation was blocked while the workspace had no Ready device.
 - [ ] A page appeared in the configured Slack channel with one message per
       lifecycle event and no page delay caused by a Slack failure.
+
+### 16.3 Mobile app TBD questions
+
+The mobile app is in MVP. These are the open build questions to close while
+building it; the platform/third-party setup checklist also closes alongside the
+build. Nothing here blocks the dashboard/services/workflows base.
+
+- Mobile capability set — A (page list/detail, acknowledge, resolve, device
+  registration, test page, read-only roster), B (A + self-removal with cover
+  check and override request for self), or C (B + shift/source configuration);
+  recommendation A+. Sub-questions: is manual resolve a mobile action or
+  dashboard-only; roster on home screen or tab; can a device token request a
+  test page for another responder; should self-removal be in the MVP.
+- Multiple devices per user (recommendation: allow and page all active devices).
+- Mobile resolve action; roster placement; test page targeting; self-removal
+  reason field.
+- Offline acknowledgement queue behaviour (plan says no optimistic success/no
+  offline queue in MVP; confirm).
+- Android full-screen intent requirement.
+- Permanent iOS ceiling if Critical Alerts is refused (accept Time Sensitive as
+  permanent ceiling with Limited readiness, state clearly).
+- Mobile backend location: device-token routes and browser-handoff one-time-code
+  exchange live as dashboard API route handlers over `packages/services`; push
+  delivery, receipt polling, and token expiry live in `apps/workflows`.
+- Mobile app location in the repo (e.g. `apps/on-call-mobile` or another name).
+- Expo push client + receipt loop in `apps/workflows` (or a small shared package)
+  and `EXPO_ACCESS_TOKEN` env.
+- Device-token API auth: hashed token + Bearer + existence-only
+  `isWorkspaceMember` check for removed members.
+- Mobile sign-in handoff: one-time code minted by a dashboard API route; exact
+  deep-link scheme and bundle IDs.
+- Platform/third-party setup handled while building the mobile app: Apple
+  Developer team, Critical Alerts entitlement application, APNs key, Firebase/FCM
+  project, Expo/EAS project + access token, TestFlight and Play internal testing
+  accounts, at least one physical Android and one iPhone, partner
+  recruitment/sample payloads. These gate M4/M5 and beta evidence, not the base
+  milestones.

@@ -9,8 +9,11 @@
 > Do not use it for new work. Current planning is
 > [`plans/README.md`](./plans/README.md).
 > Known stale parts: computed rotation and its schema, monitor-bound page tables,
-> escalation policy targets, stored device readiness, session-token auth. The
-> Effect layers, retry shape, claim pattern, and API sketch remain useful.
+> escalation policy targets, stored device readiness, session-token auth, §18
+> recommendations (dashboard through `apps/server`, `packages/on-call-shared`,
+> sweeper intervals), and the separate `apps/on-call` deployable/HMAC boundary
+> (on-call is dashboard-only with async work in `apps/workflows`). The Effect
+> layer map, retry shape, and claim pattern remain useful.
 
 ---
 

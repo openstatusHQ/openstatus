@@ -1,9 +1,9 @@
 # EVENT SOURCES — On-call
 
-**Status:** Draft — detail for `plans/03-event-sources.md`
+**Status:** Draft — detail for `plans/ON-CALL-MVP-PLAN.md` §4
 **Date:** 2026-12-01
 **Scope:** MVP event ingestion
-**Companions:** `plans/03-event-sources.md`
+**Companions:** `plans/ON-CALL-MVP-PLAN.md`
 
 ---
 
@@ -12,10 +12,13 @@
 This document defines how the MVP receives alerts from external systems and
 turns them into pages.
 
-The MVP supports **generic signed webhook** sources only. OpenStatus monitors are
-not an on-call event source for the MVP. They can become one adapter later.
+The MVP supports **generic webhook** event sources with provider-compatible
+auth modes. Datadog, Sentry and New Relic templates are UI presets (auth
+instructions, suggested field mapping, sample payload), not runtime adapters.
+Named provider OAuth/SDK adapters come after MVP. OpenStatus monitors are not an
+on-call event source for the MVP.
 
-This document is authoritative for MVP event-source scope. Where `TECH.md`
+This document is authoritative for MVP event-source detail. Where `TECH.md`
 assumes a monitor incident creates the page, this document narrows the MVP to
 source-neutral ingestion.
 
@@ -23,15 +26,21 @@ source-neutral ingestion.
 
 | Decision | Choice |
 | --- | --- |
-| MVP source type | Generic signed webhook |
+| MVP source type | Generic webhook with provider-compatible auth modes |
+| Provider setup templates | Datadog, Sentry, New Relic, Custom (UI presets, not runtime adapters) |
+| Auth modes | Sentry hex HMAC of raw body (`Sentry-Hook-Signature`); static bearer header token for Datadog/New Relic; optional Standard Webhooks for scripted senders |
 | Source instances per workspace | Multiple |
 | OpenStatus monitors as a source | Excluded from MVP |
-| Named provider adapters | After MVP |
+| Named provider runtime adapters | After MVP |
 | Event lifecycle | Open, update, resolve |
 | Ingestion response | Success only after the event is persisted |
+| Request body / field limits | 1 MiB body; title 512 chars; summary 2 KiB |
+| Identity mapping | Event identity and alert identity are required payload JSON-path mappings, not headers |
+| Credential rotation | Previous secret accepted for 24 h grace, then cleared |
 | Alert deduplication | Required within one source instance |
 | Cross-source correlation | Not in MVP |
 | Team and service routing rules | Not in MVP |
+| Disabled source response | 410 Gone |
 
 ## 3. Model
 
@@ -39,7 +48,7 @@ Four concepts must stay separate.
 
 | Concept | Meaning |
 | --- | --- |
-| Source type | Adapter definition. Only generic webhook exists in the MVP |
+| Source type | Adapter definition. Only generic webhook exists in the MVP; provider templates are presets |
 | Source instance | A workspace-owned configured connection |
 | Event | One received delivery with a provider event identity |
 | Alert | A stable condition identified across open, update, and resolve events |
@@ -57,7 +66,9 @@ A generic webhook source instance contains:
 - Workspace.
 - Operator-facing name.
 - Enabled state.
-- Ingestion credential.
+- Provider template / auth mode.
+- Credential fields (`secret`, `previous_secret`,
+  `previous_secret_expires_at`).
 - Field mapping.
 - Provider severity mapping.
 - Default internal severity.
@@ -71,35 +82,54 @@ and a test page.
 
 ## 5. Ingestion endpoint
 
-The MVP uses one generic ingestion path. The source type selects the adapter;
+The MVP uses one generic ingestion path, hosted as a dashboard API route and
+executed through `packages/services`. The source instance selects its auth mode;
 do not create a separate URL scheme for every future provider.
 
 The endpoint must:
 
 1. Identify the source instance.
-2. Verify the request credential.
+2. Verify the request credential per the source auth mode on the **raw** body.
 3. Reject stale or replayed requests.
-4. Enforce a maximum request size.
+4. Enforce the 1 MiB request size cap before parsing (413 on `Content-Length`
+   and bounded read).
 5. Parse the payload.
-6. Persist the received event before returning success.
-7. Return a stable result for duplicate deliveries.
-8. Return failure when persistence fails, so the sender retries.
+6. Persist the event before returning success (normalized fields; raw payload is
+   never stored).
+7. Normalize/map using the source mapping and validate event/alert identities.
+8. Deduplicate by event identity.
+9. Create/update/resolve the page in the request transaction and enqueue push /
+   escalation outbox rows for `apps/workflows`.
+10. Return a stable result for duplicate deliveries.
+11. Return failure when persistence fails, so the sender retries.
 
-The source identifier does not authenticate the request. The credential does.
+The source identifier in the URL does not authenticate the request. The
+credential does.
 
 ## 6. Credentials
 
-Each source instance receives its own credential.
+Each source instance receives its own credential. The credential is shown only
+in the creation or rotation response and never returned again.
+
+Auth modes:
+
+| Auth mode | Used by | Verification |
+| --- | --- | --- |
+| `hmac-sha256-body-hex` | Sentry internal-integration webhooks | `Sentry-Hook-Signature` = lowercase hex HMAC-SHA256 of raw request body with the integration Client Secret; constant-time compare. `Sentry-Hook-Timestamp` is optional best-effort freshness (±300 s), not part of signed content. |
+| `header-token` | Datadog webhooks, New Relic webhook destinations | `Authorization: Bearer <secret>` header; constant-time compare against current, then previous during grace. No body signature; HTTPS-only. |
+| `standard-webhooks` (optional) | Scripted/internal senders | Reuse `@openstatus/webhook` `verify` (`webhook-id`, `webhook-timestamp`, `webhook-signature`). Not used by the three provider templates. |
 
 MVP requirements:
 
-- Shared secret.
-- Request signature.
-- Request timestamp.
-- Replay window.
-- Secret rotation.
-- Secret revocation.
-- Rotation without recreating the source.
+- Per-source secret with `secret`, `previous_secret`,
+  `previous_secret_expires_at` columns.
+- Raw body verified before JSON parsing.
+- Request timestamp check where supported (Sentry ±300 s best effort); dedupe on
+  mapped event identity otherwise.
+- Replay rejection per above; duplicate delivery returns 200 with no new effect.
+- Secret rotation keeps the previous secret accepted for 24 h, then clears it;
+  rotation does not break the configured source.
+- Secret revocation; source disable without deleting history.
 
 A credential change must not alter existing alerts, pages, or history.
 
@@ -117,12 +147,14 @@ A generic webhook has no fixed vendor schema. The operator maps fields for:
 | Summary | No | Extra context on the page |
 | Occurred time | No | Time reported by the sender |
 
-Mapping is configured per source instance. The MVP does not execute
-user-supplied code or arbitrary transforms.
+Mapping is a JSON-path lookup configured per source instance. Provider templates
+suggest paths; the operator can edit them. The MVP does not execute
+user-supplied code or arbitrary transforms. Mapped title is capped at 512
+characters and summary at 2 KiB.
 
-Event identity must identify one delivery. Alert identity must identify one
-condition. Do not use a hash of the full payload as alert identity. Changeable
-fields make the hash unstable.
+Event identity must identify one delivery (a payload field, not a header).
+Alert identity must identify one condition. Do not use a hash of the full
+payload as alert identity; changeable fields make the hash unstable.
 
 ## 8. Normalized event
 
@@ -228,9 +260,11 @@ languages, or cross-team handoff.
 ## 12. Ingestion flow
 
 1. Receive request.
-2. Authenticate source instance.
-3. Validate timestamp, replay, size, and content type.
-4. Persist the raw event.
+2. Read raw body with a 1 MiB bounded read and authenticate the source instance
+   per its auth mode (Sentry hex HMAC, header token, or Standard Webhooks).
+3. Validate timestamp/replay, size, and content type.
+4. Parse JSON and persist the event (normalized fields only; raw payload is never
+   stored).
 5. Normalize using the source mapping.
 6. Validate event and alert identities.
 7. Deduplicate by event identity.
@@ -240,16 +274,17 @@ languages, or cross-team handoff.
 11. Record the result.
 12. Return success or a retryable failure.
 
-Ingestion and escalation are separate concerns. A stored event survives an
-on-call service restart even if routing or paging has not completed.
+Ingestion and escalation are separate concerns. A stored event survives a
+dashboard or workflows restart even if routing or paging has not completed.
 
 ## 13. Failure handling
 
 | Failure | Behaviour |
 | --- | --- |
-| Missing or invalid credential | Reject. Record warning. Page nobody |
-| Replayed request | Reject. Page nobody |
-| Oversized payload | Reject with visible error |
+| Missing or invalid credential (signature or header token) | 401. Record auth failure count. Page nobody |
+| Stale Sentry timestamp outside ±300 s | 401. Record replay count. Page nobody |
+| Replayed request (duplicate event identity) | 200. No new effect. Page nobody |
+| Oversized payload (>1 MiB) | 413 before parse. Metadata only. Page nobody |
 | Unparseable payload | Record failure. Page nobody. Notify per open decision |
 | Missing event identity | Reject. Source configuration is invalid |
 | Missing alert identity | Reject. Source configuration is invalid |
@@ -258,7 +293,7 @@ on-call service restart even if routing or paging has not completed.
 | Database unavailable | Return failure so sender retries |
 | Paging fails after persistence | Retry from stored event, not provider delivery |
 | Duplicate delivery | Return success without side effects |
-| Disabled source | Accept and record, or reject; never page |
+| Disabled source | 410 Gone. Rejected count. Never page; not an auth failure |
 | Resolve with no open alert | Record unmatched resolve. Page nobody |
 
 Invalid payloads must never wake a responder. Failed ingestion must not
@@ -268,7 +303,7 @@ disappear without a visible record.
 
 Apply limits per source instance and per workspace:
 
-- Maximum request body size.
+- Maximum request body size: 1 MiB.
 - Requests per minute.
 - Events per hour.
 - Bounded retry for normalisation and routing failures.
@@ -281,39 +316,40 @@ not part of the first ingestion slice.
 
 ## 15. Open decisions
 
-These decisions remain open. No implementation should treat a provisional
-behaviour as permanent.
+1. Which named provider runtime adapter follows the generic webhook and templates.
+2. Whether an update event may change severity and escalation for an active page.
+3. Mapping version behaviour when configuration changes.
+4. Whether an unparseable event notifies the source owner beyond the event log.
 
-1. Which named provider adapter follows the generic webhook.
-2. Whether an update event may change severity and escalation for an active
-   page.
-3. Raw payload retention period. See
-   [`plans/14-retention-and-failures.md`](./plans/14-retention-and-failures.md),
-   open for senior review.
-4. Whether an unparseable event notifies the source owner in-product or only
-   appears in the event log. See
-   [`plans/14-retention-and-failures.md`](./plans/14-retention-and-failures.md).
+Retention and failure-handling choices are locked in
+`plans/ON-CALL-MVP-PLAN.md` §12 (raw payload never stored, posture B, disabled
+source 410, degraded source 5 failures/10 min auto-clear).
 
 Provisional until decision 2 closes: record update events and metadata changes,
 but do not re-route an active page.
 
 ## 16. Operator flow
 
-1. Create a generic webhook source.
-2. Name it and receive endpoint and credential.
-3. Send a sample event.
-4. Preview the parsed action, alert identity, severity, and title.
-5. Configure provider severity mapping.
-6. Configure severity routes and the default route.
-7. Send a test page.
-8. Acknowledge the test page from the mobile app.
-9. Activate the source.
+1. Create a generic webhook source and choose a provider template (Datadog,
+   Sentry, New Relic, Custom) or Custom.
+2. Name it and receive endpoint + auth setup: provider Client Secret
+   instructions for Sentry, generated bearer token for Datadog/New Relic, or
+   optional Standard Webhooks secret for custom senders.
+3. Trigger a test notification from the provider or send a signed sample.
+4. Preview the parsed action, alert identity, event identity, severity, and
+   title.
+5. Configure field mapping, provider severity mapping, routes, and the default
+   route.
+6. Send a test page.
+7. Acknowledge the test page (dashboard or mobile app).
+8. Activate the source.
 
 The source detail screen shows:
 
 - Enabled state.
 - Endpoint.
-- Credential rotation.
+- Auth mode / provider template.
+- Credential rotation (24 h grace) and revocation.
 - Last event time.
 - Last successful page time.
 - Last validation error.
@@ -324,7 +360,7 @@ The source detail screen shows:
 ## 17. MVP exclusions
 
 - OpenStatus monitors as an on-call source.
-- Named provider adapters.
+- Named provider runtime adapters (templates and auth modes are in MVP).
 - OAuth connections.
 - Cross-source alert correlation.
 - Team or service routing rules.
@@ -339,15 +375,15 @@ The source detail screen shows:
 
 - Confirm event, alert, and lifecycle identities.
 - Collect two unrelated sample payloads.
-- Confirm credential and replay rules.
-- Define event and payload retention needs.
+- Confirm provider auth modes and replay rules.
+- Confirm 1 MiB body and field caps; retention locked in plan §12.
 
 **Exit:** two sample senders can be described using one normalized event model.
 
 ### E1 — Ingestion core
 
-- Generic source instance.
-- Signed ingestion endpoint.
+- Generic source instance with provider auth modes (Sentry hex HMAC, header token, optional Standard Webhooks).
+- Raw-body verification before parse; 1 MiB cap; ingestion endpoint.
 - Event persistence.
 - Field mapping.
 - Normalization.
@@ -395,6 +431,7 @@ pages.
 7. Invalid payload wakes nobody and appears in the source log.
 8. A disabled source cannot page.
 9. A responder acknowledges the resulting page from push.
-10. Credential rotation does not recreate or break the source.
+10. Credential rotation does not recreate or break the source; previous secret works for 24 h then fails.
 11. A restart during ingestion does not lose a persisted event.
 12. Events from two source instances remain separate.
+13. Sentry signature/timestamp checks and Datadog/New Relic header token checks behave per §6.
