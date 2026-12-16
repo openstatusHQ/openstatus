@@ -22,8 +22,8 @@ import {
 
 import { app } from "../../../../index";
 
-// An RPC publish with `notify` writes the update's fan-out row once (the mutation's; the handler's notify call is
-// a no-op on the same key) and dispatches nothing inline.
+// An RPC publish with `notify` writes the update's fan-out row once (the
+// handler's own notify call is a no-op on the same key), nothing inline.
 
 const subscriptionSpies = (globalThis as Record<string, unknown>)
   .__subscriptionSpies as {

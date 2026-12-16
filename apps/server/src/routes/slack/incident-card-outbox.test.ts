@@ -33,10 +33,9 @@ import type { SlackEnv } from "./config";
 import { handleSlackInteraction } from "./interactions";
 import { verifySlackSignature } from "./verify";
 
-// The incident card's "Update status page" form with "Notify subscribers"
-// ticked: the write carries
-// `notify`, so exactly one fan-out row is written for the new update, nothing
-// is dispatched inline, and the posted summary says subscribers were notified.
+// The incident card's status page form with "Notify subscribers" ticked writes
+// one fan-out row for the new update, dispatches nothing inline, and the
+// posted summary says subscribers were notified.
 
 const subscriptionSpies = (globalThis as Record<string, unknown>)
   .__subscriptionSpies as { dispatchStatusReportUpdate: Mock };

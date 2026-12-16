@@ -27,8 +27,9 @@ import {
 } from "../../page-update/kinds";
 import { agentTools } from "../index";
 
-// A tool call with `notify` writes the update's fan-out row once (the mutation's, then the tool's own notify call
-// is a no-op on the same key), sends nothing inline and reports `notified`.
+// A tool call with `notify` writes the update's fan-out row once (the tool's
+// own notify call is a no-op on the same key), sends nothing inline and
+// reports `notified`.
 
 const { dispatchStatusReportUpdate, dispatchMaintenanceUpdate } = vi.hoisted(
   () => ({

@@ -8,19 +8,8 @@ import { enqueuePageUpdateFanoutIfCurrent } from "../page-update/enqueue";
 import { NotifyMaintenanceInput } from "./schemas";
 
 /**
- * Queue subscriber notifications for one timeline entry (the announcement is
- * the first update), mirroring `notifyStatusReport`.
- *
- * Enforces:
- *   - Workspace owns the target update (via join to the parent maintenance).
- *   - Plan has `status-subscribers` enabled — otherwise no-op.
- *
- * It enqueues the update's fan-out row under the same dedup key the mutation's
- * `notify` writes, so calling it for an update that was already enqueued is a
- * no-op.
- *
- * Returns `true` when the update is queued, `false` when it was skipped (plan
- * without subscribers, or a maintenance not attached to a page).
+ * Queues subscriber notifications for one update; a no-op if the mutation's
+ * `notify` already did. False when the plan or a missing page rules it out.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- the only write is the outbox row for an update audited when it was created
 export async function notifyMaintenance(args: {
@@ -56,13 +45,16 @@ export async function notifyMaintenance(args: {
     return false;
   }
 
+  const pageId = row.pageId;
+  if (pageId === null) return false;
+
   return withTransaction(ctx, (tx) =>
     enqueuePageUpdateFanoutIfCurrent({
       tx,
       ctx,
       type: "maintenance_update",
       update: { id: input.maintenanceUpdateId, createdAt: row.createdAt },
-      pageId: row.pageId,
+      pageId,
     }),
   );
 }
