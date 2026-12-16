@@ -90,6 +90,25 @@ export async function assertCustomDomainAvailable(args: {
   }
 }
 
+export async function assertSenderDomainAvailable(args: {
+  tx?: DB;
+  senderDomain: string | null | undefined;
+  excludePageId?: number;
+}): Promise<void> {
+  const { tx = defaultDb, senderDomain, excludePageId } = args;
+  if (!senderDomain) return;
+  const rows = await tx
+    .select({ id: page.id })
+    .from(page)
+    .where(sql`lower(${page.senderDomain}) = ${senderDomain.toLowerCase()}`)
+    .all();
+  if (rows.some((r) => r.id !== excludePageId)) {
+    throw new ConflictError(
+      "This sender domain is already used by another status page.",
+    );
+  }
+}
+
 /** Validate monitor ids against the workspace's active (non-soft-deleted) set. */
 export async function validateMonitorIdsActive(args: {
   tx: DB;

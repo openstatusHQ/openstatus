@@ -6,6 +6,7 @@ import {
   pageSubscriberToPageComponent,
   selectPageSubscriberSchema,
 } from "@openstatus/db/src/schema";
+import { verifiedSenderDomain } from "@openstatus/db/src/schema/pages/constants";
 
 import { emitAudit } from "../audit";
 import {
@@ -32,6 +33,7 @@ export type UpsertSelfSignupResult = {
   pageName: string;
   pageSlug: string;
   customDomain: string | null;
+  senderDomain: string | null;
   channelType: "email" | "webhook" | "slack";
   email: string;
   token: string | null;
@@ -126,6 +128,7 @@ export async function upsertSelfSignupSubscriber(args: {
         pageName: pageData.title,
         pageSlug: pageData.slug,
         customDomain: pageData.customDomain,
+        senderDomain: verifiedSenderDomain(pageData),
         channelType: existing.channelType,
         email: existing.email ?? emailLower,
         token: existing.token,
@@ -206,6 +209,7 @@ export async function upsertSelfSignupSubscriber(args: {
         pageName: pageData.title,
         pageSlug: pageData.slug,
         customDomain: pageData.customDomain,
+        senderDomain: verifiedSenderDomain(pageData),
         channelType: existing.channelType,
         email: existing.email ?? emailLower,
         token,
@@ -263,6 +267,7 @@ export async function upsertSelfSignupSubscriber(args: {
       pageName: pageData.title,
       pageSlug: pageData.slug,
       customDomain: pageData.customDomain,
+      senderDomain: verifiedSenderDomain(pageData),
       channelType: "email" as const,
       email: inserted.email ?? emailLower,
       token: inserted.token,

@@ -325,7 +325,7 @@ describe("checkPublicEmailDomain", () => {
           input: { slug: page.slug, email: "a@acme.com" },
           db: tx,
         }),
-      ).toEqual({ title: page.title });
+      ).toEqual({ title: page.title, senderDomain: null });
       await expect(
         checkPublicEmailDomain({
           input: { slug: page.slug, email: "a@evil.com" },

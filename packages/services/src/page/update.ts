@@ -3,12 +3,13 @@ import { page } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
-import { type ServiceContext, withTransaction } from "../context";
+import { getReadDb, type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
 import { emitEvent } from "../webhook/emit";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
+  assertSenderDomainAvailable,
   assertSlugAvailable,
   getPageInWorkspace,
 } from "./internal";
@@ -21,6 +22,9 @@ import {
   UpdatePageLinksInput,
   UpdatePageLocalesInput,
   UpdatePagePasswordProtectionInput,
+  SetPageSenderDomainInput,
+  UpdatePageSenderDomainInput,
+  UpdatePageSenderDomainStatusInput,
   UpdatePageSubscriptionChannelsInput,
   UpdatePageTimezoneInput,
 } from "./schemas";
@@ -119,6 +123,120 @@ export async function updatePageCustomDomain(args: {
     });
 
     return { existingDomain: existing.customDomain };
+  });
+}
+
+/**
+ * Check a sender domain can be set before the transport layer registers it
+ * with Resend, so a rejected save never leaves a domain behind there.
+ */
+export async function assertPageSenderDomainAllowed(args: {
+  ctx: ServiceContext;
+  input: SetPageSenderDomainInput;
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "pages:write");
+  const input = SetPageSenderDomainInput.parse(args.input);
+
+  if (input.senderDomain && !ctx.workspace.limits["custom-domain"]) {
+    throw new LimitExceededError("custom-domain", 0);
+  }
+
+  const db = getReadDb(ctx);
+  await getPageInWorkspace({
+    tx: db,
+    id: input.id,
+    workspaceId: ctx.workspace.id,
+  });
+  await assertSenderDomainAvailable({
+    tx: db,
+    senderDomain: input.senderDomain,
+    excludePageId: input.id,
+  });
+}
+
+export async function updatePageSenderDomain(args: {
+  ctx: ServiceContext;
+  input: UpdatePageSenderDomainInput;
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "pages:write");
+  const input = UpdatePageSenderDomainInput.parse(args.input);
+
+  if (input.senderDomain && !ctx.workspace.limits["custom-domain"]) {
+    throw new LimitExceededError("custom-domain", 0);
+  }
+
+  await withTransaction(ctx, async (tx) => {
+    const existing = await getPageInWorkspace({
+      tx,
+      id: input.id,
+      workspaceId: ctx.workspace.id,
+    });
+    await assertSenderDomainAvailable({
+      tx,
+      senderDomain: input.senderDomain,
+      excludePageId: existing.id,
+    });
+
+    const updated = await tx
+      .update(page)
+      .set({
+        senderDomain: input.senderDomain || null,
+        senderDomainResendId: input.senderDomain ? input.resendId : null,
+        senderDomainStatus: input.senderDomain ? input.status : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(page.id, existing.id))
+      .returning()
+      .get();
+
+    await emitAudit(tx, ctx, {
+      action: "page.update",
+      entityType: "page",
+      entityId: existing.id,
+      before: existing,
+      after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
+  });
+}
+
+/** Store the latest status Resend reported for the page's sender domain. */
+export async function updatePageSenderDomainStatus(args: {
+  ctx: ServiceContext;
+  input: UpdatePageSenderDomainStatusInput;
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "pages:write");
+  const input = UpdatePageSenderDomainStatusInput.parse(args.input);
+
+  await withTransaction(ctx, async (tx) => {
+    const existing = await getPageInWorkspace({
+      tx,
+      id: input.id,
+      workspaceId: ctx.workspace.id,
+    });
+    if (!existing.senderDomain || existing.senderDomainStatus === input.status)
+      return;
+
+    const updated = await tx
+      .update(page)
+      .set({ senderDomainStatus: input.status, updatedAt: new Date() })
+      .where(eq(page.id, existing.id))
+      .returning()
+      .get();
+
+    await emitAudit(tx, ctx, {
+      action: "page.update",
+      entityType: "page",
+      entityId: existing.id,
+      before: existing,
+      after: updated,
+    });
   });
 }
 

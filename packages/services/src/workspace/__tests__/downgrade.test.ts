@@ -98,6 +98,9 @@ async function seedTeamWorkspace(tx: DrizzleTx) {
       description: "",
       slug: "svc-downgrade-kept",
       customDomain: "status.acme.test",
+      senderDomain: "acme.test",
+      senderDomainResendId: "re_kept",
+      senderDomainStatus: "verified",
       password: "hunter2",
       accessType: "password",
       allowIndex: false,
@@ -116,6 +119,9 @@ async function seedTeamWorkspace(tx: DrizzleTx) {
       description: "",
       slug: "svc-downgrade-deleted",
       customDomain: "",
+      senderDomain: "eu.acme.test",
+      senderDomainResendId: "re_deleted",
+      senderDomainStatus: "pending",
       createdAt: NEWER,
     })
     .returning()
@@ -313,8 +319,10 @@ describe("downgradeWorkspaceToFree", () => {
         db: tx,
       };
 
-      const { customDomains } = await downgradeWorkspaceToFree({ ctx });
+      const { customDomains, senderDomainResendIds } =
+        await downgradeWorkspaceToFree({ ctx });
       expect(customDomains).toContain("status.acme.test");
+      expect(senderDomainResendIds.sort()).toEqual(["re_deleted", "re_kept"]);
 
       const deleted = await tx
         .select()
@@ -329,6 +337,9 @@ describe("downgradeWorkspaceToFree", () => {
         .where(eq(page.id, s.keptPage.id))
         .get();
       expect(kept?.customDomain).toBe("");
+      expect(kept?.senderDomain).toBeNull();
+      expect(kept?.senderDomainResendId).toBeNull();
+      expect(kept?.senderDomainStatus).toBeNull();
       expect(kept?.password).toBeNull();
       expect(kept?.accessType).toBe("public");
       // no-index is paid-only — the survivor must become indexable again.

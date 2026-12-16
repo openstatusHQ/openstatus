@@ -78,6 +78,15 @@ After saving your custom domain in the [dashboard](https://app.openstatus.dev/st
 
 **Custom-domain URL:** the domain maps to one page and **replaces the slug in the public URL**. `https://status.example.com/` serves the page, and nested routes stay on the domain (`https://status.example.com/events`). The slug is still stored and still works at the path-based URL (`http://<your-host>:3003/acme`), but it does not appear in the custom-domain URL. Internally the proxy rewrites the clean URL to `/<slug>/<locale>/…`; a host that matches neither a slug nor a `custom_domain` returns 404.
 
+### Sender domain
+
+**Type:** String (optional)
+**Format:** Bare domain name (e.g., `example.com` or `mail.example.com`)
+
+Sends subscriber emails (subscription confirmations, status report and maintenance updates, magic links) from `notifications@your-domain` instead of `notifications@subscribers.openstatus.dev`. Requires the `custom-domain` plan feature.
+
+After saving the domain in the [dashboard](https://app.openstatus.dev/status-pages/_/edit#sender-domain), add the MX and TXT records shown there (SPF and DKIM for our email provider, Resend) and click **Verify**. Emails keep coming from the openstatus address until the domain is verified. A domain can only be used by one status page.
+
 ### Password (basic auth)
 
 **Type:** String (optional)

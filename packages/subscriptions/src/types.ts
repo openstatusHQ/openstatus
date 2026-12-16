@@ -8,6 +8,8 @@ export interface Subscription {
   pageName: string;
   pageSlug: string;
   customDomain?: string | null;
+  // Set only once the page's sender domain is verified
+  senderDomain?: string | null;
   componentIds: number[]; // Empty = entire page
 
   // Only ONE identifier populated based on channelType

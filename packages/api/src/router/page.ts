@@ -7,6 +7,7 @@ import {
 } from "@openstatus/services/frozen-uptime";
 import {
   assertCustomDomainAvailable,
+  assertPageSenderDomainAllowed,
   createPage,
   type CreatePageInput,
   // `CreatePageInput` re-exports the drizzle insert schema so routers
@@ -15,10 +16,13 @@ import {
   deletePage,
   getPage,
   getPageCustomDomain,
+  getPageSenderDomain,
+  GetPageInput,
   getSlugAvailable,
   listPages,
   newPage,
   pageAccessTypes,
+  SetPageSenderDomainInput,
   updatePageAppearance,
   UpdatePageAppearanceInput,
   updatePageConfiguration,
@@ -31,6 +35,8 @@ import {
   updatePageLinks,
   updatePageLocales,
   updatePagePasswordProtection,
+  updatePageSenderDomain,
+  updatePageSenderDomainStatus,
   updatePageSubscriptionChannels,
   UpdatePageSubscriptionChannelsInput,
   updatePageTimezone,
@@ -39,6 +45,13 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
+import {
+  createSenderDomain,
+  getSenderDomain,
+  removeSenderDomain,
+  type SenderDomainDetails,
+  verifySenderDomain,
+} from "../lib/resend-domains";
 import {
   addDomainToVercel,
   removeDomainFromVercelIfUnused,
@@ -71,10 +84,15 @@ export const pageRouter = createTRPCRouter({
           ctx: sCtx,
           input: { id: input.id },
         });
+        const sender = await getPageSenderDomain({
+          ctx: sCtx,
+          input: { id: input.id },
+        });
         await deletePage({
           ctx: sCtx,
           input: { id: input.id },
         });
+        if (sender.resendId) await removeSenderDomain(sender.resendId);
         // best-effort: the page is gone either way, a leaked Vercel
         // attachment is recoverable while a failed delete is not
         if (customDomain) {
@@ -270,6 +288,104 @@ export const pageRouter = createTRPCRouter({
           ctx: sCtx,
           input: { id: input.id, customDomain: newDomain },
         });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  getSenderDomain: protectedProcedure
+    .input(GetPageInput)
+    .query(async ({ ctx, input }) => {
+      try {
+        const sCtx = toServiceCtx(ctx);
+        const sender = await getPageSenderDomain({ ctx: sCtx, input });
+        if (!sender.senderDomain || !sender.resendId) {
+          return { ...sender, records: [] as SenderDomainDetails["records"] };
+        }
+
+        const details = await getSenderDomain(sender.resendId);
+        if (!details) {
+          return {
+            ...sender,
+            status: null,
+            records: [] as SenderDomainDetails["records"],
+          };
+        }
+
+        // Resend keeps checking DNS on its own, so pick up a status change
+        // here even if nobody clicks verify.
+        if (details.status !== sender.status) {
+          await updatePageSenderDomainStatus({
+            ctx: sCtx,
+            input: { id: input.id, status: details.status },
+          }).catch((err) =>
+            console.error("Failed to store sender domain status", err),
+          );
+        }
+        return { ...sender, status: details.status, records: details.records };
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  updateSenderDomain: protectedProcedure
+    .meta({ track: Events.UpdatePageSenderDomain })
+    .input(SetPageSenderDomainInput)
+    .mutation(async ({ ctx, input }) => {
+      if (input.senderDomain.includes("openstatus")) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Domain cannot contain 'openstatus'",
+        });
+      }
+
+      try {
+        const sCtx = toServiceCtx(ctx);
+        const old = await getPageSenderDomain({ ctx: sCtx, input });
+        if ((old.senderDomain ?? "") === input.senderDomain) return;
+
+        // Checked before Resend so a rejected save never registers a domain.
+        await assertPageSenderDomainAllowed({ ctx: sCtx, input });
+
+        const created = input.senderDomain
+          ? await createSenderDomain(input.senderDomain)
+          : null;
+
+        try {
+          await updatePageSenderDomain({
+            ctx: sCtx,
+            input: {
+              id: input.id,
+              senderDomain: input.senderDomain,
+              resendId: created?.id ?? null,
+              status: created?.status ?? null,
+            },
+          });
+        } catch (err) {
+          if (created) await removeSenderDomain(created.id);
+          throw err;
+        }
+
+        if (old.resendId) await removeSenderDomain(old.resendId);
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  verifySenderDomain: protectedProcedure
+    .meta({ track: Events.VerifyPageSenderDomain })
+    .input(GetPageInput)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        const sCtx = toServiceCtx(ctx);
+        const sender = await getPageSenderDomain({ ctx: sCtx, input });
+        if (!sender.resendId) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Add a sender domain first.",
+          });
+        }
+        await verifySenderDomain(sender.resendId);
       } catch (err) {
         toTRPCError(err);
       }

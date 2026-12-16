@@ -27,6 +27,7 @@ export const ResendProvider = Resend({
 
     await emailClient.sendStatusPageMagicLink({
       page: query.page.title,
+      senderDomain: query.page.senderDomain,
       link: url,
       to: params.identifier,
     });

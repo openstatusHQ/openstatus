@@ -9,6 +9,7 @@ import MailChecker from "mailchecker";
 import type Stripe from "stripe";
 
 import { env } from "../../env";
+import { removeSenderDomain } from "../../lib/resend-domains";
 import { cancelSubscription, stripe } from "./shared";
 import { TRIAL_DAYS, type TrialSurface } from "./trial-config";
 
@@ -160,6 +161,9 @@ export async function cancelOwnedTrials(args: {
       input: { reason: "account_deleted" },
     });
     customDomains.push(...result.customDomains);
+    for (const id of result.senderDomainResendIds) {
+      await removeSenderDomain(id);
+    }
   }
 
   return customDomains;
