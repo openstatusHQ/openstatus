@@ -28,7 +28,14 @@ import {
   deleteNotification,
   updateNotification,
 } from "../../notification";
-import { createPage, deletePage, newPage, updatePageGeneral } from "../../page";
+import {
+  createPage,
+  deletePage,
+  newPage,
+  updatePageGeneral,
+  updatePageSenderDomain,
+  updatePageSenderDomainStatus,
+} from "../../page";
 import {
   createPageComponent,
   deletePageComponent,
@@ -210,6 +217,34 @@ describe("status pages", () => {
         { type: "status_page.created", data },
         { type: "status_page.updated", data },
         { type: "status_page.deleted", data },
+      ]);
+    });
+  });
+
+  test("a sender domain change is an update, its verification is not", async () => {
+    await withTestTransaction(async (tx) => {
+      const created = await newPage({
+        ctx: withDb(tx),
+        input: { title: "Status", slug: uniqueSlug() },
+      });
+      await updatePageSenderDomain({
+        ctx: withDb(tx),
+        input: {
+          id: created.id,
+          senderDomain: "acme.test",
+          resendId: "re_1",
+          status: "pending",
+        },
+      });
+      await updatePageSenderDomainStatus({
+        ctx: withDb(tx),
+        input: { id: created.id, status: "verified" },
+      });
+
+      const data = { status_page: String(created.id) };
+      expect(await readEvents(tx)).toEqual([
+        { type: "status_page.created", data },
+        { type: "status_page.updated", data },
       ]);
     });
   });

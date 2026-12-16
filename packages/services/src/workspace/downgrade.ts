@@ -20,6 +20,7 @@ import {
   updatePageCustomDomain,
   updatePageLocales,
   updatePagePasswordProtection,
+  updatePageSenderDomain,
   updatePageTimezone,
 } from "../page";
 import { disableSso } from "../sso";
@@ -69,6 +70,7 @@ export async function downgradeWorkspaceToFree(args: {
   input?: DowngradeWorkspaceInput;
 }): Promise<{
   customDomains: string[];
+  senderDomainResendIds: string[];
   ssoDisabled: boolean;
   trimmed: DowngradeTrim;
 }> {
@@ -130,6 +132,8 @@ export async function downgradeWorkspaceToFree(args: {
         id: page.id,
         title: page.title,
         customDomain: page.customDomain,
+        senderDomain: page.senderDomain,
+        senderDomainResendId: page.senderDomainResendId,
         defaultTimezone: page.defaultTimezone,
         defaultLocale: page.defaultLocale,
         locales: page.locales,
@@ -146,6 +150,10 @@ export async function downgradeWorkspaceToFree(args: {
       ),
     ];
 
+    const senderDomainResendIds = statusPages
+      .map((p) => p.senderDomainResendId)
+      .filter((id): id is string => !!id);
+
     for (const p of statusPages.slice(1)) {
       await deletePage({ ctx: txCtx, input: { id: p.id } });
     }
@@ -161,6 +169,17 @@ export async function downgradeWorkspaceToFree(args: {
         ctx: txCtx,
         input: { id: keptPage.id, customDomain: "" },
       });
+      if (keptPage.senderDomain) {
+        await updatePageSenderDomain({
+          ctx: txCtx,
+          input: {
+            id: keptPage.id,
+            senderDomain: "",
+            resendId: null,
+            status: null,
+          },
+        });
+      }
       await updatePagePasswordProtection({
         ctx: txCtx,
         input: {
@@ -230,6 +249,7 @@ export async function downgradeWorkspaceToFree(args: {
 
     return {
       customDomains,
+      senderDomainResendIds,
       ssoDisabled: ssoWasEnabled,
       trimmed: {
         monitorsDeactivated: monitorIdsToDeactivate.length,

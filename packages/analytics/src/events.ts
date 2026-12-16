@@ -60,6 +60,14 @@ export const Events = {
     name: "page_domain_updated",
     channel: "page",
   },
+  UpdatePageSenderDomain: {
+    name: "page_sender_domain_updated",
+    channel: "page",
+  },
+  VerifyPageSenderDomain: {
+    name: "page_sender_domain_verified",
+    channel: "page",
+  },
   DeletePage: {
     name: "page_deleted",
     channel: "page",

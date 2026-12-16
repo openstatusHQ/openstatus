@@ -24,6 +24,7 @@ import { TRPCError } from "@trpc/server";
 import type Stripe from "stripe";
 import { z } from "zod";
 
+import { removeSenderDomain } from "../../lib/resend-domains";
 import { removeDomainFromVercelIfUnused } from "../../lib/vercel";
 import { createTRPCRouter, publicProcedure } from "../../trpc";
 import {
@@ -705,7 +706,7 @@ export const webhookRouter = createTRPCRouter({
         : "trial_ended"
       : "subscription_deleted";
 
-    const { customDomains, ssoDisabled, trimmed } =
+    const { customDomains, senderDomainResendIds, ssoDisabled, trimmed } =
       await downgradeWorkspaceToFree({ ctx, input: { reason } });
 
     // Best-effort after commit: owners must know what the cascade removed, and
@@ -751,6 +752,10 @@ export const webhookRouter = createTRPCRouter({
           error: err,
         });
       }
+    }
+
+    for (const id of senderDomainResendIds) {
+      await removeSenderDomain(id);
     }
 
     await trackForWorkspaceOwner({

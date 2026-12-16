@@ -253,6 +253,36 @@ describe("loadPageUpdateDeliveries", () => {
     });
   });
 
+  test("passes the sender domain only once it is verified", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      const rows = [
+        {
+          createdAt: ROW_CREATED_AT,
+          subjectKey: s.reportSubject,
+          payload: {
+            type: "status_report_update" as const,
+            updateId: s.reportUpdateId,
+            subscriberId: s.subs.email,
+          },
+        },
+      ];
+      const senderDomainFor = async (
+        senderDomainStatus: "pending" | "verified",
+      ) => {
+        await tx
+          .update(page)
+          .set({ senderDomain: "acme.test", senderDomainStatus })
+          .where(eq(page.id, s.pageId));
+        const deps = await loadPageUpdateDeliveries({ rows, db: tx });
+        return deps.subscribers.get(s.subs.email)?.senderDomain;
+      };
+
+      expect(await senderDomainFor("pending")).toBeNull();
+      expect(await senderDomainFor("verified")).toBe("acme.test");
+    });
+  });
+
   test("a deleted subscriber or update resolves to a skip", async () => {
     await withTestTransaction(async (tx) => {
       const s = await seed(tx);

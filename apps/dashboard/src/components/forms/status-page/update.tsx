@@ -17,6 +17,7 @@ import { FormGeneral } from "./form-general";
 import { FormLinks } from "./form-links";
 import { FormLocale } from "./form-locale";
 import { FormPageAccess } from "./form-page-access";
+import { FormSenderDomain } from "./form-sender-domain";
 import { FormSubscriptionChannels } from "./form-subscription-channels";
 import { FormTimezone } from "./form-timezone";
 
@@ -51,6 +52,19 @@ export function FormStatusPageUpdate() {
   const updateCustomDomainMutation = useMutation(
     trpc.page.updateCustomDomain.mutationOptions({
       onSuccess: () => refetch(),
+    }),
+  );
+
+  const updateSenderDomainMutation = useMutation(
+    trpc.page.updateSenderDomain.mutationOptions({
+      onSuccess: () => {
+        refetch();
+        queryClient.invalidateQueries({
+          queryKey: trpc.page.getSenderDomain.queryKey({
+            id: Number.parseInt(id),
+          }),
+        });
+      },
     }),
   );
 
@@ -141,6 +155,17 @@ export function FormStatusPageUpdate() {
           await updateCustomDomainMutation.mutateAsync({
             id: Number.parseInt(id),
             customDomain: values.domain,
+          });
+        }}
+      />
+      <FormSenderDomain
+        pageId={Number.parseInt(id)}
+        locked={workspace.limits["custom-domain"] === false}
+        defaultValues={{ senderDomain: statusPage.senderDomain ?? "" }}
+        onSubmit={async (values) => {
+          await updateSenderDomainMutation.mutateAsync({
+            id: Number.parseInt(id),
+            senderDomain: values.senderDomain,
           });
         }}
       />

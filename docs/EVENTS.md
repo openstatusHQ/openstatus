@@ -74,6 +74,7 @@ what receivers get.
 | Function | Why |
 | --- | --- |
 | `setPrivateLocationStatus` | health derived from the agent heartbeat, not a configuration change |
+| `updatePageSenderDomainStatus` | sender domain verification reported by the email provider, not a configuration change |
 | `writePagePhase` | provider import: bulk and historical |
 | `writeComponentsPhase` | provider import: bulk and historical |
 | `writeMonitorsPhase` | provider import: bulk and historical |

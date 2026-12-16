@@ -5,6 +5,7 @@ import {
   pageSubscriber,
   statusReportUpdate,
 } from "@openstatus/db/src/schema";
+import { verifiedSenderDomain } from "@openstatus/db/src/schema/pages/constants";
 
 import { getChannel } from "./channels";
 import {
@@ -76,6 +77,8 @@ export async function dispatchPageUpdate(pageUpdate: PageUpdate) {
       name: page.title,
       slug: page.slug,
       customDomain: page.customDomain,
+      senderDomain: page.senderDomain,
+      senderDomainStatus: page.senderDomainStatus,
     })
     .from(page)
     .where(eq(page.id, pageUpdate.pageId))
@@ -107,6 +110,7 @@ export async function dispatchPageUpdate(pageUpdate: PageUpdate) {
       pageName: pageData.name,
       pageSlug: pageData.slug,
       customDomain: pageData.customDomain,
+      senderDomain: verifiedSenderDomain(pageData),
       channelType: sub.channelType as "email" | "webhook" | "slack",
       email: sub.email ?? undefined,
       webhookUrl: sub.webhookUrl ?? undefined,
