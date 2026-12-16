@@ -21,7 +21,8 @@ Decisions added after consolidation: a read-only Slack audit mirror on the
 generic outbox with DB anchors and the existing shared Slack bot
 ([§2.7](#27-slack-audit-mirror)), membership-only access that never reads the
 workspace role column ([§2.4](#24-scope-assumptions), [§11.1](#111-mvp-access-rule)),
-schedule-owned timezone only ([§3.2](#32-shift-model)), provider-compatible
+viewer-local time display with one schedule timezone anchor
+([§3.2](#32-shift-model)), provider-compatible
 webhook auth modes for Datadog, Sentry and New Relic ([§4.8](#48-authentication-and-safety)),
 a dashboard-only implementation with all async work in `apps/workflows`
 ([§2.8](#28-service-boundary)), a dashboard-first build order
@@ -255,8 +256,11 @@ separate deployable.
 - On-call reads workspace membership only. It never reads the workspace role
   column.
 - A workspace configures at most one Slack mirror channel in the MVP.
-- Shift instants are stored in UTC in the schedule's IANA timezone. No per-user
-  timezone is stored.
+- Shift times are authored against the schedule's IANA timezone anchor and
+  stored as UTC instants. Every date and time is displayed in the viewer's
+  current browser/device timezone; no per-user timezone is stored. Timezone
+  never affects routing, paging delay, coverage, readiness, quiet hours or
+  delivery.
 - A verified phone number is a beta field. The MVP has no voice channel.
 
 ### 2.5 MVP success conditions
@@ -485,16 +489,22 @@ Each shift has:
 - Primary responder.
 - Secondary responder, optional.
 
-The schedule owns one IANA timezone. All shift times are entered and displayed in
-that timezone. Instants are stored in UTC.
+The schedule owns one IANA timezone. It is the **authoring, recurrence and DST
+anchor only**: shift start/end local times are entered in that timezone with a
+live preview in the viewer's local time. All shift instants are stored in UTC.
 
-No per-user timezone is stored in the MVP. A distributed team shows the
-schedule-zone time by default and may toggle "your local time" in the browser.
-Page detail may show a responder's device timezone as display only.
+No per-user timezone is stored in the MVP. **Every date and time in the product
+is displayed in the viewer's current browser/device timezone**, converted from
+UTC, with the zone shown beside it. The schedule editor also shows the schedule
+reference zone when it differs. The schedule anchor is collected once during
+setup and is read-only after creation in the MVP; editing it is post-MVP.
 
-Follow-the-sun coverage is an explicit set of regional shift series, never a
-calculation from a viewer's timezone. A page is delivered to the assigned
-responder regardless of their local hour; quiet hours never suppress a page.
+Timezone is presentation and recurrence interpretation only. It never affects
+routing, paging delay, coverage, shift boundaries, readiness, quiet hours or
+delivery. Follow-the-sun coverage remains an explicit set of regional shift
+series, never a calculation from a viewer's timezone. A page is delivered to
+the assigned responder regardless of their local hour; quiet hours never
+suppress a page.
 
 Shift boundaries are exact. New shift owns its start instant. Previous shift
 stops at that same instant.
@@ -632,7 +642,13 @@ engineer covers the entire requested window.
 11. Mei override makes Mei primary and keeps Rui secondary.
 12. Override expiry restores Ana.
 13. Missing secondary warning is visible.
-14. Daylight saving preserves chosen local start and end time.
+14. Daylight saving preserves the chosen local start and end time at the
+    schedule anchor.
+15. A viewer in another timezone sees shift, override and page times converted
+    to their current timezone with the zone labeled, while the routed
+    responder and paging instants are unchanged.
+16. Changing a viewer's timezone (or viewing from another zone) never changes a
+    shift boundary, escalation delay, coverage result or page recipient.
 
 ---
 
@@ -1803,6 +1819,9 @@ let the team see and acknowledge live pages.
 
 ### 10.2 Screens
 
+Detailed screen inventory, routes, flows and state catalog for UI design:
+[`UI-FLOW.md`](./UI-FLOW.md).
+
 #### 10.2.1 Overview — `/on-call`
 
 Answers:
@@ -1825,6 +1844,9 @@ Shows:
 
 #### 10.2.2 Shift calendar
 
+- All times display in the viewer's current timezone with the zone labeled;
+  the shift editor labels inputs in the schedule anchor with a live viewer-local
+  preview.
 - Four-week calendar.
 - Week and list display.
 - Primary and secondary per shift.
@@ -2758,7 +2780,7 @@ Choose one:
 | Slack bot | One shared `slack-agent` install reused by subscriptions and on-call; channel stored by ID + team; no second bot/reconnect |
 | Slack acknowledgement | Not in MVP; card designed for post-MVP buttons |
 | Voice fallback | Beta window; delivery only, no DTMF acknowledgement |
-| Schedule timezone | One IANA zone per schedule; no per-user timezone |
+| Timezones | One IANA schedule anchor for authoring, recurrence and DST; all times displayed in the viewer's current timezone with zone label; stored UTC; no per-user timezone; never affects routing or delay |
 | Workspace role | Never read; membership is the only gate |
 | Acknowledgement | Any workspace member |
 | Actor visibility | Page records who acknowledged and when |
