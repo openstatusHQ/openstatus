@@ -6,6 +6,7 @@ import {
   workspaceSsoDomain,
 } from "@openstatus/db/src/schema";
 
+import { emitAudit } from "../audit";
 import {
   type DB,
   type ServiceContext,
@@ -33,6 +34,39 @@ export async function requireOwner(tx: DB, ctx: ServiceContext): Promise<void> {
   if (!membership || membership.role !== "owner") {
     throw new ForbiddenError("Only workspace owners can manage SSO");
   }
+}
+
+/** Flips the switch on a workspace that already has its WorkOS organization. */
+export async function setSsoEnabled(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  enabled: boolean;
+  reason?: string;
+}): Promise<void> {
+  const { tx, ctx, enabled, reason } = args;
+  const existing = await tx
+    .select()
+    .from(workspace)
+    .where(eq(workspace.id, ctx.workspace.id))
+    .get();
+  if (!existing) throw new NotFoundError("workspace", ctx.workspace.id);
+  if (existing.ssoEnabled === enabled) return;
+
+  const updated = await tx
+    .update(workspace)
+    .set({ ssoEnabled: enabled, updatedAt: new Date() })
+    .where(eq(workspace.id, ctx.workspace.id))
+    .returning()
+    .get();
+
+  await emitAudit(tx, ctx, {
+    action: "workspace_sso.update",
+    entityType: "workspace_sso",
+    entityId: ctx.workspace.id,
+    before: existing,
+    after: updated,
+    ...(reason ? { metadata: { reason } } : {}),
+  });
 }
 
 export async function getWorkspaceByWorkosOrganization(

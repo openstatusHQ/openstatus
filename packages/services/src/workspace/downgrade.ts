@@ -6,14 +6,15 @@ import {
   page,
   user,
   usersToWorkspaces,
+  workspaceDowngradeGrace,
 } from "@openstatus/db/src/schema";
 import { getLimits } from "@openstatus/db/src/schema/plan/utils";
 
 import { requireScope } from "../auth";
-import { type ServiceContext, withTransaction } from "../context";
+import { type DB, type ServiceContext, withTransaction } from "../context";
 import { deleteInvitation } from "../invitation";
 import { removeMemberInWorkspace } from "../member/internal";
-import { bulkUpdateMonitors } from "../monitor";
+import { bulkUpdateMonitors, countActiveMonitors } from "../monitor";
 import { deleteNotification } from "../notification";
 import {
   deletePage,
@@ -26,28 +27,6 @@ import { disableSso } from "../sso";
 import { DowngradeWorkspaceInput } from "./schemas";
 import { updateWorkspacePlan } from "./update";
 
-/**
- * Drop a workspace to the `free` plan and trim everything the free tier
- * can't hold — the cascade triggered by a Stripe subscription deletion.
- * Every step routes through an existing entity verb so the trim is fully
- * audited (`monitor.update`, `page.delete`, `notification.delete`,
- * `member.delete`, `invitation.delete`) alongside the `workspace.update`
- * for the plan flip itself. One transaction: a failed audit insert rolls
- * back the whole downgrade.
- *
- * Trim rules (unchanged from the pre-service webhook):
- *   - keep the oldest active monitor, deactivate the rest;
- *   - keep the oldest page, hard-delete the rest, and strip the survivor's
- *     custom domain / password / access restrictions (free has none);
- *   - keep one notification (email channel preferred), delete the rest;
- *   - remove every non-owner member;
- *   - delete every pending invitation.
- *
- * Returns the set of custom domains that were attached to any page, so the
- * caller can release them on Vercel *after* the transaction commits —
- * that cleanup is best-effort and must not roll the downgrade back. `trimmed`
- * is what the cascade actually removed, for the emails sent after commit.
- */
 export type DowngradeTrim = {
   monitorsDeactivated: number;
   /** Titles of hard-deleted pages — the one irreversible loss. */
@@ -61,9 +40,11 @@ export type DowngradeTrim = {
   membersRemoved: string[];
 };
 
-// Every trim step routes through an audited entity verb, so the cascade is
-// fully attributable; the plan flip itself is audited by `updateWorkspacePlan`.
-// oxlint-disable-next-line openstatus/services-mutation-guards
+/**
+ * Drops to free and trims at once, with no way back; a subscription that ends
+ * goes through `startDowngradeGrace`. Release `customDomains` after commit.
+ */
+// oxlint-disable-next-line openstatus/services-mutation-guards -- every change goes through an audited verb; the grace row is bookkeeping
 export async function downgradeWorkspaceToFree(args: {
   ctx: ServiceContext;
   input?: DowngradeWorkspaceInput;
@@ -76,91 +57,129 @@ export async function downgradeWorkspaceToFree(args: {
   requireScope(ctx, "admin");
   const input = DowngradeWorkspaceInput.parse(args.input ?? {});
   const reason = input.reason ?? "subscription_deleted";
-  const workspaceId = ctx.workspace.id;
 
   return withTransaction(ctx, async (tx) => {
-    const txCtx: ServiceContext = { ...ctx, db: tx };
+    const { ssoDisabled } = await switchToFreePlan({ tx, ctx, reason });
+    await tx
+      .delete(workspaceDowngradeGrace)
+      .where(eq(workspaceDowngradeGrace.workspaceId, ctx.workspace.id));
+    const { customDomains, trimmed } = await trimToFreePlan({ tx, ctx });
+    return { customDomains, ssoDisabled, trimmed };
+  });
+}
 
-    // `trialEndsAt` means "the trial in effect ends at", not trial history:
-    // the dashboard derives "is trialing" from it, so a cancelled trial must
-    // clear it or a free workspace keeps showing trial banners until the date
-    // passes. History lives in the audit row and the Stripe customer metadata.
-    await updateWorkspacePlan({
-      ctx: txCtx,
-      input: {
-        plan: "free",
-        subscriptionId: null,
-        paidUntil: null,
-        endsAt: null,
-        trialEndsAt: null,
-        limits: getLimits("free"),
-        reason,
-      },
-    });
+/** The plan flip itself: billing columns, free limits and SSO off. */
+export async function switchToFreePlan(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  reason: string;
+}): Promise<{ ssoDisabled: boolean }> {
+  const { tx, ctx, reason } = args;
+  const txCtx: ServiceContext = { ...ctx, db: tx };
 
-    // Must happen here, not via the WorkOS webhook: JIT provisioning would
-    // otherwise re-add the members this downgrade is about to trim.
-    const ssoWasEnabled = ctx.workspace.ssoEnabled;
-    if (ssoWasEnabled) {
-      await disableSso({ ctx: txCtx, input: { reason } });
-    }
+  // `trialEndsAt` means "the trial in effect ends at", not trial history:
+  // the dashboard derives "is trialing" from it, so a cancelled trial must
+  // clear it or a free workspace keeps showing trial banners until the date
+  // passes. History lives in the audit row and the Stripe customer metadata.
+  await updateWorkspacePlan({
+    ctx: txCtx,
+    input: {
+      plan: "free",
+      subscriptionId: null,
+      paidUntil: null,
+      endsAt: null,
+      trialEndsAt: null,
+      limits: getLimits("free"),
+      reason,
+    },
+  });
 
-    const activeMonitors = await tx
-      .select({ id: monitor.id })
-      .from(monitor)
-      .where(
-        and(
-          eq(monitor.workspaceId, workspaceId),
-          eq(monitor.active, true),
-          isNull(monitor.deletedAt),
-        ),
-      )
-      .orderBy(asc(monitor.createdAt));
+  // Must happen here, not via the WorkOS webhook: JIT provisioning would
+  // otherwise keep adding members the free plan cannot hold.
+  const ssoDisabled = ctx.workspace.ssoEnabled;
+  if (ssoDisabled) {
+    await disableSso({ ctx: txCtx, input: { reason } });
+  }
+  return { ssoDisabled };
+}
 
-    const monitorIdsToDeactivate = activeMonitors.slice(1).map((m) => m.id);
-    if (monitorIdsToDeactivate.length > 0) {
-      await bulkUpdateMonitors({
-        ctx: txCtx,
-        input: { ids: monitorIdsToDeactivate, active: false },
-      });
-    }
-
-    const statusPages = await tx
-      .select({
-        id: page.id,
-        title: page.title,
-        customDomain: page.customDomain,
-        defaultTimezone: page.defaultTimezone,
-        defaultLocale: page.defaultLocale,
-        locales: page.locales,
-      })
-      .from(page)
-      .where(eq(page.workspaceId, workspaceId))
-      .orderBy(asc(page.createdAt));
-
-    const customDomains = [
-      ...new Set(
-        statusPages
-          .map((p) => p.customDomain)
-          .filter((domain): domain is string => !!domain && domain !== ""),
+/** Pause every active monitor but the oldest; returns the paused ids. */
+export async function pauseMonitorsBeyondFree(args: {
+  tx: DB;
+  ctx: ServiceContext;
+}): Promise<number[]> {
+  const { tx, ctx } = args;
+  const activeMonitors = await tx
+    .select({ id: monitor.id })
+    .from(monitor)
+    .where(
+      and(
+        eq(monitor.workspaceId, ctx.workspace.id),
+        eq(monitor.active, true),
+        isNull(monitor.deletedAt),
       ),
-    ];
+    )
+    .orderBy(asc(monitor.createdAt));
 
-    for (const p of statusPages.slice(1)) {
-      await deletePage({ ctx: txCtx, input: { id: p.id } });
-    }
+  const ids = activeMonitors.slice(1).map((m) => m.id);
+  if (ids.length > 0) {
+    await bulkUpdateMonitors({
+      ctx: { ...ctx, db: tx },
+      input: { ids, active: false },
+    });
+  }
+  return ids;
+}
 
-    // Strip the surviving page's paid-only access features. Both verbs
-    // no-op (no audit row) when the field is already at its free value.
-    // `allowIndex: true` restores the free default — the `no-index`
-    // feature (hiding a page from search engines) is paid-only, so a
-    // survivor that had `allowIndex=false` must become indexable again.
-    const keptPage = statusPages[0];
-    if (keptPage) {
-      await updatePageCustomDomain({
-        ctx: txCtx,
-        input: { id: keptPage.id, customDomain: "" },
-      });
+/**
+ * Deletes what free cannot hold, keeping the oldest monitor and page and one
+ * channel, email first. Goes through the entity verbs for audit and events.
+ */
+export async function trimToFreePlan(args: {
+  tx: DB;
+  ctx: ServiceContext;
+}): Promise<{ customDomains: string[]; trimmed: DowngradeTrim }> {
+  const { tx, ctx } = args;
+  const txCtx: ServiceContext = { ...ctx, db: tx };
+  const workspaceId = ctx.workspace.id;
+
+  const pausedMonitorIds = await pauseMonitorsBeyondFree({ tx, ctx });
+
+  const statusPages = await tx
+    .select({
+      id: page.id,
+      title: page.title,
+      customDomain: page.customDomain,
+      accessType: page.accessType,
+      defaultTimezone: page.defaultTimezone,
+      defaultLocale: page.defaultLocale,
+      locales: page.locales,
+    })
+    .from(page)
+    .where(eq(page.workspaceId, workspaceId))
+    .orderBy(asc(page.createdAt));
+
+  const customDomains = [
+    ...new Set(
+      statusPages
+        .map((p) => p.customDomain)
+        .filter((domain): domain is string => !!domain && domain !== ""),
+    ),
+  ];
+
+  for (const p of statusPages.slice(1)) {
+    await deletePage({ ctx: txCtx, input: { id: p.id } });
+  }
+
+  const keptPage = statusPages[0];
+  if (keptPage) {
+    await updatePageCustomDomain({
+      ctx: txCtx,
+      input: { id: keptPage.id, customDomain: "" },
+    });
+    // A private page stays private: its owner meant it not to be public. A
+    // public one gets the free default back, as `no-index` is paid-only.
+    if (!keptPage.accessType || keptPage.accessType === "public") {
       await updatePagePasswordProtection({
         ctx: txCtx,
         input: {
@@ -171,81 +190,80 @@ export async function downgradeWorkspaceToFree(args: {
           allowIndex: true,
         },
       });
-      if (keptPage.defaultTimezone !== "UTC") {
-        await updatePageTimezone({
-          ctx: txCtx,
-          input: { id: keptPage.id, defaultTimezone: "UTC" },
-        });
-      }
-      if (keptPage.defaultLocale !== "en" || keptPage.locales !== null) {
-        await updatePageLocales({
-          ctx: txCtx,
-          input: { id: keptPage.id, defaultLocale: "en", locales: null },
-        });
-      }
     }
-
-    const notifications = await tx
-      .select({ id: notification.id, provider: notification.provider })
-      .from(notification)
-      .where(eq(notification.workspaceId, workspaceId))
-      .orderBy(asc(notification.createdAt));
-
-    const keepNotification =
-      notifications.find((n) => n.provider === "email") ?? notifications[0];
-
-    for (const n of notifications) {
-      if (n.id === keepNotification?.id) continue;
-      await deleteNotification({ ctx: txCtx, input: { id: n.id } });
+    if (keptPage.defaultTimezone !== "UTC") {
+      await updatePageTimezone({
+        ctx: txCtx,
+        input: { id: keptPage.id, defaultTimezone: "UTC" },
+      });
     }
-
-    const nonOwnerMembers = await tx
-      .select({ userId: usersToWorkspaces.userId, email: user.email })
-      .from(usersToWorkspaces)
-      .innerJoin(user, eq(user.id, usersToWorkspaces.userId))
-      .where(
-        and(
-          eq(usersToWorkspaces.workspaceId, workspaceId),
-          ne(usersToWorkspaces.role, "owner"),
-        ),
-      );
-
-    for (const m of nonOwnerMembers) {
-      await removeMemberInWorkspace({ tx, ctx: txCtx, userId: m.userId });
+    if (keptPage.defaultLocale !== "en" || keptPage.locales !== null) {
+      await updatePageLocales({
+        ctx: txCtx,
+        input: { id: keptPage.id, defaultLocale: "en", locales: null },
+      });
     }
+  }
 
-    const pendingInvitations = await tx
-      .select({ id: invitation.id })
-      .from(invitation)
-      .where(
-        and(
-          eq(invitation.workspaceId, workspaceId),
-          isNull(invitation.acceptedAt),
-        ),
-      );
+  const notifications = await tx
+    .select({ id: notification.id, provider: notification.provider })
+    .from(notification)
+    .where(eq(notification.workspaceId, workspaceId))
+    .orderBy(asc(notification.createdAt));
 
-    for (const inv of pendingInvitations) {
-      await deleteInvitation({ ctx: txCtx, input: { id: inv.id } });
-    }
+  const keepNotification =
+    notifications.find((n) => n.provider === "email") ?? notifications[0];
 
-    return {
-      customDomains,
-      ssoDisabled: ssoWasEnabled,
-      trimmed: {
-        monitorsDeactivated: monitorIdsToDeactivate.length,
-        pagesDeleted: statusPages.slice(1).map((p) => p.title),
-        keptPageTitle: keptPage?.title ?? null,
-        notificationsDeleted: notifications.filter(
-          (n) => n.id !== keepNotification?.id,
-        ).length,
-        invitationsDeleted: pendingInvitations.length,
-        membersRemovedCount: nonOwnerMembers.length,
-        membersRemoved: nonOwnerMembers
-          .map((m) => m.email)
-          .filter((email): email is string => !!email && email.trim() !== ""),
-      },
-    };
-  });
+  for (const n of notifications) {
+    if (n.id === keepNotification?.id) continue;
+    await deleteNotification({ ctx: txCtx, input: { id: n.id } });
+  }
+
+  const nonOwnerMembers = await tx
+    .select({ userId: usersToWorkspaces.userId, email: user.email })
+    .from(usersToWorkspaces)
+    .innerJoin(user, eq(user.id, usersToWorkspaces.userId))
+    .where(
+      and(
+        eq(usersToWorkspaces.workspaceId, workspaceId),
+        ne(usersToWorkspaces.role, "owner"),
+      ),
+    );
+
+  for (const m of nonOwnerMembers) {
+    await removeMemberInWorkspace({ tx, ctx: txCtx, userId: m.userId });
+  }
+
+  const pendingInvitations = await tx
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(
+      and(
+        eq(invitation.workspaceId, workspaceId),
+        isNull(invitation.acceptedAt),
+      ),
+    );
+
+  for (const inv of pendingInvitations) {
+    await deleteInvitation({ ctx: txCtx, input: { id: inv.id } });
+  }
+
+  return {
+    customDomains,
+    trimmed: {
+      monitorsDeactivated: pausedMonitorIds.length,
+      pagesDeleted: statusPages.slice(1).map((p) => p.title),
+      keptPageTitle: keptPage?.title ?? null,
+      notificationsDeleted: notifications.filter(
+        (n) => n.id !== keepNotification?.id,
+      ).length,
+      invitationsDeleted: pendingInvitations.length,
+      membersRemovedCount: nonOwnerMembers.length,
+      membersRemoved: nonOwnerMembers
+        .map((m) => m.email)
+        .filter((email): email is string => !!email && email.trim() !== ""),
+    },
+  };
 }
 
 export type DowngradePreview = DowngradeTrim & {
@@ -253,7 +271,7 @@ export type DowngradePreview = DowngradeTrim & {
   ssoEnabled: boolean;
 };
 
-/** What `downgradeWorkspaceToFree` would trim right now. Read-only. */
+/** What `trimToFreePlan` would trim right now. Read-only. */
 export async function previewWorkspaceDowngrade(args: {
   ctx: ServiceContext;
 }): Promise<DowngradePreview> {
@@ -262,16 +280,12 @@ export async function previewWorkspaceDowngrade(args: {
   const db = ctx.db ?? defaultDb;
   const workspaceId = ctx.workspace.id;
 
-  const activeMonitors = await db.$count(
-    monitor,
-    and(
-      eq(monitor.workspaceId, workspaceId),
-      eq(monitor.active, true),
-      isNull(monitor.deletedAt),
-    ),
-  );
+  const activeMonitors = await countActiveMonitors({ workspaceId, db });
   const pages = await db
-    .select({ title: page.title, customDomain: page.customDomain })
+    .select({
+      title: page.title,
+      customDomain: page.customDomain,
+    })
     .from(page)
     .where(eq(page.workspaceId, workspaceId))
     .orderBy(asc(page.createdAt));

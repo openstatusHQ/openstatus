@@ -3,7 +3,7 @@
 import { render } from "react-email";
 
 import { plural } from "../emails/_components/format";
-import type { PlanLoss } from "../emails/_components/plan-loss";
+import { type PlanLoss, hasTrim } from "../emails/_components/plan-loss";
 import CancellationScheduledEmail, {
   CANCELLATION_SCHEDULED_SUBJECT,
 } from "../emails/cancellation-scheduled";
@@ -27,6 +27,14 @@ import PlanEndingSoonEmail, {
   type PlanEndingSoonProps,
   planEndingSoonSubject,
 } from "../emails/plan-ending-soon";
+import PlanRestoredEmail, {
+  type PlanRestoredProps,
+  planRestoredSubject,
+} from "../emails/plan-restored";
+import PlanTrimmedEmail, {
+  type PlanTrimmedProps,
+  planTrimmedSubject,
+} from "../emails/plan-trimmed";
 import TrialEndingEmail, {
   type TrialEndingProps,
   trialEndingSubject,
@@ -69,45 +77,49 @@ export function billingRecipients(
   return result;
 }
 
-/** Plain-text loss lines for the raw cancellation email. */
-export function planLossLines(loss: PlanLoss): string[] {
-  const lines: string[] = [];
+/** Loss lines for the raw cancellation email, split like the rows. */
+export function planLossLines(loss: PlanLoss): {
+  paused: string[];
+  trimmed: string[];
+} {
+  const paused: string[] = [];
+  const trimmed: string[] = [];
+  if (loss.monitorsDeactivated > 0) {
+    const n = loss.monitorsDeactivated;
+    paused.push(`${plural(n, "monitor")} ${n === 1 ? "gets" : "get"} paused`);
+  }
+  if (loss.customDomains.length > 0) {
+    const many = loss.customDomains.length > 1;
+    paused.push(
+      `the custom domain${many ? "s" : ""} ${loss.customDomains.join(", ")} ${
+        many ? "are" : "is"
+      } disconnected`,
+    );
+  }
+  if (loss.sso) paused.push("SAML SSO turns off");
   if (loss.pagesDeleted.length > 0) {
     const n = loss.pagesDeleted.length;
-    lines.push(
+    trimmed.push(
       `${plural(n, "status page")} ${n === 1 ? "gets" : "get"} deleted (${loss.pagesDeleted.join(", ")})`,
     );
   }
-  if (loss.monitorsDeactivated > 0) {
-    const n = loss.monitorsDeactivated;
-    lines.push(`${plural(n, "monitor")} ${n === 1 ? "gets" : "get"} paused`);
-  }
   if (loss.membersRemoved > 0) {
     const n = loss.membersRemoved;
-    lines.push(`${plural(n, "member")} ${n === 1 ? "loses" : "lose"} access`);
+    trimmed.push(`${plural(n, "member")} ${n === 1 ? "loses" : "lose"} access`);
   }
   if (loss.invitationsDeleted > 0) {
     const n = loss.invitationsDeleted;
-    lines.push(
+    trimmed.push(
       `${plural(n, "pending invitation")} ${n === 1 ? "gets" : "get"} deleted`,
     );
   }
   if (loss.notificationsDeleted > 0) {
     const n = loss.notificationsDeleted;
-    lines.push(
+    trimmed.push(
       `${plural(n, "notification channel")} ${n === 1 ? "gets" : "get"} removed`,
     );
   }
-  if (loss.customDomains.length > 0) {
-    const many = loss.customDomains.length > 1;
-    lines.push(
-      `the custom domain${many ? "s" : ""} ${loss.customDomains.join(", ")} ${
-        many ? "are" : "is"
-      } released`,
-    );
-  }
-  if (loss.sso) lines.push("SAML SSO turns off");
-  return lines;
+  return { paused, trimmed };
 }
 
 /**
@@ -137,6 +149,40 @@ export async function sendPlanDowngraded(
       react: <PlanDowngradedEmail {...props} />,
     },
     { idempotencyKey: stripeIdempotencyKey(eventId, "plan-downgraded") },
+  );
+}
+
+export async function sendPlanRestored(
+  req: PlanRestoredProps & { to: string[]; eventId: string },
+) {
+  if (req.to.length === 0) return;
+  const { to, eventId, ...props } = req;
+  return sendEmail(
+    {
+      from: SIGNED_FROM,
+      reply_to: SIGNED_REPLY_TO,
+      to,
+      subject: planRestoredSubject(props),
+      react: <PlanRestoredEmail {...props} />,
+    },
+    { idempotencyKey: stripeIdempotencyKey(eventId, "plan-restored") },
+  );
+}
+
+export async function sendPlanTrimmed(
+  req: PlanTrimmedProps & { to: string[]; idempotencyKey: string },
+) {
+  if (req.to.length === 0 || !hasTrim(req.loss)) return;
+  const { to, idempotencyKey, ...props } = req;
+  return sendEmail(
+    {
+      from: SIGNED_FROM,
+      reply_to: SIGNED_REPLY_TO,
+      to,
+      subject: planTrimmedSubject(props),
+      react: <PlanTrimmedEmail {...props} />,
+    },
+    { idempotencyKey },
   );
 }
 
@@ -196,26 +242,17 @@ export async function sendOwnershipTransferred(
 }
 
 /**
- * Warns members `REMINDER_LEAD_DAYS` before `endsAt`, or right away when that
- * cannot be scheduled or `schedule` is false. Returns the ids of the scheduled
- * sends, to cancel on resume. The batch API cannot schedule, so members share
- * one email per 50 recipients — they already see each other in the workspace.
+ * Never scheduled: a resubscribe would have to find and cancel it. Members share
+ * one email per 50, as they already see each other in the workspace.
  */
-export async function scheduleMemberAccessEnding(
-  req: MemberAccessEndingProps & {
-    to: string[];
-    eventId: string;
-    schedule?: boolean;
-    now?: Date;
-  },
-): Promise<string[]> {
-  const { to, eventId, schedule = true, now, ...props } = req;
-  const scheduledAt = schedule ? reminderScheduledAt(props.endsAt, now) : null;
+export async function sendMemberAccessEnding(
+  req: MemberAccessEndingProps & { to: string[]; eventId: string },
+): Promise<void> {
+  const { to, eventId, ...props } = req;
   // Chunk keys must name the same members on a redelivery.
   const recipients = [...to].sort();
-  const ids: string[] = [];
   for (let i = 0; i < recipients.length; i += RESEND_MAX_RECIPIENTS) {
-    const id = await sendEmail(
+    await sendEmail(
       {
         from: SYSTEM_FROM,
         reply_to: SUPPORT_EMAIL,
@@ -225,12 +262,9 @@ export async function scheduleMemberAccessEnding(
       },
       {
         idempotencyKey: `${stripeIdempotencyKey(eventId, "member-access-ending")}:${i / RESEND_MAX_RECIPIENTS}`,
-        scheduledAt: scheduledAt?.toISOString(),
       },
     );
-    if (id && scheduledAt) ids.push(id);
   }
-  return ids;
 }
 
 export async function sendCancellationScheduled(req: {
@@ -238,6 +272,7 @@ export async function sendCancellationScheduled(req: {
   eventId: string;
   plan: string;
   endsAt: Date;
+  trimAt: Date;
   loss: PlanLoss;
 }) {
   if (req.to.length === 0) return;
@@ -250,7 +285,8 @@ export async function sendCancellationScheduled(req: {
         <CancellationScheduledEmail
           plan={req.plan}
           endsAt={req.endsAt}
-          losses={planLossLines(req.loss)}
+          trimAt={req.trimAt}
+          {...planLossLines(req.loss)}
         />
       ),
     },

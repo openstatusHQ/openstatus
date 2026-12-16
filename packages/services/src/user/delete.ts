@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, ne } from "@openstatus/db";
+import { and, eq, isNull, ne } from "@openstatus/db";
 import {
   account,
   monitor,
@@ -28,6 +28,7 @@ import { deleteNotification } from "../notification/delete";
 import { revokeGrantsForUser } from "../oauth/revoke";
 import { deletePage } from "../page/delete";
 import { deleteSlackUserMappings } from "../slack-user/internal";
+import { endDowngradeGrace } from "../workspace/downgrade-grace";
 import { DeleteAccountInput } from "./schemas";
 
 /**
@@ -103,8 +104,16 @@ export async function deleteAccount(args: {
     }
 
     for (const { workspace: rawWorkspace } of ownedRows) {
+      // Sub-context targets the owned workspace so audit rows land under the
+      // right `workspace_id` and the per-entity services pass their
+      // `workspaceId` scoping checks, all on this transaction.
+      const subCtx: ServiceContext = {
+        ...ctx,
+        workspace: selectWorkspaceSchema.parse(rawWorkspace),
+        db: tx,
+      };
       const others = await tx
-        .select({ c: count() })
+        .select({ role: usersToWorkspaces.role })
         .from(usersToWorkspaces)
         .innerJoin(user, eq(user.id, usersToWorkspaces.userId))
         .where(
@@ -114,19 +123,12 @@ export async function deleteAccount(args: {
             isNull(user.deletedAt),
           ),
         )
-        .get();
-      if ((others?.c ?? 0) > 0) continue;
-
-      // Sub-context targets the orphaned workspace so audit rows
-      // land under the right `workspace_id` and the per-entity
-      // services pass their `workspaceId` scoping checks. The same
-      // `tx` is threaded through so everything still rolls back as
-      // one unit if any cleanup step fails.
-      const subCtx: ServiceContext = {
-        ...ctx,
-        workspace: selectWorkspaceSchema.parse(rawWorkspace),
-        db: tx,
-      };
+        .all();
+      // A co-owner can still subscribe again, so the grace period goes on.
+      if (others.some((m) => m.role === "owner")) continue;
+      // Members alone are kept, unless the plan is gone: the trim takes them.
+      const trimmed = await endDowngradeGrace({ tx, ctx: subCtx });
+      if (others.length > 0 && !trimmed) continue;
 
       const monitorIds = (
         await tx

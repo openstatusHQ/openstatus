@@ -3,11 +3,13 @@
 import { TRIAL_DAYS } from "@openstatus/api/src/router/stripe/trial-config";
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
 import type { Addons, Limits } from "@openstatus/db/src/schema/plan/schema";
+import type { DowngradeGrace } from "@openstatus/services/workspace";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -38,6 +40,7 @@ import {
 } from "@/components/content/layout/section";
 import { DataTable } from "@/components/data-table/billing/data-table";
 import { UpgradeIntentDialog } from "@/components/dialogs/upgrade-intent";
+import { describeDeletedLater, describeSwitchedOff } from "@/lib/downgrade";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -85,6 +88,57 @@ function calculateTotalRequests(limits: Limits) {
   return 0;
 }
 
+const MAX_PAID_POLLS = 60;
+
+function RestoreCard({ downgrade }: { downgrade: DowngradeGrace }) {
+  const { daysLeft, trimAt } = downgrade;
+  const switchedOff = describeSwitchedOff(downgrade.switchedOff);
+  const deletedLater = describeDeletedLater(downgrade.deletedLater);
+
+  return (
+    <FormCard id="restore">
+      <FormCardHeader>
+        <FormCardTitle>Restore your workspace</FormCardTitle>
+        <FormCardDescription>
+          <Text tone="foreground" weight="medium">
+            {daysLeft}
+          </Text>{" "}
+          {daysLeft === 1 ? "day" : "days"} left. Subscribe again by{" "}
+          {formatDate(trimAt)} and everything your new plan includes comes back.
+        </FormCardDescription>
+      </FormCardHeader>
+      <FormCardContent>
+        <Stack gap="2">
+          {switchedOff ? (
+            <Text as="div" size="sm" tone="muted">
+              <Text tone="foreground" weight="medium">
+                Switched off:
+              </Text>{" "}
+              {switchedOff}
+            </Text>
+          ) : null}
+          {deletedLater ? (
+            <Text as="div" size="sm" tone="muted">
+              <Text tone="foreground" weight="medium">
+                Removed on {formatDate(trimAt)}:
+              </Text>{" "}
+              {deletedLater}
+            </Text>
+          ) : null}
+        </Stack>
+      </FormCardContent>
+      <FormCardFooter>
+        <FormCardFooterInfo>
+          The restore runs on its own once you subscribe.
+        </FormCardFooterInfo>
+        <Button size="sm" asChild>
+          <NextLink href="#plans">Choose a plan</NextLink>
+        </Button>
+      </FormCardFooter>
+    </FormCard>
+  );
+}
+
 export function Client() {
   const trpc = useTRPC();
   const router = useRouter();
@@ -92,7 +146,18 @@ export function Client() {
   const queryClient = useQueryClient();
   const [{ success, setup, trial, highlight }, setSearchParams] =
     useQueryStates(searchParamsParsers);
-  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  // Captured on mount: the toast clears the param before a slow webhook lands.
+  const [justPaid] = useState(Boolean(success));
+  const { data: workspace } = useQuery({
+    ...trpc.workspace.get.queryOptions(),
+    // The webhook can land after the redirect; until it does, someone who just
+    // paid would still be told to restore their workspace.
+    // Capped, as anyone can open `?success=true`.
+    refetchInterval: ({ state: { data, dataUpdateCount } }) =>
+      justPaid && data?.plan === "free" && dataUpdateCount < MAX_PAID_POLLS
+        ? 2_000
+        : false,
+  });
   // Captured on mount: the toasts clear the params while the dialog is open.
   const [askIntent, setAskIntent] = useState(Boolean(success || trial));
   const [startedTrial] = useState(Boolean(trial));
@@ -317,6 +382,9 @@ export function Client() {
                 </Button>
               </FormCardFooter>
             </FormCard>
+          ) : null}
+          {workspace.downgrade ? (
+            <RestoreCard downgrade={workspace.downgrade} />
           ) : null}
           <FormCard id="usage">
             <FormCardHeader>

@@ -22,12 +22,14 @@ export {
 } from "./send";
 export {
   billingRecipients,
-  scheduleMemberAccessEnding,
   schedulePlanEndingSoon,
   sendCancellationScheduled,
+  sendMemberAccessEnding,
   sendMemberRemoved,
   sendOwnershipTransferred,
   sendPlanDowngraded,
+  sendPlanRestored,
+  sendPlanTrimmed,
   sendTrialEnding,
   stripeIdempotencyKey,
 } from "./billing";

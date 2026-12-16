@@ -32,7 +32,6 @@
     "packages/services/src/page-subscriber/upsert.ts": 1,
     "packages/services/src/page-subscriber/verify.ts": 1,
     "packages/services/src/user/auth.ts": 1,
-    "packages/services/src/workspace/downgrade.ts": 1,
     "packages/tinybird/src/audit-log/examples.ts": 2,
     "packages/ui/src/components/custom/date-picker-with-range.tsx": 2,
     "packages/ui/src/components/ui/chart.tsx": 1,

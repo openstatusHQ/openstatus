@@ -7,7 +7,11 @@ import { formatDay, formatLongDay, formatShortDay } from "./_components/format";
 import { Heading } from "./_components/heading";
 import { KeyValue } from "./_components/key-value";
 import { Layout } from "./_components/layout";
-import { type PlanLoss, planLossRows } from "./_components/plan-loss";
+import {
+  type PlanLoss,
+  pausedRows,
+  trimmedRows,
+} from "./_components/plan-loss";
 import { Signature } from "./_components/signature";
 import { BILLING_FOOTER_REASON, BILLING_URL } from "./plan-downgraded";
 
@@ -18,6 +22,8 @@ export interface TrialEndingProps {
   hasPaymentMethod: boolean;
   /** What the free plan would trim; only rendered without a card on file. */
   loss?: PlanLoss;
+  /** When what the free plan cannot hold is deleted. */
+  trimAt: Date;
 }
 
 export function trialEndingSubject(props: TrialEndingProps): string {
@@ -60,9 +66,14 @@ const TrialEndingEmail = (props: TrialEndingProps) => {
     );
   }
 
-  const rows = props.loss ? planLossRows(props.loss, false) : [];
+  const paused = props.loss ? pausedRows(props.loss, false) : [];
+  const trimmed = props.loss ? trimmedRows(props.loss, props.trimAt) : [];
   const consequence = `Without one, the workspace moves to the free plan on that day${
-    rows.length > 0 ? " and is trimmed to what it holds." : "."
+    paused.length > 0 ? " and its paid features are switched off." : "."
+  }${
+    trimmed.length > 0
+      ? ` It is trimmed to what the free plan holds on ${formatLongDay(props.trimAt)}.`
+      : ""
   }`;
   return (
     <Layout
@@ -81,7 +92,8 @@ const TrialEndingEmail = (props: TrialEndingProps) => {
         rows={[
           ...base,
           { label: "Plan", value: `${props.plan} → free` },
-          ...rows,
+          ...paused,
+          ...trimmed,
         ]}
       />
       <Actions primary={{ label: "Add payment method", href: BILLING_URL }} />
@@ -95,6 +107,7 @@ TrialEndingEmail.PreviewProps = {
   plan: "starter",
   trialEnd: new Date("2026-09-25T00:00:00Z"),
   hasPaymentMethod: false,
+  trimAt: new Date("2026-10-09T00:00:00Z"),
   loss: {
     monitorsDeactivated: 4,
     pagesDeleted: ["Acme API"],
