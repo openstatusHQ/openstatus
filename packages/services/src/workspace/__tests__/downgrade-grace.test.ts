@@ -215,6 +215,18 @@ describe("startDowngradeGrace", () => {
 });
 
 describe("startDowngradeGrace with a stale context", () => {
+  test("turns off SSO that was enabled since", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      await startDowngradeGrace({
+        ctx: { ...s.ctx, workspace: { ...s.ws, ssoEnabled: false } },
+      });
+      const after = await state(tx, s.ws.id);
+      expect(after.ws?.ssoEnabled).toBe(false);
+      expect(after.grace?.config).toMatchObject({ ssoEnabled: true });
+    });
+  });
+
   test("a second run keeps the record of the first", async () => {
     await withTestTransaction(async (tx) => {
       const s = await seed(tx);

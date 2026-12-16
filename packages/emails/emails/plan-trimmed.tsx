@@ -33,12 +33,11 @@ const PlanTrimmedEmail = (props: PlanTrimmedProps) => (
         </>
       }
     >
-      Your {props.previousPlan} plan ended two weeks ago and was not renewed, so
-      we removed what the free plan cannot hold. Paused monitors keep their
-      history.
+      Access to {props.previousPlan} ended two weeks ago, so we removed what the
+      free plan cannot hold. Paused monitors keep their history.
     </Heading>
     <KeyValue rows={trimmedRows(props.loss)} />
-    <Actions primary={{ label: "Re-subscribe", href: BILLING_URL }} />
+    <Actions primary={{ label: "Choose a plan", href: BILLING_URL }} />
     <Signature />
   </Layout>
 );

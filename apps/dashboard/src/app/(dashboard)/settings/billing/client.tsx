@@ -88,6 +88,8 @@ function calculateTotalRequests(limits: Limits) {
   return 0;
 }
 
+const MAX_PAID_POLLS = 60;
+
 function RestoreCard({ downgrade }: { downgrade: DowngradeGrace }) {
   const { daysLeft, trimAt } = downgrade;
   const switchedOff = describeSwitchedOff(downgrade.switchedOff);
@@ -144,12 +146,17 @@ export function Client() {
   const queryClient = useQueryClient();
   const [{ success, setup, trial, highlight }, setSearchParams] =
     useQueryStates(searchParamsParsers);
+  // Captured on mount: the toast clears the param before a slow webhook lands.
+  const [justPaid] = useState(Boolean(success));
   const { data: workspace } = useQuery({
     ...trpc.workspace.get.queryOptions(),
     // The webhook can land after the redirect; until it does, someone who just
     // paid would still be told to restore their workspace.
-    refetchInterval: ({ state: { data } }) =>
-      success && data?.plan === "free" ? 2_000 : false,
+    // Capped, as anyone can open `?success=true`.
+    refetchInterval: ({ state: { data, dataUpdateCount } }) =>
+      justPaid && data?.plan === "free" && dataUpdateCount < MAX_PAID_POLLS
+        ? 2_000
+        : false,
   });
   // Captured on mount: the toasts clear the params while the dialog is open.
   const [askIntent, setAskIntent] = useState(Boolean(success || trial));

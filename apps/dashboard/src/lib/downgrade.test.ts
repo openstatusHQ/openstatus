@@ -26,11 +26,11 @@ describe("describeDeletedLater", () => {
       describeDeletedLater({
         pages: ["Acme API", "Acme EU"],
         members: 1,
-        invitations: 0,
+        invitations: 2,
         notifications: 3,
       }),
     ).toBe(
-      "2 status pages (Acme API, Acme EU), 1 member, 3 notification channels",
+      "2 status pages (Acme API, Acme EU), 1 member, 2 pending invitations, 3 notification channels",
     );
   });
 });

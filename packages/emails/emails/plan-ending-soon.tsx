@@ -48,7 +48,9 @@ const PlanEndingSoonEmail = (props: PlanEndingSoonProps) => {
       </Heading>
       <Callout title="Resuming keeps everything">
         Nothing changes until the plan ends. Resume the subscription before then
-        and nothing below happens.
+        and nothing below happens. Subscribe again by{" "}
+        {formatLongDay(props.trimAt)} and everything your new plan includes
+        comes back.
       </Callout>
       <KeyValue
         rows={[

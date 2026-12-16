@@ -647,7 +647,9 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
       }
 
       const hasAllowIndex = req.allowIndex !== undefined;
-      if (hasAllowIndex && !req.allowIndex) checkNoIndexLimit(limits);
+      if (hasAllowIndex && !req.allowIndex && existing.allowIndex) {
+        checkNoIndexLimit(limits);
+      }
       const nextAllowIndex = hasAllowIndex
         ? req.allowIndex
         : existing.allowIndex;

@@ -69,7 +69,8 @@ const CancellationScheduledEmail = ({
         ) : null}
         Changed your mind? You can{" "}
         <a href={BILLING_URL}>resume the subscription</a> any time before it
-        ends.
+        ends, or subscribe again by {formatDay(trimAt)} and everything your new
+        plan includes comes back.
         <br />
         <br />
         One question, if you have a minute: what made you cancel? Hit reply — I

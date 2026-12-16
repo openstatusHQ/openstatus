@@ -606,7 +606,7 @@ describe("stripe webhook emails", () => {
         .spyOn(globalThis, "fetch")
         .mockImplementation((input, init) => {
           const url = input instanceof Request ? input.url : String(input);
-          if (!url.startsWith("https://api.vercel.com")) {
+          if (new URL(url).origin !== "https://api.vercel.com") {
             return realFetch(input, init);
           }
           return Promise.resolve(
@@ -690,7 +690,7 @@ describe("stripe webhook emails", () => {
       const s = await downgraded();
       const base = vercel.getMockImplementation() as typeof fetch;
       vercel.mockImplementation((input: any, init: any) =>
-        String(input).startsWith("https://api.vercel.com") &&
+        new URL(String(input)).origin === "https://api.vercel.com" &&
         init?.method === "POST"
           ? Promise.resolve(
               Response.json(

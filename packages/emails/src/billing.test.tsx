@@ -109,7 +109,7 @@ describe("billing templates", () => {
       trimAt,
     };
     const html = await render(<PlanDowngradedEmail {...props} />);
-    expect(html).not.toContain("Trimmed on");
+    expect(html).not.toContain("Gets trimmed on");
     expect(html).not.toContain("Status pages that get deleted");
     expect(html).not.toContain("Members that lose access");
     expect(html).not.toContain("SAML SSO");
@@ -139,7 +139,7 @@ describe("billing templates", () => {
     for (const mail of mails) {
       const html = await render(mail);
       expect(html).toContain("4 monitors, oldest stays active");
-      expect(html).not.toContain("Trimmed on");
+      expect(html).not.toContain("Gets trimmed on");
       expect(html).not.toContain("is trimmed");
     }
   });
@@ -426,7 +426,7 @@ describe("after the grace period", () => {
     expect(planRestoredSubject(partial)).toContain("left to do");
   });
 
-  test("plan-trimmed says a private page is public now", async () => {
+  test("plan-trimmed lists what was removed, and fits a trial too", async () => {
     const html = await render(
       <PlanTrimmedEmail
         workspaceSlug="acme-dev"
@@ -436,6 +436,7 @@ describe("after the grace period", () => {
     );
     expect(html).toContain("Acme API, Acme EU");
     expect(html).toContain("Members removed");
+    expect(html).not.toContain("renewed");
   });
 });
 

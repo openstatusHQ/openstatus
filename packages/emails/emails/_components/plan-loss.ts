@@ -64,7 +64,11 @@ export function trimmedRows(loss: TrimLoss, trimAt?: Date): KeyValueRow[] {
   const past = !trimAt;
   const rows: KeyValueRow[] = [];
   if (trimAt) {
-    rows.push({ label: "Trimmed on", value: formatDay(trimAt), bold: true });
+    rows.push({
+      label: "Gets trimmed on",
+      value: formatDay(trimAt),
+      bold: true,
+    });
   }
   if (loss.pagesDeleted.length > 0) {
     rows.push({

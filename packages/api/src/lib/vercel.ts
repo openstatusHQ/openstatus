@@ -50,12 +50,15 @@ export async function addDomainToVercel(domain: string): Promise<void> {
     console.error("Failed to add domain to Vercel:", { domain, error });
     throw toDomainError(domain, code);
   }
+  // An unread body holds on to its connection.
+  await response.body?.cancel();
 }
 
 async function isOnOurProject(domain: string): Promise<boolean> {
   const response = await vercelFetch(
     `/v9/projects/${env.PROJECT_ID_VERCEL}/domains/${encodeURIComponent(domain)}?teamId=${env.TEAM_ID_VERCEL}`,
   );
+  await response.body?.cancel();
   return response.ok;
 }
 

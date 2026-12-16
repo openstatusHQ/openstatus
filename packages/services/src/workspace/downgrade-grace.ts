@@ -88,9 +88,15 @@ export async function startDowngradeGrace(args: {
     ) {
       return null;
     }
-    const preview = await previewWorkspaceDowngrade({ ctx: txCtx });
+    const preview = await previewWorkspaceDowngrade({
+      ctx: { ...txCtx, workspace: current },
+    });
 
-    const { ssoDisabled } = await switchToFreePlan({ tx, ctx, reason });
+    const { ssoDisabled } = await switchToFreePlan({
+      tx,
+      ctx: { ...ctx, workspace: current },
+      reason,
+    });
     const pausedMonitorIds = await pauseMonitorsBeyondFree({ tx, ctx });
 
     const pagesWithDomain = await tx
@@ -115,7 +121,7 @@ export async function startDowngradeGrace(args: {
       pausedMonitorIds,
       customDomains: pagesWithDomain,
       ssoEnabled: ssoDisabled,
-      limits: ctx.workspace.limits,
+      limits: current.limits,
     };
     await tx
       .insert(workspaceDowngradeGrace)

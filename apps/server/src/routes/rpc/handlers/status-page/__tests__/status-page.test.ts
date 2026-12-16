@@ -4186,6 +4186,7 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
         id: String(kept.id),
         accessType: "PAGE_ACCESS_TYPE_PASSWORD_PROTECTED",
         password: "fresh",
+        allowIndex: false,
       },
       { "x-openstatus-key": String(OTHER_WORKSPACE_ID) },
     );
