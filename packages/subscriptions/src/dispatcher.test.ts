@@ -4,6 +4,7 @@ import {
   maintenance,
   maintenanceUpdate,
   maintenancesToPageComponents,
+  page,
   pageSubscriber,
   pageSubscriberToPageComponent,
   statusReport,
@@ -148,6 +149,39 @@ beforeEach(() => {
 
 afterEach(() => {
   sendPageUpdateMock.mockRestore();
+});
+
+// ─── dispatchPageUpdate - sender domain ───────────────────────────────────────
+
+describe("dispatchPageUpdate - sender domain", () => {
+  afterEach(async () => {
+    await db
+      .update(page)
+      .set({ senderDomain: null, senderDomainStatus: null })
+      .where(eq(page.id, PAGE_ID));
+  });
+
+  test("passes the sender domain once it is verified", async () => {
+    await db
+      .update(page)
+      .set({ senderDomain: "acme.com", senderDomainStatus: "verified" })
+      .where(eq(page.id, PAGE_ID));
+
+    await dispatchPageUpdate(makePageUpdate());
+
+    expect(sendPageUpdateMock.mock.calls[0][0].senderDomain).toBe("acme.com");
+  });
+
+  test("keeps the default sender while verification is pending", async () => {
+    await db
+      .update(page)
+      .set({ senderDomain: "acme.com", senderDomainStatus: "pending" })
+      .where(eq(page.id, PAGE_ID));
+
+    await dispatchPageUpdate(makePageUpdate());
+
+    expect(sendPageUpdateMock.mock.calls[0][0].senderDomain).toBeNull();
+  });
 });
 
 // ─── dispatchPageUpdate - component filtering ─────────────────────────────────

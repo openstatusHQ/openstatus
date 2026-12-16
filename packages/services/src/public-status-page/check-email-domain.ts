@@ -1,3 +1,5 @@
+import { verifiedSenderDomain } from "@openstatus/db/src/schema";
+
 import { dbOnlyContext, type DB, getReadDb } from "../context";
 import { ValidationError } from "../errors";
 import { isEmailDomainAuthorized } from "../page-access";
@@ -8,7 +10,7 @@ import { PublicEmailDomainInput } from "./schemas";
 export async function checkPublicEmailDomain(args: {
   input: PublicEmailDomainInput;
   db?: DB;
-}): Promise<{ title: string } | null> {
+}): Promise<{ title: string; senderDomain: string | null } | null> {
   const input = PublicEmailDomainInput.parse(args.input);
   const db = getReadDb(dbOnlyContext(args.db));
 
@@ -23,5 +25,5 @@ export async function checkPublicEmailDomain(args: {
   if (!isEmailDomainAuthorized(input.email, allowedDomains)) {
     throw new ValidationError("Invalid email domain");
   }
-  return { title: page.title };
+  return { title: page.title, senderDomain: verifiedSenderDomain(page) };
 }

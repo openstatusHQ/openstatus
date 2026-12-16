@@ -248,7 +248,7 @@ describe("validateEmailDomain", () => {
     expect(result).toEqual({
       email: "jane@acme.com",
       slug: emailSlug,
-      page: { title: expect.any(String) },
+      page: { title: expect.any(String), senderDomain: null },
     });
   });
 

@@ -7,7 +7,7 @@ const MAX_DISPLAY_NAME_LENGTH = 60;
  * brackets, backslashes, control chars) or make it look like an address (`@`),
  * and cap the length so it doesn't read as spam in the inbox.
  */
-export function statusPageFrom(pageTitle: string | null | undefined) {
+function displayName(pageTitle: string | null | undefined) {
   const cleaned = (pageTitle ?? "")
     .replace(/["<>\\@\p{Cc}]/gu, " ")
     .replace(/\s+/g, " ")
@@ -16,5 +16,21 @@ export function statusPageFrom(pageTitle: string | null | undefined) {
     .slice(0, MAX_DISPLAY_NAME_LENGTH)
     .join("")
     .trim();
-  return `"${name || "openstatus"}" <${SUBSCRIBERS_ADDRESS}>`;
+  return name || "openstatus";
+}
+
+export function statusPageFrom(pageTitle: string | null | undefined) {
+  return `"${displayName(pageTitle)}" <${SUBSCRIBERS_ADDRESS}>`;
+}
+
+/**
+ * Like `statusPageFrom`, but sends from the page's own domain once it has been
+ * verified with Resend. Callers only pass `senderDomain` when it is verified.
+ */
+export function statusPageSender(
+  pageTitle: string | null | undefined,
+  senderDomain?: string | null,
+) {
+  if (!senderDomain) return statusPageFrom(pageTitle);
+  return `"${displayName(pageTitle)}" <notifications@${senderDomain}>`;
 }

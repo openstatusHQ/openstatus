@@ -618,7 +618,7 @@ describe("gate verbs", () => {
             input: { slug: page.slug, email },
             db: tx,
           }),
-        ).toEqual({ title: page.title });
+        ).toEqual({ title: page.title, senderDomain: null });
       }
       await expect(
         checkPublicEmailDomain({

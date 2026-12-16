@@ -26,15 +26,24 @@ import {
 } from "../../errors";
 import { createPage, newPage } from "../create";
 import { deletePage } from "../delete";
-import { getPage, getPageBySlug, getSlugAvailable, listPages } from "../list";
+import {
+  getPage,
+  getPageBySlug,
+  getPageSenderDomain,
+  getSlugAvailable,
+  listPages,
+} from "../list";
 import { type CreatePageInput, UpdatePageConfigurationInput } from "../schemas";
 import {
+  assertPageSenderDomainAllowed,
   updatePageConfiguration,
   updatePageCustomDomain,
   updatePageCustomTheme,
   updatePageGeneral,
   updatePageLocales,
   updatePagePasswordProtection,
+  updatePageSenderDomain,
+  updatePageSenderDomainStatus,
   updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "../update";
@@ -558,6 +567,237 @@ describe("updatePageCustomDomain", () => {
         .where(eq(pageTable.id, p.id))
         .get();
       expect(cleared?.customDomain).toBe("");
+    });
+  });
+});
+
+describe("updatePageSenderDomain", () => {
+  test("rejects a sender domain without the feature", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...freeCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-denied") },
+      });
+      await expect(
+        assertPageSenderDomainAllowed({
+          ctx,
+          input: { id: p.id, senderDomain: "acme.com" },
+        }),
+      ).rejects.toBeInstanceOf(LimitExceededError);
+      await expect(
+        updatePageSenderDomain({
+          ctx,
+          input: {
+            id: p.id,
+            senderDomain: "acme.com",
+            resendId: "re_1",
+            status: "not_started",
+          },
+        }),
+      ).rejects.toBeInstanceOf(LimitExceededError);
+      const row = await getPageSenderDomain({ ctx, input: { id: p.id } });
+      expect(row.senderDomain).toBeNull();
+    });
+  });
+
+  test("stores the domain with its Resend state and clears it again", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-set") },
+      });
+      await updatePageSenderDomain({
+        ctx,
+        input: {
+          id: p.id,
+          senderDomain: "Mail.Acme.com",
+          resendId: "re_1",
+          status: "not_started",
+        },
+      });
+      expect(await getPageSenderDomain({ ctx, input: { id: p.id } })).toEqual({
+        senderDomain: "mail.acme.com",
+        resendId: "re_1",
+        status: "not_started",
+      });
+      await expectAuditRow({
+        workspaceId: ctx.workspace.id,
+        action: "page.update",
+        entityType: "page",
+        entityId: p.id,
+        db: tx,
+      });
+
+      await updatePageSenderDomain({
+        ctx,
+        input: { id: p.id, senderDomain: "", resendId: "re_1", status: null },
+      });
+      expect(await getPageSenderDomain({ ctx, input: { id: p.id } })).toEqual({
+        senderDomain: null,
+        resendId: null,
+        status: null,
+      });
+    });
+  });
+
+  test("rejects a domain in the wrong format", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-format") },
+      });
+      for (const senderDomain of [
+        "https://acme.com",
+        "user@acme.com",
+        "acme",
+        "acme..com",
+      ]) {
+        await expect(
+          updatePageSenderDomain({
+            ctx,
+            input: { id: p.id, senderDomain, resendId: null, status: null },
+          }),
+        ).rejects.toThrow();
+      }
+    });
+  });
+
+  test("rejects a domain another page already sends from", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const first = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-taken-a") },
+      });
+      const second = await newPage({
+        ctx: { ...otherTeamCtx, db: tx },
+        input: { title: "Sender", slug: uniqueSlug("sender-taken-b") },
+      });
+      await updatePageSenderDomain({
+        ctx,
+        input: {
+          id: first.id,
+          senderDomain: "taken.example.com",
+          resendId: "re_1",
+          status: "pending",
+        },
+      });
+      await expect(
+        assertPageSenderDomainAllowed({
+          ctx: { ...otherTeamCtx, db: tx },
+          input: { id: second.id, senderDomain: "TAKEN.example.com" },
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+    });
+  });
+
+  test("does not touch a page in another workspace", async () => {
+    await withTestTransaction(async (tx) => {
+      const p = await newPage({
+        ctx: { ...teamCtx, db: tx },
+        input: { title: "Sender", slug: uniqueSlug("sender-other-ws") },
+      });
+      await expect(
+        assertPageSenderDomainAllowed({
+          ctx: { ...otherTeamCtx, db: tx },
+          input: { id: p.id, senderDomain: "acme.com" },
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        getPageSenderDomain({
+          ctx: { ...otherTeamCtx, db: tx },
+          input: { id: p.id },
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  test("updates the status only when a domain is set", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-status") },
+      });
+      await updatePageSenderDomainStatus({
+        ctx,
+        input: { id: p.id, resendId: "re_1", status: "verified" },
+      });
+      expect(
+        (await getPageSenderDomain({ ctx, input: { id: p.id } })).status,
+      ).toBeNull();
+
+      await updatePageSenderDomain({
+        ctx,
+        input: {
+          id: p.id,
+          senderDomain: "acme.com",
+          resendId: "re_1",
+          status: "pending",
+        },
+      });
+      await updatePageSenderDomainStatus({
+        ctx,
+        input: { id: p.id, resendId: "re_1", status: "verified" },
+      });
+      expect(
+        (await getPageSenderDomain({ ctx, input: { id: p.id } })).status,
+      ).toBe("verified");
+    });
+  });
+
+  test("ignores a status read for a domain the page no longer has", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-stale") },
+      });
+      await updatePageSenderDomain({
+        ctx,
+        input: {
+          id: p.id,
+          senderDomain: "new.acme.com",
+          resendId: "re_new",
+          status: "not_started",
+        },
+      });
+      await updatePageSenderDomainStatus({
+        ctx,
+        input: { id: p.id, resendId: "re_old", status: "verified" },
+      });
+      expect(
+        (await getPageSenderDomain({ ctx, input: { id: p.id } })).status,
+      ).toBe("not_started");
+    });
+  });
+
+  test("clears the status when Resend no longer has the domain", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Sender", slug: uniqueSlug("sender-gone") },
+      });
+      await updatePageSenderDomain({
+        ctx,
+        input: {
+          id: p.id,
+          senderDomain: "acme.com",
+          resendId: "re_1",
+          status: "verified",
+        },
+      });
+      await updatePageSenderDomainStatus({
+        ctx,
+        input: { id: p.id, resendId: "re_1", status: null },
+      });
+      const sender = await getPageSenderDomain({ ctx, input: { id: p.id } });
+      expect(sender.senderDomain).toBe("acme.com");
+      expect(sender.status).toBeNull();
     });
   });
 });

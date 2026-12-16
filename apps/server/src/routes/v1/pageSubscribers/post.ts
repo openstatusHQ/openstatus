@@ -2,11 +2,15 @@ import { createRoute } from "@hono/zod-openapi";
 import { Events } from "@openstatus/analytics";
 import { and, eq, isNull, sql } from "@openstatus/db";
 import { db } from "@openstatus/db/src/db";
-import { page, pageSubscriber } from "@openstatus/db/src/schema";
+import {
+  page,
+  pageSubscriber,
+  verifiedSenderDomain,
+} from "@openstatus/db/src/schema";
 import {
   PageSubscriptionEmail,
   sendEmail,
-  statusPageFrom,
+  statusPageSender,
 } from "@openstatus/emails";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
@@ -116,7 +120,7 @@ export function registerPostPageSubscriber(api: typeof pageSubscribersApi) {
         link,
         page: _page.title,
       }),
-      from: statusPageFrom(_page.title),
+      from: statusPageSender(_page.title, verifiedSenderDomain(_page)),
       to: [normalizedEmail],
       subject: `Confirm your subscription to ${_page.title}`,
     });

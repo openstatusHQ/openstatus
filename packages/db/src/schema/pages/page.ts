@@ -11,6 +11,7 @@ import { statusReport } from "../status_reports";
 import { workspace } from "../workspaces";
 import {
   pageAccessTypes,
+  senderDomainStatuses,
   type SubscriptionChannel,
   subscriptionChannels,
 } from "./constants";
@@ -29,6 +30,12 @@ export const page = sqliteTable(
     icon: text("icon", { length: 256 }).default(""), // icon of the page
     slug: text("slug", { length: 256 }).notNull().unique(), // which is used for https://slug.openstatus.dev
     customDomain: text("custom_domain", { length: 256 }).notNull(),
+    // Domain subscriber emails are sent from, once Resend has verified it.
+    senderDomain: text("sender_domain", { length: 256 }),
+    senderDomainResendId: text("sender_domain_resend_id"),
+    senderDomainStatus: text("sender_domain_status", {
+      enum: senderDomainStatuses,
+    }),
     published: integer("published", { mode: "boolean" }).default(false),
 
     forceTheme: text("force_theme", { enum: ["dark", "light", "system"] })
@@ -95,6 +102,7 @@ export const page = sqliteTable(
   (t) => [
     index("page_lower_slug_idx").on(sql`LOWER(${t.slug})`),
     index("page_lower_custom_domain_idx").on(sql`LOWER(${t.customDomain})`),
+    index("page_lower_sender_domain_idx").on(sql`LOWER(${t.senderDomain})`),
     index("page_workspace_id_idx").on(t.workspaceId),
   ],
 );

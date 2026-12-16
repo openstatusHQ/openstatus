@@ -30,7 +30,7 @@ import WebhookEndpointDisabledEmail, {
 } from "../emails/webhook-endpoint-disabled";
 import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
-import { statusPageFrom } from "./sender";
+import { statusPageSender } from "./sender";
 
 export function pageUpdateSubject(req: {
   status: PageUpdateProps["status"];
@@ -206,6 +206,7 @@ export class EmailClient {
       subscribers: Array<{ email: string; token: string }>;
       pageSlug: string;
       customDomain?: string | null;
+      senderDomain?: string | null;
       // Base key for Resend idempotency. The per-batch retry below would
       // otherwise re-send the whole chunk if a request succeeds server-side
       // but the response is lost. Must be stable across retries.
@@ -240,7 +241,7 @@ export class EmailClient {
               const unsubscribeUrl = `${statusPageBaseUrl}/unsubscribe/${subscriber.token}`;
               const manageUrl = `${statusPageBaseUrl}/manage/${subscriber.token}`;
               return {
-                from: statusPageFrom(req.pageTitle),
+                from: statusPageSender(req.pageTitle, req.senderDomain),
                 subject: pageUpdateSubject(req),
                 to: subscriber.email,
                 react: (
@@ -291,6 +292,7 @@ export class EmailClient {
       subscribers: Array<{ email: string; token: string }>;
       pageSlug: string;
       customDomain?: string | null;
+      senderDomain?: string | null;
       /** Must be stable across retries of the same recipients. */
       idempotencyKey: string;
       /** Aborts the request; it then reads as a retryable failure. */
@@ -321,7 +323,7 @@ export class EmailClient {
     try {
       const result = await this.client.batch.send(
         subscribers.map((subscriber) => ({
-          from: statusPageFrom(req.pageTitle),
+          from: statusPageSender(req.pageTitle, req.senderDomain),
           subject: pageUpdateSubject(req),
           to: subscriber.email,
           react: (
@@ -410,7 +412,7 @@ export class EmailClient {
   }
 
   public async sendPageSubscription(
-    req: PageSubscriptionProps & { to: string },
+    req: PageSubscriptionProps & { to: string; senderDomain?: string | null },
   ) {
     if (env.NODE_ENV === "development") {
       console.log(`Sending page subscription email to ${req.to}`);
@@ -420,7 +422,7 @@ export class EmailClient {
     try {
       const html = await render(<PageSubscriptionEmail {...req} />);
       const result = await this.client.emails.send({
-        from: statusPageFrom(req.page),
+        from: statusPageSender(req.page, req.senderDomain),
         subject: `Confirm your subscription to ${req.page}`,
         to: req.to,
         html,
@@ -438,7 +440,10 @@ export class EmailClient {
   }
 
   public async sendStatusPageMagicLink(
-    req: StatusPageMagicLinkProps & { to: string },
+    req: StatusPageMagicLinkProps & {
+      to: string;
+      senderDomain?: string | null;
+    },
   ) {
     if (env.NODE_ENV === "development") {
       console.log(`Sending status page magic link email to ${req.to}`);
@@ -449,7 +454,7 @@ export class EmailClient {
     try {
       const html = await render(<StatusPageMagicLinkEmail {...req} />);
       const result = await this.client.emails.send({
-        from: statusPageFrom(req.page),
+        from: statusPageSender(req.page, req.senderDomain),
         subject: `Authenticate to ${req.page}`,
         to: req.to,
         html,

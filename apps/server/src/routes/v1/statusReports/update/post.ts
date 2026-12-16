@@ -4,6 +4,7 @@ import {
   pageSubscriber,
   statusReport,
   statusReportUpdate,
+  verifiedSenderDomain,
 } from "@openstatus/db/src/schema";
 import { EmailClient } from "@openstatus/emails/src/client";
 
@@ -136,6 +137,7 @@ export function registerStatusReportUpdateRoutes(api: typeof statusReportsApi) {
           pageTitle: _statusReportWithRelations.page.title,
           pageSlug: _statusReportWithRelations.page.slug,
           customDomain: _statusReportWithRelations.page.customDomain,
+          senderDomain: verifiedSenderDomain(_statusReportWithRelations.page),
           reportTitle: _statusReportWithRelations.title,
           status: _statusReportUpdate.status,
           message: _statusReportUpdate.message,

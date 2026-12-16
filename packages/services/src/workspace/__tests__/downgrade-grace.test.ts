@@ -212,6 +212,32 @@ describe("startDowngradeGrace", () => {
       });
     });
   });
+
+  test("turns sender domains off and hands back their Resend ids", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      await tx
+        .update(page)
+        .set({
+          senderDomain: "grace.test",
+          senderDomainResendId: "re_grace",
+          senderDomainStatus: "verified",
+        })
+        .where(eq(page.id, s.pages[1].id));
+
+      const started = await startDowngradeGrace({ ctx: s.ctx });
+
+      expect(started?.senderDomainResendIds).toEqual(["re_grace"]);
+      const after = await state(tx, s.ws.id);
+      for (const p of after.pages) {
+        expect(p).toMatchObject({
+          senderDomain: null,
+          senderDomainResendId: null,
+          senderDomainStatus: null,
+        });
+      }
+    });
+  });
 });
 
 describe("startDowngradeGrace with a stale context", () => {

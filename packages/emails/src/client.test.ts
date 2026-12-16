@@ -220,6 +220,82 @@ describe("EmailClient.sendPageUpdateBatch", () => {
   });
 });
 
+describe("EmailClient status page sender", () => {
+  let client: EmailClient;
+
+  beforeEach(() => {
+    client = new EmailClient({ apiKey: "re_test_123" });
+  });
+
+  test("sends page updates from the verified sender domain", async () => {
+    const batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+
+    await client.sendPageUpdate(baseReq({ senderDomain: "acme.com" }));
+
+    const emails = batchSend.mock.calls[0][0] as Array<{ from: string }>;
+    expect(emails[0].from).toBe('"Demo" <notifications@acme.com>');
+  });
+
+  test("falls back to the openstatus address without one", async () => {
+    const batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+
+    await client.sendPageUpdate(baseReq({ senderDomain: null }));
+
+    const emails = batchSend.mock.calls[0][0] as Array<{ from: string }>;
+    expect(emails[0].from).toBe(
+      '"Demo" <notifications@subscribers.openstatus.dev>',
+    );
+  });
+
+  test("sends outbox batches from the verified sender domain", async () => {
+    const batchSend = vi
+      .spyOn(client.client.batch, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+
+    await client.sendPageUpdateBatch({
+      ...baseReq({ senderDomain: "acme.com" }),
+      idempotencyKey: "page-update:1",
+    });
+
+    const emails = batchSend.mock.calls[0][0] as Array<{ from: string }>;
+    expect(emails[0].from).toBe('"Demo" <notifications@acme.com>');
+  });
+
+  test("sends the subscription confirmation from the sender domain", async () => {
+    const send = vi
+      .spyOn(client.client.emails, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+
+    await client.sendPageSubscription({
+      to: "user@example.com",
+      link: "https://status.acme.com/verify/abc",
+      page: "Acme",
+      senderDomain: "acme.com",
+    });
+
+    expect(send.mock.calls[0][0].from).toBe('"Acme" <notifications@acme.com>');
+  });
+
+  test("sends the status page magic link from the sender domain", async () => {
+    const send = vi
+      .spyOn(client.client.emails, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+
+    await client.sendStatusPageMagicLink({
+      to: "user@acme.com",
+      link: "https://status.acme.com/auth",
+      page: "Acme",
+      senderDomain: "acme.com",
+    });
+
+    expect(send.mock.calls[0][0].from).toBe('"Acme" <notifications@acme.com>');
+  });
+});
+
 describe("EmailClient.sendMonitorAlert", () => {
   let client: EmailClient;
   let send: MockInstance;

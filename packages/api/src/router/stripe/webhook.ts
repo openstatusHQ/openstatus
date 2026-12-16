@@ -22,6 +22,7 @@ import { TRPCError } from "@trpc/server";
 import type Stripe from "stripe";
 import { z } from "zod";
 
+import { removeSenderDomain } from "../../lib/resend-domains";
 import { removeDomainFromVercelIfUnused } from "../../lib/vercel";
 import { createTRPCRouter, publicProcedure } from "../../trpc";
 import { applySubscription } from "./apply-subscription";
@@ -643,7 +644,7 @@ export const webhookRouter = createTRPCRouter({
 
     const started = await startDowngradeGrace({ ctx, input: { reason } });
     if (!started) return;
-    const { preview, trimAt } = started;
+    const { preview, trimAt, senderDomainResendIds } = started;
 
     // Best-effort after commit: a mail failure must not fail the webhook into
     // Stripe retries, nor one mail suppress the other.
@@ -690,6 +691,9 @@ export const webhookRouter = createTRPCRouter({
           error: err,
         });
       }
+    }
+    for (const id of senderDomainResendIds) {
+      await removeSenderDomain(id);
     }
 
     await trackForWorkspaceOwner({

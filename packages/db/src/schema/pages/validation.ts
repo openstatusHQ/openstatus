@@ -13,6 +13,8 @@ import { z } from "zod";
 import {
   pageAccessTypes,
   pageCardValues,
+  SENDER_DOMAIN_MESSAGE,
+  SENDER_DOMAIN_REGEX,
   subscriptionChannels,
 } from "./constants";
 import { page } from "./page";
@@ -36,6 +38,13 @@ export const customDomainSchema = z
     /^(?!https?:\/\/|www.)([a-zA-Z0-9]+(.[a-zA-Z0-9]+)+.*)$/,
     "Should not start with http://, https:// or www.",
   )
+  .or(z.enum([""]));
+
+export const senderDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(SENDER_DOMAIN_REGEX, SENDER_DOMAIN_MESSAGE)
   .or(z.enum([""]));
 
 // ClickHouse rejects offsets like "+09:00" that Intl accepts.

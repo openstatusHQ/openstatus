@@ -71,6 +71,7 @@ export async function sendEmailVerification(
     to: subscription.email,
     link: verifyUrl,
     page: subscription.pageName,
+    senderDomain: subscription.senderDomain,
   });
 }
 
@@ -117,6 +118,7 @@ export function pageUpdateEmailFingerprint(
       first?.pageName ?? null,
       first?.pageSlug ?? null,
       first?.customDomain ?? null,
+      first?.senderDomain ?? null,
       pageUpdate.title,
       pageUpdate.status,
       pageUpdate.message,
@@ -137,6 +139,7 @@ function pageUpdateEmailContent(page: Subscription, pageUpdate: PageUpdate) {
     pageTitle: page.pageName,
     pageSlug: page.pageSlug,
     customDomain: page.customDomain,
+    senderDomain: page.senderDomain,
     reportTitle: pageUpdate.title,
     status: pageUpdate.status,
     message: pageUpdate.message,
