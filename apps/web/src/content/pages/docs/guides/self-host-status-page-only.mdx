@@ -95,6 +95,7 @@ If you need automated monitoring, follow the [full self-hosting guide](/docs/gui
       ```bash
       openssl rand -base64 32
       ```
+    - `CRON_SECRET` — required by the dashboard and the status page, and used by the background worker to protect its cron routes. Generate a separate value with the same command.
     - `RESEND_API_KEY` — required for magic link login emails and subscriber notification emails. Get a key from [resend.com](https://resend.com).
 
     Optionally, you can configure GitHub or Google OAuth providers by filling in the `AUTH_GITHUB_*` or `AUTH_GOOGLE_*` variables in the same file.
@@ -162,12 +163,12 @@ If you need automated monitoring, follow the [full self-hosting guide](/docs/gui
 
 ## Data persistence
 
-All application data is stored in the `openstatus-libsql-data` Docker volume.
+All application data is stored in the `openstatus-libsql-data` Docker volume. The `openstatus-workflows-data` volume only holds the worker's local copy of that database, which it rebuilds if the volume is missing.
 
 - `docker compose down` **preserves** your data.
-- `docker compose down -v` **destroys** the volume and all data.
+- `docker compose down -v` **destroys** both volumes and all data.
 
-For production use, back up this volume regularly.
+For production use, back up `openstatus-libsql-data` regularly.
 
 ## Troubleshooting
 
@@ -175,6 +176,12 @@ For production use, back up this volume regularly.
 ```bash
 docker compose -f docker-compose-lightweight.yaml logs <service-name>
 ```
+
+**Status page returns 500, or the dashboard loads without data:** If the logs show `Invalid environment variables`, a required variable is missing from `.env.docker`. The log entry names it, for example `CRON_SECRET`. The dashboard container can still report `healthy` in this state, so check the logs of both services:
+```bash
+docker compose -f docker-compose-lightweight.yaml logs dashboard status-page
+```
+Set the missing variable, then run `docker compose -f docker-compose-lightweight.yaml up -d` again. A plain `restart` does not reload `.env.docker`.
 
 **Magic link emails not arriving:** Verify that `RESEND_API_KEY` is set correctly in `.env.docker`.
 
