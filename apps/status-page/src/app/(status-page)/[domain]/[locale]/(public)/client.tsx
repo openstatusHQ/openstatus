@@ -465,12 +465,15 @@ function ComponentCard({
   isLoading?: boolean;
   latency?: { label: string; isLoading: boolean; value?: string; href: string };
 }) {
+  const t = useExtracted();
   return (
     <StatusComponent variant={status}>
       <StatusComponentHeader>
         <StatusComponentHeaderLeft>
           <StatusComponentTitle title={name}>{name}</StatusComponentTitle>
-          <StatusComponentDescription>{description}</StatusComponentDescription>
+          <StatusComponentDescription aria-label={t("About {name}", { name })}>
+            {description}
+          </StatusComponentDescription>
           {latency ? (
             latency.value ? (
               <StatusLatencyLink href={latency.href}>
