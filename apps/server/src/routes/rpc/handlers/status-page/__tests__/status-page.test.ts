@@ -4164,7 +4164,7 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
     await db.delete(page).where(eq(page.id, ws2Page.id));
   });
 
-  test("changes the password of a page that is already protected on free", async () => {
+  test("a protected page on free can only turn public", async () => {
     const kept = await db
       .insert(page)
       .values({
@@ -4174,30 +4174,38 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
         description: "Kept private by a downgrade",
         customDomain: "",
         accessType: "password",
-        password: "leaked",
+        password: "old",
         allowIndex: false,
       })
       .returning()
       .get();
+    const stored = () =>
+      db.select().from(page).where(eq(page.id, kept.id)).get();
+    const headers = { "x-openstatus-key": String(OTHER_WORKSPACE_ID) };
 
-    const res = await connectRequest(
+    const edit = await connectRequest(
       "UpdateStatusPage",
       {
         id: String(kept.id),
         accessType: "PAGE_ACCESS_TYPE_PASSWORD_PROTECTED",
-        password: "fresh",
-        allowIndex: false,
+        password: "new",
       },
-      { "x-openstatus-key": String(OTHER_WORKSPACE_ID) },
+      headers,
     );
+    expect(edit.status).toBe(403);
+    expect(await stored()).toMatchObject({ password: "old" });
 
-    expect(res.status).toBe(200);
-    const after = await db
-      .select()
-      .from(page)
-      .where(eq(page.id, kept.id))
-      .get();
-    expect(after).toMatchObject({ accessType: "password", password: "fresh" });
+    const open = await connectRequest(
+      "UpdateStatusPage",
+      { id: String(kept.id), accessType: "PAGE_ACCESS_TYPE_PUBLIC" },
+      headers,
+    );
+    expect(open.status).toBe(200);
+    expect(await stored()).toMatchObject({
+      accessType: "public",
+      password: null,
+      allowIndex: true,
+    });
 
     await db.delete(page).where(eq(page.id, kept.id));
   });

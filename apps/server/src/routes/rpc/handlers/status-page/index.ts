@@ -617,22 +617,20 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
       if (hasAccessType) {
         nextAccessType = protoAccessTypeToDb(reqAccessType);
-        // Editing the protection a page already has needs no plan.
-        const switchesType = nextAccessType !== existing.accessType;
         if (reqAccessType === PageAccessType.PASSWORD_PROTECTED) {
-          if (switchesType) checkPasswordProtectionLimit(limits);
+          checkPasswordProtectionLimit(limits);
           const trimmedPassword = req.password?.trim() ?? "";
           if (!trimmedPassword) throw passwordRequiredError();
           nextPassword = trimmedPassword;
           nextAuthEmailDomains = undefined;
           nextAllowedIpRanges = undefined;
         } else if (reqAccessType === PageAccessType.AUTHENTICATED) {
-          if (switchesType) checkEmailDomainProtectionLimit(limits);
+          checkEmailDomainProtectionLimit(limits);
           nextAuthEmailDomains = validateAuthEmailDomains(req.authEmailDomains);
           nextPassword = null;
           nextAllowedIpRanges = undefined;
         } else if (reqAccessType === PageAccessType.IP_RESTRICTED) {
-          if (switchesType) checkIpRestrictionLimit(limits);
+          checkIpRestrictionLimit(limits);
           nextAllowedIpRanges = validateAllowedIpRanges(
             req.allowedIpRanges ?? "",
           );
@@ -647,9 +645,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
       }
 
       const hasAllowIndex = req.allowIndex !== undefined;
-      if (hasAllowIndex && !req.allowIndex && existing.allowIndex) {
-        checkNoIndexLimit(limits);
-      }
+      if (hasAllowIndex && !req.allowIndex) checkNoIndexLimit(limits);
       const nextAllowIndex = hasAllowIndex
         ? req.allowIndex
         : existing.allowIndex;

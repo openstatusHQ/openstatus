@@ -231,22 +231,12 @@ export function FormStatusPageUpdate() {
         lockedMap={
           new Map([
             ["public", false],
-            // What the page already has stays editable after a downgrade.
-            [
-              "password",
-              workspace.limits["password-protection"] === false &&
-                statusPage.accessType !== "password",
-            ],
+            ["password", workspace.limits["password-protection"] === false],
             [
               "email-domain",
-              workspace.limits["email-domain-protection"] === false &&
-                statusPage.accessType !== "email-domain",
+              workspace.limits["email-domain-protection"] === false,
             ],
-            [
-              "ip-restriction",
-              workspace.limits["ip-restriction"] === false &&
-                statusPage.accessType !== "ip-restriction",
-            ],
+            ["ip-restriction", workspace.limits["ip-restriction"] === false],
           ])
         }
         allowIndexLocked={workspace.limits["no-index"] === false}
