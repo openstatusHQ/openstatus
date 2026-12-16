@@ -162,7 +162,14 @@ export function StatusMonitorCard({
 /** A plain link around a hoverable card: no focus ring of its own, no embed handling. */
 export function StatusCardLink({
   className,
+  prefetch = false,
   ...props
 }: React.ComponentProps<typeof NextLink>) {
-  return <NextLink className={cn("rounded-lg", className)} {...props} />;
+  return (
+    <NextLink
+      className={cn("rounded-lg", className)}
+      prefetch={prefetch}
+      {...props}
+    />
+  );
 }

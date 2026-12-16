@@ -36,6 +36,18 @@ export const passthrough = (reason: string): Action => ({
   reason,
 });
 
+export type ProxyPage = Pick<
+  Page,
+  | "slug"
+  | "customDomain"
+  | "accessType"
+  | "password"
+  | "authEmailDomains"
+  | "allowedIpRanges"
+  | "defaultLocale"
+  | "locales"
+>;
+
 /**
  * Superset of every field read by any stage. proxy.ts assembles this once per
  * request; the composer passes it through to each stage. Individual stages
@@ -43,7 +55,7 @@ export const passthrough = (reason: string): Action => ({
  */
 export interface ComposeInput {
   route: ResolvedRoute;
-  page: Page;
+  page: ProxyPage;
   host: string | null;
   urlHost: string;
   pathname: string;

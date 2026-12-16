@@ -140,6 +140,7 @@ describe("hard-gated procedures", () => {
           barType: "manual",
         }),
       getMonitors: () => sp.getMonitors({ slug: gated.slug, pw }),
+      getMonitorsLatency: () => sp.getMonitorsLatency({ slug: gated.slug, pw }),
       getMonitor: () =>
         sp.getMonitor({ slug: gated.slug, id: gated.monitorId, pw }),
     };
@@ -150,6 +151,7 @@ describe("hard-gated procedures", () => {
     "getMaintenance",
     "getUptime",
     "getMonitors",
+    "getMonitorsLatency",
     "getMonitor",
   ] as const)("%s answers UNAUTHORIZED without the password", async (name) => {
     const err = await trpcError(calls()[name]());
@@ -182,7 +184,19 @@ describe("hard-gated procedures", () => {
       await sp.getMaintenance({ slug: "verbs-unknown", id: 1 }),
     ).toBeNull();
     expect(await sp.getMonitors({ slug: "verbs-unknown" })).toBeNull();
+    expect(await sp.getMonitorsLatency({ slug: "verbs-unknown" })).toBeNull();
     expect(await sp.getGate({ slug: "verbs-unknown" })).toBeNull();
+  });
+
+  test("getMonitorsLatency skips non-public monitors", async () => {
+    const p = await createPage(workspaceId);
+    const hidden = await createMonitor(workspaceId, { public: true });
+    await createPageComponent(workspaceId, p.id, {
+      type: "monitor",
+      monitorId: hidden.id,
+      public: false,
+    });
+    expect(await caller().getMonitorsLatency({ slug: p.slug })).toEqual([]);
   });
 });
 
@@ -530,6 +544,7 @@ describe("password rate limit across page procedures", () => {
           barType: "manual",
         }),
       () => sp.getMonitors({ slug: gated.slug, pw: PASSWORD }),
+      () => sp.getMonitorsLatency({ slug: gated.slug, pw: PASSWORD }),
       () =>
         sp.getMonitor({ slug: gated.slug, id: gated.monitorId, pw: PASSWORD }),
     ]) {
@@ -626,6 +641,7 @@ describe("password rate limit across page procedures", () => {
           pw: "old-password",
         }),
         sp.getMonitors({ slug: gated.slug, pw: "old-password" }),
+        sp.getMonitorsLatency({ slug: gated.slug, pw: "old-password" }),
         sp.getMonitor({
           slug: gated.slug,
           id: gated.monitorId,

@@ -131,6 +131,8 @@ describe("statusPage over HTTP", () => {
       ["statusPage.getReport", { slug, id: reportIds.password }, 401],
       ["statusPage.getMonitors", { slug }, 401],
       ["statusPage.getMonitors", { slug, pw: "guess" }, 401],
+      ["statusPage.getMonitorsLatency", { slug }, 401],
+      ["statusPage.getMonitorsLatency", { slug, pw: "guess" }, 401],
       ["statusPage.getUptime", { slug, pageComponentIds: [] }, 401],
     ];
     for (const [path, input, status] of calls) {
@@ -259,6 +261,7 @@ describe("statusPage access gate", () => {
           () => c.statusPage.getReport({ slug, id: reportIds[accessType] }),
           () => c.statusPage.getMaintenance({ slug, id: 1 }),
           () => c.statusPage.getMonitors({ slug }),
+          () => c.statusPage.getMonitorsLatency({ slug }),
           () => c.statusPage.getMonitor({ slug, id: 1 }),
           () => c.statusPage.getUptime({ slug, pageComponentIds: [] }),
           () =>

@@ -1,19 +1,22 @@
 import { pagePasswordRateLimit } from "@openstatus/api/src/lib/page-password-rate-limit";
-import { resolveClientIp } from "@openstatus/services/page-access";
-import { getPublicStatusPageRow } from "@openstatus/services/public-status-page";
+import {
+  isPasswordAuthorized,
+  resolveClientIp,
+} from "@openstatus/services/page-access";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { auth } from "./lib/auth";
-import { createProtectedCookieKey } from "./lib/protected";
-import { applyPageLocaleOverride } from "./lib/proxy/apply-page-locale-override";
-import { applyPageSlugPrefix } from "./lib/proxy/apply-page-slug-prefix";
-import { composePageAction } from "./lib/proxy/compose-page-action";
-import { detectMarkdown } from "./lib/proxy/detect-markdown";
-import { gatePasswordAttempt } from "./lib/proxy/gate-password-attempt";
-import { resolveUnresolvedHostAction } from "./lib/proxy/resolve-unresolved-host-action";
-import { sanitizeRedirectParam } from "./lib/proxy/sanitize-redirect-param";
-import { viewerSession } from "./lib/proxy/viewer-session";
-import { resolveRoute } from "./lib/resolve-route";
+import { auth } from "@/lib/auth";
+import { createProtectedCookieKey } from "@/lib/protected";
+import { applyPageLocaleOverride } from "@/lib/proxy/apply-page-locale-override";
+import { applyPageSlugPrefix } from "@/lib/proxy/apply-page-slug-prefix";
+import { getCachedProxyPageRow } from "@/lib/proxy/cached-page-row";
+import { composePageAction } from "@/lib/proxy/compose-page-action";
+import { detectMarkdown } from "@/lib/proxy/detect-markdown";
+import { gatePasswordAttempt } from "@/lib/proxy/gate-password-attempt";
+import { resolveUnresolvedHostAction } from "@/lib/proxy/resolve-unresolved-host-action";
+import { sanitizeRedirectParam } from "@/lib/proxy/sanitize-redirect-param";
+import { viewerSession } from "@/lib/proxy/viewer-session";
+import { resolveRoute } from "@/lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
 
@@ -80,13 +83,37 @@ export default async function proxy(req: NextRequest) {
     });
   }
 
-  const _page = await getPublicStatusPageRow({
-    input: { slug: initialRoute.prefix },
-  });
+  const { row: initialPage, fromCache } = await getCachedProxyPageRow(
+    initialRoute.prefix,
+  );
 
   // No page for this host/slug — never fall through to the theme explorer.
-  if (!_page) {
+  if (!initialPage) {
     return unresolvedHostResponse();
+  }
+
+  let _page = initialPage;
+  const queryPasswordInput = url.searchParams.get("pw");
+  if (fromCache && _page.accessType === "password") {
+    const initialCookieKey = createProtectedCookieKey(_page.slug);
+    const initialCookiePw = req.cookies.get(initialCookieKey)?.value;
+    const submitted = queryPasswordInput ?? initialCookiePw;
+    if (
+      submitted &&
+      !isPasswordAuthorized({
+        stored: _page.password,
+        queryPassword: queryPasswordInput,
+        cookiePassword: initialCookiePw,
+      })
+    ) {
+      const refreshed = await getCachedProxyPageRow(initialRoute.prefix, {
+        bypassCache: true,
+      });
+      if (!refreshed.row) {
+        return unresolvedHostResponse();
+      }
+      _page = refreshed.row;
+    }
   }
 
   const route = applyPageSlugPrefix(
@@ -100,7 +127,7 @@ export default async function proxy(req: NextRequest) {
     await gatePasswordAttempt({
       page: _page,
       clientIp,
-      queryPassword: url.searchParams.get("pw"),
+      queryPassword: queryPasswordInput,
       cookiePassword: req.cookies.get(cookieKey)?.value,
       limiter: pagePasswordRateLimit(),
     });
@@ -162,6 +189,6 @@ function withPasswordCookie(headers: Headers, slug: string, password: string) {
 
 export const config = {
   matcher: [
-    "/((?!api|assets|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!(?:api|assets|_next/static|_next/image|\\.well-known)(?:/|$)|(?:favicon\\.ico|sitemap\\.xml|robots\\.txt)$|(?:[^/]+/)?(?:[^/]+/)?(?:badge(?:/v2)?|feed/(?:rss|atom|json))$|.*\\.(?:ico|png|jpe?g|gif|webp|svg|woff2?|ttf|otf|css|js|webmanifest|php)$).*)",
   ],
 };
