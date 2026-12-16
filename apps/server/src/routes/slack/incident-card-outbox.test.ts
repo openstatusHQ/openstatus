@@ -33,18 +33,12 @@ import type { SlackEnv } from "./config";
 import { handleSlackInteraction } from "./interactions";
 import { verifySlackSignature } from "./verify";
 
-// The incident card's "Update status page" form with "Notify subscribers"
-// ticked, on a workspace with the `subscriber-outbox` flag: the write carries
-// `notify`, so exactly one fan-out row is written for the new update, nothing
-// is dispatched inline, and the posted summary says subscribers were notified.
+// The incident card's status page form with "Notify subscribers" ticked writes
+// one fan-out row for the new update, dispatches nothing inline, and the
+// posted summary says subscribers were notified.
 
 const subscriptionSpies = (globalThis as Record<string, unknown>)
   .__subscriptionSpies as { dispatchStatusReportUpdate: Mock };
-
-// The flag is read from the env at call time; it is on for this whole file.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
 
 const TEST_PREFIX = "slack-card-outbox-test";
 const TEAM_ID = `T_${crypto.randomUUID().slice(0, 8)}`;
@@ -116,8 +110,6 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 beforeEach(() => {
@@ -137,7 +129,7 @@ beforeEach(() => {
   subscriptionSpies.dispatchStatusReportUpdate.mockClear();
 });
 
-describe("incident card status page form with the flag on", () => {
+describe("incident card status page form", () => {
   test("publishing with notify writes one fan-out row, sends nothing inline and says notified", async () => {
     const res = await submit({
       page: {

@@ -27,9 +27,9 @@ import {
 } from "../../page-update/kinds";
 import { agentTools } from "../index";
 
-// With the `subscriber-outbox` flag on, a tool call with `notify` writes the
-// update's fan-out row once (the mutation's, then the tool's own notify call
-// is a no-op on the same key), sends nothing inline and reports `notified`.
+// A tool call with `notify` writes the update's fan-out row once (the tool's
+// own notify call is a no-op on the same key), sends nothing inline and
+// reports `notified`.
 
 const { dispatchStatusReportUpdate, dispatchMaintenanceUpdate } = vi.hoisted(
   () => ({
@@ -44,11 +44,6 @@ vi.mock("@openstatus/subscriptions", async (importOriginal) => ({
 }));
 
 const TEST_PREFIX = "agent-tools-notify-outbox-test";
-
-// The flag is read from the env at call time; it is on for this whole file.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
 
 let ctx: ServiceContext;
 let pageId: number;
@@ -76,8 +71,6 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 beforeEach(() => {
@@ -113,7 +106,7 @@ function reportUpdate(tx: DB, id: number) {
     .get();
 }
 
-describe("status report tools with the flag on", () => {
+describe("status report tools", () => {
   test("create_status_report and add_status_report_update enqueue once and report notified", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
@@ -155,7 +148,7 @@ describe("status report tools with the flag on", () => {
   });
 });
 
-describe("maintenance tools with the flag on", () => {
+describe("maintenance tools", () => {
   test("create_maintenance and add_maintenance_update enqueue once and report notified", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };

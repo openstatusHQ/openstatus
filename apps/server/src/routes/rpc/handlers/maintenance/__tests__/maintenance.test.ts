@@ -10,6 +10,7 @@ import {
   workspace,
 } from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
+import { pageUpdateSubjectKey } from "@openstatus/services/page-update/kinds";
 import { nanoid } from "nanoid";
 import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
@@ -575,14 +576,23 @@ describe("MaintenanceService.CreateMaintenance", () => {
     expect(data).toHaveProperty("maintenance");
     expect(data.maintenance.title).toBe(`${TEST_PREFIX}-with-notify`);
 
-    // Verify dispatcher was called (dispatchers are mocked in preload.ts)
-    // the announcement is the first update, not the maintenance row
-    expect(subscriptionSpies.dispatchMaintenanceUpdate).toHaveBeenCalledTimes(
-      1,
+    // queued on the outbox for the announcement (the first update), not
+    // dispatched inline
+    const updateId = Number(data.maintenance.updates[0].id);
+    const update = await db
+      .select({ createdAt: maintenanceUpdate.createdAt })
+      .from(maintenanceUpdate)
+      .where(eq(maintenanceUpdate.id, updateId))
+      .get();
+    if (!update) throw new Error("update not found");
+    const subject = eq(
+      outbox.subjectKey,
+      pageUpdateSubjectKey("maintenance_update", updateId, update.createdAt),
     );
-    expect(subscriptionSpies.dispatchMaintenanceUpdate).toHaveBeenCalledWith(
-      Number(data.maintenance.updates[0].id),
-    );
+    const rows = await db.select().from(outbox).where(subject).all();
+    await db.delete(outbox).where(subject);
+    expect(rows.map((r) => r.kind)).toEqual(["page_update.fanout"]);
+    expect(subscriptionSpies.dispatchMaintenanceUpdate).not.toHaveBeenCalled();
 
     // Clean up
     await db
