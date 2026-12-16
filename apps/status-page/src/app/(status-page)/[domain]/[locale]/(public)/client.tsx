@@ -469,7 +469,7 @@ function ComponentCard({
     <StatusComponent variant={status}>
       <StatusComponentHeader>
         <StatusComponentHeaderLeft>
-          <StatusComponentTitle>{name}</StatusComponentTitle>
+          <StatusComponentTitle title={name}>{name}</StatusComponentTitle>
           <StatusComponentDescription>{description}</StatusComponentDescription>
           {latency ? (
             latency.value ? (

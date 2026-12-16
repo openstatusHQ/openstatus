@@ -106,7 +106,7 @@ export function StatusLatencyLabel({
   return (
     <span
       data-slot="status-latency-label"
-      className={cn("text-muted-foreground/70", className)}
+      className={cn("text-muted-foreground/70 max-sm:sr-only", className)}
       {...props}
     />
   );
