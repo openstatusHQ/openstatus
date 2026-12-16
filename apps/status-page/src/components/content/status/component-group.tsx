@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "@openstatus/icons";
 import {
   StatusComponentIcon,
   StatusComponentStatus,
@@ -63,10 +62,6 @@ export function StatusComponentGroup({
         <div className="flex shrink-0 items-center gap-2">
           <StatusComponentStatus className="text-sm" />
           <StatusComponentIcon />
-          <ChevronDown
-            aria-hidden
-            className="text-muted-foreground group-hover/component:text-foreground size-4 transition-transform duration-200 ease-out group-data-[state=open]/component:rotate-180 motion-reduce:transition-none"
-          />
         </div>
       </CollapsibleTrigger>
       <CollapsibleContent
