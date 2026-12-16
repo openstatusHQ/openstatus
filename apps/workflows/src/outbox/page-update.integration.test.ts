@@ -53,24 +53,12 @@ const AHEAD_MS = 10 * 60_000;
 /**
  * The real store, limited to this suite's workspace: other suites may have
  * committed `page_update.*` rows in the same database, and this one must not
- * deliver them. Theirs are handed straight back. Backoffs are pushed
- * `AHEAD_MS` out.
+ * deliver them. Backoffs are pushed `AHEAD_MS` out.
  */
 function suiteStore(): Store {
-  const real = createStore(db);
+  const real = createStore(db, { workspaceIds: [workspaceId] });
   return {
     ...real,
-    async claim(args) {
-      const rows = await real.claim(args);
-      const foreign = rows.filter((r) => r.workspaceId !== workspaceId);
-      if (foreign.length > 0) {
-        await real.release(
-          foreign.map((r) => r.id),
-          args.workerId,
-        );
-      }
-      return rows.filter((r) => r.workspaceId === workspaceId);
-    },
     reschedule(entries, workerId) {
       return real.reschedule(
         entries.map((e) => ({

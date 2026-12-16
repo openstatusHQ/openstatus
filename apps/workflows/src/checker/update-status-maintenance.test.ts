@@ -5,8 +5,8 @@ import {
   monitorIncidentTable,
   monitorMaintenanceWindow,
   monitorStatusTable,
-  notificationOutbox,
   notificationTrigger,
+  outbox,
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
@@ -33,9 +33,9 @@ import {
 } from "vitest";
 
 import { env } from "../env";
+import { createAlertOutbox } from "../test/alert-outbox";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
-import { drainOutbox } from "./outbox";
 import { providerToFunction } from "./utils";
 
 const HOUR_MS = 3_600_000;
@@ -73,6 +73,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   const monitors = await db
     .select({ id: monitor.id })
     .from(monitor)
@@ -82,10 +83,6 @@ afterAll(async () => {
     await db
       .delete(notificationTrigger)
       .where(eq(notificationTrigger.monitorId, id))
-      .run();
-    await db
-      .delete(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, id))
       .run();
     await db
       .delete(monitorIncidentTable)
@@ -185,7 +182,7 @@ async function post(
       statusCode: status === "error" ? 500 : 200,
     }),
   });
-  await drainOutbox({ timeoutMs: 100, monitorIds: [monitorId] });
+  await createAlertOutbox(workspaceId).drain("alerts");
   return res;
 }
 

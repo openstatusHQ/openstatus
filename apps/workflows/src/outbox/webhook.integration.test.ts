@@ -54,34 +54,16 @@ const workspaceIds = new Set<number>();
 
 /**
  * The real store, limited to this suite's workspaces: other suites may have
- * committed `webhook.*` rows in the same database. Theirs are handed back,
- * and the expiry sweep never sees them.
+ * committed `webhook.*` rows in the same database. Scoped per call, because
+ * each test adds its own workspace.
  */
 function suiteStore(): Store {
   const real = createStore(db);
+  const scoped = () => createStore(db, { workspaceIds: [...workspaceIds] });
   return {
     ...real,
-    async claim(args) {
-      const rows = await real.claim(args);
-      const foreign = rows.filter(
-        (r) => r.workspaceId === null || !workspaceIds.has(r.workspaceId),
-      );
-      if (foreign.length > 0) {
-        await real.release(
-          foreign.map((r) => r.id),
-          args.workerId,
-        );
-      }
-      return rows.filter(
-        (r) => r.workspaceId !== null && workspaceIds.has(r.workspaceId),
-      );
-    },
-    async listExpired(args) {
-      const rows = await real.listExpired(args);
-      return rows.filter(
-        (r) => r.workspaceId !== null && workspaceIds.has(r.workspaceId),
-      );
-    },
+    claim: (args) => scoped().claim(args),
+    listExpired: (args) => scoped().listExpired(args),
     reschedule(entries, workerId) {
       return real.reschedule(
         entries.map((e) => ({

@@ -51,6 +51,21 @@ describe("claim", () => {
     expect(await claim("worker-b")).toEqual([]);
   });
 
+  test("a store scoped to a workspace leaves other rows alone", async () => {
+    await insertRow({ kind, subjectKey, deadlineAt: now() + 60 });
+    const scoped = createStore(db, { workspaceIds: [2_000_000_000] });
+    const args = { kinds: [kind], leaseSeconds: 30 };
+
+    expect(await scoped.hasDue(args)).toBe(false);
+    expect(
+      await scoped.claim({ ...args, workerId: "worker-a", limit: 20 }),
+    ).toEqual([]);
+    expect(
+      await scoped.listExpired({ before: now() + 120, limit: 1000 }),
+    ).toEqual([]);
+    expect(await due([kind])).toBe(true);
+  });
+
   test("an older row of another kind blocks the same ordering key", async () => {
     await insertRow({
       kind: otherKind,

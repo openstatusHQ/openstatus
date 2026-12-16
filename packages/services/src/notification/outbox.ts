@@ -286,8 +286,8 @@ export async function discardOutboxRows(ids: number[]): Promise<void> {
   );
 }
 
-// While a workspace moves between `notification_outbox` and the generic
-// `outbox`, one channel can have pending rows in both. Each drainer waits for
+// While alerts move from `notification_outbox` to the generic `outbox`, one
+// channel can have pending rows in both. Each drainer waits for
 // the other store's rows, so a recovery cannot overtake its alert. Removed
 // with the legacy store.
 

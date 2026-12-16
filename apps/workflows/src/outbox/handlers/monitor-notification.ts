@@ -207,9 +207,8 @@ export const defaultMonitorNotificationHandlerDeps: MonitorNotificationHandlerDe
   { load, send, publishSent, reportDead };
 
 /**
- * Today's monitor drainer on the generic engine: the same reads, sends, SMS
- * quota check, trigger row and audit event. A thrown send is a retry; the
- * engine owns backoff, leases, the deadline and shutdown.
+ * Sends a monitor alert to its channel. A thrown send is a retry; the engine
+ * owns backoff, leases, the deadline and shutdown.
  */
 export function createMonitorNotificationHandler(
   deps: MonitorNotificationHandlerDeps = defaultMonitorNotificationHandlerDeps,
@@ -220,8 +219,8 @@ export function createMonitorNotificationHandler(
     load: (rows) => deps.load(rows),
     async deliver(row, loaded): Promise<DeliveryOutcome> {
       const { payload } = row;
-      // A workspace that just moved here can still have an alert in the old
-      // store; its recovery waits behind it. Removed with the legacy store.
+      // An alert written before the switch can still be in the old store; its
+      // recovery waits behind it. Removed with the legacy store.
       const olderInLegacy = loaded.pendingInLegacy.get(
         alertChannelKey(payload),
       );
