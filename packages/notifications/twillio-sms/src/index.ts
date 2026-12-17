@@ -29,6 +29,7 @@ export const sendAlert = async ({
     `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
     {
       method: "post",
+      signal: AbortSignal.timeout(10_000),
       body,
       headers: {
         Authorization: `Basic ${btoa(
@@ -61,6 +62,7 @@ export const sendRecovery = async ({
     `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
     {
       method: "post",
+      signal: AbortSignal.timeout(10_000),
       body,
       headers: {
         Authorization: `Basic ${btoa(
@@ -93,6 +95,7 @@ export const sendDegraded = async ({
     `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
     {
       method: "post",
+      signal: AbortSignal.timeout(10_000),
       body,
       headers: {
         Authorization: `Basic ${btoa(

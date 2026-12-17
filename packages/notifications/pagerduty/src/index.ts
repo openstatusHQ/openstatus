@@ -39,6 +39,7 @@ export const sendAlert = async ({
     });
     const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(event),
     });
     if (!res.ok) {
@@ -80,6 +81,7 @@ export const sendDegraded = async ({
 
     const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(event),
     });
     if (!res.ok) {
@@ -105,6 +107,7 @@ export const sendRecovery = async ({
     });
     const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(event),
     });
     if (!res.ok) {
@@ -139,6 +142,7 @@ export const sendTest = async ({
 
     const _res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(event),
     });
   } catch (err) {
