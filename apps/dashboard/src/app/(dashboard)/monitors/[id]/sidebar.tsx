@@ -202,11 +202,8 @@ export function Sidebar() {
               value: notification.provider,
               isNested: true,
             });
-            arr.push({
-              label: "Value",
-              value: notification.data, // TODO: improve this based on the provider - we might wanna parse it!
-              isNested: true,
-            });
+            // `notification.data` holds the notifier's secrets (webhook URLs,
+            // API keys): never render it here, where one tap copies it.
             return arr;
           }),
         },

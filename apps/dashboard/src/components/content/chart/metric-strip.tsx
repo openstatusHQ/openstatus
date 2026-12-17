@@ -237,22 +237,31 @@ export function MetricStripTime({
   );
 }
 
-/** Trend against the previous period; `value` is the ratio. Nothing at 0%. */
+/**
+ * Trend against the previous period; `value` is current ÷ previous, so the
+ * chevron always points the way the metric moved. `higherIsBetter` only
+ * decides the color (uptime: a rise is good; latency, errors: a rise is bad).
+ * Nothing at 0%.
+ */
 export function MetricStripTrend({
   value,
   decimal = 1,
+  higherIsBetter = false,
   className,
   ...props
 }: Omit<React.ComponentProps<"span">, "children"> & {
   value: number;
   decimal?: number;
+  higherIsBetter?: boolean;
 }) {
   const round = 10 ** decimal;
   const percentage = Math.round((value - 1) * 100 * round) / round;
 
   if (percentage === 0) return null;
 
-  const Icon = percentage > 0 ? ChevronUp : ChevronDown;
+  const isUp = percentage > 0;
+  const isBetter = isUp === higherIsBetter;
+  const Icon = isUp ? ChevronUp : ChevronDown;
 
   return (
     <span
@@ -260,7 +269,7 @@ export function MetricStripTrend({
       className={cn(
         "ml-1.5 text-xs font-normal whitespace-nowrap",
         "@max-3xl:-order-1 @max-3xl:mr-1.5 @max-3xl:ml-0",
-        percentage > 0 ? "text-destructive" : "text-success",
+        isBetter ? "text-success" : "text-destructive",
         className,
       )}
       {...props}
@@ -269,7 +278,9 @@ export function MetricStripTrend({
         aria-hidden
         className="mr-px inline-block size-3 align-[-0.125em]"
       />
+      <span className="sr-only">{isUp ? "up " : "down "}</span>
       {Math.abs(percentage)}%
+      <span className="sr-only"> from the previous period</span>
     </span>
   );
 }
