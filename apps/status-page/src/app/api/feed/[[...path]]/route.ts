@@ -32,35 +32,6 @@ function isFeedType(value: string | undefined): value is FeedType {
   return value === "rss" || value === "atom" || value === "json";
 }
 
-function resolveLastUpdated(page: Page): Date {
-  let maxMs = Math.max(
-    page.updatedAt?.getTime() ?? 0,
-    page.createdAt?.getTime() ?? 0,
-  );
-  for (const m of page.maintenances ?? []) {
-    maxMs = Math.max(
-      maxMs,
-      m.updatedAt?.getTime() ?? 0,
-      m.createdAt?.getTime() ?? 0,
-      m.from.getTime(),
-    );
-    for (const u of m.maintenanceUpdates ?? []) {
-      maxMs = Math.max(maxMs, u.updatedAt?.getTime() ?? 0, u.date.getTime());
-    }
-  }
-  for (const r of page.statusReports ?? []) {
-    maxMs = Math.max(
-      maxMs,
-      r.updatedAt?.getTime() ?? 0,
-      r.createdAt?.getTime() ?? 0,
-    );
-    for (const u of r.statusReportUpdates ?? []) {
-      maxMs = Math.max(maxMs, u.updatedAt?.getTime() ?? 0, u.date.getTime());
-    }
-  }
-  return new Date(maxMs);
-}
-
 function renderJsonFeed(page: Page, lastUpdated: Date): string {
   const payload = {
     title: page.title,
@@ -264,7 +235,9 @@ export async function GET(
     );
     if (!page) return textResponse("Not Found", 404);
 
-    const lastUpdated = resolveLastUpdated(page);
+    // The time of the read, as feed consumers check it for freshness. Whole
+    // minutes keep the ETag stable between polls.
+    const lastUpdated = new Date(Math.floor(Date.now() / 60_000) * 60_000);
     const baseUrl = getBaseUrl({
       slug: page.slug,
       customDomain: page.customDomain ?? undefined,

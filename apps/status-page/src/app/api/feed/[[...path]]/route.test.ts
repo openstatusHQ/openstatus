@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   gatePage: null as Record<string, unknown> | null,
@@ -157,11 +157,16 @@ function call(
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T15:30:20Z") });
   state.gatePage = makeGate();
   state.page = makePage();
   state.passwordAuthorized = false;
   state.sessionEmail = null;
   state.getCalls = [];
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("GET /api/feed/[[...path]]", () => {
@@ -176,7 +181,11 @@ describe("GET /api/feed/[[...path]]", () => {
     );
     expect(rss.headers.get("vary")).toBeNull();
     expect(rss.headers.get("etag")).toMatch(/^"[0-9a-f]{64}"$/);
-    expect(await rss.text()).toContain("Elevated latency");
+    const rssBody = await rss.text();
+    expect(rssBody).toContain("Elevated latency");
+    expect(rssBody).toContain(
+      "<lastBuildDate>Thu, 01 Oct 2026 15:30:00 GMT</lastBuildDate>",
+    );
 
     const atom = await call(["atom"]);
     expect(atom.status).toBe(200);
@@ -192,13 +201,15 @@ describe("GET /api/feed/[[...path]]", () => {
     );
     const body = await json.json();
     expect(body.title).toBe("Acme Status");
-    expect(body.updatedAt).toBe("2026-10-02T00:00:00.000Z");
+    // The read time, not the maintenance scheduled for the next day.
+    expect(body.updatedAt).toBe("2026-10-01T15:30:00.000Z");
 
     expect(state.getCalls).toHaveLength(3);
   });
 
-  test("returns deterministic ETag and 304 Not Modified on If-None-Match", async () => {
+  test("keeps the ETag within a minute and answers 304 Not Modified on If-None-Match", async () => {
     const first = await call(["json"]);
+    vi.setSystemTime(new Date("2026-10-01T15:30:59Z"));
     const second = await call(["json"]);
     const etag = first.headers.get("etag") ?? "";
     expect(etag).toBe(second.headers.get("etag"));
@@ -212,6 +223,12 @@ describe("GET /api/feed/[[...path]]", () => {
       "public, max-age=0, s-maxage=30",
     );
     expect(await notModified.text()).toBe("");
+
+    vi.setSystemTime(new Date("2026-10-01T15:31:00Z"));
+    const nextMinute = await call(["json"]);
+    expect((await nextMinute.json()).updatedAt).toBe(
+      "2026-10-01T15:31:00.000Z",
+    );
   });
 
   test("denies password, email-domain, and ip-restricted pages without calling statusPage.get", async () => {
