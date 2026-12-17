@@ -108,6 +108,18 @@ describe("MCP transport", () => {
     expect(res.headers.get("WWW-Authenticate")).toBeTruthy();
   });
 
+  test("serves Glama verification JSON without auth or redirect", async () => {
+    const app = makeApp();
+    const res = await app.request("/mcp/.well-known/glama.json");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({
+      $schema: "https://glama.ai/mcp/schemas/connector.json",
+      claim: "glama_claim_PuppitvYWyjwwq56qv5Yt9xmP92aiyL1",
+    });
+  });
+
   test("resources/list serves the public documents to an authenticated key", async () => {
     const app = makeApp();
     const res = await app.fetch(jsonRpc({ method: "resources/list" }));
