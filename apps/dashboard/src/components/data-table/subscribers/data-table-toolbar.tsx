@@ -7,6 +7,7 @@ import type { Table } from "@tanstack/react-table";
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
 import {
   DataTableFilterBar,
+  DataTableFilterInput,
   DataTableFilterReset,
 } from "@/components/ui/data-table/data-table-filter-bar";
 
@@ -47,6 +48,12 @@ export function SubscribersDataTableToolbar({
 
   return (
     <DataTableFilterBar>
+      <DataTableFilterInput
+        aria-label="Search subscribers"
+        placeholder="Search by name, email, url..."
+        value={(table.getState().globalFilter as string) ?? ""}
+        onChange={(event) => table.setGlobalFilter(event.target.value)}
+      />
       {table.getColumn("status") && statusOptions.length > 0 && (
         <DataTableFacetedFilter
           column={table.getColumn("status")}

@@ -35,6 +35,9 @@ function detectFlavorBadge(url: string | null) {
 export const columns: ColumnDef<Subscriber>[] = [
   {
     id: "destination",
+    // what the toolbar search matches: the name and the address behind it
+    accessorFn: (row) =>
+      [row.name, row.email, row.webhookUrl].filter(Boolean).join(" "),
     header: "Destination",
     enableSorting: false,
     enableHiding: false,
@@ -62,6 +65,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     accessorFn: (row) => row.source,
     header: "Source",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
@@ -113,6 +117,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     },
     header: "Status",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
