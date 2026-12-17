@@ -26,9 +26,16 @@ export function createUi({ page, click, type, wait, expect }) {
     };
   }
 
+  // A row's checkbox is named by its status, title and description together;
+  // find the row by its title.
   async function check(scope, names) {
     for (const name of names)
-      await click(scope.getByRole("checkbox", { name, exact: true }));
+      await click(
+        scope
+          .locator("label")
+          .filter({ has: page.getByText(name, { exact: true }) })
+          .getByRole("checkbox"),
+      );
   }
 
   // The date-time popover: walk the grid to the month, pick the day, then set
@@ -43,10 +50,27 @@ export function createUi({ page, click, type, wait, expect }) {
       month: "long",
       year: "numeric",
     });
-    for (let i = 0; i < 24; i++) {
-      if (await picker.getByRole("grid", { name: month }).count()) break;
+    // The grid is named by its month caption; wait for it to change after each
+    // click, since the next check could otherwise read the old month.
+    const grid = picker.getByRole("grid");
+    const shown = () =>
+      grid.evaluate(
+        (el) =>
+          document.getElementById(el.getAttribute("aria-labelledby"))
+            ?.textContent,
+      );
+    let current = await shown();
+    for (let i = 0; i < 24 && current !== month; i++) {
       await click(picker.getByRole("button", { name: "Go to next month" }));
+      await picker
+        .getByRole("grid", { name: current, exact: true })
+        .waitFor({ state: "detached" });
+      current = await shown();
     }
+    if (current !== month)
+      throw new Error(
+        `date picker never reached ${month}, stopped at ${current}`,
+      );
     await click(
       picker.getByRole("gridcell", {
         name: String(date.getDate()),
@@ -58,6 +82,7 @@ export function createUi({ page, click, type, wait, expect }) {
     await timeBox.fill(time);
     await wait(400);
     await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
     await wait(300);
   }
 

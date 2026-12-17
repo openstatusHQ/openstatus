@@ -34,7 +34,7 @@ export default async function ({
     `/status-pages/${id}/status-reports`,
     "Something is wrong: open a report",
   );
-  const report = await sheet("Create Status Report", "Status Report");
+  const report = await sheet("Create status report", "Status Report");
   step("Say what customers see");
   await report.fill("Title", TITLE);
   await report.fill(
