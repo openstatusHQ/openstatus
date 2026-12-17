@@ -128,7 +128,7 @@ One thing you'll notice on your side: you might get the same event twice. If you
 
 If your endpoint keeps failing, we wait a minute or two, then roughly double it each time, up to four hours. After 24 hours we stop. If nothing else got through in the meantime, we disable the endpoint and send you an email.
 
-Every delivery is in the dashboard with its payload, the number of attempts and the last error. Once it has succeeded or failed for good, you can replay it.
+Every delivery is in the dashboard with its payload, the number of attempts and the last error. Once it has succeeded or failed for good, you can replay it. If we disabled the endpoint, enable it again first.
 
 <Image
   alt="Deliveries of a webhook endpoint, with a pending notification.updated event opened: its payload, eight attempts and the last error, a request that timed out after 15 seconds"

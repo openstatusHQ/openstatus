@@ -7,7 +7,7 @@ category: "integrations"
 author: "openstatus"
 ---
 
-Your own systems can now react to changes in openstatus. Register an endpoint, pick the events you care about, and we send a signed `POST` request whenever one of them happens.
+Your own systems can now react to changes in openstatus. Register an endpoint, pick the events you care about, and we send a signed `POST` request whenever one of them happens. Imports and the legacy `/v1` API [don't send events](/docs/reference/webhooks#event-types).
 
 There are 30 event types, for anything created, updated or deleted:
 
@@ -15,9 +15,9 @@ There are 30 event types, for anything created, updated or deleted:
 - **Incidents.** Declared, changed or deleted.
 - **Monitoring.** Monitors, notification channels and private locations.
 
-The payload only has the event type and the ids of what changed. Fetch the rest from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server), so you always work with the current data.
+The payload is small: an event id, the event type, a timestamp and the ids of what changed. Fetch the rest from the [API](https://api.openstatus.dev/openapi) or the [MCP server](/docs/reference/mcp-server), so you always work with the current data.
 
-If your endpoint is down, we retry for 24 hours. Every delivery is listed in the dashboard with its payload, attempts and last error, and you can replay it once it has succeeded or failed.
+If your endpoint is down, we retry for 24 hours. Every delivery is listed in the dashboard with its payload, attempts and last error, and you can replay it once it has succeeded or failed, as long as the endpoint is enabled.
 
 Webhook events don't cover alerts yet: a monitor going down still goes through your [notification channels](/docs/reference/notification).
 
