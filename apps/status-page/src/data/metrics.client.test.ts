@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import {
   getMonitorListMetrics,
   latencyByMonitorId,
+  latencySummaryByMonitorId,
   mapMetrics,
   mapRegionMetrics,
 } from "./metrics.client";
@@ -159,5 +160,17 @@ describe("latencyByMonitorId", () => {
       "p99",
     );
     expect(map.get("1")).toBe("900ms");
+  });
+});
+
+describe("latencySummaryByMonitorId", () => {
+  test("formats pre-averaged p75 values into compact chip labels", () => {
+    const map = latencySummaryByMonitorId([
+      { id: 1, p75: 117 },
+      { id: 3, p75: 2500 },
+    ]);
+    expect(map.get("1")).toBe("117ms");
+    expect(map.has("2")).toBe(false);
+    expect(map.get("3")).toBe("2.5sec");
   });
 });

@@ -331,6 +331,20 @@ export function latencyByMonitorId(
   return map;
 }
 
+/** Map pre-averaged p75 latency summaries to compact chip labels keyed by monitorId. */
+export function latencySummaryByMonitorId(
+  monitors: RouterOutputs["statusPage"]["getMonitorsLatency"] = [],
+) {
+  const map = new Map<string, string>();
+  for (const monitor of monitors ?? []) {
+    map.set(
+      monitor.id.toString(),
+      formatMilliseconds(monitor.p75).replace(" ", ""),
+    );
+  }
+  return map;
+}
+
 export function mapTimingPhases(
   timingPhases: RouterOutputs["tinybird"]["metricsTimingPhases"],
   percentile: (typeof PERCENTILES)[number],

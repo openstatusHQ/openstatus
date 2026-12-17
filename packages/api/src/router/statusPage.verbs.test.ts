@@ -20,10 +20,12 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 
 import { MAX_PAGE_PASSWORD_FAILURES } from "../lib/page-password-rate-limit";
 import { appRouter } from "../root";
+import { tb } from "../tb";
 import { redisKeyCount, resetRedisCounters } from "../test/upstash.mock";
 import { createInnerTRPCContext } from "../trpc";
 
@@ -140,6 +142,7 @@ describe("hard-gated procedures", () => {
           barType: "manual",
         }),
       getMonitors: () => sp.getMonitors({ slug: gated.slug, pw }),
+      getMonitorsLatency: () => sp.getMonitorsLatency({ slug: gated.slug, pw }),
       getMonitor: () =>
         sp.getMonitor({ slug: gated.slug, id: gated.monitorId, pw }),
     };
@@ -150,6 +153,7 @@ describe("hard-gated procedures", () => {
     "getMaintenance",
     "getUptime",
     "getMonitors",
+    "getMonitorsLatency",
     "getMonitor",
   ] as const)("%s answers UNAUTHORIZED without the password", async (name) => {
     const err = await trpcError(calls()[name]());
@@ -182,7 +186,55 @@ describe("hard-gated procedures", () => {
       await sp.getMaintenance({ slug: "verbs-unknown", id: 1 }),
     ).toBeNull();
     expect(await sp.getMonitors({ slug: "verbs-unknown" })).toBeNull();
+    expect(await sp.getMonitorsLatency({ slug: "verbs-unknown" })).toBeNull();
     expect(await sp.getGate({ slug: "verbs-unknown" })).toBeNull();
+  });
+
+  test("getMonitorsLatency skips non-public monitors", async () => {
+    const p = await createPage(workspaceId);
+    const visible = await createMonitor(workspaceId, {
+      active: true,
+      jobType: "http",
+    });
+    const hidden = await createMonitor(workspaceId, {
+      active: true,
+      jobType: "http",
+    });
+    await createPageComponent(workspaceId, p.id, {
+      type: "monitor",
+      monitorId: visible.id,
+      public: true,
+    });
+    await createPageComponent(workspaceId, p.id, {
+      type: "monitor",
+      monitorId: hidden.id,
+      public: false,
+    });
+
+    // Answers for both monitors whatever was asked, so only the filter hides one.
+    const pipe = vi
+      .spyOn(tb, "httpMetricsLatency1dMulti", "get")
+      .mockReturnValue(async () => ({
+        meta: [],
+        data: [visible.id, hidden.id].flatMap((id) =>
+          [100, 300].map((p75Latency, timestamp) => ({
+            timestamp,
+            monitorId: String(id),
+            p50Latency: 0,
+            p75Latency,
+            p90Latency: 0,
+            p95Latency: 0,
+            p99Latency: 0,
+          })),
+        ),
+      }));
+    try {
+      expect(await caller().getMonitorsLatency({ slug: p.slug })).toEqual([
+        { id: visible.id, p75: 200 },
+      ]);
+    } finally {
+      pipe.mockRestore();
+    }
   });
 });
 
@@ -530,6 +582,7 @@ describe("password rate limit across page procedures", () => {
           barType: "manual",
         }),
       () => sp.getMonitors({ slug: gated.slug, pw: PASSWORD }),
+      () => sp.getMonitorsLatency({ slug: gated.slug, pw: PASSWORD }),
       () =>
         sp.getMonitor({ slug: gated.slug, id: gated.monitorId, pw: PASSWORD }),
     ]) {
@@ -626,6 +679,7 @@ describe("password rate limit across page procedures", () => {
           pw: "old-password",
         }),
         sp.getMonitors({ slug: gated.slug, pw: "old-password" }),
+        sp.getMonitorsLatency({ slug: gated.slug, pw: "old-password" }),
         sp.getMonitor({
           slug: gated.slug,
           id: gated.monitorId,
