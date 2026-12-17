@@ -48,7 +48,9 @@ export function createTtlCache<T>(
   ): TtlCacheResult<T> | null {
     const entry = entries.get(normalizedKey);
     if (!entry) return null;
-    if (now() - entry.loadedAt >= maxAgeMs) return null;
+    const age = now() - entry.loadedAt;
+    if (age >= ttlMs) entries.delete(normalizedKey);
+    if (age >= maxAgeMs) return null;
     // Refresh insertion order for LRU eviction.
     entries.delete(normalizedKey);
     entries.set(normalizedKey, entry);

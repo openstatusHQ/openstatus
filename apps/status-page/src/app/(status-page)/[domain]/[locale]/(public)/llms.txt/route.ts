@@ -93,7 +93,8 @@ export async function GET(
   const data = await getQueryClient().fetchQuery(
     trpc.statusPage.get.queryOptions({ slug: row.slug }),
   );
-  if (!data) return notFound();
+  // The row above may be cached: decide on the fresh access type too.
+  if (!data || data.accessType !== "public") return notFound();
 
   const baseUrl = getBaseUrl({
     slug: data.slug,

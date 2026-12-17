@@ -10,10 +10,7 @@ export const FEED_CACHE_CONTROL = "public, max-age=0, s-maxage=30";
  */
 export const BADGE_CACHE_CONTROL = "public, max-age=0, s-maxage=15";
 
-/**
- * 5m at the CDN for robots.txt and the sitemap: also how long either can
- * outlive a page being gated or opted out of indexing.
- */
+/** 5m at the CDN: how long a gated or de-indexed page can stay listed. */
 export const CRAWLER_CACHE_CONTROL = "public, max-age=0, s-maxage=300";
 
 /**
