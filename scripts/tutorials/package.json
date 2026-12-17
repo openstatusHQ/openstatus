@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@openstatus/test-utils": "workspace:*",
+    "playwright": "catalog:",
     "vitest": "catalog:"
   }
 }

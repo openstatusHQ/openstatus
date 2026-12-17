@@ -96,6 +96,7 @@ plan.md
 skills-lock.json
 .screenshots/
 .recordings/
+.e2e/
 
 .mcp.json
 
