@@ -3,15 +3,14 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
+import { computeETag, isNotModified } from "@/lib/http/etag";
+import { CRAWLER_CACHE_CONTROL } from "@/lib/http/public-cache-control";
 import { resolveRoute } from "@/lib/resolve-route";
 
 // One sitemap per host: a custom domain must never enumerate other tenants'
 // pages.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const CACHE_CONTROL =
-  "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
 
 function escapeXml(value: string): string {
   return value
@@ -22,7 +21,10 @@ function escapeXml(value: string): string {
     .replaceAll("'", "&apos;");
 }
 
-function xmlResponse(entries: { url: string; lastModified?: string }[]) {
+function xmlResponse(
+  request: NextRequest,
+  entries: { url: string; lastModified?: string }[],
+) {
   const urls = entries
     .map(
       ({ url, lastModified }) =>
@@ -30,13 +32,16 @@ function xmlResponse(entries: { url: string; lastModified?: string }[]) {
     )
     .join("");
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>\n`;
-  return new NextResponse(body, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": CACHE_CONTROL,
-    },
-  });
+  const etag = computeETag(body);
+  const headers = {
+    "Content-Type": "application/xml; charset=utf-8",
+    "Cache-Control": CRAWLER_CACHE_CONTROL,
+    ETag: etag,
+  };
+  if (isNotModified(request, etag)) {
+    return new NextResponse(null, { status: 304, headers });
+  }
+  return new NextResponse(body, { status: 200, headers });
 }
 
 export async function GET(request: NextRequest) {
@@ -44,43 +49,38 @@ export async function GET(request: NextRequest) {
     request.headers.get("x-forwarded-host") ?? request.headers.get("host"),
   );
   const route = resolveRoute({ host, urlHost: host ?? "", pathname: "/" });
-  if (!route) return xmlResponse([]);
+  if (!route) return xmlResponse(request, []);
 
   const data = await getPublicStatusPageSitemap({
     input: { slug: route.prefix },
   });
-  if (!data) return xmlResponse([]);
+  if (!data) return xmlResponse(request, []);
 
   const baseUrl = getBaseUrl({
     slug: data.slug,
     customDomain: data.customDomain ?? undefined,
   });
-  const lastModified = data.updatedAt?.toISOString();
 
+  // Only the page itself carries a lastmod: its `updatedAt` does not move when a
+  // report or maintenance does.
   const entries: { url: string; lastModified?: string }[] = [
-    { url: baseUrl, lastModified },
-    { url: `${baseUrl}/events`, lastModified },
+    { url: baseUrl, lastModified: data.updatedAt?.toISOString() },
+    { url: `${baseUrl}/events` },
   ];
 
   if (data.monitorIds.length > 0) {
-    entries.push({ url: `${baseUrl}/monitors`, lastModified });
+    entries.push({ url: `${baseUrl}/monitors` });
   }
 
   for (const monitorId of data.monitorIds) {
-    entries.push({ url: `${baseUrl}/monitors/${monitorId}`, lastModified });
+    entries.push({ url: `${baseUrl}/monitors/${monitorId}` });
   }
   for (const reportId of data.reportIds) {
-    entries.push({
-      url: `${baseUrl}/events/report/${reportId}`,
-      lastModified,
-    });
+    entries.push({ url: `${baseUrl}/events/report/${reportId}` });
   }
   for (const maintenanceId of data.maintenanceIds) {
-    entries.push({
-      url: `${baseUrl}/events/maintenance/${maintenanceId}`,
-      lastModified,
-    });
+    entries.push({ url: `${baseUrl}/events/maintenance/${maintenanceId}` });
   }
 
-  return xmlResponse(entries);
+  return xmlResponse(request, entries);
 }

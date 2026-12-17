@@ -61,19 +61,43 @@ describe("createTtlCache", () => {
     ]);
   });
 
-  test("supports bypassCache to refresh after password rotation", async () => {
+  test("maxAgeMs reloads an entry at most once per window", async () => {
+    let time = 1_000;
     let version = 1;
     const loader = vi.fn(async () => `v${version}`);
+    const cache = createTtlCache(loader, {
+      now: () => time,
+      enabled: () => true,
+    });
+    const recheck = () => cache.get("acme", { maxAgeMs: 2_000 });
+
+    await cache.get("acme");
+    version = 2;
+    time += 1_999;
+    expect(await recheck()).toEqual({ value: "v1", fromCache: true });
+    time += 1;
+    expect(await recheck()).toEqual({ value: "v2", fromCache: false });
+    expect(await recheck()).toEqual({ value: "v2", fromCache: true });
+    expect(await cache.get("acme")).toEqual({ value: "v2", fromCache: true });
+    expect(loader).toHaveBeenCalledTimes(2);
+  });
+
+  test("a rejected load propagates and is neither cached nor left in flight", async () => {
+    const loader = vi
+      .fn<(key: string) => Promise<string>>()
+      .mockRejectedValueOnce(new Error("db down"))
+      .mockResolvedValue("ok");
     const cache = createTtlCache(loader, { enabled: () => true });
 
-    expect(await cache.get("acme")).toEqual({ value: "v1", fromCache: false });
-    version = 2;
-    expect(await cache.get("acme")).toEqual({ value: "v1", fromCache: true });
-    expect(await cache.get("acme", { bypassCache: true })).toEqual({
-      value: "v2",
-      fromCache: false,
-    });
-    expect(await cache.get("acme")).toEqual({ value: "v2", fromCache: true });
+    const results = await Promise.allSettled([
+      cache.get("acme"),
+      cache.get("acme"),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    expect(await cache.get("acme")).toEqual({ value: "ok", fromCache: false });
+    expect(loader).toHaveBeenCalledTimes(2);
   });
 
   test("evicts the least-recently-used entry when maxEntries is reached", async () => {

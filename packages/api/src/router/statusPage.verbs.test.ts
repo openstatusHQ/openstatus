@@ -20,10 +20,12 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 
 import { MAX_PAGE_PASSWORD_FAILURES } from "../lib/page-password-rate-limit";
 import { appRouter } from "../root";
+import { tb } from "../tb";
 import { redisKeyCount, resetRedisCounters } from "../test/upstash.mock";
 import { createInnerTRPCContext } from "../trpc";
 
@@ -190,13 +192,49 @@ describe("hard-gated procedures", () => {
 
   test("getMonitorsLatency skips non-public monitors", async () => {
     const p = await createPage(workspaceId);
-    const hidden = await createMonitor(workspaceId, { public: true });
+    const visible = await createMonitor(workspaceId, {
+      active: true,
+      jobType: "http",
+    });
+    const hidden = await createMonitor(workspaceId, {
+      active: true,
+      jobType: "http",
+    });
+    await createPageComponent(workspaceId, p.id, {
+      type: "monitor",
+      monitorId: visible.id,
+      public: true,
+    });
     await createPageComponent(workspaceId, p.id, {
       type: "monitor",
       monitorId: hidden.id,
       public: false,
     });
-    expect(await caller().getMonitorsLatency({ slug: p.slug })).toEqual([]);
+
+    // Answers for both monitors whatever was asked, so only the filter hides one.
+    const pipe = vi
+      .spyOn(tb, "httpMetricsLatency1dMulti", "get")
+      .mockReturnValue(async () => ({
+        meta: [],
+        data: [visible.id, hidden.id].flatMap((id) =>
+          [100, 300].map((p75Latency, timestamp) => ({
+            timestamp,
+            monitorId: String(id),
+            p50Latency: 0,
+            p75Latency,
+            p90Latency: 0,
+            p95Latency: 0,
+            p99Latency: 0,
+          })),
+        ),
+      }));
+    try {
+      expect(await caller().getMonitorsLatency({ slug: p.slug })).toEqual([
+        { id: visible.id, p75: 200 },
+      ]);
+    } finally {
+      pipe.mockRestore();
+    }
   });
 });
 

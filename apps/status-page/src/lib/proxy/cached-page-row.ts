@@ -5,12 +5,14 @@ import {
   type PublicStatusPageProxyRow,
 } from "@openstatus/services/public-status-page";
 
+// safe because every read behind the proxy checks page access again: a stale row
+// delays a redirect or a new domain, it never exposes gated content.
 const DEFAULT_TTL_MS = 30_000;
 const DEFAULT_MAX_ENTRIES = 2_000;
 
 type CacheEntry<T> = {
   value: T;
-  expiresAt: number;
+  loadedAt: number;
 };
 
 export type TtlCacheResult<T> = {
@@ -40,13 +42,13 @@ export function createTtlCache<T>(
   const entries = new Map<string, CacheEntry<T>>();
   const inflight = new Map<string, Promise<T>>();
 
-  function readCached(normalizedKey: string): TtlCacheResult<T> | null {
+  function readCached(
+    normalizedKey: string,
+    maxAgeMs: number,
+  ): TtlCacheResult<T> | null {
     const entry = entries.get(normalizedKey);
     if (!entry) return null;
-    if (now() >= entry.expiresAt) {
-      entries.delete(normalizedKey);
-      return null;
-    }
+    if (now() - entry.loadedAt >= maxAgeMs) return null;
     // Refresh insertion order for LRU eviction.
     entries.delete(normalizedKey);
     entries.set(normalizedKey, entry);
@@ -62,26 +64,24 @@ export function createTtlCache<T>(
         entries.delete(oldestKey);
       }
     }
-    entries.set(normalizedKey, { value, expiresAt: now() + ttlMs });
+    entries.set(normalizedKey, { value, loadedAt: now() });
   }
 
   async function get(
     rawKey: string,
-    callOpts: { bypassCache?: boolean } = {},
+    callOpts: { maxAgeMs?: number } = {},
   ): Promise<TtlCacheResult<T>> {
     const key = rawKey.trim().toLowerCase();
     if (!enabled()) {
       return { value: await loader(key), fromCache: false };
     }
 
-    if (!callOpts.bypassCache) {
-      const hit = readCached(key);
-      if (hit) return hit;
+    const hit = readCached(key, Math.min(callOpts.maxAgeMs ?? ttlMs, ttlMs));
+    if (hit) return hit;
 
-      const existing = inflight.get(key);
-      if (existing) {
-        return { value: await existing, fromCache: true };
-      }
+    const existing = inflight.get(key);
+    if (existing) {
+      return { value: await existing, fromCache: true };
     }
 
     const promise = loader(key)
@@ -117,7 +117,7 @@ const indexingRowCache = createTtlCache<PublicStatusPageIndexing | null>(
 
 export async function getCachedProxyPageRow(
   slug: string,
-  opts?: { bypassCache?: boolean },
+  opts?: { maxAgeMs?: number },
 ): Promise<{ row: PublicStatusPageProxyRow | null; fromCache: boolean }> {
   const result = await proxyRowCache.get(slug, opts);
   return { row: result.value, fromCache: result.fromCache };

@@ -7,7 +7,7 @@
  * Action, or a passthrough Action if all stages decline.
  */
 
-import type { Page } from "@openstatus/db/src/schema";
+import type { PublicStatusPageProxyRow } from "@openstatus/services/public-status-page";
 
 import type { ResolvedRoute } from "@/lib/resolve-route";
 
@@ -36,18 +36,6 @@ export const passthrough = (reason: string): Action => ({
   reason,
 });
 
-export type ProxyPage = Pick<
-  Page,
-  | "slug"
-  | "customDomain"
-  | "accessType"
-  | "password"
-  | "authEmailDomains"
-  | "allowedIpRanges"
-  | "defaultLocale"
-  | "locales"
->;
-
 /**
  * Superset of every field read by any stage. proxy.ts assembles this once per
  * request; the composer passes it through to each stage. Individual stages
@@ -55,7 +43,7 @@ export type ProxyPage = Pick<
  */
 export interface ComposeInput {
   route: ResolvedRoute;
-  page: ProxyPage;
+  page: PublicStatusPageProxyRow;
   host: string | null;
   urlHost: string;
   pathname: string;

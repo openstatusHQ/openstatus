@@ -4,8 +4,7 @@ import { dbOnlyContext, type DB, getReadDb } from "../context";
 import { bySlugOrDomain } from "./internal";
 import { PublicPageInput } from "./schemas";
 
-// Reuses selectPageSchema's transforms so password/access/locale fields come
-// back in the exact normalized shape proxy.ts expects.
+// Reuses selectPageSchema's transforms so the domain, IP and locale lists come back as arrays.
 const proxyPageSchema = selectPageSchema.pick({
   slug: true,
   customDomain: true,
@@ -19,10 +18,7 @@ const proxyPageSchema = selectPageSchema.pick({
 
 export type PublicStatusPageProxyRow = ReturnType<typeof proxyPageSchema.parse>;
 
-/**
- * Narrow page projection for status-page routing & access gates in proxy.ts:
- * skips title/description/customTheme/configuration and heavy page relations.
- */
+/** Routing and access-gate fields, page password included: never send to a client. */
 export async function getPublicStatusPageProxyRow(args: {
   input: PublicPageInput;
   db?: DB;

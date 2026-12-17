@@ -10,10 +10,14 @@ const state = vi.hoisted(() => ({
   } | null,
   status: "operational",
   getStatusCalls: [] as string[],
+  lookups: [] as string[],
 }));
 
 vi.mock("@openstatus/services/public-status-page", () => ({
-  getPublicStatusPageIndexing: async () => state.indexingRow,
+  getPublicStatusPageIndexing: async (args: { input: { slug: string } }) => {
+    state.lookups.push(args.input.slug);
+    return state.indexingRow;
+  },
   getPublicStatusPageProxyRow: async () => null,
 }));
 
@@ -45,6 +49,7 @@ beforeEach(() => {
   };
   state.status = "operational";
   state.getStatusCalls = [];
+  state.lookups = [];
 });
 
 describe("GET /api/badge/[[...path]]", () => {
@@ -60,6 +65,7 @@ describe("GET /api/badge/[[...path]]", () => {
       "public, max-age=0, s-maxage=15",
     );
     expect(await res.text()).toContain("All Systems Operational");
+    expect(state.lookups).toEqual(["acme"]);
     expect(state.getStatusCalls).toEqual(["acme"]);
   });
 
@@ -70,6 +76,7 @@ describe("GET /api/badge/[[...path]]", () => {
     const res = await GET(req, { params: Promise.resolve({ path: ["v2"] }) });
 
     expect(res.status).toBe(200);
+    expect(state.lookups).toEqual(["status.acme.com"]);
     expect(state.getStatusCalls).toEqual(["acme"]);
   });
 
@@ -82,6 +89,7 @@ describe("GET /api/badge/[[...path]]", () => {
     });
 
     expect(res.status).toBe(200);
+    expect(state.lookups).toEqual(["acme"]);
     expect(state.getStatusCalls).toEqual(["acme"]);
   });
 
@@ -96,6 +104,34 @@ describe("GET /api/badge/[[...path]]", () => {
     expect(res.headers.get("cache-control")).toBe(
       "public, max-age=0, s-maxage=15",
     );
+  });
+
+  test("answers unknown for a missing page without calling the status API", async () => {
+    vi.stubEnv("OPENSTATUS_API_URL", "http://server:3000");
+    state.indexingRow = null;
+    const req = new NextRequest("https://nope.openstatus.dev/api/badge/v2", {
+      headers: { "x-forwarded-host": "nope.openstatus.dev" },
+    });
+    const res = await GET(req, { params: Promise.resolve({ path: ["v2"] }) });
+    vi.unstubAllEnvs();
+
+    expect(await res.text()).toContain("Unknown");
+    expect(state.getStatusCalls).toEqual([]);
+  });
+
+  test("falls back to the small size for an unknown or prototype key", async () => {
+    const svg = async (size: string) => {
+      const req = new NextRequest(
+        `https://acme.openstatus.dev/api/badge/v2?size=${size}`,
+        { headers: { "x-forwarded-host": "acme.openstatus.dev" } },
+      );
+      const res = await GET(req, { params: Promise.resolve({ path: ["v2"] }) });
+      return res.text();
+    };
+    const small = await svg("sm");
+    expect(await svg("constructor")).toBe(small);
+    expect(await svg("huge")).toBe(small);
+    expect(await svg("xl")).not.toBe(small);
   });
 
   test("degrades gated pages to unknown with no-store cache control", async () => {

@@ -20,6 +20,9 @@ import { resolveRoute } from "@/lib/resolve-route";
 
 const isSelfHosted = process.env.SELF_HOST === "true";
 
+// Bounds the reloads wrong passwords can cause, and how long a rotated one fails.
+const PASSWORD_RECHECK_MAX_AGE_MS = 2_000;
+
 export default async function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   const passthroughResponse = NextResponse.next();
@@ -107,7 +110,7 @@ export default async function proxy(req: NextRequest) {
       })
     ) {
       const refreshed = await getCachedProxyPageRow(initialRoute.prefix, {
-        bypassCache: true,
+        maxAgeMs: PASSWORD_RECHECK_MAX_AGE_MS,
       });
       if (!refreshed.row) {
         return unresolvedHostResponse();
@@ -189,6 +192,6 @@ function withPasswordCookie(headers: Headers, slug: string, password: string) {
 
 export const config = {
   matcher: [
-    "/((?!(?:api|assets|_next/static|_next/image|\\.well-known)(?:/|$)|(?:favicon\\.ico|sitemap\\.xml|robots\\.txt)$|(?:[^/]+/)?(?:[^/]+/)?(?:badge(?:/v2)?|feed/(?:rss|atom|json))$|.*\\.(?:ico|png|jpe?g|gif|webp|svg|woff2?|ttf|otf|css|js|webmanifest|php)$).*)",
+    "/((?!(?:api|assets|_next/static|_next/image|\\.well-known)(?:/|$)|(?:favicon\\.ico|sitemap\\.xml|robots\\.txt)$|(?:[^/]+/)?(?:[^/]+/)?(?:badge(?:/v2)?|feed/(?:rss|atom|json))$|(?:fonts/)?[^/]+\\.(?:ico|png|jpe?g|gif|webp|svg|woff2?|ttf|otf|css|js|webmanifest|php)$).*)",
   ],
 };

@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
+import { CRAWLER_CACHE_CONTROL } from "@/lib/http/public-cache-control";
 import { getCachedPageIndexing } from "@/lib/proxy/cached-page-row";
 import { resolveRoute } from "@/lib/resolve-route";
 import { isCanonicalThemeExplorerHost } from "@/lib/theme-explorer-host";
@@ -9,15 +10,12 @@ import { isCanonicalThemeExplorerHost } from "@/lib/theme-explorer-host";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CACHE_CONTROL =
-  "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400";
-
 function robotsResponse(body: string) {
   return new NextResponse(body, {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": CACHE_CONTROL,
+      "Cache-Control": CRAWLER_CACHE_CONTROL,
     },
   });
 }

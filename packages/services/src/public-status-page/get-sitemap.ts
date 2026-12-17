@@ -11,10 +11,7 @@ export type PublicStatusPageSitemap = {
   maintenanceIds: number[];
 };
 
-/**
- * Minimal ID projection for `/sitemap.xml`: only public, indexable pages
- * return entries, avoiding loading full component/report/incident trees.
- */
+/** Ids of what a page links to, or `null` when it is missing, gated or not indexable. */
 export async function getPublicStatusPageSitemap(args: {
   input: PublicPageInput;
   db?: DB;

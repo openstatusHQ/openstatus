@@ -248,6 +248,37 @@ describe("GET /api/feed/[[...path]]", () => {
     expect(state.getCalls).toHaveLength(0);
   });
 
+  test("serves an email-domain page to a matching session, uncached", async () => {
+    state.gatePage = makeGate({
+      accessType: "email-domain",
+      authEmailDomains: ["acme.com"],
+    });
+    state.sessionEmail = "ops@acme.com";
+    const allowed = await call(["json"]);
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("cache-control")).toBe("private, no-store");
+
+    state.sessionEmail = "ops@other.com";
+    expect((await call(["json"])).status).toBe(403);
+  });
+
+  test("decides ip restriction on the verified client ip", async () => {
+    state.gatePage = makeGate({
+      accessType: "ip-restriction",
+      allowedIpRanges: ["10.0.0.0/8"],
+    });
+    const allowed = await call(["atom"], {
+      headers: { "x-real-ip": "10.1.2.3" },
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("cache-control")).toBe("private, no-store");
+
+    const spoofed = await call(["atom"], {
+      headers: { "x-real-ip": "203.0.113.9", "x-forwarded-for": "10.1.2.3" },
+    });
+    expect(spoofed.status).toBe(403);
+  });
+
   test("returns 404 for invalid feed type or unresolved host", async () => {
     expect((await call(["xml"])).status).toBe(404);
     expect((await call(["rss"], { host: "www.stpg.dev" })).status).toBe(404);

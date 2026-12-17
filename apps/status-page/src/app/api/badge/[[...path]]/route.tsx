@@ -113,6 +113,10 @@ const V2_SIZE: Record<
   xl: { height: 68, padding: 12, gap: 16, radius: 6, fontSize: 18 },
 };
 
+function bySize<T>(sizes: Record<string, T>, size: string | null): T {
+  return size && Object.hasOwn(sizes, size) ? sizes[size] : sizes.sm;
+}
+
 function getTextWidth(text: string, fontSize: number): number {
   const monoCharWidthRatio = 0.6;
   return text.length * monoCharWidthRatio * fontSize;
@@ -137,25 +141,18 @@ export async function GET(
   });
 
   const row = route ? await getCachedPageIndexing(route.prefix) : null;
-  const targetSlug = row
-    ? row.accessType === "public"
-      ? row.slug
-      : null
-    : process.env.OPENSTATUS_API_URL
-      ? (route?.prefix ?? null)
-      : null;
-
-  const { status } = targetSlug
-    ? await getCachedBadgeStatus(targetSlug)
-    : { status: "unknown" as const };
+  // The public API answers `unknown` for a missing or gated page: skip the call.
+  const { status } =
+    row?.accessType === "public"
+      ? await getCachedBadgeStatus(row.slug)
+      : { status: "unknown" as const };
 
   if (isV2) {
     const theme = req.nextUrl.searchParams.get("theme") ?? "light";
     const variant = req.nextUrl.searchParams.get("variant") ?? "default";
-    const size = req.nextUrl.searchParams.get("size") ?? "sm";
+    const size = req.nextUrl.searchParams.get("size");
 
-    const { height, padding, gap, radius, fontSize } =
-      V2_SIZE[size] ?? V2_SIZE.sm;
+    const { height, padding, gap, radius, fontSize } = bySize(V2_SIZE, size);
     const { label, hexColor } = v2StatusDictionary[status];
     const textWidth = getTextWidth(label, fontSize);
     const width = Math.ceil(padding + textWidth + gap + radius * 2 + padding);
@@ -189,8 +186,8 @@ export async function GET(
 
   const theme = req.nextUrl.searchParams.get("theme");
   const size = req.nextUrl.searchParams.get("size");
-  const s = V1_SIZE[size ?? "sm"] ?? V1_SIZE.sm;
-  const textSize = V1_TEXT_SIZE[size ?? "sm"] ?? V1_TEXT_SIZE.sm;
+  const s = bySize(V1_SIZE, size);
+  const textSize = bySize(V1_TEXT_SIZE, size);
   const { label, color } = v1StatusDictionary[status];
   const light = "border-gray-200 text-gray-700 bg-white";
   const dark = "border-gray-800 text-gray-300 bg-gray-900";

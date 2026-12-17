@@ -342,46 +342,16 @@ export const statusPageRouter = createTRPCRouter({
         };
       });
 
-      const componentById = new Map(components.map((c) => [c.id, c]));
-
       // Keep monitors for backward compatibility with existing fields
-      const monitors = monitorComponents.map((c) => {
-        const computed = componentById.get(c.id);
-        const events =
-          computed?.events ??
-          getEvents({
-            maintenances: _page.maintenances,
-            incidents: c.monitor.monitorIncidents ?? [],
-            reports: _page.statusReports,
-            pageComponentId: c.id,
-            monitorId: c.monitor.id,
-            componentType: c.type,
-          });
-        const status =
-          computed?.status ??
-          (events.some((e) => e.type === "incident" && !e.to) &&
-          barType !== "manual"
-            ? "error"
-            : (activeReportStatus(events) ??
-              (events.some(
-                (e) =>
-                  e.type === "maintenance" &&
-                  e.to &&
-                  e.from.getTime() <= new Date().getTime() &&
-                  e.to.getTime() >= new Date().getTime(),
-              )
-                ? "info"
-                : "success")));
-        return {
-          ...c.monitor,
-          public: c.public,
-          status,
-          events,
-          monitorGroupId: c.groupId,
-          order: c.order,
-          groupOrder: c.groupOrder,
-        };
-      });
+      const monitors = components.filter(isMonitorComponent).map((c) => ({
+        ...c.monitor,
+        public: c.public,
+        status: c.status,
+        events: c.events,
+        monitorGroupId: c.groupId,
+        order: c.order,
+        groupOrder: c.groupOrder,
+      }));
 
       // Create new array with privateLocationCount included (no mutation/cast)
       const monitorsWithPrivateLocationCount = monitors.map((m) => ({
@@ -1011,8 +981,7 @@ export const statusPageRouter = createTRPCRouter({
       });
     }),
 
-  // Lightweight latency summary for the homepage tracker chips: returns only
-  // the pre-averaged 1d p75 per public monitor instead of full 24h time-series.
+  // Mean of the last day's p75 buckets, public monitors only.
   getMonitorsLatency: publicProcedure
     .input(gatedSlugInputSchema)
     .query(async (opts) => {

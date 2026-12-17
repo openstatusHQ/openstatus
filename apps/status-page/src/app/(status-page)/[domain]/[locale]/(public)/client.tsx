@@ -149,7 +149,8 @@ export function Client() {
   );
   const latencyPending = !monitorsLatency && isLatencyFetching;
 
-  // Only public monitors get a chip: private monitors aren't in `getMonitors`
+  // Only public monitors get a chip: private monitors aren't in
+  // `getMonitorsLatency`
   // (value never arrives) and static components have no monitor.
   const buildLatency = (
     row: NonNullable<typeof uptimeData>[number] | undefined,
