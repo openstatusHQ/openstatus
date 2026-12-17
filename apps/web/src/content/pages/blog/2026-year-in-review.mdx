@@ -1,16 +1,17 @@
 ---
-title: "openstatus 2026: traffic up, sign-ups down, and shipping what we killed"
+title: "The plan, the roast, and the receipt: openstatus in 2026"
 description: "What happened to our 2026 plan: a customer roast that changed our Q4, why more traffic gave us fewer sign-ups, our first intern, our first booth, and how we write code now."
 author: "Maximilian Kaske"
-publishedAt: "2026-12-17"
+publishedAt: "2026-12-20"
 category: "company"
+image: "/assets/posts/2026-year-in-review/2026-year-in-review.png"
 ---
 
 Last December we wrote down [the plan for 2026](/blog/2026-roadmap): build the best status page tooling we could, become the "Stripe for Incidents" (we actually wrote that), and maybe move toward incident management *later*.
 
 Later turned out to be October.
 
-We're still two founders, bootstrapped, working remotely. We already wrote a long retro in May, [*A year of openstatus: what we learned*](/blog/a-year-of-openstatus-may-2026), covering the positioning work, the dashboard and status page rebuilds, and the people who helped us get unstuck (Emily, Alex, Shane). No point repeating all of that here. This is the receipt for the rest of the year: what actually happened to the plan, a customer roast that changed our Q4, why more traffic gave us fewer sign-ups, our first intern, our first booth, and how we write code now.
+We're still two founders, bootstrapped, working remotely. We already wrote a long retro in May, [*A year of openstatus: what we learned*](/blog/a-year-of-openstatus-may-2026), covering the positioning work, the dashboard and status page rebuilds, and the people who helped us get unstuck (Emily, Alex, Shane). This is the receipt for the rest of the year.
 
 <Grid cols={2}>
 <div>
@@ -52,31 +53,29 @@ The easiest way to keep a year-in-review honest is to put it next to last year's
 
 Same rule as in May: numbers anyone can verify in the repo, or numbers we didn't get to massage.
 
-| Metric | 2025 | 2026 (to Dec 3) |
+| Metric | 2025 | 2026 (to Dec 17) |
 | :---- | :---- | :---- |
 | GitHub stars, end of year | ~8,000 | ~9,300 |
-| Commits on `main` | 621 | 1,175 |
-| Changelog entries | 22 | 49 |
-| Blog posts | 16 | 24 |
+| Commits on `main` | 621 | 1,245 |
+| Changelog entries | 22 | 52 |
+| Blog posts | 16 | 26 (with this one) |
 | External contributors | ~20 | 60+ |
-| Google search clicks | — | ~102,000 (Jan–Nov) |
-| Google search impressions | — | ~7.9M (Jan–Nov) |
+| Google search clicks | — | ~114,000 |
+| Google search impressions | — | ~9.4M |
 
 We only started tracking Google search in September 2025, so those two rows are next year's baseline.
 
-GitHub stars grew about 15%. Commits and changelog entries roughly doubled. We noticed the same split in May: stars stopped tracking the actual work a long time ago.
-
-The number that actually messed with our heads in the second half of the year isn't in that table. Comparing the last six months to the six before: **sessions went up 72%, and sign-ups went down 5%.**
+GitHub stars grew about 15%. Commits doubled and changelog entries more than doubled. We noticed the same split in May: stars stopped tracking the actual work a long time ago.
 
 ## What we shipped (the short version)
 
-The [changelog](/changelog) has all 49 entries. Here is what actually mattered:
+The [changelog](/changelog) has all 52 entries. On top of what's in the roadmap table, this is what mattered:
 
-- **Status pages & compliance basics.** Components, white-label, custom themes, i18n, embeds, IP restrictions, indexing controls, time zones, auto-posting to X and Bluesky, and an [importer from Statuspage, Better Stack, and Instatus](/blog/import-from-statuspage-betterstack-instatus). On the compliance side: audit logs, SAML SSO, scoped API keys, and frozen monthly uptime reports you can hand to an auditor.
+- **Status pages.** Components, white-label, custom themes, i18n, embeds, IP restrictions, indexing controls, time zones, auto-posting to X and Bluesky, and an [importer from Statuspage, Better Stack, and Instatus](/blog/import-from-statuspage-betterstack-instatus).
 - **Monitoring.** ICMP and gRPC checks, response logs, [`@openstatus/health`](/blog/introducing-openstatus-health), heartbeat monitors for cron jobs, and maintenance windows that silence alerts without broadcasting them on a public page.
-- **APIs, IaC, and agents.** Node, Python, and PHP SDKs, a Terraform provider, and a CLI built to work for both humans and scripts. On the agent side: our [Slack agent](/blog/openstatus-slack-agent), status page skills, an MCP server (with OAuth, listed in the official MCP registry) and a [chat assistant](/blog/from-clickops-to-chatops), [agent webhooks](/blog/agent-webhook), one-prompt setup tools, and incident playbooks so an agent follows *your* runbook instead of our defaults.
-- **Under the hood.** The [ConnectRPC migration](/blog/migrating-from-zod-openapi-to-connectrpc), the [logs view](/blog/logs-view-filters-two-years-one-day) that took two years to build and one day to migrate, [Cloud Tasks to Pub/Sub](/blog/migration-from-google-cloud-task-to-pubsub), and most of November spent routing every database read and write through `@openstatus/services` with a lint rule blocking direct queries.
-- **A side project.** [stromboli](/blog/introducing-stromboli), an open-source, MIT-licensed AI SRE you host yourself. It lives in a separate repo and runs against our own production. Honestly, nobody knows yet what an AI SRE that engineers actually trust looks like, us included. It's our place to experiment without cluttering openstatus.
+- **Agents.** Status page skills, a [chat assistant](/blog/from-clickops-to-chatops), [agent webhooks](/blog/agent-webhook), one-prompt setup tools, and incident playbooks so an agent follows *your* runbook instead of our defaults.
+- **Under the hood.** The [logs view](/blog/logs-view-filters-two-years-one-day) that took two years to build and one day to migrate, and the move from [Cloud Tasks to Pub/Sub](/blog/migration-from-google-cloud-task-to-pubsub).
+- **A side project.** [stromboli](/blog/introducing-stromboli), an open-source, MIT-licensed AI SRE you host yourself. It lives in a separate repo and runs against our own production. Honestly, nobody knows yet what an AI SRE that engineers actually trust looks like, us included.
 
 ## Shipping the feature we killed (and the roast that forced it)
 
@@ -92,7 +91,7 @@ That's the tidy version. The real turning point was a call three weeks before la
 
 In late September, Bryan from [Probo](https://www.getprobo.com), a paying customer, got on a call with us and roasted us for an hour straight. We were in a weird spot: about to ship incident management, running a brand-new free trial, and feeling pretty okay about our homepage. Here is what we wrote down right after hanging up:
 
-- **We undercharge.** Recognizable companies run their status pages on our cheapest plan, and we give away features customers would happily pay for. His rough quote: *if they're barely paying you, at least make them give you visibility.*
+- **We undercharge.** Recognizable companies run their status pages on our cheapest plan, and we give away features customers would happily pay for. His rough quote: *if they're barely paying you, at least make them give you visibility.* Still fixing this one.
 - **Our homepage buried the proof.** Customer logos were way down the page, customer stories were hidden under Resources, and the biggest button while scrolling pointed to a free tool instead of sign-up.
 - **For him, the Slack bot *is* openstatus.** He runs his incidents in Slack and likes it. Then he rattled off every time it kicked him back to the web dashboard: a wrong component he couldn't fix, a status he couldn't edit, a title you could only change in settings. When the bot is the product, those aren't minor bugs.
 - **Incident management is a crowded market.** Everyone in it has way more money and people than us. The only version worth building is an opinionated one for small teams that don't want to configure anything.
@@ -102,28 +101,31 @@ None of it was news. It was just everything we'd been dodging, said plainly by s
 
 You can trace the weeks after that call directly in our git log: fixing the Slack bot papercuts, keeping incident management deliberately small, adding sign-up prompts to the free tools, and reworking our free trial. Bryan didn't just roast us either. He also opened PRs for maintenance updates on status pages and three-decimal uptime formatting.
 
-We learned the same thing with Emily a year earlier: when you're stuck in your own head, you need someone outside the company to call out what you're ignoring. This time it was a customer, and he didn't sugarcoat it.
+We learned the same thing with Emily a year earlier: when you're stuck in your own head, you need someone outside the company to call out what you're ignoring.
 
 ## Growth: traffic up 72%, sign-ups down 5%
 
-This was the most uncomfortable chart of 2026.
+This was the most uncomfortable number of 2026. Comparing the six months to early December with the six before, sessions went up 72% and sign-ups went down 5%. We had watched search traffic climb for months before noticing.
 
 {/* TODO image: monthly sessions vs. sign-ups over the last 12 months, both indexed to 100 (needs a fresh export) */}
 
 Most of the new traffic came from our free tools and the status directory (the pages telling you whether Cursor or Anthropic is down). People land there during an outage, check if it's just them, and close the tab. Those pages convert at 0.2% or less. Product pages, competitor comparisons, and migration guides convert roughly ten times better, on a fraction of the traffic.
 
-Google tells the same story. Monthly clicks went from 5.7k in January to 20k in November, and our average position went from 15 to 8. But aside from our own name, the top queries are now "grok bot status", "website speed test" and "anthropic status". Clicks for "status page" itself went *down* between spring and autumn.
+Google tells the same story. Monthly clicks went from 5.7k in January to 20k in November, and our average position went from 15 to 8. But aside from our own name, the top queries of the last month are "epic games server status", "cursor status" and "website speed test". Clicks for "status page" itself went *down* between spring and autumn.
+
+{/* TODO image: Google Search Console, last 12 months (gsc-2026-12mo.png) */}
 
 Looking closely at the numbers cleared up a few illusions we'd been holding onto:
 
 - **Switching intent beats everything else we write.** A page naming a competitor or walking through a migration converts better than any blog post we've published (probably including this one).
 - **Our best channels per visit are ones we barely control.** AI assistants recommending us when devs ask for an API-first status page, and the tiny "powered by openstatus" footer on customers' status pages.
 - **Engineering posts are for reputation, not sign-ups.** Our Hono benchmark crossed a thousand views and brought in zero sign-ups. We'll keep writing posts like that because we enjoy them and devs read them; we'll just stop pretending they're a growth funnel.
-- **Activation did improve.** 57% of new sign-ups now create a monitor within 30 days, up from 45%.
+- **Social media is for conversations.** We spent the spring learning to show up consistently on LinkedIn and Reddit. Good for meeting people, a rounding error for sign-ups.
+- **Activation did improve.** 55% of new sign-ups now create a monitor within 30 days, up from 47%.
 
 In response, we shipped the Monitor Pack in September, added contextual sign-up prompts on the free tools and directory in October, wired up first-touch attribution so we stopped guessing where users came from, and consolidated duplicate competitor pages that were splitting the same search queries.
 
-We also botched our first attempt at free trials. In September we auto-enrolled every new GitHub and Google sign-up into a 14-day Starter trial. Nobody asked for it. We got lots of "trials," terrible conversion, and no idea who actually wanted to evaluate paid features. Three weeks later we switched to an opt-in trial through a checkout screen that shows the plan, the price after 14 days, and when billing starts (still no credit card required). Trial volume dropped, conversion went up, and now every person on a trial actually raised their hand. When they don't convert, we can email them and ask why without feeling like spam.
+We also botched our first attempt at free trials. In September we auto-enrolled every new GitHub and Google sign-up into a 14-day Starter trial. Nobody asked for it. We got lots of "trials," terrible conversion, and no idea who actually wanted to evaluate paid features. Three weeks later we switched to an opt-in trial through a checkout screen that shows the plan, the price after 14 days, and when billing starts (still no credit card required). Trial volume dropped, conversion went up, and now every person on a trial actually raised their hand.
 
 ## Getting out of the house
 
@@ -170,7 +172,7 @@ Those two trips were also the only two times the two of us saw each other in per
 
 We also tried getting on camera: a [podcast](https://www.youtube.com/@OpenStatusHQ), an incident management walkthrough, a one-take phone vlog during our Product Hunt launch, and a few shorts.
 
-Video is way harder than writing. You can fix a blog post at midnight in two minutes. A video has to be planned, recorded, cringed at, and recorded again. We shipped two podcast episodes all year, which isn't nearly enough. We still don't really have a rhythm or a clear idea of what an episode should be. We're keeping at it, just admitting we haven't cracked it yet.
+Video is way harder than writing. You can fix a blog post at midnight in two minutes. A video has to be planned, recorded, cringed at, and recorded again. We shipped two podcast episodes all year. We're keeping at it, but we haven't cracked it yet.
 
 ## Three people for a summer
 
@@ -180,34 +182,23 @@ From May to July, openstatus was three people.
 
 {/* TODO image: the status directory, or a photo / call screenshot with Colin */}
 
-(Yes, that directory is also what drove the "traffic up, sign-ups down" chart above. That's completely on our funnel, not his work.)
+(Yes, the same directory that brought all that traffic. The missing sign-ups are on our funnel, not his work.)
 
 Having a third person changes a two-person company more than we expected. Things that had been sitting in the backlog for months actually moved, and having to explain *why* we do something a certain way quickly exposes which decisions were real and which ones were just habit.
 
-Doing an internship fully remote was hard, though. Nobody walks past your desk to notice you're stuck, and two founders who have worked together for three years talk in shorthand without realizing it. We got lucky with Colin. He was independent and reliable, which is the only reason a remote internship worked as well as it did. We can't take credit for that, and it was genuinely fun having him on the team.
+Doing an internship fully remote was hard, though. Nobody walks past your desk to notice you're stuck, and two founders who have worked together for three years talk in shorthand without realizing it. We got lucky with Colin. He was independent and reliable, which is the only reason it worked as well as it did, and it was genuinely fun having him on the team.
 
 ## How we work now
 
-Still two founders, still remote. The biggest change in our day-to-day is how much coding agents are in the repo with us.
+The biggest change in our day-to-day is how much coding agents are in the repo with us.
 
-- **We build with agents.** There's no point pretending two people nearly doubled their commit count through sheer typing speed. Coding agents are a big part of how we ship as much as we do while staying bootstrapped.
+- **We build with agents.** There's no point pretending two people doubled their commit count through sheer typing speed. Coding agents are a big part of how we ship as much as we do while staying bootstrapped.
 - **We write markdown plans first.** More than we ever used to. Before touching code on a real feature, we write down what we want, what already exists in the codebase, and the trade-offs we're making. Writing code got cheap; deciding what *should* exist didn't. The best plans end up smaller than the first draft. Our first stab at uptime reports turned into a ~21,000-line pull request. We threw it away unmerged, wrote a lean plan, and shipped that instead.
 
   {/* TODO image: the unmerged ~21,000-line uptime reports PR, with the diff count visible */}
 
 - **We still vibe-code plenty.** Some days you just prototype something messy to see if it feels right. Having the planning habit is what keeps the experiments from leaking into production.
 - **We made the repo stricter so agents can move faster.** That ate most of November. Every database read and write now goes through one `@openstatus/services` package, enforced by a lint rule. CI verifies that our scope docs match the code. Next up is a ratchet that freezes the count of lint disables and type casts so it can only go down. None of it is exciting to ship, but it's the only way we feel comfortable letting an agent open a PR. We don't trust the agent; we trust the checks.
-
-## What we got wrong
-
-If we're keeping score:
-
-- **Celebrating impressions without looking at intent.** We watched search traffic climb for months before noticing that outage-checker traffic wasn't turning into users.
-- **Posting on social media and expecting sign-ups.** We spent the spring learning to show up consistently on LinkedIn and Reddit. Good for conversations and meeting people; basically a rounding error for sign-ups.
-- **Auto-enrolling everyone into a free trial.** Inflated our trial count and hid the people who actually cared.
-- **Publicly killing incident management five months before shipping it.** Mildly embarrassing, but we'd rather contradict an old blog post than stick to a bad call just to look consistent.
-- **Underpricing and giving too much away.** Still fixing this one.
-- **Promising a Discord app.** It's still just a webhook.
 
 ## Thank you
 
@@ -227,11 +218,11 @@ And thank you to our paying customers, because you're the reason two bootstrappe
 
 Keeping this section short, since our last two roadmap posts aged in ways we didn't predict.
 
-We want to stay lean and stay bootstrapped, and keep building one straightforward tool for small engineering teams (and their agents) without turning it into a wall of enterprise config screens.
+We want to stay lean and bootstrapped, and keep building one straightforward tool for small engineering teams (and their agents) without turning it into a wall of enterprise config screens.
 
 **First: on-call.** Right now openstatus can detect that something broke, give you a Slack channel to fix it in, and update your customers. The piece in the middle, waking up the right person, still lives in another tool. Adding on-call closes that loop.
 
-Yes, on-call was also on the list of ideas we publicly killed, right next to incident management. We know how it looks. Same rule applies: build the small version that a team of two would actually bother setting up.
+Yes, on-call was also on the list of ideas we publicly killed, right next to incident management. Same rule applies: build the small version that a team of two would actually bother setting up.
 
 **Second: integrations and marketplaces.** More connectors to tools teams already run, and getting listed in the marketplaces where people actually look for monitoring and status pages. If 2026 taught us anything about growth, it's that showing up where developers already are beats shouting into a feed.
 
