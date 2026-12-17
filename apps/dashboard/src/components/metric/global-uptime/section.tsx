@@ -172,7 +172,7 @@ export function GlobalUptimeSection({
                   <MetricStripValue>
                     {value}
                     {unit ? <MetricStripUnit>{unit}</MetricStripUnit> : null}
-                    {metric.trend ? (
+                    {metric.trend != null ? (
                       <MetricStripTrend
                         value={metric.trend}
                         higherIsBetter={key === "uptime"}
