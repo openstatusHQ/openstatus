@@ -40,12 +40,24 @@ type ScopedToolDefinition<
 > = {
   scope: RequiredScope;
   description: string;
+  /** Human-readable name for display; derived from `name` when omitted. */
+  title?: string;
   annotations?: ToolAnnotations;
   inputSchema?: InputArgs;
   outputSchema?: OutputArgs;
   // Passed to clients verbatim in `tools/list`; extensions such as MCP Apps read it.
   _meta?: Record<string, unknown>;
 };
+
+/**
+ * Turn a snake_case tool name into a display title (`add_incident_note` →
+ * `Add incident note`). The Claude Connectors Directory requires every
+ * tool to carry a `title`; deriving it here guarantees new tools have one.
+ */
+function defaultToolTitle(name: string): string {
+  const words = name.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /**
  * Read the actor's scopes for tool gating. Per the plan, non-key
@@ -89,7 +101,7 @@ export function registerScopedTool<
     return undefined;
   }
 
-  const { scope, annotations, ...rest } = def;
+  const { scope, title, annotations, ...rest } = def;
 
   // Defense: a write tool with `readOnlyHint: true` would lie to MCP
   // clients (Claude Desktop, Cursor) about safe-to-call status. Catch
@@ -103,7 +115,15 @@ export function registerScopedTool<
     );
   }
 
-  const merged = { ...rest, annotations };
+  // Top-level `title` is the MCP spec's display name; mirror it into
+  // `annotations.title` for clients and directories that still read the
+  // legacy field.
+  const resolvedTitle = title ?? annotations?.title ?? defaultToolTitle(name);
+  const merged = {
+    ...rest,
+    title: resolvedTitle,
+    annotations: { ...annotations, title: resolvedTitle },
+  };
   // TODO(mcp-sdk): drop these casts when @modelcontextprotocol/sdk
   // exports the canonical config + handler types. The generic plumbing
   // around `registerTool` doesn't currently let us thread our narrowed

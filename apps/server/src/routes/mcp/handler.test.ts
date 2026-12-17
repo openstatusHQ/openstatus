@@ -304,9 +304,15 @@ describe("MCP transport", () => {
       body.result as {
         tools: {
           name: string;
+          title?: string;
           description?: string;
           inputSchema?: object;
           outputSchema?: object;
+          annotations?: {
+            title?: string;
+            readOnlyHint?: boolean;
+            destructiveHint?: boolean;
+          };
         }[];
       }
     ).tools;
@@ -315,6 +321,15 @@ describe("MCP transport", () => {
       expect(tool.description?.length ?? 0).toBeGreaterThan(40);
       expect(tool.inputSchema).toBeDefined();
       expect(tool.outputSchema).toBeDefined();
+      // Claude Connectors Directory requirement: every tool carries a
+      // title and a readOnlyHint or destructiveHint.
+      expect(tool.title?.length ?? 0, tool.name).toBeGreaterThan(0);
+      expect(tool.annotations?.title, tool.name).toBe(tool.title);
+      expect(
+        tool.annotations?.readOnlyHint !== undefined ||
+          tool.annotations?.destructiveHint !== undefined,
+        tool.name,
+      ).toBe(true);
     }
   });
 });
