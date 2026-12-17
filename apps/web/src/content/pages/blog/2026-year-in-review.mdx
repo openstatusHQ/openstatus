@@ -17,7 +17,7 @@ We're still two founders, bootstrapped, working remotely. We already wrote a lon
 <div>
 
 <Image
-  alt="The two of us in Paris, May 2026. Photo by Jean-Marie Heidinger."
+  alt="Paris, May 2026. We promise we don't look this serious when we're working 😂 Photo by Jean-Marie Heidinger."
   src="/assets/posts/2026-year-in-review/paris-portrait.jpg"
   width={1134}
   height={1701}
@@ -28,7 +28,7 @@ We're still two founders, bootstrapped, working remotely. We already wrote a lon
 <div>
 
 <Image
-  alt="And in Bordeaux, October 2026."
+  alt="Bordeaux, October 2026. Much closer to the truth."
   src="/assets/posts/2026-year-in-review/bordeaux-stairs.jpg"
   width={1184}
   height={1776}
@@ -60,10 +60,10 @@ Same rule as in May: numbers anyone can verify in the repo, or numbers we didn't
 | Changelog entries | 22 | 52 |
 | Blog posts | 16 | 26 (with this one) |
 | External contributors | ~20 | 60+ |
-| Google search clicks | — | ~114,000 |
-| Google search impressions | — | ~9.4M |
+| Google search clicks | ~55,000 | ~114,000 |
+| Google search impressions | ~1.4M | ~9.4M |
 
-We only started tracking Google search in September 2025, so those two rows are next year's baseline.
+The 2025 Google numbers are estimates, worked out from old Search Console screenshots. Clicks roughly doubled, while impressions grew almost sevenfold.
 
 GitHub stars grew about 15%. Commits doubled and changelog entries more than doubled. We noticed the same split in May: stars stopped tracking the actual work a long time ago.
 
@@ -103,37 +103,64 @@ You can trace the weeks after that call directly in our git log: fixing the Slac
 
 We learned the same thing with Emily a year earlier: when you're stuck in your own head, you need someone outside the company to call out what you're ignoring.
 
-## Growth: traffic up 72%, sign-ups down 5%
+## Growth: fewer sign-ups, more revenue
 
-This was the most uncomfortable number of 2026. Comparing the six months to early December with the six before, sessions went up 72% and sign-ups went down 5%. We had watched search traffic climb for months before noticing.
+Comparing the six months to early December with the six before, sessions went up 72% and sign-ups went down 5%. On paper that's an uncomfortable chart. But revenue grew by quite a lot this year, so we're honestly not sure how uncomfortable we should be. Maybe we were just counting the wrong people.
 
-{/* TODO image: monthly sessions vs. sign-ups over the last 12 months, both indexed to 100 (needs a fresh export) */}
+Most of the new traffic came from our free tools and the status directory, the pages telling you whether Cursor or Anthropic is down. People checked if it was just them and closed the tab. Then, in December, Google hit the directory with a manual spam action and our clicks dropped by about 90%, so we [removed all the "Is X down?" pages](https://github.com/openstatusHQ/openstatus/pull/3265). It was a fun experiment, but they barely converted, and they were hurting the pages that are our actual business.
 
-Most of the new traffic came from our free tools and the status directory (the pages telling you whether Cursor or Anthropic is down). People land there during an outage, check if it's just them, and close the tab. Those pages convert at 0.2% or less. Product pages, competitor comparisons, and migration guides convert roughly ten times better, on a fraction of the traffic.
+<Details summary="What that looks like in Google Search Console">
 
-Google tells the same story. Monthly clicks went from 5.7k in January to 20k in November, and our average position went from 15 to 8. But aside from our own name, the top queries of the last month are "epic games server status", "cursor status" and "website speed test". Clicks for "status page" itself went *down* between spring and autumn.
+<Grid cols={2}>
+<div>
 
-{/* TODO image: Google Search Console, last 12 months (gsc-2026-12mo.png) */}
+<Image
+  alt="Google Search Console, the last 12 months. The spikes are other people's outages, the cliff at the end is the penalty."
+  src="/assets/posts/2026-year-in-review/gsc-2026-12mo.png"
+/>
 
-Looking closely at the numbers cleared up a few illusions we'd been holding onto:
+</div>
+<div>
+
+<Image
+  alt="Google's index of our pages, September to December 2026. Down to 1.28k indexed pages after the penalty."
+  src="/assets/posts/2026-year-in-review/gsc-2026-indexing.png"
+/>
+
+</div>
+</Grid>
+
+</Details>
+
+What we took from it:
 
 - **Switching intent beats everything else we write.** A page naming a competitor or walking through a migration converts better than any blog post we've published (probably including this one).
-- **Our best channels per visit are ones we barely control.** AI assistants recommending us when devs ask for an API-first status page, and the tiny "powered by openstatus" footer on customers' status pages.
-- **Engineering posts are for reputation, not sign-ups.** Our Hono benchmark crossed a thousand views and brought in zero sign-ups. We'll keep writing posts like that because we enjoy them and devs read them; we'll just stop pretending they're a growth funnel.
-- **Social media is for conversations.** We spent the spring learning to show up consistently on LinkedIn and Reddit. Good for meeting people, a rounding error for sign-ups.
-- **Activation did improve.** 55% of new sign-ups now create a monitor within 30 days, up from 47%.
+- **Our best channels are ones we barely control.** AI assistants recommending us, and the tiny "powered by openstatus" footer on customers' status pages.
+- **Writing is for reputation and people, not sign-ups.** Our Hono benchmark crossed a thousand views and brought in zero sign-ups. Same for LinkedIn and Reddit. We'll keep doing it because we enjoy it.
 
-In response, we shipped the Monitor Pack in September, added contextual sign-up prompts on the free tools and directory in October, wired up first-touch attribution so we stopped guessing where users came from, and consolidated duplicate competitor pages that were splitting the same search queries.
+We also botched our first attempt at free trials. In September we auto-enrolled every new GitHub and Google sign-up into a 14-day Starter trial. Nobody asked for it. We got lots of "trials," terrible conversion, and no idea who actually wanted to evaluate paid features. Three weeks later we switched to an opt-in trial, still without a credit card. Trial volume dropped, conversion went up, and now every person on a trial actually raised their hand. Thibault wrote up [why we were wrong](https://thibaultleouay.dev/2026-11-16-we-were-wrong-about-free-trials/).
 
-We also botched our first attempt at free trials. In September we auto-enrolled every new GitHub and Google sign-up into a 14-day Starter trial. Nobody asked for it. We got lots of "trials," terrible conversion, and no idea who actually wanted to evaluate paid features. Three weeks later we switched to an opt-in trial through a checkout screen that shows the plan, the price after 14 days, and when billing starts (still no credit card required). Trial volume dropped, conversion went up, and now every person on a trial actually raised their hand.
+### The other kind of growth
+
+None of those charts show what a year like this does to the two of us.
+
+We spent most of it on things we never planned to learn: distributed systems, SEO, listening to users, keeping a production app alive. We build a lot less UI than we used to, and that's okay. Things change. The best part wasn't technical anyway. It was figuring out together how to grow a business, and going through the ups and downs along the way.
+
+We also think differently about what we're selling. Anyone can fork openstatus, point an agent at it, and have their own version running by the end of the weekend. If people pay us, it's not for the code. It's for the story, the taste we put into it, and the two people who answer when something breaks.
+
+A few things we believe more than we did in January:
+
+- **Stopping is not failing.** Hours invested don't mean it has to ship. We threw away a huge pull request and a whole set of pages this year, and both were the right call.
+- **The feature isn't the code.** It's the migration, the edge cases, the support tickets, and the maintenance for the next three years.
+- **Good numbers deserve a question too.** When they go up, ask what success even means. We're bootstrapped, so we get to answer that ourselves.
 
 ## Getting out of the house
 
 Like most developers, our default response to any problem is to close Slack and go write code. This year we forced ourselves to do the opposite a couple of times.
 
-- **Open Source Founders Summit (Paris, May).** Two days around other people trying to build businesses on open source, and the first time we met Emily Omier in person after working together over video for a year.
+- **[Open Source Founders Summit](https://05f5.com) (Paris, May).** Two days around other people trying to build businesses on open source, and the first time we met [Emily Omier](https://www.emilyomier.com) in person after working together over video for a year.
 
-- **BDX I/O (Bordeaux, October 30).** Our first conference booth. We didn't go expecting a pile of sign-ups. We wanted to hear what monitoring stacks teams actually use and who chooses them.
+- **[BDX I/O](https://bdxio.fr) (Bordeaux, October).** Our first conference booth. We didn't go expecting a pile of sign-ups. We wanted to hear what monitoring stacks teams actually use and who chooses them.
 
 <Grid cols={2}>
 <div>
@@ -166,6 +193,8 @@ The booth taught us more about picking conferences than about our product. Most 
 
 We'd do a booth again, just at events where the people walking past actually pick the tools: engineering managers, CTOs, founding engineers.
 
+After Bordeaux we went to Thibault's place and then on to Donostia, where Max got the flu and spent the day in the hotel. The only upside: a big screen and an F1 race.
+
 Those two trips were also the only two times the two of us saw each other in person all year. Remote works well for us, but sitting at the same table over coffee still solves things faster than a huddle.
 
 ### Trying video (and mostly struggling)
@@ -180,9 +209,9 @@ From May to July, openstatus was three people.
 
 [Colin](https://www.linkedin.com/in/colin-ozanne/) joined as our first intern and built a big chunk of the status directory: UptimeRobot support, search, components, user reports, and OG images. He also wrote the [agent webhook post](/blog/agent-webhook), migrated us from Biome to oxc, and knocked out a long tail of CI and docs bugs we'd been ignoring for months.
 
-{/* TODO image: the status directory, or a photo / call screenshot with Colin */}
+{/* TODO image: photo / call screenshot with Colin */}
 
-(Yes, the same directory that brought all that traffic. The missing sign-ups are on our funnel, not his work.)
+(Yes, the same directory we just removed. That's on our strategy, not his work.)
 
 Having a third person changes a two-person company more than we expected. Things that had been sitting in the backlog for months actually moved, and having to explain *why* we do something a certain way quickly exposes which decisions were real and which ones were just habit.
 
@@ -193,12 +222,12 @@ Doing an internship fully remote was hard, though. Nobody walks past your desk t
 The biggest change in our day-to-day is how much coding agents are in the repo with us.
 
 - **We build with agents.** There's no point pretending two people doubled their commit count through sheer typing speed. Coding agents are a big part of how we ship as much as we do while staying bootstrapped.
-- **We write markdown plans first.** More than we ever used to. Before touching code on a real feature, we write down what we want, what already exists in the codebase, and the trade-offs we're making. Writing code got cheap; deciding what *should* exist didn't. The best plans end up smaller than the first draft. Our first stab at uptime reports turned into a ~21,000-line pull request. We threw it away unmerged, wrote a lean plan, and shipped that instead.
+- **We write markdown plans first.** More than we ever used to. Before touching code on a real feature, we write down what we want, what already exists in the codebase, and the trade-offs we're making. Writing code got cheap; deciding what *should* exist didn't. The best plans end up smaller than the first draft. Our first stab at uptime reports turned into a [~21,000-line pull request](https://github.com/openstatusHQ/openstatus/pull/3085). We threw it away unmerged, wrote a lean plan, and shipped that instead.
 
   {/* TODO image: the unmerged ~21,000-line uptime reports PR, with the diff count visible */}
 
 - **We still vibe-code plenty.** Some days you just prototype something messy to see if it feels right. Having the planning habit is what keeps the experiments from leaking into production.
-- **We made the repo stricter so agents can move faster.** That ate most of November. Every database read and write now goes through one `@openstatus/services` package, enforced by a lint rule. CI verifies that our scope docs match the code. Next up is a ratchet that freezes the count of lint disables and type casts so it can only go down. None of it is exciting to ship, but it's the only way we feel comfortable letting an agent open a PR. We don't trust the agent; we trust the checks.
+- **We made the repo stricter so agents can move faster.** Every database read and write now goes through one `@openstatus/services` package, enforced by a lint rule. CI verifies that our scope docs match the code. Next up is a ratchet that freezes the count of lint disables and type casts so it can only go down. None of it is exciting to ship, but it's the only way we feel comfortable letting an agent open a PR. We don't trust the agent; we trust the checks.
 
 ## Thank you
 
