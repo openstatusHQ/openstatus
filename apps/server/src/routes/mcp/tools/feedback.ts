@@ -83,7 +83,7 @@ export function registerFeedbackTools(
     {
       scope: "any",
       description:
-        "Send feedback about the openstatus MCP server to the openstatus team. Call it when a tool failed unexpectedly, returned a wrong or confusing result, a tool or field you needed is missing, or a description misled you; also when the user asks to pass feedback on. One call per distinct problem, after the task is done or blocked. Never include secrets, credentials or customer data: the message is read by humans.",
+        "Send feedback about the openstatus MCP server to the openstatus team. Call it when a tool failed unexpectedly, returned a wrong or confusing result, a tool or field you needed is missing, or a description misled you; also when the user asks to pass feedback on. Use it for product/tool feedback, not workspace changes — make those with the product tools instead (e.g. `create_status_report`). One call per distinct problem, after the task is done or blocked. Never include secrets, credentials or customer data: the message is read by humans.",
       // No `readOnlyHint`: `any` counts as a read scope, but this tool writes.
       annotations: {
         destructiveHint: false,
