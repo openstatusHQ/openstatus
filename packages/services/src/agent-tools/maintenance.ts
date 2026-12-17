@@ -116,7 +116,7 @@ export const listMaintenancesTool: AgentTool<
 > = {
   name: "list_maintenances",
   description:
-    "List maintenance windows in this workspace, newest first. Returns timeline update ids so edit/delete can target a specific entry. Paginated via `page` (1-indexed) and `perPage`.",
+    "List maintenance windows in this workspace, newest first (optionally filtered by `pageId`). Returns timeline update ids so `update_maintenance_update` and `delete_maintenance_update` can target a specific entry; use `get_maintenance` for the full timeline. Paginated via `page` and `perPage`.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListMaintenancesInputShape,
@@ -157,7 +157,7 @@ export const getMaintenanceTool: AgentTool<
 > = {
   name: "get_maintenance",
   description:
-    "Get one maintenance window with its full timeline of updates (newest first) and affected component ids. Call before update_maintenance so you only send the fields that change.",
+    "Get one maintenance window with its full timeline of updates (newest first) and affected component ids. Call before `update_maintenance` so you only send fields that change, and use its update ids for `update_maintenance_update` / `delete_maintenance_update`. Resolve `maintenanceId` via `list_maintenances`.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: GetMaintenanceInputShape,
@@ -216,7 +216,7 @@ export const createMaintenanceTool: AgentTool<
 > = {
   name: "create_maintenance",
   description:
-    "Schedule a maintenance window on a status page. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The maintenance row persists even if the notify dispatch fails; `notified` reports the actual outcome. pageId MUST come from list_status_pages — never guess. pageComponentIds (if supplied) MUST come from list_page_components({ pageId }) and belong to the same page." +
+    "Schedule a new maintenance window on a status page; use `update_maintenance` to change an existing window and `add_maintenance_update` to post progress. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The maintenance row persists even if the notify dispatch fails; `notified` reports the actual outcome. `pageId` MUST come from `list_status_pages` — never guess. `pageComponentIds` (if supplied) MUST come from `list_page_components({ pageId })` and belong to the same page." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
@@ -317,7 +317,7 @@ export const addMaintenanceUpdateTool: AgentTool<
 > = {
   name: "add_maintenance_update",
   description:
-    "Append a public update to an existing maintenance. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS. The maintenanceId MUST come from list_maintenances. Subscriber notification is only available during this call." +
+    "Append a new public update to an existing maintenance. Use `update_maintenance_update` to edit an existing entry, `delete_maintenance_update` to remove one, and `update_maintenance` to change the window itself. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS. `maintenanceId` MUST come from `list_maintenances`. Subscriber notification is only available during this call." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
@@ -397,7 +397,7 @@ export const updateMaintenanceUpdateTool: AgentTool<
 > = {
   name: "update_maintenance_update",
   description:
-    "Edit an existing maintenance timeline entry. PUBLIC and AUDIT-LOGGED. Does not notify subscribers. The update id MUST come from list_maintenances (or a prior create/add result)." +
+    "Edit an existing maintenance timeline entry (message or date). Use `add_maintenance_update` to append a new entry, `delete_maintenance_update` to remove one, and `update_maintenance` to change the window itself. PUBLIC and AUDIT-LOGGED. Does not notify subscribers. The update id MUST come from `list_maintenances` (or a prior create/add result)." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
@@ -468,7 +468,7 @@ export const deleteMaintenanceUpdateTool: AgentTool<
 > = {
   name: "delete_maintenance_update",
   description:
-    "Delete a maintenance timeline entry. PUBLIC, AUDIT-LOGGED, AND IRREVERSIBLE. A maintenance must retain at least one update. The update id MUST come from list_maintenances (or a prior create/add result).",
+    "Delete a maintenance timeline entry. Use `update_maintenance_update` to change one instead and `update_maintenance` to change the window itself. PUBLIC, AUDIT-LOGGED, AND IRREVERSIBLE. A maintenance must retain at least one update. The update id MUST come from `list_maintenances` (or a prior create/add result).",
   scope: "incidents:write",
   destructive: true,
   inputSchema: DeleteMaintenanceUpdateInputShape,
@@ -523,7 +523,7 @@ export const updateMaintenanceTool: AgentTool<
 > = {
   name: "update_maintenance",
   description:
-    "Change a maintenance window: title, time range, affected components or the newest message. PUBLIC and AUDIT-LOGGED; does not notify subscribers. Call get_maintenance first and send only the fields that change. `message` rewrites the newest timeline entry (it does not append — use add_maintenance_update for progress). `from` must stay before `to`." +
+    "Change a maintenance window: title, time range, affected components or the newest message. Use `add_maintenance_update` to append progress and `update_maintenance_update` / `delete_maintenance_update` for existing entries. PUBLIC and AUDIT-LOGGED; does not notify subscribers. Call `get_maintenance` first and send only the fields that change. `message` rewrites the newest timeline entry (it does not append — use `add_maintenance_update` for progress). `from` must stay before `to`." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,

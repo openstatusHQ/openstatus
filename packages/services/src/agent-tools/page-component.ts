@@ -55,7 +55,7 @@ export const listPageComponentsTool: AgentTool<
 > = {
   name: "list_page_components",
   description:
-    "List page components in this workspace with their id, name, type ('monitor' or 'static'), pageId, linked monitorId and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the pageComponentIds required by create_status_report, create_maintenance, and update_status_report — those tools reject ids that don't belong to the workspace/page — and the groupId for update_page_component / update_component_group.",
+    "List page components in this workspace with their id, name, type ('monitor' or 'static'), `pageId`, linked `monitorId` and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the `pageComponentIds` required by `create_status_report`, `create_maintenance`, `update_status_report` and `update_maintenance` — those tools reject ids that don't belong to the workspace/page — and the `groupId` for `update_page_component` / `update_component_group`.",
   scope: "pages:read",
   destructive: false,
   inputSchema: ListPageComponentsInputShape,
@@ -128,7 +128,7 @@ export const addPageComponentTool: AgentTool<
 > = {
   name: "add_page_component",
   description:
-    "Add a monitor to a status page as a component, appended after the existing ones. AUDIT-LOGGED and counts against the plan's component limit. pageId MUST come from list_status_pages and monitorId from list_monitors. A monitor can appear once per page; adding it again fails.",
+    "Add a monitor to a status page as a component, appended after the existing ones. Use `update_page_component` to change an existing component; call `list_page_components` first. AUDIT-LOGGED and counts against the plan's component limit. `pageId` MUST come from `list_status_pages` and `monitorId` from `list_monitors`. A monitor can appear once per page; adding it again fails.",
   scope: "pages:write",
   destructive: true,
   inputSchema: AddPageComponentInputShape,
@@ -319,7 +319,7 @@ export const updatePageComponentTool: AgentTool<
 > = {
   name: "update_page_component",
   description:
-    "Rename, reorder, describe, regroup or change the visibility (`public`) of a status page component. AUDIT-LOGGED. Call list_page_components first and send only the fields that change. groupId moves the component into a group on the same page (create one with create_component_group); null ungroups it. The linked monitor cannot change — add a new component instead.",
+    "Rename, reorder, describe, regroup or change the visibility (`public`) of a status page component. Use `add_page_component` to add a new component. AUDIT-LOGGED. Call `list_page_components` first and send only the fields that change. `groupId` moves the component into a group on the same page (create one with `create_component_group`); null ungroups it. The linked monitor cannot change — add a new component instead.",
   scope: "pages:write",
   destructive: true,
   inputSchema: UpdatePageComponentInputShape,

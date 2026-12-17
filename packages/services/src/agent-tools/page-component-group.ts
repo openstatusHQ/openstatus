@@ -37,7 +37,7 @@ export const createComponentGroupTool: AgentTool<
 > = {
   name: "create_component_group",
   description:
-    "Create an empty component group on a status page, shown as a collapsible heading. AUDIT-LOGGED. pageId MUST come from list_status_pages. Move components into it with update_page_component({ componentId, groupId }). Check list_page_components `groups` first and reuse a group with the same name instead of creating a duplicate.",
+    "Create an empty component group on a status page, shown as a collapsible heading. Use `update_component_group` to change an existing group; move components into it with `update_page_component({ componentId, groupId })`. AUDIT-LOGGED. `pageId` MUST come from `list_status_pages`. Check `list_page_components` `groups` first and reuse a group with the same name instead of creating a duplicate.",
   scope: "pages:write",
   destructive: true,
   inputSchema: CreateComponentGroupInputShape,
@@ -97,7 +97,7 @@ export const updateComponentGroupTool: AgentTool<
 > = {
   name: "update_component_group",
   description:
-    "Rename a component group or change whether it starts expanded. AUDIT-LOGGED. groupId MUST come from list_page_components. To move components between groups use update_page_component.",
+    "Rename a component group or change whether it starts expanded. Use `create_component_group` for a new group; to move or rename components use `update_page_component`. AUDIT-LOGGED. `groupId` MUST come from `list_page_components`.",
   scope: "pages:write",
   destructive: true,
   inputSchema: UpdateComponentGroupInputShape,
