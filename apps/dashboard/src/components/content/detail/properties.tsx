@@ -99,13 +99,10 @@ export function PropertiesInline({
             data-slot="properties-inline"
             aria-label="Properties"
             className={cn(
-              "relative flex items-center gap-x-4 gap-y-0.5 text-sm [counter-reset:properties-hidden] md:flex-wrap",
-              // The ramp is as wide as the bled gutter: at either end of the
-              // scroll it covers only padding, so only the side with more
-              // content fades. No scroll listener, right on first paint.
-              "max-md:-mx-4 max-md:[scrollbar-width:none] max-md:overflow-x-auto max-md:overscroll-x-contain max-md:[mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-1rem),transparent)] max-md:px-4 max-md:[&::-webkit-scrollbar]:hidden",
-              // room for focus rings inside the scroller, which clips both axes
-              "-my-1 py-1 pointer-coarse:-my-2",
+              // wraps at every width: a line that scrolls sideways hides its end
+              "relative flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm [counter-reset:properties-hidden]",
+              // the 44px touch rows overlap the lines around them, not each other
+              "pointer-coarse:-my-2",
               "[&:has([data-slot=properties-inline-hidden])>[data-slot=properties-inline-more]]:flex",
               className,
             )}
