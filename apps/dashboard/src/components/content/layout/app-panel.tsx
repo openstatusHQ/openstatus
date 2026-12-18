@@ -271,7 +271,8 @@ function AppPanelBody({
         data-slot="app-panel-content"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <div className="flex flex-col gap-4 p-4">{children}</div>
+        {/* 4px on top centres the first heading on the tabs row beside it */}
+        <div className="flex flex-col gap-4 px-4 pt-1 pb-4">{children}</div>
       </div>
       {footer ? (
         <div data-slot="app-panel-footer" className="hairline-t shrink-0 p-2">

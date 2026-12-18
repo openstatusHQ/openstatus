@@ -49,7 +49,7 @@ export function AppSidebar(
         <WorkspaceSwitcher />
       </SidebarBar>
       <SidebarContentFlush>
-        <NavGroup inset="top">
+        <NavGroup>
           <NavSearch />
           <NavGroupDefaultItem item={NAV.overview} />
           <NavGroupDefaultItem item={NAV.chat} />
@@ -73,7 +73,7 @@ export function AppSidebar(
         <SidebarBannerSlot>
           <NavBanner />
         </SidebarBannerSlot>
-        <NavGroup inset="block">
+        <NavGroup>
           <NavGroupDefaultItem item={NAV.settings} />
           <NavHelp />
         </NavGroup>

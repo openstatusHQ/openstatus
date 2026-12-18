@@ -15,7 +15,7 @@ export function AppHeader({
     <header
       data-slot="app-header"
       className={cn(
-        "bg-background h-app-header hairline-b flex shrink-0 items-center gap-2 pr-2 pl-2 max-md:sticky max-md:top-0 max-md:z-10 md:pl-4",
+        "bg-background h-app-header hairline-b flex shrink-0 items-center gap-2 pr-2 pl-2 max-md:sticky max-md:top-0 max-md:z-10 md:pr-2.5 md:pl-4",
         navOnly && "md:hidden",
         className,
       )}

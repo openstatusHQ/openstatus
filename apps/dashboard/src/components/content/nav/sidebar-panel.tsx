@@ -100,7 +100,8 @@ export function SidebarPanelFooterButton({
       variant="ghost"
       size="sm"
       className={cn(
-        "text-muted-foreground hover:text-foreground w-full justify-start",
+        // 8px in: the icon sits on the panel's label edge
+        "text-muted-foreground hover:text-foreground w-full justify-start px-2 has-[>svg]:px-2",
         className,
       )}
       {...props}

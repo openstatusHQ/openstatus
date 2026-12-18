@@ -47,6 +47,21 @@ export function NavMenuLabel({
   );
 }
 
+/** An avatar and identity on top of the menu. */
+export function NavMenuHeader({
+  children,
+  className,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuLabel>) {
+  return (
+    <DropdownMenuLabel className={cn("p-0 font-normal", className)} {...props}>
+      <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+        {children}
+      </div>
+    </DropdownMenuLabel>
+  );
+}
+
 export { RowCheck as NavMenuCheck };
 
 /** A row's slug: a third at most, since the name is what you pick by. */

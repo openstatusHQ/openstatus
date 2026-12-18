@@ -58,7 +58,8 @@ export function SidebarBar({
       {...props}
     />
   ) : (
-    <SidebarFooter className={cn("p-2", className)} {...props} />
+    // 4px on top, as the top bar has under the workspace button
+    <SidebarFooter className={cn("px-2 pt-1 pb-2", className)} {...props} />
   );
 }
 
@@ -70,26 +71,15 @@ export function SidebarContentFlush({
   return <SidebarContent className={cn("gap-0", className)} {...props} />;
 }
 
-const groupVariants = cva("", {
-  variants: {
-    inset: { default: "py-1", top: "py-1 pt-2", block: "py-2" },
-  },
-  defaultVariants: { inset: "default" },
-});
-
-/** `inset` widens the padding to 8px where the group meets a border. */
+/**
+ * 4px above and below, on every group: with the bars' own 4px that leaves 8px
+ * between the workspace button and the first row, and the last row and the user.
+ */
 export function SidebarNavGroup({
   className,
-  inset,
   ...props
-}: React.ComponentProps<typeof SidebarGroup> &
-  VariantProps<typeof groupVariants>) {
-  return (
-    <SidebarGroup
-      className={cn(groupVariants({ inset }), className)}
-      {...props}
-    />
-  );
+}: React.ComponentProps<typeof SidebarGroup>) {
+  return <SidebarGroup className={cn("py-1", className)} {...props} />;
 }
 
 /** Collapsed, the label is pulled up over the previous item; the pointer passes through. */
@@ -113,10 +103,12 @@ const buttonVariants = cva("", {
     look: {
       // a row that opens a menu is marked like the current row while it is open
       mono: "text-muted-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground font-commit-mono tracking-tight",
-      // the same 40px and 24px avatar as the workspace button above it
-      bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md px-1.5 group-data-[collapsible=icon]:p-1!",
+      // the same 40px and 24px avatar as the workspace button above it; 4px
+      // in puts the avatar on the row icons' centre and the chevron's drawn
+      // edge on the badges' edge
+      bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md px-1 group-data-[collapsible=icon]:p-1!",
       workspace:
-        "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md px-1.5 group-data-[collapsible=icon]:p-1! [&_[data-slot=sidebar-workspace-avatar]]:size-6 [&_[data-slot=sidebar-workspace-avatar]]:rounded-sm",
+        "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md pr-1 pl-1.5 group-data-[collapsible=icon]:p-1! [&_[data-slot=sidebar-workspace-avatar]]:size-6 [&_[data-slot=sidebar-workspace-avatar]]:rounded-sm",
       search:
         "group/search text-muted-foreground data-[state=open]:text-sidebar-accent-foreground",
       cta: "justify-center border",

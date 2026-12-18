@@ -222,7 +222,7 @@ export function ChatToolDisclosureTrigger({
         tabIndex={0}
         data-slot="chat-tool-disclosure-trigger"
         className={cn(
-          "flex w-full cursor-pointer items-center gap-2 rounded-lg p-3 text-left text-sm",
+          "flex w-full cursor-pointer items-center gap-2 rounded-md p-3 text-left text-sm",
           className,
         )}
         {...props}

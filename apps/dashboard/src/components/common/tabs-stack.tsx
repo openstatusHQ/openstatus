@@ -4,7 +4,8 @@ import { type VariantProps, cva } from "class-variance-authority";
 
 /**
  * `Tabs` whose panels are a stack of blocks, one step wider than the stock gap.
- * A tab list wider than the column scrolls inside itself, never the page.
+ * A tab list wider than the column scrolls inside itself, never the page, and
+ * shows no scrollbar: a classic one would sit on the tabs.
  */
 export function TabsStack({
   className,
@@ -13,7 +14,7 @@ export function TabsStack({
   return (
     <Tabs
       className={cn(
-        "flex min-w-0 flex-col gap-3 *:data-[slot=tabs-list]:max-w-full *:data-[slot=tabs-list]:justify-start *:data-[slot=tabs-list]:overflow-x-auto *:data-[slot=tabs-list]:overscroll-x-contain",
+        "flex min-w-0 flex-col gap-3 *:data-[slot=tabs-list]:max-w-full *:data-[slot=tabs-list]:[scrollbar-width:none] *:data-[slot=tabs-list]:justify-start *:data-[slot=tabs-list]:overflow-x-auto *:data-[slot=tabs-list]:overscroll-x-contain",
         className,
       )}
       {...props}

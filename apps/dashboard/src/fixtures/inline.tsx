@@ -28,7 +28,11 @@ import {
 import { Link } from "@/components/common/link/link";
 import { Count, RowCheck, RowMeta } from "@/components/common/list/row";
 import { Tag, TagList, TagMark } from "@/components/common/tag/tag";
-import { NavMenuCheck, NavMenuMeta } from "@/components/content/nav/menu";
+import {
+  NavMenuCheck,
+  NavMenuHeader,
+  NavMenuMeta,
+} from "@/components/content/nav/menu";
 
 export function InlineFixture() {
   return (
@@ -62,6 +66,14 @@ export function InlineFixture() {
         <Text size="sm">Acme Inc.</Text>
         <NavMenuMeta>acme</NavMenuMeta>
       </Stack>
+      <NavMenuHeader>
+        <Text size="sm" weight="medium">
+          Maximilian Kaske
+        </Text>
+        <Text size="xs" tone="muted">
+          max@openstatus.dev
+        </Text>
+      </NavMenuHeader>
       <Stack direction="row" gap="2" align="center">
         <RowCheck checked />
         <Text size="sm">Number of requests</Text>
