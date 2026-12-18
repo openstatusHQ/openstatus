@@ -39,7 +39,7 @@ export function FormSheetPrivateLocation({
       </FormSheetTrigger>
       <FormSheetContent>
         <FormSheetHeader>
-          <FormSheetTitle>Private Location</FormSheetTitle>
+          <FormSheetTitle>Private location</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the private location.
           </FormSheetDescription>

@@ -62,7 +62,7 @@ export function CreateApiKeyDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Create API Key</DialogTitle>
+            <DialogTitle>Create API key</DialogTitle>
             <DialogDescription>
               Create a new API key to access your workspace data.
             </DialogDescription>
@@ -100,7 +100,7 @@ export function CreateApiKeyDialog({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>API Key Created</AlertDialogTitle>
+            <AlertDialogTitle>API key created</AlertDialogTitle>
             <AlertDialogDescription>
               Ensure you copy your API key before closing this dialog. You will
               not see it again.

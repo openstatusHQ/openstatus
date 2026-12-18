@@ -1,14 +1,22 @@
+import { AppPanelTrigger } from "@/components/content/layout/app-panel";
 import { cn } from "@/lib/utils";
 
+/** The hairline is drawn inside, so controls centre on the full 48px. */
 export function AppHeader({
   children,
   className,
+  navOnly,
   ...props
-}: React.ComponentProps<"header">) {
+}: React.ComponentProps<"header"> & {
+  /** Holds nothing but the nav toggle, which phones need and md up has in the nav. */
+  navOnly?: boolean;
+}) {
   return (
     <header
+      data-slot="app-header"
       className={cn(
-        "bg-background h-app-header sticky top-0 z-10 flex shrink-0 items-center gap-2 border-b px-2.5",
+        "bg-background h-app-header hairline-b flex shrink-0 items-center gap-2 pr-2 pl-2 max-md:sticky max-md:top-0 max-md:z-10 md:pl-4",
+        navOnly && "md:hidden",
         className,
       )}
       {...props}
@@ -24,20 +32,30 @@ export function AppHeaderContent({
   ...props
 }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("flex flex-1 items-center gap-2", className)} {...props}>
+    <div
+      data-slot="app-header-content"
+      className={cn("flex min-w-0 flex-1 items-center gap-2", className)}
+      {...props}
+    >
       {children}
     </div>
   );
 }
 
+/** The header's right end; the right panel's toggle is always its last item. */
 export function AppHeaderActions({
   children,
   className,
   ...props
 }: React.ComponentProps<"div">) {
   return (
-    <div className={cn("ml-auto", className)} {...props}>
+    <div
+      data-slot="app-header-actions"
+      className={cn("ml-auto flex shrink-0 items-center gap-2", className)}
+      {...props}
+    >
       {children}
+      <AppPanelTrigger />
     </div>
   );
 }

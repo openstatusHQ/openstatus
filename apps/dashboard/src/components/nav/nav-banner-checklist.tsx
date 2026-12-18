@@ -39,31 +39,31 @@ export function useChecklistItems() {
 
   const items = [
     {
-      title: "Create Monitor",
+      title: "Create monitor",
       checked: hasMonitors,
       href: "/monitors/create",
     },
     {
-      title: "Create Status Page",
+      title: "Create status page",
       checked: hasStatusPages,
       href: "/status-pages/create",
     },
     {
-      title: "Add Page Components",
+      title: "Add page components",
       checked: hasPageComponents,
       href: onlyPage
         ? `/status-pages/${onlyPage.id}/components`
         : "/status-pages",
     },
     {
-      title: "Create Status Report",
+      title: "Create status report",
       checked: hasStatusReports,
       href: onlyPage
         ? `/status-pages/${onlyPage.id}/status-reports`
         : "/status-pages",
     },
     {
-      title: "Create Notification",
+      title: "Create notification",
       checked: hasNotifications,
       href: "/notifications",
     },
@@ -86,7 +86,7 @@ export function NavBannerChecklist({
   return (
     <SidebarBanner>
       <SidebarBannerHeader onClose={handleClose}>
-        Getting Started ({items.filter((i) => i.checked).length}/{items.length})
+        Getting started ({items.filter((i) => i.checked).length}/{items.length})
       </SidebarBannerHeader>
       <SidebarMenu>
         {items.map((item) => (
@@ -111,7 +111,7 @@ export function NavBannerChecklist({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Read the Docs
+            Read the docs
           </SidebarBannerLink>
         </SidebarBannerItem>
         <SidebarBannerItem>

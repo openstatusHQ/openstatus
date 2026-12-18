@@ -51,7 +51,7 @@ export function FormSheetMaintenanceUpdate({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Maintenance Update</FormSheetTitle>
+          <FormSheetTitle>Maintenance update</FormSheetTitle>
           <FormSheetDescription>
             Edit the message or date of this update.
           </FormSheetDescription>

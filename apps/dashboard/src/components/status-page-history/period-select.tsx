@@ -2,9 +2,7 @@
 
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useState } from "react";
@@ -13,6 +11,7 @@ import {
   InlineSelectItem,
   InlineSelectItemLock,
   InlineSelectTrigger,
+  InlineSelectContent,
 } from "@/components/common/inline/control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import {
@@ -21,10 +20,7 @@ import {
   type HistoryPeriod,
 } from "@/data/uptime-history.client";
 
-/**
- * How many months the history covers, as an inline sentence trigger like
- * `CalculationSelect`. Periods past the plan's `limit` open the upgrade dialog.
- */
+/** Periods past the plan's `limit` open the upgrade dialog. */
 export function PeriodSelect({
   value,
   limit,
@@ -51,12 +47,11 @@ export function PeriodSelect({
           }
         }}
       >
-        <InlineSelectTrigger>
-          <SelectValue>last {value} months</SelectValue>
+        <InlineSelectTrigger label="Period">
+          <SelectValue>Last {value} months</SelectValue>
         </InlineSelectTrigger>
-        <SelectContent position="item-aligned">
+        <InlineSelectContent>
           <SelectGroup>
-            <SelectLabel>Period</SelectLabel>
             {HISTORY_PERIODS.map((period) => {
               return (
                 <InlineSelectItem
@@ -70,7 +65,7 @@ export function PeriodSelect({
               );
             })}
           </SelectGroup>
-        </SelectContent>
+        </InlineSelectContent>
       </Select>
       <UpgradeDialog
         open={upgradeOpen}

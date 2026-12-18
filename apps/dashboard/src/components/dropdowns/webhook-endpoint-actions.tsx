@@ -2,7 +2,11 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Edit, Pause, Play, Send } from "@openstatus/icons";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +17,53 @@ import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
 type Endpoint = RouterOutputs["webhookEndpoint"]["get"];
+
+export function useSetWebhookEndpointStatus(id: number) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const mutation = useMutation(
+    trpc.webhookEndpoint.update.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.list.queryKey(),
+        });
+        // disabling fails the pending deliveries
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
+            endpointId: id,
+          }),
+        });
+        queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.getDelivery.pathKey(),
+        });
+        // awaited: the action stays pending until the new status is on screen
+        return queryClient.invalidateQueries({
+          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
+        });
+      },
+    }),
+  );
+  // the "…" menu and the panel row each call this hook: one guard for both
+  const isPending =
+    useIsMutating({
+      mutationKey: trpc.webhookEndpoint.update.mutationKey(),
+      predicate: (mutation) =>
+        (mutation.state.variables as { id?: number } | undefined)?.id === id,
+    }) > 0;
+  return {
+    isPending,
+    set: async (status: Endpoint["status"]) => {
+      const disabling = status === "disabled";
+      const promise = mutation.mutateAsync({ id, status });
+      toast.promise(promise, {
+        loading: disabling ? "Disabling..." : "Enabling...",
+        success: disabling ? "Disabled" : "Enabled",
+        error: (error) => errorMessage(error),
+      });
+      await promise.catch(() => undefined);
+    },
+  };
+}
 
 /** Queues a `webhook.test` delivery, with its toast; one at a time. */
 export function useSendWebhookTestEvent(id: number) {
@@ -55,26 +106,10 @@ export function WebhookEndpointActions({
   const active = endpoint.status === "active";
   const test = useSendWebhookTestEvent(id);
 
+  const status = useSetWebhookEndpointStatus(id);
   const deliveriesKey = trpc.webhookEndpoint.listDeliveries.infiniteQueryKey({
     endpointId: id,
   });
-  const updateMutation = useMutation(
-    trpc.webhookEndpoint.update.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.get.queryKey({ id }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.list.queryKey(),
-        });
-        // disabling fails the pending deliveries
-        queryClient.invalidateQueries({ queryKey: deliveriesKey });
-        queryClient.invalidateQueries({
-          queryKey: trpc.webhookEndpoint.getDelivery.pathKey(),
-        });
-      },
-    }),
-  );
   const deleteMutation = useMutation(
     trpc.webhookEndpoint.delete.mutationOptions(),
   );
@@ -103,18 +138,9 @@ export function WebhookEndpointActions({
             label: active ? "Disable" : "Enable",
             icon: active ? Pause : Play,
             variant: "default",
-            onClick: async () => {
-              const promise = updateMutation.mutateAsync({
-                id,
-                status: active ? "disabled" : "active",
-              });
-              toast.promise(promise, {
-                loading: active ? "Disabling..." : "Enabling...",
-                success: active ? "Disabled" : "Enabled",
-                error: (error) => errorMessage(error),
-              });
-              await promise.catch(() => undefined);
-            },
+            onClick: status.isPending
+              ? undefined
+              : () => status.set(active ? "disabled" : "active"),
           },
         ]}
         deleteAction={{

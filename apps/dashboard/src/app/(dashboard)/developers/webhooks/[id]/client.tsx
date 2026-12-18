@@ -11,13 +11,10 @@ import type { Row } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 
-import { EventTypeBadges } from "@/components/common/badge/event-type-badges";
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
 import { StatusDot } from "@/components/common/status/dot";
 import {
   DetailActions,
-  DetailAside,
-  DetailContent,
   DetailDescription,
   DetailHeader,
   DetailMain,
@@ -29,11 +26,13 @@ import {
   DetailTitleRow,
 } from "@/components/content/detail/detail";
 import {
-  Property,
-  PropertyLabel,
-  PropertyList,
-  PropertyValue,
-} from "@/components/content/detail/property-list";
+  PropertiesInline,
+  PropertiesPanel,
+  PropertyItem,
+  PropertySection,
+} from "@/components/content/detail/properties";
+import { PropertyList } from "@/components/content/detail/property-list";
+import { AppPanel } from "@/components/content/layout/app-panel";
 import {
   EmptyStateActions,
   EmptyStateDescription,
@@ -45,13 +44,23 @@ import { columns } from "@/components/data-table/webhook-deliveries/columns";
 import { DataTableRowDetails } from "@/components/data-table/webhook-deliveries/data-table-row-details";
 import {
   useSendWebhookTestEvent,
+  useSetWebhookEndpointStatus,
   WebhookEndpointActions,
 } from "@/components/dropdowns/webhook-endpoint-actions";
-import { SigningSecret } from "@/components/forms/webhook-endpoint/signing-secret";
+import {
+  RotateSigningSecretDialog,
+  SigningSecret,
+  useSigningSecret,
+} from "@/components/forms/webhook-endpoint/signing-secret";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
-import { DELIVERIES_PAGE_SIZE, endpointStatus } from "@/data/webhooks.client";
-import { formatDate } from "@/lib/formatter";
+import {
+  DELIVERIES_PAGE_SIZE,
+  endpointStatus,
+  summarizeEventTypes,
+} from "@/data/webhooks.client";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { formatDay } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 type Delivery =
@@ -59,7 +68,23 @@ type Delivery =
 
 const PENDING_POLL_MS = 5_000;
 
+/** "All events" or `status_report.*` when one label covers them, else a count. */
+function eventsSummary(types: readonly string[]) {
+  const summary = summarizeEventTypes(types);
+  if (summary.length === 1) return summary[0].label;
+  return `${types.length} ${types.length === 1 ? "event" : "events"}`;
+}
+
+/**
+ * An event row's key. The catalog's resource names ("Status report updates")
+ * do not fit the label column, and the value already names the resource.
+ */
+function eventKind(label: string) {
+  return label === "All events" || label.endsWith(".*") ? "Events" : "Event";
+}
+
 export function Client({ id }: { id: number }) {
+  const hydrated = useHydrated();
   const trpc = useTRPC();
   const router = useRouter();
   const { data: endpoint } = useQuery(
@@ -80,6 +105,8 @@ export function Client({ id }: { id: number }) {
   });
 
   const test = useSendWebhookTestEvent(id);
+  const secret = useSigningSecret(id);
+  const setStatus = useSetWebhookEndpointStatus(id);
 
   const active = endpoint?.status === "active";
   const rowComponent = useCallback(
@@ -96,35 +123,97 @@ export function Client({ id }: { id: number }) {
   const status = endpointStatus(endpoint);
   const rows = deliveries.data?.pages.flatMap((page) => page?.data ?? []) ?? [];
 
-  return (
-    <SectionGroup>
-      <DetailHeader>
-        <DetailTitleRow>
-          <DetailTitle>
-            {endpoint.description ? (
-              endpoint.description
+  const properties = (
+    <>
+      <PropertySection label="Properties" note={status.hint}>
+        {/* the same switch as Enable/Disable in the "…" menu; the current
+            value keeps its reason ("Disabled: failing") */}
+        <PropertyItem
+          label="Status"
+          saving={setStatus.isPending}
+          options={[
+            { value: "active", label: "Active" },
+            { value: "disabled", label: "Disabled" },
+          ]}
+          value={endpoint.status}
+          onValueChange={(value) => {
+            if (value === endpoint.status) return;
+            if (value === "active" || value === "disabled") {
+              setStatus.set(value);
+            }
+          }}
+          renderOption={(option) =>
+            option.value === endpoint.status ? (
+              <>
+                <StatusDot variant={status.variant} />
+                {status.label}
+              </>
             ) : (
+              <>
+                <StatusDot
+                  variant={option.value === "active" ? "success" : "default"}
+                />
+                {option.label}
+              </>
+            )
+          }
+        />
+        {/* the day depends on the browser's timezone */}
+        <PropertyItem label="Created" inline="hide" pending={!hydrated}>
+          {endpoint.createdAt ? (
+            <HoverCardTimestamp date={endpoint.createdAt} side="left">
+              <Text>{formatDay(endpoint.createdAt)}</Text>
+            </HoverCardTimestamp>
+          ) : null}
+        </PropertyItem>
+      </PropertySection>
+      <PropertySection
+        label="Listening for"
+        count={endpoint.eventTypes.length}
+        summary={eventsSummary(endpoint.eventTypes)}
+      >
+        <PropertyList>
+          {summarizeEventTypes(endpoint.eventTypes).map((item) => (
+            <PropertyItem key={item.label} label={eventKind(item.label)}>
+              {item.label}
+            </PropertyItem>
+          ))}
+        </PropertyList>
+      </PropertySection>
+      <SigningSecret state={secret} endpoint={endpoint} />
+    </>
+  );
+
+  return (
+    <>
+      <SectionGroup>
+        <DetailHeader>
+          <DetailTitleRow>
+            <DetailTitle>
+              {endpoint.description ? (
+                endpoint.description
+              ) : (
+                <Text as="span" font="mono" wrap="break">
+                  {endpoint.url}
+                </Text>
+              )}
+            </DetailTitle>
+            <DetailActions>
+              <WebhookEndpointActions
+                endpoint={endpoint}
+                onDeleted={() => router.push("/developers/webhooks")}
+              />
+            </DetailActions>
+          </DetailTitleRow>
+          {endpoint.description ? (
+            <DetailDescription>
               <Text as="span" font="mono" wrap="break">
                 {endpoint.url}
               </Text>
-            )}
-          </DetailTitle>
-          <DetailActions>
-            <WebhookEndpointActions
-              endpoint={endpoint}
-              onDeleted={() => router.push("/developers/webhooks")}
-            />
-          </DetailActions>
-        </DetailTitleRow>
-        {endpoint.description ? (
-          <DetailDescription>
-            <Text as="span" font="mono" wrap="break">
-              {endpoint.url}
-            </Text>
-          </DetailDescription>
-        ) : null}
-      </DetailHeader>
-      <DetailContent>
+            </DetailDescription>
+          ) : null}
+          <PropertiesInline>{properties}</PropertiesInline>
+        </DetailHeader>
         <DetailMain>
           <DetailSection id="deliveries">
             <DetailSectionHeader>
@@ -201,49 +290,11 @@ export function Client({ id }: { id: number }) {
             ) : null}
           </DetailSection>
         </DetailMain>
-        <DetailAside>
-          <DetailSection id="properties">
-            <DetailSectionTitle>Properties</DetailSectionTitle>
-            <PropertyList>
-              <Property>
-                <PropertyLabel>Status</PropertyLabel>
-                <PropertyValue>
-                  <StatusDot variant={status.variant} />
-                  <Text truncate>{status.label}</Text>
-                </PropertyValue>
-              </Property>
-              <Property>
-                <PropertyLabel>Created</PropertyLabel>
-                <PropertyValue>
-                  {endpoint.createdAt ? (
-                    <HoverCardTimestamp date={endpoint.createdAt} side="left">
-                      <Text>{formatDate(endpoint.createdAt)}</Text>
-                    </HoverCardTimestamp>
-                  ) : (
-                    <Text tone="muted">—</Text>
-                  )}
-                </PropertyValue>
-              </Property>
-            </PropertyList>
-            {status.hint ? (
-              <Text as="p" tone="muted" size="sm">
-                {status.hint}
-              </Text>
-            ) : null}
-          </DetailSection>
-          <DetailSection id="listening-for">
-            <DetailSectionTitle>Listening for</DetailSectionTitle>
-            <EventTypeBadges
-              types={endpoint.eventTypes}
-              max={Number.POSITIVE_INFINITY}
-            />
-          </DetailSection>
-          <DetailSection id="signing-secret">
-            <DetailSectionTitle>Signing secret</DetailSectionTitle>
-            <SigningSecret endpoint={endpoint} />
-          </DetailSection>
-        </DetailAside>
-      </DetailContent>
-    </SectionGroup>
+      </SectionGroup>
+      <AppPanel view="webhook" kind="detail" title="Properties">
+        <PropertiesPanel>{properties}</PropertiesPanel>
+      </AppPanel>
+      <RotateSigningSecretDialog state={secret} />
+    </>
   );
 }

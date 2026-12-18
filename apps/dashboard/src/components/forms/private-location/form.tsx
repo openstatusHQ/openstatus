@@ -141,7 +141,7 @@ export function FormPrivateLocation({
                 <FormControl>
                   <InputGroup>
                     <InputGroupInput
-                      placeholder="Private Location Token"
+                      placeholder="Private location token"
                       readOnly
                       value={field.value}
                     />
@@ -263,7 +263,7 @@ export function FormPrivateLocation({
                     }}
                   >
                     <Add />
-                    Add Metadata
+                    Add metadata
                   </Button>
                 </Stack>
                 <FormMessage />

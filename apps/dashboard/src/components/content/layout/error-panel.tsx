@@ -2,9 +2,10 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { cn } from "@openstatus/ui/lib/utils";
 
 const PANEL = {
-  // inside the app shell: sidebar-toned, narrow
+  // inside the app shell's card, under an `AppHeader`: fills the rest of it
+  // (and scrolls in it from md up), sidebar-toned, narrow
   app: {
-    main: "flex min-h-screen w-full flex-col items-center justify-center p-4 md:p-8",
+    main: "min-h-app-below-header flex w-full flex-1 flex-col items-center justify-center p-4 md:min-h-0 md:overflow-y-auto md:p-8",
     card: "border-border bg-sidebar mx-auto w-full max-w-md rounded-lg border",
     body: "flex flex-col gap-6 p-6 sm:p-8",
   },

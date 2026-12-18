@@ -8,32 +8,32 @@ export const config = {
   "incident.created": {
     icon: Incident,
     tone: "destructive",
-    title: "Incident Created",
+    title: "Incident created",
   },
   "incident.resolved": {
     icon: Success,
     tone: "success",
-    title: "Incident Resolved",
+    title: "Incident resolved",
   },
   "monitor.failed": {
     icon: Failed,
     tone: "destructive",
-    title: "Monitor Failed",
+    title: "Monitor failed",
   },
   "notification.sent": {
     icon: Send,
     tone: "info",
-    title: "Notification Sent",
+    title: "Notification sent",
   },
   "monitor.recovered": {
     icon: Success,
     tone: "success",
-    title: "Monitor Recovered",
+    title: "Monitor recovered",
   },
   "monitor.degraded": {
     icon: Alert,
     tone: "warning",
-    title: "Monitor Degraded",
+    title: "Monitor degraded",
   },
 } as const;
 
@@ -61,7 +61,7 @@ export const getMetadata = (privateLocations?: PrivateLocation[]) => {
       format: (value) => String(value),
     },
     statusCode: {
-      label: "Status Code",
+      label: "Status code",
       key: "status",
       unit: undefined,
       visible: (_value) => typeof _value === "number" && _value !== -1,

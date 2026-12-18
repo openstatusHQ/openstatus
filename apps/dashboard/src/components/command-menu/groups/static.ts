@@ -33,8 +33,8 @@ export function navigationGroup(): CommandMenuGroup {
 
 export function declareIncidentItem(): CommandMenuItem {
   return {
-    value: "Declare Incident",
-    label: "Declare Incident",
+    value: "Declare incident",
+    label: "Declare incident",
     icon: Plus,
     keywords: ["new incident", "outage", "commander", "severity"],
     action: { type: "sheet", sheet: { sheet: "declare-incident" } },
@@ -43,8 +43,8 @@ export function declareIncidentItem(): CommandMenuItem {
 
 export function createStatusReportItem(pageId?: number): CommandMenuItem {
   return {
-    value: pageId ? "create-status-report" : "Create Status Report",
-    label: "Create Status Report",
+    value: pageId ? "create-status-report" : "Create status report",
+    label: "Create status report",
     icon: Plus,
     keywords: ["incident", "announce", "publish"],
     action: { type: "sheet", sheet: { sheet: "status-report", pageId } },
@@ -53,8 +53,8 @@ export function createStatusReportItem(pageId?: number): CommandMenuItem {
 
 export function createMaintenanceItem(pageId?: number): CommandMenuItem {
   return {
-    value: pageId ? "create-maintenance" : "Create Maintenance",
-    label: "Create Maintenance",
+    value: pageId ? "create-maintenance" : "Create maintenance",
+    label: "Create maintenance",
     icon: Plus,
     keywords: ["downtime", "window", "schedule"],
     action: { type: "sheet", sheet: { sheet: "maintenance", pageId } },
@@ -66,7 +66,7 @@ type ReportRef = { id: number; title: string; status: string };
 export function addStatusReportUpdateItem(report: ReportRef): CommandMenuItem {
   return {
     value: `add-update-${report.id}`,
-    label: `Add Update to ${report.title}`,
+    label: `Add update to ${report.title}`,
     icon: Plus,
     keywords: ["update", "status report update", report.title],
     action: {
@@ -97,15 +97,15 @@ export function createGroup(): CommandMenuGroup {
     items: [
       declareIncidentItem(),
       {
-        value: "Create Monitor",
-        label: "Create Monitor",
+        value: "Create monitor",
+        label: "Create monitor",
         icon: Plus,
         keywords: ["new monitor"],
         action: { type: "navigate", href: "/monitors/create" },
       },
       {
-        value: "Create Status Page",
-        label: "Create Status Page",
+        value: "Create status page",
+        label: "Create status page",
         icon: Plus,
         keywords: ["new page"],
         action: { type: "navigate", href: "/status-pages/create" },
@@ -120,21 +120,21 @@ export function createGroup(): CommandMenuGroup {
 // they live with the command menu rather than a shared config.
 const SETTINGS_ANCHORS: CommandMenuItem[] = [
   {
-    value: "Team Members",
-    label: "Team Members",
+    value: "Team members",
+    label: "Team members",
     icon: Users,
     keywords: ["invite", "member"],
     action: { type: "navigate", href: "/settings/general#team-members" },
   },
   {
-    value: "Workspace Slug",
-    label: "Workspace Slug",
+    value: "Workspace slug",
+    label: "Workspace slug",
     icon: AtSign,
     action: { type: "navigate", href: "/settings/general#workspace-slug" },
   },
   {
-    value: "Workspace Name",
-    label: "Workspace Name",
+    value: "Workspace name",
+    label: "Workspace name",
     icon: Pencil,
     keywords: ["rename"],
     action: { type: "navigate", href: "/settings/general#workspace-name" },
@@ -147,8 +147,8 @@ const SETTINGS_ANCHORS: CommandMenuItem[] = [
     action: { type: "navigate", href: "/settings/account#appearance" },
   },
   {
-    value: "Personal Information",
-    label: "Personal Information",
+    value: "Personal information",
+    label: "Personal information",
     icon: UserRound,
     keywords: ["profile", "name", "email"],
     action: {
@@ -171,8 +171,8 @@ const SETTINGS_ANCHORS: CommandMenuItem[] = [
     action: { type: "navigate", href: "/settings/billing#add-ons" },
   },
   {
-    value: "Connected Apps",
-    label: "Connected Apps",
+    value: "Connected apps",
+    label: "Connected apps",
     icon: ModelContextProtocolIcon,
     keywords: ["mcp", "oauth", "claude", "cursor"],
     action: { type: "navigate", href: "/settings/integrations#connected-apps" },
@@ -201,7 +201,7 @@ export function settingsGroup(): CommandMenuGroup {
 
 export function helpGroup(askAgent: () => void): CommandMenuGroup {
   return {
-    heading: "Get Help",
+    heading: "Get help",
     items: [
       {
         value: HELP_SUPPORT.label,

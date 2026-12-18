@@ -197,57 +197,6 @@ export function LocationStatusDot({
   );
 }
 
-/** The selected tags inside a combobox trigger, overlapping until hovered. */
-export function TagStack({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="tag-stack"
-      className={cn("group/badges flex flex-wrap -space-x-2", className)}
-      {...props}
-    />
-  );
-}
-
-export function TagBadge({
-  color,
-  children,
-}: {
-  color: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Badge
-      variant="outline"
-      className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-    >
-      <TagDot color={color} size="sm" />
-      {children}
-    </Badge>
-  );
-}
-
-const tagDotVariants = cva("rounded-full", {
-  variants: { size: { sm: "size-2.5", md: "mr-2 size-4" } },
-});
-
-/** A dot in the tag's own colour, which is user data and so not a token. */
-export function TagDot({
-  color,
-  size,
-}: {
-  color: string;
-  size: NonNullable<VariantProps<typeof tagDotVariants>["size"]>;
-}) {
-  return (
-    <div
-      data-slot="tag-dot"
-      data-size={size}
-      className={tagDotVariants({ size })}
-      style={{ backgroundColor: color }}
-    />
-  );
-}
-
 export function TagCommandList({
   className,
   ...props

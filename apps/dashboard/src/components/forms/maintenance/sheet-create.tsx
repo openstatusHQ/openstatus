@@ -110,7 +110,7 @@ export function FormSheetMaintenanceCreate({
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
             <FormSheetSection>
-              <Label htmlFor="maintenance-page-select">Status Page</Label>
+              <Label htmlFor="maintenance-page-select">Status page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
                 onValueChange={(value) => setSelectedPageId(Number(value))}

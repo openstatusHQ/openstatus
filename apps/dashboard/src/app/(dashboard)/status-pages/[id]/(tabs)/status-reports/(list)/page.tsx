@@ -185,7 +185,7 @@ export default function Page() {
       <NoteDismissible cookieKey="note_status_reports_component_impacts">
         <Impact />
         Status reports now support per-component impacts.
-        <NoteButton variant="default" asChild>
+        <NoteButton variant="outline" asChild>
           <NextLink
             href="https://www.openstatus.dev/changelog/status-page-components-impact"
             target="_blank"

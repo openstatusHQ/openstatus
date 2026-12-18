@@ -227,7 +227,7 @@ export function Client() {
               <Stack direction="row" align="center" gap="2">
                 <ActionCardIcon />
                 <ActionCardTitle>
-                  <Text tone="muted">Your Notifier</Text>
+                  <Text tone="muted">Your notifier</Text>
                 </ActionCardTitle>
               </Stack>
               <ActionCardDescription>

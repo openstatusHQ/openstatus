@@ -28,23 +28,24 @@ export function Breadcrumb() {
 
   return (
     <NavBreadcrumb
-      items={[
-        {
-          type: "link",
-          label: "Developers",
-          href: "/developers/api-keys",
-          icon: Code,
-        },
-        ...(currentTab && endpointId !== undefined
+      // on a tab the trail is the section alone: the tabs below name the view
+      items={
+        currentTab && endpointId !== undefined
           ? [
               {
-                type: "link" as const,
+                type: "link",
+                label: "Developers",
+                href: "/developers/api-keys",
+                icon: Code,
+              },
+              {
+                type: "link",
                 label: currentTab.label,
                 href: "/developers/webhooks",
                 icon: currentTab.icon,
               },
               {
-                type: "page" as const,
+                type: "page",
                 // the description is the endpoint's name; the URL stands in
                 label: endpoint
                   ? endpoint.description ||
@@ -52,16 +53,8 @@ export function Breadcrumb() {
                   : `Endpoint ${child}`,
               },
             ]
-          : currentTab
-            ? [
-                {
-                  type: "page" as const,
-                  label: currentTab.label,
-                  icon: currentTab.icon,
-                },
-              ]
-            : []),
-      ]}
+          : [{ type: "page", label: "Developers", icon: Code }]
+      }
     />
   );
 }

@@ -172,7 +172,7 @@ export function FormSchedulingRegions({
       >
         <FormCard id="scheduling-regions">
           <FormCardHeader>
-            <FormCardTitle>Scheduling & Regions</FormCardTitle>
+            <FormCardTitle>Scheduling & regions</FormCardTitle>
             <FormCardDescription>
               Configure the scheduling and regions for your monitor.
             </FormCardDescription>
@@ -389,7 +389,7 @@ export function FormSchedulingRegions({
                   <FormItem>
                     <Stack direction="row" align="center" justify="between">
                       <FormLabel>
-                        Private Locations{" "}
+                        Private locations{" "}
                         <FormLabelCount>
                           ({watchPrivateLocations.length}/
                           {privateLocations.length})
@@ -500,7 +500,7 @@ export function FormSchedulingRegions({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

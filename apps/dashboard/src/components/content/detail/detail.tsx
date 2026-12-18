@@ -17,7 +17,7 @@ export function DetailHeader({
   return (
     <header
       data-slot="detail-header"
-      className={cn("flex flex-col gap-3 border-b pb-6", className)}
+      className={cn("flex flex-col gap-3", className)}
       {...props}
     >
       {children}
@@ -49,7 +49,8 @@ export function DetailActions({
   return (
     <div
       data-slot="detail-actions"
-      className={cn("ml-auto flex items-center gap-2", className)}
+      // as tall as the title's first line, so the actions centre on it
+      className={cn("flex min-h-8 items-center gap-2 sm:ml-auto", className)}
       {...props}
     >
       {children}
@@ -66,7 +67,13 @@ export function DetailTitleRow({
   return (
     <div
       data-slot="detail-title-row"
-      className={cn("flex items-start justify-between gap-4", className)}
+      className={cn(
+        // on phones text actions sit on their own row under the title; a lone
+        // icon button stays beside it (`globals.css`), where a row to itself
+        // looks stranded
+        "flex items-start justify-between gap-x-4 gap-y-2 max-sm:flex-wrap",
+        className,
+      )}
       {...props}
     >
       {children}
@@ -83,7 +90,7 @@ export function DetailTitle({
     <h1
       data-slot="detail-title"
       className={cn(
-        "min-w-0 flex-1 text-2xl font-semibold tracking-tight text-balance",
+        "min-w-0 flex-1 text-2xl font-semibold tracking-tight text-balance max-sm:basis-full",
         className,
       )}
       {...props}
@@ -144,10 +151,12 @@ export function DetailInput({
         className,
       )}
     >
-      {/* Invisible mirror in the same cell sizes the textarea in every browser. */}
+      {/* Invisible mirror in the same cell sizes the textarea in every browser.
+          No border on either: the negative margins cancel the padding only,
+          so the text sits where the read-only title does. */}
       <span
         aria-hidden="true"
-        className="invisible col-start-1 row-start-1 border border-transparent px-2 py-1 break-words whitespace-pre-wrap"
+        className="invisible col-start-1 row-start-1 px-2 py-1 break-words whitespace-pre-wrap"
       >
         {text}{" "}
       </span>
@@ -157,7 +166,7 @@ export function DetailInput({
         defaultValue={value}
         rows={1}
         onInput={(e) => setDraft({ base: value, text: e.currentTarget.value })}
-        className="hover:bg-accent dark:hover:bg-accent/50 placeholder:text-muted-foreground/60 col-start-1 row-start-1 min-h-0 resize-none overflow-hidden border-transparent bg-transparent px-2 py-1 text-[length:inherit] shadow-none md:text-[length:inherit] dark:bg-transparent"
+        className="hover:bg-accent dark:hover:bg-accent/50 placeholder:text-muted-foreground/60 col-start-1 row-start-1 min-h-0 resize-none overflow-hidden border-0 bg-transparent px-2 py-1 text-[length:inherit] shadow-none md:text-[length:inherit] dark:bg-transparent"
         onBlur={(e) => {
           const next = multiline
             ? e.currentTarget.value.trim()
@@ -183,44 +192,6 @@ export function DetailInput({
         }}
         {...props}
       />
-    </span>
-  );
-}
-
-export function DetailMeta({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="detail-meta"
-      className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function DetailMetaItem({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="detail-meta-item"
-      className={cn(
-        "not-first:before:text-muted-foreground/50 inline-flex items-center gap-1.5 not-first:before:mr-0.5 not-first:before:content-['·']",
-        className,
-      )}
-      {...props}
-    >
-      {children}
     </span>
   );
 }
@@ -253,25 +224,7 @@ export function DetailMetaTime({
   );
 }
 
-export function DetailContent({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="detail-content"
-      className={cn(
-        "grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
+/** A detail page's reading column: its `SectionGroup` narrows, header included. */
 export function DetailMain({
   children,
   className,
@@ -288,22 +241,6 @@ export function DetailMain({
   );
 }
 
-export function DetailAside({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"aside">) {
-  return (
-    <aside
-      data-slot="detail-aside"
-      className={cn("flex min-w-0 flex-col gap-8", className)}
-      {...props}
-    >
-      {children}
-    </aside>
-  );
-}
-
 export function DetailSection({
   children,
   className,
@@ -312,7 +249,10 @@ export function DetailSection({
   return (
     <section
       data-slot="detail-section"
-      className={cn("flex scroll-mt-28 flex-col gap-3", className)}
+      className={cn(
+        "flex scroll-mt-24 flex-col gap-3 md:scroll-mt-6",
+        className,
+      )}
       {...props}
     >
       {children}

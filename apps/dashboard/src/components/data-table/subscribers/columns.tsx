@@ -136,7 +136,7 @@ export const columns: ColumnDef<Subscriber>[] = [
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {

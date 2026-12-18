@@ -30,15 +30,16 @@ import React, {
 } from "react";
 
 import { FormCard, FormCardGroup } from "@/components/content/form/card";
+import { AppSheetContent } from "@/components/content/layout/app-sheet";
 
 export function FormSheetContent({
   children,
   className,
   width,
   ...props
-}: React.ComponentProps<typeof SheetContent> & { width?: "lg" }) {
+}: React.ComponentProps<typeof AppSheetContent> & { width?: "lg" }) {
   return (
-    <SheetContent
+    <AppSheetContent
       className={cn(
         "max-h-screen gap-0",
         width === "lg" && "sm:max-w-lg",
@@ -47,7 +48,7 @@ export function FormSheetContent({
       {...props}
     >
       {children}
-    </SheetContent>
+    </AppSheetContent>
   );
 }
 

@@ -35,7 +35,6 @@ import { toast } from "sonner";
 import {
   NavMenuContent,
   NavMenuGroup,
-  NavMenuHeader,
   NavMenuItem,
   NavMenuSubContent,
   NavMenuSubTrigger,
@@ -91,18 +90,7 @@ export function NavUser() {
             </SidebarNavButton>
           </DropdownMenuTrigger>
           <NavMenuContent side={isMobile ? "bottom" : "right"} align="end">
-            <NavMenuHeader>
-              <SidebarUserAvatar src={user.photoUrl} name={userName} />
-              <SidebarIdentity>
-                <Text truncate weight="medium">
-                  {userName}
-                </Text>
-                <NavMono truncate size="xs">
-                  {user.email}
-                </NavMono>
-              </SidebarIdentity>
-            </NavMenuHeader>
-            <DropdownMenuSeparator />
+            {/* no identity card: the button that opens this already shows it */}
             {isTrialing ? (
               <>
                 <NavMenuItem
@@ -129,7 +117,7 @@ export function NavUser() {
                     onClick={() => setOpenMobile(false)}
                   >
                     <AI />
-                    Upgrade Workspace
+                    Upgrade workspace
                   </Link>
                 </NavMenuItem>
                 <DropdownMenuSeparator />

@@ -1,59 +1,77 @@
 "use client";
 
+import type { RouterOutputs } from "@openstatus/api";
 import {
   type IncidentStatus,
   incidentAwaitsAcknowledgement,
 } from "@openstatus/db/src/schema/incidents/constants";
-import { Text } from "@openstatus/ui/components/custom/text";
-import { personName } from "@openstatus/utils";
 import { useQuery } from "@tanstack/react-query";
-import { formatDistanceStrict, formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 
 import {
-  DetailAside,
-  DetailContent,
   DetailHeader,
   DetailMain,
-  DetailMeta,
-  DetailMetaItem,
-  DetailMetaTime,
   DetailSection,
-  DetailSectionTitle,
   DetailSectionCount,
+  DetailSectionTitle,
 } from "@/components/content/detail/detail";
+import {
+  PropertiesInline,
+  PropertiesPanel,
+} from "@/components/content/detail/properties";
 import { Timeline } from "@/components/content/detail/timeline";
+import { AppPanel } from "@/components/content/layout/app-panel";
 import { SectionGroup } from "@/components/content/layout/section";
 import { IncidentAcknowledgeButton } from "@/components/incidents/incident-acknowledge-button";
 import {
   IncidentActions,
   hasIncidentActions,
 } from "@/components/incidents/incident-actions";
-import { IncidentCommunication } from "@/components/incidents/incident-communication";
+import { useIncidentCommunication } from "@/components/incidents/incident-communication";
 import { IncidentComposer } from "@/components/incidents/incident-composer";
 import { IncidentHeading } from "@/components/incidents/incident-heading";
 import { IncidentPostmortem } from "@/components/incidents/incident-postmortem";
-import { IncidentProperties } from "@/components/incidents/incident-properties";
+import { useIncidentProperties } from "@/components/incidents/incident-properties";
 import { IncidentTimelineItem } from "@/components/incidents/incident-timeline";
 import { ResolveReportDialog } from "@/components/incidents/resolve-report-dialog";
-import { incidentEndedAt } from "@/data/managed-incidents.client";
 import { useTRPC } from "@/lib/trpc/client";
 
-export function Client({ id }: { id: number }) {
+type Incident = NonNullable<RouterOutputs["incident"]["get"]>;
+type Postmortem = RouterOutputs["incident"]["getPostmortem"];
+
+export function Client({
+  id,
+  initialPostmortem,
+}: {
+  id: number;
+  initialPostmortem?: Postmortem;
+}) {
   const trpc = useTRPC();
-  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: incident } = useQuery(trpc.incident.get.queryOptions({ id }));
-  const { data: events } = useQuery(
-    trpc.incident.listEvents.queryOptions({ id }),
-  );
-  const [followUp, setFollowUp] = useState<{ note: string } | null>(null);
 
   if (!incident) return null;
+  return (
+    <IncidentDetail incident={incident} initialPostmortem={initialPostmortem} />
+  );
+}
+
+function IncidentDetail({
+  incident,
+  initialPostmortem,
+}: {
+  incident: Incident;
+  initialPostmortem?: Postmortem;
+}) {
+  const trpc = useTRPC();
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const { data: events } = useQuery(
+    trpc.incident.listEvents.queryOptions({ id: incident.id }),
+  );
+  const [followUp, setFollowUp] = useState<{ note: string } | null>(null);
 
   const canNotify = workspace?.limits["status-subscribers"] === true;
   const report = incident.statusReport;
   const closed = incident.closedAt !== null;
-  const endedAt = incidentEndedAt(incident);
   const onStatusChanged = (status: IncidentStatus, note: string) => {
     if (
       (status === "resolved" || status === "canceled") &&
@@ -69,6 +87,18 @@ export function Client({ id }: { id: number }) {
       });
     }
   };
+  const properties = useIncidentProperties({
+    incident,
+    lastUpdateAt: events?.[0]?.createdAt,
+    onStatusChanged,
+  });
+  const communication = useIncidentCommunication({ incident });
+  const defs = (
+    <>
+      {properties.defs}
+      {communication.defs}
+    </>
+  );
 
   const resolved = incident.status === "resolved";
   const awaitsAcknowledgement = incidentAwaitsAcknowledgement(incident);
@@ -102,62 +132,33 @@ export function Client({ id }: { id: number }) {
       <DetailSectionTitle variant="heading">Postmortem</DetailSectionTitle>
       <IncidentPostmortem
         incident={incident}
+        initialPostmortem={initialPostmortem}
         agentAllowed={workspace?.limits["slack-agent"] === true}
       />
     </DetailSection>
   );
 
   return (
-    <SectionGroup>
-      <DetailHeader>
-        <IncidentHeading
-          incident={incident}
-          actions={
-            awaitsAcknowledgement || hasIncidentActions(incident) ? (
-              <>
-                {awaitsAcknowledgement ? (
-                  <IncidentAcknowledgeButton incidentId={incident.id} />
-                ) : null}
-                {hasIncidentActions(incident) ? (
-                  <IncidentActions incident={incident} />
-                ) : null}
-              </>
-            ) : null
-          }
-        />
-        <DetailMeta>
-          <DetailMetaItem>
-            Declared by
-            <Text tone="foreground">
-              {personName(incident.declaredByUser) ?? "System"}
-            </Text>
-          </DetailMetaItem>
-          <DetailMetaItem>
-            <DetailMetaTime date={incident.declaredAt}>
-              {formatDistanceToNow(incident.declaredAt, { addSuffix: true })}
-            </DetailMetaTime>
-          </DetailMetaItem>
-          {incident.closedAt ? (
-            <DetailMetaItem>
-              Closed
-              <DetailMetaTime date={incident.closedAt}>
-                {formatDistanceToNow(incident.closedAt, { addSuffix: true })}
-              </DetailMetaTime>
-            </DetailMetaItem>
-          ) : (
-            <DetailMetaItem>
-              {endedAt ? "Lasted" : "Ongoing for"}
-              <Text tone="foreground" font="mono">
-                {formatDistanceStrict(
-                  incident.startedAt,
-                  endedAt ?? new Date(),
-                )}
-              </Text>
-            </DetailMetaItem>
-          )}
-        </DetailMeta>
-      </DetailHeader>
-      <DetailContent>
+    <>
+      <SectionGroup>
+        <DetailHeader>
+          <IncidentHeading
+            incident={incident}
+            actions={
+              awaitsAcknowledgement || hasIncidentActions(incident) ? (
+                <>
+                  {awaitsAcknowledgement ? (
+                    <IncidentAcknowledgeButton incidentId={incident.id} />
+                  ) : null}
+                  {hasIncidentActions(incident) ? (
+                    <IncidentActions incident={incident} />
+                  ) : null}
+                </>
+              ) : null
+            }
+          />
+          <PropertiesInline>{defs}</PropertiesInline>
+        </DetailHeader>
         <DetailMain>
           {/* Resolved incidents lead with the postmortem; open ones with the
               timeline. A canceled one is a false alarm: no postmortem. */}
@@ -165,21 +166,13 @@ export function Client({ id }: { id: number }) {
           {resolved ? timeline : null}
           {resolved || incident.status === "canceled" ? null : postmortem}
         </DetailMain>
-        <DetailAside>
-          <DetailSection id="properties">
-            <DetailSectionTitle>Properties</DetailSectionTitle>
-            <IncidentProperties
-              incident={incident}
-              lastUpdateAt={events?.[0]?.createdAt}
-              onStatusChanged={onStatusChanged}
-            />
-          </DetailSection>
-          <DetailSection id="communication">
-            <DetailSectionTitle>Communication</DetailSectionTitle>
-            <IncidentCommunication incident={incident} />
-          </DetailSection>
-        </DetailAside>
-      </DetailContent>
+      </SectionGroup>
+      <AppPanel view="incident" kind="detail" title="Properties">
+        <PropertiesPanel>{defs}</PropertiesPanel>
+      </AppPanel>
+      {/* outside SectionGroup: a dialog's unportaled parts would take its gap */}
+      {properties.dialogs}
+      {communication.dialogs}
       {report ? (
         <ResolveReportDialog
           report={report}
@@ -191,6 +184,6 @@ export function Client({ id }: { id: number }) {
           }}
         />
       ) : null}
-    </SectionGroup>
+    </>
   );
 }

@@ -21,7 +21,12 @@ export function ChatLayout({
   return (
     <div
       data-slot="chat-layout"
-      className={cn("flex min-h-[calc(100svh-3.5rem)] flex-col", className)}
+      // fills the page below the header: the document below md, the card's
+      // scroller above
+      className={cn(
+        "min-h-app-below-header flex flex-col md:min-h-full",
+        className,
+      )}
       {...props}
     />
   );
@@ -35,7 +40,8 @@ export function ChatEmpty({
     <div
       data-slot="chat-empty"
       className={cn(
-        "flex flex-1 flex-col items-center justify-center gap-10 p-6",
+        // no side padding: the intro's own px-4 sets the edge, as in the thread
+        "flex flex-1 flex-col items-center justify-center gap-10 py-6",
         className,
       )}
       {...props}
@@ -81,7 +87,7 @@ export function ChatCrash({
   return (
     <div
       data-slot="chat-crash"
-      className={cn("mx-auto max-w-3xl p-6 text-sm", className)}
+      className={cn("mx-auto max-w-3xl px-4 py-6 text-sm", className)}
       {...props}
     >
       <div className="bg-destructive/10 text-destructive rounded-md border p-4">
@@ -100,12 +106,15 @@ export function ChatComposer({
     <div
       data-slot="chat-composer"
       className={cn(
-        "bg-background sticky bottom-0 z-10 border-t px-3 pt-3 pb-2",
+        "bg-background sticky bottom-0 z-10 border-t pt-3 pb-2",
         className,
       )}
       {...props}
     >
-      <div className="mx-auto flex max-w-3xl flex-col gap-1">{children}</div>
+      {/* px-4 inside the max width, like the thread and the intro: one edge */}
+      <div className="mx-auto flex max-w-3xl flex-col gap-1 px-4">
+        {children}
+      </div>
     </div>
   );
 }
@@ -143,7 +152,7 @@ export function ChatHistoryPanel({
   return (
     <div
       data-slot="chat-history"
-      className={cn("flex w-full max-w-xl flex-col gap-2", className)}
+      className={cn("flex w-full max-w-xl flex-col gap-2 px-4", className)}
       {...props}
     />
   );

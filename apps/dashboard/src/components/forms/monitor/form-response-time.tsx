@@ -81,7 +81,7 @@ export function FormResponseTime({
       >
         <FormCard id="response-time">
           <FormCardHeader>
-            <FormCardTitle>Response Time Thresholds</FormCardTitle>
+            <FormCardTitle>Response time thresholds</FormCardTitle>
             <FormCardDescription>
               Configure your degraded and timeout thresholds.
             </FormCardDescription>
@@ -121,7 +121,7 @@ export function FormResponseTime({
             />
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

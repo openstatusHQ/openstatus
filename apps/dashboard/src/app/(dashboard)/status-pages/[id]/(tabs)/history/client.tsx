@@ -25,6 +25,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { InlineButton } from "@/components/common/button/inline-button";
+import { InlineControlGroup } from "@/components/common/inline/control";
 import { Link } from "@/components/common/link/link";
 import { NoteDismissible } from "@/components/common/note/dismissible";
 import { Note, NoteButton } from "@/components/common/note/note";
@@ -222,14 +223,12 @@ export function Client() {
           )}
         </SectionHeaderRow>
         {!isLimited ? (
-          <Text as="div">
-            {isPreview ? "Previewing" : "Uptime counted by"}{" "}
+          <InlineControlGroup>
             <CalculationSelect
               value={current.value}
               configured={configured.value}
               onValueChange={(mode) => setSearchParams({ calculation: mode })}
-            />{" "}
-            over the{" "}
+            />
             <PeriodSelect
               value={Math.min(
                 period ?? defaultHistoryPeriod(historyLimit),
@@ -237,10 +236,15 @@ export function Client() {
               )}
               limit={historyLimit}
               onValueChange={(next) => setSearchParams({ period: next })}
-            />{" "}
+            />
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />
+          </InlineControlGroup>
+        ) : null}
+        {!isLimited ? (
+          <Text as="div" tone="muted" size="sm">
             {isPreview ? (
               <>
-                <Text tone="muted">Visitors see {configured.label}.</Text>{" "}
+                Previewing. Visitors see {configured.label}.{" "}
                 <InlineButton
                   onClick={() => setSearchParams({ calculation: null })}
                 >
@@ -248,15 +252,9 @@ export function Client() {
                 </InlineButton>
               </>
             ) : (
-              "like your public page."
-            )}
-          </Text>
-        ) : null}
-        {!isLimited ? (
-          <Text as="div" tone="muted">
-            {threshold === null ? null : "Highlighting component months "}
-            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
-            Kept in this browser.
+              "Counted like your public page."
+            )}{" "}
+            The highlight is kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
@@ -270,7 +268,7 @@ export function Client() {
                   "I'm interested in a report across all my status pages. What I need: ",
               }}
             >
-              <NoteButton variant="default">Tell us what you need</NoteButton>
+              <NoteButton>Tell us what you need</NoteButton>
             </FormDialogSupportContact>
           </NoteDismissible>
         ) : null}
@@ -367,10 +365,7 @@ export function Client() {
                         : null}
                     </Text>
                   </Text>
-                  <NoteButton
-                    variant="default"
-                    onClick={() => setOpenConfirm(true)}
-                  >
+                  <NoteButton onClick={() => setOpenConfirm(true)}>
                     Use {selected.label}
                   </NoteButton>
                 </Note>
@@ -381,7 +376,7 @@ export function Client() {
             <FormCardFooterInfo>
               Also in{" "}
               <Link href={configurationHref}>
-                Components &gt; Components Configuration
+                Components &gt; Components configuration
               </Link>
               . Months follow{" "}
               <Link href={`/status-pages/${id}/edit#timezone`}>

@@ -85,7 +85,7 @@ export function FormRetry({
       >
         <FormCard id="retry-policy">
           <FormCardHeader>
-            <FormCardTitle>Retry Policy</FormCardTitle>
+            <FormCardTitle>Retry policy</FormCardTitle>
             <FormCardDescription>
               Configure the retry policy for your monitor.
             </FormCardDescription>
@@ -126,7 +126,7 @@ export function FormRetry({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

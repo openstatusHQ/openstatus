@@ -20,7 +20,7 @@ export function ChatToolCard({
     <div
       data-slot="chat-tool-card"
       className={cn(
-        "not-prose bg-background w-full overflow-hidden rounded-xl border outline-none",
+        "not-prose bg-background w-full overflow-hidden rounded-lg border outline-none",
         className,
       )}
       {...props}
@@ -205,7 +205,7 @@ export function ChatToolDisclosure({
 }: React.ComponentProps<typeof Collapsible>) {
   return (
     <Collapsible
-      className={cn("not-prose group w-full rounded-xl border", className)}
+      className={cn("not-prose group w-full rounded-lg border", className)}
       {...props}
     />
   );
@@ -222,7 +222,7 @@ export function ChatToolDisclosureTrigger({
         tabIndex={0}
         data-slot="chat-tool-disclosure-trigger"
         className={cn(
-          "flex w-full cursor-pointer items-center gap-2 rounded-xl p-3 text-left text-sm",
+          "flex w-full cursor-pointer items-center gap-2 rounded-lg p-3 text-left text-sm",
           className,
         )}
         {...props}

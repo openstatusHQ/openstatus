@@ -6,6 +6,7 @@ import {
 } from "@openstatus/ui/components/ui/avatar";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
+  Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -15,13 +16,30 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
 } from "@openstatus/ui/components/ui/sidebar";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 import NextLink from "next/link";
 
-/** The 56px bar above or below the sidebar's scroller, as tall as the app header. */
+/** Transparent: it is fixed above the card and would cover the card's 1px ring. */
+export function SidebarFrame({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof Sidebar>, "collapsible" | "variant">) {
+  return (
+    <Sidebar
+      collapsible="icon"
+      variant="sidebar"
+      className={cn(
+        "group-data-[side=left]:border-r-0 *:data-[slot=sidebar-inner]:bg-transparent",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** `top`: toggle and workspace, level with the card's header. `bottom`: the user. */
 export function SidebarBar({
   edge,
   className,
@@ -29,17 +47,18 @@ export function SidebarBar({
 }: React.ComponentProps<"div"> & { edge: "top" | "bottom" }) {
   return edge === "top" ? (
     <SidebarHeader
-      className={cn("flex h-14 justify-center gap-0 border-b p-0", className)}
-      {...props}
-    />
-  ) : (
-    <SidebarFooter
+      data-nav-bar=""
       className={cn(
-        "flex h-14 flex-col justify-center gap-0 border-t p-0",
+        // One layout in both states, so nothing jumps: the toggle is pinned
+        // top left, and `[data-nav-bar]` in globals.css grows the bar and
+        // slides the workspace under the toggle in step with the nav's width.
+        "flex h-12 shrink-0 flex-row items-start gap-1 px-2 pt-2 pb-0 md:mt-2",
         className,
       )}
       {...props}
     />
+  ) : (
+    <SidebarFooter className={cn("p-2", className)} {...props} />
   );
 }
 
@@ -49,13 +68,6 @@ export function SidebarContentFlush({
   ...props
 }: React.ComponentProps<typeof SidebarContent>) {
   return <SidebarContent className={cn("gap-0", className)} {...props} />;
-}
-
-export function SidebarSeparatorFlush({
-  className,
-  ...props
-}: React.ComponentProps<typeof SidebarSeparator>) {
-  return <SidebarSeparator className={cn("mx-0", className)} {...props} />;
 }
 
 const groupVariants = cva("", {
@@ -99,9 +111,14 @@ export function SidebarNavGroupLabel({
 const buttonVariants = cva("", {
   variants: {
     look: {
-      mono: "font-commit-mono tracking-tight",
-      bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 rounded-none px-4 ring-inset group-data-[collapsible=icon]:mx-2! group-data-[collapsible=icon]:rounded-lg! group-data-[collapsible=icon]:px-0!",
-      search: "group/search",
+      // a row that opens a menu is marked like the current row while it is open
+      mono: "text-muted-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground font-commit-mono tracking-tight",
+      // the same 40px and 24px avatar as the workspace button above it
+      bar: "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md px-1.5 group-data-[collapsible=icon]:p-1!",
+      workspace:
+        "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-10 gap-2 rounded-md px-1.5 group-data-[collapsible=icon]:p-1! [&_[data-slot=sidebar-workspace-avatar]]:size-6 [&_[data-slot=sidebar-workspace-avatar]]:rounded-sm",
+      search:
+        "group/search text-muted-foreground data-[state=open]:text-sidebar-accent-foreground",
       cta: "justify-center border",
     },
     /** Bordered on the page background, for a button outside the sidebar. */
@@ -109,7 +126,7 @@ const buttonVariants = cva("", {
   },
 });
 
-/** `bar` fills a `SidebarBar`, `search` is the outlined ⌘K row, `cta` a centered bordered action. */
+/** `search` is the outlined ⌘K row, `cta` a centred bordered action. */
 export function SidebarNavButton({
   className,
   look,
@@ -121,7 +138,7 @@ export function SidebarNavButton({
 }) {
   return (
     <SidebarMenuButton
-      size={look === "bar" ? "lg" : "default"}
+      size={look === "bar" || look === "workspace" ? "lg" : "default"}
       variant={look === "search" ? "outline" : "default"}
       className={cn(buttonVariants({ look, framed }), className)}
       {...props}
@@ -136,7 +153,13 @@ export function SidebarNavLink({
 }: React.ComponentProps<typeof NextLink>) {
   return (
     <NextLink
-      className={cn("font-commit-mono tracking-tight", className)}
+      className={cn(
+        // A row recedes, icon and label, until it is current or hovered (the
+        // button's own variants restore the colour), as a tab does. The
+        // icon-only sidebar follows the same rule.
+        "text-muted-foreground font-commit-mono tracking-tight",
+        className,
+      )}
       {...props}
     />
   );
@@ -174,18 +197,26 @@ export function SidebarNavShortcut({
   );
 }
 
+/** 32px, so it centres in the 48px rail. */
 export function SidebarToggleButton({
   className,
+  placement = "nav",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: React.ComponentProps<typeof Button> & { placement?: "nav" | "header" }) {
   return (
     <Button
-      data-sidebar="trigger"
-      data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
-      className={cn("size-7", className)}
+      className={cn(
+        "text-muted-foreground hover:text-foreground size-8 shrink-0",
+        placement === "nav" && "hover:bg-sidebar-accent",
+        placement === "header" && "md:hidden",
+        className,
+      )}
       {...props}
+      // after the spread: a tooltip trigger around it passes its own slot
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
     />
   );
 }
@@ -245,9 +276,11 @@ export function SidebarUserAvatar({
   uppercase?: boolean;
 }) {
   return (
-    <Avatar className="h-8 w-8 rounded-lg">
+    <Avatar className="size-6 rounded-sm">
       <AvatarImage src={src ?? undefined} alt={name} />
-      <AvatarFallback className={cn("rounded-lg", uppercase && "uppercase")}>
+      <AvatarFallback
+        className={cn("rounded-sm text-xs", uppercase && "uppercase")}
+      >
         {name.slice(0, 2)}
       </AvatarFallback>
     </Avatar>
@@ -256,10 +289,11 @@ export function SidebarUserAvatar({
 
 export function SidebarWorkspaceAvatar({ src }: { src: string }) {
   return (
-    <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg">
-      <div className="size-8 overflow-hidden rounded-lg">
-        <img src={src} alt="avatar" />
-      </div>
+    <div
+      data-slot="sidebar-workspace-avatar"
+      className="bg-sidebar-primary flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg"
+    >
+      <img src={src} alt="" className="size-full" />
     </div>
   );
 }

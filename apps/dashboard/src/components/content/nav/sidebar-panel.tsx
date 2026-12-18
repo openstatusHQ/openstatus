@@ -1,104 +1,7 @@
-import { ChevronRight, More } from "@openstatus/icons";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
-import {
-  Sidebar,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@openstatus/ui/components/ui/sidebar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
+import { More } from "@openstatus/icons";
+import { Button } from "@openstatus/ui/components/ui/button";
 import { cn } from "@openstatus/ui/lib/utils";
 import NextLink from "next/link";
-
-/** The right-hand sidebar, starting below the app header. */
-export function SidebarPanel({
-  className,
-  ...props
-}: Omit<React.ComponentProps<typeof Sidebar>, "side" | "collapsible">) {
-  return (
-    <Sidebar
-      collapsible="offcanvas"
-      side="right"
-      className={cn("top-14 flex h-[calc(100svh_-_56px)]", className)}
-      {...props}
-    />
-  );
-}
-
-export function SidebarPanelHeader({
-  className,
-  ...props
-}: React.ComponentProps<typeof SidebarHeader>) {
-  return (
-    <SidebarHeader
-      className={cn("border-sidebar-border relative border-b", className)}
-      {...props}
-    />
-  );
-}
-
-/** Hangs its toggle outside the panel's left edge, so it stays reachable when closed. */
-export function SidebarPanelHeaderAction({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="sidebar-panel-header-action"
-      className={cn(
-        "absolute inset-y-0 -left-9 z-10 flex items-center justify-center",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-/** A collapsible, edge-to-edge section; open by default. */
-export function SidebarPanelSection({
-  label,
-  children,
-}: {
-  label: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <SidebarGroup className="p-0">
-      <Collapsible defaultOpen className="group/collapsible border-b">
-        <SidebarGroupLabel
-          asChild
-          className="group/label text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 w-full rounded-none text-sm"
-        >
-          <CollapsibleTrigger>
-            {label}{" "}
-            <ChevronRight className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90" />
-          </CollapsibleTrigger>
-        </SidebarGroupLabel>
-        <CollapsibleContent>
-          <SidebarGroupContent className="border-t">
-            {children}
-          </SidebarGroupContent>
-        </CollapsibleContent>
-      </Collapsible>
-    </SidebarGroup>
-  );
-}
 
 export function SidebarPanelEmpty({
   className,
@@ -107,99 +10,37 @@ export function SidebarPanelEmpty({
   return (
     <p
       data-slot="sidebar-panel-empty"
-      className={cn("text-muted-foreground px-2 py-2 text-sm", className)}
+      className={cn("text-muted-foreground text-sm leading-8", className)}
       {...props}
     />
   );
 }
 
-/** Label/value rows; the header is for screen readers only. */
-export function SidebarPanelTable({ children }: { children: React.ReactNode }) {
-  return (
-    <Table>
-      <TableHeader className="sr-only">
-        <TableRow>
-          <TableHead className="w-26">Label</TableHead>
-          <TableHead>Value</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>{children}</TableBody>
-    </Table>
-  );
-}
-
-export function SidebarPanelRow({
-  className,
-  ...props
-}: React.ComponentProps<typeof TableRow>) {
-  return <TableRow className={cn("group/row", className)} {...props} />;
-}
-
-export function SidebarPanelLabelCell({
-  children,
-  nested,
-  className,
-  ...props
-}: React.ComponentProps<typeof TableCell> & { nested?: boolean }) {
-  return (
-    <TableCell
-      className={cn("text-muted-foreground w-26 border-r", className)}
-      {...props}
-    >
-      <div className="max-w-[90px] min-w-[90px] truncate">
-        {nested ? "└ " : ""}
-        {children}
-      </div>
-    </TableCell>
-  );
-}
-
-export function SidebarPanelValueCell({
-  className,
-  copyable,
-  ...props
-}: React.ComponentProps<typeof TableCell> & { copyable?: boolean }) {
-  return (
-    <TableCell
-      className={cn(
-        "max-w-0 truncate font-mono",
-        copyable && "cursor-pointer",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-/** The truncating text of a value cell; a tooltip trigger can render as it. */
-export function SidebarPanelValueText({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
-  return <span className={cn("block truncate", className)} {...props} />;
-}
-
+/** A value that copies on click; truncates, and can be a tooltip trigger. */
 export function SidebarPanelList({ children }: { children: React.ReactNode }) {
   return (
-    <SidebarGroup className="p-0">
-      <SidebarMenu className="gap-0">{children}</SidebarMenu>
-    </SidebarGroup>
+    <ul data-slot="sidebar-panel-list" className="flex flex-col gap-px">
+      {children}
+    </ul>
   );
 }
 
 export function SidebarPanelListItem({
   className,
   ...props
-}: React.ComponentProps<typeof SidebarMenuItem>) {
+}: React.ComponentProps<"li">) {
   return (
-    <SidebarMenuItem
-      className={cn("border-b last:border-b-0", className)}
+    <li
+      data-slot="sidebar-panel-list-item"
+      className={cn("group/item relative", className)}
       {...props}
     />
   );
 }
 
-/** Flat like a table row: square, edge-to-edge, cell padding. A link when `href` is set. */
+const listButton =
+  "hover:bg-accent focus-visible:ring-ring/50 data-[active=true]:bg-accent data-[active=true]:text-foreground text-muted-foreground hover:text-foreground flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-inset [&_svg]:shrink-0";
+
 export function SidebarPanelListButton({
   href,
   active,
@@ -209,40 +50,60 @@ export function SidebarPanelListButton({
   active?: boolean;
   children: React.ReactNode;
 }) {
-  return (
-    <SidebarMenuButton
-      asChild
-      isActive={active}
-      className="h-9 rounded-none px-2 group-has-data-[sidebar=menu-action]/menu-item:pr-2"
+  return href ? (
+    <NextLink
+      href={href}
+      data-active={active}
+      aria-current={active ? "page" : undefined}
+      className={listButton}
     >
-      {href ? (
-        <NextLink href={href}>{children}</NextLink>
-      ) : (
-        <button type="button">{children}</button>
-      )}
-    </SidebarMenuButton>
+      {children}
+    </NextLink>
+  ) : (
+    <button type="button" data-active={active} className={listButton}>
+      {children}
+    </button>
   );
 }
 
 /**
  * Hover-revealed `…` of a list row. A solid backdrop with a gradient to its
- * left covers the row's meta; the 36px row re-centers it and keeps the ring inset.
+ * left covers the row's meta.
  */
 export function SidebarPanelListAction({
   className,
   ...props
-}: Omit<React.ComponentProps<typeof SidebarMenuAction>, "children">) {
+}: Omit<React.ComponentProps<"button">, "children">) {
   return (
-    <SidebarMenuAction
-      showOnHover
+    <button
+      type="button"
+      data-slot="sidebar-panel-list-action"
       className={cn(
-        "bg-sidebar-accent before:from-sidebar-accent -translate-y-1/2 peer-data-[size=default]/menu-button:top-1/2 before:absolute before:inset-y-0 before:right-full before:-left-6 before:bg-gradient-to-l before:to-transparent focus-visible:ring-inset",
+        "bg-accent before:from-accent text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1 right-1 flex size-6 items-center justify-center rounded-md outline-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-gradient-to-l before:to-transparent focus-visible:ring-3 pointer-fine:opacity-0 pointer-fine:group-focus-within/item:opacity-100 pointer-fine:group-hover/item:opacity-100 pointer-fine:data-[state=open]:opacity-100 [&_svg]:size-4",
         className,
       )}
       {...props}
     >
       <More />
       <span className="sr-only">More</span>
-    </SidebarMenuAction>
+    </button>
+  );
+}
+
+export function SidebarPanelFooterButton({
+  className,
+  ...props
+}: React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      data-slot="sidebar-panel-footer-button"
+      variant="ghost"
+      size="sm"
+      className={cn(
+        "text-muted-foreground hover:text-foreground w-full justify-start",
+        className,
+      )}
+      {...props}
+    />
   );
 }

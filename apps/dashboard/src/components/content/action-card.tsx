@@ -1,5 +1,4 @@
 import {
-  Card,
   CardContent,
   CardDescription,
   CardFooter,
@@ -8,6 +7,8 @@ import {
 } from "@openstatus/ui/components/ui/card";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
+
+import { Card } from "@/components/common/card/card";
 
 export function ActionCard({
   children,
@@ -23,7 +24,7 @@ export function ActionCard({
   return (
     <Card
       className={cn(
-        "group/action-card gap-4 py-4 shadow-none",
+        "group/action-card gap-4 py-4",
         fill && "h-full w-full",
         dashed && "border-dashed",
         className,

@@ -230,7 +230,8 @@ export function ComposerTextarea({
 }) {
   const focusOnMount = useComposedRefs(ref, useFocusOnMount());
   return (
-    <TabsContent value="write">
+    // the textarea is the stop; Radix would make the panel one too
+    <TabsContent value="write" tabIndex={-1}>
       <InputGroupTextarea
         ref={focusOnMount}
         // leading-6 matches prose-sm so text sits where the preview renders it;
@@ -273,7 +274,7 @@ export function ComposerPreview({
         // focusable so the hotkey can flip back without a pointer
         tabIndex={-1}
         className={cn(
-          "prose prose-sm dark:prose-invert min-h-24 max-w-none px-4 py-3 outline-none in-data-[size=lg]:min-h-96",
+          "prose prose-sm dark:prose-invert prose-code:before:content-none prose-code:after:content-none min-h-24 max-w-none px-4 py-3 outline-none in-data-[size=lg]:min-h-96",
           scroll && SCROLL,
           className,
         )}

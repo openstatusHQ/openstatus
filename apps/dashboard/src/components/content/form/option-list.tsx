@@ -1,7 +1,6 @@
 "use client";
 
 import { Search } from "@openstatus/icons";
-import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   InputGroup,
@@ -13,7 +12,7 @@ import { cn } from "@openstatus/ui/lib/utils";
 import { useId, useState } from "react";
 
 import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
-import { TagDot } from "@/components/content/form/monitor";
+import { Tag } from "@/components/common/tag/tag";
 import {
   OptionCard,
   OptionCardText,
@@ -155,14 +154,13 @@ export function OptionList<T extends OptionId = number>({
             ) : null}
             {leaf.label}
             {leaf.tags?.map((tag) => (
-              <Badge
+              <Tag
                 key={tag.name}
-                variant="outline"
-                className="gap-1.5 rounded-full font-normal"
+                color={tag.color}
+                className="text-muted-foreground text-xs font-normal"
               >
-                <TagDot color={tag.color} size="sm" />
                 {tag.name}
-              </Badge>
+              </Tag>
             ))}
           </span>
           {leaf.description ? (

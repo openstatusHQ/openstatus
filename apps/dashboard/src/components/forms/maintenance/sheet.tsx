@@ -71,7 +71,7 @@ export function FormSheetMaintenance({
         <FormSheetFooter>
           {defaultValues ? (
             <FormSheetFooterInfo>
-              Last Updated {/* TODO: use updatedAt */}
+              Last updated {/* TODO: use updatedAt */}
               <Text as="time">{defaultValues.startDate.toLocaleString()}</Text>
             </FormSheetFooterInfo>
           ) : null}

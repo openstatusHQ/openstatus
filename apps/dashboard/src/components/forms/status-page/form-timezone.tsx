@@ -192,6 +192,7 @@ export function FormTimezone({
             <FormCardFooterInfo>Defaults to UTC.</FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="timezone"
                 type="button"
@@ -203,7 +204,7 @@ export function FormTimezone({
                 </Link>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

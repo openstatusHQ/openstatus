@@ -82,7 +82,7 @@ export function Client() {
     <SectionGroup>
       <SectionHeaderRow>
         <SectionHeader>
-          <SectionTitle>Private Locations</SectionTitle>
+          <SectionTitle>Private locations</SectionTitle>
           <SectionDescription>
             Create and manage your private locations.
           </SectionDescription>
@@ -99,13 +99,14 @@ export function Client() {
               <Lock />
               Create private location
             </Button>
-          ) : (
+          ) : privateLocations.length ? (
+            // while the list is empty its empty state carries the action
             <FormSheetPrivateLocationCreate monitors={monitors ?? []}>
               <Button data-section="action" size="sm">
                 Create private location
               </Button>
             </FormSheetPrivateLocationCreate>
-          )}
+          ) : null}
         </SectionHeaderActions>
       </SectionHeaderRow>
       <Section id="private-locations-table">

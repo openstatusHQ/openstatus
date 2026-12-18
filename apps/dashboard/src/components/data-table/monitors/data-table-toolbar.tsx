@@ -1,7 +1,6 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Tag } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
@@ -39,8 +38,8 @@ export function MonitorDataTableToolbar({
           options={tags.map((tag) => ({
             label: tag.name,
             value: tag.id,
+            color: tag.color,
           }))}
-          icon={Tag}
         />
       )}
       {isFiltered && (

@@ -104,6 +104,7 @@ export function ComponentEditorHandle({
 }: Omit<React.ComponentProps<typeof SortableItemHandle>, "children">) {
   return (
     <SortableItemHandle
+      aria-label="Drag to reorder"
       className={cn("row-span-2 self-center sm:row-span-1", className)}
       {...props}
     >
@@ -311,6 +312,7 @@ export function ComponentEditorDeleteButton({
       type="button"
       variant="ghost"
       size="icon"
+      aria-label="Delete"
       className={cn(
         "text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 [&_svg]:text-destructive [&_svg]:size-4",
         className,

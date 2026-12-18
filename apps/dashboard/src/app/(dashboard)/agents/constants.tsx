@@ -19,13 +19,13 @@ export const AGENT_TABS: {
 }[] = [
   {
     value: "slack",
-    label: "Slack Agent",
+    label: "Slack agent",
     icon: withSize(SlackIcon),
     docs: "https://www.openstatus.dev/docs/guides/how-to-setup-slack-agent",
   },
   {
     value: "mcp",
-    label: "MCP Server",
+    label: "MCP server",
     icon: withSize(ModelContextProtocolIcon),
     docs: "https://www.openstatus.dev/docs/reference/mcp-server",
   },

@@ -181,9 +181,7 @@ export function NavPeekContent({
       container={container ?? undefined}
       side={isMobile ? "bottom" : "right"}
       align="start"
-      // py-1.5 + 1px border: the search lands on the trigger's row
-      alignOffset={isMobile ? 0 : -7}
-      sideOffset={isMobile ? 4 : 8}
+      sideOffset={4}
       // px-1 + the rows' px-2 puts text 12px in, like the sidebar;
       // 514px is the search plus 13 rows, then the list scrolls
       className={cn(

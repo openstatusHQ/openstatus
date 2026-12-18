@@ -3,6 +3,8 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { cn } from "@openstatus/ui/lib/utils";
 
+import { InlineControlGroup } from "@/components/common/inline/control";
+
 /** The row of filters above a table; wraps on a narrow screen. */
 export function DataTableFilterBar({
   className,
@@ -15,7 +17,7 @@ export function DataTableFilterBar({
       className={cn("flex items-center justify-between", className)}
       {...props}
     >
-      <div className="flex flex-1 flex-wrap items-center gap-2">{children}</div>
+      <InlineControlGroup className="flex-1">{children}</InlineControlGroup>
     </div>
   );
 }
@@ -39,7 +41,10 @@ export function DataTableFilterReset({
   return (
     <Button
       variant="ghost"
-      className={cn("h-8 px-2 lg:px-3", className)}
+      className={cn(
+        "text-muted-foreground h-7 px-1.5 font-normal pointer-coarse:h-11",
+        className,
+      )}
       {...props}
     >
       Reset

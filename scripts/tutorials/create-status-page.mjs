@@ -26,7 +26,7 @@ export default async function ({
   await warm(["/status-pages/create", `/status-pages/${pages.main}/edit`]);
 
   await start("/status-pages", "Open Status Pages");
-  await click(page.getByRole("link", { name: "Create Status Page" }).first());
+  await click(page.getByRole("link", { name: "Create status page" }).first());
   await page.waitForURL("**/status-pages/create");
   await settle();
 

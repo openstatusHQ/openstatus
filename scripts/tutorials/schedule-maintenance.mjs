@@ -27,18 +27,18 @@ export default async function ({
   await warm([`/status-pages/${id}/maintenances`]);
 
   await start(`/status-pages/${id}/maintenances`, "Plan ahead in Maintenances");
-  const maintenance = await sheet("Create Maintenance", "Maintenance");
+  const maintenance = await sheet("Create maintenance", "Maintenance");
   await maintenance.fill("Title", TITLE);
 
   step("Pick the window");
   const day = pickableDay();
   await pickDateTime(
-    maintenance.locator.getByRole("button", { name: "Start Date" }),
+    maintenance.locator.getByRole("button", { name: "Start date" }),
     day,
     "22:00",
   );
   await pickDateTime(
-    maintenance.locator.getByRole("button", { name: "End Date" }),
+    maintenance.locator.getByRole("button", { name: "End date" }),
     day,
     "23:30",
   );

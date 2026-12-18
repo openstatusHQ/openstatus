@@ -19,18 +19,18 @@ describe("navigationGroup", () => {
       "Overview",
       "Assistant",
       "Monitors",
-      "Maintenance Windows",
-      "Private Locations",
+      "Maintenance windows",
+      "Private locations",
       "Incidents",
       "Notifications",
       "On-call",
-      "Status Pages",
+      "Status pages",
       "Agents",
-      "Slack Agent",
+      "Slack agent",
       "MCP",
       "Playbooks",
       "Developers",
-      "API Keys",
+      "API keys",
       "CLI",
     ]);
   });
@@ -62,7 +62,7 @@ describe("navigationGroup", () => {
     const items = navigationGroup().items;
     const keywords = (label: string) =>
       items.find((i) => i.label === label)?.keywords ?? [];
-    expect(keywords("API Keys")).toEqual(
+    expect(keywords("API keys")).toEqual(
       expect.arrayContaining(["api key", "token", "terraform"]),
     );
     expect(keywords("CLI")).toContain("terminal");
@@ -98,17 +98,17 @@ describe("createStatusReportItem / createMaintenanceItem", () => {
   });
 
   it("uses a distinct value when scoped so it never collides with the root item", () => {
-    expect(createStatusReportItem().value).toBe("Create Status Report");
+    expect(createStatusReportItem().value).toBe("Create status report");
     expect(createStatusReportItem(7).value).toBe("create-status-report");
-    expect(createMaintenanceItem().value).toBe("Create Maintenance");
+    expect(createMaintenanceItem().value).toBe("Create maintenance");
     expect(createMaintenanceItem(7).value).toBe("create-maintenance");
   });
 });
 
 describe("createGroup", () => {
-  it("leads with Declare Incident", () => {
+  it("leads with Declare incident", () => {
     const [first] = createGroup().items;
-    expect(first.label).toBe("Declare Incident");
+    expect(first.label).toBe("Declare incident");
     expect(first.action).toEqual({
       type: "sheet",
       sheet: { sheet: "declare-incident" },
@@ -133,7 +133,7 @@ describe("settingsGroup", () => {
 
   it("deep-links to settings anchors", () => {
     const members = settingsGroup().items.find(
-      (i) => i.label === "Team Members",
+      (i) => i.label === "Team members",
     );
     expect(members?.action).toEqual({
       type: "navigate",

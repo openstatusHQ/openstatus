@@ -35,7 +35,7 @@ export default function NotFound() {
         gap="4"
       >
         <ErrorPanelButton variant="outline" onClick={router.back}>
-          Go Back
+          Go back
         </ErrorPanelButton>
         <Button size="lg" asChild>
           <Link href="/">Home</Link>

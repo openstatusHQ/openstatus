@@ -18,7 +18,7 @@ export function WorkspaceSummary({
       </div>
       <div className="grid min-w-0 text-sm leading-tight">
         <div className="truncate font-medium">
-          {name || "Untitled Workspace"}
+          {name || "Untitled workspace"}
         </div>
         <div className="truncate text-xs">
           <span className="font-commit-mono tracking-tight">{slug}</span>{" "}

@@ -116,7 +116,7 @@ export function Client() {
   return (
     <SectionGroup>
       <SectionHeader>
-        <SectionTitle>Audit Logs</SectionTitle>
+        <SectionTitle>Audit logs</SectionTitle>
         <SectionDescription>
           Track mutating actions taken against your workspace from the last 14
           days.

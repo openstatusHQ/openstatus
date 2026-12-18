@@ -23,33 +23,31 @@ export function Breadcrumb() {
 
   return (
     <NavBreadcrumb
-      items={[
-        { type: "link", label: "Agents", href: "/agents/slack", icon: Agent },
-        ...(currentTab && slug
+      // on a tab the trail is the section alone: the tabs below name the view
+      items={
+        currentTab && slug
           ? [
               {
-                type: "link" as const,
+                type: "link",
+                label: "Agents",
+                href: "/agents/slack",
+                icon: Agent,
+              },
+              {
+                type: "link",
                 label: currentTab.label,
                 href: "/agents/playbooks",
                 icon: currentTab.icon,
               },
               {
-                type: "page" as const,
+                type: "page",
                 label:
                   playbooks?.find((p) => p.slug === slug)?.title ??
                   playbookDefaultTitle(slug),
               },
             ]
-          : currentTab
-            ? [
-                {
-                  type: "page" as const,
-                  label: currentTab.label,
-                  icon: currentTab.icon,
-                },
-              ]
-            : []),
-      ]}
+          : [{ type: "page", label: "Agents", icon: Agent }]
+      }
     />
   );
 }

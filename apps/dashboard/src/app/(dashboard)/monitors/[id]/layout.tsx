@@ -16,6 +16,7 @@ import {
 
 import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
+import { Sidebar } from "./sidebar";
 import { Tabs } from "./tabs";
 
 export default async function Layout({
@@ -41,6 +42,12 @@ export default async function Layout({
     );
   }
 
+  // The client can hold this query without data at hydration: seed it, or
+  // server and client disagree.
+  const heartbeat = queryClient.getQueryData(
+    trpc.monitor.heartbeat.queryKey({ id: monitorId }),
+  );
+
   return (
     <HydrateClient>
       <AppPage>
@@ -50,11 +57,15 @@ export default async function Layout({
             <Breadcrumb />
           </AppHeaderContent>
           <AppHeaderActions>
-            <NavActions />
+            <NavActions initialHeartbeat={heartbeat} />
           </AppHeaderActions>
         </AppHeader>
         <Tabs />
-        <AppPageMain>{children}</AppPageMain>
+        <AppPageMain>
+          {children}
+          {/* every tab, logs and edit included: the header toggle keeps its place */}
+          <Sidebar />
+        </AppPageMain>
       </AppPage>
     </HydrateClient>
   );

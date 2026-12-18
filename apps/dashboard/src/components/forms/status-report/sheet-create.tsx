@@ -117,7 +117,7 @@ export function FormSheetStatusReportCreate({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report</FormSheetTitle>
+          <FormSheetTitle>Status report</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>
@@ -125,7 +125,7 @@ export function FormSheetStatusReportCreate({
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
             <FormSheetSection>
-              <Label htmlFor="status-page-select">Status Page</Label>
+              <Label htmlFor="status-page-select">Status page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
                 onValueChange={(value) => setSelectedPageId(Number(value))}

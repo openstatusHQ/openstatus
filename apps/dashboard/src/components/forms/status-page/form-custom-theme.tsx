@@ -123,7 +123,7 @@ export function FormCustomTheme({
         <FormCard id="custom-theme">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
-            <FormCardTitle>Custom Theme</FormCardTitle>
+            <FormCardTitle>Custom theme</FormCardTitle>
             <FormCardDescription>
               Override the selected theme&apos;s CSS variables with your own
               values for light and dark mode.
@@ -184,12 +184,13 @@ export function FormCustomTheme({
                 rel="noreferrer"
                 target="_blank"
               >
-                Status Page Reference
+                status page reference
               </Link>
               .
             </FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="custom-theme"
                 type="button"
@@ -201,7 +202,7 @@ export function FormCustomTheme({
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

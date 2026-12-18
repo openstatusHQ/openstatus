@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
+import { TagList, TagMark } from "@/components/common/tag/tag";
 import {
   FormCard,
   FormCardContent,
@@ -36,12 +37,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
-import {
-  TagBadge,
-  TagCommandList,
-  TagDot,
-  TagStack,
-} from "@/components/content/form/monitor";
+import { TagCommandList } from "@/components/content/form/monitor";
 import {
   FormComboboxCheck,
   FormComboboxContent,
@@ -151,17 +147,11 @@ export function FormTags({
                     <PopoverTrigger asChild>
                       <FormControl>
                         <FormComboboxTrigger empty={!field.value?.length}>
-                          <TagStack>
-                            {field.value.length ? (
-                              field.value.map((tag) => (
-                                <TagBadge key={tag.id} color={tag.color}>
-                                  {tag.name}
-                                </TagBadge>
-                              ))
-                            ) : (
-                              <Text tone="muted">No tags selected</Text>
-                            )}
-                          </TagStack>
+                          {field.value.length ? (
+                            <TagList tags={field.value} />
+                          ) : (
+                            <Text tone="muted">No tags selected</Text>
+                          )}
                         </FormComboboxTrigger>
                       </FormControl>
                     </PopoverTrigger>
@@ -199,7 +189,7 @@ export function FormTags({
                                   }
                                 }}
                               >
-                                <TagDot color={tag.color} size="md" />
+                                <TagMark color={tag.color} />
                                 {tag.name}
                                 <FormComboboxCheck
                                   selected={field.value
@@ -230,7 +220,7 @@ export function FormTags({
                   })),
                 }}
               >
-                <Button variant="outline">Edit Tags</Button>
+                <Button variant="outline">Edit tags</Button>
               </FormSheetMonitorTag>
             </Stack>
           </FormCardContent>
@@ -246,7 +236,12 @@ export function FormTags({
               </Link>{" "}
               and how to use them.
             </FormCardFooterInfo>
-            <Button type="submit" form="monitor-tags-form" disabled={isPending}>
+            <Button
+              size="sm"
+              type="submit"
+              form="monitor-tags-form"
+              disabled={isPending}
+            >
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

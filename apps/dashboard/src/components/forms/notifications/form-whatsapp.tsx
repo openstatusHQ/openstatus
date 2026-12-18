@@ -198,7 +198,7 @@ export function FormWhatsApp({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

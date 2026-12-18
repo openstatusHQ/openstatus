@@ -2,17 +2,15 @@
 
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import {
-  InlineControlButton,
+  InlineSelectTrigger,
   InlineSelectItem,
+  InlineSelectContent,
 } from "@/components/common/inline/control";
 import { PERCENTILES } from "@/data/metrics.client";
 
@@ -31,21 +29,18 @@ export function DropdownPercentile() {
         setPercentile(value as (typeof PERCENTILES)[number])
       }
     >
-      <SelectTrigger asChild>
-        <InlineControlButton capitalize>
-          <SelectValue />
-        </InlineControlButton>
-      </SelectTrigger>
-      <SelectContent position="item-aligned">
+      <InlineSelectTrigger label="Percentile" capitalize>
+        <SelectValue />
+      </InlineSelectTrigger>
+      <InlineSelectContent>
         <SelectGroup>
-          <SelectLabel>Percentile</SelectLabel>
           {PERCENTILES.map((item) => (
             <InlineSelectItem key={item} value={item} capitalize>
               {item}
             </InlineSelectItem>
           ))}
         </SelectGroup>
-      </SelectContent>
+      </InlineSelectContent>
     </Select>
   );
 }

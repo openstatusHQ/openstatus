@@ -44,7 +44,7 @@ export function ExportCodeDialog(props: DialogProps) {
     <Dialog {...props}>
       <DialogContentScroll>
         <DialogHeader>
-          <DialogTitle>Export Configuration</DialogTitle>
+          <DialogTitle>Export configuration</DialogTitle>
           <DialogDescription>
             Export and manage your monitor configuration using Infra as Code.
           </DialogDescription>

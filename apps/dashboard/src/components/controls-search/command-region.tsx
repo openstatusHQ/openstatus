@@ -21,6 +21,7 @@ import { parseAsArrayOf, parseAsString, useQueryState } from "nuqs";
 import {
   InlineCommandCheck,
   InlineCommandContent,
+  InlineCommandMeta,
   InlineControlButton,
 } from "@/components/common/inline/control";
 import { IconCloudProvider } from "@/components/common/monitor/icon-cloud-provider";
@@ -58,19 +59,21 @@ export function CommandRegion({
   );
 
   const limited = workspace?.plan === "free";
+  // private locations are selectable regions too
+  const total = regions.length + (privateLocations?.length ?? 0);
 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <InlineControlButton>
-          {selectedRegions.length === regions.length
-            ? "All Regions"
-            : `${selectedRegions.length} Regions`}
+        <InlineControlButton label="Regions">
+          {selectedRegions.length === total
+            ? "All"
+            : `${selectedRegions.length} of ${total}`}
         </InlineControlButton>
       </PopoverTrigger>
       <InlineCommandContent align="start">
         <Command>
-          <CommandInput placeholder="Search region..." disabled={limited} />
+          <CommandInput placeholder="Search regions…" disabled={limited} />
           <CommandList>
             <CommandGroup forceMount>
               <CommandItem
@@ -96,6 +99,8 @@ export function CommandRegion({
                 value="select-all"
                 disabled={limited}
               >
+                {/* an empty check slot, so the text starts where the rows' does */}
+                <InlineCommandCheck checked={false} />
                 Toggle selection
               </CommandItem>
             </CommandGroup>
@@ -130,18 +135,20 @@ export function CommandRegion({
                           );
                         }}
                       >
-                        <Text>{region.flag}</Text>
-                        <IconCloudProvider
-                          provider={region.provider}
-                          size="sm"
+                        <InlineCommandCheck
+                          checked={selectedRegions.includes(region.code)}
                         />
                         <Text font="mono">{formatRegionCode(region.code)}</Text>
                         <Text tone="muted" truncate size="xs">
                           {region.location}
                         </Text>
-                        <InlineCommandCheck
-                          checked={selectedRegions.includes(region.code)}
-                        />
+                        <InlineCommandMeta>
+                          <IconCloudProvider
+                            provider={region.provider}
+                            size="sm"
+                          />
+                          <Text>{region.flag}</Text>
+                        </InlineCommandMeta>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -149,7 +156,7 @@ export function CommandRegion({
               },
             )}
             {privateLocations && privateLocations.length > 0 ? (
-              <CommandGroup heading="Private Locations">
+              <CommandGroup heading="Private locations">
                 {privateLocations.map((location) => {
                   const metadata = getMetadataEntries(location.metadata);
                   const keywords = [location.name, ...metadata.flat()];
@@ -167,21 +174,23 @@ export function CommandRegion({
                         );
                       }}
                     >
-                      <Icon icon={Globe} size="3" />
-                      <Text truncate font="mono">
-                        {location.name}
-                      </Text>
-                      {metadata.length > 0 ? (
-                        <TableCellMetadata
-                          value={location.metadata}
-                          maxEntries={2}
-                        />
-                      ) : null}
                       <InlineCommandCheck
                         checked={selectedRegions.includes(
                           location.id.toString(),
                         )}
                       />
+                      <Text truncate font="mono">
+                        {location.name}
+                      </Text>
+                      <InlineCommandMeta>
+                        {metadata.length > 0 ? (
+                          <TableCellMetadata
+                            value={location.metadata}
+                            maxEntries={2}
+                          />
+                        ) : null}
+                        <Icon icon={Globe} size="3" />
+                      </InlineCommandMeta>
                     </CommandItem>
                   );
                 })}

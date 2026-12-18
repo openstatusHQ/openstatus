@@ -34,10 +34,10 @@ export function CreateEventButtonGroup() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setMaintenanceOpen(true)}>
-              Create Maintenance
+              Create maintenance
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setIncidentOpen(true)}>
-              Declare Incident
+              Declare incident
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

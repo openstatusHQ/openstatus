@@ -123,7 +123,7 @@ export function DataTableBasicsHTTP({
           {regionConfig?.location} {regionConfig?.flag}
         </Text>
       </KeyValueTableRow>
-      <KeyValueTableRow label="Cloud Provider" inline>
+      <KeyValueTableRow label="Cloud provider" inline>
         <IconCloudProvider provider={regionConfig?.provider} nudge />
         <Text tone="muted">{regionConfig?.provider}</Text>
       </KeyValueTableRow>
@@ -349,7 +349,7 @@ function BasicsLocationRows({
         {regionConfig?.flag} {regionConfig?.code}{" "}
         <Text tone="muted">{regionConfig?.location}</Text>
       </BasicsRow>
-      <BasicsRow label="Cloud Provider" inline>
+      <BasicsRow label="Cloud provider" inline>
         <IconCloudProvider provider={regionConfig?.provider} nudge />
         <Text tone="muted">{regionConfig?.provider}</Text>
       </BasicsRow>
@@ -370,7 +370,7 @@ function BasicsErrorMessageRows({
 }) {
   if (!errorMessage) return null;
 
-  return <BasicsPreRows title="Error Message">{errorMessage}</BasicsPreRows>;
+  return <BasicsPreRows title="Error message">{errorMessage}</BasicsPreRows>;
 }
 
 export function DataTableBasicsTCP({
@@ -464,7 +464,7 @@ export function DataTableBasicsICMP({
       <BasicsRow label="Packets">
         {data.packetsReceived} / {data.packetsSent} received
       </BasicsRow>
-      <BasicsRow label="Packet Loss">{formatPercentage(packetLoss)}</BasicsRow>
+      <BasicsRow label="Packet loss">{formatPercentage(packetLoss)}</BasicsRow>
       <BasicsLocationRows data={data} privateLocations={privateLocations} />
       <BasicsErrorMessageRows errorMessage={data?.errorMessage} />
     </BasicsTable>
@@ -491,7 +491,7 @@ export function DataTableBasicsGRPC({
           <Text tone="muted">overall server health</Text>
         )}
       </BasicsRow>
-      <BasicsRow label="Serving Status">
+      <BasicsRow label="Serving status">
         {data.servingStatus ?? <Text tone="muted">no answer</Text>}
       </BasicsRow>
       <BasicsRow label="gRPC Code">

@@ -54,8 +54,8 @@ export function incidentScopeGroups({
       key: "incident",
       items: [
         {
-          value: "Open Incident",
-          label: "Open Incident",
+          value: "Open incident",
+          label: "Open incident",
           icon: NAV.incidents.icon,
           action: { type: "navigate", href: `/incidents/${page.id}` },
         },
@@ -70,6 +70,6 @@ export function incidentScopeGroups({
         })),
       ],
     },
-    { heading: "Status Report", key: "report", items: reportItems },
+    { heading: "Status report", key: "report", items: reportItems },
   ];
 }

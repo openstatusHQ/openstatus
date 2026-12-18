@@ -161,7 +161,7 @@ export function FormMaintenanceUpdate({
                 name="notifySubscribers"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notify Subscribers</FormLabel>
+                    <FormLabel>Notify subscribers</FormLabel>
                     <FormControl>
                       <Stack direction="row" align="center" gap="2">
                         <Checkbox

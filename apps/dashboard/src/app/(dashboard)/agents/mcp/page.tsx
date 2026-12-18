@@ -312,7 +312,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="mcp-server">
         <SectionHeader>
-          <SectionTitle>MCP Server</SectionTitle>
+          <SectionTitle>MCP server</SectionTitle>
           <SectionDescription>
             Connect Claude, ChatGPT, Cursor or any Model Context Protocol client
             to read and manage your status pages, reports and maintenances, and
@@ -368,7 +368,7 @@ export default function Page() {
             <Text as="strong">Settings &gt; Integrations</Text> as a connected
             app. Check which apps have access and revoke them at any time.
           </Text>
-          <NoteButton variant="default" asChild>
+          <NoteButton variant="outline" asChild>
             <NextLink href="/settings/integrations#connected-apps">
               View connected apps
             </NextLink>

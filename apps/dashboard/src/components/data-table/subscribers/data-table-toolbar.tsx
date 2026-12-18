@@ -1,7 +1,6 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Success, Globe } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
@@ -59,7 +58,6 @@ export function SubscribersDataTableToolbar({
           column={table.getColumn("status")}
           title="Status"
           options={statusOptions}
-          icon={Success}
         />
       )}
       {table.getColumn("source") && sourceOptions.length > 0 && (
@@ -67,7 +65,6 @@ export function SubscribersDataTableToolbar({
           column={table.getColumn("source")}
           title="Source"
           options={sourceOptions}
-          icon={Globe}
         />
       )}
       {isFiltered && (

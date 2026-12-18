@@ -41,7 +41,7 @@ export function AgentPromptButton({
       variant="outline"
       size="sm"
       data-slot="agent-prompt-button"
-      className={cn("gap-2", block && "w-full shrink-0", className)}
+      className={cn("max-w-full gap-2", block && "w-full shrink-0", className)}
       onClick={copyPrompt}
       {...props}
     >
@@ -55,7 +55,8 @@ export function AgentPromptButton({
           </span>
         ))}
       </span>
-      {children}
+      {/* a narrow column truncates the label rather than the page scrolling */}
+      <span className="min-w-0 truncate">{children}</span>
       {isCopied ? (
         <Check className="text-muted-foreground ml-auto" />
       ) : (

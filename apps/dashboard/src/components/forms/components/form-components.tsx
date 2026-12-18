@@ -536,7 +536,7 @@ export function FormComponents({
                   type="button"
                   onClick={handleAddGroup}
                 >
-                  Add Component Group
+                  Add component group
                 </Button>
                 <FormField
                   control={form.control}
@@ -547,7 +547,7 @@ export function FormComponents({
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <ComponentEditorAddButton>
-                            Add Component
+                            Add component
                           </ComponentEditorAddButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
@@ -570,12 +570,12 @@ export function FormComponents({
                               }}
                             >
                               <Icon icon={Unlinked} tone="muted" />
-                              Add Static Component
+                              Add static component
                             </DropdownMenuItem>
                             <DropdownMenuSub>
                               <ComponentEditorSubTrigger>
                                 <Icon icon={Linked} tone="muted" />
-                                Add Monitor Component
+                                Add monitor component
                               </ComponentEditorSubTrigger>
                               <ComponentEditorSubContent>
                                 <Command>
@@ -644,7 +644,7 @@ export function FormComponents({
                             </DropdownMenuSub>
                             <DropdownMenuItem disabled>
                               <Icon icon={Plug} tone="muted" />
-                              Add Third-Party Component
+                              Add third-party component
                             </DropdownMenuItem>
                           </DropdownMenuGroup>
                         </DropdownMenuContent>
@@ -728,7 +728,7 @@ export function FormComponents({
                 </Link>
                 .
               </FormCardFooterInfo>
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             </FormCardFooter>
@@ -869,7 +869,7 @@ function ComponentRow({
             {component.monitor.name}
           </ComponentEditorSource>
         ) : (
-          <ComponentEditorSource>Static Component</ComponentEditorSource>
+          <ComponentEditorSource>Static component</ComponentEditorSource>
         )}
       </ComponentEditorCell>
       <ComponentEditorCell kind="actions">
@@ -892,7 +892,7 @@ function ComponentRow({
         </ComponentEditorCellStart>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <ComponentEditorDeleteButton />
+            <ComponentEditorDeleteButton aria-label="Delete component" />
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -1031,7 +1031,7 @@ function ComponentGroupRow({
               <ComponentEditorField>
                 <FormLabelHidden>Group name</FormLabelHidden>
                 <FormControl>
-                  <ComponentEditorInput placeholder="Group Name" {...field} />
+                  <ComponentEditorInput placeholder="Group name" {...field} />
                 </FormControl>
                 <FormMessage />
               </ComponentEditorField>
@@ -1048,7 +1048,7 @@ function ComponentGroupRow({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <ComponentEditorAddButton>
-                    Add Component
+                    Add component
                   </ComponentEditorAddButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
@@ -1074,12 +1074,12 @@ function ComponentGroupRow({
                       }}
                     >
                       <Icon icon={Unlinked} tone="muted" />
-                      Add Static Component
+                      Add static component
                     </DropdownMenuItem>
                     <DropdownMenuSub>
                       <ComponentEditorSubTrigger>
                         <Icon icon={Linked} tone="muted" />
-                        Add Monitor Component
+                        Add monitor component
                       </ComponentEditorSubTrigger>
                       <ComponentEditorSubContent>
                         <Command>
@@ -1142,7 +1142,7 @@ function ComponentGroupRow({
                     </DropdownMenuSub>
                     <DropdownMenuItem disabled>
                       <Icon icon={Plug} tone="muted" />
-                      Add Third-Party Component
+                      Add third-party component
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
@@ -1173,6 +1173,7 @@ function ComponentGroupRow({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <ComponentEditorDeleteButton
+                aria-label="Delete group"
                 // NOTE: delete directly if no components are in the group
                 {...(data.length === 0
                   ? { onClick: () => onDeleteGroup(group.id) }
