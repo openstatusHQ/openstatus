@@ -67,12 +67,14 @@ export function InlineFixture() {
         <NavMenuMeta>acme</NavMenuMeta>
       </Stack>
       <NavMenuHeader>
-        <Text size="sm" weight="medium">
-          Maximilian Kaske
-        </Text>
-        <Text size="xs" tone="muted">
-          max@openstatus.dev
-        </Text>
+        <Stack gap="0">
+          <Text size="sm" weight="medium">
+            Maximilian Kaske
+          </Text>
+          <Text size="xs" tone="muted">
+            max@openstatus.dev
+          </Text>
+        </Stack>
       </NavMenuHeader>
       <Stack direction="row" gap="2" align="center">
         <RowCheck checked />

@@ -14,7 +14,7 @@ export function TabsStack({
   return (
     <Tabs
       className={cn(
-        "flex min-w-0 flex-col gap-3 *:data-[slot=tabs-list]:max-w-full *:data-[slot=tabs-list]:[scrollbar-width:none] *:data-[slot=tabs-list]:justify-start *:data-[slot=tabs-list]:overflow-x-auto *:data-[slot=tabs-list]:overscroll-x-contain",
+        "flex min-w-0 flex-col gap-3 *:data-[slot=tabs-list]:max-w-full *:data-[slot=tabs-list]:[scrollbar-width:none] *:data-[slot=tabs-list]:justify-start *:data-[slot=tabs-list]:overflow-x-auto *:data-[slot=tabs-list]:overscroll-x-contain *:data-[slot=tabs-list]:[&::-webkit-scrollbar]:hidden",
         className,
       )}
       {...props}
