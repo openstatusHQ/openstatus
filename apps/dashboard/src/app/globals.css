@@ -22,6 +22,9 @@
 :root {
   --shell: oklch(0.975 0 0);
   --shell-accent: oklch(0.935 0 0);
+  /* the current tab: the same step from the card as a nav row is from the
+   * shell, or the same grey reads darker on white */
+  --tab-accent: oklch(0.96 0 0);
   --shell-card-shadow:
     0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04),
     0 4px 12px -6px rgb(0 0 0 / 0.06);
@@ -59,6 +62,7 @@
 .dark {
   --shell: oklch(0.1 0 0);
   --shell-accent: oklch(0.2 0 0);
+  --tab-accent: oklch(0.245 0 0);
   --shell-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
   --shell-sheet-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
   --pair-hover: color-mix(in oklab, var(--accent) 50%, transparent);
