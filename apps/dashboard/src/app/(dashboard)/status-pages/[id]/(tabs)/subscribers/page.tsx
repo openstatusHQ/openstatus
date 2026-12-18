@@ -152,7 +152,7 @@ export default function Page() {
                 }}
               >
                 {/* while the list is empty its empty state carries the action */}
-                {subscribers?.length ? (
+                {subscribers?.length !== 0 ? (
                   <Button variant="outline" size="sm">
                     <Add /> Add subscriber
                   </Button>

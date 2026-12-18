@@ -161,7 +161,7 @@ export function FormGoogleChat({
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
-                  Enter the phone number to send notifications to.
+                  Enter the Google Chat webhook URL to send notifications to.
                 </FormDescription>
               </FormItem>
             )}

@@ -53,16 +53,19 @@ type TagValue = { id?: number | string; name: string; color: string };
 
 /**
  * Tags side by side. Past `max` the rest fold into "+N", and hovering or
- * focusing it lists them.
+ * focusing it lists them. Inside a button, `overflow="count"` keeps "+N" plain
+ * text: a tooltip trigger there would be a button in a button.
  */
 export function TagList({
   tags,
   max = 3,
+  overflow = "tooltip",
   className,
   ...props
 }: Omit<React.ComponentProps<"span">, "children"> & {
   tags: TagValue[];
   max?: number;
+  overflow?: "tooltip" | "count";
 }) {
   const shown = tags.slice(0, max);
   const rest = tags.slice(max);
@@ -77,7 +80,12 @@ export function TagList({
           {tag.name}
         </Tag>
       ))}
-      {rest.length > 0 ? (
+      {rest.length > 0 && overflow === "count" ? (
+        <span className="text-muted-foreground shrink-0 font-mono text-xs">
+          +{rest.length}
+        </span>
+      ) : null}
+      {rest.length > 0 && overflow === "tooltip" ? (
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger className="text-muted-foreground focus-visible:ring-ring/50 shrink-0 rounded-sm font-mono text-xs outline-none focus-visible:ring-3">

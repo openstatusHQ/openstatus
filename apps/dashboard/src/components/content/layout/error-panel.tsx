@@ -5,8 +5,9 @@ const PANEL = {
   // inside the app shell's card, under an `AppHeader`: fills the rest of it
   // (and scrolls in it from md up), sidebar-toned, narrow
   app: {
-    main: "min-h-app-below-header flex w-full flex-1 flex-col items-center justify-center p-4 md:min-h-0 md:overflow-y-auto md:p-8",
-    card: "border-border bg-sidebar mx-auto w-full max-w-md rounded-lg border",
+    main: "min-h-app-below-header flex w-full flex-1 flex-col items-center p-4 md:min-h-0 md:overflow-y-auto md:p-8",
+    // auto margins centre it, and unlike `justify-center` keep a tall card scrollable
+    card: "border-border bg-sidebar m-auto w-full max-w-md rounded-lg border",
     body: "flex flex-col gap-6 p-6 sm:p-8",
   },
   // outside any layout: the whole document is the error

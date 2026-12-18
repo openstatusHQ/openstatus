@@ -148,9 +148,9 @@ export { RowCheck as InlineCommandCheck };
 export function InlineCommandMeta({
   className,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<"div">) {
   return (
-    <span
+    <div
       className={cn("ml-auto flex shrink-0 items-center gap-2", className)}
       {...props}
     />

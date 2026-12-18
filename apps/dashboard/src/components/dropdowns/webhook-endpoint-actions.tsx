@@ -47,8 +47,13 @@ export function useSetWebhookEndpointStatus(id: number) {
   const isPending =
     useIsMutating({
       mutationKey: trpc.webhookEndpoint.update.mutationKey(),
-      predicate: (mutation) =>
-        (mutation.state.variables as { id?: number } | undefined)?.id === id,
+      // a status change only: saving the edit sheet is not this action
+      predicate: ({ state }) => {
+        const variables = state.variables as
+          | { id?: number; status?: unknown }
+          | undefined;
+        return variables?.id === id && variables.status !== undefined;
+      },
     }) > 0;
   return {
     isPending,

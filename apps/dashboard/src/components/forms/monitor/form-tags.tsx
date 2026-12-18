@@ -148,7 +148,7 @@ export function FormTags({
                       <FormControl>
                         <FormComboboxTrigger empty={!field.value?.length}>
                           {field.value.length ? (
-                            <TagList tags={field.value} />
+                            <TagList tags={field.value} overflow="count" />
                           ) : (
                             <Text tone="muted">No tags selected</Text>
                           )}

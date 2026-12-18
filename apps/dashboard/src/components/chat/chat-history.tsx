@@ -2,7 +2,6 @@
 
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { useSidebar } from "@openstatus/ui/components/ui/sidebar";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 
@@ -12,6 +11,7 @@ import {
   ChatHistoryMore,
   ChatHistoryPanel,
 } from "@/components/content/chat/chat";
+import { useAppPanel } from "@/components/content/layout/app-panel";
 import { useTRPC } from "@/lib/trpc/client";
 
 const MAX_VISIBLE = 5;
@@ -19,7 +19,7 @@ const MAX_VISIBLE = 5;
 export function ChatHistory() {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.chatSession.list.queryOptions());
-  const { setOpen } = useSidebar();
+  const panel = useAppPanel();
   const sessions = data ?? [];
   const recent = sessions.slice(0, MAX_VISIBLE);
   const extra = Math.max(sessions.length - MAX_VISIBLE, 0);
@@ -46,7 +46,7 @@ export function ChatHistory() {
         ))}
       </Stack>
       {extra > 0 ? (
-        <ChatHistoryMore onClick={() => setOpen(true)}>
+        <ChatHistoryMore onClick={() => !panel.open && panel.toggle()}>
           {extra} more {extra === 1 ? "conversation" : "conversations"}
         </ChatHistoryMore>
       ) : null}

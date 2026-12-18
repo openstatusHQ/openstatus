@@ -102,6 +102,7 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
               <NavMenuItem
                 key={item.id}
                 mono
+                aria-current={item.id === workspace.id ? "true" : undefined}
                 onClick={() => {
                   switchWorkspace(item.slug);
                   setOpenMobile(false);

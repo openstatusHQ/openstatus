@@ -16,6 +16,7 @@ export function AppPageMain({
   const ref = useAppPageScroller();
   return (
     <main
+      {...props}
       ref={ref}
       data-slot="app-page-main"
       tabIndex={-1}
@@ -23,7 +24,6 @@ export function AppPageMain({
         "min-w-0 flex-1 outline-none md:min-h-0 md:[scrollbar-gutter:stable] md:overflow-y-auto md:overscroll-contain xl:mr-(--app-panel-offset)",
         className,
       )}
-      {...props}
     >
       {children}
     </main>

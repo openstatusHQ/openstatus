@@ -60,7 +60,10 @@ export function CommandRegion({
 
   const limited = workspace?.plan === "free";
   // private locations are selectable regions too
-  const total = regions.length + (privateLocations?.length ?? 0);
+  const listed = Object.values(groupByContinent)
+    .flat()
+    .filter((region) => regions.includes(region.code)).length;
+  const total = listed + (privateLocations?.length ?? 0);
 
   return (
     <Popover>

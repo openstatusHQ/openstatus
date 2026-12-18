@@ -56,7 +56,12 @@ export function AgentPromptButton({
         ))}
       </span>
       {/* a narrow column truncates the label rather than the page scrolling */}
-      <span className="min-w-0 truncate">{children}</span>
+      <span
+        className="min-w-0 truncate"
+        title={typeof children === "string" ? children : undefined}
+      >
+        {children}
+      </span>
       {isCopied ? (
         <Check className="text-muted-foreground ml-auto" />
       ) : (
