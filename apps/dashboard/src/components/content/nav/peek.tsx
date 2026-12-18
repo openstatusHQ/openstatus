@@ -12,6 +12,7 @@ import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
+import { searchFieldClassName } from "@/components/common/list/search";
 import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
 import { cn } from "@/lib/utils";
 
@@ -229,7 +230,8 @@ export function NavPeekSearch({
       ref={inputRef}
       data-slot="nav-peek-search"
       className={cn(
-        "bg-muted/50 placeholder:text-muted-foreground focus-visible:bg-muted font-commit-mono h-8 shrink-0 rounded-md px-2 text-sm tracking-tight outline-none",
+        searchFieldClassName,
+        "font-commit-mono h-8 shrink-0 tracking-tight",
         className,
       )}
       {...props}

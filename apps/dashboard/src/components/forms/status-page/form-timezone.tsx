@@ -7,7 +7,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@openstatus/ui/components/ui/command";
@@ -28,6 +27,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import {
   FormCard,
   FormCardContent,
@@ -154,7 +154,10 @@ export function FormTimezone({
                     </PopoverTrigger>
                     <FormComboboxContent>
                       <Command filter={timeZoneSearchScore}>
-                        <CommandInput placeholder="Search time zone..." />
+                        <SearchField
+                          variant="list"
+                          placeholder="Search time zone..."
+                        />
                         <CommandList>
                           <CommandEmpty>No time zone found.</CommandEmpty>
                           <CommandGroup>

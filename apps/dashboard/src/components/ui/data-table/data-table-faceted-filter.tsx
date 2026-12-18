@@ -2,7 +2,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
@@ -18,6 +17,7 @@ import {
   InlineCommandContent,
   InlineControlButton,
 } from "@/components/common/inline/control";
+import { SearchField } from "@/components/common/inline/search-field";
 import { TagMark } from "@/components/common/tag/tag";
 
 interface DataTableFacetedFilterProps<TData, TValue> {
@@ -59,7 +59,8 @@ export function DataTableFacetedFilter<TData, TValue>({
       </PopoverTrigger>
       <InlineCommandContent align="start">
         <Command>
-          <CommandInput
+          <SearchField
+            variant="list"
             placeholder={title ? `Search ${title.toLowerCase()}…` : "Search…"}
           />
           <CommandList>

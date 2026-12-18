@@ -125,7 +125,7 @@ to `0`; every other app uses the file as-is.
   row's icon, flag or colour dot and its facet count are pushed right
   (`InlineCommandMeta`, `InlineCommandCount`), the count in a fixed column
   so the marks line up. No checkbox square. The popover is
-  `InlineCommandContent` (250px) with a "Search …" input.
+  `InlineCommandContent` (250px) with a "Search …" `SearchField`.
   A single-select filter follows the same order through
   `InlineSelectContent`: it opens below its chip on the chip's left edge
   (never over it), the check leads, and it has no heading.
@@ -170,6 +170,14 @@ to `0`; every other app uses the file as-is.
   filter and select row is built from; the nav and filter parts are aliases.
   A pair's classes live in `components/common/inline/pair.ts` for the
   property line and the filter chip alike.
+- **A search field is a muted fill.** No icon. `SearchField`
+  (`components/common/inline/search-field.tsx`) is the one in a table's
+  filter bar (`bar`, 28px, rounded, with the focus ring) and on top of a
+  popover's list (`list`, 36px, edge to edge with a line under it: a rounded
+  fill there reads as a second selected row). Form pickers and the option
+  list use it too. Only the ⌘K palette and the nav row that opens it carry
+  the search icon. `NavPeekSearch` shares its fill through
+  `searchFieldClassName` and is mono, like the nav rows under it.
 - **A filter row is `InlineControlGroup`.** It owns the 16px gap between
   chips; a caveat goes in one muted line under it.
 - **A row that is saving keeps its value.** `PropertyItem saving` leaves the

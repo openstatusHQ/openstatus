@@ -3,10 +3,10 @@
 import type { RouterOutputs } from "@openstatus/api";
 import type { Table } from "@tanstack/react-table";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
 import {
   DataTableFilterBar,
-  DataTableFilterInput,
   DataTableFilterReset,
 } from "@/components/ui/data-table/data-table-filter-bar";
 
@@ -26,10 +26,10 @@ export function MonitorDataTableToolbar({
 
   return (
     <DataTableFilterBar>
-      <DataTableFilterInput
+      <SearchField
         placeholder="Filter by name, url, type..."
         value={(table.getState().globalFilter as string) ?? ""}
-        onChange={(event) => table.setGlobalFilter(event.target.value)}
+        onValueChange={(value) => table.setGlobalFilter(value)}
       />
       {table.getColumn("tags") && (
         <DataTableFacetedFilter

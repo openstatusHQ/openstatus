@@ -4,7 +4,6 @@ import { Delete, DragHandle, Linked, Unlinked } from "@openstatus/icons";
 import { AlertDialogAction } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import { CommandInput } from "@openstatus/ui/components/ui/command";
 import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -14,6 +13,7 @@ import { Input } from "@openstatus/ui/components/ui/input";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { Link } from "@/components/common/link/link";
 import {
   SortableContent,
@@ -296,11 +296,10 @@ export function ComponentEditorSubContent({
   return <DropdownMenuSubContent className={cn("p-0", className)} {...props} />;
 }
 
-export function ComponentEditorSearch({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandInput>) {
-  return <CommandInput className={cn("h-9", className)} {...props} />;
+export function ComponentEditorSearch(
+  props: Omit<React.ComponentProps<typeof SearchField>, "variant">,
+) {
+  return <SearchField variant="list" {...props} />;
 }
 
 export function ComponentEditorDeleteButton({

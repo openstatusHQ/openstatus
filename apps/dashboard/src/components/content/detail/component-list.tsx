@@ -1,10 +1,7 @@
 import type { PageComponentImpact } from "@openstatus/db/src/schema/page_components/constants";
 import { Add } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  CommandInput,
-  CommandItem,
-} from "@openstatus/ui/components/ui/command";
+import { CommandItem } from "@openstatus/ui/components/ui/command";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +16,7 @@ import { SelectTrigger } from "@openstatus/ui/components/ui/select";
 import { cn } from "@openstatus/ui/lib/utils";
 import { Fragment } from "react";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { StatusDot } from "@/components/common/status/dot";
 import {
   type OrderedComponent,
@@ -213,11 +211,10 @@ export function ComponentPickerContent({
   return <PopoverContent className={cn("w-64 p-0", className)} {...props} />;
 }
 
-export function ComponentPickerInput({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandInput>) {
-  return <CommandInput className={cn("h-9", className)} {...props} />;
+export function ComponentPickerInput(
+  props: Omit<React.ComponentProps<typeof SearchField>, "variant">,
+) {
+  return <SearchField variant="list" {...props} />;
 }
 
 export function ComponentPickerItem({

@@ -8,7 +8,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
 } from "@openstatus/ui/components/ui/command";
 import {
@@ -25,6 +24,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { Link } from "@/components/common/link/link";
 import { TagList, TagMark } from "@/components/common/tag/tag";
 import {
@@ -157,7 +157,10 @@ export function FormTags({
                     </PopoverTrigger>
                     <FormComboboxContent>
                       <Command>
-                        <CommandInput placeholder="Search tags..." />
+                        <SearchField
+                          variant="list"
+                          placeholder="Search tags..."
+                        />
                         <TagCommandList>
                           <CommandEmpty>No tag found.</CommandEmpty>
                           <CommandGroup>

@@ -1,16 +1,11 @@
 "use client";
 
-import { Search } from "@openstatus/icons";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@openstatus/ui/components/ui/input-group";
 import { Label } from "@openstatus/ui/components/ui/label";
 import { cn } from "@openstatus/ui/lib/utils";
 import { useId, useState } from "react";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
 import { Tag } from "@/components/common/tag/tag";
 import {
@@ -190,22 +185,18 @@ export function OptionList<T extends OptionId = number>({
       {...props}
     >
       {showSearch ? (
-        <InputGroup>
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={search}
-            placeholder={`Search ${noun}...`}
-            aria-label={`Search ${noun}`}
-            onChange={(event) => setSearch(event.target.value)}
-            // Enter would submit the surrounding form.
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-          />
-        </InputGroup>
+        <SearchField
+          // a row of the list under it: 32px and its full width
+          className="h-8 w-full lg:w-full"
+          value={search}
+          placeholder={`Search ${noun}...`}
+          aria-label={`Search ${noun}`}
+          onValueChange={setSearch}
+          // Enter would submit the surrounding form.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+        />
       ) : null}
       {showSelectAll && visibleIds.length > 0 ? (
         // The transparent border keeps the checkbox on the cards' column.

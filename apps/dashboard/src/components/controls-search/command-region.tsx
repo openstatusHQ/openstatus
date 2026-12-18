@@ -8,7 +8,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
@@ -24,6 +23,7 @@ import {
   InlineCommandMeta,
   InlineControlButton,
 } from "@/components/common/inline/control";
+import { SearchField } from "@/components/common/inline/search-field";
 import { IconCloudProvider } from "@/components/common/monitor/icon-cloud-provider";
 import {
   TableCellMetadata,
@@ -76,7 +76,11 @@ export function CommandRegion({
       </PopoverTrigger>
       <InlineCommandContent align="start">
         <Command>
-          <CommandInput placeholder="Search regions…" disabled={limited} />
+          <SearchField
+            variant="list"
+            placeholder="Search regions…"
+            disabled={limited}
+          />
           <CommandList>
             <CommandGroup forceMount>
               <CommandItem

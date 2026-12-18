@@ -25,6 +25,7 @@ import {
   InlineSelectMeta,
   InlineSelectTrigger,
 } from "@/components/common/inline/control";
+import { SearchField } from "@/components/common/inline/search-field";
 import { Link } from "@/components/common/link/link";
 import { Count, RowCheck, RowMeta } from "@/components/common/list/row";
 import { Tag, TagList, TagMark } from "@/components/common/tag/tag";
@@ -101,6 +102,10 @@ export function InlineFixture() {
         />
       </Stack>
       <InlineControlGroup>
+        <SearchField
+          aria-label="Search monitors"
+          placeholder="Search by name, url…"
+        />
         <InlineControlButton label="Period">Last day</InlineControlButton>
         <InlineControlButton label="Tags">api, web</InlineControlButton>
         <Select defaultValue="1d">
@@ -130,6 +135,7 @@ export function InlineFixture() {
         </Select>
       </InlineControlGroup>
       <Command>
+        <SearchField variant="list" placeholder="Search tags…" />
         <CommandList>
           <CommandGroup>
             <CommandItem>

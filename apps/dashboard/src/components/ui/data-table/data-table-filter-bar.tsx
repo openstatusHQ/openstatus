@@ -1,6 +1,5 @@
 import { Close } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
 import { cn } from "@openstatus/ui/lib/utils";
 
 import { InlineControlGroup } from "@/components/common/inline/control";
@@ -19,18 +18,6 @@ export function DataTableFilterBar({
     >
       <InlineControlGroup className="flex-1">{children}</InlineControlGroup>
     </div>
-  );
-}
-
-export function DataTableFilterInput({
-  className,
-  ...props
-}: React.ComponentProps<typeof Input>) {
-  return (
-    <Input
-      className={cn("h-8 w-[150px] shadow-none lg:w-[250px]", className)}
-      {...props}
-    />
   );
 }
 
