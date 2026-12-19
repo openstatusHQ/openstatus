@@ -20,32 +20,19 @@ export default async function Page({
 
   const queryClient = getQueryClient();
   await Promise.all([
-    (async () => {
-      const incident = await fetchQueryOrNotFound(
-        trpc.incident.get.queryOptions({ id: incidentId }),
-      );
-      // the postmortem query is only enabled once resolved
-      if (incident.status === "resolved") {
-        await queryClient.prefetchQuery(
-          trpc.incident.getPostmortem.queryOptions({ id: incidentId }),
-        );
-      }
-    })(),
+    fetchQueryOrNotFound(trpc.incident.get.queryOptions({ id: incidentId })),
+    queryClient.prefetchQuery(
+      trpc.incident.getPostmortem.queryOptions({ id: incidentId }),
+    ),
     queryClient.prefetchQuery(
       trpc.incident.listEvents.queryOptions({ id: incidentId }),
     ),
     queryClient.prefetchQuery(trpc.member.list.queryOptions()),
   ]);
 
-  // The client can hold this query without data at hydration: seed it, or
-  // server and client disagree.
-  const postmortem = queryClient.getQueryData(
-    trpc.incident.getPostmortem.queryKey({ id: incidentId }),
-  );
-
   return (
     <HydrateClient>
-      <Client id={incidentId} initialPostmortem={postmortem} />
+      <Client id={incidentId} />
     </HydrateClient>
   );
 }

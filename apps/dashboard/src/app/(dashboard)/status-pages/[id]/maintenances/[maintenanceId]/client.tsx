@@ -39,23 +39,10 @@ import { useTRPC } from "@/lib/trpc/client";
 type Maintenance = NonNullable<RouterOutputs["maintenance"]["get"]>;
 type Page = NonNullable<RouterOutputs["page"]["get"]>;
 
-export function Client({
-  id,
-  pageId,
-  initialMaintenance,
-}: {
-  id: number;
-  pageId: number;
-  initialMaintenance: Maintenance;
-}) {
+export function Client({ id, pageId }: { id: number; pageId: number }) {
   const trpc = useTRPC();
-  // The client can hold this query without data at hydration: seed it, or
-  // server and client disagree.
   const { data: maintenance } = useQuery(
-    trpc.maintenance.get.queryOptions(
-      { id },
-      { initialData: initialMaintenance },
-    ),
+    trpc.maintenance.get.queryOptions({ id }),
   );
   const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
 

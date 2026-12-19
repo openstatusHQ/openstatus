@@ -1,6 +1,5 @@
 "use client";
 
-import type { RouterOutputs } from "@openstatus/api";
 import { currentImpactsFromUpdates } from "@openstatus/db/src/schema/page_components/constants";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -36,21 +35,9 @@ import { getPageUrl } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
-export function Client({
-  id,
-  pageId,
-  initialReport,
-}: {
-  id: number;
-  pageId: number;
-  initialReport: RouterOutputs["statusReport"]["get"];
-}) {
+export function Client({ id, pageId }: { id: number; pageId: number }) {
   const trpc = useTRPC();
-  // The client can hold this query without data at hydration: seed it, or
-  // server and client disagree.
-  const { data: report } = useQuery(
-    trpc.statusReport.get.queryOptions({ id }, { initialData: initialReport }),
-  );
+  const { data: report } = useQuery(trpc.statusReport.get.queryOptions({ id }));
   const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
 

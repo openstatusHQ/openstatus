@@ -37,31 +37,16 @@ import { ResolveReportDialog } from "@/components/incidents/resolve-report-dialo
 import { useTRPC } from "@/lib/trpc/client";
 
 type Incident = NonNullable<RouterOutputs["incident"]["get"]>;
-type Postmortem = RouterOutputs["incident"]["getPostmortem"];
 
-export function Client({
-  id,
-  initialPostmortem,
-}: {
-  id: number;
-  initialPostmortem?: Postmortem;
-}) {
+export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const { data: incident } = useQuery(trpc.incident.get.queryOptions({ id }));
 
   if (!incident) return null;
-  return (
-    <IncidentDetail incident={incident} initialPostmortem={initialPostmortem} />
-  );
+  return <IncidentDetail incident={incident} />;
 }
 
-function IncidentDetail({
-  incident,
-  initialPostmortem,
-}: {
-  incident: Incident;
-  initialPostmortem?: Postmortem;
-}) {
+function IncidentDetail({ incident }: { incident: Incident }) {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: events } = useQuery(
@@ -132,7 +117,6 @@ function IncidentDetail({
       <DetailSectionTitle variant="heading">Postmortem</DetailSectionTitle>
       <IncidentPostmortem
         incident={incident}
-        initialPostmortem={initialPostmortem}
         agentAllowed={workspace?.limits["slack-agent"] === true}
       />
     </DetailSection>

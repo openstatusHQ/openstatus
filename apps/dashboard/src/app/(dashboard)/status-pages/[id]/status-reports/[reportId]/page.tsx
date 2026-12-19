@@ -38,7 +38,7 @@ export default async function Page({
 
   return (
     <HydrateClient>
-      <Client id={statusReportId} pageId={pageId} initialReport={report} />
+      <Client id={statusReportId} pageId={pageId} />
     </HydrateClient>
   );
 }
