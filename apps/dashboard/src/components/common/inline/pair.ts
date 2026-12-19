@@ -5,4 +5,4 @@ export const pairClassName =
 
 // A pair you can act on: it fills on hover and while what it opens is open.
 export const pairActionClassName =
-  "group/pair focus-visible:ring-ring/50 data-[state=open]:bg-accent cursor-pointer touch-manipulation rounded-md px-1.5 outline-none transition-shadow hover:bg-(--pair-hover) focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50";
+  "group/pair focus-visible:ring-ring/50 data-[state=open]:bg-accent cursor-pointer touch-manipulation rounded-md px-1.5 outline-none transition-[background-color,box-shadow] hover:bg-(--pair-hover) focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50";

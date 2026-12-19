@@ -135,7 +135,11 @@ export function InlineFixture() {
         </Select>
       </InlineControlGroup>
       <Command>
-        <SearchField variant="list" placeholder="Search tags…" />
+        <SearchField
+          variant="list"
+          aria-label="Search tags"
+          placeholder="Search tags…"
+        />
         <CommandList>
           <CommandGroup>
             <CommandItem>

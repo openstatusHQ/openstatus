@@ -39,10 +39,11 @@ export function CreateApiKeyDialog({
 }: {
   children?: React.ReactNode;
   defaultScopes?: SettableScope[];
+} & (
+  | { open?: undefined; onOpenChange?: (open: boolean) => void }
   /** Keep it mounted once closed: the new key shows in a second dialog. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
+  | { open: boolean; onOpenChange: (open: boolean) => void }
+)) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { copy, isCopied } = useCopyToClipboard();

@@ -42,10 +42,13 @@ export function SearchField({
   className,
   variant = "bar",
   onValueChange,
+  type = "text",
   ...props
 }: Omit<React.ComponentProps<"input">, "value" | "onChange" | "type"> &
   VariantProps<typeof searchFieldVariants> & {
     value?: string;
+    /** `bar` only: `search` for a field outside a filter bar, with the browser's clear control. */
+    type?: "text" | "search";
     onValueChange?: (value: string) => void;
   }) {
   const shared = {
@@ -59,7 +62,7 @@ export function SearchField({
   }
   return (
     <Input
-      type="text"
+      type={type}
       onChange={(event) => onValueChange?.(event.target.value)}
       {...shared}
     />

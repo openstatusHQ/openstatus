@@ -4,7 +4,7 @@ import { MONITOR_TABS } from "@/app/(dashboard)/monitors/[id]/constants";
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
 
 import { INCIDENT_ANCHORS, incidentScopeGroups } from "./incident-scope";
-import { monitorEditAnchors, monitorScopeGroups } from "./monitor-scope";
+import { monitorScopeGroups } from "./monitor-scope";
 import {
   STATUS_PAGE_EDIT_ANCHORS,
   statusPageScopeGroups,
@@ -51,9 +51,20 @@ describe("monitorScopeGroups", () => {
 
   it("deep-links to edit page cards", () => {
     expect(scope("http")[2].items.map((i) => i.action)).toEqual(
-      monitorEditAnchors("http").map((a) => ({
+      [
+        "monitor-configuration",
+        "response-time",
+        "tags",
+        "scheduling-regions",
+        "notifications",
+        "retry-policy",
+        "follow-redirects",
+        "opentelemetry",
+        "visibility",
+        "danger-zone",
+      ].map((id) => ({
         type: "navigate",
-        href: `/monitors/3/edit#${a.id}`,
+        href: `/monitors/3/edit#${id}`,
       })),
     );
   });

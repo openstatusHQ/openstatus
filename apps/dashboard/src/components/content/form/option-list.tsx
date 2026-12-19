@@ -186,6 +186,7 @@ export function OptionList<T extends OptionId = number>({
     >
       {showSearch ? (
         <SearchField
+          type="search"
           // a row of the list under it: 32px and its full width
           className="h-8 w-full lg:w-full"
           value={search}
