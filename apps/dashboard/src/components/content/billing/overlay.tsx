@@ -24,6 +24,28 @@ export function BillingOverlayContainer({
   );
 }
 
+/** The locked example under the overlay: seen, but out of reach of pointer, Tab and screen readers. */
+export function BillingOverlayContent({
+  children,
+  className,
+  fill,
+  ...props
+}: React.ComponentProps<"div"> & {
+  /** With the container's `fill`: pass its height on to the content. */
+  fill?: boolean;
+}) {
+  return (
+    <div
+      inert
+      aria-hidden
+      className={cn(fill && "flex min-h-0 flex-1 flex-col", className)}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function BillingOverlay({
   children,
   className,

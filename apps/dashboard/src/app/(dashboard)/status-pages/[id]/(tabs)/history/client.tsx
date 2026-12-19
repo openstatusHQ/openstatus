@@ -1,6 +1,7 @@
 "use client";
 
 import { Calendar, Info, Lock } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   AlertDialog,
@@ -33,6 +34,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -288,9 +290,9 @@ export function Client() {
       <Section id="history-overview">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section aria-hidden inert>
-              {overview}
-            </Section>
+            <BillingOverlayContent>
+              <Stack gap="4">{overview}</Stack>
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

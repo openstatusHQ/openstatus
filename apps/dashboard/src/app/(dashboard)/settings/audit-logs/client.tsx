@@ -10,6 +10,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -125,7 +126,7 @@ export function Client() {
       <Section id="audit-logs-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section aria-hidden inert>
+            <BillingOverlayContent>
               <DataTable
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
@@ -139,7 +140,7 @@ export function Client() {
                   <DataTableRowDetails row={row.original} />
                 )}
               />
-            </Section>
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

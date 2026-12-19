@@ -13,6 +13,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -131,14 +132,14 @@ export default function Page() {
       <Section id="subscribers-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section aria-hidden inert>
+            <BillingOverlayContent>
               <DataTable
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
                 toolbarComponent={SubscribersDataTableToolbar}
                 data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
               />
-            </Section>
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

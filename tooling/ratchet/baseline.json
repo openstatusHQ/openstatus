@@ -532,7 +532,6 @@
     "apps/dashboard/src/components/common/workspace-summary.tsx": 1,
     "apps/dashboard/src/components/content/action-card.tsx": 9,
     "apps/dashboard/src/components/content/billing/addons.tsx": 2,
-    "apps/dashboard/src/components/content/billing/overlay.tsx": 4,
     "apps/dashboard/src/components/content/billing/pricing-table.tsx": 17,
     "apps/dashboard/src/components/content/billing/progress.tsx": 1,
     "apps/dashboard/src/components/content/chart/area-latency.tsx": 1,

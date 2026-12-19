@@ -11,6 +11,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -142,14 +143,14 @@ export function Client() {
       <Section id="private-locations-table">
         {locked ? (
           <BillingOverlayContainer>
-            <Section aria-hidden inert>
+            <BillingOverlayContent>
               <DataTable
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
                 // twice, so the overlay's fade leaves the first few readable
                 data={[...examples, ...examples]}
               />
-            </Section>
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

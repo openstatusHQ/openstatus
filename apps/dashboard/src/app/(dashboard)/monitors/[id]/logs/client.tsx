@@ -34,6 +34,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import { AppPageFixed } from "@/components/content/layout/app-page";
@@ -405,28 +406,30 @@ function BillingPlaceholder() {
 
   return (
     <BillingOverlayContainer fill>
-      <DataTableStoreProvider adapter={adapter}>
-        <DataTableInfinite
-          columns={columns}
-          data={exampleLogs as unknown as LogRow[]}
-          filterFields={filterFields}
-          totalRowsFetched={exampleLogs.length}
-          hasNextPage={false}
-          fetchNextPage={() => Promise.resolve()}
-          refetch={() => {}}
-          isFetching={false}
-          isLoading={false}
-          tableId={`${TABLE_ID}-example`}
-          commandSlot={
-            <DataTableFilterAICommand
-              schema={filterSchema.definition}
-              tableSchema={schema.definition}
-              api="/api/ai-filters"
-              tableId={`${TABLE_ID}-example`}
-            />
-          }
-        />
-      </DataTableStoreProvider>
+      <BillingOverlayContent fill>
+        <DataTableStoreProvider adapter={adapter}>
+          <DataTableInfinite
+            columns={columns}
+            data={exampleLogs as unknown as LogRow[]}
+            filterFields={filterFields}
+            totalRowsFetched={exampleLogs.length}
+            hasNextPage={false}
+            fetchNextPage={() => Promise.resolve()}
+            refetch={() => {}}
+            isFetching={false}
+            isLoading={false}
+            tableId={`${TABLE_ID}-example`}
+            commandSlot={
+              <DataTableFilterAICommand
+                schema={filterSchema.definition}
+                tableSchema={schema.definition}
+                api="/api/ai-filters"
+                tableId={`${TABLE_ID}-example`}
+              />
+            }
+          />
+        </DataTableStoreProvider>
+      </BillingOverlayContent>
       <BillingOverlay>
         <BillingOverlayButton
           data-track="paywall_viewed"

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import { AppShellFixture } from "./app-shell";
+import { BillingOverlayFixture } from "./billing-overlay";
 import { ChatFixture } from "./chat";
 import { CodeListFixture } from "./code-list";
 import { EmptyStateFixture } from "./empty-state";
@@ -21,6 +22,7 @@ import { TableCellFixture } from "./table-cell";
 /** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
 export const fixtures: Record<string, ComponentType> = {
   "app-shell": AppShellFixture,
+  "billing-overlay": BillingOverlayFixture,
   chat: ChatFixture,
   "code-list": CodeListFixture,
   "empty-state": EmptyStateFixture,
