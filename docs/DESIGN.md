@@ -170,10 +170,11 @@ to `0`; every other app uses the file as-is.
   filter and select row is built from; the nav and filter parts are aliases.
   A pair's classes live in `components/common/inline/pair.ts` for the
   property line and the filter chip alike.
-- **A search field is a muted fill.** No icon. `SearchField`
+- **A search field has no icon.** `SearchField`
   (`components/common/inline/search-field.tsx`) is the one in a table's
-  filter bar (`bar`, 28px, rounded, with the focus ring) and on top of a
-  popover's list (`list`, 36px, edge to edge with a line under it: a rounded
+  filter bar (`bar`, the stock bordered input at 32px, so it stands apart
+  from the borderless chips) and on top of a popover's list (`list`, a muted
+  fill, 36px, edge to edge with a line under it: a rounded
   fill there reads as a second selected row; `dialog` is the same on top of
   a `CommandDialog`, 48px and clear of its close button). Form pickers and the option
   list use it too. Only the ⌘K palette and the nav row that opens it carry
