@@ -19,6 +19,7 @@ import { z } from "zod";
 import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string(),
@@ -74,7 +75,7 @@ export function NotifierForm({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
         onSubmit?.(values);

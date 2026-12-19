@@ -127,12 +127,11 @@ export function Client() {
             >
               Create private location
             </CreateButton>
-          ) : privateLocations.length ? (
-            // while the list is empty its empty state carries the action
+          ) : (
             <FormSheetPrivateLocationCreate>
               <CreateButton>Create private location</CreateButton>
             </FormSheetPrivateLocationCreate>
-          ) : null}
+          )}
         </SectionHeaderActions>
       </SectionHeaderRow>
       <Section id="private-locations-table">
@@ -191,7 +190,7 @@ export function Client() {
                 </EmptyStateDescription>
                 <EmptyStateActions>
                   <FormSheetPrivateLocationCreate>
-                    <CreateButton>Create private location</CreateButton>
+                    <Button size="sm">Create private location</Button>
                   </FormSheetPrivateLocationCreate>
                   <Button size="sm" variant="outline" asChild>
                     <NextLink

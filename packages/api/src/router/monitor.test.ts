@@ -286,9 +286,13 @@ test("monitor.heartbeat returns the state of a heartbeat monitor", async () => {
 });
 
 test("monitor.heartbeat rejects monitor from another workspace", async () => {
-  await expect(
-    callerFor().monitor.heartbeat({ id: otherMonitorId }),
-  ).rejects.toThrow(TRPCError);
+  try {
+    await callerFor().monitor.heartbeat({ id: otherMonitorId });
+    throw new Error("Should have thrown");
+  } catch (e) {
+    expect(e).toBeInstanceOf(TRPCError);
+    expect((e as TRPCError).code).toBe("NOT_FOUND");
+  }
 });
 
 test("monitor.updateConfig rejects monitor from another workspace", async () => {

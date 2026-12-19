@@ -16,7 +16,6 @@ export function SidebarPanelEmpty({
   );
 }
 
-/** A value that copies on click; truncates, and can be a tooltip trigger. */
 export function SidebarPanelList({ children }: { children: React.ReactNode }) {
   return (
     <ul data-slot="sidebar-panel-list" className="flex flex-col gap-px">

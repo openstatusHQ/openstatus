@@ -47,12 +47,15 @@ export function SidebarBar({
 }: React.ComponentProps<"div"> & { edge: "top" | "bottom" }) {
   return edge === "top" ? (
     <SidebarHeader
-      data-nav-bar=""
       className={cn(
         // One layout in both states, so nothing jumps: the toggle is pinned
-        // top left, and `[data-nav-bar]` in globals.css grows the bar and
-        // slides the workspace under the toggle in step with the nav's width.
+        // top left; the bar grows and the workspace slides under the toggle.
         "flex h-12 shrink-0 flex-row items-start gap-1 px-2 pt-2 pb-0 md:mt-2",
+        // on the sidebar's width timing (200ms linear)
+        "transition-height duration-200 ease-linear group-data-[collapsible=icon]:h-21 motion-reduce:transition-none",
+        // a 40px row centred on the 32px toggle
+        "*:data-[slot=sidebar-menu]:-mt-1 *:data-[slot=sidebar-menu]:transition-transform *:data-[slot=sidebar-menu]:duration-200 *:data-[slot=sidebar-menu]:ease-linear motion-reduce:*:data-[slot=sidebar-menu]:transition-none",
+        "group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:-translate-x-9 group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:translate-y-10",
         className,
       )}
       {...props}

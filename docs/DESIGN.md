@@ -534,8 +534,8 @@ A part publishes what it is as attributes, and CSS reads them. A ternary in
 
 ```tsx
 <Button
-  data-slot="button-limited"
-  data-limited={limited}
+  data-slot="create-button"
+  data-limited={limit !== undefined}
   className={cn("data-[limited=true]:opacity-80", className)}
 />
 ```

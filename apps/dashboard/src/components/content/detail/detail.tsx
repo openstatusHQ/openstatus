@@ -201,12 +201,16 @@ export function DetailMetaTime({
   date,
   children,
   className,
+  side = "bottom",
   ...props
-}: Omit<React.ComponentProps<"time">, "dateTime"> & { date: Date }) {
+}: Omit<React.ComponentProps<"time">, "dateTime"> & {
+  date: Date;
+  side?: React.ComponentProps<typeof HoverCardTimestamp>["side"];
+}) {
   // local-time text differs between server and browser
   const hydrated = useHydrated();
   return (
-    <HoverCardTimestamp date={date} side="bottom">
+    <HoverCardTimestamp date={date} side={side}>
       <time
         data-slot="detail-meta-time"
         dateTime={date.toISOString()}

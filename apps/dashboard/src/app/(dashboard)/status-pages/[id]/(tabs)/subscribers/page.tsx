@@ -116,10 +116,7 @@ export default function Page() {
                 open={openAdd}
                 onOpenChange={setOpenAdd}
               >
-                {/* while the list is empty its empty state carries the action */}
-                {subscribers?.length !== 0 ? (
-                  <CreateButton>Create subscriber</CreateButton>
-                ) : null}
+                <CreateButton>Create subscriber</CreateButton>
               </FormSheetSubscriberCreate>
             )}
           </SectionHeaderActions>
@@ -180,9 +177,9 @@ export default function Page() {
                   every update. You can also add people by hand.
                 </EmptyStateDescription>
                 <EmptyStateActions>
-                  <CreateButton onClick={() => setOpenAdd(true)}>
+                  <Button size="sm" onClick={() => setOpenAdd(true)}>
                     Create subscriber
-                  </CreateButton>
+                  </Button>
                   {page ? (
                     <Button size="sm" variant="outline" asChild>
                       <NextLink

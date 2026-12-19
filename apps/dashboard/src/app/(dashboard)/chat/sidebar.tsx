@@ -28,6 +28,7 @@ import {
   SidebarPanelListItem,
 } from "@/components/content/nav/sidebar-panel";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { usePageShortcut } from "@/hooks/use-page-shortcut";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -55,6 +56,8 @@ export function Sidebar() {
     }),
   );
 
+  // the page below loads the session after this layout streamed: client only
+  const hydrated = useHydrated();
   const newChatShortcut = usePageShortcut("c");
   const recent = sessions ?? [];
 
@@ -73,7 +76,7 @@ export function Sidebar() {
       }
     >
       <PropertiesPanel>
-        {activeSession ? (
+        {hydrated && activeSession ? (
           <PropertySection label="Details">
             <PropertyItem label="Title">
               <PropertyCopy>{activeSession.title}</PropertyCopy>

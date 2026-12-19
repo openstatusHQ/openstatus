@@ -37,6 +37,7 @@ import {
   ChoiceChips,
 } from "@/components/content/form/choice-chips";
 import { FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 const sources = [
   { id: "search-engine", title: "Search engine", icon: SearchIcon },
@@ -85,7 +86,7 @@ export function QuestionForm({
         toast.promise(promise, {
           loading: "Submitting...",
           success: () => "Submitted",
-          error: "Failed to submit",
+          error: (error) => errorMessage(error, "Failed to submit"),
         });
         await promise;
       } catch (error) {

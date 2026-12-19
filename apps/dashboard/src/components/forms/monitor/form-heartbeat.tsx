@@ -21,6 +21,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { CopyValueButton } from "@/components/content/form/monitor";
+import { errorMessage } from "@/lib/trpc/error";
 
 export function heartbeatSnippets(pingUrl: string) {
   return {
@@ -88,7 +89,8 @@ export function FormHeartbeat({
           success: pingUrl
             ? "New ping URL ready. Update your job to use it."
             : "Ping URL ready. Add it to your job.",
-          error: "Failed to regenerate the ping URL",
+          error: (error) =>
+            errorMessage(error, "Failed to regenerate the ping URL"),
         });
         await promise;
       } catch (error) {

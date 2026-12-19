@@ -13,9 +13,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
 import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { DetailMetaTime } from "@/components/content/detail/detail";
 import {
   PropertyItem,
   type PropertyOption,
@@ -27,13 +27,8 @@ import {
   severityConfig,
   statusConfig,
 } from "@/data/managed-incidents.client";
-import { useHydrated } from "@/hooks/use-hydrated";
 import { useNow } from "@/hooks/use-now";
-import {
-  formatDateTimeShort,
-  formatDistanceToNowShort,
-  formatDurationShort,
-} from "@/lib/formatter";
+import { formatDistanceToNowShort, formatDurationShort } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -79,7 +74,6 @@ export function useIncidentProperties({
   const { data: members } = useQuery(trpc.member.list.queryOptions());
   const [confirmCancel, setConfirmCancel] = useState(false);
   // local-time text differs between server and browser
-  const hydrated = useHydrated();
   // keeps the duration and "last update" moving on an open incident
   const now = useNow(60_000);
   const closed = incident.closedAt !== null;
@@ -130,11 +124,7 @@ export function useIncidentProperties({
     );
   };
 
-  const time = (date: Date) => (
-    <HoverCardTimestamp date={date} side="left">
-      <Text>{hydrated ? formatDateTimeShort(date) : null}</Text>
-    </HoverCardTimestamp>
-  );
+  const time = (date: Date) => <DetailMetaTime date={date} side="left" />;
 
   const defs = (
     <PropertySection label="Properties">
@@ -249,11 +239,9 @@ export function useIncidentProperties({
       ))}
       {lastUpdateAt ? (
         <PropertyItem label="Last update" inline="hide">
-          <HoverCardTimestamp date={lastUpdateAt} side="left">
-            <Text>
-              {hydrated ? formatDistanceToNowShort(lastUpdateAt) : null}
-            </Text>
-          </HoverCardTimestamp>
+          <DetailMetaTime date={lastUpdateAt} side="left">
+            {formatDistanceToNowShort(lastUpdateAt)}
+          </DetailMetaTime>
         </PropertyItem>
       ) : null}
       <PropertyItem

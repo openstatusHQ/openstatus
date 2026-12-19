@@ -663,6 +663,7 @@ export function FormGeneral({
                         size="icon"
                         variant="ghost"
                         type="button"
+                        aria-label="Remove assertion"
                         onClick={() => removeAssertion(index)}
                       >
                         <Close />
@@ -1129,6 +1130,7 @@ export function FormGeneral({
                         size="icon"
                         variant="ghost"
                         type="button"
+                        aria-label="Remove assertion"
                         onClick={() => removeAssertion(index)}
                       >
                         <Close />

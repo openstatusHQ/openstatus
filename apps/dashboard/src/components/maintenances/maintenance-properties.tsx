@@ -22,12 +22,12 @@ import {
   PropertySkeleton,
 } from "@/components/content/detail/property-list";
 import { Notifications } from "@/components/status-pages/notifications";
-import { affectedSummary } from "@/components/status-reports/status-report-properties";
 import { distinctEditor } from "@/data/attribution.client";
 import {
   type MaintenanceStatus,
   maintenanceStatusConfig,
 } from "@/data/overview-events.client";
+import { affectedSummary } from "@/data/page-components.client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { formatDateTimeRange, formatDurationShort } from "@/lib/formatter";
 

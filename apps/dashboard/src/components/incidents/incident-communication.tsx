@@ -42,6 +42,8 @@ import { statusVariants } from "@/data/status-report-updates.client";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
+import { useInvalidateIncident } from "./use-invalidate-incident";
+
 type Incident = NonNullable<RouterOutputs["incident"]["get"]>;
 
 function slackChannelUrl(teamId: string, channelId: string): string {
@@ -59,18 +61,19 @@ export function useIncidentCommunication({ incident }: { incident: Incident }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [linking, setLinking] = useState(false);
 
+  const invalidate = useInvalidateIncident(incident.id);
+  const refresh = () =>
+    Promise.all([
+      invalidate(),
+      queryClient.invalidateQueries({
+        queryKey: trpc.incident.linkedStatusReportIds.queryKey(),
+      }),
+    ]);
   const unlink = useMutation(
     trpc.incident.unlinkStatusReport.mutationOptions({
       onSuccess: () => {
         setConfirmUnlink(false);
-        return Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: trpc.incident.get.queryKey({ id: incident.id }),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: trpc.incident.linkedStatusReportIds.queryKey(),
-          }),
-        ]);
+        return refresh();
       },
       onError: (error) => toast.error(errorMessage(error)),
     }),
@@ -82,18 +85,6 @@ export function useIncidentCommunication({ incident }: { incident: Incident }) {
     enabled: composing && report !== null,
   });
 
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: trpc.incident.get.queryKey({ id: incident.id }),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: trpc.incident.listEvents.queryKey({ id: incident.id }),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: trpc.incident.linkedStatusReportIds.queryKey(),
-      }),
-    ]);
   const link = useMutation(
     trpc.incident.linkStatusReport.mutationOptions({ onSuccess: refresh }),
   );

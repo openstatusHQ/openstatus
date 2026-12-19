@@ -59,6 +59,10 @@
 }
 /* The chrome's dividers are drawn inside the box: unlike a border they take
  * no height or width, so what a bar holds centres on its full height. */
+/* Tailwind has no step for a height-only transition */
+@utility transition-height {
+  transition-property: height;
+}
 @utility hairline-l {
   box-shadow: inset var(--hairline) 0 0 var(--hairline-color);
 }
@@ -169,28 +173,6 @@
   --sidebar-accent: var(--shell-accent);
 }
 
-
-/* Grows on the sidebar's width timing (200ms linear), so the toggle never moves. */
-[data-nav-bar] {
-  transition: height 200ms linear;
-}
-[data-nav-bar] > [data-slot="sidebar-menu"] {
-  /* a 40px row centred on the 32px toggle */
-  margin-top: -0.25rem;
-  transition: transform 200ms linear;
-}
-[data-collapsible="icon"] [data-nav-bar] {
-  height: 5.25rem;
-}
-[data-collapsible="icon"] [data-nav-bar] > [data-slot="sidebar-menu"] {
-  transform: translate(-2.25rem, 2.5rem);
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-nav-bar],
-  [data-nav-bar] > [data-slot="sidebar-menu"] {
-    transition: none;
-  }
-}
 
 /* The right panel (`AppPanel`) docks against the card from xl up. The card
  * reads the panel's server-rendered `data-state`, so the room it makes, the

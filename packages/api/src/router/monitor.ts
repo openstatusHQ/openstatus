@@ -518,7 +518,7 @@ export const monitorRouter = createTRPCRouter({
           ctx: serviceCtx,
           input: { id: input.id },
         });
-        // null, not an error: the dashboard prefetches this for every monitor
+        // null for the other monitor types, as heartbeatStatus returns []
         if (row.jobType !== "heartbeat") return null;
         const state = await getHeartbeatState({
           ctx: serviceCtx,

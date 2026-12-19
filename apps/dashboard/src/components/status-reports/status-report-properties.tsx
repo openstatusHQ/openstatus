@@ -13,7 +13,10 @@ import {
 } from "@/components/content/detail/properties";
 import { PropertyList } from "@/components/content/detail/property-list";
 import { Notifications } from "@/components/status-pages/notifications";
-import { toGroupNameLookup } from "@/data/page-components.client";
+import {
+  affectedSummary,
+  toGroupNameLookup,
+} from "@/data/page-components.client";
 import {
   impactDisplay,
   statusVariants,
@@ -23,13 +26,6 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { useTRPC } from "@/lib/trpc/client";
 
 type StatusReport = NonNullable<RouterOutputs["statusReport"]["get"]>;
-
-/** The line's summary of an affected-components list: the names up to two, else the count. */
-export function affectedSummary(components: { name: string }[]) {
-  if (components.length === 0) return "None";
-  if (components.length <= 2) return components.map((c) => c.name).join(", ");
-  return String(components.length);
-}
 
 /** Read-only: status and impact change through the composer. */
 export function StatusReportProperties({

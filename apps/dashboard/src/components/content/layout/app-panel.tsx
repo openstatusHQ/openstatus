@@ -16,7 +16,7 @@ import * as React from "react";
 import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
 import { AppSheetContent } from "@/components/content/layout/app-sheet";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useSsrMediaQuery } from "@/hooks/use-ssr-media-query";
 import {
   APP_PANEL_COOKIE_MAX_AGE,
   APP_PANEL_VIEWS,
@@ -67,7 +67,7 @@ export function AppPanelProvider({
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [panel, setPanel] = React.useState<Registration | null>(null);
   // the server and the hydrating render assume docked: below xl, CSS hides it
-  const docked = useMediaQuery(DOCKED_QUERY, true);
+  const docked = useSsrMediaQuery(DOCKED_QUERY, true);
   const pathname = usePathname();
 
   // never leave a sheet open across the breakpoint or a navigation;

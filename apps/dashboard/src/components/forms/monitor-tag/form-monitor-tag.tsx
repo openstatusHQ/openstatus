@@ -26,6 +26,7 @@ import {
 import { FormRoot } from "@/components/content/form/layout";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const tagSchema = z.object({
   id: z.number().optional(),
@@ -80,7 +81,7 @@ export function FormMonitorTag({
         toast.promise(promise, {
           loading: "Saving tags...",
           success: "Tags saved successfully",
-          error: "Failed to save tags",
+          error: (error) => errorMessage(error, "Failed to save tags"),
         });
         await promise;
       } catch (error) {
