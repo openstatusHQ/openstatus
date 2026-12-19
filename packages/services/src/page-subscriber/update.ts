@@ -6,12 +6,12 @@ import {
   pageSubscriberToPageComponent,
   selectPageSubscriberSchema,
 } from "@openstatus/db/src/schema";
-import { assertSafeUrl } from "@openstatus/utils";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { assertSafeWebhookUrl } from "./internal";
 import { UpdatePageSubscriberChannelInput } from "./schemas";
 
 /**
@@ -40,7 +40,7 @@ export async function updatePageSubscriberChannel(args: {
   // String-only check (no DNS resolution) — a public name pointing at a
   // private address still passes. Delivery and test sends never follow redirects.
   if (input.webhookUrl !== undefined) {
-    await assertSafeUrl(input.webhookUrl);
+    await assertSafeWebhookUrl(input.webhookUrl);
   }
 
   await withTransaction(ctx, async (tx) => {
