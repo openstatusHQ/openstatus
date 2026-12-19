@@ -25,16 +25,19 @@ const SOURCE_OPTIONS = [
 ];
 
 // From every row, not the rows the search left: a chip must not vanish, with
-// its filter still on, because the search matches nothing.
+// its filter still on, because the search matches nothing. Nor because its last
+// row was deleted: what is selected stays an option.
 function filterAvailable<T extends { value: string }>(
   options: T[],
   table: Table<Subscriber>,
   columnId: string,
 ) {
-  const present = new Set(
-    table.getCoreRowModel().rows.map((row) => row.getValue(columnId)),
-  );
-  return options.filter((option) => present.has(option.value));
+  const selected = table.getColumn(columnId)?.getFilterValue();
+  const available = new Set([
+    ...table.getCoreRowModel().rows.map((row) => row.getValue(columnId)),
+    ...(Array.isArray(selected) ? selected : []),
+  ]);
+  return options.filter((option) => available.has(option.value));
 }
 
 export function SubscribersDataTableToolbar({

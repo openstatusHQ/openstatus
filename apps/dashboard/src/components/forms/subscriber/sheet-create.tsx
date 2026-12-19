@@ -25,9 +25,12 @@ export function FormSheetSubscriberCreate({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
-  const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
+  const available = workspace?.limits["status-subscribers"] === true;
+  const { data: page } = useQuery(
+    trpc.page.get.queryOptions({ id: pageId }, { enabled: available }),
+  );
   const { data: components } = useQuery(
-    trpc.pageComponent.list.queryOptions({ pageId }),
+    trpc.pageComponent.list.queryOptions({ pageId }, { enabled: available }),
   );
   const createMutation = useMutation(
     trpc.pageSubscriber.createSubscription.mutationOptions({
@@ -40,7 +43,7 @@ export function FormSheetSubscriberCreate({
 
   if (!workspace) return null;
 
-  if (workspace.limits["status-subscribers"] === false) {
+  if (!available) {
     return (
       <UpgradeDialog
         open={open}

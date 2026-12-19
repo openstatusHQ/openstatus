@@ -221,6 +221,7 @@
   transition:
     translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
     margin-right 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    right 200ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 200ms;
 }
 @media (prefers-reduced-motion: reduce) {

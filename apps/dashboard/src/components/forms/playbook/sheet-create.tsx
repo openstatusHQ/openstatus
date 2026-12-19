@@ -26,7 +26,9 @@ export function FormSheetPlaybookCreate({
   const trpc = useTRPC();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: playbooks } = useQuery(trpc.playbook.list.queryOptions());
+  const { data: playbooks, isPending } = useQuery(
+    trpc.playbook.list.queryOptions(),
+  );
   const createMutation = useMutation(
     trpc.playbook.create.mutationOptions({
       onSuccess: async (playbook) => {
@@ -46,6 +48,7 @@ export function FormSheetPlaybookCreate({
       open={open}
       onOpenChange={onOpenChange}
       takenSlugs={takenSlugs}
+      isPending={isPending}
       limitReached={takenSlugs.length >= PLAYBOOK_MAX_CUSTOM}
       onSubmit={async (values) => {
         await createMutation.mutateAsync({

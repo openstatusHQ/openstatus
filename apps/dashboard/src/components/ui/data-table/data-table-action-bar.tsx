@@ -63,6 +63,7 @@ function DataTableActionBar<TData>({
       {visible && (
         <div
           role="toolbar"
+          data-app-panel-moves
           aria-orientation="horizontal"
           className={cn(
             "bg-background text-foreground fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-2 rounded-lg border p-2 shadow-sm md:absolute xl:right-(--app-panel-offset)",

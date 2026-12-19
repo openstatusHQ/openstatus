@@ -57,7 +57,7 @@ to `0`; every other app uses the file as-is.
   else borrows the shell color. From `md` up the card is pinned and
   `AppPageMain` scrolls inside it; below, the card is full-bleed and the
   document scrolls. What stays put under a scroller, like the chat's composer,
-  sits beside it from `md` up, not sticky inside it: it would cover the
+  sits below it from `md` up, not sticky inside it: it would cover the
   scrollbar.
 - **Toggles never move.** The nav toggle and the right panel's toggle keep the
   same x and y open, closed and inside their phone sheets. A control that

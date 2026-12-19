@@ -23,6 +23,7 @@ export function FormSheetPlaybook({
   children,
   takenSlugs,
   limitReached,
+  isPending,
   onSubmit,
   open: controlledOpen,
   onOpenChange,
@@ -30,6 +31,8 @@ export function FormSheetPlaybook({
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   takenSlugs: string[];
   limitReached?: boolean;
+  /** The taken slugs and the limit are still loading. */
+  isPending?: boolean;
   onSubmit: (values: FormValues) => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -66,7 +69,11 @@ export function FormSheetPlaybook({
           />
         </FormSheetBody>
         <FormSheetFooter>
-          <Button type="submit" form="playbook-form" disabled={limitReached}>
+          <Button
+            type="submit"
+            form="playbook-form"
+            disabled={isPending || limitReached}
+          >
             Create
           </Button>
         </FormSheetFooter>

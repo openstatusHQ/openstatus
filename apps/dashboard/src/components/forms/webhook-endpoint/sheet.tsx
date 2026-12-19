@@ -59,7 +59,7 @@ export function CreateWebhookEndpointSheet({
     open: controlledOpen,
     onOpenChange,
   });
-  const { data: endpoints } = useQuery(
+  const { data: endpoints, isPending } = useQuery(
     trpc.webhookEndpoint.list.queryOptions(undefined, { enabled: open }),
   );
   const limitReached = (endpoints?.length ?? 0) >= MAX_ENDPOINTS_PER_WORKSPACE;
@@ -107,7 +107,7 @@ export function CreateWebhookEndpointSheet({
             <Button
               type="submit"
               form="webhook-endpoint-create-form"
-              disabled={limitReached}
+              disabled={isPending || limitReached}
             >
               Add endpoint
             </Button>
@@ -149,7 +149,11 @@ export function CreateWebhookEndpointSheet({
           </Stack>
           <AlertDialogFooter>
             <Button variant="outline" asChild>
-              <NextLink href={`/developers/webhooks/${created?.id}`}>
+              <NextLink
+                href={`/developers/webhooks/${created?.id}`}
+                // the command menu keeps this mounted across pages
+                onClick={() => setCreated(null)}
+              >
                 Open endpoint
               </NextLink>
             </Button>
