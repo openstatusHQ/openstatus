@@ -33,8 +33,12 @@ export default async function Layout({
 
   await Promise.all([
     fetchQueryOrNotFound(trpc.monitor.get.queryOptions({ id: monitorId })),
+    // a missing monitor is the 404 the guarded fetch above renders
     queryClient.prefetchQuery(
-      trpc.monitor.heartbeat.queryOptions({ id: monitorId }),
+      trpc.monitor.heartbeat.queryOptions(
+        { id: monitorId },
+        { meta: { expectNotFound: true } },
+      ),
     ),
     queryClient.prefetchQuery(trpc.privateLocation.list.queryOptions()),
   ]);

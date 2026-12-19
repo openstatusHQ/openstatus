@@ -73,7 +73,6 @@ export function useIncidentProperties({
   const trpc = useTRPC();
   const { data: members } = useQuery(trpc.member.list.queryOptions());
   const [confirmCancel, setConfirmCancel] = useState(false);
-  // local-time text differs between server and browser
   // keeps the duration and "last update" moving on an open incident
   const now = useNow(60_000);
   const closed = incident.closedAt !== null;

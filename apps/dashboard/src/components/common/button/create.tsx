@@ -50,7 +50,7 @@ export function CreateButton({
       {...(limit && { "data-track": "paywall_viewed", "data-limit": limit })}
       {...props}
       {...shortcut}
-      data-slot="create-button"
+      data-slot="button-create"
     >
       {href !== undefined ? (
         <NextLink href={href}>{content}</NextLink>
