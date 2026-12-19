@@ -291,7 +291,7 @@ export function Client({ id }: { id: number }) {
           </DetailSection>
         </DetailMain>
       </SectionGroup>
-      <AppPanel view="webhook" kind="detail" title="Properties">
+      <AppPanel view="webhook" title="Properties">
         <PropertiesPanel>{properties}</PropertiesPanel>
       </AppPanel>
       <RotateSigningSecretDialog state={secret} />

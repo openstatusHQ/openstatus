@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import type { OptionListItem } from "@/components/content/form/option-list";
 import {
@@ -19,6 +18,7 @@ import {
   type SubmitPayload,
   type SubscriberFormValues,
 } from "@/components/forms/subscriber/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 type FormSheetSubscriberProps = {
   children?: React.ReactNode;
@@ -48,9 +48,10 @@ export function FormSheetSubscriber({
   onOpenChange,
   triggerProps,
 }: FormSheetSubscriberProps) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>

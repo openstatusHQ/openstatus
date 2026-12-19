@@ -119,7 +119,6 @@ export function Sidebar() {
   return (
     <AppPanel
       view="monitor"
-      kind="reference"
       title="Monitor"
       footer={
         <SidebarPanelFooterButton

@@ -43,6 +43,7 @@ export function NavTabs({ items }: NavTabsProps) {
   return (
     <nav
       data-slot="nav-tabs"
+      data-app-panel-moves
       className="bg-background h-app-tabs max-md:top-app-header hairline-b flex shrink-0 [--sidebar-accent:var(--tab-accent)] max-md:sticky max-md:z-10 xl:mr-(--app-panel-offset)"
     >
       <ul

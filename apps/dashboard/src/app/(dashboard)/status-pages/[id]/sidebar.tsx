@@ -52,7 +52,6 @@ export function Sidebar() {
   return (
     <AppPanel
       view="status-page"
-      kind="reference"
       title="Status page"
       footer={
         <SidebarPanelFooterButton

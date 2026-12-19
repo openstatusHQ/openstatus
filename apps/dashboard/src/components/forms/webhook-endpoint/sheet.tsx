@@ -32,6 +32,7 @@ import {
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
 import { isSubscribableEventType } from "@/data/webhooks.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { WebhookEndpointForm } from "./form";
@@ -54,12 +55,10 @@ export function CreateWebhookEndpointSheet({
   const [created, setCreated] = useState<{ id: number; secret: string } | null>(
     null,
   );
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const { data: endpoints } = useQuery(
     trpc.webhookEndpoint.list.queryOptions(undefined, { enabled: open }),
   );

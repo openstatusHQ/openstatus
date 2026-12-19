@@ -136,7 +136,7 @@ export function Client({
           </DetailSection>
         </DetailMain>
       </SectionGroup>
-      <AppPanel view="status-report" kind="detail" title="Properties">
+      <AppPanel view="status-report" title="Properties">
         <PropertiesPanel>{properties}</PropertiesPanel>
       </AppPanel>
     </>

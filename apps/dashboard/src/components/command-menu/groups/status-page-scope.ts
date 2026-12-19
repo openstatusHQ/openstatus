@@ -19,6 +19,7 @@ import type {
   CommandMenuItem,
   CommandPage,
 } from "@/components/command-menu/types";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 import {
   addStatusReportUpdateItem,
@@ -88,7 +89,7 @@ export function statusPageScopeGroups({
       items: pageMaintenances.map((m) => ({
         value: `maintenance-${m.id}`,
         label: m.title,
-        description: m.from.toLocaleString(),
+        description: formatDateTimeWithYear(m.from),
         keywords: [m.title],
         action: {
           type: "navigate",

@@ -20,6 +20,7 @@ export function AppPageMain({
       {...props}
       ref={ref}
       data-slot="app-page-main"
+      data-app-panel-moves
       tabIndex={-1}
       className={cn(
         "min-w-0 flex-1 outline-none md:min-h-0 md:[scrollbar-gutter:stable] md:overflow-y-auto md:overscroll-contain xl:mr-(--app-panel-offset)",

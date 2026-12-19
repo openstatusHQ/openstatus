@@ -167,7 +167,7 @@ function IncidentDetail({
           {resolved || incident.status === "canceled" ? null : postmortem}
         </DetailMain>
       </SectionGroup>
-      <AppPanel view="incident" kind="detail" title="Properties">
+      <AppPanel view="incident" title="Properties">
         <PropertiesPanel>{defs}</PropertiesPanel>
       </AppPanel>
       {/* outside SectionGroup: a dialog's unportaled parts would take its gap */}

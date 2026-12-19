@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -13,6 +12,7 @@ import {
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 import { FormMaintenanceWindow, type FormValues } from "./form";
 
@@ -31,12 +31,10 @@ export function FormSheetMaintenanceWindow({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>

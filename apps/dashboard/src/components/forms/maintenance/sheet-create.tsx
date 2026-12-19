@@ -31,6 +31,7 @@ import {
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormMaintenance } from "@/components/forms/maintenance/form";
 import { toComponentOptions } from "@/data/page-components.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -50,12 +51,10 @@ export function FormSheetMaintenanceCreate({
   /** Pre-scopes the sheet to a page and hides the selector. */
   defaultPageId?: number;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();

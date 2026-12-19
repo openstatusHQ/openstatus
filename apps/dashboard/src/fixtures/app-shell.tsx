@@ -125,7 +125,7 @@ export function AppShellFixture() {
                   </Sheet>
                 </Section>
               </SectionGroup>
-              <AppPanel view="monitor" kind="reference" title="Monitor">
+              <AppPanel view="monitor" title="Monitor">
                 <Text size="sm" tone="muted">
                   Panel content
                 </Text>

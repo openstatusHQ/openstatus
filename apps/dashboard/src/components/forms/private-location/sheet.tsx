@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -18,6 +17,7 @@ import {
   type FormValues,
 } from "@/components/forms/private-location/form";
 import type { MonitorOption } from "@/data/monitors.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetPrivateLocation({
   children,
@@ -34,12 +34,10 @@ export function FormSheetPrivateLocation({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>

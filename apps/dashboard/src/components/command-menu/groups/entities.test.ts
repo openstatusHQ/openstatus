@@ -136,7 +136,7 @@ describe("statusReportsGroup", () => {
 });
 
 describe("maintenancesGroup", () => {
-  const from = new Date("2024-06-01T10:00:00Z");
+  const from = new Date(2024, 5, 1, 10, 0);
 
   it("links to the maintenance and indexes the page title", () => {
     const group = maintenancesGroup(
@@ -147,7 +147,7 @@ describe("maintenancesGroup", () => {
     );
     expect(group?.items[0]).toMatchObject({
       value: "maintenance-11",
-      description: from.toLocaleString(),
+      description: "Jun 01, 2024 10:00",
       keywords: ["DB upgrade", "Acme"],
       action: { type: "navigate", href: "/status-pages/4/maintenances/11" },
     });

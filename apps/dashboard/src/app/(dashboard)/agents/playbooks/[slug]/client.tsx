@@ -363,7 +363,7 @@ export function Client({ slug }: { slug: string }) {
           </Composer>
         </DetailMain>
       </SectionGroup>
-      <AppPanel view="playbook" kind="detail" title="Properties">
+      <AppPanel view="playbook" title="Properties">
         <PropertiesPanel>{properties}</PropertiesPanel>
       </AppPanel>
     </>

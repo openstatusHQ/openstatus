@@ -3,11 +3,11 @@
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
-import { format } from "date-fns";
 import { useState } from "react";
 
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { formatDateTimeShort } from "@/lib/formatter";
 
 export function DetailHeader({
   children,
@@ -218,7 +218,7 @@ export function DetailMetaTime({
         )}
         {...props}
       >
-        {hydrated ? (children ?? format(date, "LLL dd, HH:mm")) : null}
+        {hydrated ? (children ?? formatDateTimeShort(date)) : null}
       </time>
     </HoverCardTimestamp>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -17,6 +16,7 @@ import {
   FormStatusReportUpdate,
   type FormValues,
 } from "@/components/forms/status-report-update/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetStatusReportUpdate({
   children,
@@ -34,16 +34,10 @@ export function FormSheetStatusReportUpdate({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : internalOpen;
-  const setOpen = (next: boolean) => {
-    if (isControlled) {
-      onOpenChange?.(next);
-    } else {
-      setInternalOpen(next);
-    }
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
       {children ? (

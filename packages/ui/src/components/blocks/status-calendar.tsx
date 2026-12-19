@@ -74,10 +74,9 @@ export interface StatusCalendarProps {
   /** 0 = Sunday, 1 = Monday. Mockup shows Monday. */
   weekStartsOn?: 0 | 1;
   /**
-   * The days the calendar covers, both ends inclusive. Days outside it are
-   * dimmed and open no card, and navigation stops at each end's month.
-   * `from` omitted: no lower bound. `to` omitted: today, or the latest
-   * marker when one is scheduled later, so upcoming events stay reachable.
+   * The days covered, both ends inclusive; the rest are dimmed and navigation
+   * stops at each end. `from` omitted: no lower bound. `to` omitted: today, or
+   * the latest marker when that is later.
    */
   range?: { from?: Date; to?: Date };
   className?: string;
@@ -202,10 +201,8 @@ export function StatusCalendar({
     return map;
   }, [visibleMarkers]);
 
-  // The covered days as timestamps, so a `range` object built on every
-  // render does not rebuild the day cells. With no `to`, the range ends
-  // today or on the latest marker, whichever is later: the empty trailing
-  // future is closed while scheduled events stay reachable.
+  // Timestamps, so a `range` object built on every render does not rebuild
+  // the day cells.
   const rangeFrom = range?.from ? startOfDay(range.from).getTime() : null;
   const rangeTo = range?.to ? startOfDay(range.to).getTime() : null;
   const minDay = rangeFrom;

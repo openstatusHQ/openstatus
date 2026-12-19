@@ -318,10 +318,8 @@ export function dropStoredRetiredRegions(
 const DEFAULT_TIMEOUT_MS = 45_000;
 
 /**
- * A check that takes longer than `timeout` fails, so a degraded threshold
- * above it can never be reached. Shared by every path that writes either
- * field; `timeout` left `undefined` means the column default. No threshold
- * (`null`/`undefined`) is always fine.
+ * A check slower than `timeout` fails, so a higher degraded threshold is never
+ * reached. `timeout` left `undefined` means the column default.
  */
 export function assertDegradedWithinTimeout(args: {
   timeout?: number;

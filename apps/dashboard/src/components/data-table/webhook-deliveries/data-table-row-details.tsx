@@ -7,7 +7,6 @@ import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { Code } from "@/components/common/code";
@@ -19,6 +18,7 @@ import {
   RowDetailsTitle,
 } from "@/components/content/table/row-details";
 import { formatPayload, latestDelivery } from "@/data/webhooks.client";
+import { formatDateTimeShort } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -26,7 +26,7 @@ type Delivery =
   RouterOutputs["webhookEndpoint"]["listDeliveries"]["data"][number];
 
 function formatTimestamp(date: Date | null) {
-  return date ? format(date, "LLL d, HH:mm") : "—";
+  return date ? formatDateTimeShort(date) : "—";
 }
 
 export function DataTableRowDetails({

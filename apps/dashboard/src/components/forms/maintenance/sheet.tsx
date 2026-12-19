@@ -2,7 +2,6 @@
 
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import type { OptionListItem } from "@/components/content/form/option-list";
 import {
@@ -20,6 +19,8 @@ import {
   FormMaintenance,
   type FormValues,
 } from "@/components/forms/maintenance/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 export function FormSheetMaintenance({
   children,
@@ -36,12 +37,10 @@ export function FormSheetMaintenance({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -72,7 +71,9 @@ export function FormSheetMaintenance({
           {defaultValues ? (
             <FormSheetFooterInfo>
               Last updated {/* TODO: use updatedAt */}
-              <Text as="time">{defaultValues.startDate.toLocaleString()}</Text>
+              <Text as="time">
+                {formatDateTimeWithYear(defaultValues.startDate)}
+              </Text>
             </FormSheetFooterInfo>
           ) : null}
           <Button type="submit" form="maintenance-form">

@@ -17,21 +17,11 @@ import {
   CommandPaletteList,
   CommandPaletteScope,
 } from "@/components/content/nav/command-palette";
-import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
-import { FormSheetMaintenanceWindowCreate } from "@/components/forms/maintenance-window/sheet-create";
-import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
-import { FormSheetPlaybookCreate } from "@/components/forms/playbook/sheet-create";
-import { FormSheetPrivateLocationCreate } from "@/components/forms/private-location/sheet-create";
-import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
-import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
-import { FormSheetSubscriberCreate } from "@/components/forms/subscriber/sheet-create";
-import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
-import { CreateWebhookEndpointSheet } from "@/components/forms/webhook-endpoint/sheet";
-import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
 import { scrollToHash } from "@/hooks/use-scroll-to-hash";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
+import { CommandSheets } from "./command-sheets";
 import { GroupView } from "./group-view";
 import { currentPageGroup } from "./groups/current-page";
 import {
@@ -130,10 +120,6 @@ export function CommandMenu() {
     setTimeout(() => setActiveSheet(next), 0);
   };
 
-  const closeSheet = (next: boolean) => {
-    if (!next) setActiveSheet(null);
-  };
-
   const dispatch = (action: CommandAction) => {
     switch (action.type) {
       case "navigate":
@@ -193,11 +179,6 @@ export function CommandMenu() {
         ...(mounted ? [themeGroup(resolvedTheme, setTheme)] : []),
       ].filter((g): g is CommandMenuGroup => g !== null);
 
-  const reportForUpdate =
-    activeSheet?.sheet === "status-report-update"
-      ? data.statusReports?.find((r) => r.id === activeSheet.reportId)
-      : undefined;
-
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -249,70 +230,10 @@ export function CommandMenu() {
         </CommandPaletteContent>
       </Dialog>
 
-      <FormSheetStatusReportCreate
-        open={activeSheet?.sheet === "status-report"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "status-report" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "status-report"
-            ? activeSheet.pageId
-            : undefined
-        }
+      <CommandSheets
+        active={activeSheet}
+        onClose={() => setActiveSheet(null)}
       />
-      <FormSheetMaintenanceCreate
-        open={activeSheet?.sheet === "maintenance"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "maintenance" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "maintenance" ? activeSheet.pageId : undefined
-        }
-      />
-      <FormDialogSupportContact
-        open={activeSheet?.sheet === "support"}
-        onOpenChange={(o) => setActiveSheet(o ? { sheet: "support" } : null)}
-      />
-      {/* Stay mounted: both show a secret once their form has closed. */}
-      <CreateApiKeyDialog
-        open={activeSheet?.sheet === "api-key"}
-        onOpenChange={closeSheet}
-      />
-      <CreateWebhookEndpointSheet
-        open={activeSheet?.sheet === "webhook"}
-        onOpenChange={closeSheet}
-      />
-      {/* Mounted on demand, like the ones below: they fetch as they render. */}
-      {activeSheet?.sheet === "maintenance-window" ? (
-        <FormSheetMaintenanceWindowCreate
-          open
-          onOpenChange={closeSheet}
-          defaultMonitorId={activeSheet.monitorId}
-        />
-      ) : null}
-      {activeSheet?.sheet === "subscriber" ? (
-        <FormSheetSubscriberCreate
-          open
-          onOpenChange={closeSheet}
-          pageId={activeSheet.pageId}
-        />
-      ) : null}
-      {activeSheet?.sheet === "private-location" ? (
-        <FormSheetPrivateLocationCreate open onOpenChange={closeSheet} />
-      ) : null}
-      {activeSheet?.sheet === "playbook" ? (
-        <FormSheetPlaybookCreate open onOpenChange={closeSheet} />
-      ) : null}
-      {activeSheet?.sheet === "declare-incident" ? (
-        <DeclareIncidentButton open onOpenChange={closeSheet} />
-      ) : null}
-      {reportForUpdate ? (
-        <FormSheetStatusReportUpdateCreate
-          report={reportForUpdate}
-          open={activeSheet?.sheet === "status-report-update"}
-          onOpenChange={closeSheet}
-        />
-      ) : null}
     </>
   );
 }

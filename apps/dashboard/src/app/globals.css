@@ -214,22 +214,17 @@
     display: none;
   }
 }
-/* Set on <html> for the length of a toggle only: a page that mounts a panel
- * must not slide it in. */
-[data-app-panel-motion] [data-slot="app-panel"],
-[data-app-panel-motion] [data-slot="app-page-main"],
-[data-app-panel-motion] [data-slot="chat-layout"],
-[data-app-panel-motion] [data-slot="nav-tabs"] {
+/* `motion` is set on <html> for the length of a toggle only: a page that
+ * mounts a panel must not slide it in. `moves` marks the panel and whatever
+ * takes `--app-panel-offset`. */
+[data-app-panel-motion] [data-app-panel-moves] {
   transition:
     translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
     margin-right 200ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 200ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-app-panel-motion] [data-slot="app-panel"],
-  [data-app-panel-motion] [data-slot="app-page-main"],
-  [data-app-panel-motion] [data-slot="chat-layout"],
-  [data-app-panel-motion] [data-slot="nav-tabs"] {
+  [data-app-panel-motion] [data-app-panel-moves] {
     transition: none;
   }
 }

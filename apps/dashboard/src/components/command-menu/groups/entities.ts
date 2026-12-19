@@ -7,6 +7,7 @@ import {
 } from "@openstatus/db/src/schema/playbooks/constants";
 
 import type { CommandMenuGroup } from "@/components/command-menu/types";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 type Monitor = RouterOutputs["monitor"]["list"][number];
 type StatusPage = RouterOutputs["page"]["list"][number];
@@ -109,7 +110,7 @@ export function maintenancesGroup(
     items: sortedMaintenances.map((m) => ({
       value: `maintenance-${m.id}`,
       label: m.title,
-      description: m.from.toLocaleString(),
+      description: formatDateTimeWithYear(m.from),
       keywords: [m.title, pageTitleById.get(m.pageId ?? -1) ?? ""].filter(
         Boolean,
       ),

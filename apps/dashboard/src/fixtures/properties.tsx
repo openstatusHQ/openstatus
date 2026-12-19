@@ -25,7 +25,6 @@ import { StatusDot } from "@/components/common/status/dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   ComponentList,
-  ComponentListEmpty,
   ComponentListItem,
   ComponentListName,
 } from "@/components/content/detail/component-list";
@@ -366,7 +365,11 @@ function Definitions({
         muted
         note="Subscribers won't see which part of the service is down."
       >
-        <ComponentListEmpty />
+        <PropertyList>
+          <PropertyItem label="Components" muted>
+            No components
+          </PropertyItem>
+        </PropertyList>
       </PropertySection>
       <PropertySection
         label="Monitors"

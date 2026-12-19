@@ -2,7 +2,6 @@
 
 import { PLAYBOOK_MAX_CUSTOM } from "@openstatus/db/src/schema/playbooks/constants";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -18,6 +17,7 @@ import {
   FormPlaybook,
   type FormValues,
 } from "@/components/forms/playbook/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetPlaybook({
   children,
@@ -34,12 +34,10 @@ export function FormSheetPlaybook({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>

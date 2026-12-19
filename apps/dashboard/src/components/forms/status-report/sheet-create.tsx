@@ -32,6 +32,7 @@ import {
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormStatusReport } from "@/components/forms/status-report/form";
 import { toComponentOptions } from "@/data/page-components.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 /**
@@ -55,12 +56,10 @@ export function FormSheetStatusReportCreate({
   incidentId?: number;
   onCreated?: () => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();

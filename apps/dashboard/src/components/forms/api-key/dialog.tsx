@@ -26,6 +26,7 @@ import { useState } from "react";
 
 import { InlineCode } from "@/components/common/inline/code";
 import { FormDialogContent } from "@/components/content/form/fields";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ApiKeyForm } from "./form";
@@ -49,12 +50,10 @@ export function CreateApiKeyDialog({
     token: string;
     key: string;
   } | null>(null);
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const createApiKeyMutation = useMutation(

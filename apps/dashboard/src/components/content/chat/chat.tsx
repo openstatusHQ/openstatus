@@ -27,6 +27,7 @@ export function ChatLayout({
   return (
     <div
       data-slot="chat-layout"
+      data-app-panel-moves
       // takes the panel's offset for the body and the composer together
       className={cn(
         "min-h-app-below-header flex min-w-0 flex-1 flex-col md:min-h-0 xl:mr-(--app-panel-offset)",

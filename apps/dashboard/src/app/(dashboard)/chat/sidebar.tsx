@@ -59,7 +59,6 @@ export function Sidebar() {
   return (
     <AppPanel
       view="chat"
-      kind="reference"
       title="Conversations"
       footer={
         <SidebarPanelFooterButton onClick={() => router.push("/chat")}>

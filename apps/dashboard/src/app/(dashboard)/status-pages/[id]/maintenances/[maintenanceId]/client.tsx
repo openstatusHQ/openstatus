@@ -140,7 +140,7 @@ function MaintenanceDetail({
           </DetailSection>
         </DetailMain>
       </SectionGroup>
-      <AppPanel view="maintenance" kind="detail" title="Properties">
+      <AppPanel view="maintenance" title="Properties">
         <PropertiesPanel>{properties}</PropertiesPanel>
       </AppPanel>
     </>

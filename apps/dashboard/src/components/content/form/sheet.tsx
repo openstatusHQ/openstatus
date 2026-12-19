@@ -31,6 +31,7 @@ import React, {
 
 import { FormCard, FormCardGroup } from "@/components/content/form/card";
 import { AppSheetContent } from "@/components/content/layout/app-sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetContent({
   children,
@@ -196,13 +197,14 @@ export function FormSheetWithDirtyProtection({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
   const shouldBypassAlert = useRef(false);
 
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = controlledOnOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+  });
 
   // Reset states when sheet closes
   useEffect(() => {

@@ -24,15 +24,13 @@ import {
   appPanelCookie,
 } from "@/lib/app-panel-cookie";
 
-export type AppPanelKind = "detail" | "reference";
-
 const SHORTCUT = "]";
 /** Docked from here up (Tailwind `xl`); below, the panel is a sheet. */
 const DOCKED_QUERY = "(min-width: 80rem)";
 /** How long `data-app-panel-motion` stays on `<html>`; longer than the transition. */
 const MOTION_MS = 300;
 
-type Registration = { view: AppPanelView; kind: AppPanelKind; title: string };
+type Registration = { view: AppPanelView; title: string };
 
 type AppPanelContextValue = {
   open: Record<AppPanelView, boolean>;
@@ -165,7 +163,6 @@ export function AppPanelProvider({
 export function useAppPanel() {
   const { panel, open, sheetOpen, docked, toggle } = useAppPanelContext();
   return {
-    kind: panel?.kind ?? null,
     /** Whether the panel is showing: docked and open, or the sheet is open. */
     open: panel ? (docked ? open[panel.view] : sheetOpen) : false,
     toggle,
@@ -175,14 +172,12 @@ export function useAppPanel() {
 /** Docked from xl up, a sheet below. No positioned ancestor between it and the card. */
 export function AppPanel({
   view,
-  kind,
   title,
   footer,
   children,
 }: {
   /** Which screen this is; each view remembers whether its panel is open. */
   view: AppPanelView;
-  kind: AppPanelKind;
   title: string;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -192,10 +187,7 @@ export function AppPanel({
   const hydrated = useHydrated();
   const isOpen = open[view];
 
-  React.useEffect(
-    () => register({ view, kind, title }),
-    [register, view, kind, title],
-  );
+  React.useEffect(() => register({ view, title }), [register, view, title]);
 
   // one copy at a time after hydration: docked from xl up, the sheet below
   const showDocked = !hydrated || docked;
@@ -204,8 +196,8 @@ export function AppPanel({
     <>
       <aside
         data-slot="app-panel"
+        data-app-panel-moves
         data-view={view}
-        data-kind={kind}
         data-state={isOpen ? "open" : "closed"}
         aria-label={title}
         inert={!isOpen}
