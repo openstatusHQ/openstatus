@@ -138,7 +138,7 @@ describe("statusReportsGroup", () => {
 describe("maintenancesGroup", () => {
   const from = new Date("2024-06-01T10:00:00Z");
 
-  it("links to the page's maintenances and indexes the page title", () => {
+  it("links to the maintenance and indexes the page title", () => {
     const group = maintenancesGroup(
       rows<Arg<typeof maintenancesGroup>>([
         { id: 11, pageId: 4, title: "DB upgrade", from },
@@ -149,7 +149,7 @@ describe("maintenancesGroup", () => {
       value: "maintenance-11",
       description: from.toLocaleString(),
       keywords: ["DB upgrade", "Acme"],
-      action: { type: "navigate", href: "/status-pages/4/maintenances" },
+      action: { type: "navigate", href: "/status-pages/4/maintenances/11" },
     });
   });
 

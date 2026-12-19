@@ -17,9 +17,11 @@ import {
   CommandPaletteList,
   CommandPaletteScope,
 } from "@/components/content/nav/command-palette";
+import { FormSheetMaintenanceWindowCreate } from "@/components/forms/maintenance-window/sheet-create";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
 import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
 import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
+import { FormSheetSubscriberCreate } from "@/components/forms/subscriber/sheet-create";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
@@ -148,7 +150,7 @@ export function CommandMenu() {
 
   const groups: CommandMenuGroup[] = page
     ? page.type === "monitor"
-      ? monitorScopeGroups(page)
+      ? monitorScopeGroups({ page, monitors: data.monitors })
       : page.type === "incident"
         ? incidentScopeGroups({
             page,
@@ -263,7 +265,25 @@ export function CommandMenu() {
         open={activeSheet?.sheet === "support"}
         onOpenChange={(o) => setActiveSheet(o ? { sheet: "support" } : null)}
       />
-      {/* Mounted on demand: the sheet fetches integrations as soon as it renders. */}
+      {/* Mounted on demand, like the two below: they fetch as they render. */}
+      {activeSheet?.sheet === "maintenance-window" ? (
+        <FormSheetMaintenanceWindowCreate
+          open
+          onOpenChange={(o) => {
+            if (!o) setActiveSheet(null);
+          }}
+          defaultMonitorId={activeSheet.monitorId}
+        />
+      ) : null}
+      {activeSheet?.sheet === "subscriber" ? (
+        <FormSheetSubscriberCreate
+          open
+          onOpenChange={(o) => {
+            if (!o) setActiveSheet(null);
+          }}
+          pageId={activeSheet.pageId}
+        />
+      ) : null}
       {activeSheet?.sheet === "declare-incident" ? (
         <DeclareIncidentButton
           open

@@ -1,13 +1,16 @@
 import type { RouterOutputs } from "@openstatus/api";
 import {
+  Brush,
   Clock,
   Globe,
   Languages,
   Link,
   Lock,
   Palette,
+  Rss,
   Settings2,
   TriangleAlert,
+  UserPlus,
 } from "lucide-react";
 
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
@@ -29,8 +32,14 @@ export const STATUS_PAGE_EDIT_ANCHORS = [
   { id: "custom-domain", label: "Custom domain", icon: Globe },
   { id: "links", label: "Links", icon: Link },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "custom-theme", label: "Custom theme", icon: Brush },
   { id: "locales", label: "Locales", icon: Languages },
   { id: "timezone", label: "Time zone", icon: Clock },
+  {
+    id: "subscription-channels",
+    label: "Subscription channels",
+    icon: Rss,
+  },
   { id: "page-access", label: "Page access", icon: Lock },
   { id: "danger-zone", label: "Danger zone", icon: TriangleAlert },
 ];
@@ -55,6 +64,16 @@ export function statusPageScopeGroups({
   const actionItems: CommandMenuItem[] = [
     createStatusReportItem(page.id),
     createMaintenanceItem(page.id),
+    {
+      value: "add-subscriber",
+      label: "Add subscriber",
+      icon: UserPlus,
+      keywords: ["subscription", "email", "webhook"],
+      action: {
+        type: "sheet",
+        sheet: { sheet: "subscriber", pageId: page.id },
+      },
+    },
     ...unresolvedReports.map(addStatusReportUpdateItem),
   ];
 
@@ -73,7 +92,7 @@ export function statusPageScopeGroups({
         keywords: [m.title],
         action: {
           type: "navigate",
-          href: `/status-pages/${page.id}/maintenances`,
+          href: `/status-pages/${page.id}/maintenances/${m.id}`,
         },
       })),
     },

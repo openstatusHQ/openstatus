@@ -6,6 +6,7 @@ import { SETTINGS_TABS } from "@/config/settings";
 import {
   createGroup,
   createMaintenanceItem,
+  createMaintenanceWindowItem,
   createStatusReportItem,
   helpGroup,
   navigationGroup,
@@ -31,6 +32,7 @@ describe("navigationGroup", () => {
       "Playbooks",
       "Developers",
       "API keys",
+      "Webhooks",
       "CLI",
     ]);
   });
@@ -53,6 +55,7 @@ describe("navigationGroup", () => {
         "/agents/playbooks",
         "/developers/api-keys",
         "/developers/api-keys",
+        "/developers/webhooks",
         "/developers/cli",
       ].map((href) => ({ type: "navigate", href })),
     );
@@ -102,6 +105,26 @@ describe("createStatusReportItem / createMaintenanceItem", () => {
     expect(createStatusReportItem(7).value).toBe("create-status-report");
     expect(createMaintenanceItem().value).toBe("Create maintenance");
     expect(createMaintenanceItem(7).value).toBe("create-maintenance");
+  });
+});
+
+describe("createMaintenanceWindowItem", () => {
+  it("preselects the monitor only when scoped", () => {
+    expect(createMaintenanceWindowItem().action).toEqual({
+      type: "sheet",
+      sheet: { sheet: "maintenance-window", monitorId: undefined },
+    });
+    expect(createMaintenanceWindowItem(3).action).toEqual({
+      type: "sheet",
+      sheet: { sheet: "maintenance-window", monitorId: 3 },
+    });
+  });
+
+  it("is the only create command found by window", () => {
+    const found = createGroup().items.filter((i) =>
+      [i.label, ...(i.keywords ?? [])].some((t) => t.includes("window")),
+    );
+    expect(found.map((i) => i.label)).toEqual(["Create maintenance window"]);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { RouterOutputs } from "@openstatus/api";
-import { FileText, History, Megaphone, SlidersHorizontal } from "lucide-react";
+import { FileText, History } from "lucide-react";
 
 import type {
   CommandMenuGroup,
@@ -13,8 +13,6 @@ import { addStatusReportUpdateItem, statusReportItem } from "./static";
 export const INCIDENT_ANCHORS = [
   { id: "activity", label: "Activity", icon: History },
   { id: "postmortem", label: "Postmortem", icon: FileText },
-  { id: "properties", label: "Properties", icon: SlidersHorizontal },
-  { id: "communication", label: "Communication", icon: Megaphone },
 ];
 
 type Incident = RouterOutputs["incident"]["list"][number];

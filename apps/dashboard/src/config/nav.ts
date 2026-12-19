@@ -15,6 +15,7 @@ import {
   Settings,
   StatusPage,
   Terminal,
+  Webhook,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 
@@ -122,6 +123,12 @@ export const NAV = {
     icon: ApiKey,
     keywords: ["api key", "token", "key", "terraform", "settings"],
   },
+  webhooks: {
+    label: "Webhooks",
+    href: "/developers/webhooks",
+    icon: Webhook,
+    keywords: ["endpoint", "events", "deliveries"],
+  },
   cli: {
     label: "CLI",
     href: "/developers/cli",
@@ -156,7 +163,7 @@ export const NAV_MENU_ITEMS: NavItem[] = [
     item === NAV.agents
       ? [item, NAV.slackAgent, NAV.mcp, NAV.playbooks]
       : item === NAV.developers
-        ? [item, NAV.apiKeys, NAV.cli]
+        ? [item, NAV.apiKeys, NAV.webhooks, NAV.cli]
         : [item],
   ),
 ];

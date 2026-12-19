@@ -65,8 +65,12 @@ function candidateItems(
 ): CommandMenuItem[] {
   switch (page.type) {
     case "monitor": {
-      const groups = monitorScopeGroups(page);
-      return [...itemsOf(groups, "monitor"), ...itemsOf(groups, "sections")];
+      const groups = monitorScopeGroups({ page, monitors: data.monitors });
+      return [
+        ...itemsOf(groups, "monitor"),
+        ...itemsOf(groups, "actions"),
+        ...itemsOf(groups, "sections"),
+      ];
     }
     case "incident": {
       const groups = incidentScopeGroups({

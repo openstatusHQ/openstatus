@@ -56,8 +56,26 @@ export function createMaintenanceItem(pageId?: number): CommandMenuItem {
     value: pageId ? "create-maintenance" : "Create maintenance",
     label: "Create maintenance",
     icon: Plus,
-    keywords: ["downtime", "window", "schedule"],
+    keywords: ["downtime", "schedule", "announce"],
     action: { type: "sheet", sheet: { sheet: "maintenance", pageId } },
+  };
+}
+
+/** Internal: pauses checks or alerts. `createMaintenanceItem` is the public one. */
+export function createMaintenanceWindowItem(
+  monitorId?: number,
+): CommandMenuItem {
+  return {
+    value: monitorId
+      ? "create-maintenance-window"
+      : "Create maintenance window",
+    label: "Create maintenance window",
+    icon: Plus,
+    keywords: ["downtime", "schedule", "pause", "mute", "silence"],
+    action: {
+      type: "sheet",
+      sheet: { sheet: "maintenance-window", monitorId },
+    },
   };
 }
 
@@ -112,6 +130,7 @@ export function createGroup(): CommandMenuGroup {
       },
       createStatusReportItem(),
       createMaintenanceItem(),
+      createMaintenanceWindowItem(),
     ],
   };
 }

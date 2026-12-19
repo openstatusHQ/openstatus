@@ -115,7 +115,7 @@ export function maintenancesGroup(
       ),
       action: {
         type: "navigate",
-        href: `/status-pages/${m.pageId}/maintenances`,
+        href: `/status-pages/${m.pageId}/maintenances/${m.id}`,
       },
     })),
   };

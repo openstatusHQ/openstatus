@@ -8,6 +8,8 @@ export type CommandIcon = IconType;
 type CommandSheetContext = {
   "status-report": { pageId?: number };
   maintenance: { pageId?: number };
+  "maintenance-window": { monitorId?: number };
+  subscriber: { pageId: number };
   support: Record<never, never>;
   "status-report-update": { reportId: number };
   "declare-incident": Record<never, never>;

@@ -3,7 +3,7 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { Lock, Add, Email, ExternalLink } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
@@ -33,11 +33,10 @@ import { Section } from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/subscribers/columns";
 import { SubscribersDataTableToolbar } from "@/components/data-table/subscribers/data-table-toolbar";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
-import { FormSheetSubscriber } from "@/components/forms/subscriber/sheet";
+import { FormSheetSubscriberCreate } from "@/components/forms/subscriber/sheet-create";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
-import { toComponentOptions } from "@/data/page-components.client";
 import { getPageUrl } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -84,27 +83,14 @@ export default function Page() {
   const [openAdd, setOpenAdd] = useState(false);
   const trpc = useTRPC();
   const { data: page } = useQuery(trpc.page.get.queryOptions({ id: pageId }));
-  const { data: subscribers, refetch } = useQuery(
+  const { data: subscribers } = useQuery(
     trpc.pageSubscriber.list.queryOptions({ pageId }),
   );
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
-  const { data: components } = useQuery(
-    trpc.pageComponent.list.queryOptions({ pageId }),
-  );
-
-  const createAction = useMutation(
-    trpc.pageSubscriber.createSubscription.mutationOptions({
-      onSuccess: () => refetch(),
-    }),
-  );
 
   if (!workspace) return null;
 
   const isLimited = workspace.limits["status-subscribers"] === false;
-  const items = toComponentOptions(
-    components ?? [],
-    page?.pageComponentGroups ?? [],
-  );
 
   return (
     <SectionGroup>
@@ -126,30 +112,10 @@ export default function Page() {
                 <Lock /> Add subscriber
               </Button>
             ) : (
-              <FormSheetSubscriber
+              <FormSheetSubscriberCreate
+                pageId={pageId}
                 open={openAdd}
                 onOpenChange={setOpenAdd}
-                items={items}
-                onSubmit={async (values) => {
-                  if (values.channelType === "email") {
-                    await createAction.mutateAsync({
-                      pageId,
-                      channelType: "email",
-                      email: values.email,
-                      name: values.name || null,
-                      componentIds: values.componentIds,
-                    });
-                  } else {
-                    await createAction.mutateAsync({
-                      pageId,
-                      channelType: "webhook",
-                      webhookUrl: values.webhookUrl,
-                      name: values.name || null,
-                      headers: values.headers,
-                      componentIds: values.componentIds,
-                    });
-                  }
-                }}
               >
                 {/* while the list is empty its empty state carries the action */}
                 {subscribers?.length !== 0 ? (
@@ -157,7 +123,7 @@ export default function Page() {
                     <Add /> Add subscriber
                   </Button>
                 ) : null}
-              </FormSheetSubscriber>
+              </FormSheetSubscriberCreate>
             )}
           </SectionHeaderActions>
         </SectionHeaderRow>
