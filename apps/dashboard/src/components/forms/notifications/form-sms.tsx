@@ -11,6 +11,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
+import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -70,7 +71,8 @@ export function FormSms({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: "Failed to save",
+          error: (error) =>
+            isTRPCClientError(error) ? error.message : "Failed to save",
         });
         await promise;
       } catch (error) {

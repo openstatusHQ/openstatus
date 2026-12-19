@@ -14,6 +14,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { headerPairSchema } from "@openstatus/utils";
+import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -73,7 +74,8 @@ export function FormOtel({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) =>
+            isTRPCClientError(error) ? error.message : "Failed to save",
         });
         await promise;
       } catch (error) {

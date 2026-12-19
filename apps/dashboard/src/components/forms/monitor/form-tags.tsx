@@ -19,6 +19,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -91,7 +92,8 @@ export function FormTags({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) =>
+            isTRPCClientError(error) ? error.message : "Failed to save",
         });
         await promise;
       } catch (error) {

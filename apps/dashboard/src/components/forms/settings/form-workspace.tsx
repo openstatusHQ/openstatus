@@ -10,6 +10,7 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
+import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -56,7 +57,8 @@ export function FormWorkspace({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: "Failed to save",
+          error: (error) =>
+            isTRPCClientError(error) ? error.message : "Failed to save",
         });
         await promise;
       } catch (error) {
