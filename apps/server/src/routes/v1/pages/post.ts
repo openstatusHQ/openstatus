@@ -16,7 +16,7 @@ import { trackMiddleware } from "@/libs/middlewares";
 
 import { isNumberArray } from "../utils";
 import type { pagesApi } from "./index";
-import { PageSchema, transformPageData } from "./schema";
+import { CreatePageSchema, PageSchema, transformPageData } from "./schema";
 
 const postRoute = createRoute({
   method: "post",
@@ -29,7 +29,7 @@ const postRoute = createRoute({
       description: "The status page to create",
       content: {
         "application/json": {
-          schema: PageSchema.omit({ id: true }),
+          schema: CreatePageSchema,
         },
       },
     },

@@ -17,7 +17,12 @@ import { notEmpty } from "@/utils/not-empty";
 
 import { isNumberArray } from "../utils";
 import type { pagesApi } from "./index";
-import { PageSchema, ParamsSchema, transformPageData } from "./schema";
+import {
+  PageSchema,
+  ParamsSchema,
+  transformPageData,
+  UpdatePageSchema,
+} from "./schema";
 
 const putRoute = createRoute({
   method: "put",
@@ -31,7 +36,7 @@ const putRoute = createRoute({
       description: "The monitor to update",
       content: {
         "application/json": {
-          schema: PageSchema.omit({ id: true }).partial(),
+          schema: UpdatePageSchema,
         },
       },
     },
@@ -186,13 +191,26 @@ export function registerPutPage(api: typeof pagesApi) {
 
     const monitorsById = new Map(monitorsData.map((m) => [m.id, m]));
 
+    let accessType = input.accessType;
+    if (!accessType && input.passwordProtected) {
+      accessType = "password";
+    } else if (
+      !accessType &&
+      input.passwordProtected === false &&
+      _page.accessType === "password"
+    ) {
+      accessType = "public";
+    }
+
     const newPage = await db
       .update(page)
       .set({
         ...rest,
-        customDomain: input.customDomain ?? "",
-        accessType:
-          rest.accessType ?? (rest.passwordProtected ? "password" : "public"),
+        // "" is parsed to undefined, so only the key tells clearing from omitting
+        customDomain:
+          "customDomain" in input ? (input.customDomain ?? "") : undefined,
+        accessType,
+        passwordProtected: accessType && accessType === "password",
         authEmailDomains: rest.authEmailDomains?.join(","),
         updatedAt: new Date(),
       })
@@ -210,9 +228,9 @@ export function registerPutPage(api: typeof pagesApi) {
       .filter((pc) => pc.type === "monitor" && pc.monitorId !== null)
       .map((pc) => pc.monitorId as number);
 
-    const removedMonitorIds = currentMonitorIds.filter(
-      (id) => !monitorIds?.includes(id),
-    );
+    const removedMonitorIds = monitors
+      ? currentMonitorIds.filter((id) => !monitorIds.includes(id))
+      : [];
 
     // Delete removed monitors from pageComponent
     if (removedMonitorIds.length) {
