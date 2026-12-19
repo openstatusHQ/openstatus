@@ -5,9 +5,12 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useChatSessionContext } from "@/components/chat/chat-session-context";
 import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Breadcrumb() {
+  // the page below loads this after the layout streamed: client only
+  const hydrated = useHydrated();
   // Context (not `useParams`) so we follow runtime `replaceState` URL swaps.
   const { sessionId } = useChatSessionContext();
 
@@ -35,7 +38,9 @@ export function Breadcrumb() {
           href: "/chat",
           icon: Chat,
         },
-        { type: "page", label: session?.title ?? "New chat" },
+        ...(hydrated
+          ? [{ type: "page" as const, label: session?.title ?? "New chat" }]
+          : []),
       ]}
     />
   );

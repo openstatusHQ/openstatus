@@ -6,11 +6,14 @@ import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
 import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { AGENT_TABS } from "./constants";
 
 export function Breadcrumb() {
+  // the page below loads this after the layout streamed: client only
+  const hydrated = useHydrated();
   const pathname = usePathname();
   const [, , segment = "", child] = pathname.split("/");
   const currentTab = AGENT_TABS.find((tab) => tab.value === segment);
@@ -42,7 +45,8 @@ export function Breadcrumb() {
               {
                 type: "page",
                 label:
-                  playbooks?.find((p) => p.slug === slug)?.title ??
+                  (hydrated &&
+                    playbooks?.find((p) => p.slug === slug)?.title) ||
                   playbookDefaultTitle(slug),
               },
             ]
