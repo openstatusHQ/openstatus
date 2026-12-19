@@ -231,6 +231,7 @@ export function NavPeekSearch({
       data-slot="nav-peek-search"
       className={cn(
         searchFieldClassName,
+        "focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset",
         "font-commit-mono h-8 shrink-0 tracking-tight",
         className,
       )}

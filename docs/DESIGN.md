@@ -198,7 +198,9 @@ to `0`; every other app uses the file as-is.
   (`h-7`) is a control in a horizontal bar or line: tabs, chips, property
   pairs, header actions, note buttons. Text is 14px and icons 16px in both,
   8px apart.
-- **One focus ring.** `focus-visible:ring-ring/50 focus-visible:ring-3`.
+- **One focus ring.** `focus-visible:ring-ring/50 focus-visible:ring-3`. One
+  exception: the search on top of a popover list has focus from the moment it
+  opens, so it darkens the line under it (`border-ring`) instead.
 - **Every divider is 1px.** The chrome's lines are not thinned on retina
   screens: they meet 1px card, table and composer borders, and a thinner
   line beside those reads as a different border.

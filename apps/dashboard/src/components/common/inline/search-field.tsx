@@ -15,15 +15,18 @@ const searchFieldVariants = cva("", {
       // `bg-clip-padding` so the dark fill does not brighten that edge
       bar: "border-border h-8 w-37.5 bg-clip-padding shadow-none lg:w-62.5 pointer-coarse:h-11",
       // the popover's header: a muted fill, edge to edge with a line under
-      // it, so it never reads as a second selected row; `px-3` puts its text
-      // on the rows' edge
-      list: cn(searchFieldClassName, "h-9 shrink-0 rounded-none border-b px-3"),
+      // it, so it never reads as a second selected row. Focused from the start,
+      // so focus darkens that line: a ring would always be there
+      list: cn(
+        searchFieldClassName,
+        "focus-visible:border-ring h-9 shrink-0 rounded-none border-b px-3",
+      ),
       // `list` on top of a `CommandDialog`, whose rows are taller (48px, set
       // by the dialog): its close button sits over the field's right end, so
       // the text stops short of it
       dialog: cn(
         searchFieldClassName,
-        "h-12 shrink-0 rounded-none border-b pr-10 pl-3",
+        "focus-visible:border-ring h-12 shrink-0 rounded-none border-b pr-10 pl-3",
       ),
     },
   },
