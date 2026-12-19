@@ -150,7 +150,11 @@ const FEATURE_CATEGORIES: { label: string; items: FeatureLinkItem[] }[] = [
     label: "Workspace",
     items: [
       { name: "Audit logs", href: "/settings/audit-logs", icon: AuditLog },
-      { name: "Team & invites", href: "/settings/general", icon: Invite },
+      {
+        name: "Team & invites",
+        href: "/settings/general#team-members",
+        icon: Invite,
+      },
     ],
   },
 ];

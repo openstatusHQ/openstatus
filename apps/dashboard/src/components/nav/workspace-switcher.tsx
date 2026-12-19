@@ -115,7 +115,7 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
             ))}
             <DropdownMenuSeparator />
             <NavMenuItem mono asChild>
-              <Link href="/settings/general">
+              <Link href="/settings/general#team-members">
                 <Add />
                 Add team member
               </Link>
