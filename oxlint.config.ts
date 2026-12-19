@@ -65,8 +65,8 @@ const COLUMN_DEF_PATH = {
   message:
     "Define table columns in `components/data-table/<name>/columns.tsx`, not inline.",
 };
-const LUCIDE_PATH = {
-  name: "lucide-react",
+const LUCIDE_PATTERN = {
+  group: ["lucide-react", "lucide-react/**"],
   message:
     "Import from `@openstatus/icons`, which the ICON_SET build switches to Nucleo. Add a missing icon to both sets there.",
 };
@@ -186,7 +186,8 @@ export default defineConfig({
           "error",
           {
             ...BASE_IMPORTS,
-            paths: [...BASE_PATHS, COLUMN_DEF_PATH, LUCIDE_PATH],
+            paths: [...BASE_PATHS, COLUMN_DEF_PATH],
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
           },
         ],
       },
@@ -196,7 +197,10 @@ export default defineConfig({
       rules: {
         "no-restricted-imports": [
           "error",
-          { ...BASE_IMPORTS, paths: [...BASE_PATHS, LUCIDE_PATH] },
+          {
+            paths: BASE_PATHS,
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
+          },
         ],
       },
     },

@@ -101,7 +101,7 @@ export function SidebarPanelFooterButton({
       size="sm"
       className={cn(
         // 8px in: the icon sits on the panel's label edge
-        "text-muted-foreground hover:text-foreground w-full justify-start px-2 has-[>svg]:px-2",
+        "text-muted-foreground hover:text-foreground w-full justify-start px-2 has-[>svg]:px-2 pointer-coarse:[&_kbd]:hidden",
         className,
       )}
       {...props}

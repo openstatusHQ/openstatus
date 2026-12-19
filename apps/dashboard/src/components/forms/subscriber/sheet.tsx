@@ -79,7 +79,7 @@ export function FormSheetSubscriber({
         </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="subscriber-form">
-            Submit
+            {editMode ? "Submit" : "Create subscriber"}
           </Button>
         </FormSheetFooter>
       </FormSheetContent>

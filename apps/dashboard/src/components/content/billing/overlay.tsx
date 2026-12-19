@@ -36,10 +36,10 @@ export function BillingOverlayContent({
 }) {
   return (
     <div
+      {...props}
       inert
       aria-hidden
       className={cn(fill && "flex min-h-0 flex-1 flex-col", className)}
-      {...props}
     >
       {children}
     </div>

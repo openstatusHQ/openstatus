@@ -18,11 +18,13 @@ export function CreateButton({
   limit,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, "asChild" | "size" | "variant"> & {
-  /** For a create page instead of a sheet. */
-  href?: string;
-  /** The plan limit that is used up: the button then opens the paywall. */
+  /** The plan limit that is used up: dims the button and tracks it. Open the upgrade dialog in `onClick`. */
   limit?: string;
-}) {
+} & (
+    | { href?: undefined }
+    /** For a create page instead of a sheet. A link cannot be disabled. */
+    | { href: string; disabled?: never }
+  )) {
   const shortcut = usePageShortcut("c");
   const content = (
     <>
