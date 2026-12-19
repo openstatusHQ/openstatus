@@ -421,5 +421,13 @@ export default defineConfig({
         "openstatus/no-text-link-as-child": "error",
       },
     },
+    {
+      // server data reaches a route's client through the query cache
+      files: [
+        "apps/dashboard/src/app/**/*.tsx",
+        "apps/dashboard/src/app/**/*.ts",
+      ],
+      rules: { "openstatus/no-query-seed": "error" },
+    },
   ],
 });
