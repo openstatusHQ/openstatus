@@ -131,6 +131,49 @@ export function createGroup(): CommandMenuGroup {
       createStatusReportItem(),
       createMaintenanceItem(),
       createMaintenanceWindowItem(),
+      {
+        // a channel starts with its provider, picked on the page
+        value: "Create notification channel",
+        label: "Create notification channel",
+        icon: Plus,
+        keywords: ["notifier", "alert", "slack", "email", "pagerduty"],
+        action: { type: "navigate", href: "/notifications#notifier-channels" },
+      },
+      {
+        value: "Create private location",
+        label: "Create private location",
+        icon: Plus,
+        keywords: ["probe", "region", "self-hosted"],
+        action: { type: "sheet", sheet: { sheet: "private-location" } },
+      },
+      {
+        value: "Create playbook",
+        label: "Create playbook",
+        icon: Plus,
+        keywords: ["runbook", "agent"],
+        action: { type: "sheet", sheet: { sheet: "playbook" } },
+      },
+      {
+        value: "Create API key",
+        label: "Create API key",
+        icon: Plus,
+        keywords: ["token", "terraform", "cli"],
+        action: { type: "sheet", sheet: { sheet: "api-key" } },
+      },
+      {
+        value: "Add webhook endpoint",
+        label: "Add webhook endpoint",
+        icon: Plus,
+        keywords: ["create webhook", "events"],
+        action: { type: "sheet", sheet: { sheet: "webhook" } },
+      },
+      {
+        value: "Invite team member",
+        label: "Invite team member",
+        icon: Plus,
+        keywords: ["add member", "invitation", "user"],
+        action: { type: "navigate", href: "/settings/general#team-members" },
+      },
     ],
   };
 }

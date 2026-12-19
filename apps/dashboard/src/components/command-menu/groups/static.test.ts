@@ -138,11 +138,23 @@ describe("createGroup", () => {
     });
   });
 
-  it("routes monitor and status page creation to their pages", () => {
+  it("keeps values unique, also against the navigation", () => {
+    const values = [...createGroup().items, ...navigationGroup().items].map(
+      (i) => i.value,
+    );
+    expect(new Set(values).size).toBe(values.length);
+  });
+
+  it("routes what is created on a page to that page", () => {
     const hrefs = createGroup().items.flatMap((i) =>
       i.action.type === "navigate" ? [i.action.href] : [],
     );
-    expect(hrefs).toEqual(["/monitors/create", "/status-pages/create"]);
+    expect(hrefs).toEqual([
+      "/monitors/create",
+      "/status-pages/create",
+      "/notifications#notifier-channels",
+      "/settings/general#team-members",
+    ]);
   });
 });
 

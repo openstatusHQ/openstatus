@@ -33,9 +33,14 @@ import { ApiKeyForm } from "./form";
 export function CreateApiKeyDialog({
   children,
   defaultScopes,
+  open: controlledOpen,
+  onOpenChange,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   defaultScopes?: SettableScope[];
+  /** Keep it mounted once closed: the new key shows in a second dialog. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -44,7 +49,12 @@ export function CreateApiKeyDialog({
     token: string;
     key: string;
   } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const createApiKeyMutation = useMutation(
@@ -54,7 +64,7 @@ export function CreateApiKeyDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>{children}</DialogTrigger>
+        {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
         <FormDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();

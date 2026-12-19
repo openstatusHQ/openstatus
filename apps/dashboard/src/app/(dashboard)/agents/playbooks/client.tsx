@@ -9,8 +9,7 @@ import {
 } from "@openstatus/db/src/schema/playbooks/constants";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 
 import { StatusDot } from "@/components/common/status/dot";
 import {
@@ -34,24 +33,12 @@ import {
   SectionTitle,
 } from "@/components/content/layout/section";
 import { PlaybookRowActions } from "@/components/data-table/playbooks/data-table-row-actions";
-import { FormSheetPlaybook } from "@/components/forms/playbook/sheet";
+import { FormSheetPlaybookCreate } from "@/components/forms/playbook/sheet-create";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Client() {
   const trpc = useTRPC();
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const { data: playbooks } = useQuery(trpc.playbook.list.queryOptions());
-  const create = useMutation(
-    trpc.playbook.create.mutationOptions({
-      onSuccess: async (playbook) => {
-        await queryClient.invalidateQueries({
-          queryKey: trpc.playbook.pathKey(),
-        });
-        if (playbook) router.push(`/agents/playbooks/${playbook.slug}`);
-      },
-    }),
-  );
   const custom = (playbooks ?? [])
     .map((p) => p.slug)
     .filter((slug) => !isBuiltinPlaybookSlug(slug));
@@ -72,16 +59,7 @@ export function Client() {
             </SectionDescription>
           </SectionHeader>
           <SectionHeaderActions>
-            <FormSheetPlaybook
-              takenSlugs={custom}
-              onSubmit={async (values) => {
-                await create.mutateAsync({
-                  ...values,
-                  // a playbook cannot be empty; the text is written on its page
-                  content: `# ${values.title}`,
-                });
-              }}
-            >
+            <FormSheetPlaybookCreate>
               <Button
                 data-section="action"
                 size="sm"
@@ -89,7 +67,7 @@ export function Client() {
               >
                 Create playbook
               </Button>
-            </FormSheetPlaybook>
+            </FormSheetPlaybookCreate>
           </SectionHeaderActions>
         </SectionHeaderRow>
         <EventList>

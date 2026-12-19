@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAYBOOK_MAX_CUSTOM } from "@openstatus/db/src/schema/playbooks/constants";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 
@@ -21,25 +22,39 @@ import {
 export function FormSheetPlaybook({
   children,
   takenSlugs,
+  limitReached,
   onSubmit,
+  open: controlledOpen,
+  onOpenChange,
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   takenSlugs: string[];
+  limitReached?: boolean;
   onSubmit: (values: FormValues) => Promise<void>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
-      <FormSheetTrigger {...props} asChild>
-        {children}
-      </FormSheetTrigger>
+      {children ? (
+        <FormSheetTrigger {...props} asChild>
+          {children}
+        </FormSheetTrigger>
+      ) : null}
       <FormSheetContent>
         <FormSheetHeader>
           <FormSheetTitle>Playbook</FormSheetTitle>
           <FormSheetDescription>
-            Create a playbook for something your team does its own way. You
-            write its text on the next page.
+            {limitReached
+              ? `You have reached the limit of ${PLAYBOOK_MAX_CUSTOM} custom playbooks.`
+              : "Create a playbook for something your team does its own way. You write its text on the next page."}
           </FormSheetDescription>
         </FormSheetHeader>
         <FormSheetBody>
@@ -53,7 +68,7 @@ export function FormSheetPlaybook({
           />
         </FormSheetBody>
         <FormSheetFooter>
-          <Button type="submit" form="playbook-form">
+          <Button type="submit" form="playbook-form" disabled={limitReached}>
             Create
           </Button>
         </FormSheetFooter>

@@ -48,7 +48,7 @@ export function FormWebhookEndpoints() {
           </Link>
           .
         </FormCardFooterInfo>
-        <CreateWebhookEndpointSheet disabled={limitReached}>
+        <CreateWebhookEndpointSheet>
           <Button size="sm" disabled={limitReached}>
             Add endpoint
           </Button>

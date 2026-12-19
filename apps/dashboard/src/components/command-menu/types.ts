@@ -10,6 +10,10 @@ type CommandSheetContext = {
   maintenance: { pageId?: number };
   "maintenance-window": { monitorId?: number };
   subscriber: { pageId: number };
+  "private-location": Record<never, never>;
+  playbook: Record<never, never>;
+  "api-key": Record<never, never>;
+  webhook: Record<never, never>;
   support: Record<never, never>;
   "status-report-update": { reportId: number };
   "declare-incident": Record<never, never>;

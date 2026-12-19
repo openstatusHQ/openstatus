@@ -17,12 +17,16 @@ import {
   CommandPaletteList,
   CommandPaletteScope,
 } from "@/components/content/nav/command-palette";
+import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
 import { FormSheetMaintenanceWindowCreate } from "@/components/forms/maintenance-window/sheet-create";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
+import { FormSheetPlaybookCreate } from "@/components/forms/playbook/sheet-create";
+import { FormSheetPrivateLocationCreate } from "@/components/forms/private-location/sheet-create";
 import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
 import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
 import { FormSheetSubscriberCreate } from "@/components/forms/subscriber/sheet-create";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
+import { CreateWebhookEndpointSheet } from "@/components/forms/webhook-endpoint/sheet";
 import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
 import { scrollToHash } from "@/hooks/use-scroll-to-hash";
@@ -124,6 +128,10 @@ export function CommandMenu() {
     // Defer so the palette Dialog releases focus + scroll lock before the
     // sheet/dialog claims them — otherwise Radix layers fight during overlap.
     setTimeout(() => setActiveSheet(next), 0);
+  };
+
+  const closeSheet = (next: boolean) => {
+    if (!next) setActiveSheet(null);
   };
 
   const dispatch = (action: CommandAction) => {
@@ -265,40 +273,44 @@ export function CommandMenu() {
         open={activeSheet?.sheet === "support"}
         onOpenChange={(o) => setActiveSheet(o ? { sheet: "support" } : null)}
       />
-      {/* Mounted on demand, like the two below: they fetch as they render. */}
+      {/* Stay mounted: both show a secret once their form has closed. */}
+      <CreateApiKeyDialog
+        open={activeSheet?.sheet === "api-key"}
+        onOpenChange={closeSheet}
+      />
+      <CreateWebhookEndpointSheet
+        open={activeSheet?.sheet === "webhook"}
+        onOpenChange={closeSheet}
+      />
+      {/* Mounted on demand, like the ones below: they fetch as they render. */}
       {activeSheet?.sheet === "maintenance-window" ? (
         <FormSheetMaintenanceWindowCreate
           open
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
+          onOpenChange={closeSheet}
           defaultMonitorId={activeSheet.monitorId}
         />
       ) : null}
       {activeSheet?.sheet === "subscriber" ? (
         <FormSheetSubscriberCreate
           open
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
+          onOpenChange={closeSheet}
           pageId={activeSheet.pageId}
         />
       ) : null}
+      {activeSheet?.sheet === "private-location" ? (
+        <FormSheetPrivateLocationCreate open onOpenChange={closeSheet} />
+      ) : null}
+      {activeSheet?.sheet === "playbook" ? (
+        <FormSheetPlaybookCreate open onOpenChange={closeSheet} />
+      ) : null}
       {activeSheet?.sheet === "declare-incident" ? (
-        <DeclareIncidentButton
-          open
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
-        />
+        <DeclareIncidentButton open onOpenChange={closeSheet} />
       ) : null}
       {reportForUpdate ? (
         <FormSheetStatusReportUpdateCreate
           report={reportForUpdate}
           open={activeSheet?.sheet === "status-report-update"}
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
+          onOpenChange={closeSheet}
         />
       ) : null}
     </>

@@ -72,7 +72,6 @@ export function Client() {
   const { data: privateLocations } = useQuery(
     trpc.privateLocation.list.queryOptions(),
   );
-  const { data: monitors } = useQuery(trpc.monitor.list.queryOptions());
 
   if (!privateLocations || !workspace) return null;
 
@@ -101,7 +100,7 @@ export function Client() {
             </Button>
           ) : privateLocations.length ? (
             // while the list is empty its empty state carries the action
-            <FormSheetPrivateLocationCreate monitors={monitors ?? []}>
+            <FormSheetPrivateLocationCreate>
               <Button data-section="action" size="sm">
                 Create private location
               </Button>
@@ -161,7 +160,7 @@ export function Client() {
                   checker with its token.
                 </EmptyStateDescription>
                 <EmptyStateActions>
-                  <FormSheetPrivateLocationCreate monitors={monitors ?? []}>
+                  <FormSheetPrivateLocationCreate>
                     <Button size="sm">Create private location</Button>
                   </FormSheetPrivateLocationCreate>
                   <Button size="sm" variant="outline" asChild>
