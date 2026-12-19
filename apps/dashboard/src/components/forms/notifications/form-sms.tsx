@@ -11,7 +11,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -25,6 +24,7 @@ import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -71,8 +71,7 @@ export function FormSms({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

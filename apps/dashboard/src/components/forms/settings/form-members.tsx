@@ -17,7 +17,6 @@ import {
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
-import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -41,6 +40,7 @@ import {
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { DataTable as InvitationsDataTable } from "@/components/data-table/settings/invitations/data-table";
 import { DataTable as MembersDataTable } from "@/components/data-table/settings/members/data-table";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   email: z.email(),
@@ -74,8 +74,7 @@ export function FormMembers({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
         form.reset();

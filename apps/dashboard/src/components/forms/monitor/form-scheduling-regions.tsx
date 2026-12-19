@@ -207,7 +207,11 @@ export function FormSchedulingRegions({
                         {PERIODICITY.map((period) => (
                           <TickSliderMark
                             key={period}
-                            locked={!periodicity.includes(period)}
+                            // the stored one stays reachable, so not locked
+                            locked={
+                              !periodicity.includes(period) &&
+                              period !== defaultValues?.periodicity
+                            }
                           >
                             {period}
                           </TickSliderMark>

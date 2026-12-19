@@ -11,7 +11,6 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -28,6 +27,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 const RETRY_MIN = 1;
 const RETRY_MAX = 10;
@@ -68,8 +68,7 @@ export function FormRetry({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

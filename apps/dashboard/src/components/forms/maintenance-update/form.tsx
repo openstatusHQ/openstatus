@@ -20,7 +20,6 @@ import {
 } from "@openstatus/ui/components/ui/tabs";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -37,6 +36,7 @@ import { FormRoot } from "@/components/content/form/layout";
 import { FormCardItem } from "@/components/content/form/layout";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
 
 export type FormValues = {
   message: string;
@@ -82,8 +82,7 @@ export function FormMaintenanceUpdate({
       toast.promise(promise, {
         loading: "Saving...",
         success: "Saved",
-        error: (error) =>
-          isTRPCClientError(error) ? error.message : "Failed to save",
+        error: (error) => errorMessage(error, "Failed to save"),
       });
       try {
         await promise;

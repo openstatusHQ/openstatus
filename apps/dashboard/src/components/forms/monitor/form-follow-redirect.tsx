@@ -11,7 +11,6 @@ import {
   FormLabel,
 } from "@openstatus/ui/components/ui/form";
 import { Switch } from "@openstatus/ui/components/ui/switch";
-import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -28,6 +27,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 export const FOLLOW_REDIRECTS_DEFAULT = true;
 
@@ -62,8 +62,7 @@ export function FormFollowRedirect({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

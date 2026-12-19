@@ -11,7 +11,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -27,6 +26,7 @@ import {
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
 import { FormItemPlaced } from "@/components/content/form/monitor";
+import { errorMessage } from "@/lib/trpc/error";
 
 const DEGRADED = 30_000;
 const TIMEOUT = 45_000;
@@ -78,8 +78,7 @@ export function FormResponseTime({
           loading: "Saving...",
           success: () => "Saved",
           // the service says why, e.g. a threshold above the timeout
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

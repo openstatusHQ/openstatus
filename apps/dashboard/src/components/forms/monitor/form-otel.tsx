@@ -14,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { headerPairSchema } from "@openstatus/utils";
-import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -33,6 +32,7 @@ import {
   FormCardUpgrade,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 // TODO: add headers
 
@@ -74,8 +74,7 @@ export function FormOtel({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

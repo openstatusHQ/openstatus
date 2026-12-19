@@ -19,7 +19,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { isTRPCClientError } from "@trpc/client";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -46,6 +45,7 @@ import {
 } from "@/components/content/form/parts";
 import { FormSheetMonitorTag } from "@/components/forms/monitor-tag/sheet";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   tags: z.array(
@@ -92,8 +92,7 @@ export function FormTags({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
