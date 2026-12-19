@@ -142,12 +142,14 @@ export function Client() {
       <Section id="private-locations-table">
         {locked ? (
           <BillingOverlayContainer>
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              // twice, so the overlay's fade leaves the first few readable
-              data={[...examples, ...examples]}
-            />
+            <Section aria-hidden inert>
+              <DataTable
+                paginationComponent={DataTablePaginationSimple}
+                columns={columns}
+                // twice, so the overlay's fade leaves the first few readable
+                data={[...examples, ...examples]}
+              />
+            </Section>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

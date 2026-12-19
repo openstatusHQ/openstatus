@@ -125,19 +125,21 @@ export function Client() {
       <Section id="audit-logs-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
-              defaultColumnVisibility={{
-                actorType: false,
-                entityType: false,
-              }}
-              toolbarComponent={AuditLogsDataTableToolbar}
-              rowComponent={({ row }) => (
-                <DataTableRowDetails row={row.original} />
-              )}
-            />
+            <Section aria-hidden inert>
+              <DataTable
+                paginationComponent={DataTablePaginationSimple}
+                columns={columns}
+                data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
+                defaultColumnVisibility={{
+                  actorType: false,
+                  entityType: false,
+                }}
+                toolbarComponent={AuditLogsDataTableToolbar}
+                rowComponent={({ row }) => (
+                  <DataTableRowDetails row={row.original} />
+                )}
+              />
+            </Section>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

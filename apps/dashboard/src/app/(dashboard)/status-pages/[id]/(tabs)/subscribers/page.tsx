@@ -131,12 +131,14 @@ export default function Page() {
       <Section id="subscribers-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              toolbarComponent={SubscribersDataTableToolbar}
-              data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
-            />
+            <Section aria-hidden inert>
+              <DataTable
+                paginationComponent={DataTablePaginationSimple}
+                columns={columns}
+                toolbarComponent={SubscribersDataTableToolbar}
+                data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
+              />
+            </Section>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"
