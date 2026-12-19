@@ -14,15 +14,15 @@ export default {
       initialData:
         "`initialData` seeds a query from a prop. Prefetch the query in the page or layout (`queryClient.prefetchQuery`, `fetchQueryOrNotFound`) inside `HydrateClient` and read it with `useQuery`.",
       getQueryData:
-        "`getQueryData` reads the cache to pass data down as a prop. Prefetch the query inside `HydrateClient` and let the client component read it with `useQuery`.",
+        "`getQueryData` reads the cache to pass data down as a prop. Prefetch the query inside `HydrateClient` and let the client component read it with `useQuery`. A cache read for an optimistic update belongs in `components/`.",
     },
   },
   create(context) {
     return {
       Property(node) {
         if (
-          node.key?.type === "Identifier" &&
-          node.key.name === "initialData"
+          !node.computed &&
+          (node.key?.name ?? node.key?.value) === "initialData"
         ) {
           context.report({ node: node.key, messageId: "initialData" });
         }
@@ -31,6 +31,7 @@ export default {
         const callee = node.callee;
         if (
           callee?.type === "MemberExpression" &&
+          !callee.computed &&
           callee.property?.type === "Identifier" &&
           callee.property.name === "getQueryData"
         ) {

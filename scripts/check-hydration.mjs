@@ -35,6 +35,10 @@ const loads = Number(
   args.find((a) => a.startsWith("--loads="))?.slice("--loads=".length) ?? 12,
 );
 const only = args.filter((a) => a.startsWith("/"));
+if (!Number.isInteger(loads) || loads < 1) {
+  console.error("check-hydration: --loads takes a whole number above 0");
+  process.exit(2);
+}
 
 // The seed's session for user 2 in workspace 1.
 const COOKIES = [
@@ -327,7 +331,12 @@ try {
         if (await page.locator("text=This page could not be found").count()) {
           seen.push("hydrat: the page rendered not-found");
         }
-        await page.waitForTimeout(1500);
+        // a failed session redirects to /login, which has nothing to hydrate
+        const landed = new URL(page.url()).pathname;
+        if (landed !== path) seen.push(`hydrat: redirected to ${landed}`);
+        // delayed queries still stream in after `load`
+        await page.waitForLoadState("networkidle", { timeout: 15_000 });
+        await page.waitForTimeout(500);
       } catch (error) {
         seen.push(`hydrat: ${error.message}`);
       }

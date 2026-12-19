@@ -12,3 +12,11 @@ export function Client({ initialReport }: { initialReport: unknown }) {
   });
   return <p>{String(data)}</p>;
 }
+
+export function Quoted({ initialReport }: { initialReport: unknown }) {
+  const { data } = useQuery({
+    ...trpc.report.get.queryOptions({ id: 1 }),
+    "initialData": initialReport, // expect: no-query-seed
+  });
+  return <p>{String(data)}</p>;
+}

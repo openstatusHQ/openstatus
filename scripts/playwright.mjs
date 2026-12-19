@@ -9,14 +9,21 @@ import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const toolsDir = join(repo, "node_modules", ".cache", "openstatus-tools");
-// The workspace catalog's version.
-const PLAYWRIGHT_VERSION = "1.65.1";
+// The workspace catalog pins the version, so a bump there reaches the cache.
+const PLAYWRIGHT_VERSION = /^\s+playwright:\s*(\S+)/m.exec(
+  readFileSync(join(repo, "pnpm-workspace.yaml"), "utf8"),
+)?.[1];
 
 export async function loadPlaywright() {
+  if (!PLAYWRIGHT_VERSION) {
+    throw new Error("pnpm-workspace.yaml has no playwright catalog entry");
+  }
   const req = createRequire(join(toolsDir, "package.json"));
-  try {
-    return req("playwright");
-  } catch {
+  const installed = join(toolsDir, "node_modules/playwright/package.json");
+  const current =
+    existsSync(installed) &&
+    JSON.parse(readFileSync(installed, "utf8")).version === PLAYWRIGHT_VERSION;
+  if (!current) {
     mkdirSync(toolsDir, { recursive: true });
     const manifest = join(toolsDir, "package.json");
     const pkg = existsSync(manifest)
@@ -30,11 +37,15 @@ export async function loadPlaywright() {
       ["install", "--prefix", toolsDir, "--no-audit", "--no-fund"],
       { stdio: "inherit" },
     );
+  }
+  const playwright = req("playwright");
+  // checked on every load: a download that failed once is tried again
+  if (!existsSync(playwright.chromium.executablePath())) {
     execFileSync(
       join(toolsDir, "node_modules/.bin/playwright"),
       ["install", "chromium"],
       { stdio: "inherit" },
     );
-    return req("playwright");
   }
+  return playwright;
 }

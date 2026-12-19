@@ -21,6 +21,7 @@ export default async function Page({
   const queryClient = getQueryClient();
   await Promise.all([
     fetchQueryOrNotFound(trpc.incident.get.queryOptions({ id: incidentId })),
+    // null until resolved: fetched for every incident so server and client agree.
     // a missing incident is the 404 the guarded fetch above renders
     queryClient.prefetchQuery(
       trpc.incident.getPostmortem.queryOptions(
