@@ -135,12 +135,16 @@ function slowDatabase(target, port) {
       req.on("end", () =>
         setTimeout(
           () => {
-            const url = new URL(req.url, target);
+            // host and port are sqld's own: a request cannot pick another
+            const { hostname, port: dbPort, host } = new URL(target);
+            const { pathname, search } = new URL(req.url, "http://sqld");
             const upstream = http.request(
-              url,
               {
+                hostname,
+                port: dbPort,
+                path: pathname + search,
                 method: req.method,
-                headers: { ...req.headers, host: url.host },
+                headers: { ...req.headers, host },
               },
               (answer) => {
                 res.writeHead(answer.statusCode, answer.headers);
