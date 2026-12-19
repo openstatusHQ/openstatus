@@ -11,6 +11,7 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
+import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,10 +31,23 @@ import { FormItemPlaced } from "@/components/content/form/monitor";
 const DEGRADED = 30_000;
 const TIMEOUT = 45_000;
 
-const schema = z.object({
-  degradedAfter: z.coerce.number<number>().optional(),
-  timeout: z.coerce.number<number>(),
-});
+// A check that takes longer than the timeout fails, so a degraded threshold
+// above it would never be reached. The service rejects it too.
+export const responseTimeSchema = z
+  .object({
+    degradedAfter: z.coerce.number<number>().optional(),
+    timeout: z.coerce.number<number>(),
+  })
+  .refine(
+    (values) =>
+      values.degradedAfter === undefined ||
+      values.degradedAfter <= values.timeout,
+    {
+      path: ["degradedAfter"],
+      message: "Degraded cannot be higher than the timeout.",
+    },
+  );
+const schema = responseTimeSchema;
 
 type FormValues = z.input<typeof schema>;
 
@@ -63,7 +77,9 @@ export function FormResponseTime({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: "Failed to save",
+          // the service says why, e.g. a threshold above the timeout
+          error: (error) =>
+            isTRPCClientError(error) ? error.message : "Failed to save",
         });
         await promise;
       } catch (error) {

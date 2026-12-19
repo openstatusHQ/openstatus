@@ -9,6 +9,7 @@ import type { Monitor } from "../types";
 import { emitEvent, emitEvents } from "../webhook/emit";
 import { heartbeatConfigChanged, syncHeartbeatDeadline } from "./heartbeat";
 import {
+  assertDegradedWithinTimeout,
   assertHeartbeatNotPublic,
   assertSchedulingWithinPlan,
   dropStoredRetiredRegions,
@@ -73,6 +74,16 @@ export async function updateMonitorConfig(args: {
       );
     }
     assertHeartbeatNotPublic(existing, input.public);
+    // Either field may arrive alone: the other one is the stored value.
+    if (input.timeout !== undefined || input.degradedAfter !== undefined) {
+      assertDegradedWithinTimeout({
+        timeout: input.timeout ?? existing.timeout,
+        degradedAfter:
+          input.degradedAfter !== undefined
+            ? input.degradedAfter
+            : existing.degradedAfter,
+      });
+    }
     const regions =
       input.regions === undefined
         ? undefined
@@ -354,6 +365,7 @@ export async function updateMonitorResponseTime(args: {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = UpdateMonitorResponseTimeInput.parse(args.input);
+  assertDegradedWithinTimeout(input);
   await withTransaction(ctx, async (tx) => {
     const existing = await getMonitorInWorkspace({
       tx,
