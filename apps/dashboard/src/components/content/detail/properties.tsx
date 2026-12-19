@@ -1,11 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "@openstatus/icons";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@openstatus/ui/components/ui/collapsible";
+import { ArrowUpRight } from "@openstatus/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -142,7 +137,7 @@ export function PropertiesInline({
 
 type PropertySectionProps = {
   label: string;
-  /** Mono and muted after the label in the panel: `Monitors 4`; none for 0. */
+  /** Mono and muted at the right edge of the panel heading; none for 0. */
   count?: number;
   /** Free markup as children; the line shows `label summary`, which opens them. */
   summary?: React.ReactNode;
@@ -170,33 +165,21 @@ export function PropertySection({
 
   if (mode === "panel") {
     return (
-      <Collapsible
-        defaultOpen
-        data-slot="property-section"
-        className="group/property-section flex flex-col gap-1"
-      >
-        <DetailSectionTitle className="-mx-1">
-          <CollapsibleTrigger
-            data-slot="property-section-trigger"
-            className="hover:text-foreground focus-visible:ring-ring/50 flex h-8 w-full items-center gap-1.5 rounded-md px-1 text-left uppercase transition-colors duration-150 ease-out outline-none focus-visible:ring-3"
-          >
-            <span className="truncate">{label}</span>
-            {count ? (
-              <DetailSectionCount className="ml-0">{count}</DetailSectionCount>
-            ) : null}
-            <ChevronRight
-              aria-hidden
-              className="size-3.5 shrink-0 transition-transform duration-150 ease-out group-data-[state=open]/property-section:rotate-90 motion-reduce:transition-none"
-            />
-          </CollapsibleTrigger>
+      <section data-slot="property-section" className="flex flex-col gap-1">
+        {/* pr-2: the count ends where the rows' trailing icons do */}
+        <DetailSectionTitle className="flex h-8 items-center gap-1.5 pr-2 uppercase">
+          <span className="truncate">{label}</span>
+          {count ? (
+            <DetailSectionCount className="ml-auto">{count}</DetailSectionCount>
+          ) : null}
         </DetailSectionTitle>
-        <CollapsibleContent className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {list ? children : <PropertyList>{children}</PropertyList>}
           {note ? (
             <p className="text-muted-foreground text-sm text-pretty">{note}</p>
           ) : null}
-        </CollapsibleContent>
-      </Collapsible>
+        </div>
+      </section>
     );
   }
 
