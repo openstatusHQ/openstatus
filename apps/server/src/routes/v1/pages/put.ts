@@ -210,7 +210,10 @@ export function registerPutPage(api: typeof pagesApi) {
         customDomain:
           "customDomain" in input ? (input.customDomain ?? "") : undefined,
         accessType,
-        passwordProtected: accessType && accessType === "password",
+        passwordProtected:
+          accessType || "passwordProtected" in input
+            ? accessType === "password"
+            : undefined,
         authEmailDomains: rest.authEmailDomains?.join(","),
         updatedAt: new Date(),
       })

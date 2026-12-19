@@ -267,6 +267,28 @@ describe("partial updates", () => {
     expect((await getPage(id))?.accessType).toBe(to);
   });
 
+  test.each(["public", "email-domain"] as const)(
+    "passwordProtected false clears a stale flag on a %s page",
+    async (accessType) => {
+      const { id } = await createPage(workspaceId, {
+        accessType,
+        passwordProtected: true,
+      });
+
+      const res = await put(id, { passwordProtected: false });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        accessType,
+        passwordProtected: false,
+      });
+      expect(await getPage(id)).toMatchObject({
+        accessType,
+        passwordProtected: false,
+      });
+    },
+  );
+
   test("ip-restriction cannot be set", async () => {
     const { id } = await createPage(workspaceId);
 
