@@ -61,7 +61,7 @@ const ModeContext = React.createContext<Mode>("panel");
 /** Inline only: the enclosing section stays out of the line. */
 const HiddenContext = React.createContext(false);
 
-// "+N more" is a CSS counter over hidden markers, so it is right in the
+// "More +N" is a CSS counter over hidden markers, so it is right in the
 // server HTML.
 
 export function PropertiesPanel({
@@ -148,7 +148,7 @@ type PropertySectionProps = {
   summary?: React.ReactNode;
   /** The summary is a placeholder, like `None` for an empty list. */
   muted?: boolean;
-  /** "hide": panel only; counts towards "+N more". */
+  /** "hide": panel only; counts towards "More +N". */
   inline?: "show" | "hide";
   /** A muted sentence under the rows, panel only. */
   note?: React.ReactNode;
@@ -262,7 +262,7 @@ type PropertyItemBase = {
   label: string;
   /** A `StatusDot` before the value. The only colour on the line. */
   icon?: React.ReactNode;
-  /** "hide": panel only, counted in "+N more". A node replaces the value on the line. */
+  /** "hide": panel only, counted in "More +N". A node replaces the value on the line. */
   inline?: "show" | "hide" | React.ReactNode;
   /** false: line only, like that window. */
   panel?: boolean;

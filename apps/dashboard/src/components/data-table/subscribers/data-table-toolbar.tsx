@@ -24,12 +24,17 @@ const SOURCE_OPTIONS = [
   { label: "Import", value: "import" },
 ];
 
+// From every row, not the rows the search left: a chip must not vanish, with
+// its filter still on, because the search matches nothing.
 function filterAvailable<T extends { value: string }>(
   options: T[],
-  facets: Map<string, number> | undefined,
+  table: Table<Subscriber>,
+  columnId: string,
 ) {
-  if (!facets) return [];
-  return options.filter((option) => facets.has(option.value));
+  const present = new Set(
+    table.getCoreRowModel().rows.map((row) => row.getValue(columnId)),
+  );
+  return options.filter((option) => present.has(option.value));
 }
 
 export function SubscribersDataTableToolbar({
@@ -37,13 +42,13 @@ export function SubscribersDataTableToolbar({
 }: {
   table: Table<Subscriber>;
 }) {
-  const isFiltered = table.getState().columnFilters.length > 0;
+  // the search counts as a filter: Reset shows for it and clears it
+  const isFiltered =
+    table.getState().columnFilters.length > 0 ||
+    Boolean(table.getState().globalFilter);
 
-  const statusFacets = table.getColumn("status")?.getFacetedUniqueValues();
-  const sourceFacets = table.getColumn("source")?.getFacetedUniqueValues();
-
-  const statusOptions = filterAvailable(STATUS_OPTIONS, statusFacets);
-  const sourceOptions = filterAvailable(SOURCE_OPTIONS, sourceFacets);
+  const statusOptions = filterAvailable(STATUS_OPTIONS, table, "status");
+  const sourceOptions = filterAvailable(SOURCE_OPTIONS, table, "source");
 
   return (
     <DataTableFilterBar>
@@ -68,7 +73,12 @@ export function SubscribersDataTableToolbar({
         />
       )}
       {isFiltered && (
-        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+        <DataTableFilterReset
+          onClick={() => {
+            table.resetColumnFilters();
+            table.setGlobalFilter("");
+          }}
+        />
       )}
     </DataTableFilterBar>
   );

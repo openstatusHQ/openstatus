@@ -23,15 +23,17 @@ export function ErrorPanel({
   className,
   variant = "app",
   ...props
-}: React.ComponentProps<"main"> & { variant?: keyof typeof PANEL }) {
+}: React.ComponentProps<"div"> & { variant?: keyof typeof PANEL }) {
   const classes = PANEL[variant];
+  // the shell's card is already the page's `main`; alone, the panel is it
+  const Root = variant === "root" ? "main" : "div";
   const card = (
     <div className={classes.card}>
       <div className={classes.body}>{children}</div>
     </div>
   );
   return (
-    <main
+    <Root
       data-slot="error-panel"
       className={cn(classes.main, className)}
       {...props}
@@ -43,7 +45,7 @@ export function ErrorPanel({
       ) : (
         card
       )}
-    </main>
+    </Root>
   );
 }
 

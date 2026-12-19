@@ -104,7 +104,7 @@ export function AppPanelProvider({
       () => delete root.dataset.appPanelMotion,
       MOTION_MS,
     );
-    // a control that hides once the panel docks ("+N more" in the closed-only
+    // a control that hides once the panel docks ("More +N" in the closed-only
     // line) hands focus to the panel; one that stays (the header toggle, the
     // shortcut) keeps it
     const before = document.activeElement as HTMLElement | null;

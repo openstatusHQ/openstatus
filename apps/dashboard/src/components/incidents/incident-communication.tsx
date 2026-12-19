@@ -261,7 +261,7 @@ export function useIncidentCommunication({ incident }: { incident: Incident }) {
           title="Link a status report"
           description="Search the status reports no other incident holds."
         >
-          <SearchField variant="list" placeholder="Search status reports..." />
+          <SearchField variant="dialog" placeholder="Search status reports…" />
           <CommandList>
             <CommandEmpty>No status report found.</CommandEmpty>
             <CommandGroup>

@@ -6,16 +6,17 @@ import { useAppPageScroller } from "@/hooks/use-app-page-scroller";
 
 /**
  * From md up, the card's scroller. Directly in the card or in `AppPage`; a
- * docked `AppPanel` takes `--app-panel-offset` off its right.
+ * docked `AppPanel` takes `--app-panel-offset` off its right. A `div`: the
+ * card around it (`SidebarInset`) is the page's `main`.
  */
 export function AppPageMain({
   children,
   className,
   ...props
-}: React.ComponentProps<"main">) {
+}: React.ComponentProps<"div">) {
   const ref = useAppPageScroller();
   return (
-    <main
+    <div
       {...props}
       ref={ref}
       data-slot="app-page-main"
@@ -26,6 +27,6 @@ export function AppPageMain({
       )}
     >
       {children}
-    </main>
+    </div>
   );
 }

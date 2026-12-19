@@ -241,7 +241,7 @@
 
 /* The line under a detail title (`PropertiesInline`) holds at most four
  * pairs. A fifth and later one becomes a hidden marker, so it joins the
- * "+N more" count; the label's colon is for assistive tech only. */
+ * "More +N" count; the label's colon is for assistive tech only. */
 [data-slot="properties-inline"]
   > [data-slot="property-item"]:nth-child(
     n + 5 of [data-slot="property-item"]
@@ -261,8 +261,9 @@
   display: flex;
 }
 
+/* "More" leads: "+5 more" after a list value read as five more of that list */
 [data-slot="properties-inline-count"]::after {
-  content: "+" counter(properties-hidden) " more";
+  content: "More +" counter(properties-hidden);
 }
 [data-slot="property-label-colon"] {
   font-size: 0;

@@ -89,7 +89,7 @@ function focusIfIdle(el: HTMLElement) {
 }
 
 export function useAppPageScroller() {
-  const ref = React.useRef<HTMLElement>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const previous = React.useRef<string | null>(null);
 

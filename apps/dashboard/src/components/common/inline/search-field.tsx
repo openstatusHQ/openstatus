@@ -14,6 +14,10 @@ const searchFieldVariants = cva(searchFieldClassName, {
       // the popover's header: edge to edge with a line under it, so it never
       // reads as a second selected row; `px-3` puts its text on the rows' edge
       list: "h-9 shrink-0 rounded-none border-b px-3",
+      // `list` on top of a `CommandDialog`, whose rows are taller (48px, set
+      // by the dialog): its close button sits over the field's right end, so
+      // the text stops short of it
+      dialog: "h-12 shrink-0 rounded-none border-b pr-10 pl-3",
     },
   },
   defaultVariants: { variant: "bar" },
@@ -21,7 +25,8 @@ const searchFieldVariants = cva(searchFieldClassName, {
 
 /**
  * The search of a table's filter bar (`bar`) and of an `InlineCommandContent`
- * list (`list`). `list` filters the `Command` it sits in, so it only works there.
+ * list (`list`, or `dialog` in a `CommandDialog`). Those two filter the
+ * `Command` they sit in, so they only work there.
  */
 export function SearchField({
   className,
@@ -39,7 +44,7 @@ export function SearchField({
     className: cn(searchFieldVariants({ variant }), className),
     ...props,
   };
-  if (variant === "list") {
+  if (variant === "list" || variant === "dialog") {
     return <CommandPrimitive.Input onValueChange={onValueChange} {...shared} />;
   }
   return (

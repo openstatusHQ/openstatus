@@ -113,7 +113,7 @@ to `0`; every other app uses the file as-is.
   first: the line keeps the first four.
   Two parts are enforced by the kit: a placeholder value (`muted`) hides
   itself unless the row has a control that fills it, and the line never
-  shows more than four pairs, in the order they are defined. What is hidden is counted in "+N more".
+  shows more than four pairs, in the order they are defined. What is hidden is counted in "More +N".
 - **A filter is a pair.** Every filter outside the logs table is
   `InlineControlButton`: muted label, mono value, no chevron (`Period Last
   day`, `Tags Any`), identical to a pair on the property line. An unset filter
@@ -174,7 +174,8 @@ to `0`; every other app uses the file as-is.
   (`components/common/inline/search-field.tsx`) is the one in a table's
   filter bar (`bar`, 28px, rounded, with the focus ring) and on top of a
   popover's list (`list`, 36px, edge to edge with a line under it: a rounded
-  fill there reads as a second selected row). Form pickers and the option
+  fill there reads as a second selected row; `dialog` is the same on top of
+  a `CommandDialog`, 48px and clear of its close button). Form pickers and the option
   list use it too. Only the ⌘K palette and the nav row that opens it carry
   the search icon. `NavPeekSearch` shares its fill through
   `searchFieldClassName` and is mono, like the nav rows under it.

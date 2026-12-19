@@ -104,7 +104,7 @@ export function DataTableBasicsHTTP({
         <KeyValueTableRow label="ID">{data.id}</KeyValueTableRow>
       ) : null}
       <KeyValueTableRow label="Timestamp">
-        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
+        <TableCellDate value={new Date(data.timestamp)} tone="foreground" />
       </KeyValueTableRow>
       <KeyValueTableRow label="URL">{data.url}</KeyValueTableRow>
       {/* TODO: store method in TB 🤦 */}
@@ -187,7 +187,8 @@ type BasicsRequestFields = {
   requestStatus?: string | null;
   /** Shown instead of the status when the two differ, e.g. a ping's "failed". */
   resultLabel?: string;
-  cronTimestamp: number;
+  /** when the check ran: the time its row in the table shows */
+  timestamp: number;
 };
 
 type BasicsLocationFields = {
@@ -323,7 +324,7 @@ function BasicsRequestRows({ data }: { data: BasicsRequestFields }) {
       </BasicsRow>
       {data.id ? <BasicsRow label="ID">{data.id}</BasicsRow> : null}
       <BasicsRow label="Timestamp">
-        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
+        <TableCellDate value={new Date(data.timestamp)} tone="foreground" />
       </BasicsRow>
     </>
   );
@@ -405,7 +406,7 @@ export function DataTableBasicsHeartbeat({ data }: { data: HeartbeatPing }) {
           id: data.id,
           requestStatus: data.kind === "fail" ? "error" : "success",
           resultLabel: data.kind === "fail" ? "failed" : "success",
-          cronTimestamp: data.timestamp,
+          timestamp: data.timestamp,
         }}
       />
       <BasicsRow label="Method">{data.method}</BasicsRow>

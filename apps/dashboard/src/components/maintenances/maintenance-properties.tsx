@@ -158,7 +158,7 @@ export function MaintenanceProperties({
         </PropertyItem>
       </PropertySection>
       {/* one Window on the line, its popover edits From and To; in the panel
-          they are rows, so nothing is counted twice in "+N more" */}
+          they are rows, so nothing is counted twice in "More +N" */}
       <PropertySection
         label="Window"
         summary={

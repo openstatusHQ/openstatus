@@ -22,7 +22,10 @@ export function MonitorDataTableToolbar({
   table,
   tags,
 }: MonitorDataTableToolbarProps) {
-  const isFiltered = table.getState().columnFilters.length > 0;
+  // the search counts as a filter: Reset shows for it and clears it
+  const isFiltered =
+    table.getState().columnFilters.length > 0 ||
+    Boolean(table.getState().globalFilter);
 
   return (
     <DataTableFilterBar>
@@ -43,7 +46,12 @@ export function MonitorDataTableToolbar({
         />
       )}
       {isFiltered && (
-        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+        <DataTableFilterReset
+          onClick={() => {
+            table.resetColumnFilters();
+            table.setGlobalFilter("");
+          }}
+        />
       )}
     </DataTableFilterBar>
   );
