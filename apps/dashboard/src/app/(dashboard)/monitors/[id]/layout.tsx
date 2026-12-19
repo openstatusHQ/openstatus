@@ -31,22 +31,13 @@ export default async function Layout({
   if (Number.isNaN(monitorId)) notFound();
   const queryClient = getQueryClient();
 
-  const [monitor] = await Promise.all([
+  await Promise.all([
     fetchQueryOrNotFound(trpc.monitor.get.queryOptions({ id: monitorId })),
+    queryClient.prefetchQuery(
+      trpc.monitor.heartbeat.queryOptions({ id: monitorId }),
+    ),
     queryClient.prefetchQuery(trpc.privateLocation.list.queryOptions()),
   ]);
-  // the overview picks "waiting for first ping" or the ping chart from this
-  if (monitor.jobType === "heartbeat") {
-    await queryClient.prefetchQuery(
-      trpc.monitor.heartbeat.queryOptions({ id: monitorId }),
-    );
-  }
-
-  // The client can hold this query without data at hydration: seed it, or
-  // server and client disagree.
-  const heartbeat = queryClient.getQueryData(
-    trpc.monitor.heartbeat.queryKey({ id: monitorId }),
-  );
 
   return (
     <HydrateClient>
@@ -57,7 +48,7 @@ export default async function Layout({
             <Breadcrumb />
           </AppHeaderContent>
           <AppHeaderActions>
-            <NavActions initialHeartbeat={heartbeat} />
+            <NavActions />
           </AppHeaderActions>
         </AppHeader>
         <Tabs />

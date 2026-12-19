@@ -514,10 +514,16 @@ export const monitorRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       try {
         const serviceCtx = toServiceCtx(ctx);
-        const [row, state] = await Promise.all([
-          getMonitor({ ctx: serviceCtx, input: { id: input.id } }),
-          getHeartbeatState({ ctx: serviceCtx, input: { id: input.id } }),
-        ]);
+        const row = await getMonitor({
+          ctx: serviceCtx,
+          input: { id: input.id },
+        });
+        // null, not an error: the dashboard prefetches this for every monitor
+        if (row.jobType !== "heartbeat") return null;
+        const state = await getHeartbeatState({
+          ctx: serviceCtx,
+          input: { id: input.id },
+        });
         return {
           pingUrl: row.heartbeatToken
             ? heartbeatPingUrl(row.heartbeatToken)

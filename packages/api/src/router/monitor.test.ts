@@ -268,6 +268,29 @@ test("monitor.updateSchedulingRegions succeeds with own workspace privateLocatio
   expect(linked).toBeDefined();
 });
 
+test("monitor.heartbeat is null for another monitor type", async () => {
+  await expect(
+    callerFor().monitor.heartbeat({ id: ownMonitorId }),
+  ).resolves.toBeNull();
+});
+
+test("monitor.heartbeat returns the state of a heartbeat monitor", async () => {
+  const heartbeat = await createMonitor(ownWorkspaceId, {
+    jobType: "heartbeat",
+    heartbeatPeriod: 300,
+    heartbeatGrace: 60,
+  });
+  await expect(
+    callerFor().monitor.heartbeat({ id: heartbeat.id }),
+  ).resolves.toMatchObject({ period: 300, grace: 60, lastPingAt: null });
+});
+
+test("monitor.heartbeat rejects monitor from another workspace", async () => {
+  await expect(
+    callerFor().monitor.heartbeat({ id: otherMonitorId }),
+  ).rejects.toThrow(TRPCError);
+});
+
 test("monitor.updateConfig rejects monitor from another workspace", async () => {
   const caller = callerFor(allPlans.team.limits);
 
