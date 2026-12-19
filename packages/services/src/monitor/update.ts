@@ -365,12 +365,19 @@ export async function updateMonitorResponseTime(args: {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = UpdateMonitorResponseTimeInput.parse(args.input);
-  assertDegradedWithinTimeout(input);
   await withTransaction(ctx, async (tx) => {
     const existing = await getMonitorInWorkspace({
       tx,
       id: input.id,
       workspaceId: ctx.workspace.id,
+    });
+    // An omitted threshold keeps the stored one, so that is what is checked.
+    assertDegradedWithinTimeout({
+      timeout: input.timeout,
+      degradedAfter:
+        input.degradedAfter !== undefined
+          ? input.degradedAfter
+          : existing.degradedAfter,
     });
     const updated = await tx
       .update(monitor)
