@@ -12,7 +12,10 @@ const searchFieldVariants = cva("", {
     variant: {
       // a control in a horizontal bar: the stock bordered input, so it reads
       // as the one place to type next to the borderless filter chips
-      bar: "h-8 w-37.5 shadow-none lg:w-62.5 pointer-coarse:h-11",
+      // `border-border`: it sits on a table, so it takes the table's edge and
+      // not the lighter `--input` one that dark mode gives form fields;
+      // `bg-clip-padding` keeps its dark fill from brightening that edge
+      bar: "border-border h-8 w-37.5 bg-clip-padding shadow-none lg:w-62.5 pointer-coarse:h-11",
       // the popover's header: a muted fill, edge to edge with a line under
       // it, so it never reads as a second selected row; `px-3` puts its text
       // on the rows' edge

@@ -200,6 +200,13 @@ to `0`; every other app uses the file as-is.
 - **Every divider is 1px.** The chrome's lines are not thinned on retina
   screens: they meet 1px card, table and composer borders, and a thinner
   line beside those reads as a different border.
+- **Chrome dividers are `--hairline-color`.** The card's `--border` in light.
+  In dark they are fainter, so the header and tab lines render the same grey
+  as the card's own edge; content edges (table, stat card, filter search)
+  render one grey of their own, a step brighter.
+- **A table's row lines are `--table-line`.** `--border` flattened to one
+  opaque colour in dark mode: Safari paints a collapsed row border twice,
+  and a translucent line came out brighter than the table's edge.
 - **Chrome dividers take no height.** The docked panel's left edge uses
   `hairline-l`, the same line turned, so it matches the ones it meets. The header, the tabs bar and the panel
   sheet's title use `hairline-b` (an inset shadow), so their controls share

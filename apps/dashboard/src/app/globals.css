@@ -43,21 +43,30 @@
   /* 1px like every border the chrome meets: a half-pixel line beside a 1px
    * one reads as two different borders */
   --hairline: 1px;
+  /* the colour of the chrome's dividers: the card's border, except in dark */
+  --hairline-color: var(--border);
+  --table-line: var(--border);
   /* the fill of a pair you can act on, as a ghost button's */
   --pair-hover: var(--accent);
   /* a tag's colour is the user's: a dark one would sink into a dark surface */
   --tag-mark-ring: transparent;
 }
+/* Safari paints a collapsed table's row border twice. `--border` is
+ * translucent in dark mode, so a row line came out brighter there than the
+ * table's own edge; an opaque colour paints the same twice over. */
+[data-slot="table-row"] {
+  border-color: var(--table-line);
+}
 /* The chrome's dividers are drawn inside the box: unlike a border they take
  * no height or width, so what a bar holds centres on its full height. */
 @utility hairline-l {
-  box-shadow: inset var(--hairline) 0 0 var(--border);
+  box-shadow: inset var(--hairline) 0 0 var(--hairline-color);
 }
 @utility hairline-t {
-  box-shadow: inset 0 var(--hairline) 0 var(--border);
+  box-shadow: inset 0 var(--hairline) 0 var(--hairline-color);
 }
 @utility hairline-b {
-  box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--border);
+  box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--hairline-color);
 }
 .dark {
   --shell: oklch(0.1 0 0);
@@ -65,6 +74,11 @@
   --tab-accent: oklch(0.245 0 0);
   --shell-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
   --shell-sheet-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+  /* the card's own edge is 8% white over the darker shell; over the card it
+   * takes less to draw the same line, or the dividers outshine the edge */
+  --hairline-color: rgb(255 255 255 / 0.06);
+  /* `--border` over the card, as one opaque colour */
+  --table-line: color-mix(in srgb, white 10%, var(--background));
   --pair-hover: color-mix(in oklab, var(--accent) 50%, transparent);
   --tag-mark-ring: rgb(255 255 255 / 0.2);
 }
