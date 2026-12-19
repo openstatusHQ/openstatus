@@ -216,7 +216,7 @@
     "apps/web/src/app/api/og/_components/tracker.tsx": 1,
     "apps/web/src/content/shadcn-registry-example.tsx": 6,
     "packages/ui/src/components/blocks/status-banner.tsx": 1,
-    "packages/ui/src/components/blocks/status-calendar.tsx": 3,
+    "packages/ui/src/components/blocks/status-calendar.tsx": 2,
     "packages/ui/src/components/blocks/status-component.tsx": 1,
     "packages/ui/src/components/blocks/status-events.tsx": 2,
     "packages/ui/src/components/ui/sidebar.tsx": 1
