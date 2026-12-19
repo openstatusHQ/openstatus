@@ -44,10 +44,10 @@ export function Code({
       </pre>
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
         aria-label={isCopied ? "Copied" : "Copy to clipboard"}
-        className="absolute top-1 right-1 size-6 p-1 backdrop-blur-md"
+        className="absolute top-1.25 right-1.25 size-6 p-1 backdrop-blur-md"
         onClick={() =>
           copy(children?.toString() ?? "", {
             withToast: false,
