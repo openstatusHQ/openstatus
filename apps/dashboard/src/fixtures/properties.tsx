@@ -264,6 +264,8 @@ function Definitions({
           options={[
             { value: NONE, label: "No commander" },
             ...MEMBERS.map((name) => ({ value: name, label: name })),
+            // a seat the plan does not include
+            { value: "Guest", label: "Guest", locked: true },
           ]}
           value={state.commander}
           onValueChange={state.setCommander}

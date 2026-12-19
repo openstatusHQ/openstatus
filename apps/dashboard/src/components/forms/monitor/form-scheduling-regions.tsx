@@ -191,13 +191,26 @@ export function FormSchedulingRegions({
                         max={PERIODICITY.length - 1}
                         aria-label="Slider with ticks"
                         onValueChange={(value) => {
-                          field.onChange(PERIODICITY[value[0]]);
+                          const next = PERIODICITY[value[0]];
+                          // a step the plan locks does not take the thumb;
+                          // the stored one stays reachable
+                          if (
+                            periodicity.includes(next) ||
+                            next === defaultValues?.periodicity
+                          ) {
+                            field.onChange(next);
+                          }
                         }}
                         invalid={!periodicity.includes(watchPeriodicity)}
                       />
                       <TickSliderScale>
                         {PERIODICITY.map((period) => (
-                          <TickSliderMark key={period}>{period}</TickSliderMark>
+                          <TickSliderMark
+                            key={period}
+                            locked={!periodicity.includes(period)}
+                          >
+                            {period}
+                          </TickSliderMark>
                         ))}
                       </TickSliderScale>
                     </TickSliderRoot>
@@ -341,6 +354,12 @@ export function FormSchedulingRegions({
                                             <FormOptionLabel
                                               htmlFor={region.code}
                                               mono
+                                              locked={
+                                                !checked &&
+                                                !allowedRegions.includes(
+                                                  region.code,
+                                                )
+                                              }
                                             >
                                               <Text wrap="nowrap">
                                                 {formatRegionCode(region.code)}{" "}

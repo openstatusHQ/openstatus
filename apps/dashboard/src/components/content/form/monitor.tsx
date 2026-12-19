@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "@openstatus/icons";
+import { Check, Copy, Lock } from "@openstatus/icons";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { CommandList } from "@openstatus/ui/components/ui/command";
@@ -55,15 +55,21 @@ export function TickSliderScale({
   );
 }
 
-/** One labelled tick; zero-width so the label centres under its step. */
+/**
+ * One labelled tick; zero-width so the label centres under its step.
+ * `locked`: the plan does not include the step, so its label dims and a lock
+ * sits beside it, out of flow so the label stays centred.
+ */
 export function TickSliderMark({
   className,
   children,
+  locked = false,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<"span"> & { locked?: boolean }) {
   return (
     <span
       data-slot="tick-slider-mark"
+      data-locked={locked || undefined}
       className={cn(
         "flex w-0 flex-col items-center justify-center gap-2",
         className,
@@ -71,7 +77,14 @@ export function TickSliderMark({
       {...props}
     >
       <span className="bg-muted-foreground/70 h-1 w-px" />
-      {children}
+      {locked ? (
+        <span className="relative opacity-60">
+          {children}
+          <Lock className="absolute top-1/2 left-full ml-0.5 size-3 -translate-y-1/2" />
+        </span>
+      ) : (
+        children
+      )}
     </span>
   );
 }

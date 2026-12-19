@@ -189,13 +189,17 @@ export function Sidebar() {
                 label="Periodicity"
                 disabled={readOnly}
                 saving={update.isPending}
-                // the plan decides how often; the stored value stays listed
+                // the plan decides how often: what it leaves out is locked.
+                // The stored value stays pickable; nothing is until the
+                // workspace has loaded.
                 options={PERIODICITY.map((periodicity) => ({
                   value: periodicity,
                   label: periodicity,
-                  disabled:
+                  disabled: !workspace,
+                  locked:
+                    !!workspace &&
                     periodicity !== monitor.periodicity &&
-                    !workspace?.limits.periodicity.includes(periodicity),
+                    !workspace.limits.periodicity.includes(periodicity),
                 }))}
                 value={monitor.periodicity}
                 onValueChange={(value) =>

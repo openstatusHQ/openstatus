@@ -255,6 +255,8 @@ export type PropertyOption = {
   label: string;
   /** Offered but not pickable, like a transition the status does not allow. */
   disabled?: boolean;
+  /** Not pickable because the plan does not include it: shows a lock. */
+  locked?: boolean;
 };
 
 type PropertyItemBase = {
@@ -425,6 +427,7 @@ export function PropertyItem(props: PropertyItemProps) {
               key={option.value}
               value={option.value}
               disabled={option.disabled}
+              locked={option.locked}
             >
               {props.renderOption?.(option) ?? option.label}
             </PropertySelectItem>
@@ -527,6 +530,7 @@ function PanelValue(props: PropertyItemProps) {
               key={option.value}
               value={option.value}
               disabled={option.disabled}
+              locked={option.locked}
             >
               {renderOption?.(option) ?? option.label}
             </PropertySelectItem>
@@ -681,7 +685,9 @@ const valueClassName =
 // the negative margin lives on the `li`: on the pair it would eat into `max-w-full`
 const itemClassName = "-mx-1.5 flex max-w-full min-w-0 shrink-0";
 
-const menuClassName = "max-w-72 min-w-48";
+// the viewport's own min-width is the trigger's: a pair wider than `max-w-72`
+// would push the check and the lock out of the menu
+const menuClassName = "max-w-72 min-w-48 *:data-radix-select-viewport:min-w-0";
 
 // as wide as the trigger; the viewport's own min-width would add the border
 const selectContentClassName =

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown } from "@openstatus/icons";
+import { ArrowUpRight, ChevronDown, Lock } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   DropdownMenuContent,
@@ -337,15 +337,31 @@ export function PropertyMenuNote({
 
 // The select popup is portaled, so it does not inherit the value column's mono.
 // It is only as wide as its trigger: a long option truncates, not overflows.
+// `locked`: the plan does not include it. Inert, with a lock where the check
+// of the selected item sits; the two never meet, a locked item is not selected.
 export function PropertySelectItem({
   className,
+  locked,
+  disabled,
+  children,
   ...props
-}: React.ComponentProps<typeof SelectItem>) {
+}: React.ComponentProps<typeof SelectItem> & { locked?: boolean }) {
   return (
     <SelectItem
+      data-locked={locked || undefined}
+      disabled={disabled || locked}
       className={cn("font-mono *:[span]:last:min-w-0", className)}
       {...props}
-    />
+    >
+      {children}
+      {locked ? (
+        <Lock
+          role="img"
+          aria-label="Not included in your plan"
+          className="absolute right-2"
+        />
+      ) : null}
+    </SelectItem>
   );
 }
 
