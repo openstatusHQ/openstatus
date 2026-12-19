@@ -1,5 +1,4 @@
 import { ChatSessionProvider } from "@/components/chat/chat-session-context";
-import { AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
   AppHeaderActions,
@@ -33,7 +32,7 @@ export default async function Layout({
             <NavActions />
           </AppHeaderActions>
         </AppHeader>
-        <AppPageMain>{children}</AppPageMain>
+        {children}
         <Sidebar />
       </ChatSessionProvider>
     </HydrateClient>

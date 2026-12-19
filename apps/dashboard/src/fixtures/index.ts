@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 
 import { AppShellFixture } from "./app-shell";
+import { ChatFixture } from "./chat";
 import { CodeListFixture } from "./code-list";
 import { EmptyStateFixture } from "./empty-state";
 import { EventTypeBadgesFixture } from "./event-type-badges";
@@ -20,6 +21,7 @@ import { TableCellFixture } from "./table-cell";
 /** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
 export const fixtures: Record<string, ComponentType> = {
   "app-shell": AppShellFixture,
+  chat: ChatFixture,
   "code-list": CodeListFixture,
   "empty-state": EmptyStateFixture,
   "event-type-badges": EventTypeBadgesFixture,

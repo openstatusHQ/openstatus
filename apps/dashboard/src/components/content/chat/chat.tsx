@@ -8,12 +8,18 @@ import { cn } from "@openstatus/ui/lib/utils";
 
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
+import { AppPageMain } from "@/components/content/layout/app-page";
 import {
   Section,
   SectionGroup,
   SectionHeader,
 } from "@/components/content/layout/section";
 
+/**
+ * `ChatBody`, then what stays put below it (`ChatBanner`, `ChatComposer`).
+ * From md up only the body scrolls, so its scrollbar ends at the composer;
+ * below, the document scrolls and the composer sticks to the bottom.
+ */
 export function ChatLayout({
   className,
   ...props
@@ -21,12 +27,23 @@ export function ChatLayout({
   return (
     <div
       data-slot="chat-layout"
-      // fills the page below the header: the document below md, the card's
-      // scroller above
+      // takes the panel's offset for the body and the composer together
       className={cn(
-        "min-h-app-below-header flex flex-col md:min-h-full",
+        "min-h-app-below-header flex min-w-0 flex-1 flex-col md:min-h-0 xl:mr-(--app-panel-offset)",
         className,
       )}
+      {...props}
+    />
+  );
+}
+
+export function ChatBody({
+  className,
+  ...props
+}: React.ComponentProps<typeof AppPageMain>) {
+  return (
+    <AppPageMain
+      className={cn("flex flex-col xl:mr-0", className)}
       {...props}
     />
   );
@@ -106,7 +123,9 @@ export function ChatComposer({
     <div
       data-slot="chat-composer"
       className={cn(
-        "bg-background sticky bottom-0 z-10 border-t pt-3 pb-2",
+        "bg-background sticky bottom-0 z-10 border-t pt-3 pb-2 md:static",
+        // the same gutter as the body, so both center on one axis
+        "md:[scrollbar-gutter:stable] md:overflow-hidden",
         className,
       )}
       {...props}

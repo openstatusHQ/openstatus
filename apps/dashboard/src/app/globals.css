@@ -218,6 +218,7 @@
  * must not slide it in. */
 [data-app-panel-motion] [data-slot="app-panel"],
 [data-app-panel-motion] [data-slot="app-page-main"],
+[data-app-panel-motion] [data-slot="chat-layout"],
 [data-app-panel-motion] [data-slot="nav-tabs"] {
   transition:
     translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -227,6 +228,7 @@
 @media (prefers-reduced-motion: reduce) {
   [data-app-panel-motion] [data-slot="app-panel"],
   [data-app-panel-motion] [data-slot="app-page-main"],
+  [data-app-panel-motion] [data-slot="chat-layout"],
   [data-app-panel-motion] [data-slot="nav-tabs"] {
     transition: none;
   }

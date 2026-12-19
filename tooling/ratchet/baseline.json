@@ -544,7 +544,7 @@
     "apps/dashboard/src/components/content/chart/metric-strip.tsx": 11,
     "apps/dashboard/src/components/content/chart/range-plot.tsx": 16,
     "apps/dashboard/src/components/content/chart/tooltip-number.tsx": 2,
-    "apps/dashboard/src/components/content/chat/chat.tsx": 19,
+    "apps/dashboard/src/components/content/chat/chat.tsx": 13,
     "apps/dashboard/src/components/content/chat/message.tsx": 3,
     "apps/dashboard/src/components/content/chat/tool.tsx": 15,
     "apps/dashboard/src/components/content/detail/activity-calendar.tsx": 6,
