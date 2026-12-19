@@ -7,7 +7,7 @@ import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 export function Breadcrumb() {
   return (
     <NavBreadcrumb
-      items={[{ type: "page", label: "Status Pages", icon: StatusPage }]}
+      items={[{ type: "page", label: "Status pages", icon: StatusPage }]}
     />
   );
 }

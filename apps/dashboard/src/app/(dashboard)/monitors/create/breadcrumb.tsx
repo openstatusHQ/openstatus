@@ -14,7 +14,7 @@ export function Breadcrumb() {
           href: "/monitors",
           icon: Monitor,
         },
-        { type: "page", label: "Create Monitor" },
+        { type: "page", label: "Create monitor" },
       ]}
     />
   );

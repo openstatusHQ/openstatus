@@ -207,6 +207,8 @@ export function NavFeedback() {
                 <FeedbackAction
                   type="button"
                   corner="left"
+                  aria-label="Dictate"
+                  aria-pressed={isListening}
                   onClick={toggleListening}
                 >
                   {isListening ? (

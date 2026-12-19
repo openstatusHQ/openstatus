@@ -43,6 +43,7 @@ export function StatusReportActions({
 
   return (
     <QuickActions
+      aria-label="Report actions"
       actions={actions}
       deleteAction={{
         confirmationValue: report.title || "status report",

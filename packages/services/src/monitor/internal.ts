@@ -314,6 +314,27 @@ export function dropStoredRetiredRegions(
   );
 }
 
+/** The `timeout` column's default: what a monitor created without one gets. */
+const DEFAULT_TIMEOUT_MS = 45_000;
+
+/**
+ * A check that takes longer than `timeout` fails, so a degraded threshold
+ * above it can never be reached. Shared by every path that writes either
+ * field; `timeout` left `undefined` means the column default. No threshold
+ * (`null`/`undefined`) is always fine.
+ */
+export function assertDegradedWithinTimeout(args: {
+  timeout?: number;
+  degradedAfter?: number | null;
+}) {
+  const timeout = args.timeout ?? DEFAULT_TIMEOUT_MS;
+  if (args.degradedAfter != null && args.degradedAfter > timeout) {
+    throw new ValidationError(
+      `Degraded threshold (${args.degradedAfter}ms) cannot be higher than the timeout (${timeout}ms)`,
+    );
+  }
+}
+
 /**
  * Enforce the plan's periodicity, region-count and region-access limits on
  * a monitor's scheduling. Shared by every path that writes them so a clone

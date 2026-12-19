@@ -130,7 +130,7 @@ export function Step1({
         </OnboardingActions>
       </OnboardingFormColumn>
       <OnboardingResultColumn>
-        <OnboardingResultHeading>Global Checks</OnboardingResultHeading>
+        <OnboardingResultHeading>Global checks</OnboardingResultHeading>
         {!isLocked ? (
           <ChecksPreviewPlaceholder />
         ) : (

@@ -127,15 +127,15 @@ describe("statusPageScopeGroups", () => {
   it("returns the groups in order", () => {
     expect(groups.map((g) => g.heading)).toEqual([
       "Actions",
-      "Status Reports",
+      "Status reports",
       "Maintenances",
       "Pages",
-      "Settings Sections",
+      "Settings sections",
     ]);
   });
 
   it("deep-links to edit page cards", () => {
-    expect(byHeading["Settings Sections"].items.map((i) => i.action)).toEqual(
+    expect(byHeading["Settings sections"].items.map((i) => i.action)).toEqual(
       STATUS_PAGE_EDIT_ANCHORS.map((a) => ({
         type: "navigate",
         href: `/status-pages/4/edit#${a.id}`,
@@ -157,7 +157,7 @@ describe("statusPageScopeGroups", () => {
 
   it("offers an update only for this page's unresolved reports", () => {
     const updates = byHeading.Actions.items.slice(2);
-    expect(updates.map((i) => i.label)).toEqual(["Add Update to Outage"]);
+    expect(updates.map((i) => i.label)).toEqual(["Add update to Outage"]);
     expect(updates[0].action).toEqual({
       type: "sheet",
       sheet: { sheet: "status-report-update", reportId: 1 },
@@ -165,7 +165,7 @@ describe("statusPageScopeGroups", () => {
   });
 
   it("lists all of this page's reports, resolved included", () => {
-    expect(byHeading["Status Reports"].items.map((i) => i.action)).toEqual([
+    expect(byHeading["Status reports"].items.map((i) => i.action)).toEqual([
       { type: "navigate", href: "/status-pages/4/status-reports/1" },
       { type: "navigate", href: "/status-pages/4/status-reports/2" },
     ]);

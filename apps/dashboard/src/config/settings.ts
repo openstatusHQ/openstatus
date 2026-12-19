@@ -55,7 +55,7 @@ export const SETTINGS_TABS = [
   },
   {
     value: "audit-logs",
-    label: "Audit Logs",
+    label: "Audit logs",
     icon: AuditLog,
     href: "/settings/audit-logs",
     keywords: ["activity", "history"],

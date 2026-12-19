@@ -126,6 +126,7 @@ export function FormHeartbeat({
           .
         </FormCardFooterInfo>
         <Button
+          size="sm"
           type="button"
           variant="outline"
           onClick={regenerate}

@@ -9,10 +9,83 @@
 @theme {
   --breakpoint-xs: 30rem;
 
-  /* Heights of the sticky app chrome. Pages that fill the viewport instead of
-   * growing the document (monitor logs) subtract both. */
-  --spacing-app-header: 3.5rem;
-  --spacing-app-tabs: 41px;
+  /* Heights of the app chrome. Below md they are sticky over the document;
+   * from md up they sit above the card's own scroller. */
+  --spacing-app-header: 3rem;
+  --spacing-app-tabs: 2.5rem;
+  /* the page below the header, for what fills it on the document (phones) */
+  --spacing-app-below-header: calc(100svh - var(--spacing-app-header));
+}
+
+/* The shell: a muted frame carries the nav, the page is one raised card on
+ * `--background`. Dark mode keeps the frame darker than the card. */
+:root {
+  --shell: oklch(0.975 0 0);
+  --shell-accent: oklch(0.935 0 0);
+  /* the current tab: the same step from the card as a nav row is from the
+   * shell, or the same grey reads darker on white */
+  --tab-accent: oklch(0.96 0 0);
+  --shell-card-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04),
+    0 4px 12px -6px rgb(0 0 0 / 0.06);
+  /* a sheet floats over the page: a ring, a contact layer and a long soft one */
+  --shell-sheet-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.06),
+    0 24px 48px -12px rgb(0 0 0 / 0.18);
+  /* the gap a sheet keeps to the viewport: the card's own inset */
+  --shell-inset: 0.5rem;
+  --app-panel-width: 20rem;
+  /* as a sheet, the panel keeps the gap on both sides of a small phone */
+  --app-panel-sheet-width: min(
+    var(--app-panel-width),
+    calc(100vw - 2 * var(--shell-inset))
+  );
+  /* 1px like every border the chrome meets: a half-pixel line beside a 1px
+   * one reads as two different borders */
+  --hairline: 1px;
+  /* the colour of the chrome's dividers: the card's border, except in dark */
+  --hairline-color: var(--border);
+  --table-line: var(--border);
+  /* the fill of a pair you can act on, as a ghost button's */
+  --pair-hover: var(--accent);
+  /* a tag's colour is the user's: a dark one would sink into a dark surface */
+  --tag-mark-ring: transparent;
+}
+/* Safari paints a collapsed table's row border twice. `--border` is
+ * translucent in dark mode, so a row line came out brighter there than the
+ * table's own edge; an opaque colour paints the same twice over. */
+[data-slot="table-row"] {
+  border-color: var(--table-line);
+}
+/* The chrome's dividers are drawn inside the box: unlike a border they take
+ * no height or width, so what a bar holds centres on its full height. */
+@utility hairline-l {
+  box-shadow: inset var(--hairline) 0 0 var(--hairline-color);
+}
+@utility hairline-t {
+  box-shadow: inset 0 var(--hairline) 0 var(--hairline-color);
+}
+@utility hairline-b {
+  box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--hairline-color);
+}
+.dark {
+  --shell: oklch(0.1 0 0);
+  --shell-accent: oklch(0.2 0 0);
+  --tab-accent: oklch(0.245 0 0);
+  --shell-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shell-sheet-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+  /* the card's own edge is 8% white over the darker shell; over the card it
+   * takes less to draw the same line, or the dividers outshine the edge */
+  --hairline-color: rgb(255 255 255 / 0.06);
+  /* `--border` over the card, as one opaque colour */
+  --table-line: color-mix(in srgb, white 10%, var(--background));
+  --pair-hover: color-mix(in oklab, var(--accent) 50%, transparent);
+  --tag-mark-ring: rgb(255 255 255 / 0.2);
+}
+@media (width >= 96rem) {
+  :root {
+    --app-panel-width: 24rem;
+  }
 }
 
 @theme inline {
@@ -89,6 +162,127 @@
   }
 }
 
+/* Scoped to the sidebar and its phone sheet: `bg-sidebar` also fills notes
+ * and panels inside the card. */
+[data-slot="sidebar"] {
+  --sidebar: var(--shell);
+  --sidebar-accent: var(--shell-accent);
+}
+
+
+/* Grows on the sidebar's width timing (200ms linear), so the toggle never moves. */
+[data-nav-bar] {
+  transition: height 200ms linear;
+}
+[data-nav-bar] > [data-slot="sidebar-menu"] {
+  /* a 40px row centred on the 32px toggle */
+  margin-top: -0.25rem;
+  transition: transform 200ms linear;
+}
+[data-collapsible="icon"] [data-nav-bar] {
+  height: 5.25rem;
+}
+[data-collapsible="icon"] [data-nav-bar] > [data-slot="sidebar-menu"] {
+  transform: translate(-2.25rem, 2.5rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-nav-bar],
+  [data-nav-bar] > [data-slot="sidebar-menu"] {
+    transition: none;
+  }
+}
+
+/* The right panel (`AppPanel`) docks against the card from xl up. The card
+ * reads the panel's server-rendered `data-state`, so the room it makes, the
+ * header toggle and the closed-only content are right on first paint. */
+[data-slot="sidebar-inset"] {
+  --app-panel-offset: 0px;
+}
+[data-slot="app-panel-trigger"] {
+  display: none;
+}
+[data-slot="sidebar-inset"]:has([data-slot="app-panel"])
+  [data-slot="app-panel-trigger"] {
+  display: inline-flex;
+}
+@media (width >= 80rem) {
+  [data-slot="sidebar-inset"]:has([data-slot="app-panel"][data-state="open"]) {
+    --app-panel-offset: var(--app-panel-width);
+  }
+  [data-slot="sidebar-inset"]:has([data-slot="app-panel"][data-state="open"])
+    [data-slot="app-panel-closed-only"] {
+    display: none;
+  }
+}
+/* Set on <html> for the length of a toggle only: a page that mounts a panel
+ * must not slide it in. */
+[data-app-panel-motion] [data-slot="app-panel"],
+[data-app-panel-motion] [data-slot="app-page-main"],
+[data-app-panel-motion] [data-slot="nav-tabs"] {
+  transition:
+    translate 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    margin-right 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-app-panel-motion] [data-slot="app-panel"],
+  [data-app-panel-motion] [data-slot="app-page-main"],
+  [data-app-panel-motion] [data-slot="nav-tabs"] {
+    transition: none;
+  }
+}
+
+/* A horizontal scroller (the tabs) fades only on the side with more to
+ * show; `useScrollEdges` sets the attributes. A mask, so it works on any
+ * surface. */
+[data-scroll-fade] {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+[data-scroll-fade][data-fade-start] {
+  --fade-start: 2rem;
+}
+[data-scroll-fade][data-fade-end] {
+  --fade-end: 2rem;
+}
+
+/* The line under a detail title (`PropertiesInline`) holds at most four
+ * pairs. A fifth and later one becomes a hidden marker, so it joins the
+ * "More +N" count; the label's colon is for assistive tech only. */
+[data-slot="properties-inline"]
+  > [data-slot="property-item"]:nth-child(
+    n + 5 of [data-slot="property-item"]
+  ) {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  counter-increment: properties-hidden;
+}
+[data-slot="properties-inline"]:has(
+    > :nth-child(5 of [data-slot="property-item"])
+  )
+  > [data-slot="properties-inline-more"] {
+  display: flex;
+}
+
+/* "More" leads: "+5 more" after a list value read as five more of that list */
+[data-slot="properties-inline-count"]::after {
+  content: "More +" counter(properties-hidden);
+}
+[data-slot="property-label-colon"] {
+  font-size: 0;
+}
+
 @layer utilities {
   /* Set by `useScrollToHash` on the element a `#id` link scrolled to. */
   [data-hash-target] {
@@ -108,4 +302,31 @@
       outline: 3px solid transparent;
     }
   }
+}
+
+/* A detail title's lone icon action stays beside the title on phones; text
+   actions wrap under it. Unlayered, so it wins over the row's wrap utility. */
+@media (width < 40rem) {
+  [data-slot="detail-title-row"]:has(
+      > [data-slot="detail-actions"] > [data-size^="icon"]:only-child
+    ) {
+    flex-wrap: nowrap;
+  }
+}
+
+/* The phone nav floats like every `AppSheetContent`. Styled here because the
+ * stock sidebar passes no class to its sheet; unlayered, to win over the
+ * sheet's edge-to-edge utilities. */
+[data-slot="sidebar"][data-mobile="true"] {
+  top: var(--shell-inset);
+  bottom: var(--shell-inset);
+  left: var(--shell-inset);
+  height: auto;
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shell-sheet-shadow);
+  overflow: clip;
+  /* slide the whole gap out too, or a sliver stays on screen */
+  --tw-enter-translate-x: calc(-100% - var(--shell-inset));
+  --tw-exit-translate-x: calc(-100% - var(--shell-inset));
 }

@@ -37,9 +37,15 @@ export default async function Page({
     queryClient.prefetchQuery(trpc.member.list.queryOptions()),
   ]);
 
+  // The client can hold this query without data at hydration: seed it, or
+  // server and client disagree.
+  const postmortem = queryClient.getQueryData(
+    trpc.incident.getPostmortem.queryKey({ id: incidentId }),
+  );
+
   return (
     <HydrateClient>
-      <Client id={incidentId} />
+      <Client id={incidentId} initialPostmortem={postmortem} />
     </HydrateClient>
   );
 }

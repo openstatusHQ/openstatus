@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import { AppShellFixture } from "./app-shell";
 import { CodeListFixture } from "./code-list";
 import { EmptyStateFixture } from "./empty-state";
 import { EventTypeBadgesFixture } from "./event-type-badges";
@@ -9,13 +10,16 @@ import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
 import { OptionListFixture } from "./option-list";
 import { PrimitivesFixture } from "./primitives";
+import { PropertiesFixture } from "./properties";
 import { SectionFixture } from "./section";
 import { SharePreviewFixture } from "./share-preview";
+import { SidebarPanelFixture } from "./sidebar-panel";
 import { StatusFixture } from "./status";
 import { TableCellFixture } from "./table-cell";
 
 /** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
 export const fixtures: Record<string, ComponentType> = {
+  "app-shell": AppShellFixture,
   "code-list": CodeListFixture,
   "empty-state": EmptyStateFixture,
   "event-type-badges": EventTypeBadgesFixture,
@@ -25,8 +29,10 @@ export const fixtures: Record<string, ComponentType> = {
   note: NoteFixture,
   "option-list": OptionListFixture,
   primitives: PrimitivesFixture,
+  properties: PropertiesFixture,
   section: SectionFixture,
   "share-preview": SharePreviewFixture,
+  "sidebar-panel": SidebarPanelFixture,
   status: StatusFixture,
   "table-cell": TableCellFixture,
 };

@@ -15,6 +15,7 @@ import { useQueryStates } from "nuqs";
 import React, { useEffect } from "react";
 import { toast } from "sonner";
 
+import { InlineControlGroup } from "@/components/common/inline/control";
 import { ChartAreaLatency } from "@/components/content/chart/area-latency";
 import { ChartAreaTimingPhases } from "@/components/content/chart/area-timing-phases";
 import { ChartBarPings } from "@/components/content/chart/bar-pings";
@@ -307,13 +308,13 @@ export function Client() {
           </>
         ) : (
           <>
-            <Text as="div">
-              <DropdownPeriod /> including{" "}
+            <InlineControlGroup>
+              <DropdownPeriod />
               <CommandRegion
                 regions={monitor.regions}
                 privateLocations={monitor.privateLocations}
               />
-            </Text>
+            </InlineControlGroup>
             <GlobalUptimeSection
               metrics={metrics}
               isLoading={isMetricsLoading}
@@ -344,7 +345,7 @@ export function Client() {
                     }
                   >
                     {isCopied ? <Check /> : <Copy />}
-                    Copy Heartbeat URL
+                    Copy heartbeat URL
                   </Button>
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/monitors/${id}/edit#heartbeat`}>
@@ -444,12 +445,14 @@ export function Client() {
                 Response time across the selected regions
               </SectionDescription>
             </SectionHeader>
-            <Text as="div">
-              The <DropdownPercentile />{" "}
-              <PopoverQuantile>quantile</PopoverQuantile> within a{" "}
-              <DropdownInterval />{" "}
-              <PopoverResolution>resolution</PopoverResolution>
-            </Text>
+            <InlineControlGroup>
+              <DropdownPercentile />
+              <DropdownInterval />
+              <Text tone="muted" size="sm">
+                About <PopoverQuantile>quantiles</PopoverQuantile> and{" "}
+                <PopoverResolution>resolution</PopoverResolution>
+              </Text>
+            </InlineControlGroup>
             {noData ? (
               <ChartEmpty>
                 <EmptyStateMedia>
@@ -502,9 +505,7 @@ export function Client() {
               </SectionDescription>
             </SectionHeader>
             <SectionToolbar>
-              <Text as="div">
-                Latency spread over the <DropdownPeriod />
-              </Text>
+              <DropdownPeriod />
               <RegionsLegend degradedAfter={monitor.degradedAfter} />
             </SectionToolbar>
             {isRegionTimelineError ? (

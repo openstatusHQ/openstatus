@@ -54,9 +54,12 @@ const TEMPLATE = `## Summary
 /** The postmortem editor: draft by hand or with the agent, then approve. */
 export function IncidentPostmortem({
   incident,
+  initialPostmortem,
   agentAllowed,
 }: {
   incident: Incident;
+  /** The server's copy, for a query the client received without data. */
+  initialPostmortem?: RouterOutputs["incident"]["getPostmortem"];
   agentAllowed: boolean;
 }) {
   const trpc = useTRPC();
@@ -65,6 +68,7 @@ export function IncidentPostmortem({
   const { data: postmortem } = useQuery({
     ...trpc.incident.getPostmortem.queryOptions({ id: incident.id }),
     enabled: incident.status === "resolved",
+    initialData: initialPostmortem,
   });
   const { data: playbook } = useQuery({
     ...trpc.playbook.get.queryOptions({ slug: "postmortem" }),

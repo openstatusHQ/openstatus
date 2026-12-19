@@ -25,6 +25,8 @@ import {
   monitorMethods,
   monitorPeriodicity,
   regenerateHeartbeatToken,
+  UpdateMonitorConfigInput,
+  updateMonitorConfig,
   updateMonitorFollowRedirects,
   updateMonitorGeneral,
   updateMonitorNotifiers,
@@ -216,6 +218,25 @@ export const monitorRouter = createTRPCRouter({
           ctx: toServiceCtx(ctx),
           input: { id: input.id, retry: input.retry },
         });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  // Only the fields passed change.
+  updateConfig: protectedProcedure
+    .meta({ track: Events.UpdateMonitor })
+    .input(
+      UpdateMonitorConfigInput.pick({
+        id: true,
+        active: true,
+        periodicity: true,
+        followRedirects: true,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await updateMonitorConfig({ ctx: toServiceCtx(ctx), input });
       } catch (err) {
         toTRPCError(err);
       }

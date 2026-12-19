@@ -11,7 +11,7 @@ export const MONITOR_EDIT_ANCHORS = [
   { id: "monitor-configuration", label: "Configuration", icon: Settings2 },
   { id: "tags", label: "Tags", icon: Tag },
   { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "danger-zone", label: "Danger Zone", icon: TriangleAlert },
+  { id: "danger-zone", label: "Danger zone", icon: TriangleAlert },
 ];
 
 export function monitorScopeGroups(
@@ -30,7 +30,7 @@ export function monitorScopeGroups(
     },
     {
       // Not "Settings": the tab group above already has a Settings entry.
-      heading: "Settings Sections",
+      heading: "Settings sections",
       key: "sections",
       items: MONITOR_EDIT_ANCHORS.map((anchor) => ({
         value: `edit-${anchor.id}`,

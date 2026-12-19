@@ -113,7 +113,7 @@ export function FormMonitorTag({
               onClick={() => append({ name: "", color: "#00008B" })}
             >
               <Add />
-              Add Tag
+              Add tag
             </Button>
           </Stack>
 
@@ -138,7 +138,11 @@ export function FormMonitorTag({
                   <Stack grow>
                     <FormItem>
                       <FormControl>
-                        <Input placeholder="Tag name" {...field} />
+                        <Input
+                          placeholder="Tag name"
+                          aria-label="Tag name"
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -149,6 +153,7 @@ export function FormMonitorTag({
                 type="button"
                 variant="ghost"
                 size="icon"
+                aria-label="Remove tag"
                 onClick={() => remove(index)}
               >
                 <Delete />

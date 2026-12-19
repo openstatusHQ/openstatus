@@ -80,7 +80,7 @@ export function Step3({
     }
     if (pageSkipped) {
       priority.push({
-        name: "Status Pages",
+        name: "Status pages",
         href: "/status-pages",
         icon: StatusPage,
       });

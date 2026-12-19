@@ -332,7 +332,7 @@ export function FormGeneral({
       >
         <FormCard id="monitor-configuration">
           <FormCardHeader>
-            <FormCardTitle>Monitor Configuration</FormCardTitle>
+            <FormCardTitle>Monitor configuration</FormCardTitle>
             <FormCardDescription>
               Configure your monitor settings and endpoints.
             </FormCardDescription>
@@ -380,7 +380,7 @@ export function FormGeneral({
               name="type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Monitoring Type</FormLabel>
+                  <FormLabel>Monitoring type</FormLabel>
                   <FormControl>
                     <FormRadioCards
                       cols="6"
@@ -479,7 +479,7 @@ export function FormGeneral({
                   />
                 </GridItem>
                 <FormCardItem span="full">
-                  <FormLabel>Request Headers</FormLabel>
+                  <FormLabel>Request headers</FormLabel>
                   {headerFields.map((row, index) => (
                     <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                       <FormField
@@ -524,7 +524,7 @@ export function FormGeneral({
                       onClick={() => appendHeader({ key: "", value: "" })}
                     >
                       <Add />
-                      Add Header
+                      Add header
                     </Button>
                   </Stack>
                 </FormCardItem>
@@ -684,7 +684,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Status Assertion
+                      Add status assertion
                     </Button>
                     <Button
                       size="sm"
@@ -701,7 +701,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Header Assertion
+                      Add header assertion
                     </Button>
                     <Button
                       size="sm"
@@ -717,7 +717,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Body Assertion
+                      Add body assertion
                     </Button>
                   </Stack>
                 </FormCardItem>
@@ -972,7 +972,7 @@ export function FormGeneral({
                     onClick={() => appendHeader({ key: "", value: "" })}
                   >
                     <Add />
-                    Add Metadata
+                    Add metadata
                   </Button>
                 </Stack>
                 <FormDescription>
@@ -1151,7 +1151,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add DNS Record Assertion
+                      Add DNS record assertion
                     </Button>
                   </Stack>
                 </FormCardItem>
@@ -1162,7 +1162,7 @@ export function FormGeneral({
             <FormCardFooterInfo>
               Learn more about{" "}
               <Link href={referenceUrl} rel="noreferrer" target="_blank">
-                Monitor Type
+                monitor type
               </Link>
               {hasAssertions && (
                 <>
@@ -1182,7 +1182,7 @@ export function FormGeneral({
                 ? " openstatus never calls your job: it waits for its pings."
                 : " We test your endpoint before saving the monitor."}
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending || disabled}>
+            <Button size="sm" type="submit" disabled={isPending || disabled}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

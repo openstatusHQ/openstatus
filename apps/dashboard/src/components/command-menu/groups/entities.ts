@@ -63,7 +63,7 @@ export function statusPagesGroup(
 ): CommandMenuGroup | null {
   if (!statusPages || statusPages.length === 0) return null;
   return {
-    heading: "Status Pages",
+    heading: "Status pages",
     idleLimit: 5,
     items: statusPages.map((p) => ({
       value: `status-page-${p.id}`,
@@ -83,7 +83,7 @@ export function statusReportsGroup(
 ): CommandMenuGroup | null {
   if (!sortedStatusReports || sortedStatusReports.length === 0) return null;
   return {
-    heading: "Status Reports",
+    heading: "Status reports",
     idleLimit: 5,
     items: sortedStatusReports.map((r) => ({
       value: `status-report-${r.id}`,
@@ -158,9 +158,9 @@ export function workspacesGroup(
     heading: "Workspace",
     items: otherWorkspaces.map((w) => ({
       value: `workspace-${w.id}`,
-      label: w.name || "Untitled Workspace",
+      label: w.name || "Untitled workspace",
       description: w.slug,
-      keywords: [w.name || "Untitled Workspace", w.slug],
+      keywords: [w.name || "Untitled workspace", w.slug],
       action: { type: "run", run: () => switchWorkspace(w.slug) },
     })),
   };

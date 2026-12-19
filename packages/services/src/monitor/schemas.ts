@@ -104,8 +104,9 @@ export type CreateMonitorInput = z.infer<typeof CreateMonitorInput>;
 /**
  * Whole-object monitor patch backing the public API's update surface.
  * Every field is optional and `undefined` means "leave as-is", so one
- * request produces one UPDATE and one audit row — the granular verbs
- * below stay for the dashboard's per-section forms.
+ * request produces one UPDATE and one audit row. The dashboard's panel
+ * uses it for one field at a time; the granular verbs below stay for its
+ * per-section forms.
  *
  * `jobType` is absent by design: callers address a monitor through a
  * type-specific method that has already asserted the stored type.

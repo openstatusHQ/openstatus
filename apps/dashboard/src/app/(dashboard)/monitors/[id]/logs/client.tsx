@@ -81,11 +81,8 @@ export function Client({
 
   if (!workspace || !monitor) return null;
 
-  // No `SectionGroup` here: it centres content in a `max-w-6xl` column, and the
-  // table renders its own filter sidebar + toolbar shell that needs the full
-  // width of the content area. The box is pinned to the space left below the
-  // app header and the monitor tabs so the document never scrolls: the filter
-  // sidebar and the table body each own their scroll instead.
+  // No `SectionGroup`: the table shell needs the full width. Pinned below the
+  // header and tabs so the sidebar and table body own their scroll.
   return (
     <AppPageFixed>
       {workspace.plan === "free" ? (

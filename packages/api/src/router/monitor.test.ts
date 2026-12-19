@@ -267,3 +267,57 @@ test("monitor.updateSchedulingRegions succeeds with own workspace privateLocatio
   );
   expect(linked).toBeDefined();
 });
+
+test("monitor.updateConfig rejects monitor from another workspace", async () => {
+  const caller = callerFor(allPlans.team.limits);
+
+  try {
+    await caller.monitor.updateConfig({ id: otherMonitorId, active: false });
+    throw new Error("Should have thrown");
+  } catch (e) {
+    expect(e).toBeInstanceOf(TRPCError);
+    expect((e as TRPCError).code).toBe("NOT_FOUND");
+  }
+});
+
+test("monitor.updateConfig changes only the setting it is given", async () => {
+  const caller = callerFor(allPlans.team.limits);
+  const before = await caller.monitor.get({ id: ownMonitorId });
+
+  await caller.monitor.updateConfig({ id: ownMonitorId, periodicity: "5m" });
+  const after = await caller.monitor.get({ id: ownMonitorId });
+
+  expect(after?.periodicity).toBe("5m");
+  expect(after?.active).toBe(before?.active);
+  expect(after?.followRedirects).toBe(before?.followRedirects);
+  expect(after?.regions).toEqual(before?.regions);
+});
+
+test("monitor.updateConfig rejects a periodicity outside the plan", async () => {
+  const caller = callerFor(allPlans.free.limits);
+
+  try {
+    await caller.monitor.updateConfig({ id: ownMonitorId, periodicity: "30s" });
+    throw new Error("Should have thrown");
+  } catch (e) {
+    expect(e).toBeInstanceOf(TRPCError);
+    // a plan limit, as the service adapter maps `LimitExceededError`
+    expect((e as TRPCError).code).toBe("TOO_MANY_REQUESTS");
+  }
+});
+
+test("monitor.updateConfig ignores fields the panel does not edit", async () => {
+  const caller = callerFor(allPlans.team.limits);
+  const before = await caller.monitor.get({ id: ownMonitorId });
+
+  await caller.monitor.updateConfig({
+    id: ownMonitorId,
+    followRedirects: false,
+    // @ts-expect-error - not part of the route's input
+    url: "https://example.org/changed",
+  });
+  const after = await caller.monitor.get({ id: ownMonitorId });
+
+  expect(after?.followRedirects).toBe(false);
+  expect(after?.url).toBe(before?.url);
+});

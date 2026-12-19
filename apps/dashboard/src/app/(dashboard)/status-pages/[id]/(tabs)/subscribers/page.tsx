@@ -151,9 +151,12 @@ export default function Page() {
                   }
                 }}
               >
-                <Button variant="outline" size="sm">
-                  <Add /> Add subscriber
-                </Button>
+                {/* while the list is empty its empty state carries the action */}
+                {subscribers?.length !== 0 ? (
+                  <Button variant="outline" size="sm">
+                    <Add /> Add subscriber
+                  </Button>
+                ) : null}
               </FormSheetSubscriber>
             )}
           </SectionHeaderActions>

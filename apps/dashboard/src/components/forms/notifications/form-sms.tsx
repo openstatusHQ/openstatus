@@ -24,6 +24,7 @@ import { FormRoot } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -70,7 +71,7 @@ export function FormSms({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -104,7 +105,7 @@ export function FormSms({
             name="data"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Phone Number</FormLabel>
+                <FormLabel>Phone number</FormLabel>
                 <FormControl>
                   <Input placeholder="+1234567890" type="tel" {...field} />
                 </FormControl>

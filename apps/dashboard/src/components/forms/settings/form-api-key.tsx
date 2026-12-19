@@ -26,7 +26,7 @@ export function FormApiKey() {
   return (
     <FormCard id="api-keys">
       <FormCardHeader>
-        <FormCardTitle>API Keys</FormCardTitle>
+        <FormCardTitle>API keys</FormCardTitle>
         <FormCardDescription>
           Create and manage your API keys.
         </FormCardDescription>

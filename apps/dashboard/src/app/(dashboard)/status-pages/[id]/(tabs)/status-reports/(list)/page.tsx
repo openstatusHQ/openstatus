@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Impact, Success } from "@openstatus/icons";
+import { ExternalLink, Success } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
@@ -10,8 +10,6 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Link } from "@/components/common/link/link";
-import { NoteDismissible } from "@/components/common/note/dismissible";
-import { NoteButton } from "@/components/common/note/note";
 import {
   Activity,
   ActivityEmpty,
@@ -182,18 +180,6 @@ export default function Page() {
 
   return (
     <SectionGroup>
-      <NoteDismissible cookieKey="note_status_reports_component_impacts">
-        <Impact />
-        Status reports now support per-component impacts.
-        <NoteButton variant="default" asChild>
-          <NextLink
-            href="https://www.openstatus.dev/changelog/status-page-components-impact"
-            target="_blank"
-          >
-            Learn more
-          </NextLink>
-        </NoteButton>
-      </NoteDismissible>
       <Section id="status-reports">
         <SectionHeaderRow>
           <SectionHeader>

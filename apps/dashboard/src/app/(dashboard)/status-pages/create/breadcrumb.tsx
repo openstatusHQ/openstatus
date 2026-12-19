@@ -10,11 +10,11 @@ export function Breadcrumb() {
       items={[
         {
           type: "link",
-          label: "Status Pages",
+          label: "Status pages",
           href: "/status-pages",
           icon: StatusPage,
         },
-        { type: "page", label: "Create Status Page" },
+        { type: "page", label: "Create status page" },
       ]}
     />
   );

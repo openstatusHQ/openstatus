@@ -28,7 +28,7 @@ export default function Page() {
         <NoteDismissible cookieKey="note_integrations_api_keys">
           <KeyRound />
           Looking for your API keys? They live under Developers.
-          <NoteButton variant="default" asChild>
+          <NoteButton variant="outline" asChild>
             <Link href="/developers/api-keys">Go to API keys</Link>
           </NoteButton>
         </NoteDismissible>

@@ -401,12 +401,12 @@ export function Client() {
                   max={workspace.limits.monitors}
                 />
                 <BillingProgress
-                  label="Status Pages"
+                  label="Status pages"
                   value={usage?.pages ?? 0}
                   max={workspace.limits["status-pages"]}
                 />
                 <BillingProgress
-                  label="Page Components"
+                  label="Page components"
                   value={usage?.pageComponents ?? 0}
                   max={workspace.limits["page-components"]}
                 />
@@ -471,7 +471,7 @@ export function Client() {
                 }}
                 disabled={isPending}
               >
-                {isPending ? "Loading..." : "Customer Portal"}
+                {isPending ? "Loading..." : "Customer portal"}
               </Button>
             </FormCardFooter>
           </FormCard>

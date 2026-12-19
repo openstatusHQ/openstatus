@@ -75,7 +75,7 @@ export function TelegramFormActions({
         onClick={testAction}
         disabled={isPending}
       >
-        Send Test
+        Send test
       </Button>
     </Stack>
   );

@@ -192,7 +192,7 @@ export function CommandMenu() {
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <CommandPaletteContent
-          title="Command Menu"
+          title="Command menu"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();

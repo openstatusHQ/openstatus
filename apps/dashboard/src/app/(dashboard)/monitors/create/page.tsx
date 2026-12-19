@@ -97,7 +97,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="create-monitor">
         <SectionHeader>
-          <SectionTitle>Create Monitor</SectionTitle>
+          <SectionTitle>Create monitor</SectionTitle>
         </SectionHeader>
         <FormGeneral
           defaultValues={buildPrefill(params)}

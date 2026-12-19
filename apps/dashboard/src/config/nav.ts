@@ -50,13 +50,13 @@ export const NAV = {
     keywords: ["checks", "uptime"],
   },
   maintenanceWindows: {
-    label: "Maintenance Windows",
+    label: "Maintenance windows",
     href: "/maintenance-windows",
     icon: Maintenance,
     keywords: ["maintenance", "window", "pause", "downtime"],
   },
   privateLocations: {
-    label: "Private Locations",
+    label: "Private locations",
     href: "/private-locations",
     icon: Globe,
     keywords: ["probes", "regions", "self-hosted"],
@@ -69,7 +69,7 @@ export const NAV = {
     badge: "Soon",
   },
   statusPages: {
-    label: "Status Pages",
+    label: "Status pages",
     href: "/status-pages",
     icon: StatusPage,
     keywords: ["pages"],
@@ -93,7 +93,7 @@ export const NAV = {
     keywords: ["slack", "mcp", "ai"],
   },
   slackAgent: {
-    label: "Slack Agent",
+    label: "Slack agent",
     href: "/agents/slack",
     icon: SlackIcon,
     keywords: ["slack", "integration", "install", "bot"],
@@ -117,7 +117,7 @@ export const NAV = {
     keywords: ["api", "cli", "terraform", "sdk"],
   },
   apiKeys: {
-    label: "API Keys",
+    label: "API keys",
     href: "/developers/api-keys",
     icon: ApiKey,
     keywords: ["api key", "token", "key", "terraform", "settings"],

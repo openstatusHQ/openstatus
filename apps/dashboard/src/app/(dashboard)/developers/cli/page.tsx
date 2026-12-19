@@ -54,12 +54,12 @@ const installs = [
     command: "openstatus login",
   },
   {
-    title: "Add API Key",
+    title: "Add API key",
     icon: KeyIcon,
     description: (
       <>
         Or set it as an environment variable. Create an API key in the{" "}
-        <Link href="/developers/api-keys">API Keys</Link> tab.
+        <Link href="/developers/api-keys">API keys</Link> tab.
       </>
     ),
     command: {
@@ -69,25 +69,25 @@ const installs = [
     },
   },
   {
-    title: "List Status Pages",
+    title: "List status pages",
     icon: StatusPage,
     description: "List all status pages in your workspace.",
     command: "openstatus status-page list",
   },
   {
-    title: "List Status Reports",
+    title: "List status reports",
     icon: Report,
     description: "List all status reports in your workspace.",
     command: "openstatus status-report list",
   },
   {
-    title: "Import Monitors",
+    title: "Import monitors",
     icon: Download,
     description: "Import monitors from your workspace to a YAML file.",
     command: "openstatus monitors import",
   },
   {
-    title: "Manage Monitors",
+    title: "Manage monitors",
     icon: FileJson,
     description:
       "Add, remove, or update monitors from a YAML file and apply your changes.",

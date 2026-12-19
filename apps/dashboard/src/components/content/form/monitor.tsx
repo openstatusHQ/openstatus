@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "@openstatus/icons";
+import { Check, Copy, Lock } from "@openstatus/icons";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { CommandList } from "@openstatus/ui/components/ui/command";
@@ -55,15 +55,21 @@ export function TickSliderScale({
   );
 }
 
-/** One labelled tick; zero-width so the label centres under its step. */
+/**
+ * One labelled tick; zero-width so the label centres under its step.
+ * `locked`: the plan does not include the step, so its label dims and a lock
+ * sits beside it, out of flow so the label stays centred.
+ */
 export function TickSliderMark({
   className,
   children,
+  locked = false,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<"span"> & { locked?: boolean }) {
   return (
     <span
       data-slot="tick-slider-mark"
+      data-locked={locked || undefined}
       className={cn(
         "flex w-0 flex-col items-center justify-center gap-2",
         className,
@@ -71,7 +77,14 @@ export function TickSliderMark({
       {...props}
     >
       <span className="bg-muted-foreground/70 h-1 w-px" />
-      {children}
+      {locked ? (
+        <span className="relative opacity-60">
+          {children}
+          <Lock className="absolute top-1/2 left-full ml-0.5 size-3 -translate-y-1/2" />
+        </span>
+      ) : (
+        children
+      )}
     </span>
   );
 }
@@ -194,57 +207,6 @@ export function LocationStatusDot({
         ) : null}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-/** The selected tags inside a combobox trigger, overlapping until hovered. */
-export function TagStack({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="tag-stack"
-      className={cn("group/badges flex flex-wrap -space-x-2", className)}
-      {...props}
-    />
-  );
-}
-
-export function TagBadge({
-  color,
-  children,
-}: {
-  color: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Badge
-      variant="outline"
-      className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-    >
-      <TagDot color={color} size="sm" />
-      {children}
-    </Badge>
-  );
-}
-
-const tagDotVariants = cva("rounded-full", {
-  variants: { size: { sm: "size-2.5", md: "mr-2 size-4" } },
-});
-
-/** A dot in the tag's own colour, which is user data and so not a token. */
-export function TagDot({
-  color,
-  size,
-}: {
-  color: string;
-  size: NonNullable<VariantProps<typeof tagDotVariants>["size"]>;
-}) {
-  return (
-    <div
-      data-slot="tag-dot"
-      data-size={size}
-      className={tagDotVariants({ size })}
-      style={{ backgroundColor: color }}
-    />
   );
 }
 

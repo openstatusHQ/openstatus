@@ -177,7 +177,7 @@ export function FormConfiguration({
         >
           <FormCard id="components-configuration">
             <FormCardHeader>
-              <FormCardTitle>Components Configuration</FormCardTitle>
+              <FormCardTitle>Components configuration</FormCardTitle>
               <FormCardDescription>
                 Configure which data should be shown for your components.
               </FormCardDescription>
@@ -358,12 +358,12 @@ export function FormConfiguration({
                 .
               </FormCardFooterInfo>
               <Stack direction="row" align="center" gap="2">
-                <Button type="button" variant="ghost" asChild>
+                <Button size="sm" type="button" variant="ghost" asChild>
                   <NextLink href={configLink} rel="noreferrer" target="_blank">
                     View and configure status page <ArrowUpRight />
                   </NextLink>
                 </Button>
-                <Button type="submit" disabled={isPending}>
+                <Button size="sm" type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>
               </Stack>
@@ -456,7 +456,7 @@ function FormConfigurationDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContentScroll>
         <DialogHeader>
-          <DialogTitle>Status Page Configuration</DialogTitle>
+          <DialogTitle>Status page configuration</DialogTitle>
           <DialogDescription>
             Do you want to update the status page based on the configured
             settings? You can always change the settings later.

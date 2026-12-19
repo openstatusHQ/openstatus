@@ -47,24 +47,21 @@ import {
 } from "@/components/content/detail/composer";
 import {
   DetailActions,
-  DetailAside,
-  DetailContent,
   DetailDescription,
   DetailHeader,
   DetailInput,
   DetailMain,
-  DetailSection,
-  DetailSectionTitle,
   DetailTitle,
   DetailTitleRow,
 } from "@/components/content/detail/detail";
 import {
-  Property,
-  PropertyInput,
-  PropertyLabel,
-  PropertyList,
-  PropertyValue,
-} from "@/components/content/detail/property-list";
+  PropertiesInline,
+  PropertiesPanel,
+  PropertyItem,
+  PropertySection,
+} from "@/components/content/detail/properties";
+import { PropertyInput } from "@/components/content/detail/property-list";
+import { AppPanel } from "@/components/content/layout/app-panel";
 import { SectionGroup } from "@/components/content/layout/section";
 import { PlaybookRowActions } from "@/components/data-table/playbooks/data-table-row-actions";
 import { playbookTemplate } from "@/data/playbooks.client";
@@ -192,45 +189,117 @@ export function Client({ slug }: { slug: string }) {
       ? { label: "Written", variant: "success" as const }
       : { label: "Template, not saved", variant: "default" as const };
 
-  return (
-    <SectionGroup>
-      <DetailHeader>
-        <DetailTitleRow>
-          <DetailTitle>
-            <DetailInput
-              aria-label="Title"
-              required
-              maxLength={PLAYBOOK_TITLE_MAX_CHARS}
-              disabled={saveProperty.isPending}
-              value={title}
-              onCommit={(title) => saveHeading({ title })}
-            />
-          </DetailTitle>
+  const properties = (
+    <>
+      <PropertySection label="Properties">
+        <PropertyItem
+          label="Status"
+          icon={<StatusDot variant={status.variant} />}
+        >
+          {status.label}
+        </PropertyItem>
+        <PropertyItem label="Slug" inline="hide">
+          {slug}
+        </PropertyItem>
+        {/* a template has no history yet: panel only */}
+        <PropertyItem label="Last update" inline={playbook ? "show" : "hide"}>
           {playbook ? (
-            <DetailActions>
-              <PlaybookRowActions
-                slug={slug}
-                title={playbook.title}
-                written
-                edit={false}
-              />
-            </DetailActions>
+            <HoverCardTimestamp date={playbook.updatedAt} side="left">
+              <Text>{formatDistanceToNowShort(playbook.updatedAt)}</Text>
+            </HoverCardTimestamp>
           ) : null}
-        </DetailTitleRow>
-        <DetailDescription>
-          <DetailInput
-            multiline
-            required
-            aria-label="Description"
-            placeholder="Add a description…"
-            maxLength={PLAYBOOK_DESCRIPTION_MAX_CHARS}
-            disabled={saveProperty.isPending}
-            value={description}
-            onCommit={(description) => saveHeading({ description })}
-          />
-        </DetailDescription>
-      </DetailHeader>
-      <DetailContent>
+        </PropertyItem>
+        <PropertyItem label="Edited by" inline="hide">
+          {playbook?.updatedByUser?.name}
+        </PropertyItem>
+        <PropertyItem label="Created by" inline="hide">
+          {playbook?.createdByUser?.name}
+        </PropertyItem>
+      </PropertySection>
+      {names.length === 0 ? (
+        <PropertySection label="Variables" summary="None" muted>
+          <Text as="p" tone="muted" size="sm">
+            Write <InlineCode>{"{{name}}"}</InlineCode> in the text to add a
+            variable, then set its value here.
+          </Text>
+        </PropertySection>
+      ) : (
+        <PropertySection label="Variables" count={names.length}>
+          {names.map((name) => {
+            const value = playbookVariableValue(variables, name) ?? "";
+            return (
+              <PropertyItem
+                key={name}
+                label={name}
+                mono
+                muted={!value}
+                editor={
+                  <PropertyInput
+                    aria-label={name}
+                    placeholder="Not set"
+                    maxLength={PLAYBOOK_VARIABLE_VALUE_MAX_CHARS}
+                    value={value}
+                    onChange={(e) =>
+                      setValues({ ...variables, [name]: e.target.value })
+                    }
+                    onBlur={() => saveValue(name)}
+                    // Escape closes the line's popover, which removes the
+                    // input without a blur
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") saveValue(name);
+                    }}
+                  />
+                }
+              >
+                {value || "Not set"}
+              </PropertyItem>
+            );
+          })}
+        </PropertySection>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <SectionGroup>
+        <DetailHeader>
+          <DetailTitleRow>
+            <DetailTitle>
+              <DetailInput
+                aria-label="Title"
+                required
+                maxLength={PLAYBOOK_TITLE_MAX_CHARS}
+                disabled={saveProperty.isPending}
+                value={title}
+                onCommit={(title) => saveHeading({ title })}
+              />
+            </DetailTitle>
+            {playbook ? (
+              <DetailActions>
+                <PlaybookRowActions
+                  slug={slug}
+                  title={playbook.title}
+                  written
+                  edit={false}
+                />
+              </DetailActions>
+            ) : null}
+          </DetailTitleRow>
+          <DetailDescription>
+            <DetailInput
+              multiline
+              required
+              aria-label="Description"
+              placeholder="Add a description…"
+              maxLength={PLAYBOOK_DESCRIPTION_MAX_CHARS}
+              disabled={saveProperty.isPending}
+              value={description}
+              onCommit={(description) => saveHeading({ description })}
+            />
+          </DetailDescription>
+          <PropertiesInline>{properties}</PropertiesInline>
+        </DetailHeader>
         <DetailMain>
           <Composer size="lg" defaultValue={playbook ? "preview" : "write"}>
             <ComposerTextarea
@@ -293,94 +362,10 @@ export function Client({ slug }: { slug: string }) {
             </ComposerFooter>
           </Composer>
         </DetailMain>
-        <DetailAside>
-          <DetailSection id="properties">
-            <DetailSectionTitle>Properties</DetailSectionTitle>
-            <PropertyList>
-              <Property>
-                <PropertyLabel>Status</PropertyLabel>
-                <PropertyValue>
-                  <StatusDot variant={status.variant} />
-                  <Text truncate>{status.label}</Text>
-                </PropertyValue>
-              </Property>
-              <Property>
-                <PropertyLabel>Slug</PropertyLabel>
-                <PropertyValue>
-                  <Text truncate font="mono">
-                    {slug}
-                  </Text>
-                </PropertyValue>
-              </Property>
-              <Property>
-                <PropertyLabel>Last edited</PropertyLabel>
-                <PropertyValue>
-                  {playbook ? (
-                    <HoverCardTimestamp date={playbook.updatedAt} side="left">
-                      <Text>
-                        {formatDistanceToNowShort(playbook.updatedAt)}
-                      </Text>
-                    </HoverCardTimestamp>
-                  ) : (
-                    <Text tone="muted">—</Text>
-                  )}
-                </PropertyValue>
-              </Property>
-              <Property>
-                <PropertyLabel>Edited by</PropertyLabel>
-                <PropertyValue>
-                  <Text truncate>
-                    {playbook?.updatedByUser?.name ?? (
-                      <Text tone="muted">—</Text>
-                    )}
-                  </Text>
-                </PropertyValue>
-              </Property>
-              <Property>
-                <PropertyLabel>Created by</PropertyLabel>
-                <PropertyValue>
-                  <Text truncate>
-                    {playbook?.createdByUser?.name ?? (
-                      <Text tone="muted">—</Text>
-                    )}
-                  </Text>
-                </PropertyValue>
-              </Property>
-            </PropertyList>
-          </DetailSection>
-          <DetailSection id="variables">
-            <DetailSectionTitle>Variables</DetailSectionTitle>
-            {names.length === 0 ? (
-              <Text as="p" tone="muted" size="sm">
-                Write <InlineCode>{"{{name}}"}</InlineCode> in the text to add a
-                variable, then set its value here.
-              </Text>
-            ) : (
-              <PropertyList>
-                {names.map((name) => (
-                  <Property key={name}>
-                    <PropertyLabel mono title={name}>
-                      {name}
-                    </PropertyLabel>
-                    <PropertyValue>
-                      <PropertyInput
-                        aria-label={name}
-                        placeholder="Not set"
-                        maxLength={PLAYBOOK_VARIABLE_VALUE_MAX_CHARS}
-                        value={playbookVariableValue(variables, name) ?? ""}
-                        onChange={(e) =>
-                          setValues({ ...variables, [name]: e.target.value })
-                        }
-                        onBlur={() => saveValue(name)}
-                      />
-                    </PropertyValue>
-                  </Property>
-                ))}
-              </PropertyList>
-            )}
-          </DetailSection>
-        </DetailAside>
-      </DetailContent>
-    </SectionGroup>
+      </SectionGroup>
+      <AppPanel view="playbook" kind="detail" title="Properties">
+        <PropertiesPanel>{properties}</PropertiesPanel>
+      </AppPanel>
+    </>
   );
 }

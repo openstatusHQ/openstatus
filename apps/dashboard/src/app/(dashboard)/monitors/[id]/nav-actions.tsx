@@ -29,7 +29,12 @@ type TestDNS = RouterOutputs["checker"]["testDns"];
 type TestICMP = RouterOutputs["checker"]["testIcmp"];
 type TestGRPC = RouterOutputs["checker"]["testGrpc"];
 
-export function NavActions() {
+export function NavActions({
+  initialHeartbeat,
+}: {
+  /** The server's copy, for a query the client received without data. */
+  initialHeartbeat?: RouterOutputs["monitor"]["heartbeat"];
+}) {
   const { id } = useParams<{ id: string }>();
   const [test, setTest] = useState<
     TestTCP | TestHTTP | TestDNS | TestICMP | TestGRPC | null
@@ -69,6 +74,7 @@ export function NavActions() {
   const { data: heartbeat, refetch: refetchHeartbeat } = useQuery({
     ...trpc.monitor.heartbeat.queryOptions({ id: Number.parseInt(id) }),
     enabled: monitor?.jobType === "heartbeat",
+    initialData: initialHeartbeat,
   });
 
   // the request an http monitor sends, or the ping a heartbeat expects; hidden for the rest
@@ -262,7 +268,7 @@ export function NavActions() {
       </AppPageActionsStatus>
       <AppPageAction
         label={
-          monitor.jobType === "heartbeat" ? "Send test ping" : "Test Monitor"
+          monitor.jobType === "heartbeat" ? "Send test ping" : "Test monitor"
         }
         icon={Speed}
         onClick={testAction}

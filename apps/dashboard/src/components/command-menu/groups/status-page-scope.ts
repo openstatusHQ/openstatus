@@ -26,13 +26,13 @@ import {
 
 export const STATUS_PAGE_EDIT_ANCHORS = [
   { id: "general", label: "General", icon: Settings2 },
-  { id: "custom-domain", label: "Custom Domain", icon: Globe },
+  { id: "custom-domain", label: "Custom domain", icon: Globe },
   { id: "links", label: "Links", icon: Link },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "locales", label: "Locales", icon: Languages },
-  { id: "timezone", label: "Time Zone", icon: Clock },
-  { id: "page-access", label: "Page Access", icon: Lock },
-  { id: "danger-zone", label: "Danger Zone", icon: TriangleAlert },
+  { id: "timezone", label: "Time zone", icon: Clock },
+  { id: "page-access", label: "Page access", icon: Lock },
+  { id: "danger-zone", label: "Danger zone", icon: TriangleAlert },
 ];
 
 type StatusReport = RouterOutputs["statusReport"]["list"][number];
@@ -61,7 +61,7 @@ export function statusPageScopeGroups({
   return [
     { heading: "Actions", key: "actions", items: actionItems },
     {
-      heading: "Status Reports",
+      heading: "Status reports",
       items: pageReports.map(statusReportItem),
     },
     {
@@ -92,7 +92,7 @@ export function statusPageScopeGroups({
     },
     {
       // Not "Settings": the tab group above already has a Settings entry.
-      heading: "Settings Sections",
+      heading: "Settings sections",
       key: "sections",
       items: STATUS_PAGE_EDIT_ANCHORS.map((anchor) => ({
         value: `edit-${anchor.id}`,

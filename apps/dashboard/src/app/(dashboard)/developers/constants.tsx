@@ -12,7 +12,7 @@ export const DEVELOPER_TABS: {
 }[] = [
   {
     value: "api-keys",
-    label: "API Keys",
+    label: "API keys",
     icon: ApiKey,
     docs: "https://api.openstatus.dev/openapi",
   },

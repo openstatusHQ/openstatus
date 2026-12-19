@@ -92,7 +92,7 @@ const FEATURE_CATEGORIES: { label: string; items: FeatureLinkItem[] }[] = [
         external: true,
       },
       {
-        name: "Themes Store",
+        name: "Themes store",
         href: "https://themes.openstatus.dev",
         icon: Theme,
         external: true,

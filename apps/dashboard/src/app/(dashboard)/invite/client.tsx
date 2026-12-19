@@ -147,7 +147,7 @@ export function Client() {
                 });
               }}
             >
-              {isPending ? "Accepting..." : "Accept Invitation"}
+              {isPending ? "Accepting..." : "Accept invitation"}
             </Button>
           </FormCardFooter>
         </FormCard>

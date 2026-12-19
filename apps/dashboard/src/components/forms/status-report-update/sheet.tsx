@@ -51,7 +51,7 @@ export function FormSheetStatusReportUpdate({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report Update</FormSheetTitle>
+          <FormSheetTitle>Status report update</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>

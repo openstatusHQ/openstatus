@@ -27,7 +27,7 @@ export type OverviewEvent =
 export const eventTypeConfig = {
   incident: { label: "Outage", icon: CloudOff },
   managedIncident: { label: "Incident", icon: IncidentIcon },
-  report: { label: "Status Report", icon: Report },
+  report: { label: "Status report", icon: Report },
   maintenance: { label: "Maintenance", icon: MaintenanceIcon },
 } as const;
 

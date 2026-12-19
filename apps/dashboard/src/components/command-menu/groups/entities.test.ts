@@ -209,8 +209,8 @@ describe("workspacesGroup", () => {
     );
     const [acme, unnamed] = group?.items ?? [];
     expect(acme.value).toBe("workspace-1");
-    expect(unnamed.label).toBe("Untitled Workspace");
-    expect(unnamed.keywords).toEqual(["Untitled Workspace", "unnamed"]);
+    expect(unnamed.label).toBe("Untitled workspace");
+    expect(unnamed.keywords).toEqual(["Untitled workspace", "unnamed"]);
     if (unnamed.action.type === "run") unnamed.action.run();
     expect(switched).toEqual(["unnamed"]);
   });

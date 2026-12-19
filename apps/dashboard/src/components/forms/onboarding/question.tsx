@@ -39,15 +39,15 @@ import {
 import { FormRoot } from "@/components/content/form/layout";
 
 const sources = [
-  { id: "search-engine", title: "Search Engine", icon: SearchIcon },
+  { id: "search-engine", title: "Search engine", icon: SearchIcon },
   { id: "github", title: "GitHub", icon: GitHubIcon },
   { id: "linkedin", title: "LinkedIn", icon: LinkedInIcon },
   { id: "bluesky", title: "Bluesky", icon: BlueskyIcon },
   { id: "twitter", title: "X / Twitter", icon: XIcon },
-  { id: "ai-chat", title: "AI Chat", icon: AI },
-  { id: "recommendation", title: "Friend / Colleague", icon: Team },
+  { id: "ai-chat", title: "AI chat", icon: AI },
+  { id: "recommendation", title: "Friend / colleague", icon: Team },
   { id: "youtube", title: "YouTube", icon: YouTubeIcon },
-  { id: "blog", title: "Blog / Article", icon: Blog },
+  { id: "blog", title: "Blog / article", icon: Blog },
   { id: "other", title: "Other", icon: More },
 ] as const;
 
