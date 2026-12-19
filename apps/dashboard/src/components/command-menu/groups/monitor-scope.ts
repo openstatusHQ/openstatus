@@ -1,17 +1,17 @@
 import type { RouterOutputs } from "@openstatus/api";
 import {
-  Activity,
-  Bell,
-  CalendarClock,
-  CornerUpRight,
-  Eye,
-  HeartPulse,
-  RotateCcw,
-  Settings2,
+  Heartbeat,
+  Next,
+  Notification,
+  Refresh,
+  Schedule,
+  Settings,
+  Show,
   Tag,
   Timer,
-  TriangleAlert,
-} from "lucide-react";
+  Trend,
+  Warning,
+} from "@openstatus/icons";
 
 import { MONITOR_TABS } from "@/app/(dashboard)/monitors/[id]/constants";
 import type {
@@ -34,8 +34,8 @@ type MonitorEditAnchor = {
 
 // The cards of the edit page (`forms/monitor/update.tsx`), in page order.
 const MONITOR_EDIT_ANCHORS: MonitorEditAnchor[] = [
-  { id: "monitor-configuration", label: "Configuration", icon: Settings2 },
-  { id: "heartbeat", label: "Ping URL", icon: HeartPulse, only: "heartbeat" },
+  { id: "monitor-configuration", label: "Configuration", icon: Settings },
+  { id: "heartbeat", label: "Ping URL", icon: Heartbeat, only: "heartbeat" },
   {
     id: "response-time",
     label: "Response time thresholds",
@@ -46,25 +46,25 @@ const MONITOR_EDIT_ANCHORS: MonitorEditAnchor[] = [
   {
     id: "scheduling-regions",
     label: "Scheduling & regions",
-    icon: CalendarClock,
+    icon: Schedule,
     only: "probe",
   },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "retry-policy", label: "Retry policy", icon: RotateCcw, only: "probe" },
+  { id: "notifications", label: "Notifications", icon: Notification },
+  { id: "retry-policy", label: "Retry policy", icon: Refresh, only: "probe" },
   {
     id: "follow-redirects",
     label: "Follow redirects",
-    icon: CornerUpRight,
+    icon: Next,
     only: "probe",
   },
   {
     id: "opentelemetry",
     label: "OpenTelemetry",
-    icon: Activity,
+    icon: Trend,
     only: "probe",
   },
-  { id: "visibility", label: "Visibility", icon: Eye, only: "probe" },
-  { id: "danger-zone", label: "Danger zone", icon: TriangleAlert },
+  { id: "visibility", label: "Visibility", icon: Show, only: "probe" },
+  { id: "danger-zone", label: "Danger zone", icon: Warning },
 ];
 
 /** The cards this type of monitor has; unknown type, the ones all have. */

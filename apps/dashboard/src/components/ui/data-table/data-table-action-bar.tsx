@@ -1,5 +1,6 @@
 "use client";
 
+import { Close, Loading } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
 import type { Table } from "@tanstack/react-table";
-import { Loader, X } from "lucide-react";
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 
@@ -107,7 +107,7 @@ function DataTableActionBarAction({
       disabled={disabled || isPending}
       {...props}
     >
-      {isPending ? <Loader className="animate-spin" /> : children}
+      {isPending ? <Loading className="animate-spin" /> : children}
     </Button>
   );
 
@@ -154,7 +154,7 @@ function DataTableActionBarSelection<TData>({
             className="size-5"
             onClick={onClearSelection}
           >
-            <X className="size-3.5" />
+            <Close className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent

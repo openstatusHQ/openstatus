@@ -1,5 +1,5 @@
 import type { RouterOutputs } from "@openstatus/api";
-import { FileText, History } from "lucide-react";
+import { Clock, FileText } from "@openstatus/icons";
 
 import type {
   CommandMenuGroup,
@@ -11,7 +11,7 @@ import { NAV } from "@/config/nav";
 import { addStatusReportUpdateItem, statusReportItem } from "./static";
 
 export const INCIDENT_ANCHORS = [
-  { id: "activity", label: "Activity", icon: History },
+  { id: "activity", label: "Activity", icon: Clock },
   { id: "postmortem", label: "Postmortem", icon: FileText },
 ];
 

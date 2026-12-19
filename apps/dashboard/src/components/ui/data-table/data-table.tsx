@@ -14,6 +14,7 @@ import {
   type ColumnFiltersState,
   type PaginationState,
   type Row,
+  type Table as ReactTable,
   type SortingState,
   type VisibilityState,
   flexRender,
@@ -42,7 +43,10 @@ import {
   DataTableGhostRows,
 } from "./data-table-empty";
 import type { DataTablePaginationProps } from "./data-table-pagination";
-import type { DataTableToolbarProps } from "./data-table-toobar";
+
+export interface DataTableToolbarProps<TData> {
+  table: ReactTable<TData>;
+}
 
 export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];

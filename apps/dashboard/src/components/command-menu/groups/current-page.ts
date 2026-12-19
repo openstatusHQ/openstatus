@@ -1,5 +1,5 @@
 import type { RouterOutputs } from "@openstatus/api";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@openstatus/icons";
 
 import type { RouteContext } from "@/components/command-menu/route-context";
 import type {
