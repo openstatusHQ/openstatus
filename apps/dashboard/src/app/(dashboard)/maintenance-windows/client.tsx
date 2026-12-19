@@ -6,6 +6,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
 import {
   EventGroup,
   EventGroupCount,
@@ -91,9 +92,7 @@ export function Client() {
               open={openCreate}
               onOpenChange={setOpenCreate}
             >
-              <Button data-section="action" size="sm">
-                Create maintenance window
-              </Button>
+              <CreateButton>Create maintenance window</CreateButton>
             </FormSheetMaintenanceWindowCreate>
           </SectionHeaderActions>
         </SectionHeaderRow>

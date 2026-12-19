@@ -1,10 +1,10 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { MAX_ENDPOINTS_PER_WORKSPACE } from "@openstatus/webhook";
 import { useQuery } from "@tanstack/react-query";
 
 import { WEBHOOKS_DOCS } from "@/app/(dashboard)/developers/constants";
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   FormCard,
@@ -49,9 +49,7 @@ export function FormWebhookEndpoints() {
           .
         </FormCardFooterInfo>
         <CreateWebhookEndpointSheet>
-          <Button size="sm" disabled={limitReached}>
-            Add endpoint
-          </Button>
+          <CreateButton disabled={limitReached}>Create endpoint</CreateButton>
         </CreateWebhookEndpointSheet>
       </FormCardFooter>
     </FormCard>

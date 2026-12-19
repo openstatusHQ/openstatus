@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   FormCard,
@@ -55,7 +55,7 @@ export function FormApiKey() {
           .
         </FormCardFooterInfo>
         <CreateApiKeyDialog>
-          <Button size="sm">Create</Button>
+          <CreateButton>Create API key</CreateButton>
         </CreateApiKeyDialog>
       </FormCardFooter>
     </FormCard>

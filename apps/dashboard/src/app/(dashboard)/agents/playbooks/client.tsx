@@ -8,9 +8,9 @@ import {
   playbookDefaultTitle,
 } from "@openstatus/db/src/schema/playbooks/constants";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 
+import { CreateButton } from "@/components/common/button/create";
 import { StatusDot } from "@/components/common/status/dot";
 import {
   EventList,
@@ -60,13 +60,9 @@ export function Client() {
           </SectionHeader>
           <SectionHeaderActions>
             <FormSheetPlaybookCreate>
-              <Button
-                data-section="action"
-                size="sm"
-                disabled={custom.length >= PLAYBOOK_MAX_CUSTOM}
-              >
+              <CreateButton disabled={custom.length >= PLAYBOOK_MAX_CUSTOM}>
                 Create playbook
-              </Button>
+              </CreateButton>
             </FormSheetPlaybookCreate>
           </SectionHeaderActions>
         </SectionHeaderRow>

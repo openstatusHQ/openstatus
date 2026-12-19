@@ -9,6 +9,7 @@ import NextLink from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   Activity,
@@ -207,9 +208,7 @@ export default function Page() {
               items={items}
               onSubmit={createStatusReport}
             >
-              <Button data-section="action" size="sm">
-                Create status report
-              </Button>
+              <CreateButton>Create status report</CreateButton>
             </FormSheetStatusReport>
           </SectionHeaderActions>
         </SectionHeaderRow>
@@ -291,7 +290,7 @@ export default function Page() {
             </EmptyStateDescription>
             <EmptyStateActions>
               <Button size="sm" onClick={() => setOpenCreate(true)}>
-                Create a report
+                Create status report
               </Button>
               <Button size="sm" variant="outline" asChild>
                 <NextLink

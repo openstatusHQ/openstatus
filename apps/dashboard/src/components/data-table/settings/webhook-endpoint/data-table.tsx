@@ -27,7 +27,7 @@ export function DataTable({ endpoints }: { endpoints: WebhookEndpoint[] }) {
           </EmptyStateMedia>
           <EmptyStateTitle>No webhook endpoints yet</EmptyStateTitle>
           <EmptyStateDescription>
-            Add an endpoint to get a signed request whenever a status report,
+            Create an endpoint to get a signed request whenever a status report,
             incident, monitor or another resource changes.
           </EmptyStateDescription>
         </DataTableEmpty>

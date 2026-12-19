@@ -36,7 +36,7 @@ import {
 import { DateTimePicker } from "@/components/common/picker/date-time-picker";
 import { ProcessMessage } from "@/components/content/detail/process-message";
 import { useComposedRefs } from "@/lib/composition";
-import { isKeyboardOwned, useModifierKey } from "@/lib/keyboard";
+import { isPageShortcut, useModifierKey } from "@/lib/keyboard";
 
 type ComposerView = "write" | "preview";
 
@@ -109,15 +109,6 @@ function useFocusOnMount() {
   );
 }
 
-// A bare E anywhere on the page flips write/preview, unless a field has
-// focus and the letter is typed instead, or an overlay (select, menu,
-// dialog) owns the keyboard.
-function isPreviewHotkey(e: KeyboardEvent) {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
-  if (e.key.toLowerCase() !== "e" || e.isComposing || e.repeat) return false;
-  return !isKeyboardOwned(e.target);
-}
-
 // With several composers on a page (incident notes and postmortem) the key
 // goes to the one last focused or clicked, else the first mounted.
 const composers: Array<() => void> = [];
@@ -162,7 +153,8 @@ export function Composer({
   useEffect(() => {
     composers.push(toggleView);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isPreviewHotkey(e)) return;
+      // a bare E flips write/preview
+      if (!isPageShortcut(e, "e")) return;
       if ((activeComposer ?? composers[0]) !== toggleView) return;
       e.preventDefault();
       toggleView();

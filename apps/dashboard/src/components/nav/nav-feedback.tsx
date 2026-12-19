@@ -29,6 +29,7 @@ import {
   FeedbackTextarea,
   FeedbackTrigger,
 } from "@/components/content/nav/feedback-popover";
+import { isPageShortcut } from "@/lib/keyboard";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -135,21 +136,9 @@ export function NavFeedback() {
         await form.handleSubmit(onSubmit)();
       }
 
-      const target = e.target as HTMLElement;
-      const isTyping =
-        target.tagName === "INPUT" ||
-        target.tagName === "TEXTAREA" ||
-        target.isContentEditable;
-
-      if (isTyping) return;
-
-      if (!open) {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.key === "f") {
-          e.preventDefault();
-          setOpen(true);
-        }
-        return;
+      if (!open && isPageShortcut(e, "f")) {
+        e.preventDefault();
+        setOpen(true);
       }
     };
     document.addEventListener("keydown", down);

@@ -1,13 +1,14 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Lock, Add, Email, ExternalLink } from "@openstatus/icons";
+import { Lock, Email, ExternalLink } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
@@ -103,15 +104,12 @@ export default function Page() {
           </SectionHeader>
           <SectionHeaderActions>
             {isLimited ? (
-              <Button
-                data-track="paywall_viewed"
-                data-limit="status-subscribers"
-                variant="outline"
-                size="sm"
+              <CreateButton
+                limit="status-subscribers"
                 onClick={() => setOpenDialog(true)}
               >
-                <Lock /> Add subscriber
-              </Button>
+                Create subscriber
+              </CreateButton>
             ) : (
               <FormSheetSubscriberCreate
                 pageId={pageId}
@@ -120,9 +118,7 @@ export default function Page() {
               >
                 {/* while the list is empty its empty state carries the action */}
                 {subscribers?.length !== 0 ? (
-                  <Button variant="outline" size="sm">
-                    <Add /> Add subscriber
-                  </Button>
+                  <CreateButton>Create subscriber</CreateButton>
                 ) : null}
               </FormSheetSubscriberCreate>
             )}
@@ -184,9 +180,9 @@ export default function Page() {
                   every update. You can also add people by hand.
                 </EmptyStateDescription>
                 <EmptyStateActions>
-                  <Button size="sm" onClick={() => setOpenAdd(true)}>
-                    Add subscriber
-                  </Button>
+                  <CreateButton onClick={() => setOpenAdd(true)}>
+                    Create subscriber
+                  </CreateButton>
                   {page ? (
                     <Button size="sm" variant="outline" asChild>
                       <NextLink

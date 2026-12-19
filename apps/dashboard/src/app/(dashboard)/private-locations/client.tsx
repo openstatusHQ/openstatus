@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
@@ -120,22 +121,16 @@ export function Client() {
         </SectionHeader>
         <SectionHeaderActions>
           {locked ? (
-            <Button
-              data-section="action"
-              data-track="paywall_viewed"
-              data-limit="private-locations"
-              size="sm"
+            <CreateButton
+              limit="private-locations"
               onClick={() => setOpenDialog(true)}
             >
-              <Lock />
               Create private location
-            </Button>
+            </CreateButton>
           ) : privateLocations.length ? (
             // while the list is empty its empty state carries the action
             <FormSheetPrivateLocationCreate>
-              <Button data-section="action" size="sm">
-                Create private location
-              </Button>
+              <CreateButton>Create private location</CreateButton>
             </FormSheetPrivateLocationCreate>
           ) : null}
         </SectionHeaderActions>
@@ -196,7 +191,7 @@ export function Client() {
                 </EmptyStateDescription>
                 <EmptyStateActions>
                   <FormSheetPrivateLocationCreate>
-                    <Button size="sm">Create private location</Button>
+                    <CreateButton>Create private location</CreateButton>
                   </FormSheetPrivateLocationCreate>
                   <Button size="sm" variant="outline" asChild>
                     <NextLink

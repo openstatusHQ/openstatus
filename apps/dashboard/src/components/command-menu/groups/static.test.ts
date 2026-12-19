@@ -129,9 +129,9 @@ describe("createMaintenanceWindowItem", () => {
 });
 
 describe("createGroup", () => {
-  it("leads with Declare incident", () => {
+  it("leads with Create incident", () => {
     const [first] = createGroup().items;
-    expect(first.label).toBe("Declare incident");
+    expect(first.label).toBe("Create incident");
     expect(first.action).toEqual({
       type: "sheet",
       sheet: { sheet: "declare-incident" },

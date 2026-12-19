@@ -1,7 +1,7 @@
 "use client";
 
-import { Add } from "@openstatus/icons";
 import { Text } from "@openstatus/ui/components/custom/text";
+import { Kbd } from "@openstatus/ui/components/ui/kbd";
 import {
   skipToken,
   useMutation,
@@ -28,6 +28,7 @@ import {
   SidebarPanelListItem,
 } from "@/components/content/nav/sidebar-panel";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
+import { usePageShortcut } from "@/hooks/use-page-shortcut";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function Sidebar() {
@@ -54,6 +55,7 @@ export function Sidebar() {
     }),
   );
 
+  const newChatShortcut = usePageShortcut("c");
   const recent = sessions ?? [];
 
   return (
@@ -61,9 +63,12 @@ export function Sidebar() {
       view="chat"
       title="Conversations"
       footer={
-        <SidebarPanelFooterButton onClick={() => router.push("/chat")}>
-          <Add />
+        <SidebarPanelFooterButton
+          onClick={() => router.push("/chat")}
+          {...newChatShortcut}
+        >
           <Text>New chat</Text>
+          <Kbd aria-hidden>C</Kbd>
         </SidebarPanelFooterButton>
       }
     >

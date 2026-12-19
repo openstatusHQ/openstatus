@@ -4,6 +4,7 @@ import { AppShellFixture } from "./app-shell";
 import { BillingOverlayFixture } from "./billing-overlay";
 import { ChatFixture } from "./chat";
 import { CodeListFixture } from "./code-list";
+import { CreateButtonFixture } from "./create-button";
 import { EmptyStateFixture } from "./empty-state";
 import { EventTypeBadgesFixture } from "./event-type-badges";
 import { FormCardFixture } from "./form-card";
@@ -25,6 +26,7 @@ export const fixtures: Record<string, ComponentType> = {
   "billing-overlay": BillingOverlayFixture,
   chat: ChatFixture,
   "code-list": CodeListFixture,
+  "create-button": CreateButtonFixture,
   "empty-state": EmptyStateFixture,
   "event-type-badges": EventTypeBadgesFixture,
   "form-card": FormCardFixture,

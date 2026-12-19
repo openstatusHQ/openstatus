@@ -1,17 +1,17 @@
 import type { RouterOutputs } from "@openstatus/api";
 import {
-  Brush,
+  Add,
   Clock,
+  CustomTheme,
   Globe,
-  Languages,
+  Language,
   Link,
   Lock,
-  Palette,
-  Rss,
-  Settings2,
-  TriangleAlert,
-  UserPlus,
-} from "lucide-react";
+  Send,
+  Settings,
+  Theme,
+  Warning,
+} from "@openstatus/icons";
 
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
 import type {
@@ -29,20 +29,20 @@ import {
 } from "./static";
 
 export const STATUS_PAGE_EDIT_ANCHORS = [
-  { id: "general", label: "General", icon: Settings2 },
+  { id: "general", label: "General", icon: Settings },
   { id: "custom-domain", label: "Custom domain", icon: Globe },
   { id: "links", label: "Links", icon: Link },
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "custom-theme", label: "Custom theme", icon: Brush },
-  { id: "locales", label: "Locales", icon: Languages },
+  { id: "appearance", label: "Appearance", icon: Theme },
+  { id: "custom-theme", label: "Custom theme", icon: CustomTheme },
+  { id: "locales", label: "Locales", icon: Language },
   { id: "timezone", label: "Time zone", icon: Clock },
   {
     id: "subscription-channels",
     label: "Subscription channels",
-    icon: Rss,
+    icon: Send,
   },
   { id: "page-access", label: "Page access", icon: Lock },
-  { id: "danger-zone", label: "Danger zone", icon: TriangleAlert },
+  { id: "danger-zone", label: "Danger zone", icon: Warning },
 ];
 
 type StatusReport = RouterOutputs["statusReport"]["list"][number];
@@ -66,10 +66,10 @@ export function statusPageScopeGroups({
     createStatusReportItem(page.id),
     createMaintenanceItem(page.id),
     {
-      value: "add-subscriber",
-      label: "Add subscriber",
-      icon: UserPlus,
-      keywords: ["subscription", "email", "webhook"],
+      value: "create-subscriber",
+      label: "Create subscriber",
+      icon: Add,
+      keywords: ["add", "subscription", "email", "webhook"],
       action: {
         type: "sheet",
         sheet: { sheet: "subscriber", pageId: page.id },

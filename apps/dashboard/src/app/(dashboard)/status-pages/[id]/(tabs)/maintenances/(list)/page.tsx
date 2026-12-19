@@ -9,6 +9,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   Activity,
@@ -194,9 +195,7 @@ export default function Page() {
               items={items}
               onSubmit={createMaintenance}
             >
-              <Button data-section="action" size="sm">
-                Create maintenance
-              </Button>
+              <CreateButton>Create maintenance</CreateButton>
             </FormSheetMaintenance>
           </SectionHeaderActions>
         </SectionHeaderRow>

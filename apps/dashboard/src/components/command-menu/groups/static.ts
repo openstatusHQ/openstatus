@@ -1,14 +1,16 @@
-import { Billing, Dark, Light } from "@openstatus/icons";
-import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
 import {
-  AtSign,
-  Palette,
-  PackagePlus,
-  Pencil,
-  Plus,
-  UserRound,
-  Users,
-} from "lucide-react";
+  Account,
+  Add,
+  AddOn,
+  Billing,
+  Dark,
+  Edit,
+  Light,
+  Slug,
+  Team,
+  Theme,
+} from "@openstatus/icons";
+import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
 
 import type {
   CommandMenuGroup,
@@ -33,10 +35,10 @@ export function navigationGroup(): CommandMenuGroup {
 
 export function declareIncidentItem(): CommandMenuItem {
   return {
-    value: "Declare incident",
-    label: "Declare incident",
-    icon: Plus,
-    keywords: ["new incident", "outage", "commander", "severity"],
+    value: "Create incident",
+    label: "Create incident",
+    icon: Add,
+    keywords: ["declare", "new incident", "outage", "commander", "severity"],
     action: { type: "sheet", sheet: { sheet: "declare-incident" } },
   };
 }
@@ -45,7 +47,7 @@ export function createStatusReportItem(pageId?: number): CommandMenuItem {
   return {
     value: pageId ? "create-status-report" : "Create status report",
     label: "Create status report",
-    icon: Plus,
+    icon: Add,
     keywords: ["incident", "announce", "publish"],
     action: { type: "sheet", sheet: { sheet: "status-report", pageId } },
   };
@@ -55,7 +57,7 @@ export function createMaintenanceItem(pageId?: number): CommandMenuItem {
   return {
     value: pageId ? "create-maintenance" : "Create maintenance",
     label: "Create maintenance",
-    icon: Plus,
+    icon: Add,
     keywords: ["downtime", "schedule", "announce"],
     action: { type: "sheet", sheet: { sheet: "maintenance", pageId } },
   };
@@ -70,7 +72,7 @@ export function createMaintenanceWindowItem(
       ? "create-maintenance-window"
       : "Create maintenance window",
     label: "Create maintenance window",
-    icon: Plus,
+    icon: Add,
     keywords: ["downtime", "schedule", "pause", "mute", "silence"],
     action: {
       type: "sheet",
@@ -85,7 +87,7 @@ export function addStatusReportUpdateItem(report: ReportRef): CommandMenuItem {
   return {
     value: `add-update-${report.id}`,
     label: `Add update to ${report.title}`,
-    icon: Plus,
+    icon: Add,
     keywords: ["update", "status report update", report.title],
     action: {
       type: "sheet",
@@ -117,14 +119,14 @@ export function createGroup(): CommandMenuGroup {
       {
         value: "Create monitor",
         label: "Create monitor",
-        icon: Plus,
+        icon: Add,
         keywords: ["new monitor"],
         action: { type: "navigate", href: "/monitors/create" },
       },
       {
         value: "Create status page",
         label: "Create status page",
-        icon: Plus,
+        icon: Add,
         keywords: ["new page"],
         action: { type: "navigate", href: "/status-pages/create" },
       },
@@ -135,42 +137,42 @@ export function createGroup(): CommandMenuGroup {
         // a channel starts with its provider, picked on the page
         value: "Create notification channel",
         label: "Create notification channel",
-        icon: Plus,
+        icon: Add,
         keywords: ["notifier", "alert", "slack", "email", "pagerduty"],
         action: { type: "navigate", href: "/notifications#notifier-channels" },
       },
       {
         value: "Create private location",
         label: "Create private location",
-        icon: Plus,
+        icon: Add,
         keywords: ["probe", "region", "self-hosted"],
         action: { type: "sheet", sheet: { sheet: "private-location" } },
       },
       {
         value: "Create playbook",
         label: "Create playbook",
-        icon: Plus,
+        icon: Add,
         keywords: ["runbook", "agent"],
         action: { type: "sheet", sheet: { sheet: "playbook" } },
       },
       {
         value: "Create API key",
         label: "Create API key",
-        icon: Plus,
+        icon: Add,
         keywords: ["token", "terraform", "cli"],
         action: { type: "sheet", sheet: { sheet: "api-key" } },
       },
       {
-        value: "Add webhook endpoint",
-        label: "Add webhook endpoint",
-        icon: Plus,
-        keywords: ["create webhook", "events"],
+        value: "Create webhook endpoint",
+        label: "Create webhook endpoint",
+        icon: Add,
+        keywords: ["add webhook", "events"],
         action: { type: "sheet", sheet: { sheet: "webhook" } },
       },
       {
         value: "Invite team member",
         label: "Invite team member",
-        icon: Plus,
+        icon: Add,
         keywords: ["add member", "invitation", "user"],
         action: { type: "navigate", href: "/settings/general#team-members" },
       },
@@ -184,34 +186,34 @@ const SETTINGS_ANCHORS: CommandMenuItem[] = [
   {
     value: "Team members",
     label: "Team members",
-    icon: Users,
+    icon: Team,
     keywords: ["invite", "member"],
     action: { type: "navigate", href: "/settings/general#team-members" },
   },
   {
     value: "Workspace slug",
     label: "Workspace slug",
-    icon: AtSign,
+    icon: Slug,
     action: { type: "navigate", href: "/settings/general#workspace-slug" },
   },
   {
     value: "Workspace name",
     label: "Workspace name",
-    icon: Pencil,
+    icon: Edit,
     keywords: ["rename"],
     action: { type: "navigate", href: "/settings/general#workspace-name" },
   },
   {
     value: "Appearance",
     label: "Appearance",
-    icon: Palette,
+    icon: Theme,
     keywords: ["theme", "dark mode"],
     action: { type: "navigate", href: "/settings/account#appearance" },
   },
   {
     value: "Personal information",
     label: "Personal information",
-    icon: UserRound,
+    icon: Account,
     keywords: ["profile", "name", "email"],
     action: {
       type: "navigate",
@@ -228,7 +230,7 @@ const SETTINGS_ANCHORS: CommandMenuItem[] = [
   {
     value: "Add-ons",
     label: "Add-ons",
-    icon: PackagePlus,
+    icon: AddOn,
     keywords: ["addon", "extra", "limits"],
     action: { type: "navigate", href: "/settings/billing#add-ons" },
   },

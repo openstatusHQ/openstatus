@@ -76,7 +76,7 @@ export function CreateWebhookEndpointSheet({
         ) : null}
         <FormSheetContent width="lg">
           <FormSheetHeader>
-            <FormSheetTitle>Add webhook endpoint</FormSheetTitle>
+            <FormSheetTitle>Create webhook endpoint</FormSheetTitle>
             <FormSheetDescription>
               {limitReached
                 ? `You have reached the limit of ${MAX_ENDPOINTS_PER_WORKSPACE} endpoints.`
@@ -109,7 +109,7 @@ export function CreateWebhookEndpointSheet({
               form="webhook-endpoint-create-form"
               disabled={isPending || limitReached}
             >
-              Add endpoint
+              Create endpoint
             </Button>
           </FormSheetFooter>
         </FormSheetContent>

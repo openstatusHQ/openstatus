@@ -655,8 +655,13 @@ components:
   label. Validation sets `aria-invalid` on the control and `data-invalid` on
   the field. Errors read next to the field, not only in a toast.
 - **Keyboard.** `⌘↵` submits a composer, `Escape` leaves it, a single letter
-  toggles a mode (`E` for preview). Shortcuts ignore key repeat, ignore
-  typing inside inputs, textareas and open overlays, and show in the tooltip.
+  acts on the page: `C` creates, `F` opens feedback, `E` toggles the preview.
+  Use `usePageShortcut`, or `isPageShortcut` in a handler of your own: both
+  ignore key repeat, modifiers and typing inside inputs, textareas and open
+  overlays. The key shows in the button, or in the tooltip of an icon button.
+- **One create button.** A page's primary action is a `CreateButton`: filled,
+  no icon, labelled "Create" plus the noun ("Create subscriber", not "Add"
+  or "New"), on `C`. "Add" is for a row inside a form.
 - **Targets.** 24×24px minimum on desktop, 44×44px where touch is likely:
   every 28px control (chip, pair, note button, filter reset) grows to
   `pointer-coarse:h-11`.
