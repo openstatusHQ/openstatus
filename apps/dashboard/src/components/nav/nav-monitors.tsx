@@ -108,18 +108,17 @@ export function NavMonitorsItem() {
               {rows.map(({ m, health }) => {
                 const variant = monitorHealthConfig[health].variant;
                 const reason = healthReason(m, health, now);
+                const name = m.name || "Untitled monitor";
                 return (
                   <NavPeekItem
                     key={m.id}
                     // unique even when two monitors share a name
-                    value={`${m.name} #${m.id}`}
+                    value={`${name} #${m.id}`}
                     keywords={[m.url, m.jobType, ...m.tags.map((t) => t.name)]}
                     href={`/monitors/${m.id}/overview`}
                     variant={variant}
                   >
-                    <NavPeekItemTitle>
-                      {m.name || "Untitled monitor"}
-                    </NavPeekItemTitle>
+                    <NavPeekItemTitle>{name}</NavPeekItemTitle>
                     {reason ? (
                       <NavPeekItemMeta variant={variant}>
                         {reason}
