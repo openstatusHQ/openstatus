@@ -1,3 +1,4 @@
+import { Lock } from "@openstatus/icons";
 import {
   CardContent,
   CardDescription,
@@ -97,6 +98,24 @@ export function ActionCardIcon({
       data-slot="action-card-icon"
       className={cn(
         "border-border bg-muted flex size-6 items-center justify-center rounded-md border",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Closes the title line of an option the plan does not include. */
+export function ActionCardLock({
+  className,
+  ...props
+}: React.ComponentProps<typeof Lock>) {
+  return (
+    <Lock
+      role="img"
+      aria-label="Not included in your plan"
+      className={cn(
+        "text-muted-foreground ml-auto size-3.5 shrink-0",
         className,
       )}
       {...props}

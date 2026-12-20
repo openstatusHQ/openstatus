@@ -49,7 +49,7 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { isTRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { type UseFormReturn, useForm } from "react-hook-form";
+import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -753,6 +753,29 @@ interface ComponentRowProps {
   fieldNamePrefix?: string;
 }
 
+/** Asks by the name as typed, which the row's own data does not follow. */
+function DeleteDialogTitle({
+  kind,
+  name,
+  form,
+  fieldNamePrefix,
+}: Pick<ComponentRowProps, "form" | "fieldNamePrefix"> & {
+  kind: "component" | "group";
+  name: string;
+}) {
+  const typed = useWatch({
+    control: form.control,
+    name: `${fieldNamePrefix}.name` as "components.0.name",
+    disabled: !fieldNamePrefix,
+  });
+  const label = (typed ?? name).trim();
+  return (
+    <AlertDialogTitle>
+      {label ? `Delete ${kind} “${label}”?` : `Delete this ${kind}?`}
+    </AlertDialogTitle>
+  );
+}
+
 function ComponentVisibility({
   component,
   form,
@@ -896,7 +919,12 @@ function ComponentRow({
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <DeleteDialogTitle
+                kind="component"
+                name={component.name}
+                form={form}
+                fieldNamePrefix={fieldNamePrefix}
+              />
               <AlertDialogDescription>
                 Once saved, this will unlink the component from attached status
                 reports and maintenances.
@@ -1182,7 +1210,12 @@ function ComponentGroupRow({
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <DeleteDialogTitle
+                  kind="group"
+                  name={group.name}
+                  form={form}
+                  fieldNamePrefix={`groups.${groupIndex}`}
+                />
                 <AlertDialogDescription>
                   Once saved, this will delete all components in the group and
                   unlink them from attached status reports and maintenances.

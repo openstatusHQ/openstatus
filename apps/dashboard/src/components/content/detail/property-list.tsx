@@ -335,10 +335,9 @@ export function PropertyMenuNote({
   );
 }
 
-// The select popup is portaled, so it does not inherit the value column's mono.
-// It is only as wide as its trigger: a long option truncates, not overflows.
-// `locked`: the plan does not include it. Inert, with a lock where the check
-// of the selected item sits; the two never meet, a locked item is not selected.
+// The popup is portaled, so it does not inherit the value column's mono, and
+// only as wide as its trigger, so a long option truncates.
+// `locked`: the plan does not include it; a lock sits where the check would.
 export function PropertySelectItem({
   className,
   locked,

@@ -298,7 +298,7 @@ export function FormConfiguration({
                     <FormLabel>Show uptime percentage</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value ?? true)}
+                      value={String(field.value ?? true)}
                     >
                       <FormControl>
                         <SelectTriggerFull>
@@ -325,7 +325,7 @@ export function FormConfiguration({
                     <FormLabel>History</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value ?? 45)}
+                      value={String(field.value ?? 45)}
                     >
                       <FormControl>
                         <SelectTriggerFull>

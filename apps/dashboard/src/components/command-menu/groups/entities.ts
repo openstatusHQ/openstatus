@@ -46,16 +46,19 @@ export function monitorsGroup(
   return {
     heading: "Monitors",
     idleLimit: 5,
-    items: monitors.map((m) => ({
-      value: `monitor-${m.id}`,
-      label: m.name,
-      description: m.url,
-      keywords: [m.name, m.url],
-      action: {
-        type: "push",
-        page: { type: "monitor", id: m.id, name: m.name },
-      },
-    })),
+    items: monitors.map((m) => {
+      const name = m.name || "Untitled monitor";
+      return {
+        value: `monitor-${m.id}`,
+        label: name,
+        description: m.url,
+        keywords: [name, m.url],
+        action: {
+          type: "push",
+          page: { type: "monitor", id: m.id, name },
+        },
+      };
+    }),
   };
 }
 

@@ -135,7 +135,7 @@ export const columns: ColumnDef<Monitor>[] = [
       const value = row.getValue("tags");
       if (!Array.isArray(value)) return null;
       if (value.length === 0) {
-        return <TableCellEmpty>No tags</TableCellEmpty>;
+        return <TableCellEmpty label="No tags" />;
       }
       return <TagList tags={value} />;
     },

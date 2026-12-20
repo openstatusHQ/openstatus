@@ -1,6 +1,11 @@
-import { Tabs, TabsContent } from "@openstatus/ui/components/ui/tabs";
+"use client";
+
+import { Tabs, TabsContent, TabsList } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
+import * as React from "react";
+
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 
 /**
  * `Tabs` whose panels are a stack of blocks, one step wider than the stock gap.
@@ -20,6 +25,15 @@ export function TabsStack({
       {...props}
     />
   );
+}
+
+/** The list of a `TabsStack`; fades on the side that holds more tabs. */
+export function TabsStackList(
+  props: Omit<React.ComponentProps<typeof TabsList>, "ref">,
+) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const edges = useScrollEdges(ref);
+  return <TabsList ref={ref} data-scroll-fade {...edges} {...props} />;
 }
 
 const contentVariants = cva("flex flex-col", {

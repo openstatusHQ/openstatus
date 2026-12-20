@@ -14,10 +14,9 @@ const searchFieldVariants = cva("", {
       // the edge of the table under it: `border-border`, not `--input`, and
       // `bg-clip-padding` so the dark fill does not brighten that edge
       bar: "border-border h-8 w-37.5 bg-clip-padding shadow-none lg:w-62.5 pointer-coarse:h-11",
-      // the popover's header: a muted fill, edge to edge with a line under
-      // it, so it never reads as a second selected row. Focused from the start
-      // and for as long as the list is open, so focus changes nothing: the
-      // line stays the separator's colour and the caret marks it
+      // the popover's header: filled edge to edge, so it never reads as a second
+      // selected row. Focused for as long as the list is open, so focus adds
+      // no style
       list: cn(searchFieldClassName, "h-9 shrink-0 rounded-none border-b px-3"),
       // `list` on top of a `CommandDialog`, whose rows are taller (48px, set
       // by the dialog): its close button sits over the field's right end, so

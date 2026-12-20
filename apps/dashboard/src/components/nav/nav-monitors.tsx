@@ -117,7 +117,9 @@ export function NavMonitorsItem() {
                     href={`/monitors/${m.id}/overview`}
                     variant={variant}
                   >
-                    <NavPeekItemTitle>{m.name}</NavPeekItemTitle>
+                    <NavPeekItemTitle>
+                      {m.name || "Untitled monitor"}
+                    </NavPeekItemTitle>
                     {reason ? (
                       <NavPeekItemMeta variant={variant}>
                         {reason}

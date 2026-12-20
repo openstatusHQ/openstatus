@@ -1,9 +1,10 @@
+import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { type VariantProps, cva } from "class-variance-authority";
 
 import { EmptyStateContainer } from "@/components/content/layout/empty-state";
 import { cn } from "@/lib/utils";
 
-const chartEmptyVariants = cva("py-2", {
+const chartSlotVariants = cva("w-full", {
   variants: {
     height: {
       default: "h-[250px]",
@@ -20,14 +21,30 @@ export function ChartEmpty({
   height,
   ...props
 }: React.ComponentProps<typeof EmptyStateContainer> &
-  VariantProps<typeof chartEmptyVariants>) {
+  VariantProps<typeof chartSlotVariants>) {
   return (
     <EmptyStateContainer
       data-slot="chart-empty"
-      className={cn(chartEmptyVariants({ height }), className)}
+      className={cn(chartSlotVariants({ height }), "py-2", className)}
       {...props}
     >
       {children}
     </EmptyStateContainer>
+  );
+}
+
+/** Holds a chart's slot while its data loads. */
+export function ChartSkeleton({
+  className,
+  height,
+  ...props
+}: React.ComponentProps<typeof Skeleton> &
+  VariantProps<typeof chartSlotVariants>) {
+  return (
+    <Skeleton
+      data-slot="chart-skeleton"
+      className={cn(chartSlotVariants({ height }), className)}
+      {...props}
+    />
   );
 }

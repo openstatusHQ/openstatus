@@ -71,7 +71,7 @@ export function HistoryLegendGroup({
       {...props}
     >
       {divided ? <span aria-hidden className="bg-border h-3 w-px" /> : null}
-      <span className="font-mono text-[11px] uppercase">{label}</span>
+      <span className="font-mono">{label}</span>
       {children}
     </span>
   );

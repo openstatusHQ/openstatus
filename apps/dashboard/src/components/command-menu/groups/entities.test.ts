@@ -77,6 +77,18 @@ describe("incidentsGroup", () => {
 });
 
 describe("monitorsGroup", () => {
+  it("names a monitor that has no name", () => {
+    const group = monitorsGroup(
+      rows<Arg<typeof monitorsGroup>>([
+        { id: 8, name: "", url: "https://example.com" },
+      ]),
+    );
+    expect(group?.items[0].label).toBe("Untitled monitor");
+    expect(group?.items[0].action).toMatchObject({
+      page: { name: "Untitled monitor" },
+    });
+  });
+
   it("pushes the monitor scope page", () => {
     const group = monitorsGroup(
       rows<Arg<typeof monitorsGroup>>([

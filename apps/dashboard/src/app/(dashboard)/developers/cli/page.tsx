@@ -10,14 +10,18 @@ import {
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
 import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
-import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
+import {
+  TabsStack,
+  TabsStackContent,
+  TabsStackList,
+} from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
@@ -229,13 +233,13 @@ export default function Page() {
           </SectionDescription>
         </SectionHeader>
         <TabsStack defaultValue={OS[0]}>
-          <TabsList>
+          <TabsStackList>
             {OS.map((os) => (
               <TabsTrigger key={os} value={os}>
                 {os}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabsStackList>
           {OS.map((os) => (
             <TabsStackContent key={os} value={os} gap="6">
               {installs.map((step, i) => {

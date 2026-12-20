@@ -268,6 +268,13 @@
   [data-hash-target] {
     animation: hash-target 2s ease-out;
   }
+  /* No fade: the ring holds, then goes. `useScrollToHash` waits for the end
+   * of this animation, so it must still run. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-hash-target] {
+      animation-timing-function: step-end;
+    }
+  }
   [data-slot="section"][data-hash-target],
   [data-slot="detail-section"][data-hash-target] {
     outline-offset: 8px;

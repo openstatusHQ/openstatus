@@ -23,6 +23,7 @@ export function TableCellFixture() {
       <TableCellBoolean value={false} />
       <TableCellBadge value="GET" />
       <TableCellEmpty />
+      <TableCellEmpty label="No tags" />
     </Grid>
   );
 }
