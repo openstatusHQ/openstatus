@@ -9,6 +9,7 @@ import { type EmittableEvent, emitEvents } from "../webhook/emit";
 import {
   assertNoPublicHeartbeat,
   assertPageInWorkspace,
+  unsubscribeOrphanedSubscribers,
   validateMonitorIds,
 } from "./internal";
 import { UpdatePageComponentOrderInput } from "./schemas";
@@ -214,6 +215,11 @@ export async function updatePageComponentOrder(args: {
       ...removedStaticComponents,
     ];
     if (removedComponentIds.length > 0) {
+      await unsubscribeOrphanedSubscribers({
+        tx,
+        ctx,
+        componentIds: removedComponentIds,
+      });
       await tx
         .delete(pageComponent)
         .where(

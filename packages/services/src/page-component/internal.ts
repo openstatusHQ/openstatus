@@ -1,12 +1,16 @@
-import { and, eq, inArray } from "@openstatus/db";
+import { and, eq, inArray, isNull } from "@openstatus/db";
 import {
   monitor,
   page,
   pageComponent,
   pageComponentGroup,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
+  selectPageSubscriberSchema,
 } from "@openstatus/db/src/schema";
 
-import type { DB } from "../context";
+import { emitAudit } from "../audit";
+import type { DB, ServiceContext } from "../context";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { findMissingMonitorId } from "../monitor/internal";
 
@@ -106,5 +110,86 @@ export async function assertNoPublicHeartbeat(args: {
     .get();
   if (row) {
     throw new ValidationError("Heartbeat monitors cannot be public");
+  }
+}
+
+/**
+ * Unsubscribe active component-scoped subscribers whose every subscribed
+ * component is in `componentIds`. Without this, `ON DELETE CASCADE` on
+ * `page_subscriber_to_page_component` drops their last scope row, and empty
+ * scope means "entire page" — silently widening their notifications.
+ */
+export async function unsubscribeOrphanedSubscribers(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  componentIds: ReadonlyArray<number>;
+}): Promise<void> {
+  const { tx, ctx, componentIds } = args;
+  if (componentIds.length === 0) return;
+
+  const affectedRows = await tx
+    .select({
+      pageSubscriberId: pageSubscriberToPageComponent.pageSubscriberId,
+    })
+    .from(pageSubscriberToPageComponent)
+    .where(
+      inArray(pageSubscriberToPageComponent.pageComponentId, [...componentIds]),
+    )
+    .all();
+  const affectedIds = [
+    ...new Set(affectedRows.map((row) => row.pageSubscriberId)),
+  ];
+  if (affectedIds.length === 0) return;
+
+  const removedSet = new Set(componentIds);
+  const allScopeRows = await tx
+    .select({
+      pageSubscriberId: pageSubscriberToPageComponent.pageSubscriberId,
+      pageComponentId: pageSubscriberToPageComponent.pageComponentId,
+    })
+    .from(pageSubscriberToPageComponent)
+    .where(inArray(pageSubscriberToPageComponent.pageSubscriberId, affectedIds))
+    .all();
+
+  const stillScopedIds = new Set(
+    allScopeRows
+      .filter((row) => !removedSet.has(row.pageComponentId))
+      .map((row) => row.pageSubscriberId),
+  );
+  const orphanedIds = affectedIds.filter((id) => !stillScopedIds.has(id));
+  if (orphanedIds.length === 0) return;
+
+  const activeOrphans = await tx
+    .select()
+    .from(pageSubscriber)
+    .where(
+      and(
+        inArray(pageSubscriber.id, orphanedIds),
+        isNull(pageSubscriber.unsubscribedAt),
+      ),
+    )
+    .all();
+  if (activeOrphans.length === 0) return;
+
+  const now = new Date();
+  for (const existing of activeOrphans) {
+    const updated = await tx
+      .update(pageSubscriber)
+      .set({ unsubscribedAt: now, updatedAt: now })
+      .where(eq(pageSubscriber.id, existing.id))
+      .returning()
+      .get();
+    if (!updated) continue;
+
+    const { token: _bt, ...before } =
+      selectPageSubscriberSchema.parse(existing);
+    const { token: _at, ...after } = selectPageSubscriberSchema.parse(updated);
+    await emitAudit(tx, ctx, {
+      action: "page_subscriber.update",
+      entityType: "page_subscriber",
+      entityId: existing.id,
+      before,
+      after,
+    });
   }
 }
