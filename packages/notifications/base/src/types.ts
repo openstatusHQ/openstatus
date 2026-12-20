@@ -16,6 +16,8 @@ export interface NotificationContext {
   regions?: string[];
   latency?: number;
   incident?: MonitorIncident;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 /**

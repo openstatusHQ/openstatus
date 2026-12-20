@@ -3,14 +3,35 @@ import { safeFetch, transformHeaders } from "@openstatus/utils";
 
 import { PayloadSchema, WebhookSchema } from "./schema";
 
-export const sendAlert = async ({
-  monitor,
-  notification,
-  cronTimestamp,
-  statusCode,
-  latency,
-  message,
-}: NotificationContext) => {
+export const DEFAULT_TIMEOUT_MS = 10_000;
+
+function resolveSignal(
+  contextSignal?: AbortSignal,
+  contextTimeoutMs?: number,
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+): AbortSignal {
+  const timeoutMs =
+    options?.timeoutMs ?? contextTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const externalSignal = options?.signal ?? contextSignal;
+  return externalSignal
+    ? AbortSignal.any([externalSignal, timeoutSignal])
+    : timeoutSignal;
+}
+
+export const sendAlert = async (
+  {
+    monitor,
+    notification,
+    cronTimestamp,
+    statusCode,
+    latency,
+    message,
+    signal,
+    timeoutMs,
+  }: NotificationContext,
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+) => {
   const notificationData = WebhookSchema.parse(JSON.parse(notification.data));
 
   const body = PayloadSchema.parse({
@@ -29,20 +50,26 @@ export const sendAlert = async ({
       "Content-Type": "application/json",
       ...transformHeaders(notificationData.webhook.headers ?? []),
     },
+    signal: resolveSignal(signal, timeoutMs, options),
   });
   if (!res.ok) {
     throw new Error(`Failed to send webhook notification: ${res.statusText}`);
   }
 };
 
-export const sendRecovery = async ({
-  monitor,
-  notification,
-  cronTimestamp,
-  latency,
-  statusCode,
-  message,
-}: NotificationContext) => {
+export const sendRecovery = async (
+  {
+    monitor,
+    notification,
+    cronTimestamp,
+    latency,
+    statusCode,
+    message,
+    signal,
+    timeoutMs,
+  }: NotificationContext,
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+) => {
   const notificationData = WebhookSchema.parse(JSON.parse(notification.data));
 
   const body = PayloadSchema.parse({
@@ -61,20 +88,26 @@ export const sendRecovery = async ({
       "Content-Type": "application/json",
       ...transformHeaders(notificationData.webhook.headers ?? []),
     },
+    signal: resolveSignal(signal, timeoutMs, options),
   });
   if (!res.ok) {
     throw new Error(`Failed to send webhook notification: ${res.statusText}`);
   }
 };
 
-export const sendDegraded = async ({
-  monitor,
-  notification,
-  cronTimestamp,
-  latency,
-  statusCode,
-  message,
-}: NotificationContext) => {
+export const sendDegraded = async (
+  {
+    monitor,
+    notification,
+    cronTimestamp,
+    latency,
+    statusCode,
+    message,
+    signal,
+    timeoutMs,
+  }: NotificationContext,
+  options?: { timeoutMs?: number; signal?: AbortSignal },
+) => {
   const notificationData = WebhookSchema.parse(JSON.parse(notification.data));
 
   const body = PayloadSchema.parse({
@@ -93,6 +126,7 @@ export const sendDegraded = async ({
       "Content-Type": "application/json",
       ...transformHeaders(notificationData.webhook.headers ?? []),
     },
+    signal: resolveSignal(signal, timeoutMs, options),
   });
   if (!res.ok) {
     throw new Error(`Failed to send webhook notification: ${res.statusText}`);
@@ -102,9 +136,13 @@ export const sendDegraded = async ({
 export const sendTest = async ({
   url,
   headers,
+  timeoutMs,
+  signal,
 }: {
   url: string;
   headers?: { key: string; value: string }[];
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }) => {
   const body = PayloadSchema.parse({
     monitor: {
@@ -125,6 +163,7 @@ export const sendTest = async ({
         "Content-Type": "application/json",
         ...transformHeaders(headers ?? []),
       },
+      signal: resolveSignal(signal, timeoutMs),
     });
     if (!response.ok) {
       throw new Error("Failed to send test");
