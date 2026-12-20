@@ -336,4 +336,53 @@ describe("safeFetch", () => {
       restore();
     }
   });
+
+  it("aborts when signal is aborted before request", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      safeFetch("https://example.com/hook", { signal: controller.signal }),
+    ).rejects.toThrow();
+  });
+
+  it("propagates signal to fetch on every redirect hop and aborts on deadline expiry", async () => {
+    const controller = new AbortController();
+    const capturedSignals: (AbortSignal | undefined)[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      const url = String(input);
+      capturedSignals.push(init?.signal as AbortSignal | undefined);
+      if (init?.signal?.aborted) {
+        return Promise.reject(
+          new DOMException("The signal has been aborted", "AbortError"),
+        );
+      }
+      if (url === "https://example.com/a") {
+        return Promise.resolve(
+          new Response(null, {
+            status: 307,
+            headers: { location: "https://example.com/b" },
+          }),
+        );
+      }
+      if (url === "https://example.com/b") {
+        controller.abort();
+        return Promise.reject(
+          new DOMException("The signal has been aborted", "AbortError"),
+        );
+      }
+      return Promise.resolve(new Response("ok"));
+    };
+    try {
+      await expect(
+        safeFetch("https://example.com/a", { signal: controller.signal }),
+      ).rejects.toThrow();
+      expect(capturedSignals.length).toBeGreaterThanOrEqual(2);
+      for (const sig of capturedSignals) {
+        expect(sig).toBe(controller.signal);
+      }
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
 });

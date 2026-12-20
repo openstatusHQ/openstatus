@@ -1,3 +1,4 @@
+import type { NotificationContext } from "@openstatus/notification-base";
 import {
   afterEach,
   beforeEach,
@@ -8,7 +9,13 @@ import {
   type MockInstance,
 } from "vitest";
 
-import { sendTest } from "./index";
+import {
+  DEFAULT_TIMEOUT_MS,
+  sendAlert,
+  sendDegraded,
+  sendRecovery,
+  sendTest,
+} from "./index";
 
 describe("Webhook sendTest", () => {
   let fetchMock: MockInstance;
@@ -162,5 +169,121 @@ describe("Webhook sendTest", () => {
 
     expect(result).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * A fetch that never answers and rejects only once its signal aborts, like a
+ * webhook endpoint that hangs. Returns the mock and the signal it received.
+ */
+function mockHangingFetch() {
+  const captured: { signal?: AbortSignal } = {};
+  const mock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((_url, init) => {
+      captured.signal = init?.signal ?? undefined;
+      return new Promise((_resolve, reject) => {
+        const signal = captured.signal;
+        if (signal?.aborted) {
+          reject(signal.reason);
+          return;
+        }
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    });
+  return { mock, captured };
+}
+
+describe("Webhook delivery deadline", () => {
+  const context = {
+    monitor: { id: 1, name: "test-monitor", url: "https://example.com" },
+    notification: {
+      data: JSON.stringify({
+        webhook: {
+          endpoint: "https://example.com/webhook",
+          headers: [{ key: "X-Test", value: "1" }],
+        },
+      }),
+    },
+    cronTimestamp: 1700000000000,
+    statusCode: 500,
+    latency: 250,
+    message: "Server Error",
+  } as unknown as NotificationContext;
+
+  let fetchMock: MockInstance;
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  test("defaults to a 10 second deadline", () => {
+    fetchMock = vi.spyOn(globalThis, "fetch");
+    expect(DEFAULT_TIMEOUT_MS).toBe(10_000);
+  });
+
+  test.each([
+    ["sendAlert", sendAlert],
+    ["sendRecovery", sendRecovery],
+    ["sendDegraded", sendDegraded],
+  ])("%s passes a deadline signal and the custom headers", async (_, send) => {
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    await send(context);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://example.com/webhook");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.headers).toMatchObject({
+      "Content-Type": "application/json",
+      "X-Test": "1",
+    });
+  });
+
+  test("sendAlert fails once the timeoutMs option expires", async () => {
+    const hanging = mockHangingFetch();
+    fetchMock = hanging.mock;
+
+    const start = Date.now();
+    await expect(sendAlert(context, { timeoutMs: 20 })).rejects.toThrow();
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(hanging.captured.signal?.aborted).toBe(true);
+  });
+
+  test("sendAlert honors the timeoutMs set on the context", async () => {
+    const hanging = mockHangingFetch();
+    fetchMock = hanging.mock;
+
+    const start = Date.now();
+    await expect(sendAlert({ ...context, timeoutMs: 20 })).rejects.toThrow();
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  test("sendAlert stops as soon as the context signal aborts", async () => {
+    const hanging = mockHangingFetch();
+    fetchMock = hanging.mock;
+    const controller = new AbortController();
+
+    const start = Date.now();
+    const promise = sendAlert({ ...context, signal: controller.signal });
+    setTimeout(() => controller.abort(), 20);
+    await expect(promise).rejects.toThrow();
+    // Well under the 10 second default, so the context signal is what stopped it.
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  test("sendTest fails once timeoutMs expires", async () => {
+    const hanging = mockHangingFetch();
+    fetchMock = hanging.mock;
+
+    const start = Date.now();
+    await expect(
+      sendTest({ url: "https://example.com/webhook", timeoutMs: 20 }),
+    ).rejects.toThrow("Failed to send test");
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(hanging.captured.signal?.aborted).toBe(true);
   });
 });
