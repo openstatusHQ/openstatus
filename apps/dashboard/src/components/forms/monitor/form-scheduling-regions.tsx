@@ -191,15 +191,9 @@ export function FormSchedulingRegions({
                         max={PERIODICITY.length - 1}
                         aria-label="Slider with ticks"
                         onValueChange={(value) => {
-                          const next = PERIODICITY[value[0]];
-                          // a step the plan locks does not take the thumb;
-                          // the stored one stays reachable
-                          if (
-                            periodicity.includes(next) ||
-                            next === defaultValues?.periodicity
-                          ) {
-                            field.onChange(next);
-                          }
+                          // a locked step is taken too: it brings up the
+                          // upgrade note, and the arrow keys can pass it
+                          field.onChange(PERIODICITY[value[0]]);
                         }}
                         invalid={!periodicity.includes(watchPeriodicity)}
                       />
@@ -207,11 +201,7 @@ export function FormSchedulingRegions({
                         {PERIODICITY.map((period) => (
                           <TickSliderMark
                             key={period}
-                            // the stored one stays reachable, so not locked
-                            locked={
-                              !periodicity.includes(period) &&
-                              period !== defaultValues?.periodicity
-                            }
+                            locked={!periodicity.includes(period)}
                           >
                             {period}
                           </TickSliderMark>
@@ -499,7 +489,7 @@ export function FormSchedulingRegions({
             <FormCardFooterInfo>
               Your plan allows you to run{" "}
               <Text tone="foreground" weight="medium">
-                {maxRegions}
+                {Math.min(maxRegions, allowedRegions.length)}
               </Text>{" "}
               out of{" "}
               <Text tone="foreground" weight="medium">
