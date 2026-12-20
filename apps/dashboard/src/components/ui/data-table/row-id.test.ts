@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-table";
 import { describe, expect, it } from "vitest";
 
-import { recordRowId } from "./row-id";
+import { recordRowId, repeatRows } from "./row-id";
 
 type Monitor = { id: number; name: string };
 
@@ -40,5 +40,24 @@ describe("recordRowId", () => {
 
     expect(selectedNames([search, website], selection)).toEqual(["Search"]);
     expect(selectedNames([website, search], selection)).toEqual(["Search"]);
+  });
+});
+
+describe("repeatRows", () => {
+  it("repeats the rows with an id of their own each", () => {
+    const rows = repeatRows(
+      [
+        { id: 2, name: "a" },
+        { id: 5, name: "b" },
+      ],
+      3,
+    );
+
+    expect(rows.map((row) => row.name)).toEqual(["a", "b", "a", "b", "a", "b"]);
+    expect(rows.map((row) => row.id)).toEqual([2, 5, 7, 10, 12, 15]);
+  });
+
+  it("returns nothing for no rows", () => {
+    expect(repeatRows([], 3)).toEqual([]);
   });
 });

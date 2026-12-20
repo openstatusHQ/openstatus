@@ -39,6 +39,7 @@ import { FormSheetSubscriberCreate } from "@/components/forms/subscriber/sheet-c
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { repeatRows } from "@/components/ui/data-table/row-id";
 import { getPageUrl } from "@/data/status-pages.client";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -76,6 +77,7 @@ const EXAMPLES = [
     channelConfig: null,
   },
 ] satisfies Subscriber[];
+const LOCKED_ROWS = repeatRows(EXAMPLES, 3);
 
 export default function Page() {
   const { id } = useParams<{ id: string }>();
@@ -130,7 +132,7 @@ export default function Page() {
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
                 toolbarComponent={SubscribersDataTableToolbar}
-                data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
+                data={LOCKED_ROWS}
               />
             </BillingOverlayContent>
             <BillingOverlay>

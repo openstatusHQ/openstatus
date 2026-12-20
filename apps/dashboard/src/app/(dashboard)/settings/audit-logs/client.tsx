@@ -32,6 +32,7 @@ import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { repeatRows } from "@/components/ui/data-table/row-id";
 import { useTRPC } from "@/lib/trpc/client";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
@@ -96,6 +97,7 @@ const EXAMPLES = [
     user: null,
   },
 ] satisfies AuditLog[];
+const LOCKED_ROWS = repeatRows(EXAMPLES, 3);
 
 export function Client() {
   const trpc = useTRPC();
@@ -130,7 +132,7 @@ export function Client() {
               <DataTable
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
-                data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
+                data={LOCKED_ROWS}
                 defaultColumnVisibility={{
                   actorType: false,
                   entityType: false,

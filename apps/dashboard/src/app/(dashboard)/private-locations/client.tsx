@@ -36,6 +36,7 @@ import { FormSheetPrivateLocationCreate } from "@/components/forms/private-locat
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { repeatRows } from "@/components/ui/data-table/row-id";
 import { useTRPC } from "@/lib/trpc/client";
 
 type PrivateLocation = RouterOutputs["privateLocation"]["list"][number];
@@ -100,15 +101,7 @@ function getExamples(): PrivateLocation[] {
 export function Client() {
   const trpc = useTRPC();
   const [openDialog, setOpenDialog] = useState(false);
-  // twice, so the overlay's fade leaves the first few readable; the copies
-  // get their own ids, which the table keys its rows by
-  const [examples] = useState(() => {
-    const rows = getExamples();
-    return [
-      ...rows,
-      ...rows.map((row) => ({ ...row, id: row.id + rows.length })),
-    ];
-  });
+  const [examples] = useState(() => repeatRows(getExamples(), 2));
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: privateLocations } = useQuery(
     trpc.privateLocation.list.queryOptions(),
