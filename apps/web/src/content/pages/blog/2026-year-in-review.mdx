@@ -69,11 +69,12 @@ GitHub stars grew about 15%. Commits doubled and changelog entries more than dou
 
 ## What we shipped (the short version)
 
-The [changelog](/changelog) has all 52 entries. On top of what's in the roadmap table, this is what mattered:
+The [changelog](/changelog) has all 52 entries. These are the core achievements, including the ones the table above only mentions in passing:
 
+- **Incident management.** The biggest thing we built this year. Declare an incident from Slack, the dashboard, or the API, work it in its own channel, pin messages to a timeline, and get a drafted post-mortem at the end. It's included in every plan, and there's [a whole section on it](#shipping-the-feature-we-killed-and-the-roast-that-forced-it) below.
 - **Status pages.** Components, white-label, custom themes, i18n, embeds, IP restrictions, indexing controls, time zones, auto-posting to X and Bluesky, and an [importer from Statuspage, Better Stack, and Instatus](/blog/import-from-statuspage-betterstack-instatus).
 - **Monitoring.** ICMP and gRPC checks, response logs, [`@openstatus/health`](/blog/introducing-openstatus-health), heartbeat monitors for cron jobs, and maintenance windows that silence alerts without broadcasting them on a public page.
-- **Agents.** Status page skills, a [chat assistant](/blog/from-clickops-to-chatops), [agent webhooks](/blog/agent-webhook), one-prompt setup tools, and incident playbooks so an agent follows *your* runbook instead of our defaults.
+- **Agents.** The [Slack agent](/blog/openstatus-slack-agent), an [MCP server](/docs/reference/mcp-server) that connects Claude, ChatGPT, or Cursor to your workspace with OAuth, a [chat assistant](/blog/from-clickops-to-chatops) in the dashboard, status page skills, [agent webhooks](/blog/agent-webhook), one-prompt setup tools, and playbooks so an agent follows *your* runbook instead of our defaults.
 - **Under the hood.** The [logs view](/blog/logs-view-filters-two-years-one-day) that took two years to build and one day to migrate, and the move from [Cloud Tasks to Pub/Sub](/blog/migration-from-google-cloud-task-to-pubsub).
 - **A side project.** [stromboli](/blog/introducing-stromboli), an open-source, MIT-licensed AI SRE you host yourself. It lives in a separate repo and runs against our own production. Honestly, nobody knows yet what an AI SRE that engineers actually trust looks like, us included.
 
@@ -222,12 +223,35 @@ Doing an internship fully remote was hard, though. Nobody walks past your desk t
 The biggest change in our day-to-day is how much coding agents are in the repo with us.
 
 - **We build with agents.** There's no point pretending two people doubled their commit count through sheer typing speed. Coding agents are a big part of how we ship as much as we do while staying bootstrapped.
+- **We build tools for them, too.** Our [`scripts` folder](https://github.com/openstatusHQ/openstatus/tree/main/scripts) starts a seeded local stack with one command, takes screenshots on desktop and mobile, compares them pixel by pixel, and records our tutorial videos, including Slack threads and terminal sessions. An agent can look at what it built, and when the UI changes we re-run a script instead of re-recording a video.
+- **We test our instructions like code.** It's tempting to add another paragraph to `AGENTS.md` every time an agent gets something wrong. So we built a small [eval harness](https://github.com/openstatusHQ/openstatus/tree/main/tooling/agent-eval): same task, with and without the text, graded blind. Our design guide scored a median of 19.5 out of 20 both ways, and the runs that read it took about twice the turns and cost. Only three runs each, so no science, but along the way we cut our root `AGENTS.md` in half and turned most of those rules into checks.
 - **We write markdown plans first.** More than we ever used to. Before touching code on a real feature, we write down what we want, what already exists in the codebase, and the trade-offs we're making. Writing code got cheap; deciding what *should* exist didn't. The best plans end up smaller than the first draft. Our first stab at uptime reports turned into a [~21,000-line pull request](https://github.com/openstatusHQ/openstatus/pull/3085). We threw it away unmerged, wrote a lean plan, and shipped that instead.
 
   {/* TODO image: the unmerged ~21,000-line uptime reports PR, with the diff count visible */}
 
 - **We still vibe-code plenty.** Some days you just prototype something messy to see if it feels right. Having the planning habit is what keeps the experiments from leaking into production.
-- **We made the repo stricter so agents can move faster.** Every database read and write now goes through one `@openstatus/services` package, enforced by a lint rule. CI verifies that our scope docs match the code. Next up is a ratchet that freezes the count of lint disables and type casts so it can only go down. None of it is exciting to ship, but it's the only way we feel comfortable letting an agent open a PR. We don't trust the agent; we trust the checks.
+
+### We made the repo stricter so agents can move faster
+
+In spring, the dashboard, the REST API, and the Slack agent each had their own version of "create status report". Three places to fix the same bug, and three places for an agent to copy the wrong one from.
+
+Now there's one. Queries and mutations live in a single package, `@openstatus/services`, and the dashboard, API, MCP server, Slack agent, and background jobs are thin layers on top of it. We started in April, one domain at a time, and finished in November. The few exceptions, like health checks and the old API we're retiring, are listed by name in the lint config.
+
+Two things build on that single source of truth:
+
+- **Audit logs.** A change and its audit row are written in the same transaction. If the row can't be written, the change doesn't happen. It doesn't matter if [a human or an agent](/blog/audit-humans-and-agents) made it.
+- **The outbox.** We don't send alerts, subscriber updates, or webhooks right away. We save "this still has to go out" together with the change, and a worker delivers and retries it. It's [a boring table](/blog/webhook-events-boring-outbox), and a deploy at the wrong moment no longer loses a message.
+
+A convention only helps if nobody can forget it, so we wrote our own lint rules. A few of them:
+
+- `services-mutation-guards`: a mutation that doesn't check permissions or doesn't write an audit row fails.
+- `services-audit-on-tx`: the audit row has to use the same transaction as the change, so one can't be saved without the other.
+- `trpc-mutation-is-tracked`: every mutation names its analytics event, or says `track: false`. Forgetting isn't an option, deciding is.
+- `ui-no-style-props`: no `className` outside our UI kit. If a button needs a new look, it becomes a variant everyone can use.
+
+CI also checks that our docs for scopes, audit logs, and events match the code. For the old mess we can't fix in one go, there's a ratchet: it counts things like unexplained type casts and lint disables, and the number can only go down.
+
+None of it is exciting to ship, but it's the only way we feel comfortable letting an agent open a PR. We don't trust the agent; we trust the checks.
 
 ## Thank you
 
@@ -258,6 +282,8 @@ Yes, on-call was also on the list of ideas we publicly killed, right next to inc
 Same as in May, we're bookmarking today's numbers so we have an honest baseline next time we look back.
 
 The best week of work is still the one where we ship a fix the same day a user asks for it.
+
+To the next year.
 
 Cheers,
 Thibault and Max
