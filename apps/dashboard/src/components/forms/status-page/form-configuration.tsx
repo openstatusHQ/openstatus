@@ -117,9 +117,7 @@ export function FormConfiguration({
   const watchConfigurationValue = form.watch(
     "configuration.value",
   ) as (typeof pageCheckCardValues)[number];
-  const watchConfigurationUptime = form.watch("configuration.uptime") as
-    | "true"
-    | "false";
+  const watchConfigurationUptime = form.watch("configuration.uptime");
   const mode = uptimeModeOf(watchConfigurationType, watchConfigurationValue);
   const savedMode = uptimeModeOf(
     String(defaultValues?.configuration.type),
@@ -138,7 +136,8 @@ export function FormConfiguration({
         form.setValue("configuration.value", "requests");
       }
       form.setValue("configuration.type", "absolute");
-      if (!watchConfigurationUptime) {
+      // the saved value is a boolean, and `false` is a choice
+      if (watchConfigurationUptime == null) {
         form.setValue("configuration.uptime", "true");
       }
     }
