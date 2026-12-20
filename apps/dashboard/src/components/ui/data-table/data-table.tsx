@@ -43,6 +43,7 @@ import {
   DataTableGhostRows,
 } from "./data-table-empty";
 import type { DataTablePaginationProps } from "./data-table-pagination";
+import { recordRowId } from "./row-id";
 
 export interface DataTableToolbarProps<TData> {
   table: ReactTable<TData>;
@@ -133,6 +134,7 @@ export function DataTable<TData, TValue>({
       columnFilters: columnFiltersState,
       globalFilter,
     },
+    getRowId: recordRowId,
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSortingState,

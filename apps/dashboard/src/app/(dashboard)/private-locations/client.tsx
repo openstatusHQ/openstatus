@@ -100,7 +100,15 @@ function getExamples(): PrivateLocation[] {
 export function Client() {
   const trpc = useTRPC();
   const [openDialog, setOpenDialog] = useState(false);
-  const [examples] = useState(getExamples);
+  // twice, so the overlay's fade leaves the first few readable; the copies
+  // get their own ids, which the table keys its rows by
+  const [examples] = useState(() => {
+    const rows = getExamples();
+    return [
+      ...rows,
+      ...rows.map((row) => ({ ...row, id: row.id + rows.length })),
+    ];
+  });
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const { data: privateLocations } = useQuery(
     trpc.privateLocation.list.queryOptions(),
@@ -141,8 +149,7 @@ export function Client() {
               <DataTable
                 paginationComponent={DataTablePaginationSimple}
                 columns={columns}
-                // twice, so the overlay's fade leaves the first few readable
-                data={[...examples, ...examples]}
+                data={examples}
               />
             </BillingOverlayContent>
             <BillingOverlay>
