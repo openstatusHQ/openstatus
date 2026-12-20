@@ -317,6 +317,8 @@ try {
       );
       const page = await context.newPage();
       const seen = [];
+      // what kept the page from being checked: not a hydration error
+      const broken = [];
       page.on("pageerror", (error) => seen.push(error.message));
       page.on("console", (message) => {
         if (message.type() === "error") seen.push(message.text());
@@ -326,21 +328,28 @@ try {
           timeout: 120_000,
           waitUntil: "load",
         });
-        if (response.status() >= 400)
-          seen.push(`hydrat: HTTP ${response.status()}`);
+        if (response.status() >= 400) {
+          broken.push(`HTTP ${response.status()}`);
+        }
         if (await page.locator("text=This page could not be found").count()) {
-          seen.push("hydrat: the page rendered not-found");
+          broken.push("the page rendered not-found");
         }
         // a failed session redirects to /login, which has nothing to hydrate
         const landed = new URL(page.url()).pathname;
-        if (landed !== path) seen.push(`hydrat: redirected to ${landed}`);
-        // delayed queries still stream in after `load`
-        await page.waitForLoadState("networkidle", { timeout: 15_000 });
+        if (landed !== path) broken.push(`redirected to ${landed}`);
+        // delayed queries still stream in after `load`; a page that polls
+        // never goes idle, and what it logged by then is still read
+        await page
+          .waitForLoadState("networkidle", { timeout: 15_000 })
+          .catch(() => {});
         await page.waitForTimeout(500);
       } catch (error) {
-        seen.push(`hydrat: ${error.message}`);
+        broken.push(error.message);
       }
-      const found = seen.filter((text) => /hydrat/i.test(text));
+      const found = [
+        ...seen.filter((text) => /hydrat/i.test(text)),
+        ...broken.map((text) => `not checked: ${text}`),
+      ];
       if (found.length > 0) {
         bad++;
         errors.add(found[0].replace(/\s+/g, " ").slice(0, 400));
