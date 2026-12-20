@@ -12,7 +12,7 @@ import {
 } from "@openstatus/services/notification";
 import { Effect, Schedule } from "effect";
 
-import { checkerAudit } from "../utils/audit-log";
+import { type AuditEvent, publishAuditEvents } from "../utils/audit-log";
 import { providerToFunction } from "./utils";
 
 const logger = getLogger("workflow");
@@ -42,6 +42,7 @@ export const triggerNotifications = async ({
   });
 
   const triggered: { notificationId: number; provider: string }[] = [];
+  const auditEvents: AuditEvent[] = [];
   const smsQuota = new Map<number, boolean>();
 
   let incident: MonitorIncident | undefined;
@@ -212,30 +213,20 @@ export const triggerNotifications = async ({
         );
         break;
     }
-    // ALPHA
-    // Best-effort: the notification has been sent and its trigger row written,
-    // so throwing here would make Cloud Tasks retry a send that already
-    // happened — and the retry skips it on the trigger's unique index.
-    try {
-      await checkerAudit.publishAuditLog({
-        id: `monitor:${monitorId}`,
-        action: "notification.sent",
-        targets: [{ id: monitorId, type: "monitor" }],
-        metadata: {
-          provider: notif.notification.provider,
-          cronTimestamp,
-          type: notifType,
-          notificationId: notif.notification.id,
-        },
-      });
-    } catch (err) {
-      logger.warn("Failed to publish notification audit log", {
-        monitor_id: monitorId,
+    auditEvents.push({
+      id: `monitor:${monitorId}`,
+      action: "notification.sent",
+      targets: [{ id: monitorId, type: "monitor" }],
+      metadata: {
         provider: notif.notification.provider,
-        error_message: err instanceof Error ? err.message : String(err),
-      });
-    }
+        cronTimestamp,
+        type: notifType,
+        notificationId: notif.notification.id,
+      },
+    });
   }
+
+  await publishAuditEvents(auditEvents);
 
   return triggered;
 };

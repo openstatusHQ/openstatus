@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { env } from "../env";
 import type { Env } from "../index";
-import { checkerAudit } from "../utils/audit-log";
+import { type AuditEvent, publishAuditEvents } from "../utils/audit-log";
 import { systemContext } from "../utils/system-context";
 import { triggerNotifications } from "./alerting";
 import { openIncident, resolveIncident } from "./incident-utils";
@@ -41,6 +41,18 @@ async function applyMonitorStatus(
     ctx: await systemContext(monitor.workspaceId, "checker"),
     input: { id: monitor.id, status },
   });
+}
+
+function incidentResolvedEvents(
+  incidents: Awaited<ReturnType<typeof resolveIncident>>,
+  cronTimestamp: number,
+): AuditEvent[] {
+  return incidents.map((incident) => ({
+    id: `monitor:${incident.monitorId}`,
+    action: "incident.resolved",
+    targets: [{ id: String(incident.monitorId), type: "monitor" }],
+    metadata: { cronTimestamp, incidentId: incident.id },
+  }));
 }
 
 export async function updateStatusPrivate(c: Context<Env>) {
@@ -164,6 +176,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
     statusUpdate.transition_applied =
       !hasCloudRegions && shouldTriggerIncident && monitor.status !== status;
 
+    const auditEvents: AuditEvent[] = [];
     let incident = null;
     let triggeredNotifications: { notificationId: number; provider: string }[] =
       [];
@@ -193,7 +206,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
             });
             incident = opened.incident;
             if (opened.created && opened.incident) {
-              await checkerAudit.publishAuditLog({
+              auditEvents.push({
                 id: `monitor:${monitorId}`,
                 action: "incident.created",
                 targets: [{ id: monitorId, type: "monitor" }],
@@ -218,7 +231,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.failed",
           targets: [{ id: monitorId, type: "monitor" }],
@@ -270,6 +283,9 @@ export async function updateStatusPrivate(c: Context<Env>) {
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
+            auditEvents.push(
+              ...incidentResolvedEvents(incidents, cronTimestamp),
+            );
           } catch (error) {
             logger.warning(
               "Failed to resolve incident on degraded transition",
@@ -282,7 +298,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.degraded",
           targets: [{ id: monitorId, type: "monitor" }],
@@ -333,6 +349,9 @@ export async function updateStatusPrivate(c: Context<Env>) {
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
+            auditEvents.push(
+              ...incidentResolvedEvents(incidents, cronTimestamp),
+            );
           } catch (error) {
             logger.warning("Failed to resolve incident on active transition", {
               monitor_id: monitorId,
@@ -342,7 +361,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.recovered",
           targets: [{ id: monitorId, type: "monitor" }],
@@ -371,6 +390,8 @@ export async function updateStatusPrivate(c: Context<Env>) {
         }
         break;
     }
+
+    await publishAuditEvents(auditEvents);
 
     // Add notification outcome to event for OTel logging
     statusUpdate.notificationTriggered = triggeredNotifications.length > 0;

@@ -7,7 +7,6 @@ import {
   findOpenMonitorIncident,
 } from "@openstatus/services/monitor-incident";
 
-import { checkerAudit } from "../utils/audit-log";
 import { systemContext } from "../utils/system-context";
 
 const logger = getLogger(["workflow"]);
@@ -56,22 +55,6 @@ export async function resolveIncident(params: {
       incident_id: incident.id,
       monitor_id: monitorId,
     });
-
-    // Best-effort: the Tinybird trail is not the record, the incident is resolved.
-    try {
-      await checkerAudit.publishAuditLog({
-        id: `monitor:${monitorId}`,
-        action: "incident.resolved",
-        targets: [{ id: monitorId, type: "monitor" }],
-        metadata: { cronTimestamp, incidentId: incident.id },
-      });
-    } catch (error) {
-      logger.error("Failed to publish audit log for incident resolution", {
-        incident_id: incident.id,
-        monitor_id: monitorId,
-        error,
-      });
-    }
   }
 
   return resolvedIncidents;

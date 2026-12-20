@@ -17,9 +17,11 @@ import {
 } from "@openstatus/db/src/schema";
 import {
   createMaintenanceWindow,
+  createMonitor,
   createPage,
   createPageMaintenance,
   createTestWorkspace,
+  linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
 import {
   afterAll,
@@ -826,5 +828,99 @@ describe("updateStatusPrivate", () => {
       .get();
     // Monitor has cloud regions, so private status updates should not affect it
     expect(monitorAfter?.status).toBe("active");
+  });
+
+  describe("when the audit log is unavailable", () => {
+    const cases = [
+      { from: "active", status: "error", verb: "sendAlert" },
+      { from: "error", status: "degraded", verb: "sendDegraded" },
+      { from: "error", status: "active", verb: "sendRecovery" },
+    ] as const;
+
+    test.each(
+      cases.flatMap((c) => [
+        { ...c, regions: "", setup: "private-only" },
+        { ...c, regions: "ams", setup: "cloud and private" },
+      ]),
+    )(
+      "$setup monitor still notifies on $status, before the audit log",
+      async ({ from, status, verb, regions }) => {
+        const { id: monitorId } = await createMonitor(workspaceId, {
+          active: true,
+          regions,
+        });
+        await linkNotificationToMonitor(TEST_NOTIFICATION_ID, monitorId);
+        await db.insert(privateLocationToMonitors).values({
+          privateLocationId: TEST_LOCATION_ID,
+          monitorId,
+          createdAt: new Date(),
+        });
+        const report = (to: string, cronTimestamp: number) =>
+          post({
+            monitorId: String(monitorId),
+            privateLocationId: String(TEST_LOCATION_ID),
+            status: to,
+            cronTimestamp,
+          });
+        const now = Date.now();
+        if (from !== "active") await report(from, now - 60_000);
+
+        const calls: string[] = [];
+        stubs.push(
+          stubPublishAuditLog(() => {
+            calls.push("audit");
+            return Promise.reject(new Error("tinybird down"));
+          }),
+        );
+        vi.spyOn(providerToFunction.email, verb).mockImplementation(
+          async () => {
+            calls.push(verb);
+          },
+        );
+
+        const res = await report(status, now);
+
+        expect(res.status).toBe(200);
+        expect(calls[0]).toBe(verb);
+        expect(calls.filter((call) => call === verb)).toHaveLength(1);
+        expect(calls).toContain("audit");
+      },
+    );
+  });
+
+  test("publishes the audit trail of an outage and its recovery", async () => {
+    const { id: monitorId } = await createMonitor(workspaceId, {
+      active: true,
+      regions: "",
+    });
+    await db.insert(privateLocationToMonitors).values({
+      privateLocationId: TEST_LOCATION_ID,
+      monitorId,
+      createdAt: new Date(),
+    });
+    const actions: string[] = [];
+    stubs.push(
+      stubPublishAuditLog(async (event) => {
+        for (const { action } of [event].flat()) actions.push(action);
+        return { successful_rows: 1, quarantined_rows: 0 };
+      }),
+    );
+
+    const now = Date.now();
+    for (const [i, status] of ["error", "active"].entries()) {
+      await post({
+        monitorId: String(monitorId),
+        privateLocationId: String(TEST_LOCATION_ID),
+        status,
+        cronTimestamp: now + i,
+      });
+    }
+
+    expect(actions).toEqual([
+      "incident.created",
+      "monitor.failed",
+      "incident.resolved",
+      "monitor.recovered",
+    ]);
   });
 });
