@@ -59,6 +59,8 @@ export interface DataTableProps<TData, TValue> {
   /** First-run body when `data` is empty, a `DataTableEmpty` so it covers the ghost rows; a filter mismatch has its own row. */
   emptyState?: React.ReactNode;
   onRowClick?: (row: Row<TData>) => void;
+  /** For rows whose `id` is not their own; must be unique in `data`. */
+  getRowId?: (row: TData, index: number) => string;
   defaultSorting?: SortingState;
   defaultColumnVisibility?: VisibilityState;
   defaultColumnFilters?: ColumnFiltersState;
@@ -85,6 +87,7 @@ export function DataTable<TData, TValue>({
   paginationComponent,
   emptyState,
   onRowClick,
+  getRowId = recordRowId,
   defaultSorting = [],
   defaultColumnVisibility = {},
   defaultColumnFilters = [],
@@ -134,7 +137,7 @@ export function DataTable<TData, TValue>({
       columnFilters: columnFiltersState,
       globalFilter,
     },
-    getRowId: recordRowId,
+    getRowId,
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSortingState,
