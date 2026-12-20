@@ -1,4 +1,12 @@
-import { expect, test } from "vitest";
+import { db, eq } from "@openstatus/db";
+import { page, pageComponent } from "@openstatus/db/src/schema";
+import {
+  createMonitor,
+  createPage,
+  createPageComponent,
+  createWorkspace,
+} from "@openstatus/db/src/test/factories";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { app } from "@/index";
 
@@ -131,4 +139,161 @@ test("update a missing page with a taken custom domain should return 404", async
   });
 
   expect(res.status).toBe(404);
+});
+
+describe("partial updates", () => {
+  let workspaceId: number;
+
+  beforeAll(async () => {
+    workspaceId = (await createWorkspace()).id;
+  });
+
+  afterAll(async () => {
+    await db.delete(page).where(eq(page.workspaceId, workspaceId));
+  });
+
+  function put(id: number, body: Record<string, unknown>) {
+    return app.request(`/v1/page/${id}`, {
+      method: "PUT",
+      headers: {
+        "x-openstatus-key": String(workspaceId),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
+  function getPage(id: number) {
+    return db.select().from(page).where(eq(page.id, id)).get();
+  }
+
+  function getComponents(pageId: number) {
+    return db
+      .select()
+      .from(pageComponent)
+      .where(eq(pageComponent.pageId, pageId))
+      .all();
+  }
+
+  async function createPageWithMonitors() {
+    const created = await createPage(workspaceId);
+    for (const order of [0, 1]) {
+      const { id: monitorId } = await createMonitor(workspaceId);
+      await createPageComponent(workspaceId, created.id, {
+        type: "monitor",
+        monitorId,
+        order,
+      });
+    }
+    return created;
+  }
+
+  test("a title-only update keeps the components", async () => {
+    const { id } = await createPageWithMonitors();
+    const before = await getComponents(id);
+
+    const res = await put(id, { title: "New Title" });
+
+    expect(res.status).toBe(200);
+    expect(before).toHaveLength(2);
+    expect(await getComponents(id)).toEqual(before);
+  });
+
+  test("an empty monitors list removes the monitor components", async () => {
+    const { id } = await createPageWithMonitors();
+
+    const res = await put(id, { monitors: [] });
+
+    expect(res.status).toBe(200);
+    expect(await getComponents(id)).toEqual([]);
+  });
+
+  test.each(["password", "email-domain", "ip-restriction"] as const)(
+    "a title-only update keeps the settings of a page with %s access",
+    async (accessType) => {
+      const before = await createPage(workspaceId, {
+        customDomain: `${crypto.randomUUID()}.example.com`,
+        accessType,
+        password: "secret",
+        passwordProtected: accessType === "password",
+        authEmailDomains: "example.com",
+        allowedIpRanges: "10.0.0.0/8",
+        showMonitorValues: false,
+      });
+
+      const res = await put(before.id, { title: "New Title" });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ accessType });
+      const after = await getPage(before.id);
+      expect(after).toEqual({
+        ...before,
+        title: "New Title",
+        updatedAt: after?.updatedAt,
+      });
+    },
+  );
+
+  test.each(["", null])("customDomain %j clears the domain", async (value) => {
+    const { id } = await createPage(workspaceId, {
+      customDomain: `${crypto.randomUUID()}.example.com`,
+    });
+
+    const res = await put(id, { customDomain: value });
+
+    expect(res.status).toBe(200);
+    expect((await getPage(id))?.customDomain).toBe("");
+  });
+
+  test.each([
+    ["public", { passwordProtected: true }, "password"],
+    ["password", { passwordProtected: false }, "public"],
+    ["password", { accessType: "public" }, "public"],
+    ["email-domain", { passwordProtected: false }, "email-domain"],
+  ] as const)("%s page updated with %j is %s", async (from, body, to) => {
+    const { id } = await createPage(workspaceId, {
+      accessType: from,
+      passwordProtected: from === "password",
+      password: "secret",
+    });
+
+    const res = await put(id, body);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      accessType: to,
+      passwordProtected: to === "password",
+    });
+    expect((await getPage(id))?.accessType).toBe(to);
+  });
+
+  test.each(["public", "email-domain"] as const)(
+    "passwordProtected false clears a stale flag on a %s page",
+    async (accessType) => {
+      const { id } = await createPage(workspaceId, {
+        accessType,
+        passwordProtected: true,
+      });
+
+      const res = await put(id, { passwordProtected: false });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        accessType,
+        passwordProtected: false,
+      });
+      expect(await getPage(id)).toMatchObject({
+        accessType,
+        passwordProtected: false,
+      });
+    },
+  );
+
+  test("ip-restriction cannot be set", async () => {
+    const { id } = await createPage(workspaceId);
+
+    const res = await put(id, { accessType: "ip-restriction" });
+
+    expect(res.status).toBe(400);
+  });
 });
