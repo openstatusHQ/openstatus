@@ -18,11 +18,13 @@ import {
 import {
   createMaintenanceWindow,
   createMonitor,
+  createNotification,
   createPage,
   createPageMaintenance,
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import { loadSmsQuotaBlocked } from "@openstatus/services/notification";
 import {
   afterAll,
   afterEach,
@@ -39,6 +41,15 @@ import { env } from "../env";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
 import { providerToFunction } from "./utils";
+
+vi.mock("@openstatus/services/notification", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@openstatus/services/notification")>();
+  return {
+    ...original,
+    loadSmsQuotaBlocked: vi.fn(original.loadSmsQuotaBlocked),
+  };
+});
 
 type AnyStub = MockInstance;
 
@@ -888,39 +899,83 @@ describe("updateStatusPrivate", () => {
     );
   });
 
-  test("publishes the audit trail of an outage and its recovery", async () => {
-    const { id: monitorId } = await createMonitor(workspaceId, {
-      active: true,
-      regions: "",
-    });
-    await db.insert(privateLocationToMonitors).values({
-      privateLocationId: TEST_LOCATION_ID,
-      monitorId,
-      createdAt: new Date(),
-    });
-    const actions: string[] = [];
-    stubs.push(
-      stubPublishAuditLog(async (event) => {
-        for (const { action } of [event].flat()) actions.push(action);
-        return { successful_rows: 1, quarantined_rows: 0 };
-      }),
-    );
+  describe("audit trail", () => {
+    let monitorId: number;
+    let events: { action: string; timestamp?: number }[];
 
-    const now = Date.now();
-    for (const [i, status] of ["error", "active"].entries()) {
-      await post({
+    beforeEach(async () => {
+      monitorId = (
+        await createMonitor(workspaceId, { active: true, regions: "" })
+      ).id;
+      await linkNotificationToMonitor(TEST_NOTIFICATION_ID, monitorId);
+      await db.insert(privateLocationToMonitors).values({
+        privateLocationId: TEST_LOCATION_ID,
+        monitorId,
+        createdAt: new Date(),
+      });
+      events = [];
+      stubs.push(
+        stubPublishAuditLog(async (event) => {
+          events.push(...[event].flat());
+          return { successful_rows: 1, quarantined_rows: 0 };
+        }),
+      );
+    });
+
+    const report = (status: string, cronTimestamp: number) =>
+      post({
         monitorId: String(monitorId),
         privateLocationId: String(TEST_LOCATION_ID),
         status,
-        cronTimestamp: now + i,
+        cronTimestamp,
       });
-    }
 
-    expect(actions).toEqual([
-      "incident.created",
-      "monitor.failed",
-      "incident.resolved",
-      "monitor.recovered",
-    ]);
+    const actionsByTime = () =>
+      events
+        .toSorted((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))
+        .map((event) => event.action);
+
+    test("events are timestamped when they happen, not when published", async () => {
+      // A clock that always moves, so no two events share a millisecond.
+      let clock = Date.now();
+      const now = clock;
+      stubs.push(vi.spyOn(Date, "now").mockImplementation(() => ++clock));
+
+      await report("error", now);
+      expect(actionsByTime()).toEqual([
+        "incident.created",
+        "monitor.failed",
+        "notification.sent",
+      ]);
+
+      events = [];
+      await report("active", now + 1);
+      expect(actionsByTime()).toEqual([
+        "incident.resolved",
+        "monitor.recovered",
+        "notification.sent",
+      ]);
+    });
+
+    test("events are published when sending the notifications throws", async () => {
+      const { id: smsId } = await createNotification(workspaceId, {
+        provider: "sms",
+        data: JSON.stringify({ sms: "+15550100" }),
+      });
+      await linkNotificationToMonitor(smsId, monitorId);
+      vi.mocked(loadSmsQuotaBlocked).mockRejectedValueOnce(
+        new Error("database unavailable"),
+      );
+
+      const res = await report("error", Date.now());
+
+      expect(res.status).toBe(500);
+      expect(mockEmailSendAlert).toHaveBeenCalledTimes(1);
+      expect(events.map((event) => event.action).sort()).toEqual([
+        "incident.created",
+        "monitor.failed",
+        "notification.sent",
+      ]);
+    });
   });
 });

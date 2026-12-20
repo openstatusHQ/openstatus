@@ -307,6 +307,14 @@ describe("triggerNotifications with multiple providers", () => {
   });
 
   test("sends to every channel before writing the audit log", async () => {
+    const { id: monitorId } = await createMonitor(workspaceId);
+    for (const provider of ["slack", "discord"] as const) {
+      const { id } = await createNotification(workspaceId, {
+        provider,
+        data: JSON.stringify({ [provider]: "https://example.com/hook" }),
+      });
+      await linkNotificationToMonitor(id, monitorId);
+    }
     const calls: string[] = [];
     mockSlackSendAlert.mockImplementation(async () => {
       calls.push("slack");
@@ -322,7 +330,7 @@ describe("triggerNotifications with multiple providers", () => {
     );
 
     const result = await triggerNotifications({
-      monitorId: String(testMonitorId),
+      monitorId: String(monitorId),
       notifType: "alert",
       cronTimestamp: 9100003,
     });

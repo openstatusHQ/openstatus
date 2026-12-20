@@ -15,7 +15,10 @@ const logger = getLogger(["workflow"]);
 export type AuditEvent = Extract<
   Parameters<typeof checkerAudit.publishAuditLog>[0],
   { action: string }
->;
+> & {
+  // Set when it happened: left out, it becomes the time of publishing.
+  timestamp: number;
+};
 
 /** Best-effort. Call it after alerts are sent: Tinybird retries can take ~24s. */
 export async function publishAuditEvents(events: AuditEvent[]): Promise<void> {

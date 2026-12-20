@@ -50,6 +50,7 @@ function incidentResolvedEvents(
   return incidents.map((incident) => ({
     id: `monitor:${incident.monitorId}`,
     action: "incident.resolved",
+    timestamp: Date.now(),
     targets: [{ id: String(incident.monitorId), type: "monitor" }],
     metadata: { cronTimestamp, incidentId: incident.id },
   }));
@@ -99,6 +100,8 @@ export async function updateStatusPrivate(c: Context<Env>) {
     statusUpdate.incident_error = errorMessage;
     return errorMessage;
   };
+
+  const auditEvents: AuditEvent[] = [];
 
   try {
     const monitor = await findMonitor({ id: monitorIdNumber });
@@ -176,7 +179,6 @@ export async function updateStatusPrivate(c: Context<Env>) {
     statusUpdate.transition_applied =
       !hasCloudRegions && shouldTriggerIncident && monitor.status !== status;
 
-    const auditEvents: AuditEvent[] = [];
     let incident = null;
     let triggeredNotifications: { notificationId: number; provider: string }[] =
       [];
@@ -209,6 +211,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
               auditEvents.push({
                 id: `monitor:${monitorId}`,
                 action: "incident.created",
+                timestamp: Date.now(),
                 targets: [{ id: monitorId, type: "monitor" }],
                 metadata: { cronTimestamp, incidentId: opened.incident.id },
               });
@@ -234,6 +237,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
         auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.failed",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -301,6 +305,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
         auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.degraded",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -364,6 +369,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
         auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.recovered",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -391,8 +397,6 @@ export async function updateStatusPrivate(c: Context<Env>) {
         break;
     }
 
-    await publishAuditEvents(auditEvents);
-
     // Add notification outcome to event for OTel logging
     statusUpdate.notificationTriggered = triggeredNotifications.length > 0;
     statusUpdate.notifications = triggeredNotifications;
@@ -406,5 +410,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       error_message: error instanceof Error ? error.message : String(error),
     });
     return c.text("Internal Server Error", 500);
+  } finally {
+    await publishAuditEvents(auditEvents);
   }
 }
