@@ -51,6 +51,8 @@ export function SidebarBar({
         // One layout in both states, so nothing jumps: the toggle is pinned
         // top left; the bar grows and the workspace slides under the toggle.
         "flex h-12 shrink-0 flex-row items-start gap-1 px-2 pt-2 pb-0 md:mt-2",
+        // in the sheet: the workspace button 8px from the top, as from the sides
+        "max-md:pt-3",
         // on the sidebar's width timing (200ms linear)
         "transition-height duration-200 ease-linear group-data-[collapsible=icon]:h-21 motion-reduce:transition-none",
         // a 40px row centred on the 32px toggle
