@@ -200,7 +200,8 @@ to `0`; every other app uses the file as-is.
   8px apart.
 - **One focus ring.** `focus-visible:ring-ring/50 focus-visible:ring-3`. One
   exception: the search on top of a popover or dialog list has focus from the
-  moment it opens, so it darkens the line under it (`border-ring`) instead.
+  moment it opens and keeps it, so it shows no focus style: the line under it
+  stays the separator's colour and the caret marks it.
 - **Every divider is 1px.** The chrome's lines are not thinned on retina
   screens: they meet 1px card, table and composer borders, and a thinner
   line beside those reads as a different border.
