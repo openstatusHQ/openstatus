@@ -82,7 +82,7 @@ export const listAuditLogsTool: AgentTool<
 > = {
   name: "list_audit_logs",
   description:
-    "List audit-log entries (mutating actions) for this workspace, newest first. Bounded to the last 14 days. Returns one summary row per entry — call get_audit_log with the numeric audit-log id to see the before/after diff. Optionally filter to a single entity via entityType + entityId. Requires the `audit-log` workspace plan feature.",
+    "List mutating actions in this workspace, newest first, for the last 14 days (requires the `audit-log` plan feature). Returns summary rows only — use `get_audit_log` with a row's id for the before/after diff. Not a webhook event log — use `list_events` for events. Optionally filter to one entity with `entityType` + `entityId`.",
   scope: "read",
   destructive: false,
   inputSchema: ListAuditLogsInputShape,
@@ -149,7 +149,7 @@ export const getAuditLogTool: AgentTool<
 > = {
   name: "get_audit_log",
   description:
-    "Full detail of a single audit-log entry: before/after snapshots and changedFields for the diff view. Use after list_audit_logs to drill into one entry. Requires the `audit-log` workspace plan feature.",
+    "Get one audit-log entry by numeric id, including before/after snapshots and `changedFields` (requires the `audit-log` plan feature). Use after `list_audit_logs` — ids must come from that list.",
   scope: "read",
   destructive: false,
   inputSchema: GetAuditLogInputShape,

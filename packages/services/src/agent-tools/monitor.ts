@@ -83,7 +83,7 @@ export const listMonitorsTool: AgentTool<
 > = {
   name: "list_monitors",
   description:
-    "List monitors in this workspace, newest first. Use to discover the numeric monitorId required by get_monitor, get_monitor_status, get_monitor_summary, list_response_logs. Paginated via `page` (1-indexed) and `perPage`.",
+    "List monitors in this workspace, newest first. Use to discover the numeric `monitorId` required by `get_monitor`, `get_monitor_status`, `get_monitor_summary`, `list_response_logs` and `update_monitor`; use `get_monitor` for configuration and `get_monitor_status` / `get_monitor_summary` for health. Paginated via `page` (1-indexed) and `perPage`.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: ListMonitorsInputShape,
@@ -163,7 +163,7 @@ export const getMonitorTool: AgentTool<
 > = {
   name: "get_monitor",
   description:
-    "Get the full configuration for a single monitor: URL, regions, periodicity, retry/timeout, notification channels, tags. Use after list_monitors when the user asks for detail on a specific monitor. Does NOT return latency or status — use get_monitor_summary or get_monitor_status for that.",
+    "Get the full configuration for a single monitor: URL, regions, periodicity, retry/timeout, notification channels, tags. Use after `list_monitors` when the user asks for detail or before `update_monitor`. Does NOT return latency or status — use `get_monitor_status` for current per-region health or `get_monitor_summary` for aggregate metrics.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: GetMonitorInputShape,
@@ -218,7 +218,7 @@ export const getMonitorStatusTool: AgentTool<
 > = {
   name: "get_monitor_status",
   description:
-    "Per-region health for a monitor (one row per configured region: active/degraded/error). Report at the worst region's level — DO NOT invent a composite 'overall' label. Use before drafting a status report so the public message reflects the actual blast radius.",
+    "Per-region health for a monitor (one row per configured region: active/degraded/error). Report at the worst region's level — DO NOT invent a composite 'overall' label. Use before drafting a status report so the public message reflects the actual blast radius; use `get_monitor_summary` for trends and `list_response_logs` for individual checks.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: GetMonitorStatusInputShape,
@@ -276,7 +276,7 @@ export const getMonitorSummaryTool: AgentTool<
 > = {
   name: "get_monitor_summary",
   description:
-    "Aggregate health metrics for a monitor over a time window: success/degraded/error counts and p50–p99 latency. Default 1d. Pair with get_monitor_status for per-region detail.",
+    "Aggregate health metrics for a monitor over a time window: success/degraded/error counts and p50–p99 latency. Default 1d. Use for trends and recent reliability; use `get_monitor_status` for current per-region health and `list_response_logs` for individual checks.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: GetMonitorSummaryInputShape,
@@ -393,7 +393,7 @@ export const listResponseLogsTool: AgentTool<
 > = {
   name: "list_response_logs",
   description:
-    "Check results for a monitor, newest first (per-region, with status code, latency, and request status). Use to diagnose 'what's failing?'. Filter with `status: [\"error\"]` to find failures directly, and narrow `from`/`to` to the minutes around a known incident time instead of paging. Pair with get_response_log for the full detail of a specific check. For heartbeat monitors, returns the times pings were received; a ping the job sent to its /fail URL has request status error.",
+    "Check results for a monitor, newest first (per region, with status code, latency, and request status). Use to diagnose 'what's failing?'; `get_monitor_status` gives current per-region health and `get_monitor_summary` aggregates over time. Filter with `status: [\"error\"]` to find failures directly, and narrow `from`/`to` to the minutes around a known incident time instead of paging. Pair with `get_response_log` for the full detail of a specific check. For heartbeat monitors, returns the times pings were received; a ping the job sent to its /fail URL has request status error.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: ListResponseLogsInputShape,
@@ -521,7 +521,7 @@ export const getResponseLogTool: AgentTool<
 > = {
   name: "get_response_log",
   description:
-    "Full detail of a single HTTP response log: URL, response headers (sensitive values redacted), error message, assertion results, and — for failed or degraded checks only — the response body (redacted, truncated). Use after list_response_logs to drill into one specific failure; the body often says why it failed (e.g. a health check naming the dependency that timed out).",
+    "Full detail of a single HTTP response log: URL, response headers (sensitive values redacted), error message, assertion results, and — for failed or degraded checks only — the response body (redacted, truncated). Use after `list_response_logs` to drill into one specific failure; the body often says why it failed (e.g. a health check naming the dependency that timed out).",
   scope: "monitors:read",
   destructive: false,
   inputSchema: GetResponseLogInputShape,
@@ -700,7 +700,7 @@ export const createMonitorTool: AgentTool<
 > = {
   name: "create_monitor",
   description:
-    "Create a monitor that checks a URL, TCP endpoint or DNS name on a schedule. AUDIT-LOGGED and counts against the plan's monitor limit. Call list_monitors first and reuse an existing monitor with the same URL instead of creating a duplicate. Omitting regions or periodicity takes the plan defaults. For http monitors one probe runs from the first region and is returned as firstCheck; a failed probe does not undo the create.",
+    "Create a new monitor that checks a URL, TCP endpoint or DNS name on a schedule. Use `update_monitor` to change an existing monitor; call `list_monitors` first and reuse an existing monitor with the same URL instead of creating a duplicate. AUDIT-LOGGED and counts against the plan's monitor limit. Omitting regions or periodicity takes the plan defaults. For http monitors one probe runs from the first region and is returned as `firstCheck`; a failed probe does not undo the create.",
   scope: "monitors:write",
   destructive: true,
   inputSchema: CreateMonitorInputShape,
@@ -851,7 +851,7 @@ export const updateMonitorTool: AgentTool<
 > = {
   name: "update_monitor",
   description:
-    "Change an existing monitor. AUDIT-LOGGED. Call get_monitor first and send only the fields that change; omitted fields stay as they are. `active: false` pauses the monitor, `active: true` resumes it. notificationIds links notification channels to the monitor (this is the only way to do that) and tagIds sets its tags; both replace the full set. The check type (http/tcp/dns) cannot change — create a new monitor instead. All changes apply together or not at all.",
+    "Change an existing monitor. Use `create_monitor` for a new monitor; the check type (http/tcp/dns) cannot change — create a new monitor instead. AUDIT-LOGGED. Call `get_monitor` first and send only the fields that change; omitted fields stay as they are. `active: false` pauses the monitor, `active: true` resumes it. `notificationIds` links notification channels to the monitor (the only way to do that) and `tagIds` sets its tags; both replace the full set. All changes apply together or not at all.",
   scope: "monitors:write",
   destructive: true,
   inputSchema: UpdateMonitorInputShape,

@@ -39,7 +39,7 @@ export const searchDocsTool: AgentTool<
 > = {
   name: "search_docs",
   description:
-    "Search the public openstatus documentation, guides, or changelog. Returns scored results with title, snippet, url, and a path usable with get_doc_page.",
+    "Search the public openstatus documentation, guides and changelog. Use for how-to and reference questions about openstatus; for marketing, pricing, comparisons, blog or customer-story pages use `search_content`. Returns scored results with title, snippet, url, and a path usable with `get_doc_page`.",
   scope: "any",
   destructive: false,
   inputSchema: SearchDocsInput,
@@ -112,7 +112,7 @@ export const getDocPageTool: AgentTool<
 > = {
   name: "get_doc_page",
   description:
-    "Fetch the full markdown content of a documentation, guide, or changelog page by path (as returned by search_docs).",
+    "Fetch the full markdown content of a documentation, guide or changelog page by path from `search_docs`. Use `search_docs` first to find the path; for pages outside docs/, guides/ or changelog/ use `get_content_page`.",
   scope: "any",
   destructive: false,
   inputSchema: GetDocPageInput,

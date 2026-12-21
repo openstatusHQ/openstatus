@@ -50,7 +50,8 @@ export const listEventTypesTool: AgentTool<
   z.infer<typeof ListEventTypesOutput>
 > = {
   name: "list_event_types",
-  description: `List every webhook event type openstatus records, with what emits it. \`subscribable\` types are the values create_webhook_endpoint and update_webhook_endpoint accept; ${TEST_EVENT_TYPE} is sent only by send_webhook_test_event. The catalog, not workspace data.`,
+  description:
+    "List every webhook event type openstatus records, with what emits it. `subscribable` types are the values `create_webhook_endpoint` and `update_webhook_endpoint` accept; `webhook.test` is sent only by `send_webhook_test_event`. This is the static catalog, not workspace history — use `list_events` for recorded events.",
   scope: "any",
   destructive: false,
   inputSchema: ListEventTypesInput,
@@ -95,7 +96,7 @@ export const listEventsTool: AgentTool<
   z.infer<typeof ListEventsOutput>
 > = {
   name: "list_events",
-  description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages and their components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
+  description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages/components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. Use to find what changed and when; \`get_event\` returns one event's body and \`list_webhook_deliveries\` shows whether an endpoint received it. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListEventsInput,
@@ -121,7 +122,7 @@ export const getEventTool: AgentTool<
   z.infer<typeof EventOutput>
 > = {
   name: "get_event",
-  description: `Get one webhook event by id: the same body its webhook deliveries carry. ${THIN_EVENTS}`,
+  description: `Get one webhook event by id: the same thin body its webhook deliveries carry. ${THIN_EVENTS} Use after \`list_events\` when you need the event itself; for delivery status use \`list_webhook_deliveries\`. Resolve \`eventId\` via \`list_events\` — never guess.`,
   scope: "incidents:read",
   destructive: false,
   inputSchema: GetEventInput,

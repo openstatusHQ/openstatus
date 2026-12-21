@@ -58,7 +58,7 @@ export const searchContentTool: AgentTool<
 > = {
   name: "search_content",
   description:
-    "Search every public openstatus.dev page — marketing/product pages (pricing, features), blog, comparisons, use cases, customer stories, tooling, plus docs/guides/changelog. Broader than search_docs; prefer search_docs for pure how-to questions. Narrow with `type`. Returns scored results with title, type, snippet, url, and a path usable with get_content_page.",
+    "Search every public openstatus.dev page — marketing/product pages (pricing, features), blog, comparisons, use cases, customer stories, tooling, plus docs/guides/changelog. Broader than `search_docs`; use `search_docs` for pure how-to and reference questions, and this for pricing, comparisons, blog and audience-facing pages. Narrow with `type`. Returns scored results with title, type, snippet, url, and a path usable with `get_content_page`.",
   scope: "any",
   destructive: false,
   inputSchema: SearchContentInput,
@@ -137,7 +137,7 @@ export const getContentPageTool: AgentTool<
 > = {
   name: "get_content_page",
   description:
-    "Fetch the full markdown content of any public openstatus.dev page by path (as returned by search_content), e.g. pricing, blog/…, compare/…, use-case/…. Superset of get_doc_page.",
+    "Fetch the full markdown content of any public openstatus.dev page by path from `search_content`, e.g. pricing, blog/…, compare/…, use-case/…. Superset of `get_doc_page`; use `get_doc_page` for docs/, guides/ or changelog/ paths. Only site-relative openstatus.dev paths work, not external URLs.",
   scope: "any",
   destructive: false,
   inputSchema: GetContentPageInput,

@@ -58,7 +58,7 @@ export const listIncidentsTool: AgentTool<
 > = {
   name: "list_incidents",
   description:
-    "List managed incidents in this workspace (declared by the team, not monitor downtime), newest declared first. Filter by `status` to see only open ones.",
+    "List managed incidents in this workspace (declared by the team, not monitor downtime), newest declared first. Filter by `status` to see only open ones; use `get_incident` for one incident's timeline and linked status report, and `list_status_reports` for public communication. Not a monitor-downtime log — use `list_events` or `list_response_logs` for that.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListIncidentsInput,
@@ -111,7 +111,7 @@ export const getIncidentTool: AgentTool<
 > = {
   name: "get_incident",
   description:
-    "Get one managed incident with its timeline (newest first, up to 50 events) and linked status report.",
+    "Get one managed incident with its timeline (newest first, up to 50 events) and linked status report. Use after `list_incidents` for detail; use `get_postmortem` for its postmortem and `get_status_report` for the public report.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: GetIncidentInput,
@@ -206,7 +206,7 @@ export const declareIncidentTool: AgentTool<
 > = {
   name: "declare_incident",
   description:
-    "Declare a managed incident: the team's internal record of an outage, with a timeline and a commander. Internal only — nothing is published; use create_status_report for public communication." +
+    "Declare a managed incident: the team's internal record of an outage, with a timeline and a commander. Use to open a new incident; afterwards use `update_incident` for metadata, `set_incident_status` / `resolve_incident` for status, and `add_incident_note` for timeline notes. Internal only — nothing is published; use `create_status_report` for public communication." +
     playbookHint("incident-response"),
   scope: "incidents:write",
   destructive: true,
@@ -269,7 +269,7 @@ export const updateIncidentTool: AgentTool<
 > = {
   name: "update_incident",
   description:
-    "Change a managed incident's title, severity, summary, commander or start time. Internal only.",
+    "Edit a managed incident's metadata — title, severity, summary, commander or start time — without changing status, timeline or linked report. Use `set_incident_status` or `resolve_incident` for status changes, `add_incident_note` for timeline notes, `declare_incident` to open a new incident, and `create_status_report` for public communication. Internal only. Read the incident with `get_incident` first; canceled or otherwise closed incidents cannot be edited.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdateIncidentInput,
@@ -335,7 +335,7 @@ export const resolveIncidentTool: AgentTool<
 > = {
   name: "resolve_incident",
   description:
-    "Mark a managed incident resolved. Does not touch its status report: resolve that separately with resolve_status_report if it is still open.",
+    'Mark a managed incident resolved. Shorthand for `set_incident_status` with `status: "resolved"`; use `set_incident_status` instead for mitigated, canceled (false alarm), or reopening. Does not touch its status report — resolve that separately with `resolve_status_report` if still open. Internal only.',
   scope: "incidents:write",
   destructive: true,
   inputSchema: ResolveIncidentInput,
@@ -376,7 +376,7 @@ export const setIncidentStatusTool: AgentTool<
 > = {
   name: "set_incident_status",
   description:
-    "Move a managed incident to mitigated, resolved, canceled (false alarm) or back to open. Canceling closes it for good. Does not touch its status report.",
+    "Move a managed incident to mitigated, resolved, canceled (false alarm) or back to open. Use `resolve_incident` for the common resolve step and `update_incident` for metadata. Canceled is final; allowed moves are open → mitigated/resolved/canceled, mitigated → resolved/open/canceled, resolved → open. Does not touch its status report — resolve that separately with `resolve_status_report`.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: SetIncidentStatusInput,
@@ -417,7 +417,7 @@ export const addIncidentNoteTool: AgentTool<
 > = {
   name: "add_incident_note",
   description:
-    "Append a note to a managed incident's timeline. Internal and append-only.",
+    "Append a note to a managed incident's timeline. Use for progress notes and context; use `update_incident` for metadata, `set_incident_status` for status changes and `get_incident` to read the timeline. Internal and append-only — notes cannot be edited or deleted.",
   scope: "incidents:write",
   destructive: false,
   inputSchema: AddIncidentNoteInput,
@@ -446,7 +446,7 @@ export const getPostmortemTool: AgentTool<
 > = {
   name: "get_postmortem",
   description:
-    "Read a managed incident's postmortem (markdown), if one was drafted.",
+    "Read a managed incident's postmortem (markdown), if one was drafted. Use after `get_incident` to inspect a draft or approved postmortem; use `draft_postmortem` to create or replace a draft and `approve_postmortem` to approve it. Read-only.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: PostmortemInput,
@@ -484,7 +484,7 @@ export const draftPostmortemTool: AgentTool<
 > = {
   name: "draft_postmortem",
   description:
-    "Save a postmortem draft for a resolved managed incident. Build it from get_incident (timeline, linked status report) and the conversation; never invent facts. Replaces an existing draft; an approved postmortem can't be redrafted." +
+    "Save or replace the postmortem draft for a resolved managed incident. Build it from `get_incident` (timeline, linked status report) and the conversation; never invent facts. Use `get_postmortem` to read an existing draft; an approved postmortem can't be redrafted. Does not approve or close the incident — use `approve_postmortem` for that." +
     playbookHint("postmortem"),
   scope: "incidents:write",
   destructive: true,
@@ -533,7 +533,7 @@ export const approvePostmortemTool: AgentTool<
 > = {
   name: "approve_postmortem",
   description:
-    "Approve a managed incident's postmortem draft and, by default, close the incident. Only an admin, owner or the incident's commander can approve.",
+    "Approve a managed incident's postmortem draft and, unless `close: false`, close the incident. Only an admin, owner or the incident's commander can approve. Use `draft_postmortem` to create or replace the draft first; use `set_incident_status` or `resolve_incident` for status changes without a postmortem.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: ApprovePostmortemToolInput,
