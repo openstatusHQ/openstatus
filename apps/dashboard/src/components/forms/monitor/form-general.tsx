@@ -31,6 +31,10 @@ import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
+  VariableInput,
+  VariableTextarea,
+} from "@openstatus/ui/components/custom/variable-suggestions";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -58,7 +62,6 @@ import {
   SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -67,8 +70,10 @@ import {
 import {
   HEARTBEAT_GRACE_RANGE,
   HEARTBEAT_PERIOD_RANGE,
+  hasVariable,
   headerPairSchema,
 } from "@openstatus/utils";
+import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { useEffect, useState, useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -108,8 +113,12 @@ import {
   FormRadioCards,
   FormRadioCardsContact,
 } from "@/components/content/form/parts";
+import { variableSuggestions } from "@/lib/environment-variable-suggestions";
+import { monitorVariableWarnings } from "@/lib/environment-variable-warnings";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { HeartbeatDurationInput } from "./heartbeat-duration-input";
+import { VariableWarning, VariablesLink } from "./variable-warning";
 
 const TYPES = ["http", "tcp", "dns", "icmp", "grpc", "heartbeat"] as const;
 const GRPC_TLS_LABELS = {
@@ -164,6 +173,17 @@ const schema = z
           path: ["url"],
           message: "URL is required",
         });
+      } else if (
+        values.type === "http" &&
+        !hasVariable(values.url) &&
+        !z.url().safeParse(values.url).success
+      ) {
+        // the field is type="text", so the browser no longer checks it
+        ctx.addIssue({
+          code: "custom",
+          path: ["url"],
+          message: "Please enter a valid URL",
+        });
       }
       return;
     }
@@ -183,6 +203,22 @@ const schema = z
   });
 
 type FormValues = z.input<typeof schema>;
+
+function CreateVariableLink() {
+  return (
+    <Link href="/environment-variables" target="_blank" rel="noreferrer">
+      Create an environment variable
+    </Link>
+  );
+}
+
+function VariableHint() {
+  return (
+    <FormDescription>
+      Use {"{{KEY}}"} to insert an <VariablesLink />.
+    </FormDescription>
+  );
+}
 
 export function FormGeneral({
   defaultValues,
@@ -228,6 +264,25 @@ export function FormGeneral({
   const [isPending, startTransition] = useTransition();
   const watchType = form.watch("type");
   const watchMethod = form.watch("method");
+  const trpc = useTRPC();
+  const { data: variables, isLoading: variablesLoading } = useQuery(
+    trpc.environmentVariable.list.queryOptions(),
+  );
+  const variableProps = {
+    suggestions: variableSuggestions(variables),
+    loading: variablesLoading,
+    emptyFooter: <CreateVariableLink />,
+  };
+  const variableWarnings = monitorVariableWarnings(
+    {
+      type: watchType,
+      method: watchMethod,
+      url: form.watch("url"),
+      headers: form.watch("headers"),
+      body: form.watch("body"),
+    },
+    variables,
+  );
   // Each type has its own reference page; only http and dns support assertions.
   const referenceUrl = `https://www.openstatus.dev/docs/reference/${watchType ?? "http"}-monitor/`;
   const hasAssertions = watchType === "http" || watchType === "dns";
@@ -467,13 +522,16 @@ export function FormGeneral({
                       <FormItem>
                         <FormLabel>URL</FormLabel>
                         <FormControl>
-                          <Input
+                          <VariableInput
                             placeholder="https://openstatus.dev"
-                            type="url"
+                            // always text: a type that flips to "text" once a placeholder exists resets the caret mid-edit
+                            inputMode="url"
+                            {...variableProps}
                             {...field}
                           />
                         </FormControl>
                         <FormMessage />
+                        <VariableHint />
                       </FormItem>
                     )}
                   />
@@ -500,7 +558,11 @@ export function FormGeneral({
                         render={({ field }) => (
                           <FormCardItem span="2">
                             <FormControl>
-                              <Input placeholder="Value" {...field} />
+                              <VariableInput
+                                placeholder="Value"
+                                {...variableProps}
+                                {...field}
+                              />
                             </FormControl>
                           </FormCardItem>
                         )}
@@ -527,6 +589,7 @@ export function FormGeneral({
                       Add Header
                     </Button>
                   </Stack>
+                  <VariableHint />
                 </FormCardItem>
                 {["POST", "PUT", "PATCH", "DELETE"].includes(watchMethod) && (
                   <FormField
@@ -536,9 +599,12 @@ export function FormGeneral({
                       <FormCardItem span="full">
                         <FormLabel>Body</FormLabel>
                         <FormControl>
-                          <Textarea {...field} />
+                          <VariableTextarea {...variableProps} {...field} />
                         </FormControl>
-                        <FormDescription>Write your payload</FormDescription>
+                        <FormDescription>
+                          Write your payload. Use {"{{KEY}}"} to insert an{" "}
+                          <VariablesLink />.
+                        </FormDescription>
                         <FormMessage />
                       </FormCardItem>
                     )}
@@ -733,12 +799,17 @@ export function FormGeneral({
                   <FormCardItem span="sm:2">
                     <FormLabel>Host:Port</FormLabel>
                     <FormControl>
-                      <Input placeholder="127.0.0.0.1:8080" {...field} />
+                      <VariableInput
+                        placeholder="127.0.0.0.1:8080"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The input supports both IPv4 addresses and IPv6 addresses.
                     </FormDescription>
+                    <VariableHint />
                   </FormCardItem>
                 )}
               />
@@ -822,13 +893,18 @@ export function FormGeneral({
                   <FormCardItem span="sm:2">
                     <FormLabel>Host</FormLabel>
                     <FormControl>
-                      <Input placeholder="1.1.1.1" {...field} />
+                      <VariableInput
+                        placeholder="1.1.1.1"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The host to ping. Supports a domain, IPv4, or IPv6 address
                       (no port).
                     </FormDescription>
+                    <VariableHint />
                   </FormCardItem>
                 )}
               />
@@ -866,13 +942,18 @@ export function FormGeneral({
                   <FormCardItem span="sm:2">
                     <FormLabel>Host:Port</FormLabel>
                     <FormControl>
-                      <Input placeholder="api.example.com:443" {...field} />
+                      <VariableInput
+                        placeholder="api.example.com:443"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The gRPC target. A port is required; bracket IPv6
                       addresses.
                     </FormDescription>
+                    <VariableHint />
                   </FormCardItem>
                 )}
               />
@@ -948,7 +1029,11 @@ export function FormGeneral({
                       render={({ field }) => (
                         <FormCardItem span="2">
                           <FormControl>
-                            <Input placeholder="Value" {...field} />
+                            <VariableInput
+                              placeholder="Value"
+                              {...variableProps}
+                              {...field}
+                            />
                           </FormControl>
                         </FormCardItem>
                       )}
@@ -977,7 +1062,8 @@ export function FormGeneral({
                 </Stack>
                 <FormDescription>
                   Sent with the health check request, commonly for
-                  authentication.
+                  authentication. Use {"{{KEY}}"} in a value to insert an{" "}
+                  <VariablesLink />.
                 </FormDescription>
               </FormCardItem>
             </FormCardContent>
@@ -992,12 +1078,17 @@ export function FormGeneral({
                     <FormCardItem span="sm:2">
                       <FormLabel>URI</FormLabel>
                       <FormControl>
-                        <Input placeholder="openstatus.dev" {...field} />
+                        <VariableInput
+                          placeholder="openstatus.dev"
+                          {...variableProps}
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                       <FormDescription>
                         The input supports both domain names and URIs.
                       </FormDescription>
+                      <VariableHint />
                     </FormCardItem>
                   )}
                 />
@@ -1158,6 +1249,7 @@ export function FormGeneral({
               </FormCardContent>
             </>
           )}
+          <VariableWarning warnings={variableWarnings} idPrefix="monitor" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}

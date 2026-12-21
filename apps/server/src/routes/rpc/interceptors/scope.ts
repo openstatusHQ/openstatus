@@ -9,6 +9,7 @@ import { RPC_CONTEXT_KEY } from "./context";
 export const RPC_SERVICE_GROUP: Record<string, ScopeGroup> = {
   "openstatus.monitor.v1.MonitorService": "monitors",
   "openstatus.private_location.v1.PrivateLocationService": "monitors",
+  "openstatus.environment_variable.v1.EnvironmentVariableService": "monitors",
   "openstatus.status_page.v1.StatusPageService": "pages",
   "openstatus.status_report.v1.StatusReportService": "incidents",
   "openstatus.incident.v1.IncidentService": "incidents",

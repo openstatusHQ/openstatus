@@ -48,3 +48,9 @@ type PrivateLocation struct {
 	ID   int    `db:"id"`
 	Name string `db:"name"`
 }
+
+type EnvironmentVariable struct {
+	WorkspaceID int    `db:"workspace_id"`
+	Key         string `db:"key"`
+	Value       string `db:"value"`
+}

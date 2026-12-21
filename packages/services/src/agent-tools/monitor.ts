@@ -700,7 +700,7 @@ export const createMonitorTool: AgentTool<
 > = {
   name: "create_monitor",
   description:
-    "Create a monitor that checks a URL, TCP endpoint or DNS name on a schedule. AUDIT-LOGGED and counts against the plan's monitor limit. Call list_monitors first and reuse an existing monitor with the same URL instead of creating a duplicate. Omitting regions or periodicity takes the plan defaults. For http monitors one probe runs from the first region and is returned as firstCheck; a failed probe does not undo the create.",
+    "Create a monitor that checks a URL, TCP endpoint or DNS name on a schedule. AUDIT-LOGGED and counts against the plan's monitor limit. Call list_monitors first and reuse an existing monitor with the same URL instead of creating a duplicate. Omitting regions or periodicity takes the plan defaults. For http monitors one probe runs from the first region and is returned as firstCheck; a failed probe does not undo the create. The url, header values and body may reference a workspace environment variable as {{KEY}} (see list_environment_variables).",
   scope: "monitors:write",
   destructive: true,
   inputSchema: CreateMonitorInputShape,
@@ -851,7 +851,7 @@ export const updateMonitorTool: AgentTool<
 > = {
   name: "update_monitor",
   description:
-    "Change an existing monitor. AUDIT-LOGGED. Call get_monitor first and send only the fields that change; omitted fields stay as they are. `active: false` pauses the monitor, `active: true` resumes it. notificationIds links notification channels to the monitor (this is the only way to do that) and tagIds sets its tags; both replace the full set. The check type (http/tcp/dns) cannot change — create a new monitor instead. All changes apply together or not at all.",
+    "Change an existing monitor. AUDIT-LOGGED. Call get_monitor first and send only the fields that change; omitted fields stay as they are. `active: false` pauses the monitor, `active: true` resumes it. notificationIds links notification channels to the monitor (this is the only way to do that) and tagIds sets its tags; both replace the full set. The check type (http/tcp/dns) cannot change — create a new monitor instead. The url, header values and body may reference a workspace environment variable as {{KEY}} (see list_environment_variables). All changes apply together or not at all.",
   scope: "monitors:write",
   destructive: true,
   inputSchema: UpdateMonitorInputShape,

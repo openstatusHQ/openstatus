@@ -130,6 +130,7 @@ This creates:
 - Sample monitors and 2 status pages (slugs `status` and `acme`)
 - Test user account: `ping@openstatus.dev`
 - Sample incidents, status reports, and maintenance windows
+- Environment variables in `love-openstatus`, used by the paused "Orders API" monitor
 
 **Verifying seeded data:**
 ```bash
