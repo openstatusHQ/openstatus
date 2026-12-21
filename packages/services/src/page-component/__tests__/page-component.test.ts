@@ -460,14 +460,17 @@ describe("deletePageComponent", () => {
 
       const onlyA = await subscriberState(tx, seeded.onlyA.id);
       expect(onlyA.componentIds).toEqual([]);
-      expect(onlyA.row?.unsubscribedAt).not.toBeNull();
+      expect(onlyA.row).toBeDefined();
+      expect(onlyA.row?.unsubscribedAt).toBeInstanceOf(Date);
 
       const both = await subscriberState(tx, seeded.both.id);
       expect(both.componentIds).toEqual([seeded.componentB.id]);
+      expect(both.row).toBeDefined();
       expect(both.row?.unsubscribedAt).toBeNull();
 
       const entirePage = await subscriberState(tx, seeded.entirePage.id);
       expect(entirePage.componentIds).toEqual([]);
+      expect(entirePage.row).toBeDefined();
       expect(entirePage.row?.unsubscribedAt).toBeNull();
     });
   });
@@ -496,14 +499,17 @@ describe("deletePageComponent", () => {
 
       const onlyA = await subscriberState(tx, seeded.onlyA.id);
       expect(onlyA.componentIds).toEqual([]);
-      expect(onlyA.row?.unsubscribedAt).not.toBeNull();
+      expect(onlyA.row).toBeDefined();
+      expect(onlyA.row?.unsubscribedAt).toBeInstanceOf(Date);
 
       const both = await subscriberState(tx, seeded.both.id);
       expect(both.componentIds).toEqual([seeded.componentB.id]);
+      expect(both.row).toBeDefined();
       expect(both.row?.unsubscribedAt).toBeNull();
 
       const entirePage = await subscriberState(tx, seeded.entirePage.id);
       expect(entirePage.componentIds).toEqual([]);
+      expect(entirePage.row).toBeDefined();
       expect(entirePage.row?.unsubscribedAt).toBeNull();
     });
   });

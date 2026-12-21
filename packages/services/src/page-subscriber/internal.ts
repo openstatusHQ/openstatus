@@ -179,13 +179,13 @@ export async function unsubscribeSubscribersScopedOnlyToComponents(args: {
     )
     .all();
 
+  const subscribersWithSurvivingScope = new Set(
+    allScopeRows
+      .filter((r) => !deletedIds.has(r.pageComponentId))
+      .map((r) => r.pageSubscriberId),
+  );
   const orphanedIds = candidateIds.filter(
-    (subscriberId) =>
-      !allScopeRows.some(
-        (r) =>
-          r.pageSubscriberId === subscriberId &&
-          !deletedIds.has(r.pageComponentId),
-      ),
+    (subscriberId) => !subscribersWithSurvivingScope.has(subscriberId),
   );
   if (orphanedIds.length === 0) return 0;
 
