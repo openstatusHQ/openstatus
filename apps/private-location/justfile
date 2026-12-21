@@ -17,7 +17,7 @@ run:
 # Test the application
 test:
 	echo "Testing..."
-	go test ./... -v -count=1
+	go test ./... -v
 
 # Clean the binary
 clean:
