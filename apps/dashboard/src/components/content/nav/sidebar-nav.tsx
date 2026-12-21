@@ -54,10 +54,11 @@ export function SidebarBar({
         // in the sheet: the workspace button 8px from the top, as from the sides
         "max-md:pt-3",
         // on the sidebar's width timing (200ms linear)
-        "transition-height duration-200 ease-linear group-data-[collapsible=icon]:h-21 motion-reduce:transition-none",
+        "transition-height duration-200 ease-linear group-data-[collapsible=icon]:h-23 motion-reduce:transition-none",
         // a 40px row centred on the 32px toggle
         "*:data-[slot=sidebar-menu]:-mt-1 *:data-[slot=sidebar-menu]:transition-transform *:data-[slot=sidebar-menu]:duration-200 *:data-[slot=sidebar-menu]:ease-linear motion-reduce:*:data-[slot=sidebar-menu]:transition-none",
-        "group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:-translate-x-9 group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:translate-y-10",
+        // collapsed: the workspace sits on the page's tab row, as the toggle sits on the breadcrumb
+        "group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:-translate-x-9 group-data-[collapsible=icon]:*:data-[slot=sidebar-menu]:translate-y-12",
         className,
       )}
       {...props}
