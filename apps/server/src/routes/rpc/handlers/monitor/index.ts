@@ -48,7 +48,7 @@ import {
 import {
   monitorHasVariable,
   regionResumeStatus,
-  resolveCheckerMonitor,
+  resolveCheckerMonitorForDispatch,
 } from "@openstatus/utils";
 
 import { env } from "../../../../env";
@@ -810,16 +810,24 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       toConnectError(err);
     }
 
-    const row = monitorHasVariable(run.monitor)
-      ? resolveCheckerMonitor(
-          run.monitor,
-          (
-            await loadVariablesForDispatch({
-              workspaceIds: [rpcCtx.workspace.id],
-            })
-          ).get(rpcCtx.workspace.id),
-        )
-      : run.monitor;
+    let row = run.monitor;
+    if (monitorHasVariable(run.monitor)) {
+      const resolved = resolveCheckerMonitorForDispatch(
+        run.monitor,
+        (
+          await loadVariablesForDispatch({
+            workspaceIds: [rpcCtx.workspace.id],
+          })
+        ).get(rpcCtx.workspace.id),
+      );
+      if (resolved.refusedUrl) {
+        logger.warn(
+          "Environment variables point a monitor's url at a refused target",
+          { monitorId: run.monitor.id, workspaceId: rpcCtx.workspace.id },
+        );
+      }
+      row = resolved.monitor;
+    }
     const url = getCheckerUrl(row);
     const timeout = getCheckerTimeout(row);
 

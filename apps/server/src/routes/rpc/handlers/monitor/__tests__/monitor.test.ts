@@ -2153,6 +2153,7 @@ describe("MonitorService.TriggerMonitor with environment variables", () => {
           inArray(environmentVariable.key, [
             `${KEY_PREFIX}HOST`,
             `${KEY_PREFIX}TOKEN`,
+            `${KEY_PREFIX}PRIVATE`,
           ]),
         ),
       );
@@ -2202,6 +2203,48 @@ describe("MonitorService.TriggerMonitor with environment variables", () => {
         .from(monitor)
         .where(eq(monitor.id, mon.id));
       expect(stored?.url).toBe(`https://{{${KEY_PREFIX}HOST}}/health`);
+    } finally {
+      globalThis.fetch = realFetch;
+      await db.delete(monitorRun).where(eq(monitorRun.monitorId, mon.id));
+      await db.delete(monitor).where(eq(monitor.id, mon.id));
+    }
+  });
+
+  test("dispatches a url whose value points at a private address as written", async () => {
+    await db
+      .insert(environmentVariable)
+      .values([
+        { workspaceId: 1, key: `${KEY_PREFIX}PRIVATE`, value: "127.0.0.1" },
+      ]);
+    const mon = await createMonitor(1, {
+      name: `${TEST_PREFIX}-variables-trigger-private`,
+      url: `http://{{${KEY_PREFIX}PRIVATE}}/admin`,
+      body: `{{${KEY_PREFIX}PRIVATE}}`,
+      periodicity: "10m",
+      active: true,
+      regions: "ams",
+    });
+
+    const realFetch = globalThis.fetch;
+    const bodies: string[] = [];
+    globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ""));
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as typeof fetch;
+
+    try {
+      const res = await connectRequest(
+        "TriggerMonitor",
+        { id: String(mon.id) },
+        { "x-openstatus-key": "1" },
+      );
+
+      expect(res.status).toBe(200);
+      expect(bodies).toHaveLength(1);
+      expect(JSON.parse(bodies[0])).toMatchObject({
+        url: `http://{{${KEY_PREFIX}PRIVATE}}/admin`,
+        body: "127.0.0.1",
+      });
     } finally {
       globalThis.fetch = realFetch;
       await db.delete(monitorRun).where(eq(monitorRun.monitorId, mon.id));

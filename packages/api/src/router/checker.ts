@@ -18,8 +18,9 @@ import {
   buildCheckerPayload,
   hasVariable,
   headerPairSchema,
+  isSelfRequestUrl,
   monitorHasVariable,
-  resolveCheckerMonitor,
+  resolveCheckerMonitorForDispatch,
   resolveVariables,
   safeUrlSchema,
   transformHeaders,
@@ -369,7 +370,7 @@ export async function testHttp(
   }
 
   // Reject requests to our own domain to avoid loops
-  if (input.url.includes("openstatus.dev")) {
+  if (isSelfRequestUrl(input.url)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Self-requests are not allowed",
@@ -691,17 +692,22 @@ export async function triggerChecker(input: Monitor) {
     return;
   }
 
-  const monitor =
-    input.workspaceId !== null && monitorHasVariable(input)
-      ? resolveCheckerMonitor(
-          input,
-          (
-            await loadVariablesForDispatch({
-              workspaceIds: [input.workspaceId],
-            })
-          ).get(input.workspaceId),
-        )
-      : input;
+  let monitor = input;
+  if (input.workspaceId !== null && monitorHasVariable(input)) {
+    const resolved = resolveCheckerMonitorForDispatch(
+      input,
+      (
+        await loadVariablesForDispatch({ workspaceIds: [input.workspaceId] })
+      ).get(input.workspaceId),
+    );
+    if (resolved.refusedUrl) {
+      console.warn(
+        "Environment variables point a monitor's url at a refused target",
+        { monitorId: input.id, workspaceId: input.workspaceId },
+      );
+    }
+    monitor = resolved.monitor;
+  }
   const payload = buildCheckerPayload({
     monitor,
     status: "active",

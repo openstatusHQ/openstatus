@@ -2,10 +2,12 @@ import { db, eq } from "@openstatus/db";
 import { environmentVariable, monitor } from "@openstatus/db/src/schema";
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { parseMonitorRow } from "@openstatus/services/monitor";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 
 import { edgeRouter } from "../edge";
 import { createInnerTRPCContext } from "../trpc";
+import { triggerChecker } from "./checker";
 
 const originalFetch = globalThis.fetch;
 
@@ -76,6 +78,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  vi.unstubAllEnvs();
 });
 
 afterAll(async () => {
@@ -161,4 +164,34 @@ test("a monitor whose url names an unknown key saves without the pre-save test",
     .from(monitor)
     .where(eq(monitor.id, created?.id ?? -1));
   expect(stored?.url).toBe("https://{{NOT_DEFINED}}/health");
+});
+
+test("trigger sends a url whose value points at a private address as written", async () => {
+  const inserted = await db
+    .insert(monitor)
+    .values({
+      workspaceId: ownWorkspaceId,
+      name: "checker-variables-trigger-private",
+      jobType: "http",
+      url: "http://{{PRIVATE}}/admin",
+      headers: JSON.stringify([{ key: "Authorization", value: "{{TOKEN}}" }]),
+      periodicity: "10m",
+      regions: "ams",
+      active: true,
+    })
+    .returning()
+    .get();
+  const input = parseMonitorRow(inserted);
+  if (!input) throw new Error("monitor row did not parse");
+  const sent = recordChecker();
+  // it only dispatches in production; the procedure's production tracking needs a Next request scope
+  vi.stubEnv("NODE_ENV", "production");
+
+  await triggerChecker(input);
+
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({
+    url: "http://{{PRIVATE}}/admin",
+    headers: [{ key: "Authorization", value: "t0ken" }],
+  });
 });

@@ -56,6 +56,8 @@ Variables are resolved for scheduled checks, for **Test** and **Trigger** in the
 
 A placeholder whose key the workspace does not have stays in the request as written: the target receives the literal text `{{KEY}}`. A monitor can be saved with a key that does not exist yet, and a variable can be deleted while monitors still reference it. The monitor form warns about every key it references that the workspace does not have.
 
+For checks from openstatus regions, a value that would point an HTTP monitor's URL at a private or internal address, or at openstatus.dev, is not inserted: the URL is sent with its placeholders as written, so a check whose host is a placeholder fails, and **Test** refuses it. [Private locations](/docs/reference/private-location) insert it, because they run in your network.
+
 ### Values are inserted as they are
 
 A value is inserted exactly as stored. Nothing is escaped or encoded for the field it lands in.

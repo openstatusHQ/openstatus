@@ -14,12 +14,35 @@ const {
   listMonitorRegionStatusesMock,
   countPausedMonitorsMock,
   loadVariablesForDispatchMock,
+  logs,
 } = vi.hoisted(() => ({
   listMonitorsToCheckMock: vi.fn(),
   listMonitorRegionStatusesMock: vi.fn(),
   countPausedMonitorsMock: vi.fn(),
   loadVariablesForDispatchMock: vi.fn(),
+  logs: [] as {
+    level: string;
+    message: string;
+    properties: Record<string, unknown>;
+  }[],
 }));
+
+vi.mock("@logtape/logtape", () => ({
+  getLogger: () => {
+    const record =
+      (level: string) =>
+      (message: string, properties: Record<string, unknown> = {}) =>
+        logs.push({ level, message, properties });
+    return {
+      info: record("info"),
+      warn: record("warn"),
+      error: record("error"),
+    };
+  },
+}));
+
+const dispatchEvent = () =>
+  logs.find((l) => l.message === "checker_dispatch")?.properties;
 
 // the module opens an embedded replica file on import; these tests never query
 vi.mock("../lib/db", () => ({ db: {} }));
@@ -86,6 +109,7 @@ describe("isAuthorizedDomain", () => {
 describe("sendCheckerTasks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    logs.length = 0;
     countPausedMonitorsMock.mockResolvedValue(0);
     variableRows = [];
     loadVariablesForDispatchMock.mockImplementation(
@@ -108,6 +132,7 @@ describe("sendCheckerTasks", () => {
       success: 0,
       failed: 0,
       invalid: 0,
+      held: 0,
       skipped: true,
     });
     expect(listMonitorsToCheckMock).not.toHaveBeenCalled();
@@ -146,6 +171,7 @@ describe("sendCheckerTasks", () => {
       success: 2,
       failed: 0,
       invalid: 1,
+      held: 0,
       skipped: false,
     });
     expect(listMonitorRegionStatusesMock).toHaveBeenCalledTimes(1);
@@ -213,6 +239,7 @@ describe("sendCheckerTasks", () => {
 
 describe("sendCheckerTasks with environment variables", () => {
   beforeEach(() => {
+    logs.length = 0;
     listMonitorRegionStatusesMock.mockResolvedValue([]);
   });
 
@@ -328,19 +355,131 @@ describe("sendCheckerTasks with environment variables", () => {
     });
   });
 
-  test("publishes nothing when the variables read fails", async () => {
+  test("a failed variables read holds the templated monitors and sends the rest", async () => {
     listMonitorsToCheckMock.mockResolvedValue([
       rawMonitorRow({ id: 1, url: "https://{{HOST}}/" }),
+      rawMonitorRow({ id: 2, url: "https://plain.example.com/" }),
+      rawMonitorRow({ id: 3, headers: '[{"key":"A","value":"{{TOKEN}}"}]' }),
+      rawMonitorRow({
+        id: 4,
+        workspaceId: 8,
+        url: "https://other.example.com",
+      }),
+    ]);
+    loadVariablesForDispatchMock.mockRejectedValueOnce(
+      new Error("no such table: environment_variable"),
+    );
+    const { publisher, payloads } = recordingPublisher();
+
+    const result = await sendCheckerTasks("1m", { publisher });
+
+    expect(result).toEqual({
+      success: 2,
+      failed: 0,
+      invalid: 0,
+      held: 2,
+      skipped: false,
+    });
+    expect(payloads.map((p) => p.monitorId)).toEqual(["2", "4"]);
+    expect(JSON.stringify(payloads)).not.toContain("{{");
+    expect(dispatchEvent()).toMatchObject({
+      variable_lookup_failed_count: 2,
+      variable_url_refused_count: 0,
+      success_count: 2,
+    });
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        properties: expect.objectContaining({
+          error_message: "no such table: environment_variable",
+          held_count: 2,
+        }),
+      }),
+    );
+  });
+
+  test("a failed variables read with every monitor templated publishes nothing", async () => {
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://{{HOST}}/" }),
+      rawMonitorRow({ id: 2, body: "{{TOKEN}}" }),
     ]);
     loadVariablesForDispatchMock.mockRejectedValueOnce(
       new Error("SQLITE_BUSY"),
     );
     const publish = vi.fn(async () => "1");
 
-    await expect(
-      sendCheckerTasks("1m", { publisher: { publish } }),
-    ).rejects.toThrow("SQLITE_BUSY");
+    const result = await sendCheckerTasks("1m", { publisher: { publish } });
+
+    expect(result).toEqual({
+      success: 0,
+      failed: 0,
+      invalid: 0,
+      held: 2,
+      skipped: false,
+    });
     expect(publish).not.toHaveBeenCalled();
+    expect(dispatchEvent()).toMatchObject({
+      variable_lookup_failed_count: 2,
+      success_count: 0,
+      failed_count: 0,
+    });
+  });
+
+  test("a successful variables read reports nothing held", async () => {
+    variableRows = [{ workspaceId: 7, key: "HOST", value: "api.example.com" }];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://{{HOST}}/" }),
+      rawMonitorRow({ id: 2 }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    const result = await sendCheckerTasks("1m", { publisher });
+
+    expect(result).toMatchObject({ success: 2, held: 0 });
+    expect(payloads.map((p) => p.payload.url)).toEqual([
+      "https://api.example.com/",
+      "https://example.com",
+    ]);
+    expect(dispatchEvent()).toMatchObject({
+      variable_lookup_failed_count: 0,
+      variable_url_refused_count: 0,
+    });
+    expect(logs.filter((l) => l.level === "error")).toEqual([]);
+  });
+
+  test("a value that points the url at a private address is not inserted", async () => {
+    variableRows = [
+      { workspaceId: 7, key: "HOST", value: "169.254.169.254" },
+      { workspaceId: 7, key: "TOKEN", value: "t0ken" },
+      { workspaceId: 8, key: "HOST", value: "api.example.com" },
+    ];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({
+        id: 1,
+        url: "http://{{HOST}}/latest/meta-data",
+        headers: '[{"key":"Authorization","value":"Bearer {{TOKEN}}"}]',
+      }),
+      rawMonitorRow({ id: 2, workspaceId: 8, url: "https://{{HOST}}/" }),
+      rawMonitorRow({ id: 3, url: "https://www.openstatus.dev" }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    const result = await sendCheckerTasks("1m", { publisher });
+
+    expect(result).toMatchObject({ success: 3, failed: 0, held: 0 });
+    expect(
+      Object.fromEntries(payloads.map((p) => [p.monitorId, p.payload.url])),
+    ).toEqual({
+      "1": "http://{{HOST}}/latest/meta-data",
+      "2": "https://api.example.com/",
+      "3": "https://www.openstatus.dev",
+    });
+    expect(payloads[0]?.payload.headers).toEqual([
+      { key: "Authorization", value: "Bearer t0ken" },
+    ]);
+    expect(dispatchEvent()).toMatchObject({ variable_url_refused_count: 1 });
+    const warning = logs.find((l) => l.level === "warn");
+    expect(warning?.properties).toEqual({ monitor_id: 1, workspace_id: 7 });
   });
 });
 

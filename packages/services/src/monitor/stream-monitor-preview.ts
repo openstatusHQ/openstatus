@@ -52,6 +52,7 @@ export async function* streamMonitorPreview(args: {
   const target = await resolveProbeTarget({
     db: tx,
     workspaceId: ctx.workspace.id,
+    jobType: monitor.jobType,
     target: {
       url: monitor.url,
       headers: parseStoredHeaders(monitor.headers),

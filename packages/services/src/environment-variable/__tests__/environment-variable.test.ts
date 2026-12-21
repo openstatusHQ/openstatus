@@ -362,4 +362,37 @@ describe("loadVariablesForDispatch", () => {
     });
     expect(map.size).toBe(0);
   });
+
+  test("retries a busy read and rejects any other failure", async () => {
+    const failures = [
+      Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }),
+    ];
+    let calls = 0;
+    const db = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            all: async () => {
+              calls++;
+              const failure = failures.shift();
+              if (failure) throw failure;
+              return [{ workspaceId: 1, key: "HOST", value: "a.example.com" }];
+            },
+          }),
+        }),
+      }),
+    };
+    // safe because the stub answers the one select chain the loader issues
+    const stub = db as unknown as DB;
+
+    const map = await loadVariablesForDispatch({ db: stub, workspaceIds: [1] });
+    expect(calls).toBe(2);
+    expect(map.get(1)?.HOST).toBe("a.example.com");
+
+    failures.push(new Error("no such table: environment_variable"));
+    await expect(
+      loadVariablesForDispatch({ db: stub, workspaceIds: [1] }),
+    ).rejects.toThrow("no such table");
+    expect(calls).toBe(3);
+  });
 });

@@ -7,7 +7,7 @@ import {
   withTestTransaction,
 } from "../../../test/helpers";
 import { createEnvironmentVariable } from "../../environment-variable/create";
-import { ForbiddenError, NotFoundError } from "../../errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
 import type { Workspace } from "../../types";
 import { createMonitor } from "../create";
 import { firstRegion, runMonitorCheck } from "../run-check";
@@ -174,6 +174,40 @@ describe("runMonitorCheck", () => {
         body: '{"token":"secret-token","missing":"{{RUN_CHECK_UNKNOWN}}"}',
       });
       expect(created.url).toBe("https://{{RUN_CHECK_HOST}}/health");
+    });
+  });
+
+  test("refuses a value that points the url at a private address or openstatus", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(workspace), db: tx };
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_PRIVATE", value: "169.254.169.254" },
+      });
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_SELF", value: "www.openstatus.dev" },
+      });
+      for (const key of ["RUN_CHECK_PRIVATE", "RUN_CHECK_SELF"]) {
+        const created = await createMonitor({
+          ctx,
+          input: {
+            name: `run-check-refused-${key}`,
+            jobType: "http",
+            url: `https://{{${key}}}/health`,
+            method: "GET",
+            assertions: [],
+            active: true,
+            regions: ["ams"],
+          },
+        });
+
+        probed.length = 0;
+        await expect(
+          runMonitorCheck({ ctx, input: { monitorId: created.id } }),
+        ).rejects.toThrow(ValidationError);
+        expect(probed).toHaveLength(0);
+      }
     });
   });
 });

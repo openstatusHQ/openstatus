@@ -8,8 +8,10 @@ import {
   ENVIRONMENT_VARIABLE_KEY,
   hasVariable,
   isHeaderSafeValue,
+  isRefusedCheckUrl,
   monitorHasVariable,
   resolveCheckerMonitor,
+  resolveCheckerMonitorForDispatch,
   resolveVariables,
   unknownVariables,
   unsafeHeaderVariables,
@@ -245,6 +247,91 @@ describe("resolveCheckerMonitor", () => {
     expect(resolveCheckerMonitor(input, vars)).toEqual(
       resolveCheckerMonitor(input, vars),
     );
+  });
+});
+
+describe("resolveCheckerMonitorForDispatch", () => {
+  it.each([
+    "http://127.0.0.1/x",
+    "http://169.254.169.254/",
+    "https://www.openstatus.dev/x",
+  ])("sends the url as written when it would resolve to %s", (target) => {
+    const input = monitor({ url: "{{BASE_URL}}" });
+    const { monitor: resolved, refusedUrl } = resolveCheckerMonitorForDispatch(
+      input,
+      { ...vars, BASE_URL: target },
+    );
+    expect(refusedUrl).toBe(true);
+    expect(resolved.url).toBe("{{BASE_URL}}");
+    expect(resolved.headers[0]?.value).toBe("Bearer secret");
+    expect(resolved.otelHeaders[0]?.value).toBe("secret");
+    expect(resolved.body).toBe('{"token":"secret"}');
+  });
+
+  it("refuses a private host behind a placeholder in the host only", () => {
+    const { monitor: resolved, refusedUrl } = resolveCheckerMonitorForDispatch(
+      monitor(),
+      { ...vars, HOST: "10.0.0.1" },
+    );
+    expect(refusedUrl).toBe(true);
+    expect(resolved.url).toBe("https://{{HOST}}/health");
+  });
+
+  it("resolves a public url", () => {
+    const result = resolveCheckerMonitorForDispatch(monitor(), vars);
+    expect(result).toEqual({
+      monitor: resolveCheckerMonitor(monitor(), vars),
+      refusedUrl: false,
+    });
+    expect(result.monitor.url).toBe("https://api.example.com/health");
+  });
+
+  it("leaves a literal url alone, even a private or openstatus one", () => {
+    for (const url of ["http://127.0.0.1/x", "https://www.openstatus.dev"]) {
+      const input = monitor({ url });
+      const { monitor: resolved, refusedUrl } =
+        resolveCheckerMonitorForDispatch(input, vars);
+      expect(refusedUrl).toBe(false);
+      expect(resolved.url).toBe(url);
+      expect(resolved.headers[0]?.value).toBe("Bearer secret");
+    }
+  });
+
+  it("does not check a target that is not an http url", () => {
+    for (const jobType of ["tcp", "grpc", "dns", "icmp"] as const) {
+      const { monitor: resolved, refusedUrl } =
+        resolveCheckerMonitorForDispatch(
+          monitor({ jobType, url: "{{HOST}}:5432" }),
+          { HOST: "10.0.0.1" },
+        );
+      expect(refusedUrl).toBe(false);
+      expect(resolved.url).toBe("10.0.0.1:5432");
+    }
+  });
+
+  it("leaves an unknown key as written without flagging it", () => {
+    const { monitor: resolved, refusedUrl } = resolveCheckerMonitorForDispatch(
+      monitor({ url: "https://{{MISSING}}/health" }),
+      vars,
+    );
+    expect(refusedUrl).toBe(false);
+    expect(resolved.url).toBe("https://{{MISSING}}/health");
+    expect(resolved.headers[0]?.value).toBe("Bearer secret");
+  });
+});
+
+describe("isRefusedCheckUrl", () => {
+  it("refuses invalid, non-http, private and openstatus urls only", () => {
+    expect(isRefusedCheckUrl("https://api.example.com/health")).toBe(false);
+    for (const url of [
+      "api.example.com/health",
+      "file:///etc/passwd",
+      "http://localhost:3000/",
+      "http://[::1]/",
+      "https://openstatus.dev/",
+    ]) {
+      expect(isRefusedCheckUrl(url)).toBe(true);
+    }
   });
 });
 

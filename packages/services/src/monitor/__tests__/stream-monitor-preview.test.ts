@@ -6,7 +6,7 @@ import {
   withTestTransaction,
 } from "../../../test/helpers";
 import { createEnvironmentVariable } from "../../environment-variable/create";
-import { NotFoundError } from "../../errors";
+import { NotFoundError, ValidationError } from "../../errors";
 import { createMonitor } from "../create";
 import { streamMonitorPreview } from "../stream-monitor-preview";
 
@@ -142,6 +142,61 @@ describe("streamMonitorPreview", () => {
       for (const url of probedUrls) {
         expect(url).toBe("https://preview.example.com/health");
       }
+    });
+  });
+
+  test("refuses an http url resolved to a private address, not a tcp target", async () => {
+    const ws = (await createWorkspaceFixture("team")).workspace;
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(ws), db: tx };
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "PREVIEW_PRIVATE", value: "10.0.0.1" },
+      });
+      const http = await createMonitor({
+        ctx,
+        input: {
+          name: "preview-private-http",
+          jobType: "http",
+          url: "http://{{PREVIEW_PRIVATE}}/",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: true,
+        },
+      });
+      const tcp = await createMonitor({
+        ctx,
+        input: {
+          name: "preview-private-tcp",
+          jobType: "tcp",
+          url: "{{PREVIEW_PRIVATE}}:5432",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: true,
+        },
+      });
+
+      probedUrls.length = 0;
+      await expect(async () => {
+        for await (const _ of streamMonitorPreview({
+          ctx,
+          input: { monitorId: http.id },
+        })) {
+          // drain
+        }
+      }).rejects.toThrow(ValidationError);
+      expect(probedUrls).toHaveLength(0);
+
+      for await (const _ of streamMonitorPreview({
+        ctx,
+        input: { monitorId: tcp.id },
+      })) {
+        // drain
+      }
+      expect(probedUrls.length).toBeGreaterThan(1);
+      expect(probedUrls[0]).toBe("10.0.0.1:5432");
     });
   });
 });

@@ -7,13 +7,17 @@ import {
   listMonitorRegionStatuses,
   listMonitorsToCheck,
 } from "@openstatus/services/monitor";
-import { monitorHasVariable, resolveCheckerMonitor } from "@openstatus/utils";
+import {
+  monitorHasVariable,
+  resolveCheckerMonitorForDispatch,
+} from "@openstatus/utils";
 import type { z } from "zod";
 
 import { env } from "../env";
 import { db as defaultDb } from "../lib/db";
 import {
   type CheckerPublisher,
+  type DispatchMonitor,
   type Periodicity,
   buildTaskInputs,
   parseDispatchMonitors,
@@ -113,6 +117,8 @@ export type SendCheckerTasksResult = {
   success: number;
   failed: number;
   invalid: number;
+  /** Monitors with a placeholder not published because their variables could not be read; neither success nor failed. */
+  held: number;
   skipped: boolean;
 };
 
@@ -141,7 +147,7 @@ export async function sendCheckerTasks(
       reason: "gcp_not_configured",
       duration_ms: 0,
     });
-    return { success: 0, failed: 0, invalid: 0, skipped: true };
+    return { success: 0, failed: 0, invalid: 0, held: 0, skipped: true };
   }
 
   const db = deps.db ?? defaultDb;
@@ -162,11 +168,17 @@ export async function sendCheckerTasks(
   }
 
   // the dispatch runs after its request returned, so this is its only line in Axiom
-  const emitDispatch = async (success: number, failed: number) =>
+  const emitDispatch = async (
+    success: number,
+    failed: number,
+    variables = { urlRefused: 0, lookupFailed: 0 },
+  ) =>
     otelLogger.info("checker_dispatch", {
       periodicity,
       monitor_count: rawMonitors.length,
       invalid_count: invalidCount,
+      variable_url_refused_count: variables.urlRefused,
+      variable_lookup_failed_count: variables.lookupFailed,
       // a count that fails must not fail a dispatch that already went out
       paused_count: await countPausedMonitors({
         db,
@@ -182,7 +194,13 @@ export async function sendCheckerTasks(
     logger.info("No monitors to check", { periodicity });
     // all paused must not look like a cron that never ran
     await emitDispatch(0, 0);
-    return { success: 0, failed: 0, invalid: invalidCount, skipped: false };
+    return {
+      success: 0,
+      failed: 0,
+      invalid: invalidCount,
+      held: 0,
+      skipped: false,
+    };
   }
 
   // Every read happens before the first publish. The route retries a thrown
@@ -200,13 +218,20 @@ export async function sendCheckerTasks(
       variableWorkspaceIds.add(m.workspaceId);
     }
   }
-  const variablesByWorkspace =
-    variableWorkspaceIds.size > 0
-      ? await loadVariablesForDispatch({
-          db,
-          workspaceIds: [...variableWorkspaceIds],
-        })
-      : null;
+  // Unlike the status read, a failed variable read only holds the monitors
+  // that need it: the rest of the tick must still go out.
+  let variablesByWorkspace: Map<number, Record<string, string>> | null = null;
+  let variableLookupError: string | null = null;
+  if (variableWorkspaceIds.size > 0) {
+    try {
+      variablesByWorkspace = await loadVariablesForDispatch({
+        db,
+        workspaceIds: [...variableWorkspaceIds],
+      });
+    } catch (err) {
+      variableLookupError = err instanceof Error ? err.message : String(err);
+    }
+  }
 
   const statusMap = new Map<number, z.infer<typeof monitorStatusRowSchema>[]>();
   for (const raw of rawStatuses) {
@@ -223,14 +248,51 @@ export async function sendCheckerTasks(
     statusMap.set(parsed.data.monitorId, list);
   }
 
+  let held = 0;
+  let urlRefused = 0;
+  const dispatchMonitors: DispatchMonitor[] = [];
+  for (const m of monitors) {
+    const workspaceId = m.workspaceId;
+    if (workspaceId === null || !monitorHasVariable(m)) {
+      dispatchMonitors.push(m);
+      continue;
+    }
+    // unresolved, it would probe the literal `{{KEY}}` and page the customer
+    if (variableLookupError !== null) {
+      held++;
+      continue;
+    }
+    const { monitor, refusedUrl } = resolveCheckerMonitorForDispatch(
+      m,
+      variablesByWorkspace?.get(workspaceId),
+    );
+    if (refusedUrl) {
+      urlRefused++;
+      logger.warn(
+        "Environment variables point a monitor's url at a refused target",
+        {
+          monitor_id: m.id,
+          workspace_id: m.workspaceId,
+        },
+      );
+    }
+    dispatchMonitors.push(monitor);
+  }
+  if (variableLookupError !== null) {
+    logger.error(
+      "Failed to load environment variables, held the monitors that use them",
+      {
+        periodicity,
+        error_message: variableLookupError,
+        workspace_count: variableWorkspaceIds.size,
+        held_count: held,
+        dispatched_monitor_count: dispatchMonitors.length,
+      },
+    );
+  }
+
   const taskInputs = buildTaskInputs({
-    monitors: variablesByWorkspace
-      ? monitors.map((m) =>
-          m.workspaceId === null
-            ? m
-            : resolveCheckerMonitor(m, variablesByWorkspace.get(m.workspaceId)),
-        )
-      : monitors,
+    monitors: dispatchMonitors,
     statusesByMonitor: statusMap,
     periodicity,
     timestamp,
@@ -256,7 +318,7 @@ export async function sendCheckerTasks(
     });
   }
 
-  await emitDispatch(success, failed);
+  await emitDispatch(success, failed, { urlRefused, lookupFailed: held });
   logger.info("Completed cron job", {
     periodicity,
     total_tasks: taskInputs.length,
@@ -272,5 +334,5 @@ export async function sendCheckerTasks(
     });
   }
 
-  return { success, failed, invalid: invalidCount, skipped: false };
+  return { success, failed, invalid: invalidCount, held, skipped: false };
 }

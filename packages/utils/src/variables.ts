@@ -1,4 +1,5 @@
 import type { CheckerMonitor } from "./checker-payload";
+import { assertSafeUrlSync } from "./ssrf";
 
 /** A workspace's environment variables, key → value. */
 export type EnvironmentVariables = Record<string, string>;
@@ -135,4 +136,39 @@ export function resolveCheckerMonitor<T extends CheckerMonitor>(
     headers: resolveHeaders(monitor.headers),
     otelHeaders: resolveHeaders(monitor.otelHeaders),
   };
+}
+
+/** True when the URL names openstatus itself; checks are never sent there. */
+export function isSelfRequestUrl(url: string): boolean {
+  return url.includes("openstatus.dev");
+}
+
+/** True when a cloud check must not go to the URL: not a valid http(s) URL, a private or internal address, or openstatus. */
+export function isRefusedCheckUrl(url: string): boolean {
+  try {
+    assertSafeUrlSync(url);
+  } catch {
+    return true;
+  }
+  return isSelfRequestUrl(url);
+}
+
+/**
+ * `resolveCheckerMonitor` for a cloud check. When variables turn an HTTP
+ * monitor's URL into a refused one, the URL is sent as written (and the check
+ * fails) while the other fields still resolve; `refusedUrl` reports it.
+ */
+export function resolveCheckerMonitorForDispatch<T extends CheckerMonitor>(
+  monitor: T,
+  variables: EnvironmentVariables | null | undefined,
+): { monitor: T; refusedUrl: boolean } {
+  const resolved = resolveCheckerMonitor(monitor, variables);
+  if (
+    monitor.jobType !== "http" ||
+    resolved.url === monitor.url ||
+    !isRefusedCheckUrl(resolved.url)
+  ) {
+    return { monitor: resolved, refusedUrl: false };
+  }
+  return { monitor: { ...resolved, url: monitor.url }, refusedUrl: true };
 }

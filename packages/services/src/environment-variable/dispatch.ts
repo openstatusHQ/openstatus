@@ -2,6 +2,7 @@ import { db as defaultDb, inArray } from "@openstatus/db";
 import { environmentVariable } from "@openstatus/db/src/schema";
 
 import type { DrizzleClient } from "../context";
+import { retryRead } from "../retry";
 
 type ReadDb = Pick<DrizzleClient, "select">;
 
@@ -23,17 +24,19 @@ export async function loadVariablesForDispatch(args: {
   const db = args.db ?? defaultDb;
   const chunkSize = Math.max(1, args.chunkSize ?? DEFAULT_CHUNK_SIZE);
   for (let i = 0; i < ids.length; i += chunkSize) {
-    const rows = await db
-      .select({
-        workspaceId: environmentVariable.workspaceId,
-        key: environmentVariable.key,
-        value: environmentVariable.value,
-      })
-      .from(environmentVariable)
-      .where(
-        inArray(environmentVariable.workspaceId, ids.slice(i, i + chunkSize)),
-      )
-      .all();
+    const rows = await retryRead(() =>
+      db
+        .select({
+          workspaceId: environmentVariable.workspaceId,
+          key: environmentVariable.key,
+          value: environmentVariable.value,
+        })
+        .from(environmentVariable)
+        .where(
+          inArray(environmentVariable.workspaceId, ids.slice(i, i + chunkSize)),
+        )
+        .all(),
+    );
     for (const row of rows) {
       let variables = byWorkspace.get(row.workspaceId);
       if (!variables) {
