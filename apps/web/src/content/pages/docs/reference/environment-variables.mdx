@@ -87,7 +87,9 @@ Open [**Environment Variables**](https://app.openstatus.dev/environment-variable
 
 - Create a variable with a key and a value.
 - Edit a variable to change its value. The key cannot be changed.
-- Delete a variable to remove it. Monitors that reference it then send `{{KEY}}` as written.
+- Delete a variable to remove it. Monitors that reference it then send `{{KEY}}` as written. The delete dialog names the monitors that reference the key.
+
+While you edit a variable, or create one under a key that monitors already reference, the form names those monitors and warns, without blocking the save, when the value would turn an HTTP monitor's URL into one that is not a valid URL or that points at a private or internal address.
 
 Listing variables requires `monitors:read`. Creating, changing and deleting them requires `monitors:write`. Scopes are set on a key under [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys).
 

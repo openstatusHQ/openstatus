@@ -26,6 +26,11 @@ import { FormCardContent } from "@/components/content/form/card";
 import { InputMono, TextareaMono } from "@/components/content/form/fields";
 import { FormRoot } from "@/components/content/form/layout";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
+import {
+  useVariableValueCheck,
+  VariableUrlWarnings,
+  VariableUsage,
+} from "@/components/forms/environment-variable/usage";
 
 // Mirrors `environment_variables/validation.ts`, which imports the drizzle table
 // and so stays out of the client bundle.
@@ -70,6 +75,11 @@ export function FormEnvironmentVariable({
   });
   const [isPending, startTransition] = useTransition();
   const { setIsDirty } = useFormSheetDirty();
+  const check = useVariableValueCheck({
+    key: form.watch("key"),
+    value: form.watch("value"),
+    editing,
+  });
 
   const formIsDirty = form.formState.isDirty;
   React.useEffect(() => {
@@ -122,6 +132,7 @@ export function FormEnvironmentVariable({
                   Referenced as {`{{${field.value || "KEY"}}}`}. Case-sensitive;
                   it cannot be changed later.
                 </FormDescription>
+                {check ? <VariableUsage check={check} /> : null}
                 <FormMessage />
               </FormItem>
             )}
@@ -156,6 +167,7 @@ export function FormEnvironmentVariable({
               </FormItem>
             )}
           />
+          {check ? <VariableUrlWarnings check={check} /> : null}
         </FormCardContent>
       </FormRoot>
     </Form>
