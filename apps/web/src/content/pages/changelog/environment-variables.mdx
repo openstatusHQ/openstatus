@@ -1,0 +1,27 @@
+---
+title: "Environment variables"
+description: "Store a base URL or a token once and reference it in every monitor."
+publishedAt: "2026-12-21"
+category: "monitoring"
+author: "openstatus"
+---
+
+A token or a base URL used to live in every monitor that needed it, so rotating it meant editing each one. Now your workspace stores it once as an environment variable, and monitors reference it as `{{KEY}}`. The value is filled in each time the check runs.
+
+Variables are resolved in:
+
+- **The URL.** `https://{{API_HOST}}/health`.
+- **Header values.** `Bearer {{API_TOKEN}}`.
+- **The request body**, and the header values of the OpenTelemetry export.
+
+Type `{{` in any of these fields in the monitor form to pick a key from a list.
+
+Change a value and every monitor that references it uses the new one, without touching the monitor. Cloud checks pick it up within about a minute, private locations within ten minutes, when they refresh their configuration. A key the workspace does not have stays in the request as written, and the monitor form warns about it.
+
+HCL and YAML pass `{{KEY}}` through untouched, so Terraform and CLI monitors can reference a variable today, and it does not clash with `${...}`. An [`openstatus_environment_variable`](/docs/reference/terraform#openstatus_environment_variable) resource to manage the value itself comes with a provider release.
+
+Environment variables are not secrets yet: every member of the workspace can read a value, and the API returns it. Write-only secrets come later.
+
+Environment variables live under [**Environment Variables**](https://app.openstatus.dev/environment-variables) in the dashboard. You can also manage them through the API, and an agent can list the keys and create or update a variable over [MCP](/docs/reference/mcp-server#environment-variables): those tools never return a value.
+
+Read the [environment variables reference](/docs/reference/environment-variables) for the details.

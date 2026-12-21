@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 
-import { testGrpc, testHttp, testTcp } from "./checker";
+import { loadTestVariables, testGrpc, testHttp, testTcp } from "./checker";
 
 const originalFetch = globalThis.fetch;
 
@@ -216,5 +216,163 @@ describe("testGrpc", () => {
     await expect(
       testGrpc({ url: "api.example.com:443", tls: "tls", region: "ams" }),
     ).rejects.toThrow("uri not reachable");
+  });
+});
+
+describe("environment variables in a test", () => {
+  const success = {
+    status: 200,
+    latency: 5,
+    headers: {},
+    timestamp: 1_700_000_000_000,
+    timing,
+    region: "ams",
+  };
+
+  /** Stub the checker and record each request body it is sent. */
+  function recordChecker(body: unknown) {
+    const sent: Record<string, unknown>[] = [];
+    globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body ?? "{}")));
+      return Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    }) as typeof globalThis.fetch;
+    return sent;
+  }
+
+  const variables = {
+    HOST: "api.example.com",
+    TOKEN: "t0ken",
+    PRIVATE: "127.0.0.1",
+    SELF: "www.openstatus.dev",
+  };
+
+  test("probes the url, header values and body resolved", async () => {
+    const sent = recordChecker(success);
+    await testHttp(
+      {
+        url: "https://{{HOST}}/health",
+        method: "POST",
+        headers: [{ key: "Authorization", value: "Bearer {{TOKEN}}" }],
+        body: '{"token":"{{TOKEN}}","x":"{{MISSING}}"}',
+        region: "ams",
+        assertions: [],
+      },
+      variables,
+    );
+    expect(sent).toEqual([
+      {
+        url: "https://api.example.com/health",
+        method: "POST",
+        headers: { Authorization: "Bearer t0ken" },
+        body: '{"token":"t0ken","x":"{{MISSING}}"}',
+      },
+    ]);
+  });
+
+  test("refuses an unknown key in the url without probing", async () => {
+    const sent = recordChecker(success);
+    await expect(
+      testHttp(
+        {
+          url: "https://{{HOST}}/{{MISSING}}/{{ALSO_MISSING}}",
+          method: "GET",
+          region: "ams",
+          assertions: [],
+        },
+        variables,
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Unknown environment variables: MISSING, ALSO_MISSING",
+    });
+    await expect(
+      testHttp({
+        url: "https://{{HOST}}/",
+        method: "GET",
+        region: "ams",
+        assertions: [],
+      }),
+    ).rejects.toMatchObject({
+      message: "Unknown environment variable: HOST",
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  test("refuses a templated url that resolves to a private or self address", async () => {
+    const sent = recordChecker(success);
+    await expect(
+      testHttp(
+        {
+          url: "http://{{PRIVATE}}/admin",
+          method: "GET",
+          region: "ams",
+          assertions: [],
+        },
+        variables,
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "URL must not target private or internal addresses",
+    });
+    await expect(
+      testHttp(
+        {
+          url: "https://{{SELF}}/",
+          method: "GET",
+          region: "ams",
+          assertions: [],
+        },
+        variables,
+      ),
+    ).rejects.toMatchObject({ message: "Self-requests are not allowed" });
+    expect(sent).toHaveLength(0);
+  });
+
+  test("resolves the target of the other job types", async () => {
+    const tcp = recordChecker({
+      state: "success",
+      region: "ams",
+      timestamp: 1_700_000_000_000,
+      timing: { tcpStart: 1, tcpDone: 2 },
+      latency: 1,
+    });
+    await expect(
+      testTcp({ url: "{{HOST}}:443", region: "ams" }, variables),
+    ).resolves.toMatchObject({ state: "success" });
+    expect(tcp[0]).toEqual({ uri: "api.example.com:443" });
+
+    const grpc = recordChecker(completedResponse({ servingStatus: "SERVING" }));
+    await expect(
+      testGrpc(
+        {
+          url: "{{HOST}}:443",
+          tls: "tls",
+          headers: [{ key: "x-token", value: "{{TOKEN}}" }],
+          region: "ams",
+        },
+        variables,
+      ),
+    ).resolves.toMatchObject({ state: "success" });
+    expect(grpc[0]).toMatchObject({
+      uri: "api.example.com:443",
+      headers: { "x-token": "t0ken" },
+    });
+
+    await expect(
+      testTcp({ url: "{{MISSING}}:443", region: "ams" }, variables),
+    ).rejects.toMatchObject({
+      message: "Unknown environment variable: MISSING",
+    });
+  });
+
+  test("loads nothing when no text has a placeholder", async () => {
+    await expect(
+      loadTestVariables(1, ["https://example.com/{{", undefined, "{{ 1x }}"]),
+    ).resolves.toBeNull();
   });
 });

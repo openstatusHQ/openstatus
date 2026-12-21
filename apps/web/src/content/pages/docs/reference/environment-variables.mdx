@@ -1,0 +1,136 @@
+---
+category: Reference
+title: Environment Variables Reference
+description: Technical specification for workspace environment variables - named values you store once and reference as {{KEY}} in a monitor's URL, headers and body
+---
+
+An environment variable is a named value your workspace stores once, such as a base URL or an API token. Monitors reference it as `{{KEY}}`, and the value is filled in each time the check runs. Change the value and the next run of every monitor that references it uses the new one, without editing a monitor.
+
+A workspace has one set of variables. There are no per-monitor or per-group variables.
+
+<Aside type="caution">Environment variables are not secrets yet. Every workspace member can read a value in the dashboard, and the API returns it. A token stored here is as visible as one typed into a monitor's headers. See [Visibility](#visibility).</Aside>
+
+## Rules
+
+| Rule | |
+|---|---|
+| Key | Starts with a letter or an underscore, followed by letters, digits and underscores, up to 64 characters: `API_TOKEN`. The pattern is `^[A-Za-z_][A-Za-z0-9_]{0,63}$`. |
+| Case | Keys are case-sensitive: `API_TOKEN` and `api_token` are two variables. |
+| Changing a key | Not possible. Delete the variable and create a new one. |
+| Value | Plain text, 1 to 8,192 characters. Stored as written, without trimming. |
+| Limit | 100 variables per workspace |
+
+## Syntax
+
+Write `{{KEY}}` where the value goes, with nothing else inside the braces. `{{ API_TOKEN }}`, with a space, tab or line break inside the braces, is not a placeholder: it is sent as written.
+
+```text
+https://{{API_HOST}}/health
+Bearer {{API_TOKEN}}
+```
+
+There are no helpers, built-in variables, filters or escaping. A placeholder is replaced by the value and nothing else.
+
+In the dashboard's monitor form, typing `{{` in a field that resolves variables lists the workspace's keys to pick from.
+
+## Where variables are resolved
+
+| Field | Resolved |
+|---|---|
+| Monitor URL (HTTP), and the target of a TCP, DNS, ICMP or gRPC monitor | Yes |
+| Header values, and gRPC metadata values | Yes |
+| Request body | Yes |
+| OpenTelemetry header values | Yes |
+| Header and gRPC metadata names | No |
+| Assertion targets | No |
+| OpenTelemetry endpoint | No |
+| gRPC service name | No |
+
+Assertion targets are stored with every result, so they are left as written.
+
+A gRPC target saved through the API must still match `host:port`, so `{{HOST}}:443` is accepted there and a target that is one placeholder is not.
+
+Variables are resolved for scheduled checks, for **Test** and **Trigger** in the dashboard, for `TriggerMonitor` in the API, and on [private locations](/docs/reference/private-location). The legacy `/v1` REST API does not resolve them: a run started there sends `{{KEY}}` as written.
+
+### Unknown keys
+
+A placeholder whose key the workspace does not have stays in the request as written: the target receives the literal text `{{KEY}}`. A monitor can be saved with a key that does not exist yet, and a variable can be deleted while monitors still reference it. The monitor form warns about every key it references that the workspace does not have.
+
+For checks from openstatus regions, a value that would point an HTTP monitor's URL at a private or internal address, or at openstatus.dev, is not inserted: the URL is sent with its placeholders as written, so a check whose host is a placeholder fails, and **Test** refuses it. [Private locations](/docs/reference/private-location) insert it, because they run in your network.
+
+### Values are inserted as they are
+
+A value is inserted exactly as stored. Nothing is escaped or encoded for the field it lands in.
+
+- In a JSON body, a value that contains a double quote or a backslash breaks the JSON.
+- In a URL, a value with a space, `?`, `#` or `&` changes the URL.
+- In a header value, a value that contains a line break or another control character is not inserted. The placeholder stays as written, and the monitor form warns about it.
+
+## Visibility
+
+- Every member of the workspace can read every value in the dashboard. The table masks values until you reveal one, but that only keeps them off screen: any member can reveal or copy a value, and the API still returns it.
+- `ListEnvironmentVariables` and `GetEnvironmentVariable` return the value to any API key with `monitors:read`.
+- A variable in the URL ends up in the stored check results and in logs, and it can reach a notification through the error message of a failed check. Put a token in a header, not in the URL.
+- Notifications and the monitor list show the monitor's URL as written, such as `https://{{API_HOST}}/health`.
+- A target that echoes a request header back puts the value in the stored response.
+- Headers are sent again when a redirect leads to another host, as they are for any monitor with [follow redirects](/docs/reference/http-monitor#follow-redirects) turned on. A token in a header reaches the redirect target too.
+
+Write-only secrets are planned. Until then, store in a variable only what you would put in a monitor's headers.
+
+## When a change takes effect
+
+A new or changed value reaches cloud checks within about a minute. Private locations pick it up within ten minutes, when they refresh their configuration.
+
+<Aside type="tip">When you rotate a token, save the new value first and keep the old token valid for at least ten more minutes. A token revoked the moment its replacement is saved fails checks until every location has the new value.</Aside>
+
+## Managing variables
+
+Open [**Environment Variables**](https://app.openstatus.dev/environment-variables) in the **Monitor** group of the dashboard sidebar.
+
+- Create a variable with a key and a value.
+- Edit a variable to change its value. The key cannot be changed.
+- Delete a variable to remove it. Monitors that reference it then send `{{KEY}}` as written. The delete dialog names the monitors that reference the key.
+
+While you edit a variable, or create one under a key that monitors already reference, the form names those monitors and warns, without blocking the save, when the value would turn an HTTP monitor's URL into one that is not a valid URL or that points at a private or internal address.
+
+Listing variables requires `monitors:read`. Creating, changing and deleting them requires `monitors:write`. Scopes are set on a key under [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys).
+
+### MCP
+
+Through the [MCP server](/docs/reference/mcp-server#environment-variables), the dashboard assistant and the Slack agent, an agent can list the keys (`list_environment_variables`), create a variable (`create_environment_variable`) and replace a value (`update_environment_variable`). These tools return keys and timestamps, never a value. Reading a value and deleting a variable stay in the dashboard and the API.
+
+## API
+
+`EnvironmentVariableService` is part of the [API](https://api.openstatus.dev/openapi), under `/rpc/openstatus.environment_variable.v1.EnvironmentVariableService/`. Variables are addressed by key.
+
+| Method | What it does | Scope |
+|---|---|---|
+| `ListEnvironmentVariables` | Every variable of the workspace, with its value | `monitors:read` |
+| `GetEnvironmentVariable` | One variable by key, with its value and timestamps. Returns `not_found` when the workspace has no variable under that key | `monitors:read` |
+| `CreateEnvironmentVariable` | Creates a variable: `key` and `value` are required. Returns `failed_precondition` when the key is taken and `resource_exhausted` at the limit of 100 | `monitors:write` |
+| `UpdateEnvironmentVariable` | Replaces the value of an existing variable. Returns `not_found` when the workspace has no variable under that key: it never creates one | `monitors:write` |
+| `DeleteEnvironmentVariable` | Removes the variable of a key, even while monitors reference it | `monitors:write` |
+
+```bash
+curl https://api.openstatus.dev/rpc/openstatus.environment_variable.v1.EnvironmentVariableService/CreateEnvironmentVariable \
+  -H "x-openstatus-key: $OPENSTATUS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "key": "API_TOKEN",
+    "value": "sk_live_123"
+  }'
+```
+
+Rotate it with `UpdateEnvironmentVariable`, which takes the same `key` and the new `value`.
+
+To manage variables with Terraform, see the [`openstatus_environment_variable` resource](/docs/reference/terraform#openstatus_environment_variable).
+
+## Audit log
+
+Every create, update and delete is in the audit log with the member or API key behind it. The value is redacted: the entry shows that it changed, never what it was or became.
+
+## Related resources
+
+- **[HTTP monitor reference](/docs/reference/http-monitor)**: the URL, headers and body a variable can go into.
+- **[Private location reference](/docs/reference/private-location)**: where a changed value arrives within ten minutes.
+- **[Terraform provider reference](/docs/reference/terraform#openstatus_environment_variable)**: the `openstatus_environment_variable` resource.

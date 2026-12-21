@@ -44,7 +44,15 @@ import { heartbeatPingUrl } from "../lib/heartbeat";
 import { toServiceCtx, toTRPCError } from "../service-adapter";
 import { tb } from "../tb";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
-import { testDns, testGrpc, testHttp, testIcmp, testTcp } from "./checker";
+import {
+  loadTestVariables,
+  missingTestVariables,
+  testDns,
+  testGrpc,
+  testHttp,
+  testIcmp,
+  testTcp,
+} from "./checker";
 
 // self-host has no access to the openstatus checker fleet, so the pre-save
 // endpoint test can never succeed — skip it entirely.
@@ -374,37 +382,56 @@ export const monitorRouter = createTRPCRouter({
         // `testHttp` / `testTcp` / `testDns` helpers hit external URLs and
         // are tRPC-specific UX; services unconditionally save.
         if (!isSelfHost && !input.skipCheck && input.active) {
-          if (input.jobType === "http") {
-            await testHttp({
-              url: input.url,
-              method: input.method,
-              headers: input.headers,
-              body: input.body,
-              assertions: input.assertions.filter(
-                (a) => a.type !== "dnsRecord",
-              ),
-              region: "ams",
-            });
-          } else if (input.jobType === "tcp") {
-            await testTcp({ url: input.url, region: "ams" });
-          } else if (input.jobType === "dns") {
-            await testDns({
-              url: input.url,
-              region: "ams",
-              assertions: input.assertions.filter(
-                (a) => a.type === "dnsRecord",
-              ),
-            });
-          } else if (input.jobType === "icmp") {
-            await testIcmp({ url: input.url, region: "ams" });
-          } else if (input.jobType === "grpc") {
-            await testGrpc({
-              url: input.url,
-              service: input.grpcService,
-              tls: input.grpcTls ?? "tls",
-              headers: input.headers,
-              region: "ams",
-            });
+          const variables = await loadTestVariables(ctx.workspace.id, [
+            input.url,
+            input.body,
+            ...input.headers.map((header) => header.value),
+          ]);
+          // a target with an unknown key cannot be probed, and saving must not need the key
+          const jobType =
+            missingTestVariables(input.url, variables).length === 0
+              ? input.jobType
+              : null;
+          if (jobType === "http") {
+            await testHttp(
+              {
+                url: input.url,
+                method: input.method,
+                headers: input.headers,
+                body: input.body,
+                assertions: input.assertions.filter(
+                  (a) => a.type !== "dnsRecord",
+                ),
+                region: "ams",
+              },
+              variables,
+            );
+          } else if (jobType === "tcp") {
+            await testTcp({ url: input.url, region: "ams" }, variables);
+          } else if (jobType === "dns") {
+            await testDns(
+              {
+                url: input.url,
+                region: "ams",
+                assertions: input.assertions.filter(
+                  (a) => a.type === "dnsRecord",
+                ),
+              },
+              variables,
+            );
+          } else if (jobType === "icmp") {
+            await testIcmp({ url: input.url, region: "ams" }, variables);
+          } else if (jobType === "grpc") {
+            await testGrpc(
+              {
+                url: input.url,
+                service: input.grpcService,
+                tls: input.grpcTls ?? "tls",
+                headers: input.headers,
+                region: "ams",
+              },
+              variables,
+            );
           }
         }
 
@@ -452,37 +479,56 @@ export const monitorRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         if (!isSelfHost && !input.skipCheck) {
-          if (input.jobType === "http") {
-            await testHttp({
-              url: input.url,
-              method: input.method,
-              headers: input.headers,
-              body: input.body,
-              assertions: input.assertions.filter(
-                (a) => a.type !== "dnsRecord",
-              ),
-              region: "ams",
-            });
-          } else if (input.jobType === "tcp") {
-            await testTcp({ url: input.url, region: "ams" });
-          } else if (input.jobType === "dns") {
-            await testDns({
-              url: input.url,
-              region: "ams",
-              assertions: input.assertions.filter(
-                (a) => a.type === "dnsRecord",
-              ),
-            });
-          } else if (input.jobType === "icmp") {
-            await testIcmp({ url: input.url, region: "ams" });
-          } else if (input.jobType === "grpc") {
-            await testGrpc({
-              url: input.url,
-              service: input.grpcService,
-              tls: input.grpcTls ?? "tls",
-              headers: input.headers,
-              region: "ams",
-            });
+          const variables = await loadTestVariables(ctx.workspace.id, [
+            input.url,
+            input.body,
+            ...input.headers.map((header) => header.value),
+          ]);
+          // a target with an unknown key cannot be probed, and saving must not need the key
+          const jobType =
+            missingTestVariables(input.url, variables).length === 0
+              ? input.jobType
+              : null;
+          if (jobType === "http") {
+            await testHttp(
+              {
+                url: input.url,
+                method: input.method,
+                headers: input.headers,
+                body: input.body,
+                assertions: input.assertions.filter(
+                  (a) => a.type !== "dnsRecord",
+                ),
+                region: "ams",
+              },
+              variables,
+            );
+          } else if (jobType === "tcp") {
+            await testTcp({ url: input.url, region: "ams" }, variables);
+          } else if (jobType === "dns") {
+            await testDns(
+              {
+                url: input.url,
+                region: "ams",
+                assertions: input.assertions.filter(
+                  (a) => a.type === "dnsRecord",
+                ),
+              },
+              variables,
+            );
+          } else if (jobType === "icmp") {
+            await testIcmp({ url: input.url, region: "ams" }, variables);
+          } else if (jobType === "grpc") {
+            await testGrpc(
+              {
+                url: input.url,
+                service: input.grpcService,
+                tls: input.grpcTls ?? "tls",
+                headers: input.headers,
+                region: "ams",
+              },
+              variables,
+            );
           }
         }
 

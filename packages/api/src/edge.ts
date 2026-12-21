@@ -2,6 +2,7 @@ import { auditLogRouter } from "./router/auditLog";
 import { chatSessionRouter } from "./router/chatSession";
 import { checkerRouter } from "./router/checker";
 import { domainRouter } from "./router/domain";
+import { environmentVariableRouter } from "./router/environmentVariable";
 import { externalServiceRouter } from "./router/externalService";
 import { feedbackRouter } from "./router/feedback";
 import { importRouter } from "./router/import";
@@ -48,6 +49,7 @@ export const edgeRouter = createTRPCRouter({
   maintenance: maintenanceRouter,
   maintenanceWindow: maintenanceWindowRouter,
   playbook: playbookRouter,
+  environmentVariable: environmentVariableRouter,
   member: memberRouter,
   checker: checkerRouter,
   feedback: feedbackRouter,

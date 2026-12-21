@@ -90,6 +90,171 @@ components:
           description: Deserialized error detail payload. The 'type' field indicates the schema. This field is for easier debugging and should not be relied upon for application logic.
       additionalProperties: true
       description: Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details.
+    openstatus.environment_variable.v1.CreateEnvironmentVariableRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          examples:
+            - API_TOKEN
+          title: key
+          maxLength: 64
+          minLength: 1
+          pattern: ^[A-Za-z_][A-Za-z0-9_]{0,63}$
+          description: |-
+            Key of the new variable (required): a letter or underscore, then letters,
+             digits and underscores, max 64 characters. Case-sensitive. It cannot be
+             changed later. A workspace has at most 100 variables.
+        value:
+          type: string
+          examples:
+            - Bearer token123
+          title: value
+          maxLength: 8192
+          minLength: 1
+          description: |-
+            The value (required, 1 to 8192 characters). Stored in plaintext and
+             readable by every member of the workspace.
+      title: CreateEnvironmentVariableRequest
+      additionalProperties: false
+      description: CreateEnvironmentVariableRequest is the request to create the variable of a key.
+    openstatus.environment_variable.v1.CreateEnvironmentVariableResponse:
+      type: object
+      properties:
+        environmentVariable:
+          title: environment_variable
+          description: The created variable.
+          $ref: '#/components/schemas/openstatus.environment_variable.v1.EnvironmentVariable'
+      title: CreateEnvironmentVariableResponse
+      additionalProperties: false
+      description: CreateEnvironmentVariableResponse is the response after creating a variable.
+    openstatus.environment_variable.v1.DeleteEnvironmentVariableRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          examples:
+            - API_TOKEN
+          title: key
+          maxLength: 64
+          pattern: ^[A-Za-z_][A-Za-z0-9_]{0,63}$
+          description: |-
+            Key of the variable to delete (required): a letter or underscore, then
+             letters, digits and underscores, max 64 characters. Case-sensitive.
+      title: DeleteEnvironmentVariableRequest
+      additionalProperties: false
+      description: DeleteEnvironmentVariableRequest is the request to delete the variable of a key.
+    openstatus.environment_variable.v1.DeleteEnvironmentVariableResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          title: success
+          description: Whether the deletion was successful.
+      title: DeleteEnvironmentVariableResponse
+      additionalProperties: false
+      description: DeleteEnvironmentVariableResponse is the response after deleting a variable.
+    openstatus.environment_variable.v1.EnvironmentVariable:
+      type: object
+      properties:
+        key:
+          type: string
+          title: key
+          description: Identifies the variable. A workspace has at most one variable per key.
+        value:
+          type: string
+          title: value
+          description: |-
+            The value filled in for {{KEY}} when a check runs. Stored in plaintext and
+             readable by every member of the workspace.
+        createdAt:
+          type: string
+          title: created_at
+          description: Timestamp when the variable was created (RFC 3339 format).
+        updatedAt:
+          type: string
+          title: updated_at
+          description: Timestamp when the value was last changed (RFC 3339 format).
+      title: EnvironmentVariable
+      additionalProperties: false
+      description: EnvironmentVariable is a named value monitors reference as {{KEY}}.
+    openstatus.environment_variable.v1.GetEnvironmentVariableRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          examples:
+            - API_TOKEN
+          title: key
+          maxLength: 64
+          pattern: ^[A-Za-z_][A-Za-z0-9_]{0,63}$
+          description: |-
+            Key of the variable to retrieve (required): a letter or underscore, then
+             letters, digits and underscores, max 64 characters. Case-sensitive.
+      title: GetEnvironmentVariableRequest
+      additionalProperties: false
+      description: GetEnvironmentVariableRequest is the request to get the variable of a key.
+    openstatus.environment_variable.v1.GetEnvironmentVariableResponse:
+      type: object
+      properties:
+        environmentVariable:
+          title: environment_variable
+          description: The requested variable.
+          $ref: '#/components/schemas/openstatus.environment_variable.v1.EnvironmentVariable'
+      title: GetEnvironmentVariableResponse
+      additionalProperties: false
+      description: GetEnvironmentVariableResponse is the response containing the variable.
+    openstatus.environment_variable.v1.ListEnvironmentVariablesRequest:
+      type: object
+      title: ListEnvironmentVariablesRequest
+      additionalProperties: false
+      description: ListEnvironmentVariablesRequest is the request to list environment variables.
+    openstatus.environment_variable.v1.ListEnvironmentVariablesResponse:
+      type: object
+      properties:
+        environmentVariables:
+          type: array
+          items:
+            $ref: '#/components/schemas/openstatus.environment_variable.v1.EnvironmentVariable'
+          title: environment_variables
+          description: The workspace's variables, by key.
+      title: ListEnvironmentVariablesResponse
+      additionalProperties: false
+      description: ListEnvironmentVariablesResponse is the response containing the variables.
+    openstatus.environment_variable.v1.UpdateEnvironmentVariableRequest:
+      type: object
+      properties:
+        key:
+          type: string
+          examples:
+            - API_TOKEN
+          title: key
+          maxLength: 64
+          pattern: ^[A-Za-z_][A-Za-z0-9_]{0,63}$
+          description: |-
+            Key of the variable to update (required): a letter or underscore, then
+             letters, digits and underscores, max 64 characters. Case-sensitive.
+        value:
+          type: string
+          examples:
+            - Bearer token456
+          title: value
+          maxLength: 8192
+          minLength: 1
+          description: The new value (required, 1 to 8192 characters). It replaces the stored value.
+      title: UpdateEnvironmentVariableRequest
+      additionalProperties: false
+      description: UpdateEnvironmentVariableRequest is the request to update the variable of a key.
+    openstatus.environment_variable.v1.UpdateEnvironmentVariableResponse:
+      type: object
+      properties:
+        environmentVariable:
+          title: environment_variable
+          description: The updated variable.
+          $ref: '#/components/schemas/openstatus.environment_variable.v1.EnvironmentVariable'
+      title: UpdateEnvironmentVariableResponse
+      additionalProperties: false
+      description: UpdateEnvironmentVariableResponse is the response after updating a variable.
     openstatus.event.v1.Event:
       type: object
       properties:
@@ -2116,7 +2281,6 @@ components:
           title: url
           maxLength: 2048
           minLength: 1
-          format: uri
           description: URL to monitor (required, max 2048 characters).
         periodicity:
           not:
@@ -7452,6 +7616,10 @@ tags:
     description: |
       Create, update, delete, and query monitors. Supports HTTP, TCP, and DNS monitor types
       with configurable check intervals, regions, assertions, and alerting thresholds.
+  - name: EnvironmentVariableService
+    description: |
+      Store values once per workspace and reference them as {{KEY}} in a monitor's URL,
+      header values and body. The value is filled in when the check runs. One variable per key.
   - name: StatusPageService
     description: |
       Manage public status pages with components, component groups, and email subscribers.
@@ -7491,6 +7659,208 @@ tags:
       PrivateLocationService provides CRUD operations for private locations —
        self-hosted checker agents that run monitors from your own network.
 paths:
+  /rpc/openstatus.environment_variable.v1.EnvironmentVariableService/CreateEnvironmentVariable:
+    post:
+      tags:
+        - EnvironmentVariableService
+      summary: CreateEnvironmentVariable
+      description: |-
+        CreateEnvironmentVariable creates the variable of a key. It fails when the
+         workspace already has a variable under that key.
+      operationId: EnvironmentVariableService_CreateEnvironmentVariable
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/openstatus.environment_variable.v1.CreateEnvironmentVariableRequest'
+        required: true
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.CreateEnvironmentVariableResponse'
+  /rpc/openstatus.environment_variable.v1.EnvironmentVariableService/DeleteEnvironmentVariable:
+    post:
+      tags:
+        - EnvironmentVariableService
+      summary: DeleteEnvironmentVariable
+      description: |-
+        DeleteEnvironmentVariable removes the variable of a key. Monitors that still
+         reference it then send {{KEY}} as written.
+      operationId: EnvironmentVariableService_DeleteEnvironmentVariable
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/openstatus.environment_variable.v1.DeleteEnvironmentVariableRequest'
+        required: true
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.DeleteEnvironmentVariableResponse'
+  /rpc/openstatus.environment_variable.v1.EnvironmentVariableService/GetEnvironmentVariable:
+    get:
+      tags:
+        - EnvironmentVariableService
+      summary: GetEnvironmentVariable
+      description: GetEnvironmentVariable retrieves the variable of a key.
+      operationId: EnvironmentVariableService_GetEnvironmentVariable.get
+      parameters:
+        - name: message
+          in: query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.GetEnvironmentVariableRequest'
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.GetEnvironmentVariableResponse'
+    post:
+      tags:
+        - EnvironmentVariableService
+      summary: GetEnvironmentVariable
+      description: GetEnvironmentVariable retrieves the variable of a key.
+      operationId: EnvironmentVariableService_GetEnvironmentVariable
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/openstatus.environment_variable.v1.GetEnvironmentVariableRequest'
+        required: true
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.GetEnvironmentVariableResponse'
+  /rpc/openstatus.environment_variable.v1.EnvironmentVariableService/ListEnvironmentVariables:
+    get:
+      tags:
+        - EnvironmentVariableService
+      summary: ListEnvironmentVariables
+      description: ListEnvironmentVariables returns the workspace's variables with their values, by key.
+      operationId: EnvironmentVariableService_ListEnvironmentVariables.get
+      parameters:
+        - name: message
+          in: query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.ListEnvironmentVariablesRequest'
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.ListEnvironmentVariablesResponse'
+    post:
+      tags:
+        - EnvironmentVariableService
+      summary: ListEnvironmentVariables
+      description: ListEnvironmentVariables returns the workspace's variables with their values, by key.
+      operationId: EnvironmentVariableService_ListEnvironmentVariables
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/openstatus.environment_variable.v1.ListEnvironmentVariablesRequest'
+        required: true
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.ListEnvironmentVariablesResponse'
+  /rpc/openstatus.environment_variable.v1.EnvironmentVariableService/UpdateEnvironmentVariable:
+    post:
+      tags:
+        - EnvironmentVariableService
+      summary: UpdateEnvironmentVariable
+      description: |-
+        UpdateEnvironmentVariable replaces the value of an existing variable. A key
+         the workspace has no variable under is not found; it never creates one.
+      operationId: EnvironmentVariableService_UpdateEnvironmentVariable
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/openstatus.environment_variable.v1.UpdateEnvironmentVariableRequest'
+        required: true
+      responses:
+        "429":
+          $ref: '#/components/responses/RateLimited'
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/openstatus.environment_variable.v1.UpdateEnvironmentVariableResponse'
   /rpc/openstatus.event.v1.EventService/GetEvent:
     get:
       tags:

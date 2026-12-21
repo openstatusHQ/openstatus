@@ -800,7 +800,7 @@
           },
           "accessType": {
             "type": "string",
-            "enum": ["public", "password", "email-domain"],
+            "enum": ["public", "password", "email-domain", "ip-restriction"],
             "default": "public",
             "description": "The access type of the page",
             "example": "public"
@@ -5848,7 +5848,6 @@
                   },
                   "passwordProtected": {
                     "type": "boolean",
-                    "default": false,
                     "description": "Deprecated in favor of `accessType`. Used to set the password protection type. Returns true if `accessType` is set to 'password' and false otherwise.",
                     "example": true,
                     "deprecated": true
@@ -5856,7 +5855,6 @@
                   "accessType": {
                     "type": "string",
                     "enum": ["public", "password", "email-domain"],
-                    "default": "public",
                     "description": "The access type of the page",
                     "example": "public"
                   },
@@ -5878,7 +5876,6 @@
                   "showMonitorValues": {
                     "type": "boolean",
                     "nullable": true,
-                    "default": true,
                     "description": "Displays the total and failed request numbers for each monitor. Deprecated and will be removed in the future in favor for `configuration` property.",
                     "example": true,
                     "deprecated": true

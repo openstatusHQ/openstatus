@@ -1,5 +1,6 @@
 import {
   Agent,
+  Api,
   ApiKey,
   BookOpen,
   Chat,
@@ -61,6 +62,12 @@ export const NAV = {
     href: "/private-locations",
     icon: Globe,
     keywords: ["probes", "regions", "self-hosted"],
+  },
+  environmentVariables: {
+    label: "Environment variables",
+    href: "/environment-variables",
+    icon: Api,
+    keywords: ["variables", "env", "token", "base url", "placeholder"],
   },
   onCall: {
     label: "On-call",
@@ -148,7 +155,12 @@ export const NAV = {
 export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   {
     label: "Monitor",
-    items: [NAV.monitors, NAV.maintenanceWindows, NAV.privateLocations],
+    items: [
+      NAV.monitors,
+      NAV.maintenanceWindows,
+      NAV.privateLocations,
+      NAV.environmentVariables,
+    ],
   },
   { label: "Respond", items: [NAV.incidents, NAV.notifications, NAV.onCall] },
   { label: "Communicate", items: [NAV.statusPages] },
