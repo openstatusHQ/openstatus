@@ -134,4 +134,62 @@ describe("monitor url SSRF guard", () => {
       expect(updated.url).toBe("10.0.0.5:8080");
     });
   });
+
+  test("a templated http url saves byte for byte", async () => {
+    await withTestTransaction(async (tx) => {
+      const created = await createMonitor({
+        ctx: { ...ctx, db: tx },
+        input: httpInput("https://{{HOST}}/x?token={{TOKEN}}"),
+      });
+      expect(created.url).toBe("https://{{HOST}}/x?token={{TOKEN}}");
+
+      const general = await updateMonitorGeneral({
+        ctx: { ...ctx, db: tx },
+        input: {
+          id: created.id,
+          name: created.name,
+          jobType: "http",
+          url: "{{BASE_URL}}/health",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      expect(general.url).toBe("{{BASE_URL}}/health");
+
+      const config = await updateMonitorConfig({
+        ctx: { ...ctx, db: tx },
+        input: { id: created.id, url: "https://{{HOST}}/x" },
+      });
+      expect(config.url).toBe("https://{{HOST}}/x");
+    });
+  });
+
+  test("a url without a well-formed placeholder is still checked", async () => {
+    for (const url of [
+      "{{ not a url",
+      "{{1BAD}}/x",
+      "http://127.0.0.1/{{",
+      "https://{{ HOST }}/x",
+      "{{ BASE_URL }}/health",
+      "http://127.0.0.1/?t={{ T }}",
+    ]) {
+      await withTestTransaction(async (tx) => {
+        await expect(
+          createMonitor({ ctx: { ...ctx, db: tx }, input: httpInput(url) }),
+        ).rejects.toThrow(ValidationError);
+      });
+    }
+  });
+
+  test("a public url with spaces inside the braces saves as written", async () => {
+    await withTestTransaction(async (tx) => {
+      const created = await createMonitor({
+        ctx: { ...ctx, db: tx },
+        input: httpInput("https://example.com/x?token={{ TOKEN }}"),
+      });
+      expect(created.url).toBe("https://example.com/x?token={{ TOKEN }}");
+    });
+  });
 });

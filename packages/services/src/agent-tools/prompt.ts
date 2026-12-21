@@ -200,6 +200,8 @@ const INTERNAL_WRITE_TOOLS = [
   "update_playbook",
   "create_monitor",
   "update_monitor",
+  "create_environment_variable",
+  "update_environment_variable",
   "create_webhook_endpoint",
   "update_webhook_endpoint",
   "delete_webhook_endpoint",

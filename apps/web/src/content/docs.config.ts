@@ -267,6 +267,10 @@ export const docsNav: DocsNavSection[] = [
       { slug: "reference/icmp-monitor", label: "ICMP Monitor Reference" },
       { slug: "reference/tcp-monitor", label: "TCP Monitor Reference" },
       {
+        slug: "reference/environment-variables",
+        label: "Environment Variables Reference",
+      },
+      {
         slug: "reference/notification",
         label: "Notification Channels Reference",
       },

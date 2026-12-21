@@ -353,6 +353,20 @@ CREATE TABLE `private_location_to_monitor` (
 	FOREIGN KEY (`monitor_id`) REFERENCES `monitor`(`id`) ON UPDATE no action ON DELETE no action
 );
 
+DROP TABLE IF EXISTS "environment_variable";
+CREATE TABLE `environment_variable` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`workspace_id` integer NOT NULL,
+	`key` text NOT NULL,
+	`value` text NOT NULL,
+	`created_by` integer,
+	`updated_by` integer,
+	`created_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	`updated_at` integer DEFAULT (strftime('%s', 'now')) NOT NULL,
+	FOREIGN KEY (`workspace_id`) REFERENCES `workspace`(`id`) ON UPDATE no action ON DELETE cascade
+);
+CREATE UNIQUE INDEX `environment_variable_workspace_id_key_idx` ON `environment_variable` (`workspace_id`,`key`);
+
 
 INSERT INTO "__drizzle_migrations" ("id", "hash", "created_at") VALUES
 (NULL, 'ea497587bb639bbeae27f3f644634b7429f37df241c999e22f3acbf3cce74ec9', '1690309905039'),

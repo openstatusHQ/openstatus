@@ -24,6 +24,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "@openstatus/services";
+import { loadVariablesForDispatch } from "@openstatus/services/environment-variable";
 import {
   type MonitorTimeRange,
   type UpdateMonitorConfigInput,
@@ -44,7 +45,11 @@ import {
   triggerMonitorRun,
   updateMonitorConfig,
 } from "@openstatus/services/monitor";
-import { regionResumeStatus } from "@openstatus/utils";
+import {
+  monitorHasVariable,
+  regionResumeStatus,
+  resolveCheckerMonitor,
+} from "@openstatus/utils";
 
 import { env } from "../../../../env";
 import {
@@ -805,7 +810,16 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       toConnectError(err);
     }
 
-    const row = run.monitor;
+    const row = monitorHasVariable(run.monitor)
+      ? resolveCheckerMonitor(
+          run.monitor,
+          (
+            await loadVariablesForDispatch({
+              workspaceIds: [rpcCtx.workspace.id],
+            })
+          ).get(rpcCtx.workspace.id),
+        )
+      : run.monitor;
     const url = getCheckerUrl(row);
     const timeout = getCheckerTimeout(row);
 

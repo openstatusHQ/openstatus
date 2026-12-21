@@ -13,10 +13,12 @@ const {
   listMonitorsToCheckMock,
   listMonitorRegionStatusesMock,
   countPausedMonitorsMock,
+  loadVariablesForDispatchMock,
 } = vi.hoisted(() => ({
   listMonitorsToCheckMock: vi.fn(),
   listMonitorRegionStatusesMock: vi.fn(),
   countPausedMonitorsMock: vi.fn(),
+  loadVariablesForDispatchMock: vi.fn(),
 }));
 
 // the module opens an embedded replica file on import; these tests never query
@@ -26,6 +28,27 @@ vi.mock("@openstatus/services/monitor", () => ({
   listMonitorRegionStatuses: listMonitorRegionStatusesMock,
   countPausedMonitors: countPausedMonitorsMock,
 }));
+vi.mock("@openstatus/services/environment-variable", () => ({
+  loadVariablesForDispatch: loadVariablesForDispatchMock,
+}));
+
+// Stands in for the environment_variable table, read the way the real loader returns it.
+let variableRows: { workspaceId: number; key: string; value: string }[] = [];
+
+function recordingPublisher() {
+  const payloads: { monitorId: string; payload: Record<string, unknown> }[] =
+    [];
+  const publisher: CheckerPublisher = {
+    publish: async (_topic, data, attributes) => {
+      payloads.push({
+        monitorId: attributes.monitorId,
+        payload: JSON.parse(data.toString()),
+      });
+      return "1";
+    },
+  };
+  return { publisher, payloads };
+}
 
 function rawMonitorRow(
   overrides: Record<string, string | number | boolean | null>,
@@ -64,6 +87,19 @@ describe("sendCheckerTasks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     countPausedMonitorsMock.mockResolvedValue(0);
+    variableRows = [];
+    loadVariablesForDispatchMock.mockImplementation(
+      async ({ workspaceIds }: { workspaceIds: number[] }) => {
+        const byWorkspace = new Map<number, Record<string, string>>();
+        for (const row of variableRows) {
+          if (!workspaceIds.includes(row.workspaceId)) continue;
+          const variables = byWorkspace.get(row.workspaceId) ?? {};
+          variables[row.key] = row.value;
+          byWorkspace.set(row.workspaceId, variables);
+        }
+        return byWorkspace;
+      },
+    );
   });
 
   test("returns skipped when publisher is null", async () => {
@@ -172,6 +208,139 @@ describe("sendCheckerTasks", () => {
     await expect(sendCheckerTasks("1m", { publisher })).rejects.toThrow(
       "all monitor rows failed validation",
     );
+  });
+});
+
+describe("sendCheckerTasks with environment variables", () => {
+  beforeEach(() => {
+    listMonitorRegionStatusesMock.mockResolvedValue([]);
+  });
+
+  test("publishes url, header values and body resolved", async () => {
+    variableRows = [
+      { workspaceId: 7, key: "HOST", value: "api.example.com" },
+      { workspaceId: 7, key: "TOKEN", value: "t0ken" },
+    ];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({
+        id: 1,
+        method: "POST",
+        url: "https://{{HOST}}/health",
+        headers: JSON.stringify([
+          { key: "Authorization", value: "Bearer {{TOKEN}}" },
+          { key: "{{TOKEN}}", value: "name stays" },
+        ]),
+        body: '{"token":"{{TOKEN}}"}',
+      }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    await sendCheckerTasks("1m", { publisher });
+
+    expect(loadVariablesForDispatchMock).toHaveBeenCalledWith({
+      db: {},
+      workspaceIds: [7],
+    });
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]?.payload).toMatchObject({
+      url: "https://api.example.com/health",
+      headers: [
+        { key: "Authorization", value: "Bearer t0ken" },
+        { key: "{{TOKEN}}", value: "name stays" },
+      ],
+      body: '{"token":"t0ken"}',
+    });
+  });
+
+  test("a changed value reaches the next dispatch without touching the monitor", async () => {
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://{{HOST}}/health" }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    variableRows = [{ workspaceId: 7, key: "HOST", value: "old.example.com" }];
+    await sendCheckerTasks("1m", { publisher });
+    variableRows = [{ workspaceId: 7, key: "HOST", value: "new.example.com" }];
+    await sendCheckerTasks("1m", { publisher });
+
+    expect(payloads.map((p) => p.payload.url)).toEqual([
+      "https://old.example.com/health",
+      "https://new.example.com/health",
+    ]);
+  });
+
+  test("reads no variables when no monitor has a placeholder", async () => {
+    variableRows = [{ workspaceId: 7, key: "HOST", value: "api.example.com" }];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://example.com/{{" }),
+      rawMonitorRow({ id: 2, body: "{{ not a key }}" }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    await sendCheckerTasks("1m", { publisher });
+
+    expect(loadVariablesForDispatchMock).not.toHaveBeenCalled();
+    expect(payloads.map((p) => p.payload.url)).toEqual([
+      "https://example.com/{{",
+      "https://example.com",
+    ]);
+  });
+
+  test("publishes an unknown key as written", async () => {
+    variableRows = [{ workspaceId: 7, key: "HOST", value: "api.example.com" }];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://{{HOST}}/{{MISSING}}" }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    await sendCheckerTasks("1m", { publisher });
+
+    expect(payloads[0]?.payload.url).toBe(
+      "https://api.example.com/{{MISSING}}",
+    );
+  });
+
+  test("a monitor never gets another workspace's value", async () => {
+    variableRows = [
+      { workspaceId: 7, key: "HOST", value: "seven.example.com" },
+      { workspaceId: 8, key: "HOST", value: "eight.example.com" },
+      { workspaceId: 8, key: "ONLY_EIGHT", value: "leak" },
+    ];
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({
+        id: 1,
+        workspaceId: 7,
+        url: "https://{{HOST}}/{{ONLY_EIGHT}}",
+      }),
+      rawMonitorRow({ id: 2, workspaceId: 8, url: "https://{{HOST}}/" }),
+      rawMonitorRow({ id: 3, workspaceId: 9, url: "https://{{HOST}}/" }),
+    ]);
+    const { publisher, payloads } = recordingPublisher();
+
+    await sendCheckerTasks("1m", { publisher });
+
+    expect(
+      Object.fromEntries(payloads.map((p) => [p.monitorId, p.payload.url])),
+    ).toEqual({
+      "1": "https://seven.example.com/{{ONLY_EIGHT}}",
+      "2": "https://eight.example.com/",
+      "3": "https://{{HOST}}/",
+    });
+  });
+
+  test("publishes nothing when the variables read fails", async () => {
+    listMonitorsToCheckMock.mockResolvedValue([
+      rawMonitorRow({ id: 1, url: "https://{{HOST}}/" }),
+    ]);
+    loadVariablesForDispatchMock.mockRejectedValueOnce(
+      new Error("SQLITE_BUSY"),
+    );
+    const publish = vi.fn(async () => "1");
+
+    await expect(
+      sendCheckerTasks("1m", { publisher: { publish } }),
+    ).rejects.toThrow("SQLITE_BUSY");
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 

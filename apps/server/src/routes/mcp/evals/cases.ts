@@ -247,6 +247,11 @@ export const cases: EvalCase[] = [
     expectedTool: "list_monitors",
   },
   {
+    id: "select.list_environment_variables",
+    prompt: "Which environment variables can my monitors use?",
+    expectedTool: "list_environment_variables",
+  },
+  {
     id: "prereq.update_maintenance_gets_maintenance_first",
     prompt: "Push maintenance 5 to end at 16:00 UTC today.",
     expectedTool: "get_maintenance",

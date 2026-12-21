@@ -5,12 +5,14 @@ import {
   makeUserCtx,
   withTestTransaction,
 } from "../../../test/helpers";
+import { createEnvironmentVariable } from "../../environment-variable/create";
 import { NotFoundError } from "../../errors";
 import { createMonitor } from "../create";
 import { streamMonitorPreview } from "../stream-monitor-preview";
 
 const originalFetch = globalThis.fetch;
 const originalCronSecret = process.env.CRON_SECRET;
+const probedUrls = new Set<string>();
 
 describe("streamMonitorPreview", () => {
   beforeAll(() => {
@@ -18,7 +20,8 @@ describe("streamMonitorPreview", () => {
     // Stub the Go-checker fetch to a fast in-memory response so the test
     // doesn't hit the real network. Each call returns a minimal success
     // payload that the service generator parses into a CheckResult.
-    globalThis.fetch = (async () => {
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      probedUrls.add(JSON.parse(String(init?.body ?? "{}")).url);
       return new Response(
         JSON.stringify({
           state: "success",
@@ -102,6 +105,38 @@ describe("streamMonitorPreview", () => {
 
       // Should fan out across all available regions
       expect(results.length).toBeGreaterThan(0);
+    });
+  });
+
+  test("probes every region on the resolved url", async () => {
+    const ws = (await createWorkspaceFixture("team")).workspace;
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(ws), db: tx };
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "PREVIEW_HOST", value: "preview.example.com" },
+      });
+      const created = await createMonitor({
+        ctx,
+        input: {
+          name: "preview-variables",
+          jobType: "http",
+          url: "https://{{PREVIEW_HOST}}/health",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: true,
+        },
+      });
+
+      probedUrls.clear();
+      for await (const _ of streamMonitorPreview({
+        ctx,
+        input: { monitorId: created.id },
+      })) {
+        // drain
+      }
+      expect([...probedUrls]).toEqual(["https://preview.example.com/health"]);
     });
   });
 });

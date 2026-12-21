@@ -1,11 +1,13 @@
 import { PubSub, type Topic } from "@google-cloud/pubsub";
 import { getLogger } from "@logtape/logtape";
 import { selectMonitorStatusSchema } from "@openstatus/db/src/schema";
+import { loadVariablesForDispatch } from "@openstatus/services/environment-variable";
 import {
   countPausedMonitors,
   listMonitorRegionStatuses,
   listMonitorsToCheck,
 } from "@openstatus/services/monitor";
+import { monitorHasVariable, resolveCheckerMonitor } from "@openstatus/utils";
 import type { z } from "zod";
 
 import { env } from "../env";
@@ -192,6 +194,19 @@ export async function sendCheckerTasks(
     db,
     monitorIds: monitors.map((m) => m.id),
   });
+  const variableWorkspaceIds = new Set<number>();
+  for (const m of monitors) {
+    if (m.workspaceId !== null && monitorHasVariable(m)) {
+      variableWorkspaceIds.add(m.workspaceId);
+    }
+  }
+  const variablesByWorkspace =
+    variableWorkspaceIds.size > 0
+      ? await loadVariablesForDispatch({
+          db,
+          workspaceIds: [...variableWorkspaceIds],
+        })
+      : null;
 
   const statusMap = new Map<number, z.infer<typeof monitorStatusRowSchema>[]>();
   for (const raw of rawStatuses) {
@@ -209,7 +224,13 @@ export async function sendCheckerTasks(
   }
 
   const taskInputs = buildTaskInputs({
-    monitors,
+    monitors: variablesByWorkspace
+      ? monitors.map((m) =>
+          m.workspaceId === null
+            ? m
+            : resolveCheckerMonitor(m, variablesByWorkspace.get(m.workspaceId)),
+        )
+      : monitors,
     statusesByMonitor: statusMap,
     periodicity,
     timestamp,

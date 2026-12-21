@@ -268,6 +268,14 @@ const tools = [
     ],
   },
   {
+    group: "Environment variables",
+    items: [
+      "list_environment_variables",
+      "create_environment_variable",
+      "update_environment_variable",
+    ],
+  },
+  {
     group: "Workspace",
     items: [
       "get_workspace",

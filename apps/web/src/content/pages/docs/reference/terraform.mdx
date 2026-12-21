@@ -12,6 +12,7 @@ The openstatus Terraform provider lets you manage your monitoring infrastructure
 - Configure notification channels (Slack, PagerDuty, email, webhooks, and more).
 - Create and manage status pages with component groups.
 - Provision private locations and assign monitors to them.
+- Store shared values once as environment variables and reference them in monitors.
 - Import existing resources into Terraform state.
 
 ## Installation
@@ -44,7 +45,7 @@ provider "openstatus" {
 | `api_token` | `string` | Yes      | Your openstatus API token. Can also be set via the `OPENSTATUS_API_TOKEN` environment variable. |
 | `base_url`  | `string` | No       | Base URL for the openstatus API. Defaults to `https://api.openstatus.dev/rpc`. |
 
-The token is an API key from [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys). The provider manages monitors, private locations, notification channels, status pages, components and component groups, so the key needs `monitors:write`, `pages:write` and `notifications:write` (**Custom** in the key form), or **Read & write** (`write`). It does not touch subscribers or status reports.
+The token is an API key from [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys). The provider manages monitors, environment variables, private locations, notification channels, status pages, components and component groups, so the key needs `monitors:write`, `pages:write` and `notifications:write` (**Custom** in the key form), or **Read & write** (`write`). It does not touch subscribers or status reports.
 
 ## Resources
 
@@ -377,6 +378,67 @@ resource "openstatus_icmp_monitor" "gateway" {
 
 ```bash
 terraform import openstatus_icmp_monitor.gateway <monitor_id>
+```
+
+---
+
+### `openstatus_environment_variable`
+
+Manages a workspace [environment variable](/docs/reference/environment-variables): a value that monitors reference as `{{KEY}}` and that is filled in when a check runs.
+
+<Aside>
+This resource needs a provider release that includes it. Check the
+[Terraform Registry](https://registry.terraform.io/providers/openstatusHQ/openstatus/latest) for the version.
+</Aside>
+
+**Arguments:**
+
+| Argument | Type     | Required | Description                                                                                          |
+| :------- | :------- | :------- | :--------------------------------------------------------------------------------------------------- |
+| `key`    | `string` | Yes      | Name of the variable, matching `^[A-Za-z_][A-Za-z0-9_]{0,63}$`. Case-sensitive. Forces replacement if changed. |
+| `value`  | `string` | Yes      | Value filled in for `{{KEY}}` (1–8192 chars). Sensitive.                                             |
+
+**Read-only attributes:** `id` (string, the same as `key`).
+
+`value` is sensitive in Terraform only: openstatus stores it in plaintext, and every workspace member and API key with `monitors:read` can read it. See [Visibility](/docs/reference/environment-variables#visibility).
+
+**`{{KEY}}` and `${...}`:** HCL interpolates `${...}` and passes `{{KEY}}` through untouched. A monitor sends the literal string `{{KEY}}` to openstatus, and openstatus fills in the value when the check runs. `${var.x}` keeps working as before: Terraform fills it in when it applies the plan.
+
+**Example — Token shared by monitors:**
+
+Write the reference through the resource. `"Bearer {{${openstatus_environment_variable.token.key}}}"` renders to `Bearer {{API_TOKEN}}`, and it gives Terraform a dependency on the variable, so the variable is created before the monitor. A monitor that only contains the literal `{{API_TOKEN}}` has no dependency and can run once before its variable exists.
+
+```terraform
+variable "api_token" {
+  type      = string
+  sensitive = true
+}
+
+resource "openstatus_environment_variable" "token" {
+  key   = "API_TOKEN"
+  value = var.api_token
+}
+
+resource "openstatus_http_monitor" "api" {
+  name        = "API Health Check"
+  url         = "https://api.example.com/health"
+  periodicity = "5m"
+  active      = true
+  regions     = ["fly-iad", "fly-ams"]
+
+  headers {
+    key   = "Authorization"
+    value = "Bearer {{${openstatus_environment_variable.token.key}}}"
+  }
+}
+```
+
+Rotating `var.api_token` changes the variable only: the monitor shows no diff. Keep the old token valid for ten minutes after the apply, until [every location has the new value](/docs/reference/environment-variables#when-a-change-takes-effect).
+
+**Import:**
+
+```bash
+terraform import openstatus_environment_variable.token API_TOKEN
 ```
 
 ---
@@ -1003,6 +1065,7 @@ resource "openstatus_status_page_component" "db_component" {
 - **[HTTP Monitor Reference](/docs/reference/http-monitor)** — Detailed specification for HTTP monitor configuration.
 - **[TCP Monitor Reference](/docs/reference/tcp-monitor)** — Detailed specification for TCP monitor configuration.
 - **[DNS Monitor Reference](/docs/reference/dns-monitor)** — Detailed specification for DNS monitor configuration.
+- **[Environment Variables Reference](/docs/reference/environment-variables)** — The `{{KEY}}` syntax, where it resolves and when a change takes effect.
 - **[CLI Reference](/docs/reference/cli-reference)** — Manage monitors using the openstatus command-line interface.
 - **[Terraform Registry](https://registry.terraform.io/providers/openstatusHQ/openstatus/latest)** — Official provider page with version history.
 - **[Provider Source Code](https://github.com/openstatusHQ/terraform-provider-openstatus)** — GitHub repository for the Terraform provider.

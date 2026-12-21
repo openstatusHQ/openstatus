@@ -268,6 +268,18 @@ export const Events = {
     name: "playbook_deleted",
     channel: "playbook",
   },
+  CreateEnvironmentVariable: {
+    name: "environment_variable_created",
+    channel: "environment_variable",
+  },
+  UpdateEnvironmentVariable: {
+    name: "environment_variable_updated",
+    channel: "environment_variable",
+  },
+  DeleteEnvironmentVariable: {
+    name: "environment_variable_deleted",
+    channel: "environment_variable",
+  },
   InviteUser: {
     name: "user_invited",
     channel: "team",

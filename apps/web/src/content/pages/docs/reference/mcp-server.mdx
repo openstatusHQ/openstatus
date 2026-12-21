@@ -55,7 +55,7 @@ Both credentials carry a list of scopes. A scope is a resource group plus `:read
 
 | Group | Covers |
 |---|---|
-| `monitors` | monitors, tags, private locations, monitor incidents, on-demand checks, linking notification channels |
+| `monitors` | monitors, tags, private locations, monitor incidents, on-demand checks, linking notification channels, environment variables |
 | `pages` | status pages, components, component groups, provider import (which also needs `monitors:write` and `incidents:write`) |
 | `incidents` | status reports and their updates, managed incidents, postmortems, maintenance, playbooks |
 | `notifications` | notification channels, webhook endpoints and their deliveries |
@@ -76,7 +76,7 @@ The server only advertises tools the credential can call. Read only sees `list_*
 
 ## Tools
 
-The server exposes 65 tools (63 on plans without the `audit-log` feature), grouped by resource: 60 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
+The server exposes 68 tools (66 on plans without the `audit-log` feature), grouped by resource: 63 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
 
 ### Pages
 
@@ -158,6 +158,18 @@ There is no delete tool: a playbook is deleted in the dashboard. The server inst
 | `get_monitor_summary` | `monitors:read` | Aggregate success/degraded/error counts, p50–p99 latency, and `lastPingAt` over `1d` (default), `7d`, or `14d`. |
 | `list_response_logs`  | `monitors:read` | Recent per-region HTTP check results — request status, status code, latency, attempts — over `1d` (default), `7d`, or `14d`. HTTP monitors only; `limit` ≤ 100. |
 | `get_response_log`    | `monitors:read` | Full detail of one check: URL, attempts, timing breakdown (dns/connect/tls/ttfb/transfer), redacted response headers, error message, assertion results. |
+
+### Environment variables
+
+Workspace variables a monitor references as `{{KEY}}` in its URL, header values and body; the value is filled in when the check runs. See the [Environment variables reference](/docs/reference/environment-variables). These tools never return a value: a tool result lands in the model's context and the client's transcript, and the agent only needs the key.
+
+| Tool                          | Scope | Purpose |
+|-------------------------------|------|---------|
+| `list_environment_variables`  | `monitors:read` | The workspace's variables by `key`, with `createdAt` and `updatedAt`. Values are never returned. |
+| `create_environment_variable` | `monitors:write` | Create a variable from `key` and `value`. Fails when the key is taken. Returns the key and timestamps, never the value. |
+| `update_environment_variable` | `monitors:write` | Replace the `value` of the variable under `key`; the key cannot change. Fails when there is no variable under that key. Returns the key and timestamps, never the value. |
+
+There is no get or delete tool: a variable is read and deleted in the dashboard.
 
 ### Notifications
 

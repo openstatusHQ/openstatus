@@ -173,7 +173,10 @@ Seeded, workspace 1 `love-openstatus`: incident #1 (`/incidents/1`, declared
 by Thibault, commander Max, eight events covering declare, Slack bind, linked
 report #2, a Slack note, a commander change, a mitigation with a note, a
 plain note and a Slack unbind), status reports #1 (resolved) and #2 (linked), maintenances, status pages
-`/status` (page 1, with components) and `/acme` (page 2). Safe to mutate;
+`/status` (page 1, with components) and `/acme` (page 2). Environment
+variables `API_BASE_URL`, `API_TOKEN`, `TENANT_ID` and the unused
+`STAGING_BASE_URL`; the paused monitor #6 "Orders API" (`/monitors/6`) uses
+the first three in its url, `Authorization` header and body. Safe to mutate;
 re-seed to reset.
 
 ## What the script already handles

@@ -64,7 +64,6 @@ message HTTPMonitor {
     (buf.validate.field).string = {
       min_len: 1
       max_len: 2048
-      uri: true
     },
     (gnostic.openapi.v3.property) = {example: {yaml: "https://api.example.com/health"}}
   ];

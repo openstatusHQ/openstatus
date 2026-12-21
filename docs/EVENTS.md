@@ -61,6 +61,7 @@ entry, a row above, and the public reference
 | `invitation` | account administration |
 | `user` | account administration |
 | `api_key` | credentials |
+| `environment_variable` | credentials |
 | `oauth_grant` | credentials |
 | `integration` | account administration |
 | `slack_user` | account administration |

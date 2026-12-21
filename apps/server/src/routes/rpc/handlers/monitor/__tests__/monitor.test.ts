@@ -1,6 +1,7 @@
-import { and, db, eq } from "@openstatus/db";
+import { and, db, eq, like } from "@openstatus/db";
 import {
   auditLog,
+  environmentVariable,
   monitor,
   pageComponent,
   privateLocation,
@@ -835,6 +836,51 @@ describe("MonitorService.CreateHTTPMonitor", () => {
     });
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("MonitorService - templated HTTP url", () => {
+  test("creates and updates a monitor whose url holds a placeholder", async () => {
+    const res = await connectRequest(
+      "CreateHTTPMonitor",
+      {
+        monitor: {
+          name: `${TEST_PREFIX}-templated`,
+          url: "https://{{HOST}}/x",
+          periodicity: "PERIODICITY_10M",
+          method: "HTTP_METHOD_GET",
+        },
+      },
+      { "x-openstatus-key": "1" },
+    );
+    const data = await res.json();
+    const id = data.monitor?.id ? Number(data.monitor.id) : undefined;
+
+    try {
+      expect(res.status).toBe(200);
+      expect(data.monitor.url).toBe("https://{{HOST}}/x");
+
+      const updated = await connectRequest(
+        "UpdateHTTPMonitor",
+        { id: String(id), monitor: { url: "{{BASE_URL}}/health?t={{T}}" } },
+        { "x-openstatus-key": "1" },
+      );
+      expect(updated.status).toBe(200);
+      const [stored] = await db
+        .select({ url: monitor.url })
+        .from(monitor)
+        .where(eq(monitor.id, id ?? -1));
+      expect(stored?.url).toBe("{{BASE_URL}}/health?t={{T}}");
+
+      const garbage = await connectRequest(
+        "UpdateHTTPMonitor",
+        { id: String(id), monitor: { url: "{{ not a url" } },
+        { "x-openstatus-key": "1" },
+      );
+      expect(garbage.status).toBe(400);
+    } finally {
+      if (id) await db.delete(monitor).where(eq(monitor.id, id));
+    }
   });
 });
 
@@ -2087,6 +2133,72 @@ describe("MonitorService.TriggerMonitor", () => {
 
       expect(res.status).toBe(503);
       expect(res.headers.get("error-reason")).toBe("MONITOR_TRIGGER_FAILED");
+    } finally {
+      globalThis.fetch = realFetch;
+      await db.delete(monitorRun).where(eq(monitorRun.monitorId, mon.id));
+      await db.delete(monitor).where(eq(monitor.id, mon.id));
+    }
+  });
+});
+
+describe("MonitorService.TriggerMonitor with environment variables", () => {
+  const KEY_PREFIX = "RPC_TRIGGER_TEST_";
+
+  afterAll(async () => {
+    await db
+      .delete(environmentVariable)
+      .where(
+        and(
+          eq(environmentVariable.workspaceId, 1),
+          like(environmentVariable.key, `${KEY_PREFIX}%`),
+        ),
+      );
+  });
+
+  test("dispatches the url, header values and body resolved", async () => {
+    await db.insert(environmentVariable).values([
+      { workspaceId: 1, key: `${KEY_PREFIX}HOST`, value: "api.example.com" },
+      { workspaceId: 1, key: `${KEY_PREFIX}TOKEN`, value: "t0ken" },
+    ]);
+    const mon = await createMonitor(1, {
+      name: `${TEST_PREFIX}-variables-trigger`,
+      url: `https://{{${KEY_PREFIX}HOST}}/health`,
+      method: "POST",
+      headers: JSON.stringify([
+        { key: "Authorization", value: `Bearer {{${KEY_PREFIX}TOKEN}}` },
+      ]),
+      body: `{"token":"{{${KEY_PREFIX}TOKEN}}","x":"{{${KEY_PREFIX}MISSING}}"}`,
+      periodicity: "10m",
+      active: true,
+      regions: "ams",
+    });
+
+    const realFetch = globalThis.fetch;
+    const bodies: string[] = [];
+    globalThis.fetch = ((_url: string | URL | Request, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ""));
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as typeof fetch;
+
+    try {
+      const res = await connectRequest(
+        "TriggerMonitor",
+        { id: String(mon.id) },
+        { "x-openstatus-key": "1" },
+      );
+
+      expect(res.status).toBe(200);
+      expect(bodies).toHaveLength(1);
+      expect(JSON.parse(bodies[0])).toMatchObject({
+        url: "https://api.example.com/health",
+        headers: [{ key: "Authorization", value: "Bearer t0ken" }],
+        body: `{"token":"t0ken","x":"{{${KEY_PREFIX}MISSING}}"}`,
+      });
+      const [stored] = await db
+        .select({ url: monitor.url })
+        .from(monitor)
+        .where(eq(monitor.id, mon.id));
+      expect(stored?.url).toBe(`https://{{${KEY_PREFIX}HOST}}/health`);
     } finally {
       globalThis.fetch = realFetch;
       await db.delete(monitorRun).where(eq(monitorRun.monitorId, mon.id));

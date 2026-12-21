@@ -1,0 +1,275 @@
+{
+  "_comment": "Shared by packages/utils (resolveVariables, TypeScript) and apps/private-location (Go). Both suites run every case; add a case here when either resolver changes. context is \"plain\" (url, body) or \"header\" (header and OTel header values).",
+  "cases": [
+    {
+      "name": "known key",
+      "text": "https://{{HOST}}/health",
+      "variables": { "HOST": "api.example.com" },
+      "context": "plain",
+      "expected": "https://api.example.com/health"
+    },
+    {
+      "name": "unknown key stays as written",
+      "text": "https://{{HOST}}/health",
+      "variables": { "OTHER": "x" },
+      "context": "plain",
+      "expected": "https://{{HOST}}/health"
+    },
+    {
+      "name": "no variables",
+      "text": "https://{{HOST}}/health",
+      "variables": {},
+      "context": "plain",
+      "expected": "https://{{HOST}}/health"
+    },
+    {
+      "name": "spaces inside the braces are not a placeholder",
+      "text": "{{ HOST }}|{{  HOST  }}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{ HOST }}|{{  HOST  }}"
+    },
+    {
+      "name": "leading space only is not a placeholder",
+      "text": "{{ HOST}}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{ HOST}}"
+    },
+    {
+      "name": "trailing space only is not a placeholder",
+      "text": "{{HOST }}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{HOST }}"
+    },
+    {
+      "name": "tab inside the braces is not a placeholder",
+      "text": "{{\tHOST}}|{{HOST\t}}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{\tHOST}}|{{HOST\t}}"
+    },
+    {
+      "name": "newline inside the braces is not a placeholder",
+      "text": "{{\nHOST}}|{{HOST\n}}|{{\r\nHOST\r\n}}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{\nHOST}}|{{HOST\n}}|{{\r\nHOST\r\n}}"
+    },
+    {
+      "name": "spaced form stays while a strict placeholder beside it resolves",
+      "text": "{{ HOST }}/{{HOST}}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{ HOST }}/h"
+    },
+    {
+      "name": "non-breaking space inside the braces is not a placeholder",
+      "text": "{{\u00a0HOST}}",
+      "variables": { "HOST": "h" },
+      "context": "plain",
+      "expected": "{{\u00a0HOST}}"
+    },
+    {
+      "name": "case sensitive",
+      "text": "{{host}} {{HOST}}",
+      "variables": { "HOST": "upper" },
+      "context": "plain",
+      "expected": "{{host}} upper"
+    },
+    {
+      "name": "lowercase and leading underscore keys",
+      "text": "{{base_url}}/{{_private}}/{{_}}",
+      "variables": { "base_url": "a", "_private": "b", "_": "c" },
+      "context": "plain",
+      "expected": "a/b/c"
+    },
+    {
+      "name": "key starting with a digit is not a placeholder",
+      "text": "{{1KEY}}",
+      "variables": { "1KEY": "x" },
+      "context": "plain",
+      "expected": "{{1KEY}}"
+    },
+    {
+      "name": "key with a dash is not a placeholder",
+      "text": "{{MY-KEY}}",
+      "variables": { "MY-KEY": "x" },
+      "context": "plain",
+      "expected": "{{MY-KEY}}"
+    },
+    {
+      "name": "64 character key",
+      "text": "{{AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}}",
+      "variables": {
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA": "x"
+      },
+      "context": "plain",
+      "expected": "x"
+    },
+    {
+      "name": "65 character key is not a placeholder",
+      "text": "{{AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}}",
+      "variables": {
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA": "x"
+      },
+      "context": "plain",
+      "expected": "{{AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}}"
+    },
+    {
+      "name": "prototype members stay literal",
+      "text": "{{constructor}} {{__proto__}} {{toString}} {{hasOwnProperty}}",
+      "variables": { "OTHER": "x" },
+      "context": "plain",
+      "expected": "{{constructor}} {{__proto__}} {{toString}} {{hasOwnProperty}}"
+    },
+    {
+      "name": "own key named like a prototype member resolves",
+      "text": "{{constructor}}",
+      "variables": { "constructor": "own" },
+      "context": "plain",
+      "expected": "own"
+    },
+    {
+      "name": "own key named __proto__ resolves",
+      "text": "{{__proto__}}",
+      "variables": { "__proto__": "own" },
+      "context": "plain",
+      "expected": "own"
+    },
+    {
+      "name": "empty value stays as written",
+      "text": "a{{EMPTY}}b",
+      "variables": { "EMPTY": "" },
+      "context": "plain",
+      "expected": "a{{EMPTY}}b"
+    },
+    {
+      "name": "single pass: a value containing a placeholder is not resolved again",
+      "text": "{{A}}",
+      "variables": { "A": "{{B}}", "B": "b" },
+      "context": "plain",
+      "expected": "{{B}}"
+    },
+    {
+      "name": "replacement patterns in a value are inserted literally",
+      "text": "x={{A}}",
+      "variables": { "A": "$& $1 $$ $` $'" },
+      "context": "plain",
+      "expected": "x=$& $1 $$ $` $'"
+    },
+    {
+      "name": "several placeholders and repeats",
+      "text": "{{A}}-{{B}}-{{A}}",
+      "variables": { "A": "1", "B": "2" },
+      "context": "plain",
+      "expected": "1-2-1"
+    },
+    {
+      "name": "triple braces resolve the inner placeholder",
+      "text": "{{{A}}}",
+      "variables": { "A": "1" },
+      "context": "plain",
+      "expected": "{1}"
+    },
+    {
+      "name": "bare braces are not a placeholder",
+      "text": "{{ }} {{}} {{A} {A}} {{ A B }}",
+      "variables": { "A": "1" },
+      "context": "plain",
+      "expected": "{{ }} {{}} {{A} {A}} {{ A B }}"
+    },
+    {
+      "name": "dollar-brace syntax is not a placeholder",
+      "text": "${A} $${A}",
+      "variables": { "A": "1" },
+      "context": "plain",
+      "expected": "${A} $${A}"
+    },
+    {
+      "name": "unicode value",
+      "text": "{{A}}",
+      "variables": { "A": "h\u00e9llo \ud83d\ude00" },
+      "context": "plain",
+      "expected": "h\u00e9llo \ud83d\ude00"
+    },
+    {
+      "name": "line break inserted into plain text",
+      "text": "{\"a\":\"{{A}}\"}",
+      "variables": { "A": "one\ntwo" },
+      "context": "plain",
+      "expected": "{\"a\":\"one\ntwo\"}"
+    },
+    {
+      "name": "header: spaced placeholder stays as written",
+      "text": "Bearer {{ TOKEN }}",
+      "variables": { "TOKEN": "abc" },
+      "context": "header",
+      "expected": "Bearer {{ TOKEN }}"
+    },
+    {
+      "name": "header: known key",
+      "text": "Bearer {{TOKEN}}",
+      "variables": { "TOKEN": "abc" },
+      "context": "header",
+      "expected": "Bearer abc"
+    },
+    {
+      "name": "header: line feed is refused",
+      "text": "Bearer {{TOKEN}}",
+      "variables": { "TOKEN": "abc\nX-Injected: 1" },
+      "context": "header",
+      "expected": "Bearer {{TOKEN}}"
+    },
+    {
+      "name": "header: carriage return is refused",
+      "text": "{{TOKEN}}",
+      "variables": { "TOKEN": "abc\r" },
+      "context": "header",
+      "expected": "{{TOKEN}}"
+    },
+    {
+      "name": "header: tab is refused",
+      "text": "{{TOKEN}}",
+      "variables": { "TOKEN": "a\tb" },
+      "context": "header",
+      "expected": "{{TOKEN}}"
+    },
+    {
+      "name": "header: NUL is refused",
+      "text": "{{TOKEN}}",
+      "variables": { "TOKEN": "a\u0000b" },
+      "context": "header",
+      "expected": "{{TOKEN}}"
+    },
+    {
+      "name": "header: DEL is refused",
+      "text": "{{TOKEN}}",
+      "variables": { "TOKEN": "a\u007fb" },
+      "context": "header",
+      "expected": "{{TOKEN}}"
+    },
+    {
+      "name": "header: other placeholders in the same value still resolve",
+      "text": "{{USER}}:{{TOKEN}}",
+      "variables": { "USER": "me", "TOKEN": "bad\nvalue" },
+      "context": "header",
+      "expected": "me:{{TOKEN}}"
+    },
+    {
+      "name": "header: space and unicode are allowed",
+      "text": "{{A}}",
+      "variables": { "A": "a b \u00e9" },
+      "context": "header",
+      "expected": "a b \u00e9"
+    },
+    {
+      "name": "header: unknown key stays as written",
+      "text": "{{MISSING}}",
+      "variables": { "A": "1" },
+      "context": "header",
+      "expected": "{{MISSING}}"
+    }
+  ]
+}

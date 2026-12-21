@@ -276,6 +276,12 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
+const environmentVariableActions = [
+  action("environment_variable.create", "environment_variable", intId),
+  action("environment_variable.update", "environment_variable", intId),
+  action("environment_variable.delete", "environment_variable", intId),
+] as const;
+
 const privateLocationActions = [
   action("private_location.create", "private_location", intId, {
     optionalMetadata: true,
@@ -329,6 +335,7 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
+  ...environmentVariableActions,
   ...ssoActions,
 ]);
 
