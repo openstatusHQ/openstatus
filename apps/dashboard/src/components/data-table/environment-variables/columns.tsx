@@ -53,7 +53,7 @@ export const columns: ColumnDef<EnvironmentVariable>[] = [
     enableHiding: false,
     cell: ({ row }) => {
       const user = row.original.updatedByUser ?? row.original.createdByUser;
-      if (!user) return <TableCellEmpty>—</TableCellEmpty>;
+      if (!user) return <TableCellEmpty label="Unknown user" />;
       const name = user.name ?? user.email ?? "Unknown";
       return (
         <TableCellActor>

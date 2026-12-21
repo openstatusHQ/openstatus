@@ -39,7 +39,7 @@ export function FormSheetEnvironmentVariable({
       </FormSheetTrigger>
       <FormSheetContent>
         <FormSheetHeader>
-          <FormSheetTitle>Environment Variable</FormSheetTitle>
+          <FormSheetTitle>Environment variable</FormSheetTitle>
           <FormSheetDescription>
             {editing
               ? "Monitors that reference this key use the new value from their next run."

@@ -6,6 +6,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 
+import { CreateButton } from "@/components/common/button/create";
 import {
   EmptyStateActions,
   EmptyStateDescription,
@@ -76,9 +77,9 @@ export function Client() {
         </SectionHeader>
         <SectionHeaderActions>
           {createSheet(
-            <Button data-section="action" size="sm" disabled={limitReached}>
+            <CreateButton disabled={limitReached}>
               Create variable
-            </Button>,
+            </CreateButton>,
           )}
         </SectionHeaderActions>
       </SectionHeaderRow>
