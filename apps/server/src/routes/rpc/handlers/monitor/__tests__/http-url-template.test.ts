@@ -7,6 +7,8 @@ import {
 } from "@openstatus/proto/monitor/v1";
 import { describe, expect, test } from "vitest";
 
+import { validateMonitorPatchBounds } from "../validators";
+
 const validator = createValidator();
 
 function request(url: string) {
@@ -44,5 +46,27 @@ describe("CreateHTTPMonitorRequest url", () => {
         request(`https://example.com/${"a".repeat(2048)}`),
       ).kind,
     ).toBe("invalid");
+  });
+});
+
+describe("gRPC target", () => {
+  const validate = (uri: string) =>
+    validateMonitorPatchBounds({ uri }, { jobType: "grpc" });
+
+  test("accepts a placeholder host with a numeric port", () => {
+    expect(() => validate("{{HOST}}:443")).not.toThrow();
+  });
+
+  test("says a placeholder port is not allowed", () => {
+    expect(() => validate("{{HOST}}:{{PORT}}")).toThrow(
+      /placeholder is allowed in the host only/,
+    );
+    expect(() => validate("example.com:{{PORT}}")).toThrow(
+      /placeholder is allowed in the host only/,
+    );
+  });
+
+  test("keeps the format message for other invalid targets", () => {
+    expect(() => validate("example.com")).toThrow(/host:port format/);
   });
 });
