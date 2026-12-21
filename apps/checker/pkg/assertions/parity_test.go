@@ -19,6 +19,7 @@ type parityCase struct {
 	Compare string                `json:"compare"`
 	Target  json.RawMessage       `json:"target"`
 	Key     string                `json:"key"`
+	Path    string                `json:"path"`
 	Input   struct {
 		Status  int64             `json:"status"`
 		Body    string            `json:"body"`
@@ -46,6 +47,11 @@ func (c parityCase) evaluate(t *testing.T) bool {
 			t.Fatalf("headers: %v", err)
 		}
 		return HeaderTarget{Comparator: request.StringComparator(c.Compare), Target: c.stringTarget(t), Key: c.Key}.HeaderEvaluate(string(headers))
+	case request.AssertionJsonBody:
+		return JsonBodyTarget{
+			StringTargetType: StringTargetType{Comparator: request.StringComparator(c.Compare), Target: c.stringTarget(t)},
+			Path:             c.Path,
+		}.JsonBodyEvaluate(c.Input.Body)
 	case request.AssertionDnsRecord:
 		return RecordTarget{Comparator: request.RecordComparator(c.Compare), Target: c.stringTarget(t), Key: request.Record(c.Key)}.RecordEvaluate(c.Input.Records)
 	}

@@ -314,7 +314,11 @@ func EvaluateHTTPAssertions(raw []json.RawMessage, data PingData, res checker.Re
 			}
 			isSuccessful = isSuccessful && target.StatusEvaluate(int64(res.Status))
 		case request.AssertionJsonBody:
-			// TODO: Implement JSON body assertion
+			var target assertions.JsonBodyTarget
+			if err := json.Unmarshal(a, &target); err != nil {
+				return false, fmt.Errorf("unable to unmarshal JsonBodyTarget: %w", err)
+			}
+			isSuccessful = isSuccessful && target.JsonBodyEvaluate(data.Body)
 		default:
 			fmt.Println("unknown assertion type: ", assert.AssertionType)
 			// TODO: Handle unknown assertion type
