@@ -16,7 +16,7 @@ Variables are resolved in:
 
 Type `{{` in any of these fields in the monitor form to pick a key from a list.
 
-Change a value and the next run of every monitor that references it uses the new one, without touching the monitor. Cloud checks pick it up within about a minute, private locations within ten. A key the workspace does not have stays in the request as written, and the monitor form warns about it.
+Change a value and every monitor that references it uses the new one, without touching the monitor. Cloud checks pick it up within about a minute, private locations within ten minutes, when they refresh their configuration. A key the workspace does not have stays in the request as written, and the monitor form warns about it.
 
 HCL and YAML pass `{{KEY}}` through untouched, so Terraform and CLI monitors can reference a variable today, and it does not clash with `${...}`. An [`openstatus_environment_variable`](/docs/reference/terraform#openstatus_environment_variable) resource to manage the value itself comes with a provider release.
 

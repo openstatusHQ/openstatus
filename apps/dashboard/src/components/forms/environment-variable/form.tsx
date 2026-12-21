@@ -141,13 +141,14 @@ export function FormEnvironmentVariable({
                     {...field}
                   />
                 </FormControl>
-                {field.value && !isHeaderSafeValue(field.value) ? (
-                  <FormDescription>
-                    Contains a line break or another control character: it works
-                    in a URL or body, but a header keeps {"{{KEY}}"} as written.
-                  </FormDescription>
-                ) : null}
                 <FormDescription>
+                  {field.value && !isHeaderSafeValue(field.value) ? (
+                    <>
+                      Contains a line break or another control character: it
+                      works in a URL or body, but a header keeps {"{{KEY}}"} as
+                      written.{" "}
+                    </>
+                  ) : null}
                   Inserted exactly as written. Every workspace member can see
                   it, so it is no more hidden than a value typed into a monitor.
                 </FormDescription>

@@ -25,7 +25,6 @@ import {
   Schedule,
   Server,
   Speed,
-  Warning,
 } from "@openstatus/icons";
 import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
 import { Icon } from "@openstatus/ui/components/custom/icon";
@@ -82,7 +81,6 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Link } from "@/components/common/link/link";
-import { Note } from "@/components/common/note/note";
 import {
   FormCard,
   FormCardContent,
@@ -116,13 +114,11 @@ import {
   FormRadioCardsContact,
 } from "@/components/content/form/parts";
 import { variableSuggestions } from "@/lib/environment-variable-suggestions";
-import {
-  type MonitorVariableWarnings,
-  monitorVariableWarnings,
-} from "@/lib/environment-variable-warnings";
+import { monitorVariableWarnings } from "@/lib/environment-variable-warnings";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { HeartbeatDurationInput } from "./heartbeat-duration-input";
+import { VariableWarning, VariablesLink } from "./variable-warning";
 
 const TYPES = ["http", "tcp", "dns", "icmp", "grpc", "heartbeat"] as const;
 const GRPC_TLS_LABELS = {
@@ -208,15 +204,6 @@ const schema = z
 
 type FormValues = z.input<typeof schema>;
 
-// a new tab, so a half-filled monitor form is not left behind
-function VariablesLink() {
-  return (
-    <Link href="/environment-variables" target="_blank" rel="noreferrer">
-      environment variable
-    </Link>
-  );
-}
-
 function CreateVariableLink() {
   return (
     <Link href="/environment-variables" target="_blank" rel="noreferrer">
@@ -230,47 +217,6 @@ function VariableHint() {
     <FormDescription>
       Use {"{{KEY}}"} to insert an <VariablesLink />.
     </FormDescription>
-  );
-}
-
-function KeyList({ keys }: { keys: string[] }) {
-  return keys.map((key, index) => (
-    <Text key={key} tone="foreground" font="mono">
-      {index > 0 ? ", " : null}
-      {`{{${key}}}`}
-    </Text>
-  ));
-}
-
-function VariableWarning({ warnings }: { warnings: MonitorVariableWarnings }) {
-  if (!warnings.unknown.length && !warnings.unsafeHeader.length) return null;
-  return (
-    <>
-      <FormCardSeparator />
-      <FormCardContent grid="1">
-        {warnings.unknown.length ? (
-          <Note color="warning" size="sm" id="monitor-variable-unknown">
-            <Warning />
-            <Text>
-              <KeyList keys={warnings.unknown} />{" "}
-              {warnings.unknown.length === 1 ? "is not" : "are not"} an{" "}
-              <VariablesLink /> in this workspace and will be sent as written.
-            </Text>
-          </Note>
-        ) : null}
-        {warnings.unsafeHeader.length ? (
-          <Note color="warning" size="sm" id="monitor-variable-unsafe-header">
-            <Warning />
-            <Text>
-              <KeyList keys={warnings.unsafeHeader} />{" "}
-              {warnings.unsafeHeader.length === 1 ? "contains" : "contain"} a
-              line break or another control character, so a header keeps it as
-              written.
-            </Text>
-          </Note>
-        ) : null}
-      </FormCardContent>
-    </>
   );
 }
 
@@ -1303,7 +1249,7 @@ export function FormGeneral({
               </FormCardContent>
             </>
           )}
-          <VariableWarning warnings={variableWarnings} />
+          <VariableWarning warnings={variableWarnings} idPrefix="monitor" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}

@@ -12,7 +12,7 @@ The openstatus Terraform provider lets you manage your monitoring infrastructure
 - Configure notification channels (Slack, PagerDuty, email, webhooks, and more).
 - Create and manage status pages with component groups.
 - Provision private locations and assign monitors to them.
-- Store shared values once as environment variables and reference them in monitors.
+- Reference workspace environment variables as `{{KEY}}` in monitors.
 - Import existing resources into Terraform state.
 
 ## Installation
@@ -45,7 +45,7 @@ provider "openstatus" {
 | `api_token` | `string` | Yes      | Your openstatus API token. Can also be set via the `OPENSTATUS_API_TOKEN` environment variable. |
 | `base_url`  | `string` | No       | Base URL for the openstatus API. Defaults to `https://api.openstatus.dev/rpc`. |
 
-The token is an API key from [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys). The provider manages monitors, environment variables, private locations, notification channels, status pages, components and component groups, so the key needs `monitors:write`, `pages:write` and `notifications:write` (**Custom** in the key form), or **Read & write** (`write`). It does not touch subscribers or status reports.
+The token is an API key from [**Developers > API Keys**](https://app.openstatus.dev/developers/api-keys). The provider manages monitors, private locations, notification channels, status pages, components and component groups, so the key needs `monitors:write`, `pages:write` and `notifications:write` (**Custom** in the key form), or **Read & write** (`write`). It does not touch subscribers or status reports.
 
 ## Resources
 

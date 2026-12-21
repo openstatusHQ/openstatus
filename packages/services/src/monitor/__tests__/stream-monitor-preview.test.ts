@@ -12,7 +12,7 @@ import { streamMonitorPreview } from "../stream-monitor-preview";
 
 const originalFetch = globalThis.fetch;
 const originalCronSecret = process.env.CRON_SECRET;
-const probedUrls = new Set<string>();
+const probedUrls: string[] = [];
 
 describe("streamMonitorPreview", () => {
   beforeAll(() => {
@@ -21,7 +21,7 @@ describe("streamMonitorPreview", () => {
     // doesn't hit the real network. Each call returns a minimal success
     // payload that the service generator parses into a CheckResult.
     globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
-      probedUrls.add(JSON.parse(String(init?.body ?? "{}")).url);
+      probedUrls.push(JSON.parse(String(init?.body ?? "{}")).url);
       return new Response(
         JSON.stringify({
           state: "success",
@@ -129,14 +129,19 @@ describe("streamMonitorPreview", () => {
         },
       });
 
-      probedUrls.clear();
+      probedUrls.length = 0;
+      let results = 0;
       for await (const _ of streamMonitorPreview({
         ctx,
         input: { monitorId: created.id },
       })) {
-        // drain
+        results++;
       }
-      expect([...probedUrls]).toEqual(["https://preview.example.com/health"]);
+      expect(probedUrls).toHaveLength(results);
+      expect(probedUrls.length).toBeGreaterThan(1);
+      for (const url of probedUrls) {
+        expect(url).toBe("https://preview.example.com/health");
+      }
     });
   });
 });

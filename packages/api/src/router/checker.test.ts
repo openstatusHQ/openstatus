@@ -334,22 +334,30 @@ describe("environment variables in a test", () => {
   });
 
   test("resolves the target of the other job types", async () => {
-    const tcp = recordChecker({ state: "success", region: "ams", latency: 1 });
-    await testTcp({ url: "{{HOST}}:443", region: "ams" }, variables).catch(
-      () => {},
-    );
+    const tcp = recordChecker({
+      state: "success",
+      region: "ams",
+      timestamp: 1_700_000_000_000,
+      timing: { tcpStart: 1, tcpDone: 2 },
+      latency: 1,
+    });
+    await expect(
+      testTcp({ url: "{{HOST}}:443", region: "ams" }, variables),
+    ).resolves.toMatchObject({ state: "success" });
     expect(tcp[0]).toEqual({ uri: "api.example.com:443" });
 
-    const grpc = recordChecker({ state: "success", region: "ams" });
-    await testGrpc(
-      {
-        url: "{{HOST}}:443",
-        tls: "tls",
-        headers: [{ key: "x-token", value: "{{TOKEN}}" }],
-        region: "ams",
-      },
-      variables,
-    ).catch(() => {});
+    const grpc = recordChecker(completedResponse({ servingStatus: "SERVING" }));
+    await expect(
+      testGrpc(
+        {
+          url: "{{HOST}}:443",
+          tls: "tls",
+          headers: [{ key: "x-token", value: "{{TOKEN}}" }],
+          region: "ams",
+        },
+        variables,
+      ),
+    ).resolves.toMatchObject({ state: "success" });
     expect(grpc[0]).toMatchObject({
       uri: "api.example.com:443",
       headers: { "x-token": "t0ken" },

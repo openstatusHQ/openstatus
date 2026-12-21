@@ -17,7 +17,7 @@ clean:
 
 test:
 	echo "Running tests..."
-	go test ./... -v
+	go test ./... -v -count=1
 
 pubsub-gate monitor workspace:
     go run ./scripts/pubsub-gate -monitor-id {{monitor}} -workspace-id {{workspace}}

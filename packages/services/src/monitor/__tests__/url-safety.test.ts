@@ -166,6 +166,40 @@ describe("monitor url SSRF guard", () => {
     });
   });
 
+  test("a placeholder outside the host does not exempt a private host", async () => {
+    for (const url of [
+      "http://127.0.0.1/?t={{T}}",
+      "http://169.254.169.254/{{P}}",
+      "http://{{USER}}:{{PASS}}@10.0.0.1/",
+      "http://127.0.0.1\\{{P}}",
+    ]) {
+      await withTestTransaction(async (tx) => {
+        await expect(
+          createMonitor({ ctx: { ...ctx, db: tx }, input: httpInput(url) }),
+        ).rejects.toThrow(
+          "URL targets a private or internal address, which is not allowed.",
+        );
+      });
+    }
+  });
+
+  test("a placeholder in the host or port, or before the host, saves", async () => {
+    for (const url of [
+      "https://{{HOST}}/health",
+      "{{BASE_URL}}/health",
+      "https://example.com/x?token={{TOKEN}}",
+      "https://example.com:{{PORT}}/x",
+    ]) {
+      await withTestTransaction(async (tx) => {
+        const created = await createMonitor({
+          ctx: { ...ctx, db: tx },
+          input: httpInput(url),
+        });
+        expect(created.url).toBe(url);
+      });
+    }
+  });
+
   test("a url without a well-formed placeholder is still checked", async () => {
     for (const url of [
       "{{ not a url",

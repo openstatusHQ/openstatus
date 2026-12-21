@@ -1,4 +1,4 @@
-import { and, db, eq, like } from "@openstatus/db";
+import { and, db, eq, inArray } from "@openstatus/db";
 import {
   auditLog,
   environmentVariable,
@@ -2150,7 +2150,10 @@ describe("MonitorService.TriggerMonitor with environment variables", () => {
       .where(
         and(
           eq(environmentVariable.workspaceId, 1),
-          like(environmentVariable.key, `${KEY_PREFIX}%`),
+          inArray(environmentVariable.key, [
+            `${KEY_PREFIX}HOST`,
+            `${KEY_PREFIX}TOKEN`,
+          ]),
         ),
       );
   });

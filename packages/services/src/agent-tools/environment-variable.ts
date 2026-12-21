@@ -115,7 +115,7 @@ export const updateEnvironmentVariableTool: AgentTool<
 > = {
   name: "update_environment_variable",
   description:
-    "Replace the value of an existing workspace environment variable. AUDIT-LOGGED; every monitor that references {{KEY}} uses the new value from its next check. Fails when the workspace has no variable under that key; that is create_environment_variable. The result carries the key, never the value.",
+    "Replace the value of an existing workspace environment variable. AUDIT-LOGGED; every monitor that references {{KEY}} uses the new value, from cloud checks within about a minute and from private locations within ten minutes. Fails when the workspace has no variable under that key; that is create_environment_variable. The result carries the key, never the value.",
   scope: "monitors:write",
   destructive: true,
   inputSchema: UpdateEnvironmentVariableInput,

@@ -36,7 +36,10 @@ import {
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { variableSuggestions } from "@/lib/environment-variable-suggestions";
+import { headerVariableWarnings } from "@/lib/environment-variable-warnings";
 import { useTRPC } from "@/lib/trpc/client";
+
+import { VariableWarning } from "./variable-warning";
 
 // TODO: add headers
 
@@ -81,6 +84,10 @@ export function FormOtel({
       </Link>
     ),
   };
+  const variableWarnings = headerVariableWarnings(
+    form.watch("headers")?.map((header) => header.value) ?? [],
+    variables,
+  );
 
   function submitAction(values: FormValues) {
     if (isPending) return;
@@ -206,6 +213,7 @@ export function FormOtel({
               </FormDescription>
             </FormCardItem>
           </FormCardContent>
+          <VariableWarning warnings={variableWarnings} idPrefix="otel" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}

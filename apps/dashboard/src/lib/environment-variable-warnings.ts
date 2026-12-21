@@ -48,3 +48,21 @@ export function monitorVariableWarnings(
     ),
   };
 }
+
+/** What a form of header values alone (the OTel exporter) warns about. */
+export function headerVariableWarnings(
+  headerValues: ReadonlyArray<string | null | undefined>,
+  variables: ReadonlyArray<{ key: string; value: string }> | undefined,
+): MonitorVariableWarnings {
+  if (!variables) return { unknown: [], unsafeHeader: [] };
+  return {
+    unknown: unknownVariables(
+      headerValues,
+      variables.map((v) => v.key),
+    ),
+    unsafeHeader: unsafeHeaderVariables(
+      headerValues,
+      Object.fromEntries(variables.map((v) => [v.key, v.value])),
+    ),
+  };
+}

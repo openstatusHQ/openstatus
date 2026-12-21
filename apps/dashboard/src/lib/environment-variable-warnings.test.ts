@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { monitorVariableWarnings } from "./environment-variable-warnings";
+import {
+  headerVariableWarnings,
+  monitorVariableWarnings,
+} from "./environment-variable-warnings";
 
 const variables = [
   { key: "BASE_URL", value: "https://api.example.com" },
@@ -119,5 +122,27 @@ describe("monitorVariableWarnings", () => {
         monitorVariableWarnings({ type, url: "{{MISSING}}" }, variables),
       ).toEqual({ unknown: [], unsafeHeader: [] });
     }
+  });
+});
+
+describe("headerVariableWarnings", () => {
+  it("is empty while the variables are loading", () => {
+    expect(headerVariableWarnings(["{{MISSING}}"], undefined)).toEqual({
+      unknown: [],
+      unsafeHeader: [],
+    });
+  });
+
+  it("names an unknown key in a header value", () => {
+    expect(
+      headerVariableWarnings(["Bearer {{TOKEN}}", "{{MISSING}}"], variables),
+    ).toEqual({ unknown: ["MISSING"], unsafeHeader: [] });
+  });
+
+  it("names a known key whose value has a line break", () => {
+    expect(headerVariableWarnings(["{{MULTILINE}}"], variables)).toEqual({
+      unknown: [],
+      unsafeHeader: ["MULTILINE"],
+    });
   });
 });
