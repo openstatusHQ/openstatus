@@ -40,9 +40,15 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import {
+  createContext,
+  createSql,
+  loadPlaywright,
+  newContext,
+} from "./e2e/driver/index.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tutorialsDir = join(repo, "scripts", "tutorials");
@@ -130,30 +136,7 @@ const showCursor = !remotion && !flags["no-cursor"];
 const fps = 30;
 const out = resolve(flags.out ?? ".recordings");
 
-// The repo pins playwright in apps/screenshot-service; a global install also works.
-async function loadPlaywright() {
-  try {
-    return await import("playwright");
-  } catch {
-    const req = createRequire(
-      join(repo, "apps/screenshot-service/package.json"),
-    );
-    return req("playwright");
-  }
-}
-
-async function sql(statements) {
-  const res = await fetch(db, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ statements }),
-  });
-  if (!res.ok) throw new Error(`sqld ${res.status} at ${db}`);
-  return (await res.json()).map((r) => {
-    if (r.error) throw new Error(r.error.message);
-    return r.results;
-  });
-}
+const sql = createSql(db);
 
 // Loaded before the browser starts, so a broken tutorial or a missing service
 // fails in a second instead of half-way through a recording.
@@ -200,18 +183,6 @@ if (!probe || (APPS[app].probe && probe.status !== 200)) {
   );
   process.exit(1);
 }
-
-const hideDevChrome = () => {
-  const mount = () => {
-    const style = document.createElement("style");
-    // Next's overlay, the dashboard's breakpoint badge and the status page's
-    // dev-only settings button (it has no slot to select it by).
-    style.textContent = `nextjs-portal, [data-slot=tailwind-indicator], div.fixed.right-4.bottom-4.z-50 { display: none !important; }`;
-    document.head.appendChild(style);
-  };
-  if (document.head) mount();
-  else addEventListener("DOMContentLoaded", mount);
-};
 
 // Fake cursor: headless capture has none. Position survives full navigations.
 const cursorScript = () => {
@@ -268,7 +239,7 @@ const cursorScript = () => {
   else addEventListener("DOMContentLoaded", mount);
 };
 
-const { chromium } = await loadPlaywright();
+const { chromium } = loadPlaywright();
 // Chromium ignores HTTPS_PROXY; external images (avatars, favicons) need it.
 const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
 // The headless shell screencasts at 1x unless the scale factor is forced.
@@ -278,30 +249,18 @@ const browser = await chromium.launch({
 });
 const tmp = join(out, `.tmp-${process.pid}`);
 mkdirSync(tmp, { recursive: true });
-const context = await browser.newContext({
-  baseURL: base,
+const context = await newContext(browser, {
+  base,
+  theme,
+  token: flags.token,
+  workspace: flags.workspace,
   viewport: { width, height },
   deviceScaleFactor: scale,
-  colorScheme: theme,
   // The story's clock reads in UTC, as the Slack messages beside it do.
   ...(clock && { timezoneId: "UTC" }),
 });
 // Date.now() and new Date() show the story's time; timers keep running.
 if (clock) await context.clock.setFixedTime(clock);
-await context.addCookies([
-  {
-    name: "authjs.session-token",
-    value: flags.token ?? "seed-session-max",
-    url: base,
-  },
-  {
-    name: "workspace-slug",
-    value: flags.workspace ?? "love-openstatus",
-    url: base,
-  },
-]);
-await context.addInitScript((t) => localStorage.setItem("theme", t), theme);
-await context.addInitScript(hideDevChrome);
 if (showCursor) await context.addInitScript(cursorScript);
 
 const page = await context.newPage();
@@ -405,41 +364,9 @@ async function moveTo(locator) {
 
 const rect = (box) => [box.x, box.y, box.width, box.height];
 
-// A broken image in a tutorial is worse than no tutorial: fail the run.
-async function settle() {
-  await page.waitForFunction(
-    () => [...document.images].every((img) => img.complete),
-    null,
-    { timeout: 15000 },
-  );
-  // Off-canvas panels (collapsed right sidebar) keep their images in the DOM,
-  // shifted sideways; below-the-fold images still count, a scroll shows them.
-  const broken = await page.evaluate(() =>
-    [...document.images]
-      .filter((img) => {
-        if (img.naturalWidth !== 0) return false;
-        if (!img.checkVisibility({ visibilityProperty: true })) return false;
-        const r = img.getBoundingClientRect();
-        return r.width > 0 && r.right > 0 && r.left < innerWidth;
-      })
-      .map((img) => img.currentSrc || img.src),
-  );
-  if (broken.length)
-    throw new Error(
-      `images failed to load:\n  ${[...new Set(broken)].join("\n  ")}`,
-    );
-}
-
-const rec = {
-  page,
-  sql,
+const recordMode = {
   wait,
   moveTo,
-  settle,
-  async goto(path) {
-    await page.goto(path, { waitUntil: "networkidle" });
-    await settle();
-  },
   async click(locator) {
     const box = await moveTo(locator);
     await wait(250);
@@ -465,17 +392,9 @@ const rec = {
     await wait(ms);
     log({ type: "look", t, t1: now(), box: rect(box) });
   },
-  // Fail the run unless the app confirms the action, e.g. a "Saved" toast.
-  async expect(text) {
-    await page.getByText(text, { exact: true }).first().waitFor();
-  },
   // Caption for what follows; ignored by the plain MP4.
   step(label) {
     log({ type: "step", t: now(), label });
-  },
-  // Compile routes in Next dev before the camera rolls, not mid-click.
-  async warm(paths) {
-    for (const path of paths) await context.request.get(path);
   },
   // The still behind the video's thumbnail: this moment, without cursor or
   // toasts, keeping `focus` in frame. Without a call, the final state is used.
@@ -497,7 +416,7 @@ const rec = {
     if (!remotion) return;
     if (typeof tutorial[clip] !== "function")
       throw new Error(`cut: ${names[0]} has no function export ${clip}`);
-    await settle();
+    await rec.settle();
     rec.cutAt = now();
     const clipBase = flags[clipApp];
     const run = spawnSync(
@@ -529,22 +448,8 @@ const rec = {
     if (run.status !== 0) throw new Error(`clip ${clip} failed`);
     inserts.push({ t: rec.cutAt, clip });
   },
-  // Open the first page and mark where the video starts; everything before
-  // (login, first load, cleanup) is cut. The label is the opening caption.
-  async start(path, label) {
-    if (path) await rec.goto(path);
-    await settle();
-    rec.startAt = now();
-    if (label) rec.step(label);
-    await wait(1000);
-  },
 };
-Object.assign(
-  rec,
-  (
-    await import(pathToFileURL(join(tutorialsDir, "lib", "ui.mjs")).href)
-  ).createUi(rec),
-);
+const rec = createContext({ page, context, sql, mode: recordMode });
 
 const stem = `${name}${theme === "dark" ? ".dark" : ""}`;
 const failureShot = join(out, `${stem}.failure.png`);

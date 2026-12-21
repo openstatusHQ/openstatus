@@ -27,7 +27,7 @@ export default async function ({
   await warm([`/status-pages/${id}/maintenances`]);
 
   await start(`/status-pages/${id}/maintenances`, "Plan ahead in Maintenances");
-  const maintenance = await sheet("Create Maintenance", "Maintenance");
+  const maintenance = await sheet("Create maintenance", "Maintenance");
   await maintenance.fill("Title", TITLE);
 
   step("Pick the window");

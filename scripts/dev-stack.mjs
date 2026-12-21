@@ -9,12 +9,15 @@
 //
 //   node scripts/dev-stack.mjs up [--reseed] [--api] [--fake-slack] [--fake-tinybird] [--warm /incidents/1 ...]
 //   node scripts/dev-stack.mjs down
+//   node scripts/dev-stack.mjs up --port 3101 --db-port 8181 --state-dir /tmp/x --no-reuse
 //   node scripts/dev-stack.mjs status
 //   node scripts/dev-stack.mjs tools      # only fetch sqld, agent-browser
 //
 // Servers already answering on their port are reused and left alone by `down`;
 // only processes this script started are stopped. Flags, ports and fixtures:
-// .agents/skills/screenshot/SKILL.md.
+// .agents/skills/screenshot/SKILL.md. --state-dir keeps the state, logs and
+// database elsewhere (pass it to `down` too); --no-reuse fails instead of
+// reusing a server already on a port, so a throwaway stack is never shared.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
@@ -33,8 +36,6 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const stackDir = join(repo, ".screenshots", "stack");
-const stateFile = join(stackDir, "state.json");
 const toolsDir = join(repo, "node_modules", ".cache", "openstatus-tools");
 
 // The sqld npm wrapper's postinstall is broken, so the platform tarball is
@@ -59,10 +60,20 @@ for (let i = 0; i < args.length; i++) {
 }
 if (!["up", "down", "status", "tools"].includes(command)) {
   console.error(
-    "usage: dev-stack.mjs up [--reseed] [--api] [--fake-slack] [--fake-tinybird] [--warm <path> ...] [--port 3001] [--db-port 8080] | down | status | tools",
+    "usage: dev-stack.mjs up [--reseed] [--api] [--fake-slack] [--fake-tinybird] [--warm <path> ...] [--port 3001] [--db-port 8080] [--state-dir dir] [--no-reuse] | down [--state-dir dir] | status | tools",
   );
   process.exit(2);
 }
+if (flags["state-dir"] === true) {
+  console.error("dev-stack: --state-dir needs a value");
+  process.exit(2);
+}
+
+const stackDir = flags["state-dir"]
+  ? resolve(flags["state-dir"])
+  : join(repo, ".screenshots", "stack");
+const stateFile = join(stackDir, "state.json");
+const noReuse = Boolean(flags["no-reuse"]);
 
 const port = Number(flags.port ?? 3001);
 const dbPort = Number(flags["db-port"] ?? 8080);
@@ -219,7 +230,9 @@ function launch(name, cmd, cmdArgs, opts) {
     stdio: ["ignore", out, out],
   });
   child.unref();
-  log(`started ${name} (pid ${child.pid}, log .screenshots/stack/${name}.log)`);
+  log(
+    `started ${name} (pid ${child.pid}, log ${join(stackDir, `${name}.log`)})`,
+  );
   return child.pid;
 }
 
@@ -236,20 +249,25 @@ function alive(pid) {
 // next does, and after a reboot the pid can belong to something else, so the
 // group's members decide, not the leader.
 function groupMembers(pgid) {
-  // Full command lines, so a group can be told apart by what it runs.
-  const r = spawnSync("pgrep", ["-a", "-g", String(pgid)], {
+  // Full command lines, so a group can be told apart by what it runs. Not
+  // `pgrep -a`: on macOS it prints no command line.
+  // Separate -o options: procps reads "pgid=,args=" as one column titled ",args=".
+  const r = spawnSync("ps", ["-A", "-ww", "-o", "pgid=", "-o", "args="], {
     encoding: "utf8",
   });
-  // pgrep exits 1 for "no match"; anything else means it could not answer,
-  // and guessing "empty" would make `down` drop the state while the stack runs.
-  if (r.error || (r.status !== 0 && r.status !== 1))
+  // Guessing "empty" would make `down` drop the state while the stack runs.
+  if (r.error || r.status !== 0)
     throw new Error(
-      `pgrep is needed to stop the stack: ${r.error?.message ?? r.stderr.trim()}`,
+      `ps is needed to stop the stack: ${r.error?.message ?? r.stderr.trim()}`,
     );
-  return r.status === 0 ? r.stdout.trim().split("\n").filter(Boolean) : [];
+  return r.stdout
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
+    .filter((m) => m?.[1] === String(pgid))
+    .map((m) => m[2]);
 }
 
-// Signal 0 probes the group without pgrep, which `up` must not depend on.
+// Signal 0 probes the group without ps, which `up` must not depend on.
 function groupAlive(pgid) {
   try {
     process.kill(-pgid, 0);
@@ -301,6 +319,8 @@ async function up() {
   // without being asked; a reused server may hold someone's real data.
   let fresh = false;
   if (await sql(["select 1"])) {
+    if (noReuse)
+      throw new Error(`something already answers at ${dbUrl}; not reusing it`);
     log(`reusing sqld at ${dbUrl}`);
     if (!ours(state.sqld, SQLD_GROUP)) delete state.sqld;
   } else {
@@ -313,7 +333,17 @@ async function up() {
       `127.0.0.1:${dbPort}`,
     ]);
     writeState(state);
-    await waitFor(() => sql(["select 1"]), "sqld", 20000);
+    // A taken port ends our sqld; without this, migrate and seed would run
+    // against whatever server holds the port.
+    await waitFor(
+      async () => {
+        if (!groupAlive(state.sqld))
+          throw new Error(`sqld exited; see ${join(stackDir, "sqld.log")}`);
+        return sql(["select 1"]);
+      },
+      "sqld",
+      20000,
+    );
     log(`sqld answering after ${since(started)}`);
   }
 
@@ -348,6 +378,8 @@ async function up() {
     log("seed present (seed-session-max); pass --reseed to reset the fixtures");
 
   if (await dashboardUp()) {
+    if (noReuse)
+      throw new Error(`something already answers at ${base}; not reusing it`);
     log(`reusing dashboard at ${base}`);
     if (!ours(state.dashboard, DASHBOARD_GROUP)) delete state.dashboard;
   } else {
@@ -364,7 +396,7 @@ async function up() {
       async () => {
         if (!groupAlive(state.dashboard))
           throw new Error(
-            "dashboard exited; see .screenshots/stack/dashboard.log",
+            `dashboard exited; see ${join(stackDir, "dashboard.log")}`,
           );
         return dashboardUp();
       },

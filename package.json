@@ -34,6 +34,7 @@
     "verify": "pnpm format:check && pnpm check:docs && pnpm check:lint-rules && pnpm check:scopes && pnpm check:agent-tools && pnpm check:audit-logs && pnpm check:events && pnpm check:rpc && pnpm check:registry && pnpm check:pins && pnpm check:migrations && pnpm check:ratchet && pnpm check:images && pnpm check:dpa && pnpm check",
     "verify:test": "turbo run test --affected --concurrency=1",
     "verify:full": "pnpm verify && node scripts/verify-test.mjs",
+    "verify:e2e": "node scripts/e2e/run.mjs",
     "dev:web": "turbo run dev --filter='./apps/web' --filter='./packages/db'",
     "dev:status-page": "turbo run dev --filter='./apps/status-page' --filter='./packages/db'",
     "dev:dashboard": "turbo run dev --filter='./apps/dashboard' --filter='./packages/db'",

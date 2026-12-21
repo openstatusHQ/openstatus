@@ -194,7 +194,10 @@ stack through a step file in `scripts/tutorials/` and writes
 video when an on-screen image does not load or an `expect()`ed confirmation
 never appears, and leaves `.recordings/<tutorial>[.dark].failure.png` with the
 last frame. It refuses a `--db` that is not local, since tutorials delete
-their own rows.
+their own rows. Playwright is pinned in `scripts/tutorials`; install its
+browser once with `pnpm --filter @openstatus/tutorials exec playwright install
+chromium-headless-shell`. The steps come from `scripts/e2e/driver`, which
+`pnpm verify:e2e` drives too (`docs/E2E.md`).
 
 - A tutorial exports `meta` (series `order`, a one-word `label`, intro and
   outro copy, optional `thumbEyebrow`/`thumbTitle`/`thumbSubtitle` for the
