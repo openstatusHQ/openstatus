@@ -3,13 +3,17 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { Copy, Edit } from "@openstatus/icons";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useRef } from "react";
 
 import { HiddenTrigger } from "@/components/common/button/hidden-trigger";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetEnvironmentVariable } from "@/components/forms/environment-variable/sheet";
+import {
+  monitorsReferencing,
+  variableUsageDescription,
+} from "@/lib/environment-variable-usage";
 import { useTRPC } from "@/lib/trpc/client";
 
 type EnvironmentVariable = RouterOutputs["environmentVariable"]["list"][number];
@@ -24,6 +28,7 @@ export function DataTableRowActions({
   const { copy } = useCopyToClipboard();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const { data: monitors } = useQuery(trpc.monitor.list.queryOptions());
   const invalidate = () =>
     queryClient.invalidateQueries({
       queryKey: trpc.environmentVariable.list.queryKey(),
@@ -61,7 +66,10 @@ export function DataTableRowActions({
         ]}
         deleteAction={{
           confirmationValue: key,
-          description: `Monitors that still reference {{${key}}} send it as written from their next run.`,
+          description: variableUsageDescription(
+            key,
+            monitors && monitorsReferencing(monitors, key),
+          ),
           submitAction: async () => {
             await deleteMutation.mutateAsync({ key });
           },
