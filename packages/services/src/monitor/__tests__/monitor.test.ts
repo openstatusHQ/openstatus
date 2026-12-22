@@ -8,6 +8,10 @@ import {
   monitorTagsToMonitors,
   notification,
   notificationsToMonitors,
+  page,
+  pageComponent,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
   selectWorkspaceSchema,
   workspace,
 } from "@openstatus/db/src/schema";
@@ -348,6 +352,125 @@ describe("deleteMonitor", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
+
+  test("unsubscribes subscribers scoped only to deleted monitor's component", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const monA = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-sub-del-a`,
+          jobType: "http",
+          url: "https://a.example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const monB = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-sub-del-b`,
+          jobType: "http",
+          url: "https://b.example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const pageRow = await tx
+        .insert(page)
+        .values({
+          workspaceId: teamWorkspaceId,
+          title: `${TEST_PREFIX}-sub-page`,
+          description: "test",
+          slug: `${TEST_PREFIX}-sub-slug`,
+          customDomain: "",
+        })
+        .returning()
+        .get();
+      const compA = await tx
+        .insert(pageComponent)
+        .values({
+          workspaceId: teamWorkspaceId,
+          pageId: pageRow.id,
+          type: "monitor",
+          monitorId: monA.id,
+          name: "A",
+        })
+        .returning()
+        .get();
+      const compB = await tx
+        .insert(pageComponent)
+        .values({
+          workspaceId: teamWorkspaceId,
+          pageId: pageRow.id,
+          type: "monitor",
+          monitorId: monB.id,
+          name: "B",
+        })
+        .returning()
+        .get();
+
+      const onlyASub = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email: "mon-only-a@example.com",
+          channelType: "email",
+          token: "mon-tok-a",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      await tx.insert(pageSubscriberToPageComponent).values({
+        pageSubscriberId: onlyASub.id,
+        pageComponentId: compA.id,
+      });
+
+      const bothSub = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email: "mon-both@example.com",
+          channelType: "email",
+          token: "mon-tok-both",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      await tx.insert(pageSubscriberToPageComponent).values([
+        { pageSubscriberId: bothSub.id, pageComponentId: compA.id },
+        { pageSubscriberId: bothSub.id, pageComponentId: compB.id },
+      ]);
+
+      const pageSub = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email: "mon-page@example.com",
+          channelType: "email",
+          token: "mon-tok-page",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+
+      await deleteMonitor({ ctx, input: { id: monA.id } });
+
+      const subs = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, pageRow.id))
+        .all();
+      const byId = new Map(subs.map((s) => [s.id, s]));
+      expect(byId.get(onlyASub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+      expect(byId.get(bothSub.id)?.unsubscribedAt).toBeNull();
+      expect(byId.get(pageSub.id)?.unsubscribedAt).toBeNull();
+    });
+  });
 });
 
 describe("deleteMonitors (bulk)", () => {
@@ -391,6 +514,108 @@ describe("deleteMonitors (bulk)", () => {
         .all();
       expect(rows).toHaveLength(2);
       for (const r of rows) expect(r.deletedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  test("unsubscribes subscribers scoped only to deleted monitors' components", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const monA = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-bulk-sub-a`,
+          jobType: "http",
+          url: "https://a.example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const monB = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-bulk-sub-b`,
+          jobType: "http",
+          url: "https://b.example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const pageRow = await tx
+        .insert(page)
+        .values({
+          workspaceId: teamWorkspaceId,
+          title: `${TEST_PREFIX}-bulk-sub-page`,
+          description: "test",
+          slug: `${TEST_PREFIX}-bulk-sub-slug`,
+          customDomain: "",
+        })
+        .returning()
+        .get();
+      const compA = await tx
+        .insert(pageComponent)
+        .values({
+          workspaceId: teamWorkspaceId,
+          pageId: pageRow.id,
+          type: "monitor",
+          monitorId: monA.id,
+          name: "Bulk A",
+        })
+        .returning()
+        .get();
+      const compB = await tx
+        .insert(pageComponent)
+        .values({
+          workspaceId: teamWorkspaceId,
+          pageId: pageRow.id,
+          type: "monitor",
+          monitorId: monB.id,
+          name: "Bulk B",
+        })
+        .returning()
+        .get();
+
+      const bothSub = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email: "bulk-both@example.com",
+          channelType: "email",
+          token: "bulk-tok-both",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      await tx.insert(pageSubscriberToPageComponent).values([
+        { pageSubscriberId: bothSub.id, pageComponentId: compA.id },
+        { pageSubscriberId: bothSub.id, pageComponentId: compB.id },
+      ]);
+
+      const pageSub = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email: "bulk-page@example.com",
+          channelType: "email",
+          token: "bulk-tok-page",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+
+      await deleteMonitors({ ctx, input: { ids: [monA.id, monB.id] } });
+
+      const subs = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, pageRow.id))
+        .all();
+      const byId = new Map(subs.map((s) => [s.id, s]));
+      expect(byId.get(bothSub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+      expect(byId.get(pageSub.id)?.unsubscribedAt).toBeNull();
     });
   });
 });

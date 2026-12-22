@@ -1,12 +1,30 @@
-import { and, eq } from "@openstatus/db";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notExists,
+  notInArray,
+  sql,
+} from "@openstatus/db";
 import {
   type Workspace,
   page,
+  pageComponent,
   pageSubscriber,
+  pageSubscriberToPageComponent,
+  selectPageSubscriberSchema,
   selectWorkspaceSchema,
 } from "@openstatus/db/src/schema";
 
-import { type DB, getReadDb, dbOnlyContext } from "../context";
+import { emitAudit } from "../audit";
+import {
+  type DB,
+  type ServiceContext,
+  dbOnlyContext,
+  getReadDb,
+} from "../context";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 
 /**
@@ -116,4 +134,125 @@ export async function resolveSubscriberByToken(args: {
     },
     components: components.map((c) => c.pageComponentId),
   };
+}
+
+/**
+ * Unsubscribe active subscribers whose entire component scope is being deleted.
+ * Must run inside the caller's transaction BEFORE `page_component` rows are
+ * deleted (otherwise `ON DELETE CASCADE` on `page_subscriber_to_page_component`
+ * wipes the join rows and makes component-scoped subscribers indistinguishable
+ * from entire-page subscribers).
+ */
+export async function unsubscribeOrphanedComponentSubscribers(args: {
+  tx: DB;
+  ctx?: ServiceContext;
+  componentIds: ReadonlyArray<number>;
+}): Promise<void> {
+  const { tx, ctx, componentIds } = args;
+  const uniqueIds = Array.from(new Set(componentIds));
+  if (uniqueIds.length === 0) return;
+
+  const componentRows = await tx
+    .select({ id: pageComponent.id, pageId: pageComponent.pageId })
+    .from(pageComponent)
+    .where(
+      ctx
+        ? and(
+            inArray(pageComponent.id, uniqueIds),
+            eq(pageComponent.workspaceId, ctx.workspace.id),
+          )
+        : inArray(pageComponent.id, uniqueIds),
+    )
+    .all();
+
+  if (componentRows.length === 0) return;
+
+  const scopedIds = componentRows.map((row) => row.id);
+  const pageIds = Array.from(new Set(componentRows.map((row) => row.pageId)));
+
+  const orphanedSubscribers = await tx
+    .select()
+    .from(pageSubscriber)
+    .where(
+      and(
+        inArray(pageSubscriber.pageId, pageIds),
+        isNull(pageSubscriber.unsubscribedAt),
+        exists(
+          tx
+            .select({ one: sql`1` })
+            .from(pageSubscriberToPageComponent)
+            .where(
+              and(
+                eq(
+                  pageSubscriberToPageComponent.pageSubscriberId,
+                  pageSubscriber.id,
+                ),
+                inArray(
+                  pageSubscriberToPageComponent.pageComponentId,
+                  scopedIds,
+                ),
+              ),
+            ),
+        ),
+        notExists(
+          tx
+            .select({ one: sql`1` })
+            .from(pageSubscriberToPageComponent)
+            .where(
+              and(
+                eq(
+                  pageSubscriberToPageComponent.pageSubscriberId,
+                  pageSubscriber.id,
+                ),
+                notInArray(
+                  pageSubscriberToPageComponent.pageComponentId,
+                  scopedIds,
+                ),
+              ),
+            ),
+        ),
+      ),
+    )
+    .all();
+
+  if (orphanedSubscribers.length === 0) return;
+
+  const now = new Date();
+  const beforeById = new Map(orphanedSubscribers.map((row) => [row.id, row]));
+
+  const updatedRows = await tx
+    .update(pageSubscriber)
+    .set({ unsubscribedAt: now, updatedAt: now })
+    .where(
+      and(
+        inArray(
+          pageSubscriber.id,
+          orphanedSubscribers.map((row) => row.id),
+        ),
+        isNull(pageSubscriber.unsubscribedAt),
+      ),
+    )
+    .returning()
+    .all();
+
+  if (!ctx) return;
+
+  for (const updated of updatedRows) {
+    const existing = beforeById.get(updated.id);
+    if (!existing) continue;
+    const { token: _bt, ...before } =
+      selectPageSubscriberSchema.parse(existing);
+    const { token: _at, ...after } = selectPageSubscriberSchema.parse(updated);
+    await emitAudit(tx, ctx, {
+      action: "page_subscriber.update",
+      entityType: "page_subscriber",
+      entityId: updated.id,
+      before,
+      after,
+      metadata: {
+        reason: "component_deleted",
+        removedComponentIds: uniqueIds,
+      },
+    });
+  }
 }
