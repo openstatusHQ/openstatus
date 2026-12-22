@@ -1,13 +1,12 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Success, Globe } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
 import {
   DataTableFilterBar,
-  DataTableFilterInput,
   DataTableFilterReset,
 } from "@/components/ui/data-table/data-table-filter-bar";
 
@@ -25,12 +24,20 @@ const SOURCE_OPTIONS = [
   { label: "Import", value: "import" },
 ];
 
+// From every row, not the rows the search left: a chip must not vanish, with
+// its filter still on, because the search matches nothing. Nor because its last
+// row was deleted: what is selected stays an option.
 function filterAvailable<T extends { value: string }>(
   options: T[],
-  facets: Map<string, number> | undefined,
+  table: Table<Subscriber>,
+  columnId: string,
 ) {
-  if (!facets) return [];
-  return options.filter((option) => facets.has(option.value));
+  const selected = table.getColumn(columnId)?.getFilterValue();
+  const available = new Set([
+    ...table.getCoreRowModel().rows.map((row) => row.getValue(columnId)),
+    ...(Array.isArray(selected) ? selected : []),
+  ]);
+  return options.filter((option) => available.has(option.value));
 }
 
 export function SubscribersDataTableToolbar({
@@ -38,28 +45,27 @@ export function SubscribersDataTableToolbar({
 }: {
   table: Table<Subscriber>;
 }) {
-  const isFiltered = table.getState().columnFilters.length > 0;
+  // the search counts as a filter: Reset shows for it and clears it
+  const isFiltered =
+    table.getState().columnFilters.length > 0 ||
+    Boolean(table.getState().globalFilter);
 
-  const statusFacets = table.getColumn("status")?.getFacetedUniqueValues();
-  const sourceFacets = table.getColumn("source")?.getFacetedUniqueValues();
-
-  const statusOptions = filterAvailable(STATUS_OPTIONS, statusFacets);
-  const sourceOptions = filterAvailable(SOURCE_OPTIONS, sourceFacets);
+  const statusOptions = filterAvailable(STATUS_OPTIONS, table, "status");
+  const sourceOptions = filterAvailable(SOURCE_OPTIONS, table, "source");
 
   return (
     <DataTableFilterBar>
-      <DataTableFilterInput
+      <SearchField
         aria-label="Search subscribers"
         placeholder="Search by name, email, url..."
         value={(table.getState().globalFilter as string) ?? ""}
-        onChange={(event) => table.setGlobalFilter(event.target.value)}
+        onValueChange={(value) => table.setGlobalFilter(value)}
       />
       {table.getColumn("status") && statusOptions.length > 0 && (
         <DataTableFacetedFilter
           column={table.getColumn("status")}
           title="Status"
           options={statusOptions}
-          icon={Success}
         />
       )}
       {table.getColumn("source") && sourceOptions.length > 0 && (
@@ -67,11 +73,15 @@ export function SubscribersDataTableToolbar({
           column={table.getColumn("source")}
           title="Source"
           options={sourceOptions}
-          icon={Globe}
         />
       )}
       {isFiltered && (
-        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+        <DataTableFilterReset
+          onClick={() => {
+            table.resetColumnFilters();
+            table.setGlobalFilter("");
+          }}
+        />
       )}
     </DataTableFilterBar>
   );

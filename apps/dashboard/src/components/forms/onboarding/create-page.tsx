@@ -279,6 +279,7 @@ export function CreatePageForm({
                               type="button"
                               variant="ghost"
                               size="icon"
+                              aria-label="Remove component"
                               onClick={() => remove(index)}
                             >
                               <Close />

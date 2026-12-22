@@ -51,15 +51,183 @@ to `0`; every other app uses the file as-is.
 - **Composer first, newest first.** On anything time-ordered the input sits
   on top and the latest item is directly below it. During an incident you want
   to know what just happened.
-- **Content left, properties right.** Detail pages are a main column
-  (header, composer, timeline, postmortem) and an aside of label/value
-  properties. The aside is reference; it never competes with the timeline. A
-  linked entity is one row with its actions behind a menu, not a card with a
-  primary button.
+- **One raised card on a muted shell.** The nav sits on `--shell`; the page is
+  a card on `--background` with a 1px ring and a soft shadow. Depth comes from
+  that one step: dark mode keeps the shell darker than the card, and nothing
+  else borrows the shell color. From `md` up the card is pinned and
+  `AppPageMain` scrolls inside it; below, the card is full-bleed and the
+  document scrolls. What stays put under a scroller, like the chat's composer,
+  sits below it from `md` up, not sticky inside it: it would cover the
+  scrollbar.
+- **Toggles never move.** The nav toggle and the right panel's toggle keep the
+  same x and y open, closed and inside their phone sheets. A control that
+  opens something is also where you close it. There is no
+  `SidebarRail`: its straight hover line crosses the card's rounded corners.
+- **Title actions on phones.** Text actions wrap under the title. A lone icon
+  action stays beside it (a rule in `globals.css`).
+- **One name per view in the chrome.** Where a page has tabs, the breadcrumb
+  ends at the entity ("Monitors > API") or the section ("Settings") and the
+  tabs name the view. The breadcrumb carries a tab only on a detail route
+  below it, as the way back to the list.
+- **Icons stay in the nav.** The breadcrumb and the tabs are text only: the
+  sidebar already carries one icon per destination.
+- **Current is a muted fill.** The current nav row and the current tab share
+  one mark: `bg-sidebar-accent` at full text strength, the same colour on
+  both surfaces. Everything else in both is
+  `text-muted-foreground` until hovered. The icon-only nav follows the same rule.
+- **Sheets float.** The nav sheet, the panel sheet and every form sheet keep
+  the card's inset to the viewport (`--shell-inset`), with the card's radius
+  and `--shell-sheet-shadow`. `AppSheetContent` is that sheet: build every
+  sheet on it and do not restyle a sheet's edge per component. Below `md` the
+  page is full-bleed, so a toggle sits 8px further in inside its sheet than
+  in the header.
+- **A stock part is restyled in a wrapper, not in `globals.css`.** When a
+  shadcn part needs another look, wrap it in a kit part that passes the
+  classes (`AppSheetContent`, `InlineSelectItem`, `Card` in
+  `components/common/card`), and use that
+  part everywhere. `globals.css` holds tokens, and rules CSS alone can write:
+  a `:has()` on server state, a counter, a mask. One exception: the phone nav
+  sheet, because the stock sidebar passes no class to it.
+- **Content is centered.** `SectionGroup` caps the column and centers it in
+  the space the panel leaves. Breadcrumb and tabs stay at the card's left edge.
+- **Content left, properties right.** A page has at most one right panel,
+  `AppPanel`. Each view (`incident`, `monitor`, ...) remembers in its own
+  cookie whether its panel is open, and `APP_PANEL_VIEWS` holds its default:
+  open where the panel is the entity's properties, closed where it is
+  reference (monitor, status page, chat). A new view is a new entry there.
+  It docks from `xl` up and is a sheet, closed on load, below that.
+  A linked entity is one row with its actions behind a menu, not a card with
+  a primary button.
+- **Properties are defined once, rendered twice.** `PropertiesPanel` draws
+  them as rows in the panel; `PropertiesInline` draws the same definition as
+  one line under the title while the panel is not docked. Do not repeat them
+  in a third place. Both renders are mounted at once, so mutations, drafts
+  and dialogs live above the definition. At rest the line is text, muted
+  label and mono value, with status dots as its only color and no borders. A
+  pair you can act on behaves as its panel row does: the same muted fill on
+  hover and while open (not the dashed underline), and the same select or
+  menu, item for item.
+- **The line shows what matters.** The panel holds every property; the line
+  holds the few a reader needs before opening it: what state this is in,
+  since when, and what it touches. That is the status-like rows, at most two
+  dates and the links to related entities. Mark everything else
+  `inline="hide"`: audit detail (who, and the exact time), secondary
+  timestamps, context that rarely changes (timezone), and anything the page
+  already shows (a count on a section heading). Put the most important
+  first: the line keeps the first four.
+  Two parts are enforced by the kit: a placeholder value (`muted`) hides
+  itself unless the row has a control that fills it, and the line never
+  shows more than four pairs, in the order they are defined. What is hidden is counted in "More +N".
+- **A filter is a pair.** Every filter outside the logs table is
+  `InlineControlButton`: muted label, mono value, no chevron (`Period Last
+  day`, `Tags Any`), identical to a pair on the property line. An unset filter
+  reads `Any`. Do not write a filter into a sentence or give it a bordered
+  or dashed button; a caveat about the filtered data goes in one muted line
+  under the row. Table toolbars get theirs from `DataTableFacetedFilter`.
+- **A multi-select row reads check, text, then icon and count.** The check
+  leads in a slot it keeps while unchecked (`InlineCommandCheck`); the
+  row's icon, flag or colour dot and its facet count are pushed right
+  (`InlineCommandMeta`, `InlineCommandCount`), the count in a fixed column
+  so the marks line up. No checkbox square. The popover is
+  `InlineCommandContent` (250px) with a "Search …" `SearchField`.
+  A single-select filter follows the same order through
+  `InlineSelectContent`: it opens below its chip on the chip's left edge
+  (never over it), the check leads, and it has no heading.
+  The leading check is for filters only, on purpose: a list that sets a
+  value (a form picker, a dropdown on a property row) keeps the check at
+  the end of the row, so a filter and a setter never look alike.
+- **Nav menus share one row.** A leading slot (an icon, or `NavMenuCheck`
+  in a list you pick from), a mono label in foreground, an optional
+  `NavMenuMeta` on the right, then a separator and the closing action. No
+  identity card on top: the button that opens the menu already shows it.
+- **A tag is a mark and a name.** `Tag` / `TagList`
+  (`components/common/tag/tag.tsx`) wherever a monitor tag is shown: table,
+  panel row, pickers, filter. A small rounded square in the tag's colour
+  (square, because a round dot is a status), then the name. No pill, no
+  border, no overlap; past three a list folds into "+N" with the rest on
+  hover.
+- **Every panel row is key and value.** A list of things too, one row each:
+  its kind is the key, its name the value (`Monitor` / `API`). Do not repeat
+  "Name" and "Type" per item, indent sub-rows with `└`, or put the name left.
+  An empty list is one row with a muted value (`Notifiers` / `No notifiers`),
+  not a sentence, and its section shows no count. Actions on a row go in the
+  value's menu. Status is a dot plus plain text, never coloured text. The one
+  exception is a navigation list such as the chat panel's Recent: titles to
+  open, not properties.
+- **One panel per entity.** Every tab of a monitor or a status page renders the
+  same panel, so the toggle and the header icons keep their x from tab to tab.
+  The toggle is named after its panel ("Toggle monitor").
+  A panel row that edits a field is read-only on the tab whose form edits the
+  same field: the form keeps its own copy and its Submit would undo the row.
+- **Dates read one way.** 24-hour clock, short month. Read-only: `Dec 17, 15:10`
+  with the full timestamp on hover. A picker shows the year:
+  `Dec 17, 2026 15:10`. A date alone: `Dec 17, 2026`. Ranges use `→`. Durations
+  are short (`17h 22m`). The helpers are in `apps/dashboard/src/lib/formatter.ts`.
+- **Three radii, by depth.** 14px (`rounded-xl`) is the frame: the shell
+  card and floating sheets. 10px (`rounded-lg`) is a container inside it:
+  tables, cards, timelines, banners. 8px (`rounded-md`) is a control, and
+  what a control opens: buttons, inputs, nav rows, chips, the workspace and
+  user buttons, menus, select lists and popovers. Smaller marks shrink with their size. A box is never as round
+  as the one that holds it.
+- **A list row has one check, one meta, one count.** `RowCheck`, `RowMeta`
+  and `Count` (`components/common/list/row.tsx`) are what every menu,
+  filter and select row is built from; the nav and filter parts are aliases.
+  A pair's classes live in `components/common/inline/pair.ts` for the
+  property line and the filter chip alike.
+- **A search field has no icon.** `SearchField`
+  (`components/common/inline/search-field.tsx`) is the one in a table's
+  filter bar (`bar`, the stock bordered input at 32px, so it stands apart
+  from the borderless chips) and on top of a popover's list (`list`, a muted
+  fill, 36px, edge to edge with a line under it: a rounded
+  fill there reads as a second selected row; `dialog` is the same on top of
+  a `CommandDialog`, 48px and clear of its close button). Form pickers and the option
+  list use it too. Only the ⌘K palette and the nav row that opens it carry
+  the search icon. `NavPeekSearch` shares its fill through
+  `searchFieldClassName` and is mono, like the nav rows under it.
+- **A filter row is `InlineControlGroup`.** It owns the 16px gap between
+  chips; a caveat goes in one muted line under it.
+- **A row that is saving keeps its value.** `PropertyItem saving` leaves the
+  value on screen and makes the control inert. `pending` (a skeleton) is for
+  a value that has not loaded, `disabled` for one the state forbids changing.
+- **A value you can copy is `PropertyCopy`:** a button, whose tooltip
+  confirms the copy or shows the text in full when the row clips it.
+- **The right panel is not the stock sidebar.** `AppPanel` and the
+  `SidebarPanel*` rows are our own markup: the stock sidebar assumes one per
+  provider, with one open state, one cookie and its own phone sheet, while
+  the panel docks inside the card and remembers its state per view.
+- **Two control heights.** 32px (`h-8`) is a row in a vertical list: nav
+  rows, the nav toggle, the right panel's rows and their controls. 28px
+  (`h-7`) is a control in a horizontal bar or line: tabs, chips, property
+  pairs, header actions, note buttons. Text is 14px and icons 16px in both,
+  8px apart.
+- **One focus ring.** `focus-visible:ring-ring/50 focus-visible:ring-3`. One
+  exception: the search on top of a popover or dialog list has focus from the
+  moment it opens and keeps it, so it shows no focus style: the line under it
+  stays the separator's colour and the caret marks it.
+- **Every divider is 1px.** The chrome's lines are not thinned on retina
+  screens: they meet 1px card, table and composer borders, and a thinner
+  line beside those reads as a different border.
+- **Chrome dividers are `--hairline-color`.** The card's `--border` in light.
+  In dark they are fainter, so the header and tab lines render the same grey
+  as the card's own edge; content edges (table, stat card, filter search)
+  render one grey of their own, a step brighter.
+- **A table's row lines are `--table-line`.** `--border` flattened to one
+  opaque colour in dark mode: Safari paints a collapsed row border twice,
+  and a translucent line came out brighter than the table's edge.
+- **Chrome dividers take no height.** The docked panel's left edge uses
+  `hairline-l`, the same line turned, so it matches the ones it meets. The header, the tabs bar and the panel
+  sheet's title use `hairline-b` (an inset shadow), so their controls share
+  one centre line with the nav toggle.
+- **Shell directions tried and dropped (December 2026).** The flat layout with
+  a separate right sidebar had no depth and repeated the properties. Two cards
+  with a gap (Split) set the panel apart from the page it describes. Tone steps
+  without a raised edge (Tonal) were too faint in dark mode. Properties as
+  bordered chips under the title read as another product's UI.
 - **Section title plus count.** `Activity 10`, `Updates 3`. The count is mono
   and muted.
 - **Spacing.** Lists `gap-4`, cards `px-4`, inside a row `gap-2.5`, stacked
-  compact rows pull up with a short rail. Pages cap at `max-w-6xl`. Padding
+  compact rows pull up with a short rail. Pages cap at `max-w-6xl`, detail
+  pages with a `DetailMain` at `max-w-4xl`, header included. Padding
   is symmetric unless the asymmetry is explained in a comment.
 - **Empty states** share one anatomy from the `EmptyState*` parts: icon
   (`EmptyStateMedia`), what belongs here (title), why it is empty (one
@@ -369,8 +537,8 @@ A part publishes what it is as attributes, and CSS reads them. A ternary in
 
 ```tsx
 <Button
-  data-slot="button-limited"
-  data-limited={limited}
+  data-slot="button-create"
+  data-limited={limit !== undefined}
   className={cn("data-[limited=true]:opacity-80", className)}
 />
 ```
@@ -490,9 +658,16 @@ components:
   label. Validation sets `aria-invalid` on the control and `data-invalid` on
   the field. Errors read next to the field, not only in a toast.
 - **Keyboard.** `⌘↵` submits a composer, `Escape` leaves it, a single letter
-  toggles a mode (`E` for preview). Shortcuts ignore key repeat, ignore
-  typing inside inputs, textareas and open overlays, and show in the tooltip.
-- **Targets.** 24×24px minimum on desktop, 44×44px where touch is likely.
+  acts on the page: `C` creates, `F` opens feedback, `E` toggles the preview.
+  Use `usePageShortcut`, or `isPageShortcut` in a handler of your own: both
+  ignore key repeat, modifiers and typing inside inputs, textareas and open
+  overlays. The key shows in the button, or in the tooltip of an icon button.
+- **One create button.** A page's primary action is a `CreateButton`: filled,
+  no icon, labelled "Create" plus the noun ("Create subscriber", not "Add"
+  or "New"), on `C`. "Add" is for a row inside a form.
+- **Targets.** 24×24px minimum on desktop, 44×44px where touch is likely:
+  every 28px control (chip, pair, note button, filter reset) grows to
+  `pointer-coarse:h-11`.
   Pad the hit area, not the icon.
 - **Loading.** `Skeleton` for layouts, `Spinner` with `disabled` on a button.
   No `isLoading` prop on a primitive; compose it.

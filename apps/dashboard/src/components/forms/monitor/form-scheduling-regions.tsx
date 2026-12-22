@@ -172,7 +172,7 @@ export function FormSchedulingRegions({
       >
         <FormCard id="scheduling-regions">
           <FormCardHeader>
-            <FormCardTitle>Scheduling & Regions</FormCardTitle>
+            <FormCardTitle>Scheduling & regions</FormCardTitle>
             <FormCardDescription>
               Configure the scheduling and regions for your monitor.
             </FormCardDescription>
@@ -191,13 +191,20 @@ export function FormSchedulingRegions({
                         max={PERIODICITY.length - 1}
                         aria-label="Slider with ticks"
                         onValueChange={(value) => {
+                          // a locked step is taken too: it brings up the
+                          // upgrade note, and the arrow keys can pass it
                           field.onChange(PERIODICITY[value[0]]);
                         }}
                         invalid={!periodicity.includes(watchPeriodicity)}
                       />
                       <TickSliderScale>
                         {PERIODICITY.map((period) => (
-                          <TickSliderMark key={period}>{period}</TickSliderMark>
+                          <TickSliderMark
+                            key={period}
+                            locked={!periodicity.includes(period)}
+                          >
+                            {period}
+                          </TickSliderMark>
                         ))}
                       </TickSliderScale>
                     </TickSliderRoot>
@@ -341,6 +348,12 @@ export function FormSchedulingRegions({
                                             <FormOptionLabel
                                               htmlFor={region.code}
                                               mono
+                                              locked={
+                                                !checked &&
+                                                !allowedRegions.includes(
+                                                  region.code,
+                                                )
+                                              }
                                             >
                                               <Text wrap="nowrap">
                                                 {formatRegionCode(region.code)}{" "}
@@ -389,7 +402,7 @@ export function FormSchedulingRegions({
                   <FormItem>
                     <Stack direction="row" align="center" justify="between">
                       <FormLabel>
-                        Private Locations{" "}
+                        Private locations{" "}
                         <FormLabelCount>
                           ({watchPrivateLocations.length}/
                           {privateLocations.length})
@@ -476,7 +489,7 @@ export function FormSchedulingRegions({
             <FormCardFooterInfo>
               Your plan allows you to run{" "}
               <Text tone="foreground" weight="medium">
-                {maxRegions}
+                {Math.min(maxRegions, allowedRegions.length)}
               </Text>{" "}
               out of{" "}
               <Text tone="foreground" weight="medium">
@@ -500,7 +513,7 @@ export function FormSchedulingRegions({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

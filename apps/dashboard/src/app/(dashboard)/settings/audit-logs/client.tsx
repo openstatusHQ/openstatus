@@ -10,6 +10,7 @@ import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -31,6 +32,7 @@ import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { repeatRows } from "@/components/ui/data-table/row-id";
 import { useTRPC } from "@/lib/trpc/client";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
@@ -95,6 +97,7 @@ const EXAMPLES = [
     user: null,
   },
 ] satisfies AuditLog[];
+const LOCKED_ROWS = repeatRows(EXAMPLES, 3);
 
 export function Client() {
   const trpc = useTRPC();
@@ -116,7 +119,7 @@ export function Client() {
   return (
     <SectionGroup>
       <SectionHeader>
-        <SectionTitle>Audit Logs</SectionTitle>
+        <SectionTitle>Audit logs</SectionTitle>
         <SectionDescription>
           Track mutating actions taken against your workspace from the last 14
           days.
@@ -125,19 +128,21 @@ export function Client() {
       <Section id="audit-logs-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
-              defaultColumnVisibility={{
-                actorType: false,
-                entityType: false,
-              }}
-              toolbarComponent={AuditLogsDataTableToolbar}
-              rowComponent={({ row }) => (
-                <DataTableRowDetails row={row.original} />
-              )}
-            />
+            <BillingOverlayContent>
+              <DataTable
+                paginationComponent={DataTablePaginationSimple}
+                columns={columns}
+                data={LOCKED_ROWS}
+                defaultColumnVisibility={{
+                  actorType: false,
+                  entityType: false,
+                }}
+                toolbarComponent={AuditLogsDataTableToolbar}
+                rowComponent={({ row }) => (
+                  <DataTableRowDetails row={row.original} />
+                )}
+              />
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

@@ -1,5 +1,5 @@
+import { Lock } from "@openstatus/icons";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardFooter,
@@ -8,6 +8,8 @@ import {
 } from "@openstatus/ui/components/ui/card";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
+
+import { Card } from "@/components/common/card/card";
 
 export function ActionCard({
   children,
@@ -23,7 +25,7 @@ export function ActionCard({
   return (
     <Card
       className={cn(
-        "group/action-card gap-4 py-4 shadow-none",
+        "group/action-card gap-4 py-4",
         fill && "h-full w-full",
         dashed && "border-dashed",
         className,
@@ -96,6 +98,24 @@ export function ActionCardIcon({
       data-slot="action-card-icon"
       className={cn(
         "border-border bg-muted flex size-6 items-center justify-center rounded-md border",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Closes the title line of an option the plan does not include. */
+export function ActionCardLock({
+  className,
+  ...props
+}: React.ComponentProps<typeof Lock>) {
+  return (
+    <Lock
+      role="img"
+      aria-label="Not included in your plan"
+      className={cn(
+        "text-muted-foreground ml-auto size-3.5 shrink-0",
         className,
       )}
       {...props}

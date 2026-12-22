@@ -30,7 +30,11 @@ export function QuickActionsTrigger({
     <Button
       variant="ghost"
       size="icon"
-      className={cn("data-[state=open]:bg-accent h-7 w-7", className)}
+      className={cn(
+        // muted like the controls beside it, until hovered or open
+        "text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground h-7 w-7",
+        className,
+      )}
       {...props}
     >
       <More />
@@ -46,7 +50,7 @@ export function QuickActionsContent({
 }: React.ComponentProps<typeof DropdownMenuContent>) {
   return (
     <DropdownMenuContent className={cn("w-36", className)} {...props}>
-      <DropdownMenuLabel className="sr-only">Quick Actions</DropdownMenuLabel>
+      <DropdownMenuLabel className="sr-only">Quick actions</DropdownMenuLabel>
       {children}
     </DropdownMenuContent>
   );
@@ -73,7 +77,8 @@ export function QuickActionsConfirmForm({
           variant="secondary"
           size="sm"
           type="button"
-          className="font-normal [&_svg]:size-3"
+          // a long value wraps inside the dialog instead of widening it
+          className="h-auto min-h-8 max-w-full py-1 text-left font-normal wrap-anywhere whitespace-normal [&_svg]:size-3"
           onClick={() => copy(confirmationValue, { withToast: false })}
         >
           {confirmationValue}

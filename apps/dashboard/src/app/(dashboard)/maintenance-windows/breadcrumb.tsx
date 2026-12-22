@@ -10,7 +10,6 @@ export function Breadcrumb() {
         {
           type: "page",
           label: NAV.maintenanceWindows.label,
-          icon: NAV.maintenanceWindows.icon,
         },
       ]}
     />

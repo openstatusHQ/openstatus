@@ -12,11 +12,8 @@ import {
 import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { cn } from "@openstatus/ui/lib/utils";
 
-/*
- * Plan comparison table with a sticky plan header. Inside a dialog
- * (`in-data-[slot=dialog-content]`) the first column and the tabs take the
- * dialog's gutter, and the plan descriptions are dropped.
- */
+// Without `fill` the header is not sticky: the table's horizontal scroller
+// would trap it.
 
 export function PricingTableRoot({
   fill,
@@ -29,6 +26,7 @@ export function PricingTableRoot({
   return (
     <div
       data-slot="pricing-table-root"
+      data-fill={fill ?? false}
       className={cn(
         "flex min-w-0 flex-col gap-4",
         fill && "min-h-0 flex-1",
@@ -97,7 +95,7 @@ export function PricingTableHeader({
   return (
     <TableHeader
       className={cn(
-        "bg-background sticky top-0 z-10 [&_td]:shadow-[inset_0_-1px_0_var(--color-border)] [&_th]:shadow-[inset_0_-1px_0_var(--color-border)] [&_tr]:border-0",
+        "bg-background in-data-[fill=true]:sticky in-data-[fill=true]:top-0 in-data-[fill=true]:z-10 [&_td]:shadow-[inset_0_-1px_0_var(--color-border)] [&_th]:shadow-[inset_0_-1px_0_var(--color-border)] [&_tr]:border-0",
         className,
       )}
       {...props}

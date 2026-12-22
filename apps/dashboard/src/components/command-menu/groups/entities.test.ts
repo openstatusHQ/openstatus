@@ -77,6 +77,18 @@ describe("incidentsGroup", () => {
 });
 
 describe("monitorsGroup", () => {
+  it("names a monitor that has no name", () => {
+    const group = monitorsGroup(
+      rows<Arg<typeof monitorsGroup>>([
+        { id: 8, name: "", url: "https://example.com" },
+      ]),
+    );
+    expect(group?.items[0].label).toBe("Untitled monitor");
+    expect(group?.items[0].action).toMatchObject({
+      page: { name: "Untitled monitor" },
+    });
+  });
+
   it("pushes the monitor scope page", () => {
     const group = monitorsGroup(
       rows<Arg<typeof monitorsGroup>>([
@@ -136,9 +148,9 @@ describe("statusReportsGroup", () => {
 });
 
 describe("maintenancesGroup", () => {
-  const from = new Date("2024-06-01T10:00:00Z");
+  const from = new Date(2024, 5, 1, 10, 0);
 
-  it("links to the page's maintenances and indexes the page title", () => {
+  it("links to the maintenance and indexes the page title", () => {
     const group = maintenancesGroup(
       rows<Arg<typeof maintenancesGroup>>([
         { id: 11, pageId: 4, title: "DB upgrade", from },
@@ -147,9 +159,9 @@ describe("maintenancesGroup", () => {
     );
     expect(group?.items[0]).toMatchObject({
       value: "maintenance-11",
-      description: from.toLocaleString(),
+      description: "Jun 01, 2024 10:00",
       keywords: ["DB upgrade", "Acme"],
-      action: { type: "navigate", href: "/status-pages/4/maintenances" },
+      action: { type: "navigate", href: "/status-pages/4/maintenances/11" },
     });
   });
 
@@ -209,8 +221,8 @@ describe("workspacesGroup", () => {
     );
     const [acme, unnamed] = group?.items ?? [];
     expect(acme.value).toBe("workspace-1");
-    expect(unnamed.label).toBe("Untitled Workspace");
-    expect(unnamed.keywords).toEqual(["Untitled Workspace", "unnamed"]);
+    expect(unnamed.label).toBe("Untitled workspace");
+    expect(unnamed.keywords).toEqual(["Untitled workspace", "unnamed"]);
     if (unnamed.action.type === "run") unnamed.action.run();
     expect(switched).toEqual(["unnamed"]);
   });

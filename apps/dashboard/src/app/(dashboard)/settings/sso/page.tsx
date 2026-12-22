@@ -87,7 +87,7 @@ export default function Page() {
       <SectionGroup>
         <Section id="sso">
           <SectionHeader>
-            <SectionTitle>Single Sign-On</SectionTitle>
+            <SectionTitle>Single sign-on</SectionTitle>
             <SectionDescription>
               Only workspace owners can manage SSO.
             </SectionDescription>
@@ -120,7 +120,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="sso">
         <SectionHeader>
-          <SectionTitle>Single Sign-On</SectionTitle>
+          <SectionTitle>Single sign-on</SectionTitle>
           <SectionDescription>
             Let your team sign in through your identity provider with SAML.
             GitHub and Google stay available for everyone.

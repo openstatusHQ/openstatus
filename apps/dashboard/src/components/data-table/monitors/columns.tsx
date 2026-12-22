@@ -11,10 +11,7 @@ import { TableCellIndicator } from "@/components/common/table-cell/indicator";
 import { TableCellLink } from "@/components/common/table-cell/link";
 import { TableCellNumber } from "@/components/common/table-cell/number";
 import { TableCellSkeleton } from "@/components/common/table-cell/skeleton";
-import {
-  TableCellTag,
-  TableCellTags,
-} from "@/components/common/table-cell/tags";
+import { TagList } from "@/components/common/tag/tag";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
 import { getMonitorHealth } from "@/data/monitors.client";
 import { formatDistanceToNowShort } from "@/lib/formatter";
@@ -138,17 +135,9 @@ export const columns: ColumnDef<Monitor>[] = [
       const value = row.getValue("tags");
       if (!Array.isArray(value)) return null;
       if (value.length === 0) {
-        return <TableCellEmpty>No tags</TableCellEmpty>;
+        return <TableCellEmpty label="No tags" />;
       }
-      return (
-        <TableCellTags>
-          {value.map((tag) => (
-            <TableCellTag key={tag.id} color={tag.color}>
-              {tag.name}
-            </TableCellTag>
-          ))}
-        </TableCellTags>
-      );
+      return <TagList tags={value} />;
     },
     filterFn: (row, _, value) => {
       const tagIds = row.original.tags.map((tag) => tag.id);
@@ -164,7 +153,7 @@ export const columns: ColumnDef<Monitor>[] = [
   },
   {
     id: "lastIncident",
-    header: "Last Outage",
+    header: "Last outage",
     accessorFn: (row) => row.incidents?.[0]?.createdAt,
     cell: ({ row }) => {
       const value = row.getValue("lastIncident");
@@ -192,7 +181,7 @@ export const columns: ColumnDef<Monitor>[] = [
   // },
   {
     id: "lastTimestamp",
-    header: "Last Checked",
+    header: "Last checked",
     accessorFn: (row) =>
       typeof row.globalMetrics === "object"
         ? row.globalMetrics.lastTimestamp

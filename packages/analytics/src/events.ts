@@ -68,6 +68,30 @@ export const Events = {
     name: "page_component_order_updated",
     channel: "page",
   },
+  CreatePageComponent: {
+    name: "page_component_created",
+    channel: "page",
+  },
+  UpdatePageComponent: {
+    name: "page_component_updated",
+    channel: "page",
+  },
+  DeletePageComponent: {
+    name: "page_component_deleted",
+    channel: "page",
+  },
+  CreatePageComponentGroup: {
+    name: "page_component_group_created",
+    channel: "page",
+  },
+  UpdatePageComponentGroup: {
+    name: "page_component_group_updated",
+    channel: "page",
+  },
+  DeletePageComponentGroup: {
+    name: "page_component_group_deleted",
+    channel: "page",
+  },
   SubscribePage: {
     name: "user_subscribed",
     channel: "page",

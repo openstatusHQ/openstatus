@@ -1,5 +1,6 @@
 "use client";
 
+import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
@@ -21,6 +22,11 @@ import {
 } from "recharts";
 
 import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
   type INTERVALS,
   type PERCENTILES,
   type PERIODS,
@@ -30,6 +36,7 @@ import {
 import { formatAxisTick, formatDateTime } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
+import { ChartEmpty, ChartSkeleton } from "./empty";
 import { computeLatencyYAxisDomain } from "./latency-domain";
 import { ChartTooltipNumber, ChartTooltipNumberRaw } from "./tooltip-number";
 
@@ -79,7 +86,7 @@ export function ChartAreaTimingPhases({
   const fromDate = periodToFromDate(period);
   const toDate = endOfDay(new Date());
 
-  const { data: timingPhases } = useQuery(
+  const { data: timingPhases, isError } = useQuery(
     trpc.tinybird.metricsTimingPhases.queryOptions({
       monitorId,
       period,
@@ -91,9 +98,23 @@ export function ChartAreaTimingPhases({
     }),
   );
 
-  const refinedTimingPhases = timingPhases
-    ? mapTimingPhases(timingPhases, percentile)
-    : [];
+  if (!timingPhases) {
+    return isError ? (
+      <ChartEmpty>
+        <EmptyStateMedia>
+          <Trend />
+        </EmptyStateMedia>
+        <EmptyStateTitle>Couldn&apos;t load timing phases</EmptyStateTitle>
+        <EmptyStateDescription>
+          Try again in a moment or pick another period.
+        </EmptyStateDescription>
+      </ChartEmpty>
+    ) : (
+      <ChartSkeleton />
+    );
+  }
+
+  const refinedTimingPhases = mapTimingPhases(timingPhases, percentile);
 
   return (
     <ChartContainer config={chartConfig} className="h-[250px] w-full">
@@ -116,8 +137,9 @@ export function ChartAreaTimingPhases({
               labelFormatter={(_, payload) =>
                 formatDateTime(new Date(payload[0]?.payload.timestamp))
               }
-              formatter={(value, name, item, index) => {
-                if (index !== 4) {
+              formatter={(value, name, item) => {
+                // the top of the stack closes with the sum
+                if (name !== "transfer") {
                   return (
                     <ChartTooltipNumber
                       chartConfig={chartConfig}

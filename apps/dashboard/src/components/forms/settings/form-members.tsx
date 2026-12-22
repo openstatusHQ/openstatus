@@ -40,6 +40,7 @@ import {
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { DataTable as InvitationsDataTable } from "@/components/data-table/settings/invitations/data-table";
 import { DataTable as MembersDataTable } from "@/components/data-table/settings/members/data-table";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   email: z.email(),
@@ -73,7 +74,7 @@ export function FormMembers({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
         form.reset();

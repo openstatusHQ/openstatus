@@ -1,7 +1,7 @@
 import { Info } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import NextLink from "next/link";
 
 import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
@@ -10,7 +10,11 @@ import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import { Note, NoteButton } from "@/components/common/note/note";
-import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
+import {
+  TabsStack,
+  TabsStackContent,
+  TabsStackList,
+} from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
@@ -320,7 +324,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="mcp-server">
         <SectionHeader>
-          <SectionTitle>MCP Server</SectionTitle>
+          <SectionTitle>MCP server</SectionTitle>
           <SectionDescription>
             Connect Claude, ChatGPT, Cursor or any Model Context Protocol client
             to read and manage your status pages, reports and maintenances, and
@@ -336,13 +340,13 @@ export default function Page() {
         </AgentPromptButton>
         <Code>{ENDPOINT}</Code>
         <TabsStack defaultValue={clients[0].value}>
-          <TabsList>
+          <TabsStackList>
             {clients.map((client) => (
               <TabsTrigger key={client.value} value={client.value}>
                 {client.label}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabsStackList>
           {clients.map((client) => (
             <TabsStackContent key={client.value} value={client.value}>
               <Text as="p" tone="muted" size="sm">
@@ -376,7 +380,7 @@ export default function Page() {
             <Text as="strong">Settings &gt; Integrations</Text> as a connected
             app. Check which apps have access and revoke them at any time.
           </Text>
-          <NoteButton variant="default" asChild>
+          <NoteButton variant="outline" asChild>
             <NextLink href="/settings/integrations#connected-apps">
               View connected apps
             </NextLink>

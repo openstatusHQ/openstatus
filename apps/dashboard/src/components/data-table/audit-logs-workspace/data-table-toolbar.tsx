@@ -1,7 +1,6 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Database, Account, Speed } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
@@ -14,7 +13,7 @@ type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
 
 const ACTOR_TYPE_LABELS: Record<string, string> = {
   user: "User",
-  apiKey: "API Key",
+  apiKey: "API key",
   slack: "Slack",
   system: "System",
   subscriber: "Subscriber",
@@ -57,7 +56,6 @@ export function AuditLogsDataTableToolbar({
           column={table.getColumn("actorType")}
           title="Actor type"
           options={actorTypeOptions}
-          icon={Account}
         />
       )}
       {table.getColumn("action") && actionOptions.length > 0 && (
@@ -65,7 +63,6 @@ export function AuditLogsDataTableToolbar({
           column={table.getColumn("action")}
           title="Action"
           options={actionOptions}
-          icon={Speed}
         />
       )}
       {table.getColumn("entityType") && entityTypeOptions.length > 0 && (
@@ -73,7 +70,6 @@ export function AuditLogsDataTableToolbar({
           column={table.getColumn("entityType")}
           title="Entity type"
           options={entityTypeOptions}
-          icon={Database}
         />
       )}
       {isFiltered && (

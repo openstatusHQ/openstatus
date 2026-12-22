@@ -20,6 +20,8 @@ import { isTRPCClientError } from "@trpc/client";
 import { createContext, useContext, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { useControllableOpen } from "@/hooks/use-controllable-open";
+
 /**
  * Type-to-confirm alert dialog, built from parts:
  *
@@ -92,12 +94,14 @@ export function FormAlertDialogRoot({
 }) {
   const [value, setValue] = useState("");
   const [isPending, startTransition] = useTransition();
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
-  const open = openProp ?? uncontrolledOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: openProp,
+    defaultOpen,
+    onOpenChange,
+  });
 
   const handleOpenChange = (next: boolean) => {
-    if (openProp === undefined) setUncontrolledOpen(next);
-    onOpenChange?.(next);
+    setOpen(next);
     if (!next) setValue("");
   };
 

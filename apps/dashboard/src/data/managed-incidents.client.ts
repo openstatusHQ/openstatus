@@ -16,15 +16,15 @@ export const severityConfig = {
 >;
 
 export const statusConfig = {
-  open: { label: "Open", color: "text-destructive/80", variant: "destructive" },
+  open: { label: "Open", color: "text-destructive", variant: "destructive" },
   mitigated: {
     label: "Mitigated",
-    color: "text-warning/80",
+    color: "text-warning",
     variant: "warning",
   },
   resolved: {
     label: "Resolved",
-    color: "text-success/80",
+    color: "text-success",
     variant: "success",
   },
   canceled: {

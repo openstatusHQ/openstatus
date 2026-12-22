@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Note, NoteButtonClose } from "@/components/common/note/note";
 
@@ -46,6 +47,22 @@ export function DismissedNotesProvider({
   );
 }
 
+/**
+ * Runs `dismiss` and moves focus off the button it removes: to the close button
+ * of the note that takes its place, or else to the page.
+ */
+function dismissKeepingFocus(button: HTMLElement, dismiss: () => void) {
+  const note = button.parentElement;
+  const parent = note?.parentElement;
+  const page = button.closest<HTMLElement>("[data-slot=app-page-main]");
+  const index = note && parent ? [...parent.children].indexOf(note) : -1;
+  flushSync(dismiss);
+  const next = parent?.children[index]?.querySelector<HTMLElement>(
+    ":scope > [data-slot=note-button-close]",
+  );
+  (next ?? page)?.focus({ preventScroll: true });
+}
+
 export function NoteDismissible({
   cookieKey,
   children,
@@ -67,10 +84,12 @@ export function NoteDismissible({
     <Note {...props}>
       {children}
       <NoteButtonClose
-        onClick={() => {
-          setCookie("false");
-          notes?.dismiss(cookieKey);
-        }}
+        onClick={(event) =>
+          dismissKeepingFocus(event.currentTarget, () => {
+            setCookie("false");
+            notes?.dismiss(cookieKey);
+          })
+        }
       />
     </Note>
   );

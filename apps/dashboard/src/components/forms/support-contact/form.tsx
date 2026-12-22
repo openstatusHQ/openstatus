@@ -32,6 +32,7 @@ import {
   SelectTriggerFull,
 } from "@/components/content/form/layout";
 import { FormOptionLabel } from "@/components/content/form/parts";
+import { errorMessage } from "@/lib/trpc/error";
 
 export const types = [
   {
@@ -98,7 +99,8 @@ export function ContactForm({ defaultValues, onSubmit }: ContactFormProps) {
         toast.promise(promise, {
           loading: "Sending message...",
           success: "Message sent. We'll get back to you soon.",
-          error: "Failed to send message. Please try again.",
+          error: (error) =>
+            errorMessage(error, "Failed to send message. Please try again."),
         });
         await promise;
       } catch (error) {

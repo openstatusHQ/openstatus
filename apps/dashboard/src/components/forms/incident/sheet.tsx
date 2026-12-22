@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -13,6 +12,7 @@ import {
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 import {
   type DeclareIncidentValues,
@@ -37,9 +37,10 @@ export function FormSheetDeclareIncident({
   footer?: React.ReactNode;
   slack: "ready" | "reconnect" | "disconnected";
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -48,7 +49,7 @@ export function FormSheetDeclareIncident({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Declare incident</FormSheetTitle>
+          <FormSheetTitle>Create incident</FormSheetTitle>
           <FormSheetDescription>
             An internal record for the team: severity, commander and a timeline.
             Nothing is published until you create a status report.
@@ -68,7 +69,7 @@ export function FormSheetDeclareIncident({
         {footer}
         <FormSheetFooter>
           <Button type="submit" form="declare-incident-form">
-            Declare
+            Create
           </Button>
         </FormSheetFooter>
       </FormSheetContent>

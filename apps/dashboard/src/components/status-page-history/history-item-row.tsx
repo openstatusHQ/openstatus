@@ -13,6 +13,7 @@ import {
   EventRowDuration,
   EventRowMeta,
   EventRowStatus,
+  EventRowMetaFolded,
   EventRowTag,
   EventRowTitle,
 } from "@/components/content/detail/event-list";
@@ -135,8 +136,13 @@ export function HistoryItemRow({
       <EventRowContent>
         <EventRowTitle href={href(item, pageId)}>{title(item)}</EventRowTitle>
         <EventRowMeta>
-          {meta.map((m) => (
-            <Text key={m}>{m}</Text>
+          {meta.map((m, i) => (
+            <Text key={m}>
+              {i === 0 && item.kind !== "event" ? (
+                <EventRowMetaFolded>Dashboard only</EventRowMetaFolded>
+              ) : null}
+              {m}
+            </Text>
           ))}
         </EventRowMeta>
       </EventRowContent>

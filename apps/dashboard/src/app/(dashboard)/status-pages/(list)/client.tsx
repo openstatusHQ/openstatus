@@ -42,7 +42,7 @@ export function Client() {
       <NoteDismissible cookieKey="note_status_pages_themes">
         <Theme />
         Create your own custom themes for your status pages.
-        <NoteButton variant="default" asChild>
+        <NoteButton variant="outline" asChild>
           <Link href="https://themes.openstatus.dev" target="_blank">
             Learn more
           </Link>
@@ -51,7 +51,7 @@ export function Client() {
       <Section id="status-pages">
         <SectionHeaderRow>
           <SectionHeader>
-            <SectionTitle>Status Pages</SectionTitle>
+            <SectionTitle>Status pages</SectionTitle>
             <SectionDescription>
               Create and manage your status pages.
             </SectionDescription>

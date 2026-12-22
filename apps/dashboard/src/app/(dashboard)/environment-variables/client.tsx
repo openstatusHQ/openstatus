@@ -6,6 +6,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 
+import { CreateButton } from "@/components/common/button/create";
 import {
   EmptyStateActions,
   EmptyStateDescription,
@@ -67,7 +68,7 @@ export function Client() {
     <SectionGroup>
       <SectionHeaderRow>
         <SectionHeader>
-          <SectionTitle>Environment Variables</SectionTitle>
+          <SectionTitle>Environment variables</SectionTitle>
           <SectionDescription>
             Store a value once and reference it as {"{{KEY}}"} in a
             monitor&apos;s URL, headers or body. Up to{" "}
@@ -76,9 +77,9 @@ export function Client() {
         </SectionHeader>
         <SectionHeaderActions>
           {createSheet(
-            <Button data-section="action" size="sm" disabled={limitReached}>
+            <CreateButton disabled={limitReached}>
               Create variable
-            </Button>,
+            </CreateButton>,
           )}
         </SectionHeaderActions>
       </SectionHeaderRow>

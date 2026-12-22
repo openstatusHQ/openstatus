@@ -46,13 +46,13 @@ export const HELP_LINKS = [
     keywords: ["documentation"],
   },
   {
-    label: "API Reference",
+    label: "API reference",
     href: "https://api.openstatus.dev/openapi",
     icon: Api,
     keywords: ["openapi", "swagger"],
   },
   {
-    label: "Book a Call",
+    label: "Book a call",
     href: "https://openstatus.dev/cal",
     icon: Schedule,
     keywords: ["demo", "meeting"],

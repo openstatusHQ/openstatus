@@ -16,6 +16,7 @@ import {
   Settings,
   StatusPage,
   Terminal,
+  Webhook,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 
@@ -51,19 +52,19 @@ export const NAV = {
     keywords: ["checks", "uptime"],
   },
   maintenanceWindows: {
-    label: "Maintenance Windows",
+    label: "Maintenance windows",
     href: "/maintenance-windows",
     icon: Maintenance,
     keywords: ["maintenance", "window", "pause", "downtime"],
   },
   privateLocations: {
-    label: "Private Locations",
+    label: "Private locations",
     href: "/private-locations",
     icon: Globe,
     keywords: ["probes", "regions", "self-hosted"],
   },
   environmentVariables: {
-    label: "Environment Variables",
+    label: "Environment variables",
     href: "/environment-variables",
     icon: Api,
     keywords: ["variables", "env", "token", "base url", "placeholder"],
@@ -76,7 +77,7 @@ export const NAV = {
     badge: "Soon",
   },
   statusPages: {
-    label: "Status Pages",
+    label: "Status pages",
     href: "/status-pages",
     icon: StatusPage,
     keywords: ["pages"],
@@ -100,7 +101,7 @@ export const NAV = {
     keywords: ["slack", "mcp", "ai"],
   },
   slackAgent: {
-    label: "Slack Agent",
+    label: "Slack agent",
     href: "/agents/slack",
     icon: SlackIcon,
     keywords: ["slack", "integration", "install", "bot"],
@@ -124,10 +125,16 @@ export const NAV = {
     keywords: ["api", "cli", "terraform", "sdk"],
   },
   apiKeys: {
-    label: "API Keys",
+    label: "API keys",
     href: "/developers/api-keys",
     icon: ApiKey,
     keywords: ["api key", "token", "key", "terraform", "settings"],
+  },
+  webhooks: {
+    label: "Webhooks",
+    href: "/developers/webhooks",
+    icon: Webhook,
+    keywords: ["endpoint", "events", "deliveries"],
   },
   cli: {
     label: "CLI",
@@ -168,7 +175,7 @@ export const NAV_MENU_ITEMS: NavItem[] = [
     item === NAV.agents
       ? [item, NAV.slackAgent, NAV.mcp, NAV.playbooks]
       : item === NAV.developers
-        ? [item, NAV.apiKeys, NAV.cli]
+        ? [item, NAV.apiKeys, NAV.webhooks, NAV.cli]
         : [item],
   ),
 ];

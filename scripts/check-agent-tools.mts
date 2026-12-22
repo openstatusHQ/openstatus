@@ -2,7 +2,9 @@
  * Fails when a hand-kept list of agent tools drifts from the registry
  * (`packages/services/src/agent-tools/index.ts`): the confirmation lists in the
  * MCP instructions, the Slack approval list, the tables and counts in both
- * `mcp-server.mdx` pages, and the list on the dashboard MCP page.
+ * `mcp-server.mdx` pages, the list on the dashboard MCP page, and the MCP
+ * analytics maps: every write tool has an event in `TOOL_EVENTS` or is listed
+ * in `MCP_UNTRACKED_TOOLS`.
  *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
  */
@@ -20,6 +22,7 @@ const DOCS_PAGE = "apps/web/src/content/pages/docs/reference/mcp-server.mdx";
 const PRODUCT_PAGE =
   "apps/web/src/content/pages/product/tooling/mcp-server.mdx";
 const DASHBOARD_PAGE = "apps/dashboard/src/app/(dashboard)/agents/mcp/page.tsx";
+const MCP_ANALYTICS = "apps/server/src/routes/mcp/analytics.ts";
 
 // Registered by the MCP server itself, not through the registry.
 const MCP_ONLY_TOOLS = ["submit_feedback"];
@@ -54,29 +57,33 @@ function registry(): Set<string> {
   return new Set([...body.matchAll(/^\s+(\w+): \w+,$/gm)].map((m) => m[1]));
 }
 
-/** Tool name → `destructive`, pairing each `name` with the flag after it. */
-function destructiveByName(): Map<string, boolean> {
+/** Tool name → a field of its descriptor, pairing each `name` with the first match after it. */
+function fieldByName(field: RegExp): Map<string, string> {
   const files = execFileSync("git", ["ls-files", TOOLS_DIR], {
     cwd: REPO_ROOT,
     encoding: "utf8",
   })
     .split("\n")
     .filter((f) => f.endsWith(".ts") && !f.includes("__tests__"));
-  const map = new Map<string, boolean>();
+  const map = new Map<string, string>();
   for (const file of files) {
     let pending: string | undefined;
     for (const line of read(file).split("\n")) {
       const name = /^\s*name: "(\w+)"/.exec(line);
       if (name) pending = name[1];
-      const flag = /^\s*destructive: (true|false)/.exec(line);
-      if (flag && pending) {
-        map.set(pending, flag[1] === "true");
+      const value = field.exec(line);
+      if (value && pending) {
+        map.set(pending, value[1]);
         pending = undefined;
       }
     }
   }
   return map;
 }
+
+// Mirrors `isReadScope` in packages/db/src/schema/api-keys/constants.ts.
+const isReadScope = (scope: string) =>
+  scope === "read" || scope === "any" || scope.endsWith(":read");
 
 const problems: string[] = [];
 
@@ -97,13 +104,19 @@ function count(label: string, text: string, pattern: RegExp, expected: number) {
 }
 
 const registered = registry();
-const destructive = destructiveByName();
+const destructive = fieldByName(/^\s*destructive: (true|false)/);
+const scopes = fieldByName(/^\s*scope: "([\w:]+)"/);
 for (const name of registered) {
   if (!destructive.has(name)) {
     problems.push(`registry: no \`destructive\` flag found for ${name}`);
   }
+  if (!scopes.has(name)) {
+    problems.push(`registry: no \`scope\` found for ${name}`);
+  }
 }
-const writes = new Set([...registered].filter((n) => destructive.get(n)));
+const writes = new Set(
+  [...registered].filter((n) => destructive.get(n) === "true"),
+);
 const everyTool = new Set([...registered, ...MCP_ONLY_TOOLS]);
 const workspaceTools = new Set(
   [...registered].filter((n) => !CONTENT_TOOLS.includes(n)),
@@ -205,6 +218,44 @@ same(
   toolNames(between(dashboard, "const tools = [", "\n];", DASHBOARD_PAGE)),
   everyTool,
 );
+
+// MCP analytics: a tool that needs a write scope has an event, or is listed
+// as sending none. `destructive` is not the test: add_incident_note writes
+// without it.
+const analytics = read(MCP_ANALYTICS);
+const tracked = new Set(
+  [
+    ...between(
+      analytics,
+      "export const TOOL_EVENTS",
+      "\n  };",
+      MCP_ANALYTICS,
+    ).matchAll(/^\s+(\w+): Events\./gm),
+  ].map((m) => m[1]),
+);
+const untracked = toolNames(
+  between(
+    analytics,
+    "MCP_UNTRACKED_TOOLS = new Set<string>([",
+    "]);",
+    MCP_ANALYTICS,
+  ),
+);
+same(
+  `${MCP_ANALYTICS} TOOL_EVENTS or MCP_UNTRACKED_TOOLS`,
+  new Set([...tracked, ...untracked]),
+  new Set([
+    ...[...registered].filter((n) => !isReadScope(scopes.get(n) ?? "")),
+    ...MCP_ONLY_TOOLS,
+  ]),
+);
+for (const name of untracked) {
+  if (tracked.has(name)) {
+    problems.push(
+      `${MCP_ANALYTICS}: ${name} is tracked and listed as untracked`,
+    );
+  }
+}
 
 if (problems.length > 0) {
   console.error("Agent tool lists are out of date:");

@@ -6,11 +6,11 @@ import { routeContext } from "@/components/command-menu/route-context";
 import type { CurrentPageData } from "./current-page";
 import { currentPageGroup } from "./current-page";
 import { INCIDENT_ANCHORS } from "./incident-scope";
-import { MONITOR_EDIT_ANCHORS } from "./monitor-scope";
+import { monitorEditAnchors } from "./monitor-scope";
 
 // safe because currentPageGroup only reads the fields set in the fixtures
 const data = {
-  monitors: [{ id: 3, name: "API" }],
+  monitors: [{ id: 3, name: "API", jobType: "http" }],
   statusPages: [{ id: 4, title: "Acme" }],
   incidents: [
     { id: 7, title: "API down", status: "open", statusReport: { id: 1 } },
@@ -65,16 +65,17 @@ describe("currentPageGroup", () => {
       ...MONITOR_TABS.filter((t) => t.value !== "edit").map(
         (t) => `/monitors/3/${t.value}`,
       ),
-      ...MONITOR_EDIT_ANCHORS.map((a) => `/monitors/3/edit#${a.id}`),
+      ...monitorEditAnchors("http").map((a) => `/monitors/3/edit#${a.id}`),
     ]);
   });
 
   it("puts the viewed report's update first on a report page", () => {
     const items = group("/status-pages/4/status-reports/2")?.items ?? [];
-    expect(items.slice(0, 4).map((i) => i.action)).toEqual([
+    expect(items.slice(0, 5).map((i) => i.action)).toEqual([
       { type: "sheet", sheet: { sheet: "status-report-update", reportId: 2 } },
       { type: "sheet", sheet: { sheet: "status-report", pageId: 4 } },
       { type: "sheet", sheet: { sheet: "maintenance", pageId: 4 } },
+      { type: "sheet", sheet: { sheet: "subscriber", pageId: 4 } },
       { type: "sheet", sheet: { sheet: "status-report-update", reportId: 1 } },
     ]);
   });

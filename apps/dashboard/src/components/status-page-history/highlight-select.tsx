@@ -2,15 +2,14 @@
 
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
 import {
   InlineSelectItem,
   InlineSelectTrigger,
+  InlineSelectContent,
 } from "@/components/common/inline/control";
 import {
   HIGHLIGHT_THRESHOLDS,
@@ -19,7 +18,7 @@ import {
 
 const OFF = "off";
 
-/** The percentage under which a month reads red, as an inline sentence trigger like `PeriodSelect`. */
+/** The percentage under which a month reads red. */
 export function HighlightSelect({
   value,
   onValueChange,
@@ -36,14 +35,11 @@ export function HighlightSelect({
         )
       }
     >
-      <InlineSelectTrigger>
-        <SelectValue>
-          {value === null ? "No highlight" : `below ${value}%`}
-        </SelectValue>
+      <InlineSelectTrigger label="Highlight">
+        <SelectValue>{value === null ? "None" : `Below ${value}%`}</SelectValue>
       </InlineSelectTrigger>
-      <SelectContent position="item-aligned">
+      <InlineSelectContent>
         <SelectGroup>
-          <SelectLabel>Highlight</SelectLabel>
           <InlineSelectItem value={OFF}>No highlight</InlineSelectItem>
           {HIGHLIGHT_THRESHOLDS.map((threshold) => (
             <InlineSelectItem key={threshold} value={String(threshold)}>
@@ -51,7 +47,7 @@ export function HighlightSelect({
             </InlineSelectItem>
           ))}
         </SelectGroup>
-      </SelectContent>
+      </InlineSelectContent>
     </Select>
   );
 }

@@ -164,6 +164,7 @@ export function FormSubscriptionChannels({
             <Stack direction="row" align="center" gap="2">
               {emailLocked ? (
                 <Button
+                  size="sm"
                   data-track="paywall_viewed"
                   data-limit="status-subscribers"
                   type="button"
@@ -176,7 +177,7 @@ export function FormSubscriptionChannels({
                   </NextLink>
                 </Button>
               ) : null}
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             </Stack>

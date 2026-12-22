@@ -38,6 +38,7 @@ import { FormCardItem, FormRoot } from "@/components/content/form/layout";
 import { variableSuggestions } from "@/lib/environment-variable-suggestions";
 import { headerVariableWarnings } from "@/lib/environment-variable-warnings";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
 
 import { VariableWarning } from "./variable-warning";
 
@@ -98,7 +99,7 @@ export function FormOtel({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -119,7 +120,7 @@ export function FormOtel({
           <FormCardHeader>
             <FormCardTitle>OpenTelemetry</FormCardTitle>
             <FormCardDescription>
-              Configure your OpenTelemetry Exporter.
+              Configure your OpenTelemetry exporter.
             </FormCardDescription>
           </FormCardHeader>
           <FormCardContent grid="3">
@@ -141,7 +142,7 @@ export function FormOtel({
               )}
             />
             <FormCardItem span="full">
-              <FormLabel>Request Headers</FormLabel>
+              <FormLabel>Request headers</FormLabel>
               {headerFields.map((row, index) => (
                 <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                   <FormField
@@ -197,7 +198,7 @@ export function FormOtel({
                   onClick={() => appendHeader({ key: "", value: "" })}
                 >
                   <Add />
-                  Add Header
+                  Add header
                 </Button>
               </Stack>
               <FormDescription>
@@ -227,14 +228,19 @@ export function FormOtel({
               .
             </FormCardFooterInfo>
             {locked ? (
-              <Button data-track="paywall_viewed" data-limit="otel" asChild>
+              <Button
+                size="sm"
+                data-track="paywall_viewed"
+                data-limit="otel"
+                asChild
+              >
                 <NextLink href="/settings/billing?highlight=otel#plans">
                   <Lock />
                   Upgrade
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

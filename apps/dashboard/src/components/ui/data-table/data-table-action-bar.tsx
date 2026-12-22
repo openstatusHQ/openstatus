@@ -1,5 +1,6 @@
 "use client";
 
+import { Close, Loading } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
 import type { Table } from "@tanstack/react-table";
-import { Loader, X } from "lucide-react";
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 
@@ -46,8 +46,12 @@ function DataTableActionBar<TData>({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [table]);
 
+  // the shell's card, so the bar centres on the page and not on the window
   const container =
-    containerProp ?? (mounted ? globalThis.document?.body : null);
+    containerProp ??
+    (mounted
+      ? (document.querySelector('[data-slot="sidebar-inset"]') ?? document.body)
+      : null);
 
   if (!container) return null;
 
@@ -59,9 +63,10 @@ function DataTableActionBar<TData>({
       {visible && (
         <div
           role="toolbar"
+          data-app-panel-moves
           aria-orientation="horizontal"
           className={cn(
-            "bg-background text-foreground fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-2 rounded-md border p-2 shadow-sm",
+            "bg-background text-foreground fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-2 rounded-lg border p-2 shadow-sm md:absolute xl:right-(--app-panel-offset)",
             className,
           )}
           {...props}
@@ -102,7 +107,7 @@ function DataTableActionBarAction({
       disabled={disabled || isPending}
       {...props}
     >
-      {isPending ? <Loader className="animate-spin" /> : children}
+      {isPending ? <Loading className="animate-spin" /> : children}
     </Button>
   );
 
@@ -149,7 +154,7 @@ function DataTableActionBarSelection<TData>({
             className="size-5"
             onClick={onClearSelection}
           >
-            <X className="size-3.5" />
+            <Close className="size-3.5" />
           </Button>
         </TooltipTrigger>
         <TooltipContent

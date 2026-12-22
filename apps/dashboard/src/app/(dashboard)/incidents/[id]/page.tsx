@@ -20,17 +20,15 @@ export default async function Page({
 
   const queryClient = getQueryClient();
   await Promise.all([
-    (async () => {
-      const incident = await fetchQueryOrNotFound(
-        trpc.incident.get.queryOptions({ id: incidentId }),
-      );
-      // the postmortem query is only enabled once resolved
-      if (incident.status === "resolved") {
-        await queryClient.prefetchQuery(
-          trpc.incident.getPostmortem.queryOptions({ id: incidentId }),
-        );
-      }
-    })(),
+    fetchQueryOrNotFound(trpc.incident.get.queryOptions({ id: incidentId })),
+    // null until resolved: fetched for every incident so server and client agree.
+    // a missing incident is the 404 the guarded fetch above renders
+    queryClient.prefetchQuery(
+      trpc.incident.getPostmortem.queryOptions(
+        { id: incidentId },
+        { meta: { expectNotFound: true } },
+      ),
+    ),
     queryClient.prefetchQuery(
       trpc.incident.listEvents.queryOptions({ id: incidentId }),
     ),

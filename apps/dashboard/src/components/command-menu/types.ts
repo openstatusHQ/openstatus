@@ -3,15 +3,23 @@ import type { IconType } from "@openstatus/icons";
 // Shared across lucide + brand icons; keep in sync with the rest of the dashboard.
 export type CommandIcon = IconType;
 
-// Context each sheet needs when opened from the palette. Adding a sheet here
-// extends both `CommandSheet` and the palette's ActiveSheet handling.
+// What each sheet needs when opened from the palette; `command-sheets.tsx`
+// renders every one listed here.
 type CommandSheetContext = {
   "status-report": { pageId?: number };
   maintenance: { pageId?: number };
+  "maintenance-window": { monitorId?: number };
+  subscriber: { pageId: number };
+  "private-location": Record<never, never>;
+  playbook: Record<never, never>;
+  "api-key": Record<never, never>;
+  webhook: Record<never, never>;
   support: Record<never, never>;
   "status-report-update": { reportId: number };
   "declare-incident": Record<never, never>;
 };
+
+export type CommandSheetName = keyof CommandSheetContext;
 
 export type CommandSheet = {
   [K in keyof CommandSheetContext]: { sheet: K } & CommandSheetContext[K];

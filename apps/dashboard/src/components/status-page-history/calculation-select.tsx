@@ -1,26 +1,23 @@
 "use client";
 
-import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectItem,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
-import { InlineSelectTrigger } from "@/components/common/inline/control";
+import {
+  InlineSelectItem,
+  InlineSelectTrigger,
+  InlineSelectContent,
+  InlineSelectMeta,
+} from "@/components/common/inline/control";
 import {
   UPTIME_MODES,
   type UptimeMode,
 } from "@/data/uptime-calculation.client";
 
-/**
- * The calculation the history counts, as an inline sentence trigger like
- * `DropdownInterval`. Picking another only previews it; the public page keeps
- * `configured` until it is changed in the components configuration.
- */
+/** Picking another only previews it: the public page keeps `configured`. */
 export function CalculationSelect({
   value,
   configured,
@@ -40,24 +37,21 @@ export function CalculationSelect({
         if (mode) onValueChange(mode === configured ? null : mode);
       }}
     >
-      <InlineSelectTrigger>
+      <InlineSelectTrigger label="Calculation">
         <SelectValue>{current?.label}</SelectValue>
       </InlineSelectTrigger>
-      <SelectContent position="item-aligned">
+      <InlineSelectContent>
         <SelectGroup>
-          <SelectLabel>Uptime calculation</SelectLabel>
           {UPTIME_MODES.map((mode) => (
-            <SelectItem key={mode.value} value={mode.value}>
+            <InlineSelectItem key={mode.value} value={mode.value}>
               {mode.label}
               {mode.value === configured ? (
-                <Text tone="muted" size="xs">
-                  Public
-                </Text>
+                <InlineSelectMeta>Public</InlineSelectMeta>
               ) : null}
-            </SelectItem>
+            </InlineSelectItem>
           ))}
         </SelectGroup>
-      </SelectContent>
+      </InlineSelectContent>
     </Select>
   );
 }

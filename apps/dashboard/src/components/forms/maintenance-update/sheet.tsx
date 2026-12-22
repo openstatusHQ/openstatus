@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
 import {
   FormSheetBody,
@@ -17,6 +16,7 @@ import {
   FormMaintenanceUpdate,
   type FormValues,
 } from "@/components/forms/maintenance-update/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetMaintenanceUpdate({
   children,
@@ -31,16 +31,10 @@ export function FormSheetMaintenanceUpdate({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : internalOpen;
-  const setOpen = (next: boolean) => {
-    if (isControlled) {
-      onOpenChange?.(next);
-    } else {
-      setInternalOpen(next);
-    }
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -51,7 +45,7 @@ export function FormSheetMaintenanceUpdate({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Maintenance Update</FormSheetTitle>
+          <FormSheetTitle>Maintenance update</FormSheetTitle>
           <FormSheetDescription>
             Edit the message or date of this update.
           </FormSheetDescription>

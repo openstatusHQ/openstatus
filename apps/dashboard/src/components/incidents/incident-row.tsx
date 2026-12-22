@@ -155,7 +155,11 @@ export function IncidentRow({
       </EventRowContent>
       <EventRowActions>
         {awaitsAcknowledgement ? (
-          <IncidentAcknowledgeButton incidentId={incident.id} row />
+          <IncidentAcknowledgeButton
+            incidentId={incident.id}
+            variant="outline"
+            row
+          />
         ) : null}
         {/* the row menu still carries the transitions */}
         {(["mitigated", "resolved"] as const)

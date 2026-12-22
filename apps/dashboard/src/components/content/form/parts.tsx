@@ -1,4 +1,4 @@
-import { Check, Expand } from "@openstatus/icons";
+import { Check, Expand, Lock } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { FormItem, FormLabel } from "@openstatus/ui/components/ui/form";
 import { PopoverContent } from "@openstatus/ui/components/ui/popover";
@@ -24,12 +24,20 @@ export function FormCheckboxItem({
   return <FormItem className={cn("flex items-center", className)} {...props} />;
 }
 
-/** The label of a checkbox option; `mono` for codes and machine names. */
+/**
+ * The label of a checkbox option; `mono` for codes and machine names.
+ * `locked`: the plan does not include the option, so a lock closes the line.
+ */
 export function FormOptionLabel({
   className,
   mono = false,
+  locked = false,
+  children,
   ...props
-}: React.ComponentProps<typeof FormLabel> & { mono?: boolean }) {
+}: React.ComponentProps<typeof FormLabel> & {
+  mono?: boolean;
+  locked?: boolean;
+}) {
   return (
     <FormLabel
       className={cn(
@@ -38,7 +46,16 @@ export function FormOptionLabel({
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {locked ? (
+        <Lock
+          role="img"
+          aria-label="Not included in your plan"
+          className="text-muted-foreground ml-auto size-3.5 shrink-0"
+        />
+      ) : null}
+    </FormLabel>
   );
 }
 

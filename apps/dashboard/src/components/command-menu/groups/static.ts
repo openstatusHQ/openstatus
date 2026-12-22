@@ -1,14 +1,16 @@
-import { Billing, Dark, Light } from "@openstatus/icons";
-import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
 import {
-  AtSign,
-  Palette,
-  PackagePlus,
-  Pencil,
-  Plus,
-  UserRound,
-  Users,
-} from "lucide-react";
+  Account,
+  Add,
+  AddOn,
+  Billing,
+  Dark,
+  Edit,
+  Light,
+  Slug,
+  Team,
+  Theme,
+} from "@openstatus/icons";
+import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
 
 import type {
   CommandMenuGroup,
@@ -33,19 +35,19 @@ export function navigationGroup(): CommandMenuGroup {
 
 export function declareIncidentItem(): CommandMenuItem {
   return {
-    value: "Declare Incident",
-    label: "Declare Incident",
-    icon: Plus,
-    keywords: ["new incident", "outage", "commander", "severity"],
+    value: "Create incident",
+    label: "Create incident",
+    icon: Add,
+    keywords: ["declare", "new incident", "outage", "commander", "severity"],
     action: { type: "sheet", sheet: { sheet: "declare-incident" } },
   };
 }
 
 export function createStatusReportItem(pageId?: number): CommandMenuItem {
   return {
-    value: pageId ? "create-status-report" : "Create Status Report",
-    label: "Create Status Report",
-    icon: Plus,
+    value: pageId ? "create-status-report" : "Create status report",
+    label: "Create status report",
+    icon: Add,
     keywords: ["incident", "announce", "publish"],
     action: { type: "sheet", sheet: { sheet: "status-report", pageId } },
   };
@@ -53,11 +55,29 @@ export function createStatusReportItem(pageId?: number): CommandMenuItem {
 
 export function createMaintenanceItem(pageId?: number): CommandMenuItem {
   return {
-    value: pageId ? "create-maintenance" : "Create Maintenance",
-    label: "Create Maintenance",
-    icon: Plus,
-    keywords: ["downtime", "window", "schedule"],
+    value: pageId ? "create-maintenance" : "Create maintenance",
+    label: "Create maintenance",
+    icon: Add,
+    keywords: ["downtime", "schedule", "announce"],
     action: { type: "sheet", sheet: { sheet: "maintenance", pageId } },
+  };
+}
+
+/** Internal: pauses checks or alerts. `createMaintenanceItem` is the public one. */
+export function createMaintenanceWindowItem(
+  monitorId?: number,
+): CommandMenuItem {
+  return {
+    value: monitorId
+      ? "create-maintenance-window"
+      : "Create maintenance window",
+    label: "Create maintenance window",
+    icon: Add,
+    keywords: ["downtime", "schedule", "pause", "mute", "silence"],
+    action: {
+      type: "sheet",
+      sheet: { sheet: "maintenance-window", monitorId },
+    },
   };
 }
 
@@ -66,8 +86,8 @@ type ReportRef = { id: number; title: string; status: string };
 export function addStatusReportUpdateItem(report: ReportRef): CommandMenuItem {
   return {
     value: `add-update-${report.id}`,
-    label: `Add Update to ${report.title}`,
-    icon: Plus,
+    label: `Add update to ${report.title}`,
+    icon: Add,
     keywords: ["update", "status report update", report.title],
     action: {
       type: "sheet",
@@ -97,21 +117,65 @@ export function createGroup(): CommandMenuGroup {
     items: [
       declareIncidentItem(),
       {
-        value: "Create Monitor",
-        label: "Create Monitor",
-        icon: Plus,
+        value: "Create monitor",
+        label: "Create monitor",
+        icon: Add,
         keywords: ["new monitor"],
         action: { type: "navigate", href: "/monitors/create" },
       },
       {
-        value: "Create Status Page",
-        label: "Create Status Page",
-        icon: Plus,
+        value: "Create status page",
+        label: "Create status page",
+        icon: Add,
         keywords: ["new page"],
         action: { type: "navigate", href: "/status-pages/create" },
       },
       createStatusReportItem(),
       createMaintenanceItem(),
+      createMaintenanceWindowItem(),
+      {
+        // a channel starts with its provider, picked on the page
+        value: "Create notification channel",
+        label: "Create notification channel",
+        icon: Add,
+        keywords: ["notifier", "alert", "slack", "email", "pagerduty"],
+        action: { type: "navigate", href: "/notifications#notifier-channels" },
+      },
+      {
+        value: "Create private location",
+        label: "Create private location",
+        icon: Add,
+        keywords: ["probe", "region", "self-hosted"],
+        action: { type: "sheet", sheet: { sheet: "private-location" } },
+      },
+      {
+        value: "Create playbook",
+        label: "Create playbook",
+        icon: Add,
+        keywords: ["runbook", "agent"],
+        action: { type: "sheet", sheet: { sheet: "playbook" } },
+      },
+      {
+        value: "Create API key",
+        label: "Create API key",
+        icon: Add,
+        keywords: ["token", "terraform", "cli"],
+        action: { type: "sheet", sheet: { sheet: "api-key" } },
+      },
+      {
+        value: "Create webhook endpoint",
+        label: "Create webhook endpoint",
+        icon: Add,
+        keywords: ["add webhook", "events"],
+        action: { type: "sheet", sheet: { sheet: "webhook" } },
+      },
+      {
+        value: "Invite team member",
+        label: "Invite team member",
+        icon: Add,
+        keywords: ["add member", "invitation", "user"],
+        action: { type: "navigate", href: "/settings/general#team-members" },
+      },
     ],
   };
 }
@@ -120,36 +184,36 @@ export function createGroup(): CommandMenuGroup {
 // they live with the command menu rather than a shared config.
 const SETTINGS_ANCHORS: CommandMenuItem[] = [
   {
-    value: "Team Members",
-    label: "Team Members",
-    icon: Users,
+    value: "Team members",
+    label: "Team members",
+    icon: Team,
     keywords: ["invite", "member"],
     action: { type: "navigate", href: "/settings/general#team-members" },
   },
   {
-    value: "Workspace Slug",
-    label: "Workspace Slug",
-    icon: AtSign,
+    value: "Workspace slug",
+    label: "Workspace slug",
+    icon: Slug,
     action: { type: "navigate", href: "/settings/general#workspace-slug" },
   },
   {
-    value: "Workspace Name",
-    label: "Workspace Name",
-    icon: Pencil,
+    value: "Workspace name",
+    label: "Workspace name",
+    icon: Edit,
     keywords: ["rename"],
     action: { type: "navigate", href: "/settings/general#workspace-name" },
   },
   {
     value: "Appearance",
     label: "Appearance",
-    icon: Palette,
+    icon: Theme,
     keywords: ["theme", "dark mode"],
     action: { type: "navigate", href: "/settings/account#appearance" },
   },
   {
-    value: "Personal Information",
-    label: "Personal Information",
-    icon: UserRound,
+    value: "Personal information",
+    label: "Personal information",
+    icon: Account,
     keywords: ["profile", "name", "email"],
     action: {
       type: "navigate",
@@ -166,13 +230,13 @@ const SETTINGS_ANCHORS: CommandMenuItem[] = [
   {
     value: "Add-ons",
     label: "Add-ons",
-    icon: PackagePlus,
+    icon: AddOn,
     keywords: ["addon", "extra", "limits"],
     action: { type: "navigate", href: "/settings/billing#add-ons" },
   },
   {
-    value: "Connected Apps",
-    label: "Connected Apps",
+    value: "Connected apps",
+    label: "Connected apps",
     icon: ModelContextProtocolIcon,
     keywords: ["mcp", "oauth", "claude", "cursor"],
     action: { type: "navigate", href: "/settings/integrations#connected-apps" },
@@ -201,7 +265,7 @@ export function settingsGroup(): CommandMenuGroup {
 
 export function helpGroup(askAgent: () => void): CommandMenuGroup {
   return {
-    heading: "Get Help",
+    heading: "Get help",
     items: [
       {
         value: HELP_SUPPORT.label,

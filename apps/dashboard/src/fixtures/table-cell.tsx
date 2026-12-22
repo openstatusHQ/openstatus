@@ -29,6 +29,7 @@ export function TableCellFixture() {
       <TableCellBoolean value={false} />
       <TableCellBadge value="GET" />
       <TableCellEmpty />
+      <TableCellEmpty label="No tags" />
       <TableCellSecret value={TOKEN} />
       <TableCellSecret value={TOKEN} visible="start" />
       <TableCellSecret value={TOKEN} visible="end" />

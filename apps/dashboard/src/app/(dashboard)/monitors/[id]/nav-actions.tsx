@@ -262,7 +262,7 @@ export function NavActions() {
       </AppPageActionsStatus>
       <AppPageAction
         label={
-          monitor.jobType === "heartbeat" ? "Send test ping" : "Test Monitor"
+          monitor.jobType === "heartbeat" ? "Send test ping" : "Test monitor"
         }
         icon={Speed}
         onClick={testAction}

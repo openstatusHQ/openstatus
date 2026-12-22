@@ -42,7 +42,7 @@ export function HeartbeatSection({
   isWindowLoading,
 }: {
   monitor: Monitor;
-  heartbeat: Heartbeat | undefined;
+  heartbeat: Heartbeat | null | undefined;
   isLoading: boolean;
   days: PingDay[] | undefined;
   /** ms down in the window; undefined until the incidents load */

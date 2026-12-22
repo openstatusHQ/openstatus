@@ -14,7 +14,8 @@ import {
 } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { MAX_ENDPOINTS_PER_WORKSPACE } from "@openstatus/webhook";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ import {
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
 import { isSubscribableEventType } from "@/data/webhooks.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { WebhookEndpointForm } from "./form";
@@ -39,10 +41,13 @@ type Endpoint = RouterOutputs["webhookEndpoint"]["get"];
 
 export function CreateWebhookEndpointSheet({
   children,
-  disabled,
+  open: controlledOpen,
+  onOpenChange,
 }: {
-  children: React.ReactNode;
-  disabled?: boolean;
+  children?: React.ReactNode;
+  /** Keep it mounted once closed: the secret shows in a second dialog. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -50,7 +55,14 @@ export function CreateWebhookEndpointSheet({
   const [created, setCreated] = useState<{ id: number; secret: string } | null>(
     null,
   );
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
+  const { data: endpoints, isPending } = useQuery(
+    trpc.webhookEndpoint.list.queryOptions(undefined, { enabled: open }),
+  );
+  const limitReached = (endpoints?.length ?? 0) >= MAX_ENDPOINTS_PER_WORKSPACE;
 
   const createMutation = useMutation(
     trpc.webhookEndpoint.create.mutationOptions(),
@@ -59,13 +71,16 @@ export function CreateWebhookEndpointSheet({
   return (
     <>
       <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
-        <FormSheetTrigger asChild>{children}</FormSheetTrigger>
+        {children ? (
+          <FormSheetTrigger asChild>{children}</FormSheetTrigger>
+        ) : null}
         <FormSheetContent width="lg">
           <FormSheetHeader>
-            <FormSheetTitle>Add webhook endpoint</FormSheetTitle>
+            <FormSheetTitle>Create webhook endpoint</FormSheetTitle>
             <FormSheetDescription>
-              openstatus sends a signed POST request to this URL for every event
-              you select.
+              {limitReached
+                ? `You have reached the limit of ${MAX_ENDPOINTS_PER_WORKSPACE} endpoints.`
+                : "openstatus sends a signed POST request to this URL for every event you select."}
             </FormSheetDescription>
           </FormSheetHeader>
           <FormSheetBody>
@@ -92,9 +107,9 @@ export function CreateWebhookEndpointSheet({
             <Button
               type="submit"
               form="webhook-endpoint-create-form"
-              disabled={disabled}
+              disabled={isPending || limitReached}
             >
-              Add endpoint
+              Create endpoint
             </Button>
           </FormSheetFooter>
         </FormSheetContent>
@@ -134,7 +149,11 @@ export function CreateWebhookEndpointSheet({
           </Stack>
           <AlertDialogFooter>
             <Button variant="outline" asChild>
-              <NextLink href={`/developers/webhooks/${created?.id}`}>
+              <NextLink
+                href={`/developers/webhooks/${created?.id}`}
+                // the command menu keeps this mounted across pages
+                onClick={() => setCreated(null)}
+              >
                 Open endpoint
               </NextLink>
             </Button>

@@ -25,6 +25,8 @@ import {
   monitorMethods,
   monitorPeriodicity,
   regenerateHeartbeatToken,
+  UpdateMonitorConfigInput,
+  updateMonitorConfig,
   updateMonitorFollowRedirects,
   updateMonitorGeneral,
   updateMonitorNotifiers,
@@ -224,6 +226,25 @@ export const monitorRouter = createTRPCRouter({
           ctx: toServiceCtx(ctx),
           input: { id: input.id, retry: input.retry },
         });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  // Only the fields passed change.
+  updateConfig: protectedProcedure
+    .meta({ track: Events.UpdateMonitor })
+    .input(
+      UpdateMonitorConfigInput.pick({
+        id: true,
+        active: true,
+        periodicity: true,
+        followRedirects: true,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await updateMonitorConfig({ ctx: toServiceCtx(ctx), input });
       } catch (err) {
         toTRPCError(err);
       }
@@ -539,10 +560,16 @@ export const monitorRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       try {
         const serviceCtx = toServiceCtx(ctx);
-        const [row, state] = await Promise.all([
-          getMonitor({ ctx: serviceCtx, input: { id: input.id } }),
-          getHeartbeatState({ ctx: serviceCtx, input: { id: input.id } }),
-        ]);
+        const row = await getMonitor({
+          ctx: serviceCtx,
+          input: { id: input.id },
+        });
+        // null for the other monitor types, as heartbeatStatus returns []
+        if (row.jobType !== "heartbeat") return null;
+        const state = await getHeartbeatState({
+          ctx: serviceCtx,
+          input: { id: input.id },
+        });
         return {
           pingUrl: row.heartbeatToken
             ? heartbeatPingUrl(row.heartbeatToken)
