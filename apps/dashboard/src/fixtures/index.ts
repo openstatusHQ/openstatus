@@ -24,7 +24,6 @@ import { SidebarPanelFixture } from "./sidebar-panel";
 import { StatusFixture } from "./status";
 import { TableCellFixture } from "./table-cell";
 import { TabsStackFixture } from "./tabs-stack";
-import { TooltipListFixture } from "./tooltip-list";
 import { VariableSuggestionsFixture } from "./variable-suggestions";
 
 /** Rendered at `/kit/<name>` in development and shot by `pnpm ui:shots`. */
@@ -53,6 +52,5 @@ export const fixtures: Record<string, ComponentType> = {
   status: StatusFixture,
   "table-cell": TableCellFixture,
   "tabs-stack": TabsStackFixture,
-  "tooltip-list": TooltipListFixture,
   "variable-suggestions": VariableSuggestionsFixture,
 };
