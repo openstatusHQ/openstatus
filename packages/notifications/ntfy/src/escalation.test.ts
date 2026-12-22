@@ -77,4 +77,33 @@ describe("ntfy sendEscalation", () => {
     });
     expect(String(init?.body)).toContain("🚨 DB down\nEU-West — p99 spike");
   });
+
+  test("throws an error containing the HTTP status on non-2xx responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("Not Found", { status: 404, statusText: "Not Found" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "ntfy",
+      provider: "ntfy",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"ntfy":{"topic":"ops-alerts","serverUrl":"https://ntfy.sh"}}',
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-1",
+        pathName: "Primary On-Call",
+        title: "DB latency spike",
+        message: "[critical] DB latency spike",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/404/);
+  });
 });

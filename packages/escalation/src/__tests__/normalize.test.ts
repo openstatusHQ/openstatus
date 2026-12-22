@@ -5,6 +5,7 @@ import {
   type EscalationPathDefinition,
   escalationPathDefinitionSchema,
   escalationPathJsonSchema,
+  extractChannelNotificationIds,
 } from "../schema";
 
 describe("escalationPathDefinitionSchema & JSON Schema", () => {
@@ -293,5 +294,91 @@ describe("normalizeEscalationPath", () => {
     expect(id1.length).toBeLessThanOrEqual(64);
     expect(id0).toMatch(/^[a-z0-9][a-z0-9_-]{0,63}$/);
     expect(id1).toMatch(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+  });
+});
+
+describe("extractChannelNotificationIds", () => {
+  it("collects unique channel IDs across nested branch and repeat steps and ignores non-channel targets", () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      steps: [
+        {
+          type: "notify",
+          targets: [
+            { type: "channel", notificationId: 1 },
+            { type: "user", userId: 99 },
+          ],
+          urgency: "high",
+        },
+        {
+          type: "branch",
+          cases: [
+            {
+              when: {
+                type: "field",
+                path: "severity",
+                op: "eq",
+                value: "critical",
+              },
+              then: [
+                {
+                  type: "notify",
+                  targets: [
+                    { type: "channel", notificationId: 2 },
+                    { type: "channel", notificationId: 1 },
+                    { type: "schedule", scheduleId: 7 },
+                  ],
+                  urgency: "high",
+                },
+              ],
+            },
+          ],
+          else: [
+            {
+              type: "notify",
+              targets: [{ type: "channel", notificationId: 3 }],
+              urgency: "low",
+            },
+          ],
+        },
+        {
+          type: "repeat",
+          maxIterations: 2,
+          steps: [
+            {
+              type: "notify",
+              targets: [
+                { type: "channel", notificationId: 4 },
+                { type: "channel", notificationId: 2 },
+              ],
+              urgency: "high",
+            },
+            { type: "wait", duration: "5m" },
+          ],
+        },
+      ],
+    };
+
+    expect(extractChannelNotificationIds(def)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("returns an empty array when a definition has no channel targets", () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      steps: [
+        {
+          type: "notify",
+          targets: [
+            { type: "user", userId: 10 },
+            { type: "schedule", scheduleId: 20 },
+          ],
+          urgency: "low",
+        },
+        { type: "wait", duration: "1m" },
+        { type: "end" },
+      ],
+    };
+
+    expect(extractChannelNotificationIds(def)).toEqual([]);
   });
 });

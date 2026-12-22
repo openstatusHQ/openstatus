@@ -48,4 +48,35 @@ describe("PagerDuty sendEscalation", () => {
     expect(body.payload.severity).toBe("critical");
     expect(body.payload.summary).toBe("DB latency spike");
   });
+
+  test("throws an error containing the HTTP status on non-2xx responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("Not Found", { status: 404, statusText: "Not Found" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "PagerDuty",
+      provider: "pagerduty",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"pagerduty":"{\\"integration_keys\\":[{\\"integration_key\\":\\"my_key\\",\\"name\\":\\"Default Service\\",\\"id\\":\\"ABCD\\",\\"type\\":\\"service\\"}],\\"account\\":{\\"subdomain\\":\\"test\\",\\"name\\":\\"test\\"}}"}',
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-primary",
+        pathName: "Primary On-Call",
+        stepLabel: "Page L1",
+        title: "DB latency spike",
+        summary: "p99 > 2s",
+        message: "[critical] DB latency spike",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/404/);
+  });
 });

@@ -44,4 +44,33 @@ describe("Twilio SMS sendEscalation", () => {
     expect(body.get("To")).toBe("+15551234567");
     expect(body.get("Body")).toBe("[critical] DB latency spike: p99 > 2s");
   });
+
+  test("throws an error containing the HTTP status on non-2xx responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("Not Found", { status: 404, statusText: "Not Found" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "SMS",
+      provider: "sms",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"sms":"+15551234567"}',
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-1",
+        pathName: "Primary On-Call",
+        title: "DB latency spike",
+        message: "p99 > 2s",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/404/);
+  });
 });

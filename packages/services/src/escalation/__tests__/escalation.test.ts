@@ -21,6 +21,7 @@ import {
   deleteEscalationPath,
   dryRunEscalationPath,
   failStaleEscalationRuns,
+  findExistingEscalationRunIds,
   getEscalationPath,
   getEscalationRun,
   listEscalationPaths,
@@ -778,6 +779,17 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       const byId = new Map(rows.map((r) => [r.id, r]));
       expect(byId.get(staleRun.id)?.status).toBe("failed");
       expect(byId.get(stillPendingRun.id)?.status).toBe("running");
+
+      // findExistingEscalationRunIds handles empty input, deduplication, and missing IDs
+      expect(
+        await findExistingEscalationRunIds({ runIds: [], db: tx }),
+      ).toEqual(new Set());
+      expect(
+        await findExistingEscalationRunIds({
+          runIds: [staleRun.id, staleRun.id, 999_999_999],
+          db: tx,
+        }),
+      ).toEqual(new Set([staleRun.id]));
 
       // Clean cross-workspace check: otherCtx cannot read our run
       await expect(

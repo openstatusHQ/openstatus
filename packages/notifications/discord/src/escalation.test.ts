@@ -45,4 +45,34 @@ describe("Discord sendEscalation", () => {
     expect(body.embeds[0].title).toBe("DB latency spike");
     expect(body.embeds[0].description).toBe("[critical] DB latency spike");
   });
+
+  test("throws an error containing the HTTP status on non-2xx responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("Not Found", { status: 404, statusText: "Not Found" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "Discord",
+      provider: "discord",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"discord":"https://discord.com/api/webhooks/123456789/abcdefgh"}',
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-1",
+        pathName: "Primary On-Call",
+        stepLabel: "Page L1",
+        title: "DB latency spike",
+        message: "[critical] DB latency spike",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/404/);
+  });
 });

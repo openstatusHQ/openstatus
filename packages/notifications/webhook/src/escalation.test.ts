@@ -62,4 +62,35 @@ describe("Webhook sendEscalation", () => {
       triggeredAt: "2026-03-02T09:00:00.000Z",
     });
   });
+
+  test("throws an error containing the HTTP status on non-2xx responses", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("Not Found", { status: 404, statusText: "Not Found" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "Webhook",
+      provider: "webhook",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"webhook":{"endpoint":"https://example.com/hook","headers":[{"key":"X-Token","value":"abc"}]}}',
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-1",
+        pathName: "Primary On-Call",
+        stepLabel: "Page L1",
+        title: "DB latency spike",
+        summary: "p99 > 2s",
+        message: "[critical] DB latency spike",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/404/);
+  });
 });
