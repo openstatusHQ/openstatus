@@ -11,8 +11,8 @@ Rotating a token used to mean editing every monitor that held it. Now the worksp
 
 Change a value and every monitor picks it up: cloud checks within a minute, private locations within ten. An unknown key stays in the request as written, and the form warns about it.
 
-Terraform and CLI monitors can reference a variable today, since HCL and YAML pass `{{KEY}}` through untouched. An [`openstatus_environment_variable`](/docs/reference/terraform#openstatus_environment_variable) resource comes with a provider release.
+Terraform and CLI monitors can reference a variable too, since HCL and YAML pass `{{KEY}}` through untouched. To manage the variables themselves in Terraform, use the [`openstatus_environment_variable`](/docs/reference/terraform#openstatus_environment_variable) resource, available from provider version 0.10.0.
 
 Variables are not secrets yet: every workspace member can read a value, and the API returns it. Write-only secrets come later.
 
-Manage them under [**Environment Variables**](https://app.openstatus.dev/environment-variables), through the API, or over [MCP](/docs/reference/mcp-server#environment-variables), which never returns a value. See the [reference](/docs/reference/environment-variables) for details.
+Manage them under [**Environment Variables**](https://app.openstatus.dev/environment-variables), through the API, with Terraform, or over [MCP](/docs/reference/mcp-server#environment-variables), which never returns a value. See the [reference](/docs/reference/environment-variables) for details.
