@@ -1,6 +1,9 @@
 import { emailDataSchema } from "@openstatus/db/src/schema";
 import { EmailClient } from "@openstatus/emails/src/client";
-import type { NotificationContext } from "@openstatus/notification-base";
+import type {
+  EscalationNotificationContext,
+  NotificationContext,
+} from "@openstatus/notification-base";
 import { getRegionInfo } from "@openstatus/regions";
 import { incrWithTtl, redis } from "@openstatus/upstash";
 
@@ -168,3 +171,24 @@ export async function sendTest(
       "This is a test notification. Your email channel is set up correctly.",
   });
 }
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const config = emailDataSchema.parse(JSON.parse(ctx.notification.data));
+
+  await emailClient.sendEscalationAlert({
+    to: config.email,
+    runId: ctx.runId,
+    nodeId: ctx.nodeId,
+    pathName: ctx.pathName,
+    stepLabel: ctx.stepLabel,
+    title: ctx.title,
+    summary: ctx.summary,
+    message: ctx.message,
+    severity: ctx.severity,
+    urgency: ctx.urgency,
+    triggeredAt: ctx.triggeredAt,
+  });
+};

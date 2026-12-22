@@ -1,0 +1,50 @@
+import { selectNotificationSchema } from "@openstatus/db/src/schema";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { sendEscalation } from "./index";
+
+describe("Opsgenie sendEscalation", () => {
+  let fetchMock: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 200 }));
+  });
+
+  afterEach(() => {
+    fetchMock.mockRestore();
+  });
+
+  test("uses escalation_run:<runId>:<nodeId> as alias", async () => {
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "Opsgenie",
+      provider: "opsgenie",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: '{"opsgenie":{"apiKey":"secret-key","region":"eu"}}',
+    });
+
+    await sendEscalation({
+      notification,
+      runId: 42,
+      nodeId: "notify-primary",
+      pathName: "Primary On-Call",
+      title: "DB latency spike",
+      message: "[critical] DB latency spike",
+      severity: "critical",
+      urgency: "high",
+      triggeredAt: "2026-03-02T09:00:00.000Z",
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
+      "api.eu.opsgenie.com",
+    );
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.alias).toBe("escalation_run:42:notify-primary");
+    expect(body.message).toBe("DB latency spike");
+  });
+});

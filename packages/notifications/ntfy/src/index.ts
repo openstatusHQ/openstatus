@@ -1,5 +1,6 @@
 import { ntfyDataSchema } from "@openstatus/db/src/schema";
 import {
+  type EscalationNotificationContext,
   type NotificationContext,
   monitorTarget,
 } from "@openstatus/notification-base";
@@ -130,4 +131,32 @@ export const sendTest = async ({
     return false;
   }
   return true;
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const notificationData = ntfyDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const url = notificationData.ntfy.serverUrl
+    ? `${notificationData.ntfy.serverUrl}/${notificationData.ntfy.topic}`
+    : `https://ntfy.sh/${notificationData.ntfy.topic}`;
+
+  const res = await safeFetch(url, {
+    method: "post",
+    body: `${ctx.message}\nPath: ${ctx.pathName} | Severity: ${ctx.severity} | Run #${ctx.runId}`,
+    headers: {
+      Title: ctx.title,
+      Priority: ctx.urgency === "high" ? "high" : "default",
+      ...(notificationData.ntfy.token
+        ? { Authorization: `Bearer ${notificationData.ntfy.token}` }
+        : {}),
+    },
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Failed to send ntfy escalation: ${res.status} ${res.statusText}`,
+    );
+  }
 };

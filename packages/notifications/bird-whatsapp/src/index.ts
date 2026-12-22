@@ -1,5 +1,6 @@
 import { whatsappDataSchema } from "@openstatus/db/src/schema";
 import {
+  type EscalationNotificationContext,
   type NotificationContext,
   monitorTarget,
 } from "@openstatus/notification-base";
@@ -119,4 +120,17 @@ export const sendTest = async ({ phoneNumber }: { phoneNumber: string }) => {
   } catch (err) {
     console.log(err);
   }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const notificationData = whatsappDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  await sendMessage(
+    notificationData.whatsapp,
+    `${ctx.title} — ${ctx.message}`,
+    TEMPLATES.alert,
+  );
 };

@@ -1,6 +1,7 @@
 import { slackDataSchema } from "@openstatus/db/src/schema";
 import {
   COLORS,
+  type EscalationNotificationContext,
   type NotificationContext,
   buildCommonMessageData,
 } from "@openstatus/notification-base";
@@ -204,6 +205,52 @@ export const sendTestSlackMessage = async (webhookUrl: string) => {
                   action_id: "view_dashboard",
                 },
               ],
+            },
+          ],
+        },
+      ],
+    },
+    webhookUrl,
+  );
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { slack: webhookUrl } = slackDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const fields = [
+    { type: "mrkdwn", text: `*Path*\n${ctx.pathName}` },
+    { type: "mrkdwn", text: `*Severity*\n${ctx.severity}` },
+    { type: "mrkdwn", text: `*Urgency*\n${ctx.urgency}` },
+    { type: "mrkdwn", text: `*Run ID*\n#${ctx.runId}` },
+    ...(ctx.stepLabel
+      ? [{ type: "mrkdwn", text: `*Step*\n${ctx.stepLabel}` }]
+      : []),
+  ];
+
+  await postToWebhook(
+    {
+      attachments: [
+        {
+          color: ctx.urgency === "high" ? COLORS.red : COLORS.yellow,
+          blocks: [
+            {
+              type: "header",
+              text: {
+                type: "plain_text",
+                text: ctx.title.slice(0, 150),
+                emoji: true,
+              },
+            },
+            {
+              type: "section",
+              text: { type: "mrkdwn", text: ctx.message },
+            },
+            {
+              type: "section",
+              fields,
             },
           ],
         },

@@ -1,5 +1,6 @@
 import { googleChatDataSchema } from "@openstatus/db/src/schema";
 import {
+  type EscalationNotificationContext,
   type NotificationContext,
   monitorTarget,
 } from "@openstatus/notification-base";
@@ -109,4 +110,18 @@ export const sendTest = async (webhookUrl: string) => {
     console.log(_err);
     return false;
   }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { "google-chat": webhookUrl } = googleChatDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const badge = ctx.urgency === "high" ? "🚨" : "⚠️";
+  const stepLine = ctx.stepLabel ? `\nStep: ${ctx.stepLabel}` : "";
+  await postToWebhook(
+    `*${badge} ${ctx.title}*\n${ctx.message}\nPath: ${ctx.pathName}${stepLine}\nSeverity: ${ctx.severity} · Urgency: ${ctx.urgency} · Run #${ctx.runId}\nTriggered: ${ctx.triggeredAt}`,
+    webhookUrl,
+  );
 };

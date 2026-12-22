@@ -7,6 +7,10 @@ import { Resend } from "resend";
 
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
 import type { DashboardMagicLinkProps } from "../emails/dashboard-magic-link";
+import EscalationAlertEmail, {
+  type EscalationAlertProps,
+  escalationAlertSubject,
+} from "../emails/escalation-alert";
 import FollowUpEmail from "../emails/followup";
 import MonitorAlertEmail, {
   monitorAlertSubject,
@@ -590,5 +594,39 @@ export class EmailClient {
     }
 
     console.log(`Sent webhook endpoint disabled email to ${req.to}`);
+  }
+
+  /** Throws on any failure so the escalation delivery outbox retries or dead-letters. */
+  public async sendEscalationAlert(req: EscalationAlertProps & { to: string }) {
+    const subject = escalationAlertSubject(req);
+
+    if (env.NODE_ENV === "development") {
+      console.log(`Sending escalation alert email to ${req.to}: ${subject}`);
+      return;
+    }
+
+    const html = await render(
+      <EscalationAlertEmail
+        runId={req.runId}
+        nodeId={req.nodeId}
+        pathName={req.pathName}
+        stepLabel={req.stepLabel}
+        title={req.title}
+        summary={req.summary}
+        message={req.message}
+        severity={req.severity}
+        urgency={req.urgency}
+        triggeredAt={req.triggeredAt}
+      />,
+    );
+
+    const result = await this.client.emails.send({
+      from: SYSTEM_FROM,
+      replyTo: SUPPORT_EMAIL,
+      subject,
+      to: req.to,
+      html,
+    });
+    if (result.error) throw result.error;
   }
 }
