@@ -4,6 +4,8 @@ import {
   page,
   pageComponent,
   pageComponentGroup,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
   workspace,
 } from "@openstatus/db/src/schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -13,6 +15,7 @@ import {
   createWorkspaceFixture,
   makeApiKeyCtx,
   makeUserCtx,
+  readAuditLog,
   withTestTransaction,
 } from "../../../test/helpers";
 import type { DrizzleTx, ServiceContext } from "../../context";
@@ -998,6 +1001,255 @@ describe("page component visibility", () => {
         },
       });
       expect((await read())?.public).toBe(false);
+    });
+  });
+});
+
+describe("component deletion subscriber cleanup", () => {
+  async function insertSubscriber(
+    tx: DrizzleTx,
+    opts: {
+      pageId: number;
+      email: string;
+      token: string;
+      acceptedAt: Date | null;
+      componentIds: number[];
+    },
+  ) {
+    const sub = await tx
+      .insert(pageSubscriber)
+      .values({
+        pageId: opts.pageId,
+        email: opts.email,
+        channelType: "email",
+        token: opts.token,
+        acceptedAt: opts.acceptedAt,
+      })
+      .returning()
+      .get();
+
+    if (opts.componentIds.length > 0) {
+      await tx.insert(pageSubscriberToPageComponent).values(
+        opts.componentIds.map((pageComponentId) => ({
+          pageSubscriberId: sub.id,
+          pageComponentId,
+        })),
+      );
+    }
+
+    return sub;
+  }
+
+  test("updatePageComponentOrder unsubscribes component-only subscriber + emits redacted audit, preserves multi-component & entire-page subscribers", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const pageRow = await tx
+        .insert(page)
+        .values({
+          workspaceId: teamCtx.workspace.id,
+          title: `${TEST_PREFIX}-sub-order-page`,
+          description: "test",
+          slug: `${TEST_PREFIX}-sub-order-slug`,
+          customDomain: "",
+        })
+        .returning()
+        .get();
+
+      const compA = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Component A" },
+      });
+      const compB = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Component B" },
+      });
+
+      const onlyASub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "only-a@example.com",
+        token: "secret-only-a",
+        acceptedAt: new Date(),
+        componentIds: [compA.id],
+      });
+      const bothSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "both-ab@example.com",
+        token: "secret-both-ab",
+        acceptedAt: new Date(),
+        componentIds: [compA.id, compB.id],
+      });
+      const entirePageSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "entire-page@example.com",
+        token: "secret-entire",
+        acceptedAt: new Date(),
+        componentIds: [],
+      });
+
+      // Remove Component A while keeping Component B
+      await updatePageComponentOrder({
+        ctx,
+        input: {
+          pageId: pageRow.id,
+          components: [
+            { id: compB.id, order: 0, name: compB.name, type: "static" },
+          ],
+          groups: [],
+        },
+      });
+
+      const rows = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, pageRow.id))
+        .all();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+
+      // 1. Scoped only to removed component -> unsubscribed + audit row (token stripped)
+      expect(byId.get(onlyASub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+      const audits = await readAuditLog({
+        workspaceId: teamCtx.workspace.id,
+        entityType: "page_subscriber",
+        entityId: onlyASub.id,
+        db: tx,
+      });
+      expect(audits).toHaveLength(1);
+      expect(audits[0]?.action).toBe("page_subscriber.update");
+      expect(audits[0]?.before).not.toHaveProperty("token");
+      expect(audits[0]?.after).not.toHaveProperty("token");
+      expect(audits[0]?.metadata).toEqual({
+        reason: "component_deleted",
+        removedComponentIds: [compA.id],
+      });
+
+      // 2. Scoped to removed + surviving component -> stays active
+      expect(byId.get(bothSub.id)?.unsubscribedAt).toBeNull();
+
+      // 3. Entire-page subscriber (0 components) -> stays active
+      expect(byId.get(entirePageSub.id)?.unsubscribedAt).toBeNull();
+    });
+  });
+
+  test("updatePageComponentOrder unsubscribes subscriber scoped to {A, B} when both are removed, and unsubscribes pending subscriber", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const pageRow = await tx
+        .insert(page)
+        .values({
+          workspaceId: teamCtx.workspace.id,
+          title: `${TEST_PREFIX}-sub-multi-page`,
+          description: "test",
+          slug: `${TEST_PREFIX}-sub-multi-slug`,
+          customDomain: "",
+        })
+        .returning()
+        .get();
+
+      const compA = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Comp A" },
+      });
+      const compB = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Comp B" },
+      });
+
+      const bothRemovedSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "both-removed@example.com",
+        token: "secret-both-removed",
+        acceptedAt: new Date(),
+        componentIds: [compA.id, compB.id],
+      });
+      const pendingSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "pending-only-a@example.com",
+        token: "secret-pending",
+        acceptedAt: null,
+        componentIds: [compA.id],
+      });
+
+      await updatePageComponentOrder({
+        ctx,
+        input: {
+          pageId: pageRow.id,
+          components: [],
+          groups: [],
+        },
+      });
+
+      const rows = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, pageRow.id))
+        .all();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+
+      // 4. Scoped only to {A, B} when both removed together -> unsubscribed
+      expect(byId.get(bothRemovedSub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+      // 5. Pending subscriber (acceptedAt === null) scoped only to removed component -> unsubscribed
+      expect(byId.get(pendingSub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  test("deletePageComponent unsubscribes component-only subscriber and leaves entire-page & multi-component active", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const pageRow = await tx
+        .insert(page)
+        .values({
+          workspaceId: teamCtx.workspace.id,
+          title: `${TEST_PREFIX}-sub-delete-page`,
+          description: "test",
+          slug: `${TEST_PREFIX}-sub-delete-slug`,
+          customDomain: "",
+        })
+        .returning()
+        .get();
+
+      const compA = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Del A" },
+      });
+      const compB = await createPageComponent({
+        ctx,
+        input: { pageId: pageRow.id, type: "static", name: "Del B" },
+      });
+
+      const onlyASub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "del-only-a@example.com",
+        token: "secret-del-a",
+        acceptedAt: new Date(),
+        componentIds: [compA.id],
+      });
+      const bothSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "del-both@example.com",
+        token: "secret-del-both",
+        acceptedAt: new Date(),
+        componentIds: [compA.id, compB.id],
+      });
+      const entirePageSub = await insertSubscriber(tx, {
+        pageId: pageRow.id,
+        email: "del-entire@example.com",
+        token: "secret-del-entire",
+        acceptedAt: new Date(),
+        componentIds: [],
+      });
+
+      await deletePageComponent({ ctx, input: { id: compA.id } });
+
+      const rows = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, pageRow.id))
+        .all();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+
+      expect(byId.get(onlyASub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+      expect(byId.get(bothSub.id)?.unsubscribedAt).toBeNull();
+      expect(byId.get(entirePageSub.id)?.unsubscribedAt).toBeNull();
     });
   });
 });

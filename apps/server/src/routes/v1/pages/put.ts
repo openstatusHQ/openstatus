@@ -10,6 +10,7 @@ import {
 } from "@openstatus/db/src/schema";
 import { ConflictError } from "@openstatus/services";
 import { assertCustomDomainAvailable } from "@openstatus/services/page";
+import { unsubscribeOrphanedComponentSubscribers } from "@openstatus/services/page-subscriber";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { trackMiddleware } from "@/libs/middlewares";
@@ -221,30 +222,40 @@ export function registerPutPage(api: typeof pagesApi) {
       .returning()
       .get();
 
-    const currentPageComponents = await db
-      .select()
-      .from(pageComponent)
-      .where(eq(pageComponent.pageId, _page.id))
-      .all();
+    // Delete removed monitors from pageComponent inside a single transaction
+    // so concurrent component changes cannot bypass subscriber cleanup.
+    if (monitors) {
+      await db.transaction(async (tx) => {
+        const currentPageComponents = await tx
+          .select()
+          .from(pageComponent)
+          .where(eq(pageComponent.pageId, _page.id))
+          .all();
 
-    const currentMonitorIds = currentPageComponents
-      .filter((pc) => pc.type === "monitor" && pc.monitorId !== null)
-      .map((pc) => pc.monitorId as number);
+        const removedComponentIds = currentPageComponents
+          .filter(
+            (pc) =>
+              pc.type === "monitor" &&
+              pc.monitorId !== null &&
+              !monitorIds.includes(pc.monitorId),
+          )
+          .map((pc) => pc.id);
 
-    const removedMonitorIds = monitors
-      ? currentMonitorIds.filter((id) => !monitorIds.includes(id))
-      : [];
-
-    // Delete removed monitors from pageComponent
-    if (removedMonitorIds.length) {
-      await db
-        .delete(pageComponent)
-        .where(
-          and(
-            inArray(pageComponent.monitorId, removedMonitorIds),
-            eq(pageComponent.pageId, newPage.id),
-          ),
-        );
+        if (removedComponentIds.length > 0) {
+          await unsubscribeOrphanedComponentSubscribers({
+            tx,
+            componentIds: removedComponentIds,
+          });
+          await tx
+            .delete(pageComponent)
+            .where(
+              and(
+                inArray(pageComponent.id, removedComponentIds),
+                eq(pageComponent.pageId, newPage.id),
+              ),
+            );
+        }
+      });
     }
 
     // Insert or update pageComponents (primary table)

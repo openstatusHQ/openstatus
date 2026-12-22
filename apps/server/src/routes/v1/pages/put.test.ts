@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { db, eq } from "@openstatus/db";
 import { page, pageComponent } from "@openstatus/db/src/schema";
 import {
@@ -7,6 +8,17 @@ import {
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+=======
+import { eq } from "@openstatus/db";
+import { db } from "@openstatus/db/src/db";
+import {
+  page,
+  pageComponent,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
+} from "@openstatus/db/src/schema";
+import { expect, test } from "vitest";
+>>>>>>> f91c2a5 (fix(services): unsubscribe orphaned component-only subscribers on component removal)
 
 import { app } from "@/index";
 
@@ -296,4 +308,111 @@ describe("partial updates", () => {
 
     expect(res.status).toBe(400);
   });
+});
+
+test("removing a monitor via PUT unsubscribes component-only subscribers", async () => {
+  const testPage = await db
+    .insert(page)
+    .values({
+      workspaceId: 1,
+      title: "PUT Sub Scope Test",
+      description: "test",
+      slug: `put-sub-scope-${Date.now()}`,
+      customDomain: "",
+    })
+    .returning()
+    .get();
+
+  try {
+    const comp1 = await db
+      .insert(pageComponent)
+      .values({
+        workspaceId: 1,
+        pageId: testPage.id,
+        type: "monitor",
+        monitorId: 1,
+        name: "Monitor 1",
+        order: 0,
+      })
+      .returning()
+      .get();
+    const comp2 = await db
+      .insert(pageComponent)
+      .values({
+        workspaceId: 1,
+        pageId: testPage.id,
+        type: "monitor",
+        monitorId: 2,
+        name: "Monitor 2",
+        order: 1,
+      })
+      .returning()
+      .get();
+
+    const only1Sub = await db
+      .insert(pageSubscriber)
+      .values({
+        pageId: testPage.id,
+        email: "put-only-1@example.com",
+        channelType: "email",
+        token: "put-tok-1",
+        acceptedAt: new Date(),
+      })
+      .returning()
+      .get();
+    await db.insert(pageSubscriberToPageComponent).values({
+      pageSubscriberId: only1Sub.id,
+      pageComponentId: comp1.id,
+    });
+
+    const bothSub = await db
+      .insert(pageSubscriber)
+      .values({
+        pageId: testPage.id,
+        email: "put-both@example.com",
+        channelType: "email",
+        token: "put-tok-both",
+        acceptedAt: new Date(),
+      })
+      .returning()
+      .get();
+    await db.insert(pageSubscriberToPageComponent).values([
+      { pageSubscriberId: bothSub.id, pageComponentId: comp1.id },
+      { pageSubscriberId: bothSub.id, pageComponentId: comp2.id },
+    ]);
+
+    const pageSub = await db
+      .insert(pageSubscriber)
+      .values({
+        pageId: testPage.id,
+        email: "put-page@example.com",
+        channelType: "email",
+        token: "put-tok-page",
+        acceptedAt: new Date(),
+      })
+      .returning()
+      .get();
+
+    const res = await app.request(`/v1/page/${testPage.id}`, {
+      method: "PUT",
+      headers: {
+        "x-openstatus-key": "1",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ monitors: [2] }),
+    });
+    expect(res.status).toBe(200);
+
+    const subs = await db
+      .select()
+      .from(pageSubscriber)
+      .where(eq(pageSubscriber.pageId, testPage.id))
+      .all();
+    const byId = new Map(subs.map((s) => [s.id, s]));
+    expect(byId.get(only1Sub.id)?.unsubscribedAt).toBeInstanceOf(Date);
+    expect(byId.get(bothSub.id)?.unsubscribedAt).toBeNull();
+    expect(byId.get(pageSub.id)?.unsubscribedAt).toBeNull();
+  } finally {
+    await db.delete(page).where(eq(page.id, testPage.id));
+  }
 });

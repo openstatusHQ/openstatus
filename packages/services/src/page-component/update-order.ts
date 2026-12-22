@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError, ValidationError } from "../errors";
+import { unsubscribeOrphanedComponentSubscribers } from "../page-subscriber/internal";
 import { type EmittableEvent, emitEvents } from "../webhook/emit";
 import {
   assertNoPublicHeartbeat,
@@ -214,6 +215,12 @@ export async function updatePageComponentOrder(args: {
       ...removedStaticComponents,
     ];
     if (removedComponentIds.length > 0) {
+      await unsubscribeOrphanedComponentSubscribers({
+        tx,
+        ctx,
+        componentIds: removedComponentIds,
+      });
+
       await tx
         .delete(pageComponent)
         .where(
