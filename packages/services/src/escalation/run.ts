@@ -350,7 +350,7 @@ export async function updateEscalationRunLiveState(args: {
 
     const mergedLiveAttributes: Record<string, unknown> = {
       ...existing.liveAttributes,
-      ...(parsed.liveAttributes ?? {}),
+      ...parsed.liveAttributes,
     };
     const nextSeverity = parsed.severity ?? existing.severity;
 
