@@ -5,13 +5,10 @@ import { detectWebhookFlavor } from "@openstatus/subscriptions/client";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
+import { Tooltip, TooltipTrigger } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TooltipList } from "@/components/common/overlay/tooltip-list";
 import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { TableCellText } from "@/components/common/table-cell/text";
 import { formatDate } from "@/lib/formatter";
@@ -99,11 +96,12 @@ export const columns: ColumnDef<Subscriber>[] = [
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Text size="xs">{components.length} components</Text>
+            <Text size="xs">
+              {components.length}{" "}
+              {components.length === 1 ? "component" : "components"}
+            </Text>
           </TooltipTrigger>
-          <TooltipContent>
-            {components.map((c) => c.name).join(", ")}
-          </TooltipContent>
+          <TooltipList items={components} />
         </Tooltip>
       );
     },
