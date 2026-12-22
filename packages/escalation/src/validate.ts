@@ -1,4 +1,5 @@
 import { assertNever } from "./errors";
+import { hasOwn } from "./path";
 import {
   type Condition,
   type EscalationPathDefinition,
@@ -49,7 +50,7 @@ export function resolveWorkingHoursRef(
 ): { definition: WorkingHoursDefinition; timeZone: string } | null {
   const wh =
     typeof ref === "string"
-      ? definition.workingHours && Object.hasOwn(definition.workingHours, ref)
+      ? definition.workingHours && hasOwn(definition.workingHours, ref)
         ? definition.workingHours[ref]
         : undefined
       : ref;
@@ -137,10 +138,7 @@ function validateWorkingHoursReference(
   nodeId?: string,
 ): void {
   if (typeof ref === "string") {
-    if (
-      !definition.workingHours ||
-      !Object.hasOwn(definition.workingHours, ref)
-    ) {
+    if (!definition.workingHours || !hasOwn(definition.workingHours, ref)) {
       errors.push({
         code: "unknown_working_hours",
         message: `${location} references unknown workingHours key "${ref}"`,

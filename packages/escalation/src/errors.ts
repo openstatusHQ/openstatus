@@ -7,7 +7,7 @@ export class ScheduleResolutionError extends Error {
 
   constructor(
     readonly scheduleId: number,
-    override readonly cause: unknown,
+    readonly cause: unknown,
   ) {
     super(`Failed to resolve schedule #${scheduleId}`);
   }

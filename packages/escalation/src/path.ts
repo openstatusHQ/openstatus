@@ -1,5 +1,10 @@
 const BLOCKED_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
 
+/** `es2021`-safe own-property check matching `Object.hasOwn` semantics. */
+export function hasOwn(target: object, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(target, key);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -16,7 +21,7 @@ function traverseNested(root: unknown, segments: readonly string[]): unknown {
       current = current[index];
       continue;
     }
-    if (!Object.hasOwn(current, segment)) return undefined;
+    if (!hasOwn(current, segment)) return undefined;
     current = (current as Record<string, unknown>)[segment];
   }
   return current;
@@ -44,8 +49,8 @@ export function resolveDotPath(
     const suffix = trimmed.slice("attributes.".length);
     if (!suffix) return undefined;
     if (BLOCKED_SEGMENTS.has(suffix)) return undefined;
-    if (Object.hasOwn(root, "attributes") && isRecord(root.attributes)) {
-      if (Object.hasOwn(root.attributes, suffix)) {
+    if (hasOwn(root, "attributes") && isRecord(root.attributes)) {
+      if (hasOwn(root.attributes, suffix)) {
         return root.attributes[suffix];
       }
       return traverseNested(root.attributes, suffix.split("."));
@@ -58,12 +63,12 @@ export function resolveDotPath(
     if (!suffix) return undefined;
     if (BLOCKED_SEGMENTS.has(suffix)) return undefined;
     if (
-      Object.hasOwn(root, "trigger") &&
+      hasOwn(root, "trigger") &&
       isRecord(root.trigger) &&
-      Object.hasOwn(root.trigger, "attributes") &&
+      hasOwn(root.trigger, "attributes") &&
       isRecord(root.trigger.attributes)
     ) {
-      if (Object.hasOwn(root.trigger.attributes, suffix)) {
+      if (hasOwn(root.trigger.attributes, suffix)) {
         return root.trigger.attributes[suffix];
       }
       return traverseNested(root.trigger.attributes, suffix.split("."));

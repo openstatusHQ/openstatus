@@ -2022,6 +2022,9 @@ importers:
       '@openstatus/assertions':
         specifier: workspace:*
         version: link:../assertions
+      '@openstatus/escalation':
+        specifier: workspace:*
+        version: link:../escalation
       '@openstatus/locales':
         specifier: workspace:*
         version: link:../locales

@@ -1,5 +1,6 @@
 import { assertNever } from "./errors";
 import { normalizeEscalationPath } from "./normalize";
+import { hasOwn } from "./path";
 import type {
   Condition,
   EscalationPathDefinition,
@@ -117,7 +118,7 @@ function formatWorkingHoursRef(
 ): string {
   if (typeof ref === "string") {
     const wh =
-      definition.workingHours && Object.hasOwn(definition.workingHours, ref)
+      definition.workingHours && hasOwn(definition.workingHours, ref)
         ? definition.workingHours[ref]
         : undefined;
     if (wh) {
