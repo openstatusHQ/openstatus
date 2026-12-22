@@ -10,7 +10,12 @@ import { cancel, enqueue } from "@openstatus/outbox";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
-import { type ServiceContext, getReadDb, withTransaction } from "../context";
+import {
+  type ServiceContext,
+  getReadDb,
+  tryGetActorUserId,
+  withTransaction,
+} from "../context";
 import {
   ConflictError,
   NotFoundError,
@@ -27,7 +32,6 @@ import {
   type TriggerEscalationInput,
   type TransitionEscalationRunInput,
   type UpdateEscalationRunLiveStateInput,
-  actorUserId,
   getEscalationRunInputSchema,
   isUniqueConstraintError,
   listEscalationRunEventsInputSchema,
@@ -189,95 +193,26 @@ export async function triggerEscalation(args: {
   });
 }
 
-export async function acknowledgeEscalationRun(args: {
+async function transitionEscalationRun(args: {
   ctx: ServiceContext;
   input: TransitionEscalationRunInput;
+  targetStatus: "acknowledged" | "resolved" | "canceled";
+  allowedStatuses: readonly EscalationRunStatus[];
+  defaultSummary: string;
 }): Promise<EscalationRun> {
-  const { ctx } = args;
-  requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
-
-  const parsed = transitionEscalationRunInputSchema.parse(args.input);
-  const userId = actorUserId(ctx.actor);
-  const now = new Date();
-
-  return withTransaction(ctx, async (tx) => {
-    const existing = await tx
-      .select()
-      .from(escalationRun)
-      .where(
-        and(
-          eq(escalationRun.id, parsed.runId),
-          eq(escalationRun.workspaceId, ctx.workspace.id),
-        ),
-      )
-      .get();
-
-    if (!existing) {
-      throw new NotFoundError("escalation_run", parsed.runId);
-    }
-
-    const updated = await tx
-      .update(escalationRun)
-      .set({
-        status: "acknowledged",
-        acknowledgedAt: now,
-        acknowledgedBy: userId,
-        nextStepAt: null,
-        updatedAt: now,
-      })
-      .where(
-        and(
-          eq(escalationRun.id, existing.id),
-          eq(escalationRun.workspaceId, ctx.workspace.id),
-          eq(escalationRun.status, "running"),
-        ),
-      )
-      .returning()
-      .get();
-
-    if (!updated) {
-      throw new ConflictError(
-        `Cannot acknowledge escalation run ${existing.id} in status "${existing.status}"`,
-      );
-    }
-
-    await tx.insert(escalationRunEvent).values({
-      runId: updated.id,
-      workspaceId: ctx.workspace.id,
-      stepSeq: null,
-      nodeId: null,
-      type: "acknowledged",
-      summary: parsed.note ?? "Escalation acknowledged",
-      metadata: userId !== null ? { userId } : undefined,
-      createdAt: now,
-    });
-
-    await cancel(tx, { subjectKey: escalationRunSubjectKey(updated.id) });
-
-    await emitAudit(tx, ctx, {
-      action: "escalation_run.update",
-      entityType: "escalation_run",
-      entityId: updated.id,
-      before: existing,
-      after: updated,
-    });
-
-    return updated;
-  });
-}
-
-async function haltEscalationRun(args: {
-  ctx: ServiceContext;
-  input: TransitionEscalationRunInput;
-  targetStatus: "resolved" | "canceled";
-}): Promise<EscalationRun> {
-  const { ctx, targetStatus } = args;
+  const { ctx, targetStatus, allowedStatuses, defaultSummary } = args;
   requireScope(ctx, "incidents:write");
   requireFeature(ctx, "oncall");
   const parsed = transitionEscalationRunInputSchema.parse(args.input);
-  const userId = actorUserId(ctx.actor);
+  const userId = tryGetActorUserId(ctx.actor);
   const now = new Date();
+
+  const statusFields =
+    targetStatus === "acknowledged"
+      ? { acknowledgedAt: now, acknowledgedBy: userId }
+      : targetStatus === "resolved"
+        ? { resolvedAt: now, resolvedBy: userId }
+        : { canceledAt: now, canceledBy: userId };
 
   return withTransaction(ctx, async (tx) => {
     const existing = await tx
@@ -299,9 +234,7 @@ async function haltEscalationRun(args: {
       .update(escalationRun)
       .set({
         status: targetStatus,
-        ...(targetStatus === "resolved"
-          ? { resolvedAt: now, resolvedBy: userId }
-          : { canceledAt: now, canceledBy: userId }),
+        ...statusFields,
         nextStepAt: null,
         updatedAt: now,
       })
@@ -309,7 +242,7 @@ async function haltEscalationRun(args: {
         and(
           eq(escalationRun.id, existing.id),
           eq(escalationRun.workspaceId, ctx.workspace.id),
-          inArray(escalationRun.status, ["running", "acknowledged"]),
+          inArray(escalationRun.status, [...allowedStatuses]),
         ),
       )
       .returning()
@@ -327,11 +260,7 @@ async function haltEscalationRun(args: {
       stepSeq: null,
       nodeId: null,
       type: targetStatus,
-      summary:
-        parsed.note ??
-        (targetStatus === "resolved"
-          ? "Escalation resolved"
-          : "Escalation canceled"),
+      summary: parsed.note ?? defaultSummary,
       metadata: userId !== null ? { userId } : undefined,
       createdAt: now,
     });
@@ -350,13 +279,32 @@ async function haltEscalationRun(args: {
   });
 }
 
+export async function acknowledgeEscalationRun(args: {
+  ctx: ServiceContext;
+  input: TransitionEscalationRunInput;
+}): Promise<EscalationRun> {
+  requireScope(args.ctx, "incidents:write");
+  requireFeature(args.ctx, "oncall");
+  return transitionEscalationRun({
+    ...args,
+    targetStatus: "acknowledged",
+    allowedStatuses: ["running"],
+    defaultSummary: "Escalation acknowledged",
+  });
+}
+
 export async function resolveEscalationRun(args: {
   ctx: ServiceContext;
   input: TransitionEscalationRunInput;
 }): Promise<EscalationRun> {
   requireScope(args.ctx, "incidents:write");
   requireFeature(args.ctx, "oncall");
-  return haltEscalationRun({ ...args, targetStatus: "resolved" });
+  return transitionEscalationRun({
+    ...args,
+    targetStatus: "resolved",
+    allowedStatuses: ["running", "acknowledged"],
+    defaultSummary: "Escalation resolved",
+  });
 }
 
 export async function cancelEscalationRun(args: {
@@ -365,7 +313,12 @@ export async function cancelEscalationRun(args: {
 }): Promise<EscalationRun> {
   requireScope(args.ctx, "incidents:write");
   requireFeature(args.ctx, "oncall");
-  return haltEscalationRun({ ...args, targetStatus: "canceled" });
+  return transitionEscalationRun({
+    ...args,
+    targetStatus: "canceled",
+    allowedStatuses: ["running", "acknowledged"],
+    defaultSummary: "Escalation canceled",
+  });
 }
 
 export async function updateEscalationRunLiveState(args: {

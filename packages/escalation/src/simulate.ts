@@ -108,114 +108,18 @@ export async function simulateEscalationPath(
   const atIso = (seconds: number) =>
     new Date(startMs + seconds * 1000).toISOString();
 
-  for (let tick = 0; tick < DEFAULT_MAX_SIMULATION_TICKS; tick += 1) {
-    applyChangesUpTo(virtualSeconds);
-
-    if (
-      scenario.acknowledgeAtSeconds !== undefined &&
-      virtualSeconds >= scenario.acknowledgeAtSeconds
-    ) {
-      const ackAt = scenario.acknowledgeAtSeconds;
-      if (
-        scenario.resolveAtSeconds !== undefined &&
-        scenario.resolveAtSeconds >= ackAt
-      ) {
-        return {
-          outcome: "resolved",
-          reason: `Acknowledged at ${ackAt}s and resolved at ${scenario.resolveAtSeconds}s`,
-          totalVirtualSeconds: scenario.resolveAtSeconds,
-          acknowledgedAtSeconds: ackAt,
-          resolvedAtSeconds: scenario.resolveAtSeconds,
-          notifications,
-          trace,
-        };
-      }
-      return {
-        outcome: "acknowledged",
-        reason: `Acknowledged at ${ackAt}s`,
-        totalVirtualSeconds: ackAt,
-        acknowledgedAtSeconds: ackAt,
-        resolvedAtSeconds: null,
-        notifications,
-        trace,
-      };
-    }
-
-    if (
-      scenario.resolveAtSeconds !== undefined &&
-      virtualSeconds >= scenario.resolveAtSeconds
-    ) {
-      return {
-        outcome: "resolved",
-        reason: `Resolved at ${scenario.resolveAtSeconds}s`,
-        totalVirtualSeconds: scenario.resolveAtSeconds,
-        acknowledgedAtSeconds: null,
-        resolvedAtSeconds: scenario.resolveAtSeconds,
-        notifications,
-        trace,
-      };
-    }
-
-    const res = await advanceRun(
-      normalized,
-      state,
-      {
-        trigger: scenario.trigger,
-        liveState: {
-          severity: liveState.severity,
-          liveAttributes: { ...liveState.liveAttributes },
-        },
-        runStartedAt: scenario.startAt,
-        now: new Date(startMs + virtualSeconds * 1000),
-      },
-      { scheduleResolver },
-    );
-
-    const timestamp = atIso(virtualSeconds);
-    for (const intent of res.intents) {
-      notifications.push({
-        ...intent,
-        atSeconds: virtualSeconds,
-        at: timestamp,
-      });
-    }
-    for (const entry of res.trace) {
-      trace.push({ ...entry, atSeconds: virtualSeconds, at: timestamp });
-    }
-
-    state = res.nextState;
-
-    if (res.outcome === "completed") {
-      return {
-        outcome: "completed",
-        reason: res.reason,
-        totalVirtualSeconds: virtualSeconds,
-        acknowledgedAtSeconds: null,
-        resolvedAtSeconds: null,
-        notifications,
-        trace,
-      };
-    }
-
-    if (res.outcome === "failed") {
-      return {
-        outcome: "failed",
-        reason: res.error,
-        totalVirtualSeconds: virtualSeconds,
-        acknowledgedAtSeconds: null,
-        resolvedAtSeconds: null,
-        notifications,
-        trace,
-      };
-    }
-
-    const nextSeconds = virtualSeconds + res.waitSeconds;
-
-    // Halt during the wait if acknowledge or resolve arrives before waking up.
+  const checkHalt = (
+    limitSeconds: number,
+    inclusive: boolean,
+  ): SimulationResult | null => {
     const ackAt = scenario.acknowledgeAtSeconds;
     const resAt = scenario.resolveAtSeconds;
-    const ackHits = ackAt !== undefined && ackAt < nextSeconds;
-    const resolveHits = resAt !== undefined && resAt < nextSeconds;
+    const ackHits =
+      ackAt !== undefined &&
+      (inclusive ? ackAt <= limitSeconds : ackAt < limitSeconds);
+    const resolveHits =
+      resAt !== undefined &&
+      (inclusive ? resAt <= limitSeconds : resAt < limitSeconds);
 
     if (ackHits && (!resolveHits || ackAt <= resAt)) {
       if (resAt !== undefined && resAt >= ackAt) {
@@ -251,6 +155,73 @@ export async function simulateEscalationPath(
         trace,
       };
     }
+    return null;
+  };
+
+  for (let tick = 0; tick < DEFAULT_MAX_SIMULATION_TICKS; tick += 1) {
+    applyChangesUpTo(virtualSeconds);
+
+    const immediateHalt = checkHalt(virtualSeconds, true);
+    if (immediateHalt) return immediateHalt;
+
+    const res = await advanceRun(
+      normalized,
+      state,
+      {
+        trigger: scenario.trigger,
+        liveState: {
+          severity: liveState.severity,
+          liveAttributes: { ...liveState.liveAttributes },
+        },
+        runStartedAt: scenario.startAt,
+        now: new Date(startMs + virtualSeconds * 1000),
+      },
+      { scheduleResolver },
+    );
+
+    const timestamp = atIso(virtualSeconds);
+    for (const entry of res.trace) {
+      trace.push({ ...entry, atSeconds: virtualSeconds, at: timestamp });
+    }
+
+    state = res.nextState;
+
+    // Mirror commitEscalationStepTransition: failed ticks discard queued intents.
+    if (res.outcome === "failed") {
+      return {
+        outcome: "failed",
+        reason: res.error,
+        totalVirtualSeconds: virtualSeconds,
+        acknowledgedAtSeconds: null,
+        resolvedAtSeconds: null,
+        notifications,
+        trace,
+      };
+    }
+
+    for (const intent of res.intents) {
+      notifications.push({
+        ...intent,
+        atSeconds: virtualSeconds,
+        at: timestamp,
+      });
+    }
+
+    if (res.outcome === "completed") {
+      return {
+        outcome: "completed",
+        reason: res.reason,
+        totalVirtualSeconds: virtualSeconds,
+        acknowledgedAtSeconds: null,
+        resolvedAtSeconds: null,
+        notifications,
+        trace,
+      };
+    }
+
+    const nextSeconds = virtualSeconds + res.waitSeconds;
+    const waitHalt = checkHalt(nextSeconds, false);
+    if (waitHalt) return waitHalt;
 
     if (nextSeconds > maxVirtualSeconds) {
       return {

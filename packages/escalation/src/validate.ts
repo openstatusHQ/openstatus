@@ -251,23 +251,21 @@ function validateCondition(
         });
       }
 
+      const trimmedPath = condition.path.trim();
       validatePathExpression(
-        condition.path,
+        trimmedPath,
         inLoop,
         `${location}.path`,
         errors,
         nodeId,
       );
 
-      if (
-        condition.path === "severity" ||
-        condition.path === "trigger.severity"
-      ) {
+      if (trimmedPath === "severity" || trimmedPath === "trigger.severity") {
         if (NUMERIC_ONLY_OPS.has(condition.op)) {
           errors.push({
             code: "numeric_op_on_severity",
-            message: `${location} uses numeric operator "${condition.op}" on string field "${condition.path}". Use op: "in" (e.g. ["critical", "major"]) or "eq" instead`,
-            path: condition.path,
+            message: `${location} uses numeric operator "${condition.op}" on string field "${trimmedPath}". Use op: "in" (e.g. ["critical", "major"]) or "eq" instead`,
+            path: trimmedPath,
             ...(nodeId ? { nodeId } : {}),
           });
         } else {
@@ -280,8 +278,8 @@ function validateCondition(
             if (typeof val === "string" && !KNOWN_SEVERITY_SET.has(val)) {
               warnings.push({
                 code: "unknown_severity_literal",
-                message: `${location} compares "${condition.path}" against "${val}", which is outside ${KNOWN_SEVERITIES.join(" | ")}`,
-                path: condition.path,
+                message: `${location} compares "${trimmedPath}" against "${val}", which is outside ${KNOWN_SEVERITIES.join(" | ")}`,
+                path: trimmedPath,
                 ...(nodeId ? { nodeId } : {}),
               });
             }
@@ -290,13 +288,16 @@ function validateCondition(
       }
       break;
     }
-    case "schedule":
+    case "schedule": {
+      const stubOutcome =
+        condition.predicate === "no_oncall" ? "true" : "false";
       warnings.push({
         code: "deferred_condition_type",
-        message: `${location} uses schedule condition (#${condition.scheduleId}), which is stubbed to always false in v1`,
+        message: `${location} uses schedule condition (#${condition.scheduleId}, ${condition.predicate}), which evaluates to ${stubOutcome} under the empty v1 stub`,
         ...(nodeId ? { nodeId } : {}),
       });
       break;
+    }
     default:
       assertNever(condition, "Unknown condition type");
   }

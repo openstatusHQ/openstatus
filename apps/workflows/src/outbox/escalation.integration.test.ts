@@ -659,9 +659,9 @@ describe("escalation outbox runtime integration", () => {
       .update(escalationRun)
       .set({ createdAt: oldDate, nextStepAt: oldDate })
       .where(eq(escalationRun.id, staleRun.id));
+    // Real dead-lettering removes the row from `outbox`.
     await db
-      .update(outbox)
-      .set({ deliveryStatus: "settled", outcome: "dead" })
+      .delete(outbox)
       .where(
         and(
           eq(outbox.kind, escalationStep.kind),
@@ -751,5 +751,82 @@ describe("escalation outbox runtime integration", () => {
     const skipped = events.filter((e) => e.type === "delivery_skipped");
     expect(skipped.some((e) => e.nodeId === "rowid-mismatch")).toBe(true);
     expect(skipped.some((e) => e.nodeId === "n-sms")).toBe(true);
+  });
+
+  test("skips deleted run without FK error and classifies structured Resend-style 422 as permanent dead", async () => {
+    const { workspace: ws, user } = await createWs("missing-resend");
+    const ctx = makeCtx(ws, user.id);
+    const emailChannel = await createChannel(ws.id, "webhook", "email-like");
+
+    const path = await createEscalationPath({
+      ctx,
+      input: {
+        name: "Missing & Structured",
+        slug: "missing-structured",
+        definition: {
+          schemaVersion: 1,
+          steps: [
+            {
+              id: "n-422",
+              type: "notify",
+              targets: [{ type: "channel", notificationId: emailChannel }],
+              urgency: "high",
+            },
+          ],
+        },
+      },
+    });
+    const { run } = await triggerEscalation({
+      ctx,
+      input: { pathId: path.id, title: "Resend 422", severity: "critical" },
+    });
+
+    // Delivery pointing at a deleted/missing runId must skip without FK error.
+    const missingRunId = 999_999_999;
+    await db.insert(outbox).values({
+      kind: escalationDelivery.kind,
+      dedupKey: `escalation_delivery:${missingRunId}:0:0:0`,
+      subjectKey: escalationRunSubjectKey(missingRunId),
+      orderingKey: null,
+      workspaceId: ws.id,
+      payload: {
+        runId: missingRunId,
+        workspaceId: ws.id,
+        stepSeq: 0,
+        intentIndex: 0,
+        nodeId: "deleted-run",
+        targetIndex: 0,
+        target: { type: "channel", notificationId: emailChannel },
+        urgency: "high",
+        title: "Missing run",
+        summary: null,
+        message: "Missing run",
+        severity: "critical",
+        pathName: "Missing & Structured",
+        stepLabel: null,
+        triggeredAt: new Date().toISOString(),
+      },
+      nextAttemptAt: sql`unixepoch() - 1`,
+      deadlineAt: sql`unixepoch() + 300`,
+      createdAt: sql`unixepoch()`,
+    });
+
+    const { outbox: runtime } = setup({
+      workspaceIds: [ws.id],
+      send: async () => {
+        throw { statusCode: 422, message: "Invalid email recipient" };
+      },
+    });
+    await runtime.drain("escalations");
+    await runtime.drain("escalation_deliveries");
+
+    const events = await listEscalationRunEvents({
+      ctx,
+      input: { runId: run.id },
+    });
+    const failed = events.filter((e) => e.type === "delivery_failed");
+    expect(failed).toHaveLength(1);
+    expect(failed[0]?.summary).toContain("Invalid email recipient");
+    expect(failed[0]?.summary).not.toContain("[object Object]");
   });
 });

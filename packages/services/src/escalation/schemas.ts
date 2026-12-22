@@ -1,16 +1,20 @@
 import { and, eq, inArray } from "@openstatus/db";
 import { escalationRunStatus, notification } from "@openstatus/db/src/schema";
 import {
-  type EscalationPathDefinition,
-  type EscalationStep,
   NODE_ID_REGEX,
-  assertNever,
   escalationPathDefinitionSchema,
 } from "@openstatus/escalation";
 import { z } from "zod";
 
-import type { Actor, DB } from "../context";
+import type { DB } from "../context";
 import { ValidationError } from "../errors";
+
+const isoTimestampSchema = z
+  .string()
+  .refine(
+    (value) => !Number.isNaN(Date.parse(value)),
+    "Must be a valid ISO-8601 timestamp",
+  );
 
 export const createEscalationPathInputSchema = z.object({
   name: z.string().trim().min(1).max(256),
@@ -61,9 +65,9 @@ export const simulationScenarioSchema = z.object({
     summary: z.string().nullable().optional(),
     severity: z.string().min(1).max(64),
     attributes: z.record(z.string(), z.unknown()).default({}),
-    triggeredAt: z.string(),
+    triggeredAt: isoTimestampSchema,
   }),
-  startAt: z.string(),
+  startAt: isoTimestampSchema,
   acknowledgeAtSeconds: z.number().nonnegative().optional(),
   resolveAtSeconds: z.number().nonnegative().optional(),
   liveStateChanges: z
@@ -108,7 +112,7 @@ export const triggerEscalationInputSchema = z.object({
   summary: z.string().max(4000).nullable().optional(),
   severity: z.string().trim().min(1).max(64),
   attributes: z.record(z.string(), z.unknown()).optional(),
-  triggeredAt: z.string().optional(),
+  triggeredAt: isoTimestampSchema.optional(),
 });
 export type TriggerEscalationInput = z.infer<
   typeof triggerEscalationInputSchema
@@ -148,42 +152,6 @@ export const listEscalationRunEventsInputSchema = z.object({
   runId: z.number().int().positive(),
 });
 
-export function extractChannelNotificationIds(
-  definition: EscalationPathDefinition,
-): number[] {
-  const ids = new Set<number>();
-  const walk = (steps: readonly EscalationStep[]): void => {
-    for (const step of steps) {
-      switch (step.type) {
-        case "notify":
-          for (const target of step.targets) {
-            if (target.type === "channel") {
-              ids.add(target.notificationId);
-            }
-          }
-          break;
-        case "branch":
-          for (const branchCase of step.cases) {
-            walk(branchCase.then);
-          }
-          if (step.else) walk(step.else);
-          break;
-        case "repeat":
-          walk(step.steps);
-          break;
-        case "wait":
-        case "wait_until":
-        case "end":
-          break;
-        default:
-          assertNever(step, "Unknown escalation step type");
-      }
-    }
-  };
-  walk(definition.steps);
-  return [...ids];
-}
-
 export async function assertNotificationsInWorkspace(
   db: DB,
   workspaceId: number,
@@ -207,21 +175,6 @@ export async function assertNotificationsInWorkspace(
     throw new ValidationError(
       `Notification channel(s) not found in workspace: ${missing.join(", ")}`,
     );
-  }
-}
-
-export function actorUserId(actor: Actor): number | null {
-  switch (actor.type) {
-    case "user":
-    case "slack":
-      return actor.userId;
-    case "apiKey":
-    case "mcp":
-      return actor.userId ?? null;
-    case "system":
-    case "webhook":
-    case "subscriber":
-      return null;
   }
 }
 

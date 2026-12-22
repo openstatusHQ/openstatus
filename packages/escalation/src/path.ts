@@ -27,11 +27,22 @@ function traverseNested(root: unknown, segments: readonly string[]): unknown {
   return current;
 }
 
+function resolveAttributePath(
+  root: Record<string, unknown>,
+  suffix: string,
+): unknown {
+  if (!suffix || BLOCKED_SEGMENTS.has(suffix)) return undefined;
+  if (hasOwn(root, suffix)) {
+    return root[suffix];
+  }
+  return traverseNested(root, suffix.split("."));
+}
+
 /**
  * Resolves a dot-path safely against `root`.
  *
  * - Blocks `__proto__`, `constructor`, and `prototype` at every segment.
- * - Uses `Object.hasOwn` at every hop so inherited properties (e.g., `toString`)
+ * - Uses `hasOwn` at every hop so inherited properties (e.g., `toString`)
  *   never leak through.
  * - For `attributes.<suffix>` and `trigger.attributes.<suffix>`, checks exact
  *   flat key match first so K8s/OTel/Prometheus/Sentry labels containing dots
@@ -46,32 +57,26 @@ export function resolveDotPath(
   if (!trimmed) return undefined;
 
   if (trimmed.startsWith("attributes.")) {
-    const suffix = trimmed.slice("attributes.".length);
-    if (!suffix) return undefined;
-    if (BLOCKED_SEGMENTS.has(suffix)) return undefined;
     if (hasOwn(root, "attributes") && isRecord(root.attributes)) {
-      if (hasOwn(root.attributes, suffix)) {
-        return root.attributes[suffix];
-      }
-      return traverseNested(root.attributes, suffix.split("."));
+      return resolveAttributePath(
+        root.attributes,
+        trimmed.slice("attributes.".length),
+      );
     }
     return undefined;
   }
 
   if (trimmed.startsWith("trigger.attributes.")) {
-    const suffix = trimmed.slice("trigger.attributes.".length);
-    if (!suffix) return undefined;
-    if (BLOCKED_SEGMENTS.has(suffix)) return undefined;
     if (
       hasOwn(root, "trigger") &&
       isRecord(root.trigger) &&
       hasOwn(root.trigger, "attributes") &&
       isRecord(root.trigger.attributes)
     ) {
-      if (hasOwn(root.trigger.attributes, suffix)) {
-        return root.trigger.attributes[suffix];
-      }
-      return traverseNested(root.trigger.attributes, suffix.split("."));
+      return resolveAttributePath(
+        root.trigger.attributes,
+        trimmed.slice("trigger.attributes.".length),
+      );
     }
     return undefined;
   }

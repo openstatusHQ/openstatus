@@ -598,35 +598,36 @@ export class EmailClient {
 
   /** Throws on any failure so the escalation delivery outbox retries or dead-letters. */
   public async sendEscalationAlert(req: EscalationAlertProps & { to: string }) {
-    const subject = escalationAlertSubject(req);
+    const { to, ...props } = req;
+    const subject = escalationAlertSubject(props);
 
     if (env.NODE_ENV === "development") {
-      console.log(`Sending escalation alert email to ${req.to}: ${subject}`);
+      console.log(`Sending escalation alert email to ${to}: ${subject}`);
       return;
     }
 
-    const html = await render(
-      <EscalationAlertEmail
-        runId={req.runId}
-        nodeId={req.nodeId}
-        pathName={req.pathName}
-        stepLabel={req.stepLabel}
-        title={req.title}
-        summary={req.summary}
-        message={req.message}
-        severity={req.severity}
-        urgency={req.urgency}
-        triggeredAt={req.triggeredAt}
-      />,
-    );
+    const html = await render(<EscalationAlertEmail {...props} />);
 
     const result = await this.client.emails.send({
       from: SYSTEM_FROM,
       replyTo: SUPPORT_EMAIL,
       subject,
-      to: req.to,
+      to,
       html,
     });
-    if (result.error) throw result.error;
+    if (result.error) {
+      const statusCode =
+        "statusCode" in result.error &&
+        typeof result.error.statusCode === "number"
+          ? result.error.statusCode
+          : undefined;
+      const err = new Error(
+        statusCode !== undefined
+          ? `Failed to send escalation email: HTTP ${statusCode} ${result.error.message}`
+          : `Failed to send escalation email: ${result.error.message}`,
+      ) as Error & { statusCode?: number };
+      if (statusCode !== undefined) err.statusCode = statusCode;
+      throw err;
+    }
   }
 }

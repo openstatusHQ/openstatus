@@ -133,6 +133,15 @@ export const sendTest = async ({
   return true;
 };
 
+function sanitizeHeaderTitle(title: string): string {
+  // HTTP header values only allow printable ASCII without CR/LF.
+  const ascii = title
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[^\x20-\x7E]/g, "")
+    .trim();
+  return ascii || "Escalation alert";
+}
+
 export const sendEscalation = async (
   ctx: EscalationNotificationContext,
 ): Promise<void> => {
@@ -145,9 +154,9 @@ export const sendEscalation = async (
 
   const res = await safeFetch(url, {
     method: "post",
-    body: `${ctx.message}\nPath: ${ctx.pathName} | Severity: ${ctx.severity} | Run #${ctx.runId}`,
+    body: `${ctx.title}\n${ctx.message}\nPath: ${ctx.pathName} | Severity: ${ctx.severity} | Run #${ctx.runId}`,
     headers: {
-      Title: ctx.title,
+      Title: sanitizeHeaderTitle(ctx.title),
       Priority: ctx.urgency === "high" ? "high" : "default",
       ...(notificationData.ntfy.token
         ? { Authorization: `Bearer ${notificationData.ntfy.token}` }

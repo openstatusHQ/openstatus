@@ -68,7 +68,9 @@ async function sendMessage(
     },
   );
   if (!res.ok) {
-    throw new Error(`Failed to send WhatsApp message: ${res.statusText}`);
+    throw new Error(
+      `Failed to send WhatsApp message: ${res.status} ${res.statusText}`,
+    );
   }
 }
 

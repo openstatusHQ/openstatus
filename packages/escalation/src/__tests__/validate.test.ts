@@ -247,6 +247,7 @@ describe("validateEscalationPath", () => {
       validBase({
         steps: [
           { type: "wait_until", workingHours: "toString" },
+          { type: "wait_until", workingHours: "__proto__" },
           {
             type: "branch",
             cases: [
@@ -262,7 +263,47 @@ describe("validateEscalationPath", () => {
     expect(protoRef.valid).toBe(false);
     expect(
       protoRef.errors.filter((e) => e.code === "unknown_working_hours").length,
-    ).toBe(2);
+    ).toBe(3);
+  });
+
+  it("rejects untrimmed severity numeric ops and caseInsensitive: false on disallowed ops", () => {
+    const result = validateEscalationPath(
+      validBase({
+        steps: [
+          {
+            type: "branch",
+            cases: [
+              {
+                when: {
+                  type: "field",
+                  path: " severity ",
+                  op: "gte",
+                  value: 1,
+                },
+                then: [{ type: "end" }],
+              },
+              {
+                when: {
+                  type: "field",
+                  path: "elapsedSeconds",
+                  op: "gt",
+                  value: 10,
+                  caseInsensitive: false,
+                },
+                then: [{ type: "end" }],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "numeric_op_on_severity")).toBe(
+      true,
+    );
+    expect(
+      result.errors.some((e) => e.code === "invalid_field_operator_value"),
+    ).toBe(true);
   });
 
   it("validates timezones (including root inheritance), HH:MM format, and start !== end", () => {

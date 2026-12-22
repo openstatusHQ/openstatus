@@ -5,7 +5,6 @@ import type {
   DeadEntry,
   DeliveryOutcome,
   Handler,
-  Outbox,
 } from "@openstatus/outbox";
 import {
   type EscalationDeliveryBatch,
@@ -22,6 +21,7 @@ import { ZodError } from "zod";
 import { escalationProviderToFunction } from "./escalation-channels";
 import {
   type EscalationStepHandlerDeps,
+  type EscalationStepOutbox,
   attachEscalationStepHandler,
   defaultEscalationStepHandlerDeps,
 } from "./escalation-step";
@@ -38,7 +38,6 @@ const HALTED_STATUSES = new Set([
 ]);
 
 export class PermanentDeliveryError extends Error {
-  readonly _tag = "PermanentDeliveryError";
   constructor(
     message: string,
     readonly cause?: unknown,
@@ -49,7 +48,6 @@ export class PermanentDeliveryError extends Error {
 }
 
 export class TransientDeliveryError extends Error {
-  readonly _tag = "TransientDeliveryError";
   constructor(
     message: string,
     readonly cause?: unknown,
@@ -59,7 +57,9 @@ export class TransientDeliveryError extends Error {
   }
 }
 
-const PERMANENT_HTTP_STATUS_REGEX = /\b(400|401|403|404|410|422)\b/;
+const PERMANENT_HTTP_STATUSES = new Set([400, 401, 403, 404, 410, 422]);
+const PERMANENT_HTTP_STATUS_REGEX =
+  /(?:HTTP\s+|:\s*|\()(400|401|403|404|410|422)\b/;
 
 export function classifyDeliveryError(
   error: unknown,
@@ -69,7 +69,30 @@ export function classifyDeliveryError(
   if (error instanceof ZodError || error instanceof SyntaxError) {
     return new PermanentDeliveryError(error.message, error);
   }
-  const message = error instanceof Error ? error.message : String(error);
+  if (error && typeof error === "object") {
+    const status =
+      "statusCode" in error && typeof error.statusCode === "number"
+        ? error.statusCode
+        : "status" in error && typeof error.status === "number"
+          ? error.status
+          : undefined;
+    const message =
+      "message" in error && typeof error.message === "string" && error.message
+        ? error.message
+        : error instanceof Error
+          ? error.name
+          : "Delivery error";
+    if (status !== undefined) {
+      return PERMANENT_HTTP_STATUSES.has(status)
+        ? new PermanentDeliveryError(message, error)
+        : new TransientDeliveryError(message, error);
+    }
+    if (PERMANENT_HTTP_STATUS_REGEX.test(message)) {
+      return new PermanentDeliveryError(message, error);
+    }
+    return new TransientDeliveryError(message, error);
+  }
+  const message = String(error);
   if (PERMANENT_HTTP_STATUS_REGEX.test(message)) {
     return new PermanentDeliveryError(message, error);
   }
@@ -89,10 +112,6 @@ export type EscalationDeliveryHandlerDeps = {
   existingRunIds: (runIds: number[]) => Promise<Set<number>>;
   reportDead: (entries: DeadEntry<EscalationDeliveryPayload>[]) => void;
 };
-
-async function findExistingRunIds(runIds: number[]): Promise<Set<number>> {
-  return findExistingEscalationRunIds({ runIds });
-}
 
 function reportDeliveryDead(
   entries: DeadEntry<EscalationDeliveryPayload>[],
@@ -128,7 +147,7 @@ export const defaultEscalationDeliveryHandlerDeps: EscalationDeliveryHandlerDeps
     loadBatch: loadEscalationDeliveryBatch,
     send: (ctx) => escalationProviderToFunction[ctx.notification.provider](ctx),
     recordOutcome: recordEscalationDeliveryOutcome,
-    existingRunIds: findExistingRunIds,
+    existingRunIds: (runIds) => findExistingEscalationRunIds({ runIds }),
     reportDead: reportDeliveryDead,
   };
 
@@ -327,10 +346,7 @@ export function createEscalationDeliveryHandler(
   };
 }
 
-export type EscalationOutbox = Pick<
-  Outbox<"escalations" | "escalation_deliveries">,
-  "handle" | "wake"
->;
+export type EscalationOutbox = EscalationStepOutbox;
 
 export function attachEscalationHandlers(
   outbox: EscalationOutbox,

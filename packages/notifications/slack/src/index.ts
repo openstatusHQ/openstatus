@@ -26,7 +26,9 @@ const postToWebhook = async (
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    throw new Error(`Failed to send Slack notification: ${res.statusText}`);
+    throw new Error(
+      `Failed to send Slack notification: ${res.status} ${res.statusText}`,
+    );
   }
 };
 

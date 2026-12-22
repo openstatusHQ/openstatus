@@ -10,7 +10,7 @@ import type {
   WorkingHoursDefinition,
   WorkingHoursRef,
 } from "./schema";
-import { tryParseDurationSeconds } from "./time";
+import { WEEKDAYS, tryParseDurationSeconds } from "./time";
 
 export type EscalationDescribeLabels = {
   title?: string;
@@ -58,25 +58,15 @@ const WEEKDAY_LABEL: Record<Weekday, string> = {
   sun: "Sun",
 };
 
-const WEEKDAY_ORDER: readonly Weekday[] = [
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-  "sun",
-];
-
 function formatDays(days: readonly Weekday[]): string {
-  const indices = [...new Set(days.map((d) => WEEKDAY_ORDER.indexOf(d)))]
+  const indices = [...new Set(days.map((d) => WEEKDAYS.indexOf(d)))]
     .filter((i) => i >= 0)
     .sort((a, b) => a - b);
   if (indices.length === 0) return "";
   const first = indices[0];
   if (first === undefined) return "";
   const labelFor = (index: number): string => {
-    const day = WEEKDAY_ORDER[index];
+    const day = WEEKDAYS[index];
     return day ? WEEKDAY_LABEL[day] : "";
   };
   const ranges: string[] = [];
@@ -229,7 +219,9 @@ function formatCondition(
           : condition.predicate === "no_oncall"
             ? "has no one on-call"
             : "has an active override";
-      return `${name} ${pred} *(stubbed in v1 — always false)*`;
+      const stubOutcome =
+        condition.predicate === "no_oncall" ? "always true" : "always false";
+      return `${name} ${pred} *(stubbed in v1 — ${stubOutcome})*`;
     }
     default:
       assertNever(condition, "Unknown condition type");
@@ -262,8 +254,10 @@ function renderStepsMarkdown(
       }
       case "wait": {
         const duration = formatDurationWithSeconds(step.duration);
-        const heading = step.label ?? `Wait ${duration}`;
-        lines.push(`${indent}${num} **${heading}** (\`${step.id}\`)`);
+        const heading = step.label
+          ? `**${step.label}** — Wait ${duration}`
+          : `**Wait ${duration}**`;
+        lines.push(`${indent}${num} ${heading} (\`${step.id}\`)`);
         break;
       }
       case "wait_until": {

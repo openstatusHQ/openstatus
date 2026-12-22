@@ -172,6 +172,38 @@ describe("feature flag & scopes", () => {
     expect(Array.isArray(await listEscalationPaths({ ctx: readKey }))).toBe(
       true,
     );
+
+    // escalation_run scope checks (read-only + other-group key)
+    await expect(
+      getEscalationRun({ ctx: otherGroupKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      triggerEscalation({
+        ctx: readKey,
+        input: { pathId: 1, title: "Nope", severity: "critical" },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      triggerEscalation({
+        ctx: otherGroupKey,
+        input: { pathId: 1, title: "Nope", severity: "critical" },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      acknowledgeEscalationRun({ ctx: readKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      resolveEscalationRun({ ctx: otherGroupKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      cancelEscalationRun({ ctx: readKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      updateEscalationRunLiveState({
+        ctx: otherGroupKey,
+        input: { runId: 1, severity: "minor" },
+      }),
+    ).rejects.toThrow(ForbiddenError);
   });
 });
 
@@ -381,6 +413,16 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       });
       expect(liveUpdated.severity).toBe("major");
       expect(liveUpdated.liveAttributes).toEqual({ owner: "sre" });
+      expect(
+        (
+          await readAuditLog({
+            workspaceId: ctx.workspace.id,
+            entityType: "escalation_run",
+            entityId: first.run.id,
+            db: tx,
+          })
+        ).filter((r) => r.action === "escalation_run.update"),
+      ).toHaveLength(1);
 
       // Acknowledge cancels pending outbox rows and moves running -> acknowledged
       const acked = await acknowledgeEscalationRun({
@@ -390,6 +432,16 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       expect(acked.status).toBe("acknowledged");
       expect(acked.acknowledgedAt).not.toBeNull();
       expect(acked.acknowledgedBy).toBe(userId);
+      expect(
+        (
+          await readAuditLog({
+            workspaceId: ctx.workspace.id,
+            entityType: "escalation_run",
+            entityId: first.run.id,
+            db: tx,
+          })
+        ).filter((r) => r.action === "escalation_run.update"),
+      ).toHaveLength(2);
 
       const pendingAfterAck = await tx
         .select()
@@ -420,6 +472,16 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       expect(resolved.acknowledgedAt).not.toBeNull();
       expect(resolved.resolvedAt).not.toBeNull();
       expect(resolved.resolvedBy).toBe(userId);
+      expect(
+        (
+          await readAuditLog({
+            workspaceId: ctx.workspace.id,
+            entityType: "escalation_run",
+            entityId: first.run.id,
+            db: tx,
+          })
+        ).filter((r) => r.action === "escalation_run.update"),
+      ).toHaveLength(3);
 
       const fetched = await getEscalationRun({
         ctx: c,
@@ -466,6 +528,13 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         input: { runId: second.run.id },
       });
       expect(canceled.status).toBe("canceled");
+      await expectAuditRow({
+        workspaceId: ctx.workspace.id,
+        action: "escalation_run.update",
+        entityType: "escalation_run",
+        entityId: second.run.id,
+        db: tx,
+      });
     });
   });
 
@@ -678,9 +747,9 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         .update(escalationRun)
         .set({ createdAt: oldDate, nextStepAt: oldDate })
         .where(eq(escalationRun.id, staleRun.id));
+      // Real dead-lettering removes the row from `outbox`.
       await tx
-        .update(outbox)
-        .set({ deliveryStatus: "settled", outcome: "dead" })
+        .delete(outbox)
         .where(
           and(
             eq(outbox.kind, escalationStep.kind),

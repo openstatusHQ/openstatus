@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { assertNever } from "./errors";
 import { WEEKDAYS, isValidClockTime, tryParseDurationSeconds } from "./time";
 
 export type { Weekday } from "./time";
@@ -193,7 +194,7 @@ export function validateFieldOperatorValue(args: {
 }): string | null {
   const { op, value, caseInsensitive } = args;
 
-  if (caseInsensitive === true && !CASE_INSENSITIVE_OPS.has(op)) {
+  if (caseInsensitive !== undefined && !CASE_INSENSITIVE_OPS.has(op)) {
     return `caseInsensitive is not allowed with operator "${op}"`;
   }
 
@@ -311,7 +312,7 @@ export const conditionSchema: z.ZodType<Condition> = z
           predicate: z.enum(["has_oncall", "no_oncall", "has_override"]),
         })
         .describe(
-          "Deferred v2 condition: checks on-call schedule coverage. Stubbed to always false with a non-blocking warning in v1.",
+          "Deferred v2 condition: checks on-call schedule coverage. Under the empty v1 stub, has_oncall/has_override evaluate to false and no_oncall evaluates to true (emits a non-blocking warning).",
         ),
     ]),
   )
@@ -588,3 +589,43 @@ export type EvaluationContext = {
 export const escalationPathJsonSchema = z.toJSONSchema(
   escalationPathDefinitionSchema,
 );
+
+/**
+ * Extracts unique `notificationId` values referenced by `type: "channel"`
+ * targets anywhere in an escalation path AST.
+ */
+export function extractChannelNotificationIds(
+  definition: EscalationPathDefinition,
+): number[] {
+  const ids = new Set<number>();
+  const walk = (steps: readonly EscalationStep[]): void => {
+    for (const step of steps) {
+      switch (step.type) {
+        case "notify":
+          for (const target of step.targets) {
+            if (target.type === "channel") {
+              ids.add(target.notificationId);
+            }
+          }
+          break;
+        case "branch":
+          for (const branchCase of step.cases) {
+            walk(branchCase.then);
+          }
+          if (step.else) walk(step.else);
+          break;
+        case "repeat":
+          walk(step.steps);
+          break;
+        case "wait":
+        case "wait_until":
+        case "end":
+          break;
+        default:
+          assertNever(step, "Unknown escalation step type");
+      }
+    }
+  };
+  walk(definition.steps);
+  return [...ids];
+}

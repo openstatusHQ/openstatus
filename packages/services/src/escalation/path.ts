@@ -4,6 +4,7 @@ import {
   type EscalationDescribeLabels,
   type SimulationResult,
   describeEscalationPath,
+  extractChannelNotificationIds,
   normalizeEscalationPath,
   simulateEscalationPath,
   validateEscalationPath,
@@ -11,7 +12,12 @@ import {
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
-import { type ServiceContext, getReadDb, withTransaction } from "../context";
+import {
+  type ServiceContext,
+  getReadDb,
+  tryGetActorUserId,
+  withTransaction,
+} from "../context";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
@@ -19,12 +25,10 @@ import {
   type CreateEscalationPathInput,
   type DryRunEscalationPathInput,
   type UpdateEscalationPathInput,
-  actorUserId,
   assertNotificationsInWorkspace,
   createEscalationPathInputSchema,
   deleteEscalationPathInputSchema,
   dryRunEscalationPathInputSchema,
-  extractChannelNotificationIds,
   getEscalationPathInputSchema,
   isUniqueConstraintError,
   listEscalationPathsInputSchema,
@@ -56,7 +60,7 @@ export async function createEscalationPath(args: {
   }
 
   const channelIds = extractChannelNotificationIds(normalized);
-  const userId = actorUserId(ctx.actor);
+  const userId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
     await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
@@ -110,7 +114,7 @@ export async function updateEscalationPath(args: {
   requireFeature(ctx, "oncall");
 
   const parsed = updateEscalationPathInputSchema.parse(args.input);
-  const userId = actorUserId(ctx.actor);
+  const userId = tryGetActorUserId(ctx.actor);
 
   let normalizedDef =
     parsed.definition !== undefined
@@ -214,7 +218,7 @@ export async function deleteEscalationPath(args: {
   requireFeature(ctx, "oncall");
 
   const parsed = deleteEscalationPathInputSchema.parse(args.input);
-  const userId = actorUserId(ctx.actor);
+  const userId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
     const existing = await tx

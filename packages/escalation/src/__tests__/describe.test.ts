@@ -110,6 +110,14 @@ describe("describeEscalationPath", () => {
     expect(md).toContain("schedule #7");
     expect(md).toContain("user #42");
   });
+
+  it("includes duration and raw seconds even when a wait step has a label", () => {
+    const md = describeEscalationPath({
+      schemaVersion: 1,
+      steps: [{ type: "wait", label: "Cool down", duration: "5m" }],
+    });
+    expect(md).toContain("**Cool down** — Wait 5m (300s)");
+  });
 });
 
 describe("explainRunTrace", () => {

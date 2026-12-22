@@ -177,18 +177,10 @@ export const sendEscalation = async (
 ): Promise<void> => {
   const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
   const config = emailDataSchema.parse(JSON.parse(ctx.notification.data));
+  const { notification: _notification, ...props } = ctx;
 
   await emailClient.sendEscalationAlert({
     to: config.email,
-    runId: ctx.runId,
-    nodeId: ctx.nodeId,
-    pathName: ctx.pathName,
-    stepLabel: ctx.stepLabel,
-    title: ctx.title,
-    summary: ctx.summary,
-    message: ctx.message,
-    severity: ctx.severity,
-    urgency: ctx.urgency,
-    triggeredAt: ctx.triggeredAt,
+    ...props,
   });
 };

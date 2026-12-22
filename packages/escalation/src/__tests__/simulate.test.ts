@@ -118,4 +118,28 @@ describe("simulateEscalationPath", () => {
     expect(result.outcome).toBe("completed");
     expect(result.notifications.map((n) => n.nodeId)).toEqual(["paged"]);
   });
+
+  it("discards queued notifications when a tick fails", async () => {
+    const manySteps = Array.from({ length: 105 }, (_, i) => ({
+      id: `n-${i}`,
+      type: "notify" as const,
+      targets: [{ type: "channel" as const, notificationId: 1 }],
+      urgency: "low" as const,
+    }));
+    const result = await simulateEscalationPath(
+      { schemaVersion: 1, steps: manySteps },
+      {
+        trigger: {
+          title: "Overflow",
+          severity: "critical",
+          attributes: {},
+          triggeredAt: "2026-03-02T09:00:00.000Z",
+        },
+        startAt: "2026-03-02T09:00:00.000Z",
+      },
+    );
+    expect(result.outcome).toBe("failed");
+    expect(result.notifications).toHaveLength(0);
+    expect(result.trace.at(-1)?.type).toBe("failed");
+  });
 });

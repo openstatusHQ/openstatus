@@ -7,6 +7,29 @@ import {
 
 import { env } from "./env";
 
+async function sendSms(to: string, message: string, label: string) {
+  const body = new FormData();
+  body.set("To", to);
+  body.set("From", "+14807252613");
+  body.set("Body", message);
+
+  const res = await fetch(
+    `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
+    {
+      method: "post",
+      body,
+      headers: {
+        Authorization: `Basic ${btoa(
+          `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
+        )}`,
+      },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to send ${label}: ${res.status} ${res.statusText}`);
+  }
+}
+
 export const sendAlert = async ({
   monitor,
   notification,
@@ -14,33 +37,13 @@ export const sendAlert = async ({
   message,
 }: NotificationContext) => {
   const notificationData = phoneDataSchema.parse(JSON.parse(notification.data));
-  const { name } = monitor;
-
-  const body = new FormData();
-  body.set("To", notificationData.sms);
-  body.set("From", "+14807252613");
-  body.set(
-    "Body",
-    `Your monitor ${name} / ${monitorTarget(monitor)} is down with ${
+  await sendSms(
+    notificationData.sms,
+    `Your monitor ${monitor.name} / ${monitorTarget(monitor)} is down with ${
       statusCode ? `status code ${statusCode}` : `error: ${message}`
     }`,
+    "SMS",
   );
-
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
-    {
-      method: "post",
-      body,
-      headers: {
-        Authorization: `Basic ${btoa(
-          `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
-        )}`,
-      },
-    },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to send SMS: ${res.statusText}`);
-  }
 };
 
 export const sendRecovery = async ({
@@ -48,31 +51,11 @@ export const sendRecovery = async ({
   notification,
 }: NotificationContext) => {
   const notificationData = phoneDataSchema.parse(JSON.parse(notification.data));
-  const { name } = monitor;
-
-  const body = new FormData();
-  body.set("To", notificationData.sms);
-  body.set("From", "+14807252613");
-  body.set(
-    "Body",
-    `Your monitor ${name} / ${monitorTarget(monitor)} is up again`,
+  await sendSms(
+    notificationData.sms,
+    `Your monitor ${monitor.name} / ${monitorTarget(monitor)} is up again`,
+    "SMS",
   );
-
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
-    {
-      method: "post",
-      body,
-      headers: {
-        Authorization: `Basic ${btoa(
-          `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
-        )}`,
-      },
-    },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to send SMS: ${res.statusText}`);
-  }
 };
 
 export const sendDegraded = async ({
@@ -80,31 +63,11 @@ export const sendDegraded = async ({
   notification,
 }: NotificationContext) => {
   const notificationData = phoneDataSchema.parse(JSON.parse(notification.data));
-  const { name } = monitor;
-
-  const body = new FormData();
-  body.set("To", notificationData.sms);
-  body.set("From", "+14807252613");
-  body.set(
-    "Body",
-    `Your monitor ${name} / ${monitorTarget(monitor)} is degraded `,
+  await sendSms(
+    notificationData.sms,
+    `Your monitor ${monitor.name} / ${monitorTarget(monitor)} is degraded `,
+    "SMS",
   );
-
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
-    {
-      method: "post",
-      body,
-      headers: {
-        Authorization: `Basic ${btoa(
-          `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
-        )}`,
-      },
-    },
-  );
-  if (!res.ok) {
-    throw new Error(`Failed to send SMS: ${res.statusText}`);
-  }
 };
 
 export const sendEscalation = async (
@@ -113,24 +76,9 @@ export const sendEscalation = async (
   const notificationData = phoneDataSchema.parse(
     JSON.parse(ctx.notification.data),
   );
-  const body = new FormData();
-  body.set("To", notificationData.sms);
-  body.set("From", "+14807252613");
-  body.set("Body", `[${ctx.severity}] ${ctx.title}: ${ctx.message}`);
-
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${env.TWILLIO_ACCOUNT_ID}/Messages.json`,
-    {
-      method: "post",
-      body,
-      headers: {
-        Authorization: `Basic ${btoa(
-          `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
-        )}`,
-      },
-    },
+  await sendSms(
+    notificationData.sms,
+    `[${ctx.severity}] ${ctx.title}: ${ctx.message}`,
+    "escalation SMS",
   );
-  if (!res.ok) {
-    throw new Error(`Failed to send escalation SMS: ${res.statusText}`);
-  }
 };

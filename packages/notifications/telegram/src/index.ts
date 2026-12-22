@@ -100,7 +100,9 @@ export async function sendMessage({
     `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage?${params}`,
   );
   if (!res.ok) {
-    throw new Error(`Failed to send telegram message: ${res.statusText}`);
+    throw new Error(
+      `Failed to send telegram message: ${res.status} ${res.statusText}`,
+    );
   }
   return res;
 }

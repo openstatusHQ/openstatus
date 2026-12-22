@@ -74,6 +74,7 @@ export {
   escalationPathDefinitionSchema,
   escalationPathJsonSchema,
   escalationStepSchema,
+  extractChannelNotificationIds,
   nodeIdSchema,
   notificationTargetSchema,
   primitiveSchema,
