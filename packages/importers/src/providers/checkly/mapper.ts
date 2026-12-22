@@ -5,6 +5,7 @@ import type {
   ChecklyService,
   ChecklyStatusPage,
 } from "./api-types";
+import { mapAssertions } from "./assertions";
 
 export type StatusReportStatus =
   | "investigating"
@@ -109,6 +110,7 @@ export function mapCheck(check: ChecklyCheck, workspaceId: number) {
     req && req.headers.length > 0
       ? JSON.stringify(req.headers.map((h) => ({ key: h.key, value: h.value })))
       : "";
+  const { assertions } = mapAssertions(check);
 
   return {
     workspaceId,
@@ -128,6 +130,7 @@ export function mapCheck(check: ChecklyCheck, workspaceId: number) {
     followRedirects: req?.followRedirects ?? true,
     // Checkly maxResponseTime is the hard timeout (ms); default to 45s.
     timeout: check.maxResponseTime ?? 45000,
+    assertions: assertions.length > 0 ? JSON.stringify(assertions) : null,
     sourceMonitorGroupId: check.groupId,
   };
 }

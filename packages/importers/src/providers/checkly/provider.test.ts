@@ -110,6 +110,13 @@ describe("ChecklyProvider.run", () => {
     expect(skipped?.[0].error).toContain("BROWSER");
   });
 
+  test("reports assertions it can't import", async () => {
+    mockFetchByPath();
+    const summary = await createChecklyProvider().run(baseConfig);
+    expect(summary.errors).toHaveLength(1);
+    expect(summary.errors[0]).toContain('"API Health Check" (RESPONSE_TIME)');
+  });
+
   test("maps cards to groups and services to components", async () => {
     mockFetchByPath();
     const summary = await createChecklyProvider().run(baseConfig);
