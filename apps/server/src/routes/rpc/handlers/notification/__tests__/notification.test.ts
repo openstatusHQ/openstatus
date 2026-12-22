@@ -22,6 +22,28 @@ vi.mock("@openstatus/notification-emails", async (importOriginal) => ({
   sendTest: sendEmailTest,
 }));
 
+const sendProviderTest = vi.hoisted(() => vi.fn());
+vi.mock("@openstatus/notification-bird-whatsapp", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-google-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-opsgenie", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-pagerduty", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-telegram", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+
 /**
  * Helper to make ConnectRPC requests using the Connect protocol (JSON).
  * Connect uses POST with JSON body at /rpc/<service>/<method>
@@ -876,6 +898,28 @@ describe("NotificationService.SendTestNotification", () => {
       "TEST_NOTIFICATION_RATE_LIMITED",
     );
     expect((await res.json()).message).toContain("per hour");
+  });
+
+  test.each([
+    ["TELEGRAM", { telegram: { chatId: "123456789" } }],
+    ["WHATSAPP", { whatsapp: { phoneNumber: "+33623456789" } }],
+    ["GOOGLE_CHAT", { googleChat: { webhookUrl: "https://example.com" } }],
+    ["PAGERDUTY", { pagerduty: { integrationKey: "wrong-key" } }],
+    [
+      "OPSGENIE",
+      { opsgenie: { apiKey: "wrong-key", region: "OPSGENIE_REGION_US" } },
+    ],
+  ])("fails when %s does not accept the test", async (provider, data) => {
+    sendProviderTest.mockReset().mockResolvedValue(false);
+    const res = await connectRequest(
+      "SendTestNotification",
+      { provider: `NOTIFICATION_PROVIDER_${provider}`, data },
+      { "x-openstatus-key": "1" },
+    );
+
+    expect(sendProviderTest).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(500);
+    expect(res.headers.get("error-reason")).toBe("TEST_NOTIFICATION_FAILED");
   });
 
   test("rejects a plan-gated provider on the free plan before sending", async () => {

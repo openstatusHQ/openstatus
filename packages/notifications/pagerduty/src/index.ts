@@ -137,10 +137,13 @@ export const sendTest = async ({
       },
     });
 
-    const _res = await fetch("https://events.pagerduty.com/v2/enqueue", {
+    const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
       body: JSON.stringify(event),
     });
+    if (!res.ok) {
+      throw new Error(`Failed to send test: ${res.status} ${res.statusText}`);
+    }
   } catch (err) {
     console.log(err);
     return false;

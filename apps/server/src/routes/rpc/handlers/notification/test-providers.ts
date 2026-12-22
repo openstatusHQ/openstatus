@@ -47,7 +47,8 @@ export async function sendTestNotification(
             "Expected telegram data for Telegram provider",
           );
         }
-        await sendTelegramTest({ chatId: data.data.value.chatId });
+        const sent = await sendTelegramTest({ chatId: data.data.value.chatId });
+        if (!sent) throw testNotificationFailedError("Failed to send test");
         return { success: true };
       }
 
@@ -57,7 +58,10 @@ export async function sendTestNotification(
             "Expected whatsapp data for WhatsApp provider",
           );
         }
-        await sendWhatsAppTest({ phoneNumber: data.data.value.phoneNumber });
+        const sent = await sendWhatsAppTest({
+          phoneNumber: data.data.value.phoneNumber,
+        });
+        if (!sent) throw testNotificationFailedError("Failed to send test");
         return { success: true };
       }
 
@@ -67,7 +71,8 @@ export async function sendTestNotification(
             "Expected google_chat data for Google Chat provider",
           );
         }
-        await sendGoogleChatTest(data.data.value.webhookUrl);
+        const sent = await sendGoogleChatTest(data.data.value.webhookUrl);
+        if (!sent) throw testNotificationFailedError("Failed to send test");
         return { success: true };
       }
 
@@ -136,9 +141,10 @@ export async function sendTestNotification(
             "Expected pagerduty data for PagerDuty provider",
           );
         }
-        await sendPagerDutyTest({
+        const sent = await sendPagerDutyTest({
           integrationKey: data.data.value.integrationKey,
         });
+        if (!sent) throw testNotificationFailedError("Failed to send test");
         return { success: true };
       }
 
@@ -148,10 +154,11 @@ export async function sendTestNotification(
             "Expected opsgenie data for Opsgenie provider",
           );
         }
-        await sendOpsgenieTest({
+        const sent = await sendOpsgenieTest({
           apiKey: data.data.value.apiKey,
           region: data.data.value.region === OpsgenieRegion.EU ? "eu" : "us",
         });
+        if (!sent) throw testNotificationFailedError("Failed to send test");
         return { success: true };
       }
 

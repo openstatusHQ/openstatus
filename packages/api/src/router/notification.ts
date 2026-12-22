@@ -184,10 +184,12 @@ export const notificationRouter = createTRPCRouter({
             message: SchemaError.fromZod(_data.error, opts.input).message,
           });
         }
-        await sendTelegramTest({
-          chatId: _data.data.telegram.chatId,
-        });
-
+        if (!(await sendTelegramTest({ chatId: _data.data.telegram.chatId }))) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Failed to send test",
+          });
+        }
         return;
       }
       if (opts.input.provider === "whatsapp") {
@@ -198,8 +200,12 @@ export const notificationRouter = createTRPCRouter({
             message: SchemaError.fromZod(_data.error, opts.input).message,
           });
         }
-        await sendWhatsAppTest({ phoneNumber: _data.data.whatsapp });
-
+        if (!(await sendWhatsAppTest({ phoneNumber: _data.data.whatsapp }))) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Failed to send test",
+          });
+        }
         return;
       }
       if (opts.input.provider === "google-chat") {
@@ -211,7 +217,12 @@ export const notificationRouter = createTRPCRouter({
           });
         }
 
-        await sendGoogleChatTest(_data.data["google-chat"]);
+        if (!(await sendGoogleChatTest(_data.data["google-chat"]))) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Failed to send test",
+          });
+        }
         return;
       }
       if (opts.input.provider === "grafana-oncall") {
@@ -293,7 +304,12 @@ export const notificationRouter = createTRPCRouter({
           });
         }
 
-        await sendOpsGenieTest(_data.data.opsgenie);
+        if (!(await sendOpsGenieTest(_data.data.opsgenie))) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Failed to send test",
+          });
+        }
         return;
       }
       if (opts.input.provider === "ntfy") {
@@ -347,9 +363,15 @@ export const notificationRouter = createTRPCRouter({
           });
         }
 
-        await sendPagerDutyTest({
+        const sent = await sendPagerDutyTest({
           integrationKey: parsed.data.integration_keys[0].integration_key,
         });
+        if (!sent) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Failed to send test",
+          });
+        }
         return;
       }
 
