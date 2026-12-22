@@ -295,6 +295,26 @@ describe("normalizeEscalationPath", () => {
     expect(id0).toMatch(/^[a-z0-9][a-z0-9_-]{0,63}$/);
     expect(id1).toMatch(/^[a-z0-9][a-z0-9_-]{0,63}$/);
   });
+
+  it("slugifies leading, repeated, and trailing separators linearly", () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      steps: [
+        { type: "wait", label: "___---Hello__--World___", duration: "1m" },
+        { type: "wait", label: "a---!@#---b", duration: "1m" },
+        { type: "wait", label: "---___!!!", duration: "1m" },
+        { type: "wait", label: `${"-".repeat(50_000)}a`, duration: "1m" },
+      ],
+    };
+
+    const normalized = normalizeEscalationPath(def);
+    expect(normalized.steps.map((s) => s.id)).toEqual([
+      "hello__-world",
+      "a-b",
+      "wait-1",
+      "a",
+    ]);
+  });
 });
 
 describe("extractChannelNotificationIds", () => {

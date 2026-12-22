@@ -9,14 +9,41 @@ import type {
 
 const MAX_ID_LENGTH = 64;
 
+function isAsciiAlphaNum(code: number): boolean {
+  return (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+}
+
+function trimTrailingSeparators(value: string): string {
+  let end = value.length;
+  while (end > 0) {
+    const ch = value[end - 1];
+    if (ch !== "-" && ch !== "_") break;
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 function slugifyBase(input: string): string {
-  const cleaned = input
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^[^a-z0-9]+/, "")
-    .replace(/-+/g, "-")
-    .replace(/[-_]+$/, "");
-  return cleaned.slice(0, MAX_ID_LENGTH);
+  const lower = input.toLowerCase();
+  let out = "";
+  let prevDash = false;
+  for (let i = 0; i < lower.length; i += 1) {
+    const ch = lower[i] ?? "";
+    const code = lower.charCodeAt(i);
+    if (isAsciiAlphaNum(code)) {
+      out += ch;
+      prevDash = false;
+    } else if (ch === "_") {
+      if (out.length > 0) {
+        out += "_";
+        prevDash = false;
+      }
+    } else if (out.length > 0 && !prevDash) {
+      out += "-";
+      prevDash = true;
+    }
+  }
+  return trimTrailingSeparators(out).slice(0, MAX_ID_LENGTH);
 }
 
 function allocateUniqueId(
@@ -33,9 +60,9 @@ function allocateUniqueId(
   let suffix = 2;
   while (true) {
     const tail = `-${suffix}`;
-    const trimmedBase = base
-      .slice(0, MAX_ID_LENGTH - tail.length)
-      .replace(/[-_]+$/, "");
+    const trimmedBase = trimTrailingSeparators(
+      base.slice(0, MAX_ID_LENGTH - tail.length),
+    );
     const candidate = `${trimmedBase || "step"}${tail}`;
     if (!usedIds.has(candidate)) {
       usedIds.add(candidate);

@@ -103,4 +103,25 @@ describe("extractTemplatePaths and renderTemplate", () => {
     );
     expect(renderTemplate("proto={{constructor.name}}", root)).toBe("proto=");
   });
+
+  it("handles nested, empty, and malformed braces in linear time", () => {
+    const root = { severity: "critical" };
+
+    expect(renderTemplate("{{a{{severity}}", root)).toBe("{{acritical");
+    expect(renderTemplate("{{{severity}}}", root)).toBe("{critical}");
+    expect(renderTemplate("{{}}", root)).toBe("{{}}");
+    expect(renderTemplate("{{a}b}}", root)).toBe("{{a}b}}");
+    expect(renderTemplate("{{a} {{severity}}", root)).toBe("{{a} critical");
+
+    expect(extractTemplatePaths("{{a{{severity}}")).toEqual(["severity"]);
+    expect(extractTemplatePaths("{{}}")).toEqual([]);
+    expect(extractTemplatePaths("{{a}b}}")).toEqual([]);
+
+    const repeatedOpen = "{{{{".repeat(25_000);
+    const repeatedPipe = "{{{{|".repeat(25_000);
+    expect(renderTemplate(repeatedOpen, root)).toBe(repeatedOpen);
+    expect(renderTemplate(repeatedPipe, root)).toBe(repeatedPipe);
+    expect(extractTemplatePaths(repeatedOpen)).toEqual([]);
+    expect(extractTemplatePaths(repeatedPipe)).toEqual([]);
+  });
 });

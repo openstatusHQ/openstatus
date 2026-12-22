@@ -1,16 +1,49 @@
 import { resolveDotPath } from "./path";
 
-const PLACEHOLDER_REGEX = /\{\{([^}]+)\}\}/g;
+function scanPlaceholders(
+  template: string,
+  onMatch: (rawPath: string) => string,
+): string {
+  let out = "";
+  let cursor = 0;
+
+  while (cursor < template.length) {
+    const start = template.indexOf("{{", cursor);
+    if (start === -1) {
+      out += template.slice(cursor);
+      break;
+    }
+
+    const end = template.indexOf("}}", start + 2);
+    if (end === -1) {
+      out += template.slice(cursor);
+      break;
+    }
+
+    const open = template.lastIndexOf("{{", end - 2);
+    const rawPath = template.slice(open + 2, end);
+
+    if (rawPath.length === 0 || rawPath.includes("}")) {
+      out += template.slice(cursor, end + 2);
+      cursor = end + 2;
+      continue;
+    }
+
+    out += template.slice(cursor, open);
+    out += onMatch(rawPath);
+    cursor = end + 2;
+  }
+
+  return out;
+}
 
 export function extractTemplatePaths(template: string): string[] {
   const paths: string[] = [];
-  PLACEHOLDER_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null = PLACEHOLDER_REGEX.exec(template);
-  while (match !== null) {
-    const path = match[1]?.trim();
+  scanPlaceholders(template, (rawPath) => {
+    const path = rawPath.trim();
     if (path) paths.push(path);
-    match = PLACEHOLDER_REGEX.exec(template);
-  }
+    return "";
+  });
   return paths;
 }
 
@@ -56,7 +89,7 @@ export function renderTemplate(
   template: string,
   root: Record<string, unknown>,
 ): string {
-  return template.replace(PLACEHOLDER_REGEX, (_full, rawPath: string) => {
+  return scanPlaceholders(template, (rawPath) => {
     const value = resolveDotPath(root, rawPath.trim());
     return formatTemplateValue(value);
   });
