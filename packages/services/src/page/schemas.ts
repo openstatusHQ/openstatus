@@ -1,12 +1,14 @@
 import { insertPageSchema, timeZoneSchema } from "@openstatus/db/src/schema";
 import {
   pageAccessTypes,
+  senderDomainStatuses,
   subscriptionChannels,
 } from "@openstatus/db/src/schema/pages/constants";
 import {
   customDomainSchema,
   customThemeWriteSchema,
   pageConfigurationSchema,
+  senderDomainSchema,
   slugSchema,
 } from "@openstatus/db/src/schema/pages/validation";
 import { locales } from "@openstatus/locales";
@@ -107,6 +109,39 @@ export const UpdatePageCustomDomainInput = z.object({
 });
 export type UpdatePageCustomDomainInput = z.infer<
   typeof UpdatePageCustomDomainInput
+>;
+
+export const SetPageSenderDomainInput = z.object({
+  id: z.number().int(),
+  senderDomain: senderDomainSchema,
+});
+export type SetPageSenderDomainInput = z.infer<typeof SetPageSenderDomainInput>;
+
+/**
+ * Persists the sender domain and its Resend state. The Resend calls happen at
+ * the transport layer, like the Vercel ones for `customDomain`.
+ */
+export const UpdatePageSenderDomainInput = z.object({
+  id: z.number().int(),
+  senderDomain: senderDomainSchema,
+  resendId: z.string().nullable(),
+  status: z.enum(senderDomainStatuses).nullable(),
+});
+export type UpdatePageSenderDomainInput = z.infer<
+  typeof UpdatePageSenderDomainInput
+>;
+
+/**
+ * `resendId` is the domain the status was read for; the write is skipped when
+ * the page has moved on to another one. `null` means Resend no longer has it.
+ */
+export const UpdatePageSenderDomainStatusInput = z.object({
+  id: z.number().int(),
+  resendId: z.string(),
+  status: z.enum(senderDomainStatuses).nullable(),
+});
+export type UpdatePageSenderDomainStatusInput = z.infer<
+  typeof UpdatePageSenderDomainStatusInput
 >;
 
 export const UpdatePagePasswordProtectionInput = z.object({

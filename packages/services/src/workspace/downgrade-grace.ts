@@ -32,6 +32,7 @@ import type { Workspace } from "../types";
 import {
   type DowngradePreview,
   type DowngradeTrim,
+  clearSenderDomains,
   pauseMonitorsBeyondFree,
   previewWorkspaceDowngrade,
   switchToFreePlan,
@@ -65,14 +66,19 @@ export function downgradeTrimAt(endsAt: Date): Date {
 /**
  * Moves to free and switches paid features off, but deletes nothing until
  * `trimAt`. Access rules stay: a private page must not turn public because a
- * card failed. Release `preview.customDomains` after commit; null when `ctx` is
- * stale because another run or a new subscription came first.
+ * card failed. Release `preview.customDomains` and `senderDomainResendIds`
+ * after commit; null when `ctx` is stale because another run or a new
+ * subscription came first.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- every change goes through an audited verb; the grace row is bookkeeping
 export async function startDowngradeGrace(args: {
   ctx: ServiceContext;
   input?: DowngradeWorkspaceInput;
-}): Promise<{ preview: DowngradePreview; trimAt: Date } | null> {
+}): Promise<{
+  preview: DowngradePreview;
+  trimAt: Date;
+  senderDomainResendIds: string[];
+} | null> {
   const { ctx } = args;
   requireScope(ctx, "admin");
   const input = DowngradeWorkspaceInput.parse(args.input ?? {});
@@ -115,6 +121,8 @@ export async function startDowngradeGrace(args: {
       });
     }
 
+    const senderDomainResendIds = await clearSenderDomains({ tx, ctx });
+
     const trimAt = downgradeTrimAt(new Date());
     const config: DowngradeGraceConfig = {
       previousPlan: ctx.workspace.plan,
@@ -131,7 +139,7 @@ export async function startDowngradeGrace(args: {
         set: { trimAt, config },
       });
 
-    return { preview, trimAt };
+    return { preview, trimAt, senderDomainResendIds };
   });
 }
 

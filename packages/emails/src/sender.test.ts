@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { statusPageFrom } from "./sender";
+import { statusPageFrom, statusPageSender } from "./sender";
 
 describe("statusPageFrom", () => {
   test("quotes the page title", () => {
@@ -40,6 +40,25 @@ describe("statusPageFrom", () => {
     );
     expect(statusPageFrom(null)).toBe(
       '"openstatus" <notifications@subscribers.openstatus.dev>',
+    );
+  });
+});
+
+describe("statusPageSender", () => {
+  test("uses the default address without a sender domain", () => {
+    expect(statusPageSender("Acme")).toBe(statusPageFrom("Acme"));
+    expect(statusPageSender("Acme", null)).toBe(statusPageFrom("Acme"));
+  });
+
+  test("sends from the page's own domain", () => {
+    expect(statusPageSender("Acme", "acme.com")).toBe(
+      '"Acme" <notifications@acme.com>',
+    );
+  });
+
+  test("still cleans the page title", () => {
+    expect(statusPageSender('Acme "EU" <x>', "acme.com")).toBe(
+      '"Acme EU x" <notifications@acme.com>',
     );
   });
 });

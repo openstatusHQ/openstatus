@@ -1227,7 +1227,7 @@ export const statusPageRouter = createTRPCRouter({
       return {
         email: opts.input.email,
         slug: opts.input.slug,
-        page: { title: _page.title },
+        page: { title: _page.title, senderDomain: _page.senderDomain },
       };
     }),
 

@@ -1,4 +1,12 @@
-import { and, asc, db as defaultDb, eq, isNull, ne } from "@openstatus/db";
+import {
+  and,
+  asc,
+  db as defaultDb,
+  eq,
+  isNotNull,
+  isNull,
+  ne,
+} from "@openstatus/db";
 import {
   invitation,
   monitor,
@@ -20,6 +28,7 @@ import {
   deletePage,
   updatePageCustomDomain,
   updatePageLocales,
+  updatePageSenderDomain,
   updatePagePasswordProtection,
   updatePageTimezone,
 } from "../page";
@@ -42,7 +51,8 @@ export type DowngradeTrim = {
 
 /**
  * Drops to free and trims at once, with no way back; a subscription that ends
- * goes through `startDowngradeGrace`. Release `customDomains` after commit.
+ * goes through `startDowngradeGrace`. Release `customDomains` and
+ * `senderDomainResendIds` after commit.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- every change goes through an audited verb; the grace row is bookkeeping
 export async function downgradeWorkspaceToFree(args: {
@@ -50,6 +60,7 @@ export async function downgradeWorkspaceToFree(args: {
   input?: DowngradeWorkspaceInput;
 }): Promise<{
   customDomains: string[];
+  senderDomainResendIds: string[];
   ssoDisabled: boolean;
   trimmed: DowngradeTrim;
 }> {
@@ -63,9 +74,35 @@ export async function downgradeWorkspaceToFree(args: {
     await tx
       .delete(workspaceDowngradeGrace)
       .where(eq(workspaceDowngradeGrace.workspaceId, ctx.workspace.id));
+    const senderDomainResendIds = await clearSenderDomains({ tx, ctx });
     const { customDomains, trimmed } = await trimToFreePlan({ tx, ctx });
-    return { customDomains, ssoDisabled, trimmed };
+    return { customDomains, senderDomainResendIds, ssoDisabled, trimmed };
   });
+}
+
+/**
+ * Free has no sender domains. Returns the Resend ids to remove after commit;
+ * a later subscription does not bring them back.
+ */
+export async function clearSenderDomains(args: {
+  tx: DB;
+  ctx: ServiceContext;
+}): Promise<string[]> {
+  const { tx, ctx } = args;
+  const pages = await tx
+    .select({ id: page.id, resendId: page.senderDomainResendId })
+    .from(page)
+    .where(
+      and(eq(page.workspaceId, ctx.workspace.id), isNotNull(page.senderDomain)),
+    )
+    .all();
+  for (const p of pages) {
+    await updatePageSenderDomain({
+      ctx: { ...ctx, db: tx },
+      input: { id: p.id, senderDomain: "", resendId: null, status: null },
+    });
+  }
+  return pages.map((p) => p.resendId).filter((id): id is string => !!id);
 }
 
 /** The plan flip itself: billing columns, free limits and SSO off. */

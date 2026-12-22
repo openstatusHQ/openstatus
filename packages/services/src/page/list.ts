@@ -10,7 +10,10 @@ import {
   selectPageSchema,
   statusReport,
 } from "@openstatus/db/src/schema";
-import { subdomainSafeList } from "@openstatus/db/src/schema/pages/constants";
+import {
+  type SenderDomainStatus,
+  subdomainSafeList,
+} from "@openstatus/db/src/schema/pages/constants";
 
 import { requireScope } from "../auth";
 import {
@@ -169,6 +172,35 @@ export async function getPageCustomDomain(args: {
 
   if (!row) throw new NotFoundError("page", input.id);
   return row.customDomain;
+}
+
+export type PageSenderDomain = {
+  senderDomain: string | null;
+  resendId: string | null;
+  status: SenderDomainStatus | null;
+};
+
+export async function getPageSenderDomain(args: {
+  ctx: ServiceContext;
+  input: GetPageInput;
+}): Promise<PageSenderDomain> {
+  const { ctx } = args;
+  requireScope(ctx, "pages:read");
+  const input = GetPageInput.parse(args.input);
+  const db = getReadDb(ctx);
+
+  const row = await db
+    .select({
+      senderDomain: page.senderDomain,
+      resendId: page.senderDomainResendId,
+      status: page.senderDomainStatus,
+    })
+    .from(page)
+    .where(and(eq(page.id, input.id), eq(page.workspaceId, ctx.workspace.id)))
+    .get();
+
+  if (!row) throw new NotFoundError("page", input.id);
+  return row;
 }
 
 /**

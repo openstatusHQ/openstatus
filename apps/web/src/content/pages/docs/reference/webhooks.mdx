@@ -70,7 +70,7 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | `monitor.updated` | A monitor's configuration changes: its settings, schedule, regions, tags, or notification channels, or it is paused or resumed. | `monitor` | `GetMonitor` (API), `get_monitor` (MCP) |
 | `monitor.deleted` | A monitor is deleted. | `monitor` | — |
 | `status_page.created` | A status page is created. | `status_page` | `GetStatusPage` (API), `list_status_pages` (MCP) |
-| `status_page.updated` | A status page's settings change: its details, appearance, domain, access, locales, or subscription channels. | `status_page` | `GetStatusPage` (API), `list_status_pages` (MCP) |
+| `status_page.updated` | A status page's settings change: its details, appearance, domain, sender domain, access, locales, or subscription channels. | `status_page` | `GetStatusPage` (API), `list_status_pages` (MCP) |
 | `status_page.deleted` | A status page is deleted. | `status_page` | — |
 | `page_component.created` | A component is added to a status page. | `page_component` | `GetPageComponent` (API), `list_page_components` (MCP) |
 | `page_component.updated` | A component changes: its name, description, visibility, order, or group. | `page_component` | `GetPageComponent` (API), `list_page_components` (MCP) |
@@ -107,6 +107,7 @@ Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/opensta
 - **Deletes cascade.** A deleted status page sends its `status_page.deleted` and one `*.deleted` per component, status report, and maintenance it removes, as if each had been deleted on its own. A deleted status report or maintenance sends one `*_update.deleted` per update that goes with it. A deleted status report that an incident links to also sends `incident.updated`, as the incident is unlinked. A deleted monitor sends `monitor.deleted` and one `page_component.deleted` per status page component that showed it. A status page created with monitors sends one `page_component.created` per component it adds.
 - **A monitor's status is not an event.** A monitor going down, degrading, or recovering changes no configuration and sends nothing; use a [notification channel](/docs/reference/notification) for that. Pausing or resuming a monitor is a change and sends `monitor.updated`, also when openstatus pauses monitors for you, such as on a plan downgrade or after a long period of inactivity.
 - **A private location's health is not an event.** Its status turning to error or back to active, as its agent stops or resumes reporting, sends nothing.
+- **A sender domain's verification is not an event.** Its status changing as the DNS records are checked sends nothing; setting or clearing the domain sends `status_page.updated`.
 - **A maintenance window starting or ending is not an event.** Only changes made to the maintenance send one.
 - **One change, one event per type.** A single action that changes a resource several times internally sends one `*.updated` for it.
 

@@ -31,12 +31,15 @@ export {
   getPageBySlug,
   getPageCustomDomain,
   getPageRow,
+  getPageSenderDomain,
+  type PageSenderDomain,
   getSlugAvailable,
   listPages,
   type PageListItem,
   type PageWithRelations,
 } from "./list";
 export {
+  assertPageSenderDomainAllowed,
   updatePageAppearance,
   updatePageConfiguration,
   updatePageCustomTheme,
@@ -45,6 +48,8 @@ export {
   updatePageLinks,
   updatePageLocales,
   updatePagePasswordProtection,
+  updatePageSenderDomain,
+  updatePageSenderDomainStatus,
   updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "./update";
@@ -66,6 +71,9 @@ export {
   UpdatePageLinksInput,
   UpdatePageLocalesInput,
   UpdatePagePasswordProtectionInput,
+  SetPageSenderDomainInput,
+  UpdatePageSenderDomainInput,
+  UpdatePageSenderDomainStatusInput,
   UpdatePageSubscriptionChannelsInput,
   UpdatePageTimezoneInput,
 } from "./schemas";

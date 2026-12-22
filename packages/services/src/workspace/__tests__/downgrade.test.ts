@@ -98,6 +98,9 @@ async function seedTeamWorkspace(tx: DrizzleTx) {
       description: "",
       slug: "svc-downgrade-kept",
       customDomain: "status.acme.test",
+      senderDomain: "acme.test",
+      senderDomainResendId: "re_kept",
+      senderDomainStatus: "verified",
       password: "hunter2",
       accessType: "password",
       allowIndex: false,
@@ -116,6 +119,9 @@ async function seedTeamWorkspace(tx: DrizzleTx) {
       description: "",
       slug: "svc-downgrade-deleted",
       customDomain: "",
+      senderDomain: "eu.acme.test",
+      senderDomainResendId: "re_deleted",
+      senderDomainStatus: "pending",
       createdAt: NEWER,
     })
     .returning()
@@ -313,8 +319,10 @@ describe("downgradeWorkspaceToFree", () => {
         db: tx,
       };
 
-      const { customDomains } = await downgradeWorkspaceToFree({ ctx });
+      const { customDomains, senderDomainResendIds } =
+        await downgradeWorkspaceToFree({ ctx });
       expect(customDomains).toContain("status.acme.test");
+      expect(senderDomainResendIds.sort()).toEqual(["re_deleted", "re_kept"]);
 
       const deleted = await tx
         .select()
@@ -332,6 +340,9 @@ describe("downgradeWorkspaceToFree", () => {
       expect(kept?.accessType).toBe("password");
       expect(kept?.password).toBe("hunter2");
       expect(kept?.allowIndex).toBe(false);
+      expect(kept?.senderDomain).toBeNull();
+      expect(kept?.senderDomainResendId).toBeNull();
+      expect(kept?.senderDomainStatus).toBeNull();
       // so is the page time zone
       expect(kept?.defaultTimezone).toBe("UTC");
       // and translations: back to English only

@@ -3,6 +3,7 @@ import {
   maintenanceUpdate,
   pageSubscriber,
   statusReportUpdate,
+  verifiedSenderDomain,
 } from "@openstatus/db/src/schema";
 import {
   type PageUpdate,
@@ -82,6 +83,8 @@ export async function loadPageUpdateDeliveries(args: {
                 title: true,
                 slug: true,
                 customDomain: true,
+                senderDomain: true,
+                senderDomainStatus: true,
               },
             },
             components: { columns: { pageComponentId: true } },
@@ -123,6 +126,7 @@ export async function loadPageUpdateDeliveries(args: {
       pageName: sub.page.title,
       pageSlug: sub.page.slug,
       customDomain: sub.page.customDomain,
+      senderDomain: verifiedSenderDomain(sub.page),
       channelType: sub.channelType,
       email: sub.email ?? undefined,
       webhookUrl: sub.webhookUrl ?? undefined,
