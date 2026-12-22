@@ -1,7 +1,6 @@
 "use client";
 
 import { playbookDefaultTitle } from "@openstatus/db/src/schema/playbooks/constants";
-import { Agent } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
@@ -34,13 +33,11 @@ export function Breadcrumb() {
                 type: "link",
                 label: "Agents",
                 href: "/agents/slack",
-                icon: Agent,
               },
               {
                 type: "link",
                 label: currentTab.label,
                 href: "/agents/playbooks",
-                icon: currentTab.icon,
               },
               {
                 type: "page",
@@ -50,7 +47,7 @@ export function Breadcrumb() {
                   playbookDefaultTitle(slug),
               },
             ]
-          : [{ type: "page", label: "Agents", icon: Agent }]
+          : [{ type: "page", label: "Agents" }]
       }
     />
   );

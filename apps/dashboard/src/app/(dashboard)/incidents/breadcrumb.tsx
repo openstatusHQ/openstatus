@@ -1,6 +1,5 @@
 "use client";
 
-import { Incident } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
@@ -21,11 +20,7 @@ export function Breadcrumb() {
   });
 
   if (id === null) {
-    return (
-      <NavBreadcrumb
-        items={[{ type: "page", label: "Incidents", icon: Incident }]}
-      />
-    );
+    return <NavBreadcrumb items={[{ type: "page", label: "Incidents" }]} />;
   }
   return (
     <NavBreadcrumb
@@ -33,7 +28,6 @@ export function Breadcrumb() {
         {
           type: "link",
           label: "Incidents",
-          icon: Incident,
           href: "/incidents",
         },
         {

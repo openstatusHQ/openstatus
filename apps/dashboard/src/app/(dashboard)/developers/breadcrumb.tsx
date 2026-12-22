@@ -1,6 +1,5 @@
 "use client";
 
-import { Code } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
@@ -41,13 +40,11 @@ export function Breadcrumb() {
                 type: "link",
                 label: "Developers",
                 href: "/developers/api-keys",
-                icon: Code,
               },
               {
                 type: "link",
                 label: currentTab.label,
                 href: "/developers/webhooks",
-                icon: currentTab.icon,
               },
               {
                 type: "page",
@@ -58,7 +55,7 @@ export function Breadcrumb() {
                   : `Endpoint ${child}`,
               },
             ]
-          : [{ type: "page", label: "Developers", icon: Code }]
+          : [{ type: "page", label: "Developers" }]
       }
     />
   );

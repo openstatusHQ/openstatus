@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, type IconType } from "@openstatus/icons";
+import { ChevronRight } from "@openstatus/icons";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -17,27 +17,14 @@ type NavBreadcrumbItem =
       type: "link";
       label: string;
       href: string;
-      icon?: IconType;
     }
   | {
       type: "page";
       label: string;
-      icon?: IconType;
     };
 
 interface NavBreadcrumbProps {
   items: NavBreadcrumbItem[];
-}
-
-function CrumbLabel({ item }: { item: NavBreadcrumbItem }) {
-  return (
-    <>
-      {item.icon ? (
-        <item.icon size={16} aria-hidden="true" className="shrink-0" />
-      ) : null}
-      <span className="truncate">{item.label}</span>
-    </>
-  );
 }
 
 /** Phones show only the way back, or the page label when there is none. */
@@ -65,8 +52,8 @@ export function NavBreadcrumb({ items }: NavBreadcrumbProps) {
           </BreadcrumbItem>
         ) : last ? (
           <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className="font-commit-mono flex min-w-0 items-center gap-1.5 tracking-tight">
-              <CrumbLabel item={last} />
+            <BreadcrumbPage className="font-commit-mono flex min-w-0 items-center tracking-tight">
+              <span className="truncate">{last.label}</span>
             </BreadcrumbPage>
           </BreadcrumbItem>
         ) : null}
@@ -86,17 +73,17 @@ export function NavBreadcrumb({ items }: NavBreadcrumbProps) {
                     <Link
                       href={item.href}
                       title={item.label}
-                      className="font-commit-mono flex min-w-0 items-center gap-1.5 tracking-tight"
+                      className="font-commit-mono flex min-w-0 items-center tracking-tight"
                     >
-                      <CrumbLabel item={item} />
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   </BreadcrumbLink>
                 ) : (
                   <BreadcrumbPage
                     title={item.label}
-                    className="font-commit-mono flex min-w-0 items-center gap-1.5 tracking-tight"
+                    className="font-commit-mono flex min-w-0 items-center tracking-tight"
                   >
-                    <CrumbLabel item={item} />
+                    <span className="truncate">{item.label}</span>
                   </BreadcrumbPage>
                 )}
               </BreadcrumbItem>

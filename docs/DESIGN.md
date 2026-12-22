@@ -69,6 +69,8 @@ to `0`; every other app uses the file as-is.
   ends at the entity ("Monitors > API") or the section ("Settings") and the
   tabs name the view. The breadcrumb carries a tab only on a detail route
   below it, as the way back to the list.
+- **Icons stay in the nav.** The breadcrumb and the tabs are text only: the
+  sidebar already carries one icon per destination.
 - **Current is a muted fill.** The current nav row and the current tab share
   one mark: `bg-sidebar-accent` at full text strength, the same colour on
   both surfaces. Everything else in both is

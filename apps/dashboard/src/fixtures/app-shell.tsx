@@ -1,6 +1,5 @@
 "use client";
 
-import { Monitor, Overview } from "@openstatus/icons";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
@@ -65,14 +64,13 @@ export function AppShellFixture() {
                       type: "link",
                       label: "Monitors",
                       href: "/monitors",
-                      icon: Monitor,
                     },
                     {
                       type: "link",
                       label: "A monitor with a name long enough to truncate",
                       href: "/kit/app-shell",
                     },
-                    { type: "page", label: "Overview", icon: Overview },
+                    { type: "page", label: "Overview" },
                   ]}
                 />
               </AppHeaderContent>
@@ -83,13 +81,11 @@ export function AppShellFixture() {
                 {
                   value: "overview",
                   label: "Overview",
-                  icon: Overview,
                   href: "/kit/app-shell",
                 },
                 {
                   value: "monitors",
                   label: "Monitors",
-                  icon: Monitor,
                   href: "/kit/app-shell/monitors",
                 },
               ]}

@@ -1,6 +1,5 @@
 "use client";
 
-import { Monitor } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
@@ -19,7 +18,7 @@ export function Breadcrumb() {
   return (
     <NavBreadcrumb
       items={[
-        { type: "link", label: "Monitors", href: "/monitors", icon: Monitor },
+        { type: "link", label: "Monitors", href: "/monitors" },
         // the trail ends at the monitor: the tabs below name the view
         { type: "page", label: monitor.name },
       ]}

@@ -1,6 +1,5 @@
 "use client";
 
-import type { IconType } from "@openstatus/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -12,7 +11,6 @@ interface NavTabsProps {
   items: {
     value: string;
     label: string;
-    icon: IconType;
     href: string;
   }[];
 }
@@ -65,13 +63,12 @@ export function NavTabs({ items }: NavTabsProps) {
                 className={cn(
                   // the current tab is marked as the nav's current row is: the
                   // same muted fill (the sidebar's token), not an underline
-                  "font-commit-mono focus-visible:ring-ring/50 inline-flex h-7 items-center justify-center gap-2 rounded-md px-2 tracking-tight whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:outline-none focus-visible:ring-inset",
+                  "font-commit-mono focus-visible:ring-ring/50 inline-flex h-7 items-center justify-center rounded-md px-2 tracking-tight whitespace-nowrap transition-colors focus-visible:ring-3 focus-visible:outline-none focus-visible:ring-inset",
                   isActive
                     ? "bg-sidebar-accent text-sidebar-accent-foreground"
                     : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                 )}
               >
-                <item.icon size={16} aria-hidden="true" className="shrink-0" />
                 {item.label}
               </Link>
             </li>

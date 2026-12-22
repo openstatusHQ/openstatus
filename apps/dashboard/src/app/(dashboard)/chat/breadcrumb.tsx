@@ -1,6 +1,5 @@
 "use client";
 
-import { Chat } from "@openstatus/icons";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useChatSessionContext } from "@/components/chat/chat-session-context";
@@ -22,11 +21,7 @@ export function Breadcrumb() {
   );
 
   if (sessionId === undefined) {
-    return (
-      <NavBreadcrumb
-        items={[{ type: "page", label: "Assistant", icon: Chat }]}
-      />
-    );
+    return <NavBreadcrumb items={[{ type: "page", label: "Assistant" }]} />;
   }
 
   return (
@@ -36,7 +31,6 @@ export function Breadcrumb() {
           type: "link",
           label: "Assistant",
           href: "/chat",
-          icon: Chat,
         },
         ...(hydrated
           ? [{ type: "page" as const, label: session?.title ?? "New chat" }]
