@@ -1,0 +1,55 @@
+{
+  "headers": {
+    "content-type": "application/json",
+    "user-agent": "Grafana",
+    "x-grafana-alerting-signature": "<hex hmac-sha256 of the body>"
+  },
+  "body": {
+    "receiver": "openstatus",
+    "status": "firing",
+    "orgId": 1,
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "alertname": "Checkout latency p95",
+          "grafana_folder": "Checkout",
+          "service": "checkout",
+          "severity": "warning"
+        },
+        "annotations": {
+          "summary": "p95 latency is 1.8s, above the 1s threshold."
+        },
+        "startsAt": "2026-12-22T09:14:00Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "https://grafana.example.com/alerting/grafana/ce3m2a1/view?orgId=1",
+        "fingerprint": "57c6d9296de2ad39",
+        "silenceURL": "https://grafana.example.com/alerting/silence/new?alertmanager=grafana&matcher=alertname%3DCheckout+latency+p95&orgId=1",
+        "dashboardURL": "https://grafana.example.com/d/checkout?orgId=1",
+        "panelURL": "https://grafana.example.com/d/checkout?orgId=1&viewPanel=4",
+        "values": { "B": 1.8, "C": 1 },
+        "valueString": "[ var='B' labels={service=checkout} value=1.8 ], [ var='C' labels={service=checkout} value=1 ]"
+      }
+    ],
+    "groupLabels": {
+      "alertname": "Checkout latency p95",
+      "grafana_folder": "Checkout"
+    },
+    "commonLabels": {
+      "alertname": "Checkout latency p95",
+      "grafana_folder": "Checkout",
+      "service": "checkout",
+      "severity": "warning"
+    },
+    "commonAnnotations": {
+      "summary": "p95 latency is 1.8s, above the 1s threshold."
+    },
+    "externalURL": "https://grafana.example.com/",
+    "version": "1",
+    "groupKey": "{}:{alertname=\"Checkout latency p95\", grafana_folder=\"Checkout\"}",
+    "truncatedAlerts": 0,
+    "title": "[FIRING:1] Checkout latency p95 Checkout (checkout warning)",
+    "state": "alerting",
+    "message": "**Firing**\n\nValue: B=1.8, C=1\nLabels:\n - alertname = Checkout latency p95\n - grafana_folder = Checkout\n - service = checkout\n - severity = warning\n"
+  }
+}

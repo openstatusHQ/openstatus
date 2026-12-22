@@ -1,0 +1,58 @@
+{
+  "headers": {
+    "content-type": "application/json",
+    "user-agent": "Alertmanager/0.28.1",
+    "authorization": "Bearer <signing secret>"
+  },
+  "body": {
+    "version": "4",
+    "groupKey": "{}:{alertname=\"HighErrorRate\"}",
+    "truncatedAlerts": 0,
+    "status": "firing",
+    "receiver": "openstatus",
+    "groupLabels": { "alertname": "HighErrorRate" },
+    "commonLabels": {
+      "alertname": "HighErrorRate",
+      "job": "checkout-api",
+      "severity": "critical"
+    },
+    "commonAnnotations": {},
+    "externalURL": "http://alertmanager.example.com:9093",
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "alertname": "HighErrorRate",
+          "instance": "checkout-api-0:8080",
+          "job": "checkout-api",
+          "severity": "critical"
+        },
+        "annotations": {
+          "summary": "High error rate on checkout-api-0",
+          "description": "5xx rate is 7.2% over the last 5 minutes."
+        },
+        "startsAt": "2026-12-22T09:14:00.000Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "http://prometheus.example.com:9090/graph?g0.expr=job%3Acheckout_5xx%3Arate5m+%3E+0.05&g0.tab=1",
+        "fingerprint": "c3a5b6f0e1d24a7b"
+      },
+      {
+        "status": "resolved",
+        "labels": {
+          "alertname": "HighErrorRate",
+          "instance": "checkout-api-1:8080",
+          "job": "checkout-api",
+          "severity": "critical"
+        },
+        "annotations": {
+          "summary": "High error rate on checkout-api-1",
+          "description": "5xx rate is back under 5%."
+        },
+        "startsAt": "2026-12-22T08:52:00.000Z",
+        "endsAt": "2026-12-22T09:10:00.000Z",
+        "generatorURL": "http://prometheus.example.com:9090/graph?g0.expr=job%3Acheckout_5xx%3Arate5m+%3E+0.05&g0.tab=1",
+        "fingerprint": "9d81e4c27b03f5aa"
+      }
+    ]
+  }
+}

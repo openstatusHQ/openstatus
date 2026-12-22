@@ -18,6 +18,7 @@ const ACTOR_TYPE_LABELS: Record<string, string> = {
   system: "System",
   subscriber: "Subscriber",
   mcp: "MCP",
+  alertSource: "Alert source",
 };
 
 function toOptions(values: Iterable<string>, labels?: Record<string, string>) {

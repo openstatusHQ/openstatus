@@ -69,6 +69,9 @@ fixed 14-day window in `listAuditLogs`.
 | `incident_event` | `create` | | timeline entries are append-only |
 | `incident_postmortem` | `create` `update` | | |
 | `playbook` | `create` `update` `delete` | | |
+| `alert_source` | `create` `update` `delete` | `token` `previousToken` `signingSecret` | `update` covers a token rotation |
+| `alert` | `create` `update` | | an alert opened, or resolved by its sender or by expiry; repeats and raw events are not audited |
+| `alert_event` | `create` | | replays only; received events are not audited |
 | `notification` | `create` `update` `delete` | `data` | the provider config holds webhook URLs and API keys |
 | `webhook_endpoint` | `create` `update` `delete` | `url` `secret` `previousSecret` | `update` covers a rotation and a disable, by a member or by the delivery side |
 | `webhook_delivery` | `create` | | replays and test sends only; a delivery from an event's fan-out has no actor |
@@ -91,7 +94,7 @@ Lint (`openstatus/services-mutation-guards`) fails a services function that
 writes to the database without calling `emitAudit`. A write that is not a
 member's action carries the inline disable with its reason: delivery and
 outbox bookkeeping, scheduled retention, system ingest of third-party status
-pages, last-used stamps, sign-in. `openstatus/services-audit-on-tx` fails an
+pages and of inbound alert events, last-used stamps, sign-in. `openstatus/services-audit-on-tx` fails an
 `emitAudit` that writes on anything but the enclosing transaction.
 
 The legacy `/v1` REST routes write without the services layer and audit

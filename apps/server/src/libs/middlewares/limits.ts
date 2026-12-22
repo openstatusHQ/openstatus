@@ -22,4 +22,8 @@ export const limits = {
     env.API_RATE_LIMIT_HEARTBEAT_PER_MINUTE,
     6,
   ),
+  ingestPerTokenPerMinute: positiveInt(
+    env.API_RATE_LIMIT_INGEST_PER_MINUTE,
+    600,
+  ),
 };

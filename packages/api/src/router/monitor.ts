@@ -40,7 +40,7 @@ import { headerPairSchema } from "@openstatus/utils";
 import { z } from "zod";
 
 import { env } from "../env";
-import { heartbeatPingUrl } from "../lib/heartbeat";
+import { heartbeatPingUrl } from "../lib/public-url";
 import { toServiceCtx, toTRPCError } from "../service-adapter";
 import { tb } from "../tb";
 import { createTRPCRouter, protectedProcedure } from "../trpc";

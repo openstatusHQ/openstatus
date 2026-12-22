@@ -51,6 +51,8 @@ const FIXTURES = [
   "insert into incident_postmortem (incident_id,status,content,drafted_by) values (2,'draft','## Summary','user') on conflict(incident_id) do nothing",
   "insert into chat_session (id,workspace_id,user_id,title,messages,created_at,updated_at) values (901,1,2,'Hydration check','[]',1797000000000,1797000000000)",
   "insert into webhook_endpoint (id,workspace_id,url,description,event_types,secret) values (901,1,'https://example.test/hook','Hydration check','[]','throwaway')",
+  // a pending rotation renders the local-time "previous URL keeps working until …" note
+  "insert into alert_source (id,workspace_id,name,kind,token,previous_token,previous_token_expires_at,verify,signing_secret) values (901,1,'Hydration check','grafana','hydration-check','hydration-previous',4102444800,'{\"mode\":\"hmac\",\"header\":\"x-grafana-alerting-signature\",\"encoding\":\"hex\"}','throwaway-secret') on conflict(id) do nothing",
 ];
 const PAGES = [
   "/monitors/1/overview",
@@ -64,6 +66,7 @@ const PAGES = [
   "/chat/901",
   "/developers/webhooks/901",
   "/agents/playbooks/postmortem",
+  "/on-call/sources/901",
 ];
 
 function freePort() {
@@ -284,6 +287,9 @@ try {
     AUTH_SECRET: env.AUTH_SECRET || "hydration-check",
     NEXT_TELEMETRY_DISABLED: "1",
     PORT: String(webPort),
+    OPENSTATUS_FEATURES: [env.OPENSTATUS_FEATURES, "alerts"]
+      .filter(Boolean)
+      .join(","),
   });
   const log = openSync(join(dir, "next.log"), "w");
   children.push(

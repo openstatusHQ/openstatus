@@ -83,7 +83,7 @@ describe("incident event source", () => {
     },
     ...(
       [
-        { type: "webhook", source: "github" },
+        { type: "alertSource", sourceId: 1 },
         { type: "subscriber", subscriberId: 1 },
       ] satisfies Actor[]
     ).map((actor) => ({

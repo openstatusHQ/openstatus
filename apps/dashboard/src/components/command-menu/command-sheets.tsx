@@ -7,6 +7,7 @@ import type {
   CommandSheet,
   CommandSheetName,
 } from "@/components/command-menu/types";
+import { CreateAlertSourceSheet } from "@/components/forms/alert-source/sheet";
 import { CreateApiKeyDialog } from "@/components/forms/api-key/dialog";
 import { FormSheetMaintenanceWindowCreate } from "@/components/forms/maintenance-window/sheet-create";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
@@ -126,6 +127,12 @@ const commandSheets: { [K in CommandSheetName]: Entry<K> } = {
     mount: "open",
     render: (_, onOpenChange) => (
       <DeclareIncidentButton open onOpenChange={onOpenChange} />
+    ),
+  },
+  "alert-source": {
+    mount: "open",
+    render: (_, onOpenChange) => (
+      <CreateAlertSourceSheet open onOpenChange={onOpenChange} />
     ),
   },
   "status-report-update": {

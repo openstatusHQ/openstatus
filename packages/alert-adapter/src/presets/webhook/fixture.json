@@ -1,0 +1,12 @@
+{
+  "headers": { "content-type": "application/json" },
+  "body": {
+    "id": "evt_8f2c1a",
+    "state": "alerting",
+    "check": "Database replication lag",
+    "priority": "high",
+    "message": "Replica db-2 is 94 seconds behind the primary.",
+    "url": "https://monitoring.example.com/checks/replication-lag",
+    "tags": { "host": "db-2", "region": "eu-west-1" }
+  }
+}
