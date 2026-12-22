@@ -53,6 +53,8 @@ entry, a row above, and the public reference
 | `monitor_maintenance_window` | monitor state, not configuration an integration syncs |
 | `monitor_tag` | a tag change on a monitor sends `monitor.updated` |
 | `playbook` | agent instructions, not a resource integrations follow |
+| `escalation_path` | internal escalation routing config; webhook event family deferred until external integrations need it |
+| `escalation_run` | internal escalation runtime state; webhook event family deferred until external integrations need it |
 | `webhook_endpoint` | the receiver's own configuration |
 | `webhook_delivery` | a replay or a test is a delivery, not a change |
 | `workspace` | account administration |

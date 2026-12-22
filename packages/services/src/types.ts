@@ -52,3 +52,11 @@ export type {
   WebhookEndpointDisabledReason,
   WebhookEndpointStatus,
 } from "@openstatus/db/src/schema";
+
+export type {
+  EscalationPath,
+  EscalationRun,
+  EscalationRunEvent,
+  EscalationRunEventType,
+  EscalationRunStatus,
+} from "@openstatus/db/src/schema";

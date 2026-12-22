@@ -2791,6 +2791,9 @@ importers:
       '@openstatus/db':
         specifier: workspace:*
         version: link:../db
+      '@openstatus/escalation':
+        specifier: workspace:*
+        version: link:../escalation
       '@openstatus/importers':
         specifier: workspace:*
         version: link:../importers

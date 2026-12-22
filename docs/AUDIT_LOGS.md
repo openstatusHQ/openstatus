@@ -68,6 +68,8 @@ fixed 14-day window in `listAuditLogs`.
 | `incident_event` | `create` | | timeline entries are append-only |
 | `incident_postmortem` | `create` `update` | | |
 | `playbook` | `create` `update` `delete` | | |
+| `escalation_path` | `create` `update` `delete` | | |
+| `escalation_run` | `create` `update` | | |
 | `notification` | `create` `update` `delete` | `data` | the provider config holds webhook URLs and API keys |
 | `webhook_endpoint` | `create` `update` `delete` | `url` `secret` `previousSecret` | `update` covers a rotation and a disable, by a member or by the delivery side |
 | `webhook_delivery` | `create` | | replays and test sends only; a delivery from an event's fan-out has no actor |

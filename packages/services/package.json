@@ -165,6 +165,14 @@
       "import": "./src/webhook/kinds.ts",
       "types": "./src/webhook/kinds.ts"
     },
+    "./escalation": {
+      "import": "./src/escalation/index.ts",
+      "types": "./src/escalation/index.ts"
+    },
+    "./escalation/kinds": {
+      "import": "./src/escalation/kinds.ts",
+      "types": "./src/escalation/kinds.ts"
+    },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"
@@ -211,6 +219,7 @@
     "@date-fns/tz": "catalog:",
     "@openstatus/assertions": "workspace:*",
     "@openstatus/db": "workspace:*",
+    "@openstatus/escalation": "workspace:*",
     "@openstatus/importers": "workspace:*",
     "@openstatus/locales": "workspace:*",
     "@openstatus/outbox": "workspace:*",
