@@ -93,6 +93,9 @@ export async function triggerEscalation(args: {
     }
 
     const triggerPayload: Record<string, unknown> = {
+      title: parsed.title,
+      summary: parsed.summary ?? null,
+      severity: parsed.severity,
       attributes: parsed.attributes ?? {},
       triggeredAt,
     };

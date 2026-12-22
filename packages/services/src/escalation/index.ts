@@ -36,6 +36,7 @@ export {
   type EscalationRunForStep,
   commitEscalationStepTransition,
   failStaleEscalationRuns,
+  findExistingEscalationRunIds,
   loadEscalationDeliveryBatch,
   loadEscalationRunForStep,
   markEscalationRunFailed,

@@ -257,6 +257,21 @@ export async function loadEscalationDeliveryBatch(args: {
   };
 }
 
+export async function findExistingEscalationRunIds(args: {
+  runIds: number[];
+  db?: DB;
+}): Promise<Set<number>> {
+  const unique = [...new Set(args.runIds)];
+  if (unique.length === 0) return new Set();
+  const db = args.db ?? defaultDb;
+  const rows = await db
+    .select({ id: escalationRun.id })
+    .from(escalationRun)
+    .where(inArray(escalationRun.id, unique))
+    .all();
+  return new Set(rows.map((r) => r.id));
+}
+
 // oxlint-disable-next-line openstatus/services-mutation-guards -- worker/drainer bookkeeping with no actor to scope or audit
 export async function recordEscalationDeliveryOutcome(args: {
   runId: number;

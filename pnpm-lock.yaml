@@ -1645,6 +1645,9 @@ importers:
       '@openstatus/emails':
         specifier: workspace:*
         version: link:../../packages/emails
+      '@openstatus/escalation':
+        specifier: workspace:*
+        version: link:../../packages/escalation
       '@openstatus/health':
         specifier: 'catalog:'
         version: 0.1.4
