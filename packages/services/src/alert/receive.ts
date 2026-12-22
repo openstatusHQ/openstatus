@@ -4,7 +4,6 @@ import { alertEvent, alertSource } from "@openstatus/db/src/schema";
 
 import { type DB, dbOnlyContext, withTransaction } from "../context";
 import { InternalServiceError } from "../errors";
-import { isFeatureEnabled } from "../features";
 import {
   insertAcceptedEvent,
   lowerCaseHeaders,
@@ -53,8 +52,7 @@ export async function receiveAlertEvent(args: {
     !source ||
     !preset ||
     source.kind !== args.kind ||
-    source.status !== "active" ||
-    !isFeatureEnabled({ id: source.workspaceId }, "alerts")
+    source.status !== "active"
   ) {
     return { kind: "not-found" };
   }

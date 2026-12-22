@@ -31,8 +31,6 @@ import { replayAlertEvent } from "../replay";
 import { sweepAlerts } from "../sweep";
 import { updateAlertSource } from "../update";
 
-const processEnv: Record<string, string | undefined> = process.env;
-
 let ctx: ServiceContext;
 let userId: number;
 
@@ -119,7 +117,7 @@ function sourceEvents(tx: DB, sourceId: number) {
 }
 
 describe("receiveAlertEvent", () => {
-  test("answers not-found for an unknown token, a wrong kind, a disabled source and the flag off", async () => {
+  test("answers not-found for an unknown token, a wrong kind and a disabled source", async () => {
     await withTestTransaction(async (tx) => {
       const source = await passthroughSource(tx);
       const request = {
@@ -137,19 +135,6 @@ describe("receiveAlertEvent", () => {
           ...request,
         }),
       ).toEqual({ kind: "not-found" });
-
-      delete processEnv.OPENSTATUS_FEATURES;
-      try {
-        expect(
-          await receiveAlertEvent({
-            kind: "webhook",
-            token: source.token,
-            ...request,
-          }),
-        ).toEqual({ kind: "not-found" });
-      } finally {
-        processEnv.OPENSTATUS_FEATURES = "alerts";
-      }
 
       await updateAlertSource({
         ctx: { ...ctx, db: tx },
