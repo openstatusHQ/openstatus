@@ -32,6 +32,7 @@ import {
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormStatusReport } from "@/components/forms/status-report/form";
 import { toComponentOptions } from "@/data/page-components.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 /**
@@ -55,12 +56,10 @@ export function FormSheetStatusReportCreate({
   incidentId?: number;
   onCreated?: () => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -117,7 +116,7 @@ export function FormSheetStatusReportCreate({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report</FormSheetTitle>
+          <FormSheetTitle>Status report</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>
@@ -125,7 +124,7 @@ export function FormSheetStatusReportCreate({
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
             <FormSheetSection>
-              <Label htmlFor="status-page-select">Status Page</Label>
+              <Label htmlFor="status-page-select">Status page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
                 onValueChange={(value) => setSelectedPageId(Number(value))}

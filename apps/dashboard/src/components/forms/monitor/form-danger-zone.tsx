@@ -19,7 +19,7 @@ export function FormDangerZone({
   return (
     <FormCard id="danger-zone" variant="destructive">
       <FormCardHeader>
-        <FormCardTitle>Danger Zone</FormCardTitle>
+        <FormCardTitle>Danger zone</FormCardTitle>
         <FormCardDescription>This action cannot be undone.</FormCardDescription>
       </FormCardHeader>
       <FormCardFooter variant="destructive" justify="end">

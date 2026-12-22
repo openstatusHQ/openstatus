@@ -17,15 +17,11 @@ import {
   CommandPaletteList,
   CommandPaletteScope,
 } from "@/components/content/nav/command-palette";
-import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
-import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
-import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
-import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
-import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
 import { scrollToHash } from "@/hooks/use-scroll-to-hash";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
+import { CommandSheets } from "./command-sheets";
 import { GroupView } from "./group-view";
 import { currentPageGroup } from "./groups/current-page";
 import {
@@ -148,7 +144,7 @@ export function CommandMenu() {
 
   const groups: CommandMenuGroup[] = page
     ? page.type === "monitor"
-      ? monitorScopeGroups(page)
+      ? monitorScopeGroups({ page, monitors: data.monitors })
       : page.type === "incident"
         ? incidentScopeGroups({
             page,
@@ -183,16 +179,11 @@ export function CommandMenu() {
         ...(mounted ? [themeGroup(resolvedTheme, setTheme)] : []),
       ].filter((g): g is CommandMenuGroup => g !== null);
 
-  const reportForUpdate =
-    activeSheet?.sheet === "status-report-update"
-      ? data.statusReports?.find((r) => r.id === activeSheet.reportId)
-      : undefined;
-
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <CommandPaletteContent
-          title="Command Menu"
+          title="Command menu"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
@@ -239,48 +230,10 @@ export function CommandMenu() {
         </CommandPaletteContent>
       </Dialog>
 
-      <FormSheetStatusReportCreate
-        open={activeSheet?.sheet === "status-report"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "status-report" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "status-report"
-            ? activeSheet.pageId
-            : undefined
-        }
+      <CommandSheets
+        active={activeSheet}
+        onClose={() => setActiveSheet(null)}
       />
-      <FormSheetMaintenanceCreate
-        open={activeSheet?.sheet === "maintenance"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "maintenance" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "maintenance" ? activeSheet.pageId : undefined
-        }
-      />
-      <FormDialogSupportContact
-        open={activeSheet?.sheet === "support"}
-        onOpenChange={(o) => setActiveSheet(o ? { sheet: "support" } : null)}
-      />
-      {/* Mounted on demand: the sheet fetches integrations as soon as it renders. */}
-      {activeSheet?.sheet === "declare-incident" ? (
-        <DeclareIncidentButton
-          open
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
-        />
-      ) : null}
-      {reportForUpdate ? (
-        <FormSheetStatusReportUpdateCreate
-          report={reportForUpdate}
-          open={activeSheet?.sheet === "status-report-update"}
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
-        />
-      ) : null}
     </>
   );
 }

@@ -60,7 +60,7 @@ export const columns: ColumnDef<PrivateLocation>[] = [
   {
     accessorKey: "lastSeenAt",
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Last Seen At" />
+      <DataTableColumnHeader column={column} title="Last seen at" />
     ),
     enableHiding: false,
     cell: ({ row }) => {

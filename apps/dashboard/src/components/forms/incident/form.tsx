@@ -133,9 +133,9 @@ export function FormDeclareIncident({
           openSlackChannel: slack === "ready" && values.openSlackChannel,
         });
         toast.promise(promise, {
-          loading: "Declaring...",
-          success: () => "Incident declared",
-          error: (error) => errorMessage(error, "Failed to declare"),
+          loading: "Creating...",
+          success: () => "Incident created",
+          error: (error) => errorMessage(error, "Failed to create"),
         });
         await promise;
       } catch (error) {

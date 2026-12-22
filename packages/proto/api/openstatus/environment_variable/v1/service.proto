@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package openstatus.environment_variable.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/environment_variable/v1/environment_variable.proto";
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/environment_variable/v1;environmentvariablev1";
+
+// EnvironmentVariableService manages the workspace's environment variables:
+// values stored once and referenced as {{KEY}} in a monitor's URL, header
+// values and body. The value is filled in when the check runs.
+service EnvironmentVariableService {
+  // ListEnvironmentVariables returns the workspace's variables with their values, by key.
+  rpc ListEnvironmentVariables(ListEnvironmentVariablesRequest) returns (ListEnvironmentVariablesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // GetEnvironmentVariable retrieves the variable of a key.
+  rpc GetEnvironmentVariable(GetEnvironmentVariableRequest) returns (GetEnvironmentVariableResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // CreateEnvironmentVariable creates the variable of a key. It fails when the
+  // workspace already has a variable under that key.
+  rpc CreateEnvironmentVariable(CreateEnvironmentVariableRequest) returns (CreateEnvironmentVariableResponse);
+
+  // UpdateEnvironmentVariable replaces the value of an existing variable. A key
+  // the workspace has no variable under is not found; it never creates one.
+  rpc UpdateEnvironmentVariable(UpdateEnvironmentVariableRequest) returns (UpdateEnvironmentVariableResponse);
+
+  // DeleteEnvironmentVariable removes the variable of a key. Monitors that still
+  // reference it then send {{KEY}} as written.
+  rpc DeleteEnvironmentVariable(DeleteEnvironmentVariableRequest) returns (DeleteEnvironmentVariableResponse);
+}
+
+// ListEnvironmentVariablesRequest is the request to list environment variables.
+message ListEnvironmentVariablesRequest {}
+
+// ListEnvironmentVariablesResponse is the response containing the variables.
+message ListEnvironmentVariablesResponse {
+  // The workspace's variables, by key.
+  repeated EnvironmentVariable environment_variables = 1;
+}
+
+// GetEnvironmentVariableRequest is the request to get the variable of a key.
+message GetEnvironmentVariableRequest {
+  // Key of the variable to retrieve (required): a letter or underscore, then
+  // letters, digits and underscores, max 64 characters. Case-sensitive.
+  string key = 1 [
+    (buf.validate.field).string = {
+      max_len: 64
+      pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"API_TOKEN\""}}
+  ];
+}
+
+// GetEnvironmentVariableResponse is the response containing the variable.
+message GetEnvironmentVariableResponse {
+  // The requested variable.
+  EnvironmentVariable environment_variable = 1;
+}
+
+// CreateEnvironmentVariableRequest is the request to create the variable of a key.
+message CreateEnvironmentVariableRequest {
+  // Key of the new variable (required): a letter or underscore, then letters,
+  // digits and underscores, max 64 characters. Case-sensitive. It cannot be
+  // changed later. A workspace has at most 100 variables.
+  string key = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 64
+      pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"API_TOKEN\""}}
+  ];
+
+  // The value (required, 1 to 8192 characters). Stored in plaintext and
+  // readable by every member of the workspace.
+  string value = 2 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 8192
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"Bearer token123\""}}
+  ];
+}
+
+// CreateEnvironmentVariableResponse is the response after creating a variable.
+message CreateEnvironmentVariableResponse {
+  // The created variable.
+  EnvironmentVariable environment_variable = 1;
+}
+
+// UpdateEnvironmentVariableRequest is the request to update the variable of a key.
+message UpdateEnvironmentVariableRequest {
+  // Key of the variable to update (required): a letter or underscore, then
+  // letters, digits and underscores, max 64 characters. Case-sensitive.
+  string key = 1 [
+    (buf.validate.field).string = {
+      max_len: 64
+      pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"API_TOKEN\""}}
+  ];
+
+  // The new value (required, 1 to 8192 characters). It replaces the stored value.
+  string value = 2 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 8192
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"Bearer token456\""}}
+  ];
+}
+
+// UpdateEnvironmentVariableResponse is the response after updating a variable.
+message UpdateEnvironmentVariableResponse {
+  // The updated variable.
+  EnvironmentVariable environment_variable = 1;
+}
+
+// DeleteEnvironmentVariableRequest is the request to delete the variable of a key.
+message DeleteEnvironmentVariableRequest {
+  // Key of the variable to delete (required): a letter or underscore, then
+  // letters, digits and underscores, max 64 characters. Case-sensitive.
+  string key = 1 [
+    (buf.validate.field).string = {
+      max_len: 64
+      pattern: "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"API_TOKEN\""}}
+  ];
+}
+
+// DeleteEnvironmentVariableResponse is the response after deleting a variable.
+message DeleteEnvironmentVariableResponse {
+  // Whether the deletion was successful.
+  bool success = 1;
+}

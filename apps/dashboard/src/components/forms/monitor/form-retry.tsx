@@ -27,6 +27,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 const RETRY_MIN = 1;
 const RETRY_MAX = 10;
@@ -67,7 +68,7 @@ export function FormRetry({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -85,7 +86,7 @@ export function FormRetry({
       >
         <FormCard id="retry-policy">
           <FormCardHeader>
-            <FormCardTitle>Retry Policy</FormCardTitle>
+            <FormCardTitle>Retry policy</FormCardTitle>
             <FormCardDescription>
               Configure the retry policy for your monitor.
             </FormCardDescription>
@@ -126,7 +127,7 @@ export function FormRetry({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

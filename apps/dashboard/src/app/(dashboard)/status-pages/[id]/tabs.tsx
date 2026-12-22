@@ -11,9 +11,10 @@ export function Tabs() {
 
   return (
     <NavTabs
-      items={STATUS_PAGE_TABS.map((tab) => ({
-        ...tab,
-        href: `/status-pages/${id}/${tab.value}`,
+      items={STATUS_PAGE_TABS.map(({ value, label }) => ({
+        value,
+        label,
+        href: `/status-pages/${id}/${value}`,
       }))}
     />
   );

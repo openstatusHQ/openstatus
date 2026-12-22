@@ -27,6 +27,8 @@ const EVENT = "openstatus.event.v1.EventService";
 const PRIVATE_LOCATION =
   "openstatus.private_location.v1.PrivateLocationService";
 const HEALTH = "openstatus.health.v1.HealthService";
+const ENVIRONMENT_VARIABLE =
+  "openstatus.environment_variable.v1.EnvironmentVariableService";
 
 const NO_SIDE_EFFECTS = MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS;
 const UNKNOWN = MethodOptions_IdempotencyLevel.IDEMPOTENCY_UNKNOWN;
@@ -87,6 +89,16 @@ describe("requiredScopeFor", () => {
     expect(
       requiredScopeFor(PRIVATE_LOCATION, { name: "CreatePrivateLocation" }),
     ).toBe("monitors:write");
+    expect(
+      requiredScopeFor(ENVIRONMENT_VARIABLE, {
+        name: "CreateEnvironmentVariable",
+      }),
+    ).toBe("monitors:write");
+    expect(
+      requiredScopeFor(ENVIRONMENT_VARIABLE, {
+        name: "ListEnvironmentVariables",
+      }),
+    ).toBe("monitors:read");
     expect(requiredScopeFor(PAGE, { name: "CreateStatusPage" })).toBe(
       "pages:write",
     );
@@ -257,6 +269,36 @@ describe("scopeInterceptor", () => {
       idempotency: NO_SIDE_EFFECTS,
     });
     await expect(result).resolves.toBeDefined();
+  });
+
+  test("environment variables need monitors:*, not incidents:*", async () => {
+    const read = await run(ENVIRONMENT_VARIABLE, "GetEnvironmentVariable", {
+      scopes: ["monitors:read"],
+      idempotency: NO_SIDE_EFFECTS,
+    });
+    await expect(read.result).resolves.toBeDefined();
+
+    const readOnlyWrite = await run(
+      ENVIRONMENT_VARIABLE,
+      "UpdateEnvironmentVariable",
+      { scopes: ["monitors:read"] },
+    );
+    await expectDenied(
+      readOnlyWrite.result,
+      Code.PermissionDenied,
+      /monitors:write/,
+    );
+
+    const otherGroup = await run(
+      ENVIRONMENT_VARIABLE,
+      "CreateEnvironmentVariable",
+      { scopes: ["incidents:write"] },
+    );
+    await expectDenied(
+      otherGroup.result,
+      Code.PermissionDenied,
+      /monitors:write/,
+    );
   });
 
   test("group read key cannot read another group", async () => {

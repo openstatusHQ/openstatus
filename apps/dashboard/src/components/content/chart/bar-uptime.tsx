@@ -1,5 +1,6 @@
 "use client";
 
+import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
@@ -14,6 +15,10 @@ import { endOfDay } from "date-fns";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import {
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
   type PERIODS,
   mapUptime,
   periodToFromDate,
@@ -21,6 +26,8 @@ import {
 } from "@/data/metrics.client";
 import { formatAxisTick, formatDateTime } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
+
+import { ChartEmpty, ChartSkeleton } from "./empty";
 
 const chartConfig = {
   ok: {
@@ -54,7 +61,7 @@ export function ChartBarUptime({
   const toDate = endOfDay(new Date());
   const interval = periodToInterval[period];
 
-  const { data: uptime } = useQuery(
+  const { data: uptime, isError } = useQuery(
     trpc.tinybird.uptime.queryOptions({
       monitorId,
       fromDate: fromDate.toISOString(),
@@ -67,7 +74,20 @@ export function ChartBarUptime({
     }),
   );
 
-  const refinedUptime = uptime ? mapUptime(uptime) : [];
+  if (!uptime) {
+    return isError ? (
+      <ChartEmpty height="sm">
+        <EmptyStateMedia>
+          <Trend />
+        </EmptyStateMedia>
+        <EmptyStateTitle>Couldn&apos;t load uptime</EmptyStateTitle>
+      </ChartEmpty>
+    ) : (
+      <ChartSkeleton height="sm" />
+    );
+  }
+
+  const refinedUptime = mapUptime(uptime);
 
   return (
     <ChartContainer config={chartConfig} className="h-[130px] w-full">

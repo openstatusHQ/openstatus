@@ -14,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { RadioGroupItem } from "@openstatus/ui/components/ui/radio-group";
-import { isTRPCClientError } from "@trpc/client";
 import { addHours } from "date-fns";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -45,6 +44,7 @@ import {
   maintenanceWindowModeLabels,
 } from "@/data/maintenance-windows.client";
 import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z
   .object({
@@ -100,8 +100,7 @@ export function FormMaintenanceWindow({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

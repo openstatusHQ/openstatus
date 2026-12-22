@@ -16,7 +16,7 @@ export const columns: ColumnDef<Invitation>[] = [
   { accessorKey: "role", header: "Role" },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     cell: ({ row }) =>
       row.original.createdAt ? (
         formatDate(row.original.createdAt)
@@ -26,7 +26,7 @@ export const columns: ColumnDef<Invitation>[] = [
   },
   {
     accessorKey: "expiresAt",
-    header: "Expires At",
+    header: "Expires at",
     cell: ({ row }) => formatDate(row.original.expiresAt),
   },
   {

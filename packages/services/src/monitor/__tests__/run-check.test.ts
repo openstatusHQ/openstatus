@@ -6,7 +6,8 @@ import {
   makeUserCtx,
   withTestTransaction,
 } from "../../../test/helpers";
-import { ForbiddenError, NotFoundError } from "../../errors";
+import { createEnvironmentVariable } from "../../environment-variable/create";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
 import type { Workspace } from "../../types";
 import { createMonitor } from "../create";
 import { firstRegion, runMonitorCheck } from "../run-check";
@@ -16,13 +17,18 @@ const originalCronSecret = process.env.CRON_SECRET;
 
 let workspace: Workspace;
 const probed: string[] = [];
+const probedBodies: unknown[] = [];
 
 beforeAll(async () => {
   workspace = (await createWorkspaceFixture("team")).workspace;
   process.env.CRON_SECRET = "test-cron-secret";
   // Record the checker endpoint instead of hitting the network.
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  globalThis.fetch = (async (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => {
     probed.push(String(input));
+    probedBodies.push(JSON.parse(String(init?.body ?? "null")));
     return new Response(
       JSON.stringify({ state: "success", status: 200, latency: 120 }),
       { headers: { "Content-Type": "application/json" } },
@@ -129,6 +135,79 @@ describe("runMonitorCheck", () => {
         runMonitorCheck({ ctx, input: { monitorId: created.id } }),
       ).resolves.toBeNull();
       expect(probed).toHaveLength(0);
+    });
+  });
+
+  test("probes with the workspace's variables resolved, the stored row untouched", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(workspace), db: tx };
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_HOST", value: "api.example.com" },
+      });
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_TOKEN", value: "secret-token" },
+      });
+      const created = await createMonitor({
+        ctx,
+        input: {
+          name: "run-check-variables",
+          jobType: "http",
+          url: "https://{{RUN_CHECK_HOST}}/health",
+          method: "POST",
+          headers: [
+            { key: "Authorization", value: "Bearer {{RUN_CHECK_TOKEN}}" },
+          ],
+          body: '{"token":"{{RUN_CHECK_TOKEN}}","missing":"{{RUN_CHECK_UNKNOWN}}"}',
+          assertions: [],
+          active: true,
+          regions: ["ams"],
+        },
+      });
+
+      probedBodies.length = 0;
+      await runMonitorCheck({ ctx, input: { monitorId: created.id } });
+      expect(probedBodies[0]).toMatchObject({
+        url: "https://api.example.com/health",
+        headers: { Authorization: "Bearer secret-token" },
+        body: '{"token":"secret-token","missing":"{{RUN_CHECK_UNKNOWN}}"}',
+      });
+      expect(created.url).toBe("https://{{RUN_CHECK_HOST}}/health");
+    });
+  });
+
+  test("refuses a value that points the url at a private address or openstatus", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(workspace), db: tx };
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_PRIVATE", value: "169.254.169.254" },
+      });
+      await createEnvironmentVariable({
+        ctx,
+        input: { key: "RUN_CHECK_SELF", value: "www.openstatus.dev" },
+      });
+      for (const key of ["RUN_CHECK_PRIVATE", "RUN_CHECK_SELF"]) {
+        const created = await createMonitor({
+          ctx,
+          input: {
+            name: `run-check-refused-${key}`,
+            jobType: "http",
+            url: `https://{{${key}}}/health`,
+            method: "GET",
+            assertions: [],
+            active: true,
+            regions: ["ams"],
+          },
+        });
+
+        probed.length = 0;
+        await expect(
+          runMonitorCheck({ ctx, input: { monitorId: created.id } }),
+        ).rejects.toThrow(ValidationError);
+        expect(probed).toHaveLength(0);
+      }
     });
   });
 });

@@ -81,7 +81,7 @@ export default function Page() {
           />
           <FormCardPointer
             id="api-keys"
-            title="API Keys"
+            title="API keys"
             description="API keys are created and revoked under Developers."
             href="/developers/api-keys"
             action="Go to API keys"

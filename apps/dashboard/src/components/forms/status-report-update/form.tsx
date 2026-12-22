@@ -209,7 +209,7 @@ export function FormStatusReportUpdate({
                 name="componentImpacts"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Component Impact</FormLabel>
+                    <FormLabel>Component impact</FormLabel>
                     <FormDescription>
                       How badly is each affected component impacted?{" "}
                       <ImpactUptimeHint />
@@ -268,7 +268,7 @@ export function FormStatusReportUpdate({
                 name="notifySubscribers"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notify Subscribers</FormLabel>
+                    <FormLabel>Notify subscribers</FormLabel>
                     <FormControl>
                       <Stack direction="row" align="center" gap="2">
                         <Checkbox

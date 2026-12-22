@@ -2,7 +2,6 @@
 
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
@@ -11,6 +10,8 @@ import {
 } from "@openstatus/ui/components/ui/sheet";
 import { cn } from "@openstatus/ui/lib/utils";
 
+import { AppSheetContent } from "@/components/content/layout/app-sheet";
+
 // TODO: rename to DataTableViewer?
 
 export function DataTableSheetContent({
@@ -18,9 +19,9 @@ export function DataTableSheetContent({
   className,
   width,
   ...props
-}: React.ComponentProps<typeof SheetContent> & { width?: "lg" }) {
+}: React.ComponentProps<typeof AppSheetContent> & { width?: "lg" }) {
   return (
-    <SheetContent
+    <AppSheetContent
       className={cn(
         "max-h-screen gap-0",
         width === "lg" && "sm:max-w-lg",
@@ -29,7 +30,7 @@ export function DataTableSheetContent({
       {...props}
     >
       {children}
-    </SheetContent>
+    </AppSheetContent>
   );
 }
 

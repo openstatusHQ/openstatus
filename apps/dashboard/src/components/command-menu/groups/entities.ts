@@ -7,6 +7,7 @@ import {
 } from "@openstatus/db/src/schema/playbooks/constants";
 
 import type { CommandMenuGroup } from "@/components/command-menu/types";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 type Monitor = RouterOutputs["monitor"]["list"][number];
 type StatusPage = RouterOutputs["page"]["list"][number];
@@ -45,16 +46,19 @@ export function monitorsGroup(
   return {
     heading: "Monitors",
     idleLimit: 5,
-    items: monitors.map((m) => ({
-      value: `monitor-${m.id}`,
-      label: m.name,
-      description: m.url,
-      keywords: [m.name, m.url],
-      action: {
-        type: "push",
-        page: { type: "monitor", id: m.id, name: m.name },
-      },
-    })),
+    items: monitors.map((m) => {
+      const name = m.name || "Untitled monitor";
+      return {
+        value: `monitor-${m.id}`,
+        label: name,
+        description: m.url,
+        keywords: [name, m.url],
+        action: {
+          type: "push",
+          page: { type: "monitor", id: m.id, name },
+        },
+      };
+    }),
   };
 }
 
@@ -63,7 +67,7 @@ export function statusPagesGroup(
 ): CommandMenuGroup | null {
   if (!statusPages || statusPages.length === 0) return null;
   return {
-    heading: "Status Pages",
+    heading: "Status pages",
     idleLimit: 5,
     items: statusPages.map((p) => ({
       value: `status-page-${p.id}`,
@@ -83,7 +87,7 @@ export function statusReportsGroup(
 ): CommandMenuGroup | null {
   if (!sortedStatusReports || sortedStatusReports.length === 0) return null;
   return {
-    heading: "Status Reports",
+    heading: "Status reports",
     idleLimit: 5,
     items: sortedStatusReports.map((r) => ({
       value: `status-report-${r.id}`,
@@ -109,13 +113,13 @@ export function maintenancesGroup(
     items: sortedMaintenances.map((m) => ({
       value: `maintenance-${m.id}`,
       label: m.title,
-      description: m.from.toLocaleString(),
+      description: formatDateTimeWithYear(m.from),
       keywords: [m.title, pageTitleById.get(m.pageId ?? -1) ?? ""].filter(
         Boolean,
       ),
       action: {
         type: "navigate",
-        href: `/status-pages/${m.pageId}/maintenances`,
+        href: `/status-pages/${m.pageId}/maintenances/${m.id}`,
       },
     })),
   };
@@ -158,9 +162,9 @@ export function workspacesGroup(
     heading: "Workspace",
     items: otherWorkspaces.map((w) => ({
       value: `workspace-${w.id}`,
-      label: w.name || "Untitled Workspace",
+      label: w.name || "Untitled workspace",
       description: w.slug,
-      keywords: [w.name || "Untitled Workspace", w.slug],
+      keywords: [w.name || "Untitled workspace", w.slug],
       action: { type: "run", run: () => switchWorkspace(w.slug) },
     })),
   };

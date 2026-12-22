@@ -24,13 +24,19 @@ function hasPage(dir: string) {
   );
 }
 
-function routeFolders(route: string) {
-  const dir = join(import.meta.dirname, route);
+// A route group adds no URL segment: its folders count as the route's own.
+function segmentFolders(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !isGroup(entry.name))
-    .map((entry) => entry.name)
-    .filter((name) => hasPage(join(dir, name)))
-    .toSorted();
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (isGroup(entry.name)) return segmentFolders(path);
+      return hasPage(path) ? [entry.name] : [];
+    });
+}
+
+function routeFolders(route: string) {
+  return segmentFolders(join(import.meta.dirname, route)).toSorted();
 }
 
 // The tab bar, the breadcrumb and the command menu all read these lists, so a

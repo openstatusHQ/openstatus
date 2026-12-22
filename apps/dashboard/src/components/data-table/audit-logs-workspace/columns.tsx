@@ -46,8 +46,8 @@ type Source = {
 // Channel marker next to a resolved user; `actorType` is otherwise hidden.
 const viaSource: Record<string, Source> = {
   slack: { icon: SlackIcon, label: "Slack" },
-  apiKey: { icon: KeyIcon, label: "API Key" },
-  mcp: { icon: ModelContextProtocolIcon, label: "MCP Server" },
+  apiKey: { icon: KeyIcon, label: "API key" },
+  mcp: { icon: ModelContextProtocolIcon, label: "MCP server" },
 };
 
 const actorSource: Record<string, Source> = {

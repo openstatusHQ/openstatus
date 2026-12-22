@@ -2,20 +2,18 @@
 
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 
 import {
-  InlineControlButton,
+  InlineSelectTrigger,
   InlineSelectItem,
   InlineSelectItemLock,
+  InlineSelectContent,
 } from "@/components/common/inline/control";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { PERIODS, isPaidPeriod } from "@/data/metrics.client";
@@ -64,14 +62,11 @@ export function DropdownPeriod() {
           else setPeriod(next);
         }}
       >
-        <SelectTrigger asChild>
-          <InlineControlButton>
-            <SelectValue />
-          </InlineControlButton>
-        </SelectTrigger>
-        <SelectContent position="item-aligned">
+        <InlineSelectTrigger label="Period">
+          <SelectValue />
+        </InlineSelectTrigger>
+        <InlineSelectContent>
           <SelectGroup>
-            <SelectLabel>Period</SelectLabel>
             {PERIOD_VALUES.map(({ value, label }) => {
               const locked = isFree && isPaidPeriod(value);
               return (
@@ -82,7 +77,7 @@ export function DropdownPeriod() {
               );
             })}
           </SelectGroup>
-        </SelectContent>
+        </InlineSelectContent>
       </Select>
       <UpgradeDialog
         open={upgradeOpen}

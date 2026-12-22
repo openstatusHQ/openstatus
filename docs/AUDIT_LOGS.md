@@ -56,6 +56,7 @@ fixed 14-day window in `listAuditLogs`.
 | `monitor_incident` | `create` `update` | | an outage opened, acknowledged or resolved by a check result or a member |
 | `monitor_maintenance_window` | `create` `update` `delete` | | |
 | `private_location` | `create` `update` `delete` | | `token` is kept: it is shown in the dashboard to every member who can read the log |
+| `environment_variable` | `create` `update` `delete` | `value` | values are often tokens; a change still lands in `changed_fields` |
 | `page` | `create` `update` `delete` | `password` | |
 | `page_component` | `create` `update` `delete` | | |
 | `page_component_group` | `create` `update` `delete` | | |

@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { ButtonGroup } from "@openstatus/ui/components/ui/button-group";
 import {
   DropdownMenu,
@@ -10,6 +9,7 @@ import {
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import { useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
 import { SplitButtonTrigger } from "@/components/common/button/split-button";
 import { SectionHeaderActions } from "@/components/content/layout/section";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
@@ -24,9 +24,7 @@ export function CreateEventButtonGroup() {
     <SectionHeaderActions>
       <ButtonGroup>
         <FormSheetStatusReportCreate>
-          <Button data-section="action" variant="outline" size="sm">
-            Create status report
-          </Button>
+          <CreateButton>Create status report</CreateButton>
         </FormSheetStatusReportCreate>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -34,10 +32,10 @@ export function CreateEventButtonGroup() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setMaintenanceOpen(true)}>
-              Create Maintenance
+              Create maintenance
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setIncidentOpen(true)}>
-              Declare Incident
+              Create incident
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

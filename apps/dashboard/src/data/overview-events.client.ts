@@ -27,30 +27,30 @@ export type OverviewEvent =
 export const eventTypeConfig = {
   incident: { label: "Outage", icon: CloudOff },
   managedIncident: { label: "Incident", icon: IncidentIcon },
-  report: { label: "Status Report", icon: Report },
+  report: { label: "Status report", icon: Report },
   maintenance: { label: "Maintenance", icon: MaintenanceIcon },
 } as const;
 
 export type OverviewEventType = keyof typeof eventTypeConfig;
 
 export const incidentStatusConfig = {
-  ongoing: { label: "Ongoing", color: "text-destructive/80" },
-  acknowledged: { label: "Acknowledged", color: "text-warning/80" },
-  resolved: { label: "Resolved", color: "text-success/80" },
+  ongoing: { label: "Ongoing", color: "text-destructive" },
+  acknowledged: { label: "Acknowledged", color: "text-warning" },
+  resolved: { label: "Resolved", color: "text-success" },
 } as const;
 
 export type IncidentStatus = keyof typeof incidentStatusConfig;
 
 export const maintenanceStatusConfig = {
-  scheduled: { label: "Scheduled", color: "text-info/80", variant: "info" },
+  scheduled: { label: "Scheduled", color: "text-info", variant: "info" },
   "in-progress": {
     label: "In progress",
-    color: "text-info/80",
+    color: "text-info",
     variant: "warning",
   },
   completed: {
     label: "Completed",
-    color: "text-info/80",
+    color: "text-info",
     variant: "success",
   },
 } as const satisfies Record<

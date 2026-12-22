@@ -14,6 +14,7 @@ import {
   type ColumnFiltersState,
   type PaginationState,
   type Row,
+  type Table as ReactTable,
   type SortingState,
   type VisibilityState,
   flexRender,
@@ -42,7 +43,11 @@ import {
   DataTableGhostRows,
 } from "./data-table-empty";
 import type { DataTablePaginationProps } from "./data-table-pagination";
-import type { DataTableToolbarProps } from "./data-table-toobar";
+import { recordRowId } from "./row-id";
+
+export interface DataTableToolbarProps<TData> {
+  table: ReactTable<TData>;
+}
 
 export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -54,6 +59,8 @@ export interface DataTableProps<TData, TValue> {
   /** First-run body when `data` is empty, a `DataTableEmpty` so it covers the ghost rows; a filter mismatch has its own row. */
   emptyState?: React.ReactNode;
   onRowClick?: (row: Row<TData>) => void;
+  /** For rows whose `id` is not their own; must be unique in `data`. */
+  getRowId?: (row: TData, index: number) => string;
   defaultSorting?: SortingState;
   defaultColumnVisibility?: VisibilityState;
   defaultColumnFilters?: ColumnFiltersState;
@@ -80,6 +87,7 @@ export function DataTable<TData, TValue>({
   paginationComponent,
   emptyState,
   onRowClick,
+  getRowId = recordRowId,
   defaultSorting = [],
   defaultColumnVisibility = {},
   defaultColumnFilters = [],
@@ -129,6 +137,7 @@ export function DataTable<TData, TValue>({
       columnFilters: columnFiltersState,
       globalFilter,
     },
+    getRowId,
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSortingState,

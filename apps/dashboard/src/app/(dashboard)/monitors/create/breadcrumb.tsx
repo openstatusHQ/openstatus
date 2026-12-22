@@ -1,7 +1,5 @@
 "use client";
 
-import { Monitor } from "@openstatus/icons";
-
 import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 
 export function Breadcrumb() {
@@ -12,9 +10,8 @@ export function Breadcrumb() {
           type: "link",
           label: "Monitors",
           href: "/monitors",
-          icon: Monitor,
         },
-        { type: "page", label: "Create Monitor" },
+        { type: "page", label: "Create monitor" },
       ]}
     />
   );

@@ -65,6 +65,11 @@ const COLUMN_DEF_PATH = {
   message:
     "Define table columns in `components/data-table/<name>/columns.tsx`, not inline.",
 };
+const LUCIDE_PATTERN = {
+  group: ["lucide-react", "lucide-react/**"],
+  message:
+    "Import from `@openstatus/icons`, which the ICON_SET build switches to Nucleo. Add a missing icon to both sets there.",
+};
 // Viewer ids and dashboard user ids share a numeric space, so the status
 // page serves `statusPageAppRouter` and nothing else.
 const APP_ROUTER_PATHS = ["@openstatus/api", "@openstatus/api/src/root"].map(
@@ -170,6 +175,32 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           { ...BASE_IMPORTS, paths: [...BASE_PATHS, COLUMN_DEF_PATH] },
+        ],
+      },
+    },
+    {
+      files: ["apps/dashboard/src/**/*.ts", "apps/dashboard/src/**/*.tsx"],
+      excludeFiles: ["**/data-table/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            ...BASE_IMPORTS,
+            paths: [...BASE_PATHS, COLUMN_DEF_PATH],
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
+          },
+        ],
+      },
+    },
+    {
+      files: ["apps/dashboard/src/**/data-table/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: BASE_PATHS,
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
+          },
         ],
       },
     },
@@ -389,6 +420,14 @@ export default defineConfig({
         "openstatus/no-db-barrel-in-client": "error",
         "openstatus/no-text-link-as-child": "error",
       },
+    },
+    {
+      // server data reaches a route's client through the query cache
+      files: [
+        "apps/dashboard/src/app/**/*.tsx",
+        "apps/dashboard/src/app/**/*.ts",
+      ],
+      rules: { "openstatus/no-query-seed": "error" },
     },
   ],
 });

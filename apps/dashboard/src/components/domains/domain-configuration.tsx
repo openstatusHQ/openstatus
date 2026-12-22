@@ -98,10 +98,10 @@ export default function DomainConfiguration({ domain }: { domain: string }) {
               <Tabs defaultValue={subdomain ? "CNAME" : "A"}>
                 <TabsList>
                   <TabsTrigger value="A">
-                    A Record{!subdomain && " (recommended)"}
+                    A record{!subdomain && " (recommended)"}
                   </TabsTrigger>
                   <TabsTrigger value="CNAME">
-                    CNAME Record{subdomain && " (recommended)"}
+                    CNAME record{subdomain && " (recommended)"}
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="A">

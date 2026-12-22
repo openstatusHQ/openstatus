@@ -6,6 +6,7 @@
  */
 
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
+import noQuerySeed from "./rules/no-query-seed.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
 import servicesAuditOnTx from "./rules/services-audit-on-tx.js";
 import servicesMutationGuards from "./rules/services-mutation-guards.js";
@@ -30,6 +31,7 @@ export default {
     "services-scope-matches-folder": servicesScopeMatchesFolder,
     "services-audit-on-tx": servicesAuditOnTx,
     "no-text-link-as-child": noTextLinkAsChild,
+    "no-query-seed": noQuerySeed,
     "use-src-alias": useSrcAlias,
     "ui-no-class-helpers": uiNoClassHelpers,
     "ui-no-raw-html": uiNoRawHtml,

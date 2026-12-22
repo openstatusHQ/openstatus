@@ -9,8 +9,10 @@ import (
 	"strconv"
 
 	"connectrpc.com/connect"
+	"github.com/jmoiron/sqlx"
 	"github.com/openstatushq/openstatus/apps/private-location/internal/database"
 	"github.com/openstatushq/openstatus/apps/private-location/internal/models"
+	"github.com/openstatushq/openstatus/apps/private-location/internal/variables"
 	private_locationv1 "github.com/openstatushq/openstatus/apps/private-location/proto/private_location/v1"
 )
 
@@ -207,7 +209,12 @@ func (h *privateLocationHandler) Monitors(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	httpMonitors, tcpMonitors, dnsMonitors, icmpMonitors, grpcMonitors, workspaceId := mapMonitors(ctx, monitors)
+	vars, err := h.loadVariables(ctx, monitors)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+
+	httpMonitors, tcpMonitors, dnsMonitors, icmpMonitors, grpcMonitors, workspaceId := mapMonitors(ctx, monitors, vars)
 
 	// Enrich wide event with monitor counts
 	if holder := GetEvent(ctx); holder != nil {
@@ -232,7 +239,93 @@ func (h *privateLocationHandler) Monitors(ctx context.Context, req *connect.Requ
 	}), nil
 }
 
-func mapMonitors(ctx context.Context, monitors []database.Monitor) (
+// loadVariables reads the environment variables of the workspaces whose
+// monitors reference one, keyed by workspace id. With no placeholder in any
+// resolvable field it issues no query.
+func (h *privateLocationHandler) loadVariables(ctx context.Context, monitors []database.Monitor) (map[int]map[string]string, error) {
+	var workspaceIDs []any
+	seen := map[int]bool{}
+	for _, monitor := range monitors {
+		if !seen[monitor.WorkspaceID] && monitorHasVariable(monitor) {
+			seen[monitor.WorkspaceID] = true
+			workspaceIDs = append(workspaceIDs, monitor.WorkspaceID)
+		}
+	}
+	if len(workspaceIDs) == 0 {
+		return nil, nil
+	}
+
+	query, args, err := sqlx.In(`SELECT workspace_id, "key", value FROM environment_variable WHERE workspace_id IN (?)`, workspaceIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	varsCtx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+
+	var rows []database.EnvironmentVariable
+	if err := h.db.SelectContext(varsCtx, &rows, h.db.Rebind(query), args...); err != nil {
+		return nil, err
+	}
+
+	vars := make(map[int]map[string]string, len(workspaceIDs))
+	for _, row := range rows {
+		if vars[row.WorkspaceID] == nil {
+			vars[row.WorkspaceID] = map[string]string{}
+		}
+		vars[row.WorkspaceID][row.Key] = row.Value
+	}
+	return vars, nil
+}
+
+// monitorHasVariable reports whether a field that the to*Monitor functions
+// resolve contains a placeholder. Header names do not count.
+func monitorHasVariable(monitor database.Monitor) bool {
+	if variables.Has(monitor.URL) {
+		return true
+	}
+	if monitor.OtelEndpoint.Valid && monitor.OtelEndpoint.String != "" && headerValuesHaveVariable(monitor.OtelHeaders.String) {
+		return true
+	}
+	switch monitor.JobType {
+	case database.JobTypeHTTP:
+		return variables.Has(monitor.Body) || headerValuesHaveVariable(monitor.Headers)
+	case database.JobTypeGRPC:
+		return headerValuesHaveVariable(monitor.Headers)
+	}
+	return false
+}
+
+// headerValuesHaveVariable parses quietly: the to*Monitor functions record
+// the parse error for the same column.
+func headerValuesHaveVariable(raw string) bool {
+	if raw == "" {
+		return false
+	}
+	var headers []*private_locationv1.Headers
+	if err := json.Unmarshal([]byte(raw), &headers); err != nil {
+		return false
+	}
+	for _, header := range headers {
+		if header != nil && variables.Has(header.Value) {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveHeaders(headers []*private_locationv1.Headers, vars map[string]string) {
+	if len(vars) == 0 {
+		return
+	}
+	for _, header := range headers {
+		if header != nil {
+			header.Value = variables.Resolve(header.Value, vars, variables.Header)
+		}
+	}
+}
+
+func mapMonitors(ctx context.Context, monitors []database.Monitor, vars map[int]map[string]string) (
 	[]*private_locationv1.HTTPMonitor,
 	[]*private_locationv1.TCPMonitor,
 	[]*private_locationv1.DNSMonitor,
@@ -253,15 +346,15 @@ func mapMonitors(ctx context.Context, monitors []database.Monitor) (
 
 		switch monitor.JobType {
 		case database.JobTypeHTTP:
-			httpMonitors = append(httpMonitors, toHTTPMonitor(ctx, monitor))
+			httpMonitors = append(httpMonitors, toHTTPMonitor(ctx, monitor, vars[monitor.WorkspaceID]))
 		case database.JobTypeTCP:
-			tcpMonitors = append(tcpMonitors, toTCPMonitor(ctx, monitor))
+			tcpMonitors = append(tcpMonitors, toTCPMonitor(ctx, monitor, vars[monitor.WorkspaceID]))
 		case database.JobTypeDNS:
-			dnsMonitors = append(dnsMonitors, toDNSMonitor(ctx, monitor))
+			dnsMonitors = append(dnsMonitors, toDNSMonitor(ctx, monitor, vars[monitor.WorkspaceID]))
 		case database.JobTypeICMP:
-			icmpMonitors = append(icmpMonitors, toICMPMonitor(ctx, monitor))
+			icmpMonitors = append(icmpMonitors, toICMPMonitor(ctx, monitor, vars[monitor.WorkspaceID]))
 		case database.JobTypeGRPC:
-			grpcMonitors = append(grpcMonitors, toGRPCMonitor(ctx, monitor))
+			grpcMonitors = append(grpcMonitors, toGRPCMonitor(ctx, monitor, vars[monitor.WorkspaceID]))
 		default:
 			// Without this a job type the checker does not know is dropped in
 			// silence: no row, no log, and a monitor that reads as "no data yet".
@@ -272,21 +365,22 @@ func mapMonitors(ctx context.Context, monitors []database.Monitor) (
 	return httpMonitors, tcpMonitors, dnsMonitors, icmpMonitors, grpcMonitors, workspaceId
 }
 
-func toHTTPMonitor(ctx context.Context, monitor database.Monitor) *private_locationv1.HTTPMonitor {
+func toHTTPMonitor(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.HTTPMonitor {
 	var headers []*private_locationv1.Headers
 	if err := json.Unmarshal([]byte(monitor.Headers), &headers); err != nil {
 		addParseError(ctx, "headers_unmarshal", err)
 		headers = nil
 	}
+	resolveHeaders(headers, vars)
 
 	statusAssertions, headerAssertions, bodyAssertions := ParseAssertions(ctx, monitor.Assertions)
 
 	return &private_locationv1.HTTPMonitor{
-		Url:                  monitor.URL,
+		Url:                  variables.Resolve(monitor.URL, vars, variables.Plain),
 		Periodicity:          monitor.Periodicity,
 		Id:                   strconv.Itoa(monitor.ID),
 		Method:               monitor.Method,
-		Body:                 monitor.Body,
+		Body:                 variables.Resolve(monitor.Body, vars, variables.Plain),
 		Timeout:              monitor.Timeout,
 		DegradedAt:           &monitor.DegradedAfter.Int64,
 		Retry:                int64(monitor.Retry),
@@ -295,35 +389,35 @@ func toHTTPMonitor(ctx context.Context, monitor database.Monitor) *private_locat
 		StatusCodeAssertions: statusAssertions,
 		HeaderAssertions:     headerAssertions,
 		BodyAssertions:       bodyAssertions,
-		OtelConfig:           buildOtelConfig(ctx, monitor),
+		OtelConfig:           buildOtelConfig(ctx, monitor, vars),
 	}
 }
 
-func toTCPMonitor(ctx context.Context, monitor database.Monitor) *private_locationv1.TCPMonitor {
+func toTCPMonitor(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.TCPMonitor {
 	return &private_locationv1.TCPMonitor{
 		Id:          strconv.Itoa(monitor.ID),
-		Uri:         monitor.URL,
+		Uri:         variables.Resolve(monitor.URL, vars, variables.Plain),
 		Timeout:     monitor.Timeout,
 		DegradedAt:  &monitor.DegradedAfter.Int64,
 		Periodicity: monitor.Periodicity,
 		Retry:       int64(monitor.Retry),
-		OtelConfig:  buildOtelConfig(ctx, monitor),
+		OtelConfig:  buildOtelConfig(ctx, monitor, vars),
 	}
 }
 
-func toICMPMonitor(ctx context.Context, monitor database.Monitor) *private_locationv1.ICMPMonitor {
+func toICMPMonitor(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.ICMPMonitor {
 	return &private_locationv1.ICMPMonitor{
 		Id:          strconv.Itoa(monitor.ID),
-		Uri:         monitor.URL,
+		Uri:         variables.Resolve(monitor.URL, vars, variables.Plain),
 		Timeout:     monitor.Timeout,
 		DegradedAt:  &monitor.DegradedAfter.Int64,
 		Periodicity: monitor.Periodicity,
 		Retry:       int64(monitor.Retry),
-		OtelConfig:  buildOtelConfig(ctx, monitor),
+		OtelConfig:  buildOtelConfig(ctx, monitor, vars),
 	}
 }
 
-func toGRPCMonitor(ctx context.Context, monitor database.Monitor) *private_locationv1.GRPCMonitor {
+func toGRPCMonitor(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.GRPCMonitor {
 	var metadata []*private_locationv1.Headers
 	if monitor.Headers != "" {
 		if err := json.Unmarshal([]byte(monitor.Headers), &metadata); err != nil {
@@ -331,6 +425,7 @@ func toGRPCMonitor(ctx context.Context, monitor database.Monitor) *private_locat
 			metadata = nil
 		}
 	}
+	resolveHeaders(metadata, vars)
 
 	tlsMode := monitor.GrpcTls.String
 	if tlsMode == "" {
@@ -339,7 +434,7 @@ func toGRPCMonitor(ctx context.Context, monitor database.Monitor) *private_locat
 
 	return &private_locationv1.GRPCMonitor{
 		Id:          strconv.Itoa(monitor.ID),
-		Uri:         monitor.URL,
+		Uri:         variables.Resolve(monitor.URL, vars, variables.Plain),
 		Timeout:     monitor.Timeout,
 		DegradedAt:  &monitor.DegradedAfter.Int64,
 		Periodicity: monitor.Periodicity,
@@ -347,33 +442,36 @@ func toGRPCMonitor(ctx context.Context, monitor database.Monitor) *private_locat
 		Service:     monitor.GrpcService.String,
 		TlsMode:     tlsMode,
 		Metadata:    metadata,
-		OtelConfig:  buildOtelConfig(ctx, monitor),
+		OtelConfig:  buildOtelConfig(ctx, monitor, vars),
 	}
 }
 
-func toDNSMonitor(ctx context.Context, monitor database.Monitor) *private_locationv1.DNSMonitor {
+func toDNSMonitor(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.DNSMonitor {
 	return &private_locationv1.DNSMonitor{
 		Id:               strconv.Itoa(monitor.ID),
-		Uri:              monitor.URL,
+		Uri:              variables.Resolve(monitor.URL, vars, variables.Plain),
 		Timeout:          monitor.Timeout,
 		DegradedAt:       &monitor.DegradedAfter.Int64,
 		Periodicity:      monitor.Periodicity,
 		Retry:            int64(monitor.Retry),
 		RecordAssertions: ParseRecordAssertions(ctx, monitor.Assertions),
-		OtelConfig:       buildOtelConfig(ctx, monitor),
+		OtelConfig:       buildOtelConfig(ctx, monitor, vars),
 	}
 }
 
 // buildOtelConfig maps a monitor's stored OTel settings to the proto config,
 // returning nil when no endpoint is configured so the checker skips OTel.
-func buildOtelConfig(ctx context.Context, monitor database.Monitor) *private_locationv1.OtelConfig {
+func buildOtelConfig(ctx context.Context, monitor database.Monitor, vars map[string]string) *private_locationv1.OtelConfig {
 	if !monitor.OtelEndpoint.Valid || monitor.OtelEndpoint.String == "" {
 		return nil
 	}
 
+	headers := ParseOtelHeaders(ctx, monitor.OtelHeaders)
+	resolveHeaders(headers, vars)
+
 	return &private_locationv1.OtelConfig{
 		Endpoint: monitor.OtelEndpoint.String,
-		Headers:  ParseOtelHeaders(ctx, monitor.OtelHeaders),
+		Headers:  headers,
 	}
 }
 

@@ -312,7 +312,7 @@ export default function Page() {
           <Maintenance />
           Schedule maintenance windows to pause checks or mute alerts during
           planned work.
-          <NoteButton variant="default" asChild>
+          <NoteButton variant="outline" asChild>
             <Link
               href="https://www.openstatus.dev/changelog/maintenance-windows"
               target="_blank"

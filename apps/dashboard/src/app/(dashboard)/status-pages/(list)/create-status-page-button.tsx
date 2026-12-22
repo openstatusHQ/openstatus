@@ -1,11 +1,9 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
-import { ButtonLimited } from "@/components/common/button/limited";
+import { CreateButton } from "@/components/common/button/create";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -23,20 +21,13 @@ export function CreateStatusPageButton() {
   return (
     <>
       {limitReached ? (
-        <ButtonLimited
-          data-section="action"
-          data-track="paywall_viewed"
-          data-limit="status-pages"
-          size="sm"
-          limited={limitReached}
-          onClick={() => setOpenDialog(true)}
-        >
+        <CreateButton limit="status-pages" onClick={() => setOpenDialog(true)}>
           Create status page
-        </ButtonLimited>
+        </CreateButton>
       ) : (
-        <Button data-section="action" size="sm" asChild>
-          <Link href="/status-pages/create">Create status page</Link>
-        </Button>
+        <CreateButton href="/status-pages/create">
+          Create status page
+        </CreateButton>
       )}
       <UpgradeDialog
         open={openDialog}

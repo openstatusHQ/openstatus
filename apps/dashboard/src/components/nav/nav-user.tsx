@@ -49,7 +49,7 @@ import {
 import { useTRPC } from "@/lib/trpc/client";
 
 export function NavUser() {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const { theme, setTheme } = useTheme();
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
@@ -91,18 +91,23 @@ export function NavUser() {
             </SidebarNavButton>
           </DropdownMenuTrigger>
           <NavMenuContent side={isMobile ? "bottom" : "right"} align="end">
-            <NavMenuHeader>
-              <SidebarUserAvatar src={user.photoUrl} name={userName} />
-              <SidebarIdentity>
-                <Text truncate weight="medium">
-                  {userName}
-                </Text>
-                <NavMono truncate size="xs">
-                  {user.email}
-                </NavMono>
-              </SidebarIdentity>
-            </NavMenuHeader>
-            <DropdownMenuSeparator />
+            {/* only the collapsed nav: its button is an avatar, so the menu says who */}
+            {state === "collapsed" && !isMobile ? (
+              <>
+                <NavMenuHeader>
+                  <SidebarUserAvatar src={user.photoUrl} name={userName} />
+                  <SidebarIdentity>
+                    <Text truncate weight="medium">
+                      {userName}
+                    </Text>
+                    <NavMono truncate size="xs">
+                      {user.email}
+                    </NavMono>
+                  </SidebarIdentity>
+                </NavMenuHeader>
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
             {isTrialing ? (
               <>
                 <NavMenuItem
@@ -129,7 +134,7 @@ export function NavUser() {
                     onClick={() => setOpenMobile(false)}
                   >
                     <AI />
-                    Upgrade Workspace
+                    Upgrade workspace
                   </Link>
                 </NavMenuItem>
                 <DropdownMenuSeparator />

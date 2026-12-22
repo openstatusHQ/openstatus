@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/libsql";
 
 import { env } from "../env.mjs";
 import {
+  environmentVariable,
   event,
   externalService,
   frozenMonitorUptime,
@@ -180,6 +181,22 @@ async function main() {
         regions: "ams",
         public: true,
       },
+      // Paused: API_TOKEN is fake, so every live check would fail.
+      {
+        id: 6,
+        active: false,
+        createdAt: monitorsCreatedAt,
+        workspaceId: 1,
+        name: "Orders API",
+        description: "Authenticated with workspace variables",
+        periodicity: "10m",
+        url: "{{API_BASE_URL}}/api/v1/orders",
+        method: "POST",
+        regions: "ams",
+        headers:
+          '[{"key":"Authorization","value":"Bearer {{API_TOKEN}}"},{"key":"Content-Type","value":"application/json"}]',
+        body: '{"tenant":"{{TENANT_ID}}"}',
+      },
     ])
     .onConflictDoNothing()
     .run();
@@ -282,6 +299,41 @@ async function main() {
     .values([
       { sessionToken: "seed-session-max", userId: 2, expires: farFuture },
       { sessionToken: "seed-session-thibault", userId: 3, expires: farFuture },
+    ])
+    .onConflictDoNothing()
+    .run();
+
+  await db
+    .insert(environmentVariable)
+    .values([
+      {
+        workspaceId: 1,
+        key: "API_BASE_URL",
+        value: "https://www.openstatus.dev",
+        createdBy: 2,
+        updatedBy: 2,
+      },
+      {
+        workspaceId: 1,
+        key: "API_TOKEN",
+        value: "sk_test_seed_token",
+        createdBy: 2,
+        updatedBy: 3,
+      },
+      {
+        workspaceId: 1,
+        key: "TENANT_ID",
+        value: "acme",
+        createdBy: 3,
+        updatedBy: 3,
+      },
+      {
+        workspaceId: 1,
+        key: "STAGING_BASE_URL",
+        value: "https://staging.acme.com",
+        createdBy: 3,
+        updatedBy: 3,
+      },
     ])
     .onConflictDoNothing()
     .run();

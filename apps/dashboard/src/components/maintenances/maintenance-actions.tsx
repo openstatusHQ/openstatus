@@ -38,10 +38,11 @@ export function MaintenanceActions({
 
   return (
     <QuickActions
+      aria-label="Maintenance actions"
       actions={[
         {
           id: "view",
-          label: "View Page",
+          label: "View page",
           icon: Show,
           variant: "default",
           onClick: () => {

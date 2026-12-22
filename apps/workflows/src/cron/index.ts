@@ -131,6 +131,13 @@ app.get("/checker/:period", async (c) => {
                 ),
               );
             }
+            if (result.held > 0) {
+              await safeSentryCall(() =>
+                reportBackgroundError(
+                  `sendCheckerTasks for ${periodicity} held ${result.held} monitors: their environment variables could not be read`,
+                ),
+              );
+            }
             if (result.failed > 0) {
               await safeSentryCall(() =>
                 reportBackgroundError(

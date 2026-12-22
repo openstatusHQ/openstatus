@@ -1,6 +1,5 @@
 "use client";
 
-import { StatusPage } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, usePathname } from "next/navigation";
 
@@ -47,36 +46,27 @@ export function Breadcrumb() {
       items={[
         {
           type: "link",
-          label: "Status Pages",
+          label: "Status pages",
           href: "/status-pages",
-          icon: StatusPage,
         },
-        {
-          type: "link",
-          label: statusPage.title,
-          href: `/status-pages/${id}`,
-        },
-        // on a detail route the tab links back to its list even before the
-        // entity resolves
-        ...(currentTab
-          ? onDetail
-            ? [
-                {
-                  type: "link" as const,
-                  label: currentTab.label,
-                  href: `/status-pages/${id}/${currentTab.value}`,
-                  icon: currentTab.icon,
-                },
-                ...(entity ? [{ type: "page" as const, label: entity }] : []),
-              ]
-            : [
-                {
-                  type: "page" as const,
-                  label: currentTab.label,
-                  icon: currentTab.icon,
-                },
-              ]
-          : []),
+        // On a tab the trail ends at the status page: the tabs below name the
+        // view. On a detail route the tab links back to its list, even before
+        // the entity resolves.
+        ...(currentTab && onDetail
+          ? [
+              {
+                type: "link" as const,
+                label: statusPage.title,
+                href: `/status-pages/${id}`,
+              },
+              {
+                type: "link" as const,
+                label: currentTab.label,
+                href: `/status-pages/${id}/${currentTab.value}`,
+              },
+              ...(entity ? [{ type: "page" as const, label: entity }] : []),
+            ]
+          : [{ type: "page" as const, label: statusPage.title }]),
       ]}
     />
   );

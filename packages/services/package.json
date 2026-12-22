@@ -113,6 +113,10 @@
       "import": "./src/sso/index.ts",
       "types": "./src/sso/index.ts"
     },
+    "./environment-variable": {
+      "import": "./src/environment-variable/index.ts",
+      "types": "./src/environment-variable/index.ts"
+    },
     "./playbook": {
       "import": "./src/playbook/index.ts",
       "types": "./src/playbook/index.ts"

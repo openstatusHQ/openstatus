@@ -148,7 +148,7 @@ export function FormMaintenance({
             name="startDate"
             render={({ field }) => (
               <FormCardItem layout="column">
-                <FormLabel>Start Date</FormLabel>
+                <FormLabel>Start date</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
@@ -186,7 +186,7 @@ export function FormMaintenance({
             name="endDate"
             render={({ field }) => (
               <FormCardItem layout="column">
-                <FormLabel>End Date</FormLabel>
+                <FormLabel>End date</FormLabel>
                 <FormControl>
                   <DateTimePicker
                     value={field.value}
@@ -249,7 +249,7 @@ export function FormMaintenance({
             name="pageComponents"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Page Components</FormLabel>
+                <FormLabel>Page components</FormLabel>
                 <FormDescription>
                   Connected page components will be affected for the period of
                   time.
@@ -282,7 +282,7 @@ export function FormMaintenance({
                 name="notifySubscribers"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notify Subscribers</FormLabel>
+                    <FormLabel>Notify subscribers</FormLabel>
                     <FormControl>
                       <Stack direction="row" align="center" gap="2">
                         <Checkbox

@@ -171,6 +171,32 @@ export function formatClock(date: Date): string {
   return format(date, "HH:mm");
 }
 
+/*
+ * Absolute dates in panels, lines and pickers: 24h clock, short month. The
+ * full timestamp stays one hover away (`HoverCardTimestamp`).
+ */
+
+/** "Dec 10, 17:20": a read-only date and time. */
+export function formatDateTimeShort(date: Date): string {
+  return format(date, "LLL dd, HH:mm");
+}
+
+/** "Dec 10, 2026 17:20": an editable date and time, where the year matters. */
+export function formatDateTimeWithYear(date: Date): string {
+  return format(date, "LLL dd, yyyy HH:mm");
+}
+
+/** "Dec 10, 2026": a date without a time. */
+export function formatDay(date: Date): string {
+  return format(date, "LLL dd, yyyy");
+}
+
+/** "Dec 10, 17:20 → 19:20", the end's day only when it differs. */
+export function formatDateTimeRange(from: Date, to: Date): string {
+  const end = isSameDay(from, to) ? formatClock(to) : formatDateTimeShort(to);
+  return `${formatDateTimeShort(from)} → ${end}`;
+}
+
 /**
  * Row date, read against `now`: earlier today "22:12", later today "Today",
  * the coming week "Tue 20", otherwise "Oct 04" with the year once it differs.

@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { ApiKey } from "@openstatus/icons";
 import Link from "next/link";
 
 import { NoteDismissible } from "@/components/common/note/dismissible";
@@ -26,9 +26,9 @@ export default function Page() {
           </SectionDescription>
         </SectionHeader>
         <NoteDismissible cookieKey="note_integrations_api_keys">
-          <KeyRound />
+          <ApiKey />
           Looking for your API keys? They live under Developers.
-          <NoteButton variant="default" asChild>
+          <NoteButton variant="outline" asChild>
             <Link href="/developers/api-keys">Go to API keys</Link>
           </NoteButton>
         </NoteDismissible>

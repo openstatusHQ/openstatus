@@ -9,7 +9,6 @@ import {
 } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
-  Card,
   CardContent,
   CardDescription,
   CardHeader,
@@ -22,6 +21,8 @@ import {
 } from "@openstatus/ui/components/ui/collapsible";
 import { cn } from "@openstatus/ui/lib/utils";
 import NextLink from "next/link";
+
+import { Card } from "@/components/common/card/card";
 
 export function InlineSnippet({
   className,
@@ -137,8 +138,8 @@ export function TroubleshootingCard({
 }) {
   return (
     <Collapsible data-slot="troubleshooting-card" {...props}>
-      <CollapsibleTrigger className="w-full cursor-pointer rounded-xl">
-        <Card className="gap-0 border-dashed py-0 text-left shadow-none">
+      <CollapsibleTrigger className="w-full cursor-pointer rounded-lg">
+        <Card className="gap-0 border-dashed py-0 text-left">
           <CardHeader className="px-4 py-3 select-none">
             <CardTitle className="text-sm">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>

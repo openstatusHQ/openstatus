@@ -10,13 +10,21 @@ import {
 } from "@openstatus/assertions";
 import { ALL_REGIONS } from "@openstatus/regions";
 import type { Monitor } from "@openstatus/services";
+import { loadVariablesForDispatch } from "@openstatus/services/environment-variable";
 import { getMonitorRow, parseMonitorRow } from "@openstatus/services/monitor";
 import {
+  type EnvironmentVariables,
   GRPC_TLS_MODES,
   buildCheckerPayload,
+  hasVariable,
   headerPairSchema,
+  isSelfRequestUrl,
+  monitorHasVariable,
+  resolveCheckerMonitorForDispatch,
+  resolveVariables,
   safeUrlSchema,
   transformHeaders,
+  variableNames,
 } from "@openstatus/utils";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -69,9 +77,74 @@ function toCheckerError(
   return new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: fallback });
 }
 
+/**
+ * The workspace's variables when one of the texts has a `{{KEY}}`
+ * placeholder, `null` (and no query) otherwise.
+ */
+export async function loadTestVariables(
+  workspaceId: number,
+  texts: ReadonlyArray<string | null | undefined>,
+): Promise<EnvironmentVariables | null> {
+  if (!texts.some((text) => hasVariable(text))) return null;
+  const byWorkspace = await loadVariablesForDispatch({
+    workspaceIds: [workspaceId],
+  });
+  return byWorkspace.get(workspaceId) ?? {};
+}
+
+function badRequest(message: string): never {
+  throw new TRPCError({ code: "BAD_REQUEST", message });
+}
+
+/** Keys the target names that the workspace has no value for. */
+export function missingTestVariables(
+  url: string,
+  variables: EnvironmentVariables | null | undefined,
+): string[] {
+  return variableNames(url).filter(
+    (name) => !(variables && Object.hasOwn(variables, name) && variables[name]),
+  );
+}
+
+/** Resolves the target, refusing one that still names a key without a value. */
+function resolveTestUrl(
+  url: string,
+  variables: EnvironmentVariables | null | undefined,
+): string {
+  if (!hasVariable(url)) return url;
+  const missing = missingTestVariables(url, variables);
+  if (missing.length > 0) {
+    badRequest(
+      `Unknown environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`,
+    );
+  }
+  return resolveVariables(url, variables);
+}
+
+function resolveTestHeaders(
+  headers: z.infer<typeof headerPairSchema>[] | undefined,
+  variables: EnvironmentVariables | null | undefined,
+) {
+  return headers?.map((header) => ({
+    ...header,
+    value: resolveVariables(header.value, variables, "header"),
+  }));
+}
+
+// A templated URL is no URL until it is resolved; the procedure checks the
+// resolved one against the same rules.
+const testUrlSchema = z.string().superRefine((value, ctx) => {
+  if (hasVariable(value)) return;
+  const result = safeUrlSchema.safeParse(value);
+  if (result.success) return;
+  for (const issue of result.error.issues) {
+    ctx.addIssue({ code: "custom", message: issue.message });
+  }
+});
+
 // Input schemas
 const httpTestInput = z.object({
-  url: safeUrlSchema,
+  url: testUrlSchema,
   method: z
     .enum([
       "GET",
@@ -276,9 +349,28 @@ export const dnsOutput = z
     }),
   );
 
-export async function testHttp(input: z.infer<typeof httpTestInput>) {
+export async function testHttp(
+  rawInput: z.infer<typeof httpTestInput>,
+  variables?: EnvironmentVariables | null,
+) {
+  const input = {
+    ...rawInput,
+    url: resolveTestUrl(rawInput.url, variables),
+    headers: resolveTestHeaders(rawInput.headers, variables),
+    body:
+      rawInput.body === undefined
+        ? undefined
+        : resolveVariables(rawInput.body, variables),
+  };
+  if (hasVariable(rawInput.url)) {
+    const safe = safeUrlSchema.safeParse(input.url);
+    if (!safe.success) {
+      badRequest(safe.error.issues[0]?.message ?? "Invalid URL");
+    }
+  }
+
   // Reject requests to our own domain to avoid loops
-  if (input.url.includes("openstatus.dev")) {
+  if (isSelfRequestUrl(input.url)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Self-requests are not allowed",
@@ -313,7 +405,7 @@ export async function testHttp(input: z.infer<typeof httpTestInput>) {
 
     if (!result.success) {
       console.error(
-        `Checker HTTP test failed for ${input.url}:`,
+        `Checker HTTP test failed for ${rawInput.url}:`,
         result.error.message,
       );
       throw new TRPCError({
@@ -369,7 +461,11 @@ export async function testHttp(input: z.infer<typeof httpTestInput>) {
   }
 }
 
-export async function testTcp(input: z.infer<typeof tcpTestInput>) {
+export async function testTcp(
+  rawInput: z.infer<typeof tcpTestInput>,
+  variables?: EnvironmentVariables | null,
+) {
+  const input = { ...rawInput, url: resolveTestUrl(rawInput.url, variables) };
   try {
     const res = await fetch(`${CHECKER_BASE_URL}/tcp/${input.region}`, {
       method: "POST",
@@ -387,7 +483,7 @@ export async function testTcp(input: z.infer<typeof tcpTestInput>) {
 
     if (!result.success) {
       console.error(
-        `Checker TCP test failed for ${input.url}:`,
+        `Checker TCP test failed for ${rawInput.url}:`,
         result.error.message,
       );
       throw new TRPCError({
@@ -409,7 +505,11 @@ export async function testTcp(input: z.infer<typeof tcpTestInput>) {
   }
 }
 
-export async function testDns(input: z.infer<typeof dnsTestInput>) {
+export async function testDns(
+  rawInput: z.infer<typeof dnsTestInput>,
+  variables?: EnvironmentVariables | null,
+) {
+  const input = { ...rawInput, url: resolveTestUrl(rawInput.url, variables) };
   try {
     const res = await fetch(`${CHECKER_BASE_URL}/dns/${input.region}`, {
       method: "POST",
@@ -429,7 +529,7 @@ export async function testDns(input: z.infer<typeof dnsTestInput>) {
 
     if (!result.success) {
       console.error(
-        `Checker DNS test failed for ${input.url}:`,
+        `Checker DNS test failed for ${rawInput.url}:`,
         result.error.message,
       );
       throw new TRPCError({
@@ -468,7 +568,11 @@ export async function testDns(input: z.infer<typeof dnsTestInput>) {
   }
 }
 
-export async function testIcmp(input: z.infer<typeof icmpTestInput>) {
+export async function testIcmp(
+  rawInput: z.infer<typeof icmpTestInput>,
+  variables?: EnvironmentVariables | null,
+) {
+  const input = { ...rawInput, url: resolveTestUrl(rawInput.url, variables) };
   try {
     const res = await fetch(`${CHECKER_BASE_URL}/icmp/${input.region}`, {
       method: "POST",
@@ -489,7 +593,7 @@ export async function testIcmp(input: z.infer<typeof icmpTestInput>) {
 
     if (!result.success) {
       console.error(
-        `Checker ICMP test failed for ${input.url}:`,
+        `Checker ICMP test failed for ${rawInput.url}:`,
         result.error.message,
       );
       throw new TRPCError({
@@ -511,7 +615,15 @@ export async function testIcmp(input: z.infer<typeof icmpTestInput>) {
   }
 }
 
-export async function testGrpc(input: z.infer<typeof grpcTestInput>) {
+export async function testGrpc(
+  rawInput: z.infer<typeof grpcTestInput>,
+  variables?: EnvironmentVariables | null,
+) {
+  const input = {
+    ...rawInput,
+    url: resolveTestUrl(rawInput.url, variables),
+    headers: resolveTestHeaders(rawInput.headers, variables),
+  };
   try {
     const res = await fetch(`${CHECKER_BASE_URL}/grpc/${input.region}`, {
       method: "POST",
@@ -535,7 +647,7 @@ export async function testGrpc(input: z.infer<typeof grpcTestInput>) {
 
     if (!result.success) {
       console.error(
-        `Checker gRPC test failed for ${input.url}:`,
+        `Checker gRPC test failed for ${rawInput.url}:`,
         result.error.message,
       );
       throw new TRPCError({
@@ -580,8 +692,24 @@ export async function triggerChecker(input: Monitor) {
     return;
   }
 
+  let monitor = input;
+  if (input.workspaceId !== null && monitorHasVariable(input)) {
+    const resolved = resolveCheckerMonitorForDispatch(
+      input,
+      (
+        await loadVariablesForDispatch({ workspaceIds: [input.workspaceId] })
+      ).get(input.workspaceId),
+    );
+    if (resolved.refusedUrl) {
+      console.warn(
+        "Environment variables point a monitor's url at a refused target",
+        { monitorId: input.id, workspaceId: input.workspaceId },
+      );
+    }
+    monitor = resolved.monitor;
+  }
   const payload = buildCheckerPayload({
-    monitor: input,
+    monitor,
     status: "active",
     trigger: "cron",
     timestamp: Date.now(),
@@ -626,34 +754,46 @@ export const checkerRouter = createTRPCRouter({
   testHttp: protectedProcedure
     .meta({ track: Events.TestMonitor })
     .input(httpTestInput)
-    .mutation(async ({ input }) => {
-      return testHttp(input);
+    .mutation(async ({ ctx, input }) => {
+      const variables = await loadTestVariables(ctx.workspace.id, [
+        input.url,
+        input.body,
+        ...(input.headers ?? []).map((h) => h.value),
+      ]);
+      return testHttp(input, variables);
     }),
 
   testTcp: protectedProcedure
     .meta({ track: Events.TestMonitor })
     .input(tcpTestInput)
-    .mutation(async ({ input }) => {
-      return testTcp(input);
+    .mutation(async ({ ctx, input }) => {
+      const variables = await loadTestVariables(ctx.workspace.id, [input.url]);
+      return testTcp(input, variables);
     }),
   testDns: protectedProcedure
     .meta({ track: Events.TestMonitor })
     .input(dnsTestInput)
-    .mutation(async ({ input }) => {
-      return testDns(input);
+    .mutation(async ({ ctx, input }) => {
+      const variables = await loadTestVariables(ctx.workspace.id, [input.url]);
+      return testDns(input, variables);
     }),
   testIcmp: protectedProcedure
     .meta({ track: Events.TestMonitor })
     .input(icmpTestInput)
-    .mutation(async ({ input }) => {
-      return testIcmp(input);
+    .mutation(async ({ ctx, input }) => {
+      const variables = await loadTestVariables(ctx.workspace.id, [input.url]);
+      return testIcmp(input, variables);
     }),
 
   testGrpc: protectedProcedure
     .meta({ track: Events.TestMonitor })
     .input(grpcTestInput)
-    .mutation(async ({ input }) => {
-      return testGrpc(input);
+    .mutation(async ({ ctx, input }) => {
+      const variables = await loadTestVariables(ctx.workspace.id, [
+        input.url,
+        ...(input.headers ?? []).map((h) => h.value),
+      ]);
+      return testGrpc(input, variables);
     }),
 
   triggerChecker: protectedProcedure

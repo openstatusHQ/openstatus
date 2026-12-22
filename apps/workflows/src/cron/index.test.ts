@@ -47,6 +47,7 @@ describe("cronRouter /checker/:period", () => {
       success: 0,
       failed: 5,
       invalid: 0,
+      held: 0,
       skipped: false,
     });
 
@@ -60,6 +61,28 @@ describe("cronRouter /checker/:period", () => {
     expect(reportBackgroundErrorMock).toHaveBeenCalledTimes(1);
     expect(cronFailedMock).toHaveBeenCalledTimes(1);
     expect(cronCompletedMock).not.toHaveBeenCalled();
+  });
+
+  test("reports held monitors without failing the cron", async () => {
+    isCheckerPublisherConfiguredMock.mockReturnValue(true);
+    sendCheckerTasksMock.mockResolvedValue({
+      success: 3,
+      failed: 0,
+      invalid: 0,
+      held: 2,
+      skipped: false,
+    });
+
+    await cronRouter.request("/checker/1m", {
+      headers: { authorization: env().CRON_SECRET },
+    });
+    await drainCheckerDispatches(1_000);
+
+    expect(reportBackgroundErrorMock).toHaveBeenCalledWith(
+      expect.stringContaining("held 2 monitors"),
+    );
+    expect(cronCompletedMock).toHaveBeenCalledTimes(1);
+    expect(cronFailedMock).not.toHaveBeenCalled();
   });
 
   test("skips Sentry check-in when publisher is unconfigured", async () => {

@@ -13,6 +13,11 @@ import {
 } from "../../../test/helpers";
 import { createApiKey, revokeApiKey } from "../../api-key";
 import type { DB, ServiceContext } from "../../context";
+import {
+  createEnvironmentVariable,
+  deleteEnvironmentVariable,
+  updateEnvironmentVariable,
+} from "../../environment-variable";
 import { installSlackAgent } from "../../integration";
 import { createInvitation, deleteInvitation } from "../../invitation";
 import { regenerateHeartbeatToken } from "../../monitor";
@@ -235,6 +240,28 @@ describe("audit snapshots carry no secrets", () => {
       });
 
       await expectNotAudited(tx, [secret]);
+    });
+  });
+
+  test("environment variable value", async () => {
+    await withTestTransaction(async (tx) => {
+      const txCtx = { ...ctx, db: tx };
+      const value = `tok-${crypto.randomUUID()}`;
+      const rotated = `tok-${crypto.randomUUID()}`;
+      await createEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET", value },
+      });
+      await updateEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET", value: rotated },
+      });
+      await deleteEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET" },
+      });
+
+      await expectNotAudited(tx, [value, rotated]);
     });
   });
 });

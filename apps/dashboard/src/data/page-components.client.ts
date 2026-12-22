@@ -122,3 +122,10 @@ export function toGroupNameLookup(
   }
   return lookup;
 }
+
+/** The line's summary of an affected-components list: the names up to two, else the count. */
+export function affectedSummary(components: { name: string }[]) {
+  if (components.length === 0) return "None";
+  if (components.length <= 2) return components.map((c) => c.name).join(", ");
+  return String(components.length);
+}

@@ -24,6 +24,7 @@ import {
   FormCardContent,
   FormCardFooter,
 } from "@/components/content/form/card";
+import { FormFooterAction } from "@/components/content/form/fields";
 import { FormRoot } from "@/components/content/form/layout";
 import {
   Section,
@@ -31,6 +32,7 @@ import {
   SectionHeader,
   SectionTitle,
 } from "@/components/content/layout/section";
+import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function Page() {
@@ -58,7 +60,7 @@ export default function Page() {
         <FormCard id="personal-information">
           <FormCardUpgrade />
           <FormCardHeader>
-            <FormCardTitle>Personal Information</FormCardTitle>
+            <FormCardTitle>Personal information</FormCardTitle>
             <FormCardDescription>
               Manage your personal information.
             </FormCardDescription>
@@ -67,21 +69,35 @@ export default function Page() {
             <FormRoot layout="grid-3">
               <GridItem span={{ sm: "2" }}>
                 <Grid gap="1.5">
-                  <Label>Name</Label>
-                  <Input defaultValue={user?.name ?? undefined} />
+                  <Label htmlFor="account-name">Name</Label>
+                  <Input
+                    id="account-name"
+                    defaultValue={user?.name ?? undefined}
+                  />
                 </Grid>
               </GridItem>
               <GridItem span={{ sm: "2" }}>
                 <Grid gap="1.5">
-                  <Label>Email</Label>
-                  <Input defaultValue={user?.email ?? undefined} />
+                  <Label htmlFor="account-email">Email</Label>
+                  <Input
+                    id="account-email"
+                    defaultValue={user?.email ?? undefined}
+                  />
                 </Grid>
               </GridItem>
             </FormRoot>
           </FormCardContent>
           <FormCardFooter justify="start">
             <FormCardFooterInfo>
-              Please contact us if you want to change your email or name.
+              <FormDialogSupportContact
+                defaultValues={{
+                  type: "question",
+                  message: "I'd like to change my name or email to: ",
+                }}
+              >
+                <FormFooterAction>Contact us</FormFooterAction>
+              </FormDialogSupportContact>{" "}
+              if you want to change your email or name.
             </FormCardFooterInfo>
           </FormCardFooter>
         </FormCard>
@@ -98,7 +114,7 @@ export default function Page() {
         </FormCard>
         <FormCard id="delete-account" variant="destructive">
           <FormCardHeader>
-            <FormCardTitle>Delete Account</FormCardTitle>
+            <FormCardTitle>Delete account</FormCardTitle>
             <FormCardDescription>
               This will permanently delete your account and remove you from all
               workspaces. This action cannot be undone.

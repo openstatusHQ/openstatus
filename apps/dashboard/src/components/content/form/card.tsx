@@ -1,5 +1,4 @@
 import {
-  Card,
   CardContent,
   CardDescription,
   CardFooter,
@@ -10,9 +9,12 @@ import { Separator } from "@openstatus/ui/components/ui/separator";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
-// py-0; scroll-mt keeps `#anchor` deep-links clear of the sticky header + tabs.
+import { Card } from "@/components/common/card/card";
+
+// py-0; scroll-mt keeps `#anchor` deep-links clear of the sticky header +
+// tabs below md, and off the card's top edge above.
 const formCardVariants = cva(
-  "group relative w-full scroll-mt-28 gap-4 overflow-hidden py-0 shadow-none",
+  "group relative w-full scroll-mt-24 gap-4 overflow-hidden py-0 md:scroll-mt-6",
   {
     variants: {
       variant: {
@@ -103,7 +105,7 @@ const formCardContentVariants = cva(
       /** Closes a card that has no footer. */
       last: { true: "pb-4" },
       /** The content is a `#hash` target of its own. */
-      anchor: { true: "scroll-mt-28" },
+      anchor: { true: "scroll-mt-24 md:scroll-mt-6" },
     },
   },
 );

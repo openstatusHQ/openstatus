@@ -367,6 +367,16 @@ export const demo = {
       { name: "office-berlin", ip: "192.168.1.40", seen: "5s ago" },
     ],
   },
+  // The Checkout API monitor written with variables; filled in, `url` and
+  // `authorization` are `monitor.url` and its first header.
+  environment: {
+    variables: [
+      { key: "API_HOST", value: "api.piedpiper.dev" },
+      { key: "API_TOKEN", value: "••••••••" },
+    ],
+    url: "https://{{API_HOST}}/v1/checkout",
+    authorization: "Bearer {{API_TOKEN}}",
+  },
 } as const;
 
 export const SSH_HOST = "ssh.openstatus.dev";

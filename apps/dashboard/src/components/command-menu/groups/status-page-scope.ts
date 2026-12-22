@@ -1,14 +1,17 @@
 import type { RouterOutputs } from "@openstatus/api";
 import {
+  Add,
   Clock,
+  CustomTheme,
   Globe,
-  Languages,
+  Language,
   Link,
   Lock,
-  Palette,
-  Settings2,
-  TriangleAlert,
-} from "lucide-react";
+  Send,
+  Settings,
+  Theme,
+  Warning,
+} from "@openstatus/icons";
 
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
 import type {
@@ -16,6 +19,7 @@ import type {
   CommandMenuItem,
   CommandPage,
 } from "@/components/command-menu/types";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 import {
   addStatusReportUpdateItem,
@@ -25,14 +29,20 @@ import {
 } from "./static";
 
 export const STATUS_PAGE_EDIT_ANCHORS = [
-  { id: "general", label: "General", icon: Settings2 },
-  { id: "custom-domain", label: "Custom Domain", icon: Globe },
+  { id: "general", label: "General", icon: Settings },
+  { id: "custom-domain", label: "Custom domain", icon: Globe },
   { id: "links", label: "Links", icon: Link },
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "locales", label: "Locales", icon: Languages },
-  { id: "timezone", label: "Time Zone", icon: Clock },
-  { id: "page-access", label: "Page Access", icon: Lock },
-  { id: "danger-zone", label: "Danger Zone", icon: TriangleAlert },
+  { id: "appearance", label: "Appearance", icon: Theme },
+  { id: "custom-theme", label: "Custom theme", icon: CustomTheme },
+  { id: "locales", label: "Locales", icon: Language },
+  { id: "timezone", label: "Time zone", icon: Clock },
+  {
+    id: "subscription-channels",
+    label: "Subscription channels",
+    icon: Send,
+  },
+  { id: "page-access", label: "Page access", icon: Lock },
+  { id: "danger-zone", label: "Danger zone", icon: Warning },
 ];
 
 type StatusReport = RouterOutputs["statusReport"]["list"][number];
@@ -55,13 +65,23 @@ export function statusPageScopeGroups({
   const actionItems: CommandMenuItem[] = [
     createStatusReportItem(page.id),
     createMaintenanceItem(page.id),
+    {
+      value: "create-subscriber",
+      label: "Create subscriber",
+      icon: Add,
+      keywords: ["add", "subscription", "email", "webhook"],
+      action: {
+        type: "sheet",
+        sheet: { sheet: "subscriber", pageId: page.id },
+      },
+    },
     ...unresolvedReports.map(addStatusReportUpdateItem),
   ];
 
   return [
     { heading: "Actions", key: "actions", items: actionItems },
     {
-      heading: "Status Reports",
+      heading: "Status reports",
       items: pageReports.map(statusReportItem),
     },
     {
@@ -69,11 +89,11 @@ export function statusPageScopeGroups({
       items: pageMaintenances.map((m) => ({
         value: `maintenance-${m.id}`,
         label: m.title,
-        description: m.from.toLocaleString(),
+        description: formatDateTimeWithYear(m.from),
         keywords: [m.title],
         action: {
           type: "navigate",
-          href: `/status-pages/${page.id}/maintenances`,
+          href: `/status-pages/${page.id}/maintenances/${m.id}`,
         },
       })),
     },
@@ -92,7 +112,7 @@ export function statusPageScopeGroups({
     },
     {
       // Not "Settings": the tab group above already has a Settings entry.
-      heading: "Settings Sections",
+      heading: "Settings sections",
       key: "sections",
       items: STATUS_PAGE_EDIT_ANCHORS.map((anchor) => ({
         value: `edit-${anchor.id}`,

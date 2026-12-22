@@ -2,18 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { Link } from "@/components/common/link/link";
-import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import {
-  Property,
-  PropertyLabel,
-  PropertyList,
-  PropertySkeleton,
-  PropertyValue,
-} from "@/components/content/detail/property-list";
+  PropertyItem,
+  PropertySection,
+} from "@/components/content/detail/properties";
 import { useTRPC } from "@/lib/trpc/client";
 
-/** Who gets told when something is published on the page. */
+/** Who is told when something is published on the page. */
 export function Notifications({ pageId }: { pageId: number }) {
   const trpc = useTRPC();
   const {
@@ -27,23 +22,25 @@ export function Notifications({ pageId }: { pageId: number }) {
     ) ?? [];
 
   return (
-    <PropertyList>
-      <Property>
-        <PropertyLabel>Subscribers</PropertyLabel>
-        <PropertyValue>
-          {isPending ? (
-            <PropertySkeleton />
-          ) : isError ? (
-            <TableCellEmpty>Unavailable</TableCellEmpty>
-          ) : active.length > 0 ? (
-            <Link href={`/status-pages/${pageId}/subscribers`} weight="normal">
-              {active.length.toLocaleString()}
-            </Link>
-          ) : (
-            <TableCellEmpty>No subscribers</TableCellEmpty>
-          )}
-        </PropertyValue>
-      </Property>
-    </PropertyList>
+    <PropertySection label="Notifications" inline="hide">
+      {isPending ? (
+        <PropertyItem label="Subscribers" pending />
+      ) : isError ? (
+        <PropertyItem label="Subscribers" muted>
+          Unavailable
+        </PropertyItem>
+      ) : active.length > 0 ? (
+        <PropertyItem
+          label="Subscribers"
+          href={`/status-pages/${pageId}/subscribers`}
+        >
+          {active.length.toLocaleString()}
+        </PropertyItem>
+      ) : (
+        <PropertyItem label="Subscribers" muted>
+          No subscribers
+        </PropertyItem>
+      )}
+    </PropertySection>
   );
 }
