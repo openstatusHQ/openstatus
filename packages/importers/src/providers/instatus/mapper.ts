@@ -156,11 +156,13 @@ export function mapMaintenanceToMaintenance(
   workspaceId: number,
   pageId?: number,
 ) {
-  const updates = m.updates ?? [];
+  const updates = [...(m.updates ?? [])].sort(
+    (a, b) => new Date(a.started).getTime() - new Date(b.started).getTime(),
+  );
   const message = updates
     .map((u) => u.message ?? "")
     .filter(Boolean)
-    .join("\n");
+    .join("\n\n");
 
   const from = new Date(m.start);
   const duration = m.duration ?? 0;

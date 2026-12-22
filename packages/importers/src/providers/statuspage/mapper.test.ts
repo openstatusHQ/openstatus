@@ -234,6 +234,33 @@ describe("mapIncidentToMaintenance", () => {
     expect(result.to).toEqual(new Date("2024-06-20T06:00:00.000Z"));
     expect(result.message).toContain("scheduled database maintenance");
   });
+
+  it("puts the updates oldest first, each in its own paragraph", () => {
+    const update = (body: string | null, date: string) => ({
+      id: date,
+      incident_id: MOCK_INCIDENTS[2].id,
+      status: "scheduled" as const,
+      body,
+      display_at: date,
+      created_at: date,
+      updated_at: date,
+    });
+    const result = mapIncidentToMaintenance(
+      {
+        ...MOCK_INCIDENTS[2],
+        incident_updates: [
+          update("Maintenance is done.", "2024-06-20T06:00:00.000Z"),
+          update(null, "2024-06-20T04:00:00.000Z"),
+          update("Maintenance is planned.", "2024-06-12T10:00:00.000Z"),
+        ],
+      },
+      1,
+      10,
+    );
+    expect(result.message).toBe(
+      "Maintenance is planned.\n\nMaintenance is done.",
+    );
+  });
 });
 
 describe("mapSubscriber", () => {
