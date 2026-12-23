@@ -15,6 +15,7 @@ export const NODE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const MAX_NESTING_DEPTH = 6;
 export const MAX_TOTAL_NODES = 100;
 export const MAX_REPEAT_ITERATIONS = 20;
+export const MAX_TRIGGERS = 20;
 
 export const KNOWN_SEVERITIES = ["critical", "major", "minor", "info"] as const;
 export type KnownSeverity = (typeof KNOWN_SEVERITIES)[number];
@@ -57,6 +58,7 @@ export const VALID_PATH_ROOTS = [
   "severity",
   "elapsedSeconds",
   "attributes",
+  "source",
   "trigger",
   "loop",
 ] as const;
@@ -477,6 +479,25 @@ export const escalationStepSchema: z.ZodType<EscalationStep> = z
   )
   .meta({ id: "EscalationStep" });
 
+export const escalationTriggerSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      id: nodeIdSchema.optional(),
+      type: z.literal("alert_source"),
+      label: z.string().optional(),
+      sourceIds: z.array(z.number().int().positive()).min(1).optional(),
+      sourceKinds: z.array(z.string().trim().min(1).max(64)).min(1).optional(),
+      where: conditionSchema.optional(),
+    })
+    .describe("Start escalation when an inbound alert matches source filters."),
+]);
+
+export type EscalationTrigger = z.infer<typeof escalationTriggerSchema>;
+
+export type NormalizedEscalationTrigger = Omit<EscalationTrigger, "id"> & {
+  id: string;
+};
+
 export const escalationPathDefinitionSchema = z.object({
   schemaVersion: z.literal(1),
   timezone: z
@@ -492,6 +513,11 @@ export const escalationPathDefinitionSchema = z.object({
     .describe(
       'Optional named working-hours definitions referenced by key via workingHours: "<name>".',
     ),
+  triggers: z
+    .array(escalationTriggerSchema)
+    .max(MAX_TRIGGERS)
+    .optional()
+    .describe("Optional alert start points that automatically launch a run."),
   steps: z
     .array(escalationStepSchema)
     .min(1, "Escalation path must contain at least one step")
@@ -552,12 +578,22 @@ export type NormalizedEscalationStep =
       reason?: string;
     };
 
-/** After `normalizeEscalationPath()`, every step and branch case has a unique `id`. */
+/** After `normalizeEscalationPath()`, every step, branch case, and trigger has a unique `id`. */
 export type NormalizedEscalationPathDefinition = Omit<
   EscalationPathDefinition,
-  "steps"
+  "steps" | "triggers"
 > & {
+  triggers?: NormalizedEscalationTrigger[];
   steps: NormalizedEscalationStep[];
+};
+
+export type TriggerSourceContext = {
+  id: number;
+  kind: string;
+  name: string;
+  dedupKey: string;
+  url: string | null;
+  triggerId: string | null;
 };
 
 export type TriggerContext = {
@@ -565,6 +601,7 @@ export type TriggerContext = {
   summary?: string | null;
   severity: string;
   attributes: Record<string, unknown>;
+  source?: TriggerSourceContext | null;
   triggeredAt: string;
 };
 
@@ -624,4 +661,24 @@ export function extractChannelNotificationIds(
   };
   walk(definition.steps);
   return [...ids];
+}
+
+export function extractAlertSourceIds(
+  definition: EscalationPathDefinition,
+): number[] {
+  const ids = new Set<number>();
+  for (const trigger of definition.triggers ?? []) {
+    if (trigger.type === "alert_source" && trigger.sourceIds) {
+      for (const id of trigger.sourceIds) {
+        ids.add(id);
+      }
+    }
+  }
+  return [...ids];
+}
+
+export function hasAlertSourceTriggers(
+  definition: EscalationPathDefinition,
+): boolean {
+  return (definition.triggers ?? []).some((t) => t.type === "alert_source");
 }

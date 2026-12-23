@@ -5,7 +5,9 @@ import {
   type EscalationPathDefinition,
   escalationPathDefinitionSchema,
   escalationPathJsonSchema,
+  extractAlertSourceIds,
   extractChannelNotificationIds,
+  hasAlertSourceTriggers,
 } from "../schema";
 
 describe("escalationPathDefinitionSchema & JSON Schema", () => {
@@ -400,5 +402,46 @@ describe("extractChannelNotificationIds", () => {
     };
 
     expect(extractChannelNotificationIds(def)).toEqual([]);
+  });
+});
+
+describe("triggers schema, normalization, and extractors", () => {
+  it("normalizes trigger IDs idempotently without shifting step IDs and extracts unique source IDs", () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      triggers: [
+        { type: "alert_source", sourceIds: [12, 19] },
+        {
+          id: "alert-source-1",
+          type: "alert_source",
+          sourceIds: [12, 25],
+          sourceKinds: ["datadog"],
+        },
+        { type: "alert_source", label: "Sentry Payments!" },
+      ],
+      steps: [
+        {
+          type: "notify",
+          targets: [{ type: "channel", notificationId: 1 }],
+          urgency: "high",
+        },
+      ],
+    };
+
+    expect(escalationPathDefinitionSchema.safeParse(def).success).toBe(true);
+    expect(hasAlertSourceTriggers(def)).toBe(true);
+    expect(hasAlertSourceTriggers({ schemaVersion: 1, steps: def.steps })).toBe(
+      false,
+    );
+    expect(extractAlertSourceIds(def)).toEqual([12, 19, 25]);
+
+    const once = normalizeEscalationPath(def);
+    expect(once.triggers?.map((t) => t.id)).toEqual([
+      "alert-source-2",
+      "alert-source-1",
+      "sentry-payments",
+    ]);
+    expect(once.steps[0]?.id).toBe("notify-1");
+    expect(normalizeEscalationPath(once)).toEqual(once);
   });
 });

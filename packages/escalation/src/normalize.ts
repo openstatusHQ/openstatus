@@ -2,9 +2,11 @@ import { assertNever } from "./errors";
 import type {
   EscalationPathDefinition,
   EscalationStep,
+  EscalationTrigger,
   NormalizedBranchCase,
   NormalizedEscalationPathDefinition,
   NormalizedEscalationStep,
+  NormalizedEscalationTrigger,
 } from "./schema";
 
 const MAX_ID_LENGTH = 64;
@@ -182,16 +184,53 @@ function normalizeSteps(
   return result;
 }
 
+function normalizeTriggers(
+  triggers: readonly EscalationTrigger[],
+): NormalizedEscalationTrigger[] {
+  const usedIds = new Set<string>();
+  for (const trigger of triggers) {
+    if (trigger.id) usedIds.add(trigger.id);
+  }
+  let counter = 0;
+  return triggers.map((trigger) => {
+    if (trigger.id) return { ...trigger, id: trigger.id };
+    if (trigger.label) {
+      const slug = slugifyBase(trigger.label);
+      if (slug) {
+        return {
+          ...trigger,
+          id: allocateUniqueId(slug, usedIds, "alert-source"),
+        };
+      }
+    }
+    const prefix = trigger.type.replace(/_/g, "-");
+    counter += 1;
+    while (usedIds.has(`${prefix}-${counter}`)) {
+      counter += 1;
+    }
+    const id = `${prefix}-${counter}`;
+    usedIds.add(id);
+    return { ...trigger, id };
+  });
+}
+
 /** Idempotently assigns unique slug IDs to omitted steps/cases while reserving explicit IDs first to avoid forward collisions. */
 export function normalizeEscalationPath(
   definition: EscalationPathDefinition,
 ): NormalizedEscalationPathDefinition {
+  const { triggers: rawTriggers, steps: rawSteps, ...rest } = definition;
   const usedIds = new Set<string>();
-  collectExplicitIds(definition.steps, usedIds);
+  collectExplicitIds(rawSteps, usedIds);
   const typeCounters = new Map<string, number>();
+  const normalizedTriggers = rawTriggers
+    ? normalizeTriggers(rawTriggers)
+    : undefined;
 
   return {
-    ...definition,
-    steps: normalizeSteps(definition.steps, usedIds, typeCounters),
+    ...rest,
+    ...(normalizedTriggers !== undefined
+      ? { triggers: normalizedTriggers }
+      : {}),
+    steps: normalizeSteps(rawSteps, usedIds, typeCounters),
   };
 }

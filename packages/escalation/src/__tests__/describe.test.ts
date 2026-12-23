@@ -164,4 +164,37 @@ describe("toGraph", () => {
       g1.edges.some((e) => e.from === "check-env" && e.edgeLabel === "else"),
     ).toBe(true);
   });
+
+  it("renders a Triggers section with alert source labels when triggers exist", () => {
+    const md = describeEscalationPath(
+      {
+        ...samplePath,
+        triggers: [
+          {
+            id: "dd-crit",
+            type: "alert_source",
+            label: "Datadog critical",
+            sourceIds: [12],
+            sourceKinds: ["datadog"],
+            where: {
+              type: "field",
+              path: "severity",
+              op: "eq",
+              value: "critical",
+            },
+          },
+        ],
+      },
+      {
+        title: "Triggered path",
+        alertSources: { 12: { name: "DD Prod", kind: "datadog" } },
+      },
+    );
+
+    expect(md).toContain("## Triggers");
+    expect(md).toContain("Datadog critical");
+    expect(md).toContain("DD Prod (datadog, #12)");
+    expect(md).toContain("kinds: `datadog`");
+    expect(md).toContain('`severity` == `"critical"`');
+  });
 });

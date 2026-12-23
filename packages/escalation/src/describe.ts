@@ -15,6 +15,7 @@ import { WEEKDAYS, tryParseDurationSeconds } from "./time";
 export type EscalationDescribeLabels = {
   title?: string;
   channels?: Record<number, { name: string; provider: string }>;
+  alertSources?: Record<number, { name: string; kind: string }>;
   schedules?: Record<number, { name: string }>;
   users?: Record<number, { name: string }>;
 };
@@ -357,6 +358,34 @@ export function describeEscalationPath(
       lines.push(
         `- \`${key}\`: ${formatWorkingHoursDef(wh, normalized.timezone)}`,
       );
+    }
+  }
+  if (normalized.triggers && normalized.triggers.length > 0) {
+    if (lines.length > 0) {
+      lines.push("");
+    }
+    lines.push("## Triggers");
+    for (const trigger of normalized.triggers) {
+      const name = trigger.label ?? trigger.id;
+      const filters: string[] = [];
+      if (trigger.sourceIds && trigger.sourceIds.length > 0) {
+        const rendered = trigger.sourceIds.map((id) => {
+          const info = labels.alertSources?.[id];
+          return info ? `${info.name} (${info.kind}, #${id})` : `source #${id}`;
+        });
+        filters.push(`sources: ${rendered.join(", ")}`);
+      }
+      if (trigger.sourceKinds && trigger.sourceKinds.length > 0) {
+        filters.push(
+          `kinds: ${trigger.sourceKinds.map((k) => `\`${k}\``).join(", ")}`,
+        );
+      }
+      const selector =
+        filters.length > 0 ? filters.join(" and ") : "any alert source";
+      const wherePart = trigger.where
+        ? ` when ${formatCondition(trigger.where, normalized, labels)}`
+        : "";
+      lines.push(`- **${name}** (\`${trigger.id}\`): ${selector}${wherePart}`);
     }
   }
   if (lines.length > 0) {

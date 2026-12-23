@@ -8,6 +8,7 @@ import {
   MAX_NESTING_DEPTH,
   MAX_REPEAT_ITERATIONS,
   MAX_TOTAL_NODES,
+  MAX_TRIGGERS,
   NODE_ID_REGEX,
   NUMERIC_ONLY_OPS,
   VALID_PATH_ROOTS,
@@ -158,6 +159,7 @@ function validatePathExpression(
   location: string,
   errors: ValidationIssue[],
   nodeId?: string,
+  isTrigger = false,
 ): void {
   const trimmed = path.trim();
   const root = trimmed.split(".")[0] ?? "";
@@ -165,6 +167,16 @@ function validatePathExpression(
     errors.push({
       code: "invalid_path_root",
       message: `${location} references unknown root "${root}". Valid roots: ${VALID_PATH_ROOTS.join(", ")}. Did you mean "attributes.${trimmed}"?`,
+      path: trimmed,
+      ...(nodeId ? { nodeId } : {}),
+    });
+    return;
+  }
+
+  if (isTrigger && (root === "loop" || root === "elapsedSeconds")) {
+    errors.push({
+      code: "invalid_trigger_path",
+      message: `${location} cannot reference "${trimmed}" inside a trigger condition`,
       path: trimmed,
       ...(nodeId ? { nodeId } : {}),
     });
@@ -189,6 +201,7 @@ function validateCondition(
   errors: ValidationIssue[],
   warnings: ValidationIssue[],
   nodeId?: string,
+  isTrigger = false,
 ): void {
   switch (condition.type) {
     case "all":
@@ -209,6 +222,7 @@ function validateCondition(
           errors,
           warnings,
           nodeId,
+          isTrigger,
         );
       }
       break;
@@ -221,6 +235,7 @@ function validateCondition(
         errors,
         warnings,
         nodeId,
+        isTrigger,
       );
       break;
     case "working_hours":
@@ -254,6 +269,7 @@ function validateCondition(
         `${location}.path`,
         errors,
         nodeId,
+        isTrigger,
       );
 
       if (trimmedPath === "severity" || trimmedPath === "trigger.severity") {
@@ -392,6 +408,75 @@ export function validateEscalationPath(
         `workingHours.${key}`,
         errors,
       );
+    }
+  }
+
+  if (definition.triggers) {
+    if (definition.triggers.length > MAX_TRIGGERS) {
+      errors.push({
+        code: "max_triggers_exceeded",
+        message: `Escalation path has ${definition.triggers.length} triggers, exceeding maximum of ${MAX_TRIGGERS}`,
+      });
+    }
+    const seenTriggerIds = new Set<string>();
+    for (const [index, trigger] of definition.triggers.entries()) {
+      const loc = `triggers[${index}]`;
+      if (trigger.id) {
+        if (!NODE_ID_REGEX.test(trigger.id)) {
+          errors.push({
+            code: "invalid_trigger_id",
+            message: `${loc} id "${trigger.id}" must match /^[a-z0-9][a-z0-9_-]{0,63}$/`,
+            nodeId: trigger.id,
+          });
+        } else if (seenTriggerIds.has(trigger.id)) {
+          errors.push({
+            code: "duplicate_trigger_id",
+            message: `${loc} duplicates existing trigger id "${trigger.id}"`,
+            nodeId: trigger.id,
+          });
+        } else {
+          seenTriggerIds.add(trigger.id);
+        }
+      }
+      if (trigger.sourceIds) {
+        const seenSources = new Set<number>();
+        for (const sourceId of trigger.sourceIds) {
+          if (seenSources.has(sourceId)) {
+            warnings.push({
+              code: "duplicate_trigger_source_id",
+              message: `${loc}.sourceIds contains duplicate id ${sourceId}`,
+              ...(trigger.id ? { nodeId: trigger.id } : {}),
+            });
+          }
+          seenSources.add(sourceId);
+        }
+      }
+      if (trigger.sourceKinds) {
+        const seenKinds = new Set<string>();
+        for (const kind of trigger.sourceKinds) {
+          const normalized = kind.toLowerCase();
+          if (seenKinds.has(normalized)) {
+            warnings.push({
+              code: "duplicate_trigger_source_kind",
+              message: `${loc}.sourceKinds contains duplicate kind "${kind}"`,
+              ...(trigger.id ? { nodeId: trigger.id } : {}),
+            });
+          }
+          seenKinds.add(normalized);
+        }
+      }
+      if (trigger.where) {
+        validateCondition(
+          trigger.where,
+          definition,
+          false,
+          `${loc}.where`,
+          errors,
+          warnings,
+          trigger.id,
+          true,
+        );
+      }
     }
   }
 

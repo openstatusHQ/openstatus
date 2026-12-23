@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EscalationPathDefinition } from "../schema";
-import { simulateEscalationPath } from "../simulate";
+import { simulateAlertAgainstPath, simulateEscalationPath } from "../simulate";
 
 describe("simulateEscalationPath", () => {
   const path: EscalationPathDefinition = {
@@ -141,5 +141,61 @@ describe("simulateEscalationPath", () => {
     expect(result.outcome).toBe("failed");
     expect(result.notifications).toHaveLength(0);
     expect(result.trace.at(-1)?.type).toBe("failed");
+  });
+
+  it("simulateAlertAgainstPath returns not_triggered on mismatch and populates source.* on match", async () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      triggers: [
+        {
+          id: "dd-critical",
+          type: "alert_source",
+          sourceKinds: ["datadog"],
+          where: {
+            type: "field",
+            path: "severity",
+            op: "eq",
+            value: "critical",
+          },
+        },
+      ],
+      steps: [
+        {
+          id: "n1",
+          type: "notify",
+          targets: [{ type: "channel", notificationId: 1 }],
+          urgency: "high",
+          message: "[{{source.kind}}] {{source.triggerId}} {{title}}",
+        },
+      ],
+    };
+
+    const baseSignal = {
+      sourceId: 12,
+      sourceKind: "datadog",
+      sourceName: "DD Prod",
+      dedupKey: "k1",
+      title: "API 5xx",
+      severity: "minor",
+      sourceUrl: "https://example.com/alert",
+      labels: { env: "prod" },
+      triggeredAt: "2026-12-23T10:00:00.000Z",
+      now: new Date("2026-12-23T10:00:00.000Z"),
+    };
+
+    const unmatched = await simulateAlertAgainstPath(def, baseSignal);
+    expect(unmatched.outcome).toBe("not_triggered");
+
+    const matched = await simulateAlertAgainstPath(def, {
+      ...baseSignal,
+      severity: "critical",
+    });
+    expect(matched.outcome).toBe("completed");
+    if (matched.outcome !== "not_triggered") {
+      expect(matched.matchedTriggerId).toBe("dd-critical");
+      expect(matched.notifications[0]?.renderedMessage).toBe(
+        "[datadog] dd-critical API 5xx",
+      );
+    }
   });
 });

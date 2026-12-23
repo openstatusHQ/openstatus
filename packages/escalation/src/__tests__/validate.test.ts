@@ -461,4 +461,57 @@ describe("validateEscalationPath", () => {
       result.warnings.some((w) => w.code === "deferred_condition_type"),
     ).toBe(true);
   });
+
+  it("validates triggers, rejects loop/elapsedSeconds in trigger.where, and warns on duplicates", () => {
+    const result = validateEscalationPath(
+      validBase({
+        triggers: [
+          {
+            id: "dup",
+            type: "alert_source",
+            sourceIds: [1, 1],
+            sourceKinds: ["Datadog", "datadog"],
+            where: {
+              type: "all",
+              conditions: [
+                {
+                  type: "field",
+                  path: "source.kind",
+                  op: "eq",
+                  value: "datadog",
+                },
+                {
+                  type: "field",
+                  path: "elapsedSeconds",
+                  op: "gt",
+                  value: 60,
+                },
+                {
+                  type: "field",
+                  path: "loop.iteration",
+                  op: "eq",
+                  value: 1,
+                },
+              ],
+            },
+          },
+          { id: "dup", type: "alert_source" },
+        ],
+      }),
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.code === "duplicate_trigger_id")).toBe(
+      true,
+    );
+    expect(
+      result.errors.filter((e) => e.code === "invalid_trigger_path"),
+    ).toHaveLength(2);
+    expect(
+      result.warnings.some((w) => w.code === "duplicate_trigger_source_id"),
+    ).toBe(true);
+    expect(
+      result.warnings.some((w) => w.code === "duplicate_trigger_source_kind"),
+    ).toBe(true);
+  });
 });

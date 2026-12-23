@@ -7,6 +7,12 @@ import type {
   LiveRunState,
   TriggerContext,
 } from "./schema";
+import {
+  type AlertTriggerSignal,
+  type TriggerEvaluation,
+  buildAlertSourceContext,
+  matchEscalationTriggers,
+} from "./triggers";
 
 export type SimulationLiveStateChange = {
   atSeconds: number;
@@ -241,5 +247,64 @@ export async function simulateEscalationPath(
     resolvedAtSeconds: null,
     notifications,
     trace,
+  };
+}
+
+export type AlertSimulationResult =
+  | {
+      outcome: "not_triggered";
+      triggerEvaluations: TriggerEvaluation[];
+    }
+  | (SimulationResult & {
+      matchedTriggerId: string;
+      triggerEvaluations: TriggerEvaluation[];
+    });
+
+/** Matches alert triggers first, then simulates the path with source.* populated. */
+export async function simulateAlertAgainstPath(
+  definition: EscalationPathDefinition,
+  signal: AlertTriggerSignal,
+  scenarioOverrides: Omit<SimulationScenario, "trigger" | "startAt"> & {
+    startAt?: string;
+  } = {},
+): Promise<AlertSimulationResult> {
+  const scheduleResolver: ScheduleResolver = {
+    async resolveSchedule(scheduleId) {
+      return (
+        scenarioOverrides.scheduleResponses?.[scheduleId] ?? {
+          onCallUserIds: [],
+          hasOverride: false,
+        }
+      );
+    },
+  };
+
+  const match = await matchEscalationTriggers(definition, signal, {
+    scheduleResolver,
+  });
+  if (!match.matched) {
+    return {
+      outcome: "not_triggered",
+      triggerEvaluations: match.evaluations,
+    };
+  }
+
+  const sim = await simulateEscalationPath(definition, {
+    ...scenarioOverrides,
+    startAt: scenarioOverrides.startAt ?? signal.triggeredAt,
+    trigger: {
+      title: signal.title,
+      summary: signal.summary ?? null,
+      severity: signal.severity,
+      attributes: signal.labels,
+      source: buildAlertSourceContext(signal, match.triggerId),
+      triggeredAt: signal.triggeredAt,
+    },
+  });
+
+  return {
+    ...sim,
+    matchedTriggerId: match.triggerId,
+    triggerEvaluations: match.evaluations,
   };
 }

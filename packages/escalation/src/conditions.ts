@@ -60,11 +60,13 @@ export function buildEvaluationRoot(
       ...evalCtx.trigger.attributes,
       ...evalCtx.liveState.liveAttributes,
     },
+    source: evalCtx.trigger.source ?? null,
     trigger: {
       title: evalCtx.trigger.title,
       summary: evalCtx.trigger.summary ?? null,
       severity: evalCtx.trigger.severity,
       attributes: evalCtx.trigger.attributes,
+      source: evalCtx.trigger.source ?? null,
     },
     loop,
   };
