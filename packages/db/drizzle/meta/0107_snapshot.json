@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bfab3f0d-32a1-405f-9335-ae099eb9c260",
+  "id": "04305e8f-1027-436b-b467-4def57b8fd48",
   "prevId": "f2b33a44-578f-42f7-98d5-1392d06eea43",
   "tables": {
     "workspace": {
@@ -9013,6 +9013,14 @@
           "autoincrement": false,
           "default": true
         },
+        "has_alert_triggers": {
+          "name": "has_alert_triggers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "definition": {
           "name": "definition",
           "type": "text",
@@ -9083,6 +9091,14 @@
           ],
           "isUnique": false,
           "where": "\"escalation_path\".\"deleted_at\" IS NULL"
+        },
+        "escalation_path_workspace_alert_triggers_idx": {
+          "name": "escalation_path_workspace_alert_triggers_idx",
+          "columns": [
+            "workspace_id"
+          ],
+          "isUnique": false,
+          "where": "\"escalation_path\".\"deleted_at\" IS NULL AND \"escalation_path\".\"enabled\" = 1 AND \"escalation_path\".\"has_alert_triggers\" = 1"
         }
       },
       "foreignKeys": {
@@ -9152,6 +9168,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "alert_id": {
+          "name": "alert_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "path_version": {
@@ -9338,6 +9361,14 @@
             "path_id"
           ],
           "isUnique": false
+        },
+        "escalation_run_workspace_alert_id_idx": {
+          "name": "escalation_run_workspace_alert_id_idx",
+          "columns": [
+            "workspace_id",
+            "alert_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -9365,6 +9396,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "escalation_run_alert_id_alert_id_fk": {
+          "name": "escalation_run_alert_id_alert_id_fk",
+          "tableFrom": "escalation_run",
+          "tableTo": "alert",
+          "columnsFrom": [
+            "alert_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "escalation_run_acknowledged_by_user_id_fk": {

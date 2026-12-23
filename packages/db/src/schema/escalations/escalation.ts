@@ -11,6 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { alert } from "../alerts";
 import { user } from "../users/user";
 import { workspace } from "../workspaces/workspace";
 import { escalationRunEventType, escalationRunStatus } from "./constants";
@@ -26,6 +27,9 @@ export const escalationPath = sqliteTable(
     slug: text("slug", { length: 128 }).notNull(),
     description: text("description"),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    hasAlertTriggers: integer("has_alert_triggers", { mode: "boolean" })
+      .notNull()
+      .default(false),
     definition: text("definition", { mode: "json" })
       .$type<NormalizedEscalationPathDefinition>()
       .notNull(),
@@ -51,6 +55,11 @@ export const escalationPath = sqliteTable(
     index("escalation_path_workspace_id_idx")
       .on(t.workspaceId)
       .where(sql`${t.deletedAt} IS NULL`),
+    index("escalation_path_workspace_alert_triggers_idx")
+      .on(t.workspaceId)
+      .where(
+        sql`${t.deletedAt} IS NULL AND ${t.enabled} = 1 AND ${t.hasAlertTriggers} = 1`,
+      ),
   ],
 );
 
@@ -64,6 +73,9 @@ export const escalationRun = sqliteTable(
     pathId: integer("path_id")
       .notNull()
       .references(() => escalationPath.id, { onDelete: "cascade" }),
+    alertId: integer("alert_id").references(() => alert.id, {
+      onDelete: "set null",
+    }),
     pathVersion: integer("path_version").notNull(),
     definitionSnapshot: text("definition_snapshot", { mode: "json" })
       .$type<NormalizedEscalationPathDefinition>()
@@ -115,6 +127,7 @@ export const escalationRun = sqliteTable(
       t.createdAt,
     ),
     index("escalation_run_path_id_idx").on(t.pathId),
+    index("escalation_run_workspace_alert_id_idx").on(t.workspaceId, t.alertId),
   ],
 );
 
@@ -173,6 +186,10 @@ export const escalationRunRelations = relations(
     path: one(escalationPath, {
       fields: [escalationRun.pathId],
       references: [escalationPath.id],
+    }),
+    alert: one(alert, {
+      fields: [escalationRun.alertId],
+      references: [alert.id],
     }),
     acknowledgedByUser: one(user, {
       fields: [escalationRun.acknowledgedBy],
