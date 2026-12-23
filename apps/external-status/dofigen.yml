@@ -31,6 +31,7 @@ builders:
       - packages/services/package.json
       - packages/outbox/package.json
       - packages/webhook/package.json
+      - packages/alert-adapter/package.json
       - packages/status-fetcher/package.json
       - packages/subscriptions/package.json
       - packages/test-utils/package.json

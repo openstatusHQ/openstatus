@@ -85,8 +85,8 @@ describe("requireScope", () => {
     expect(() => requireScope(ctx, "write")).not.toThrow();
   });
 
-  test("webhook actor is no-op", () => {
-    const ctx = makeCtx({ type: "webhook", source: "stripe" });
+  test("alertSource actor is no-op", () => {
+    const ctx = makeCtx({ type: "alertSource", sourceId: 1, userId: 1 });
     expect(() => requireScope(ctx, "write")).not.toThrow();
   });
 

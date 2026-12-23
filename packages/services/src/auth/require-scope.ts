@@ -10,11 +10,11 @@ import { matchesScope } from "./matches-scope";
  *
  * Behavior by actor type:
  *
- * | Actor                                     | Behavior                  |
- * | ----------------------------------------- | ------------------------- |
- * | `apiKey`, `mcp`                           | Active — checks scopes    |
- * | `user`                                    | No-op (dashboard session) |
- * | `system`, `slack`, `webhook`, `subscriber`| No-op (own trust boundary)|
+ * | Actor                                         | Behavior                   |
+ * | --------------------------------------------- | -------------------------- |
+ * | `apiKey`, `mcp`                               | Active — checks scopes     |
+ * | `user`                                        | No-op (dashboard session)  |
+ * | `system`, `slack`, `alertSource`, `subscriber`| No-op (own trust boundary) |
  *
  * Member-role enforcement for `user` actors is a separate project.
  *

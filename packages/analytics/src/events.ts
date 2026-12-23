@@ -292,6 +292,26 @@ export const Events = {
     name: "playbook_deleted",
     channel: "playbook",
   },
+  CreateAlertSource: {
+    name: "alert_source_created",
+    channel: "alert",
+  },
+  UpdateAlertSource: {
+    name: "alert_source_updated",
+    channel: "alert",
+  },
+  DeleteAlertSource: {
+    name: "alert_source_deleted",
+    channel: "alert",
+  },
+  RotateAlertSourceToken: {
+    name: "alert_source_token_rotated",
+    channel: "alert",
+  },
+  ReplayAlertEvent: {
+    name: "alert_event_replayed",
+    channel: "alert",
+  },
   CreateEnvironmentVariable: {
     name: "environment_variable_created",
     channel: "environment_variable",

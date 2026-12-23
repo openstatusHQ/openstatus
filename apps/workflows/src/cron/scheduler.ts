@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/node";
 import { Cause, Effect, Fiber, Schedule } from "effect";
 
 import { runSentryCron } from "../lib/sentry";
+import { handleAlertSweepCron } from "./alert-sweep";
 import { runDowngradeTrimTick } from "./downgrade-trim";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
@@ -75,8 +76,8 @@ export type ScheduledTask = {
  * compare-and-swap as a live check, retention deletes and the stale-delivery
  * reconciliation are idempotent, each incident reminder window is claimed in
  * Redis before it is sent, a downgrade trim claims its grace row by deleting
- * it, and the uptime freeze writes one write-once row per
- * monitor and month.
+ * it, the alert sweep resolves an alert only while it is firing, and the
+ * uptime freeze writes one write-once row per monitor and month.
  */
 export const SCHEDULED_TASKS: ScheduledTask[] = [
   {
@@ -133,6 +134,11 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "incident-reminders",
     expression: "*/10 * * * *",
     run: runIncidentRemindersTick,
+  },
+  {
+    name: "alert-sweep",
+    expression: "*/5 * * * *",
+    run: handleAlertSweepCron,
   },
   {
     name: "downgrade-trim",

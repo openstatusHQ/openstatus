@@ -276,6 +276,25 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
+const alertSourceActions = [
+  action("alert_source.create", "alert_source", intId),
+  action("alert_source.update", "alert_source", intId),
+  action("alert_source.delete", "alert_source", intId),
+] as const;
+
+// `update` covers a resolve, by the sender or by expiry; nothing deletes one.
+const alertRecordActions = [
+  action("alert.create", "alert", intId),
+  action("alert.update", "alert", intId),
+] as const;
+
+// Only replays: a received event is the source's own log and carries no actor.
+const alertEventActions = [
+  action("alert_event.create", "alert_event", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
 const environmentVariableActions = [
   action("environment_variable.create", "environment_variable", intId),
   action("environment_variable.update", "environment_variable", intId),
@@ -335,6 +354,9 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
+  ...alertSourceActions,
+  ...alertRecordActions,
+  ...alertEventActions,
   ...environmentVariableActions,
   ...ssoActions,
 ]);

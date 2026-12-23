@@ -13,6 +13,7 @@ import { EventTypeBadgesFixture } from "./event-type-badges";
 import { FieldsFixture } from "./fields";
 import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
+import { MessageProseFixture } from "./message-prose";
 import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
 import { OptionListFixture } from "./option-list";
@@ -41,6 +42,7 @@ export const fixtures: Record<string, ComponentType> = {
   fields: FieldsFixture,
   "form-card": FormCardFixture,
   inline: InlineFixture,
+  "message-prose": MessageProseFixture,
   "month-table": MonthTableFixture,
   note: NoteFixture,
   "option-list": OptionListFixture,

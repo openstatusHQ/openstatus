@@ -17,6 +17,7 @@ type CommandSheetContext = {
   support: Record<never, never>;
   "status-report-update": { reportId: number };
   "declare-incident": Record<never, never>;
+  "alert-source": Record<never, never>;
 };
 
 export type CommandSheetName = keyof CommandSheetContext;

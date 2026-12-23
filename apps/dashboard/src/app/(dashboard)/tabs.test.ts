@@ -8,6 +8,7 @@ import { SETTINGS_TABS } from "@/config/settings";
 import { AGENT_TABS } from "./agents/constants";
 import { DEVELOPER_TABS } from "./developers/constants";
 import { MONITOR_TABS } from "./monitors/[id]/constants";
+import { ON_CALL_TABS } from "./on-call/constants";
 import { STATUS_PAGE_TABS } from "./status-pages/[id]/constants";
 
 const isGroup = (name: string) => name.startsWith("(");
@@ -55,6 +56,7 @@ const AREAS: {
   },
   { route: "agents", tabs: AGENT_TABS },
   { route: "developers", tabs: DEVELOPER_TABS },
+  { route: "on-call", tabs: ON_CALL_TABS },
   { route: "settings", tabs: SETTINGS_TABS },
 ];
 

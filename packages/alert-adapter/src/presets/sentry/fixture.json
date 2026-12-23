@@ -1,0 +1,57 @@
+{
+  "headers": {
+    "content-type": "application/json",
+    "request-id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    "sentry-hook-resource": "event_alert",
+    "sentry-hook-timestamp": "1766394840",
+    "sentry-hook-signature": "<hex hmac-sha256 of the body>"
+  },
+  "body": {
+    "action": "triggered",
+    "installation": { "uuid": "8f3b2c1a-7d6e-4f5a-9b8c-1d2e3f4a5b6c" },
+    "data": {
+      "event": {
+        "event_id": "4d8f9c2e1b7a4f3e9d6c5b4a3f2e1d0c",
+        "project": 1,
+        "release": "checkout@2.14.0",
+        "dist": null,
+        "platform": "javascript",
+        "message": "",
+        "datetime": "2026-12-22T09:14:00.000000Z",
+        "tags": [
+          ["environment", "production"],
+          ["level", "error"],
+          ["release", "checkout@2.14.0"],
+          ["url", "https://shop.example.com/checkout"]
+        ],
+        "_ref": 1,
+        "_ref_version": 2,
+        "contexts": {},
+        "culprit": "submitOrder(app/checkout/submit)",
+        "environment": "production",
+        "level": "error",
+        "location": "app/checkout/submit.ts",
+        "logger": "",
+        "metadata": {
+          "filename": "app/checkout/submit.ts",
+          "type": "TypeError",
+          "value": "Cannot read properties of undefined (reading 'total')"
+        },
+        "title": "TypeError: Cannot read properties of undefined (reading 'total')",
+        "type": "error",
+        "version": "7",
+        "url": "https://sentry.io/api/0/projects/example-org/checkout/events/4d8f9c2e1b7a4f3e9d6c5b4a3f2e1d0c/",
+        "web_url": "https://sentry.io/organizations/example-org/issues/4512345678/events/4d8f9c2e1b7a4f3e9d6c5b4a3f2e1d0c/",
+        "issue_url": "https://sentry.io/api/0/issues/4512345678/",
+        "issue_id": "4512345678"
+      },
+      "triggered_rule": "Checkout errors",
+      "issue_alert": {
+        "title": "Checkout errors",
+        "settings": [],
+        "sentry_app_id": 12345
+      }
+    },
+    "actor": { "type": "application", "id": "sentry", "name": "Sentry" }
+  }
+}

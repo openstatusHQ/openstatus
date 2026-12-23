@@ -24,6 +24,7 @@ RUN \
     --mount=type=bind,target=packages/services/package.json,source=packages/services/package.json \
     --mount=type=bind,target=packages/outbox/package.json,source=packages/outbox/package.json \
     --mount=type=bind,target=packages/webhook/package.json,source=packages/webhook/package.json \
+    --mount=type=bind,target=packages/alert-adapter/package.json,source=packages/alert-adapter/package.json \
     --mount=type=bind,target=packages/status-fetcher/package.json,source=packages/status-fetcher/package.json \
     --mount=type=bind,target=packages/subscriptions/package.json,source=packages/subscriptions/package.json \
     --mount=type=bind,target=packages/test-utils/package.json,source=packages/test-utils/package.json \

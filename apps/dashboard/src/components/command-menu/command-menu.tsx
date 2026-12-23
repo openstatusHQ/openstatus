@@ -169,7 +169,7 @@ export function CommandMenu() {
         maintenancesGroup(data.sortedMaintenances, data.pageTitleById),
         playbooksGroup(data.playbooks),
         navigationGroup(),
-        createGroup(),
+        createGroup(data.features),
         settingsGroup(),
         workspacesGroup(data.otherWorkspaces, switchWorkspace),
         helpGroup(() => {

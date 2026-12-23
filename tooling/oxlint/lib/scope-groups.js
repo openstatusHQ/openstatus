@@ -59,6 +59,7 @@ export const FOLDER_GROUP = {
   incident: "incidents",
   maintenance: "incidents",
   playbook: "incidents",
+  alert: "incidents",
   notification: "notifications",
   "page-subscriber": "subscribers",
 };
