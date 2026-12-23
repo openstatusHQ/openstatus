@@ -11,6 +11,7 @@ import {
 } from "@openstatus/db/src/schema";
 import {
   type TriggerMatchResult,
+  buildAlertSourceContext,
   createInitialState,
 } from "@openstatus/escalation";
 import { cancel, enqueue } from "@openstatus/outbox";
@@ -171,7 +172,6 @@ export async function loadAlertTriggeredEscalationPaths(
     .all();
 }
 
-// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
 export async function startEscalationForAlert(args: {
   tx: DB;
   ctx: ServiceContext;
@@ -183,6 +183,12 @@ export async function startEscalationForAlert(args: {
 }): Promise<{ started: boolean; run?: EscalationRun }> {
   const { tx, ctx, path, alert: alertRow, source, match } = args;
   if (!path.enabled || path.deletedAt !== null) {
+    console.warn("escalation path skipped during alert trigger", {
+      pathId: path.id,
+      alertId: alertRow.id,
+      enabled: path.enabled,
+      deleted: path.deletedAt !== null,
+    });
     return { started: false };
   }
 
@@ -203,14 +209,22 @@ export async function startEscalationForAlert(args: {
     summary: alertRow.description ?? null,
     severity: alertRow.severity,
     attributes: alertRow.labels ?? {},
-    source: {
-      id: source.id,
-      kind: source.kind,
-      name: source.name,
-      dedupKey: alertRow.dedupKey,
-      url: alertRow.sourceUrl ?? null,
-      triggerId: match.triggerId,
-    },
+    source: buildAlertSourceContext(
+      {
+        sourceId: source.id,
+        sourceKind: source.kind,
+        sourceName: source.name,
+        dedupKey: alertRow.dedupKey,
+        title: alertRow.title,
+        summary: alertRow.description,
+        severity: alertRow.severity,
+        sourceUrl: alertRow.sourceUrl,
+        labels: alertRow.labels ?? {},
+        triggeredAt,
+        now,
+      },
+      match.triggerId,
+    ),
     triggeredAt,
   };
 
@@ -298,7 +312,6 @@ export async function startEscalationForAlert(args: {
   return { started: true, run: created };
 }
 
-// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
 export async function syncEscalationLiveStateForAlert(args: {
   tx: DB;
   ctx: ServiceContext;
@@ -323,14 +336,29 @@ export async function syncEscalationLiveStateForAlert(args: {
   let updatedCount = 0;
 
   for (const existing of runningRuns) {
-    const mergedLiveAttributes: Record<string, unknown> = {
-      ...existing.liveAttributes,
-      ...nextLabels,
-    };
+    const rawTriggerAttrs = existing.triggerPayload.attributes;
+    const triggerAttrs =
+      rawTriggerAttrs &&
+      typeof rawTriggerAttrs === "object" &&
+      !Array.isArray(rawTriggerAttrs)
+        ? (rawTriggerAttrs as Record<string, unknown>)
+        : {};
+    const nextLiveAttributes: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(nextLabels)) {
+      if (!deepEqual(triggerAttrs[key], value)) {
+        nextLiveAttributes[key] = value;
+      }
+    }
+    for (const key of Object.keys(triggerAttrs)) {
+      if (!Object.hasOwn(nextLabels, key)) {
+        nextLiveAttributes[key] = null;
+      }
+    }
+
     const severityChanged = existing.severity !== alertRow.severity;
     const attrsChanged = !deepEqual(
       existing.liveAttributes,
-      mergedLiveAttributes,
+      nextLiveAttributes,
     );
     if (!severityChanged && !attrsChanged) continue;
 
@@ -338,7 +366,7 @@ export async function syncEscalationLiveStateForAlert(args: {
       .update(escalationRun)
       .set({
         severity: alertRow.severity,
-        liveAttributes: mergedLiveAttributes,
+        liveAttributes: nextLiveAttributes,
         updatedAt: now,
       })
       .where(
@@ -363,7 +391,7 @@ export async function syncEscalationLiveStateForAlert(args: {
       metadata: {
         alertId: alertRow.id,
         ...(severityChanged ? { severity: alertRow.severity } : {}),
-        ...(attrsChanged ? { liveAttributes: nextLabels } : {}),
+        ...(attrsChanged ? { liveAttributes: nextLiveAttributes } : {}),
       },
       createdAt: now,
     });
@@ -382,7 +410,6 @@ export async function syncEscalationLiveStateForAlert(args: {
   return updatedCount;
 }
 
-// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
 export async function resolveEscalationForAlert(args: {
   tx: DB;
   ctx: ServiceContext;

@@ -260,7 +260,6 @@ export type AlertSimulationResult =
       triggerEvaluations: TriggerEvaluation[];
     });
 
-/** Matches alert triggers first, then simulates the path with source.* populated. */
 export async function simulateAlertAgainstPath(
   definition: EscalationPathDefinition,
   signal: AlertTriggerSignal,

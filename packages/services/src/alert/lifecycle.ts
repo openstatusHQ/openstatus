@@ -19,6 +19,7 @@ import {
   startEscalationForAlert,
   syncEscalationLiveStateForAlert,
 } from "../escalation/internal";
+import { isRetryableDbError } from "../retry";
 import type { EscalationPath } from "../types";
 
 type Signal<A extends NativeAlert = NativeAlert> = {
@@ -79,18 +80,27 @@ async function triggerMatchingPaths(args: {
   const signal = toAlertTriggerSignal(args.source, args.alert, args.now);
   let started = 0;
   for (const path of args.candidatePaths) {
-    const match = await matchEscalationTriggers(path.definition, signal);
-    if (!match.matched) continue;
-    const res = await startEscalationForAlert({
-      tx: args.tx,
-      ctx: args.ctx,
-      path,
-      alert: args.alert,
-      source: args.source,
-      match,
-      now: args.now,
-    });
-    if (res.started) started += 1;
+    try {
+      const match = await matchEscalationTriggers(path.definition, signal);
+      if (!match.matched) continue;
+      const res = await startEscalationForAlert({
+        tx: args.tx,
+        ctx: args.ctx,
+        path,
+        alert: args.alert,
+        source: args.source,
+        match,
+        now: args.now,
+      });
+      if (res.started) started += 1;
+    } catch (err) {
+      if (isRetryableDbError(err)) throw err;
+      console.warn("escalation alert trigger failed", {
+        pathId: path.id,
+        alertId: args.alert.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
   return started;
 }

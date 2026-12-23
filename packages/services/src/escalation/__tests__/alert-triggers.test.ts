@@ -1,8 +1,9 @@
-import { and, db, eq } from "@openstatus/db";
+import { and, db, eq, sql } from "@openstatus/db";
 import {
   type AlertSource,
   alert,
   alertSource,
+  escalationPath,
   escalationRun,
   notification,
   outbox,
@@ -197,7 +198,6 @@ describe("alert triggers -> escalation integration", () => {
         `Own Webhook (webhook, #${ownSource.id})`,
       );
 
-      // Removing triggers clears hasAlertTriggers
       const cleared = await updateEscalationPath({
         ctx: c,
         input: {
@@ -394,10 +394,10 @@ describe("alert triggers -> escalation integration", () => {
       const allRun = runs[0];
       if (!allRun) throw new Error("Expected initial run");
 
-      // Repeat upgrading to critical -> syncs live state on allRun AND late-triggers criticalPath
+      // Severity-only update must not copy unchanged trigger labels into liveAttributes
       const upRes = await sendAlert(tx, source, {
         severity: "critical",
-        labels: { env: "prod", owner: "payments" },
+        labels: { env: "prod" },
       });
       expect(upRes?.escalationsStarted).toBe(1);
 
@@ -408,20 +408,43 @@ describe("alert triggers -> escalation integration", () => {
         .all();
       expect(runs).toHaveLength(2);
       const critRun = runs.find((r) => r.pathId === criticalPath.id);
-      const allRunAfter = runs.find((r) => r.id === allRun.id);
-      if (!critRun || !allRunAfter) {
+      const allRunAfterSev = runs.find((r) => r.id === allRun.id);
+      if (!critRun || !allRunAfterSev) {
         throw new Error("Expected both critical and all runs");
       }
-      expect(allRunAfter.severity).toBe("critical");
-      expect(allRunAfter.liveAttributes).toEqual({
-        env: "prod",
-        owner: "payments",
-      });
-      const events = await listEscalationRunEvents({
+      expect(allRunAfterSev.severity).toBe("critical");
+      expect(allRunAfterSev.liveAttributes).toEqual({});
+      const sevEvents = await listEscalationRunEvents({
         ctx: c,
         input: { runId: allRun.id },
       });
-      expect(events.some((e) => e.type === "live_state_updated")).toBe(true);
+      const sevEvent = sevEvents.find((e) => e.type === "live_state_updated");
+      expect(sevEvent).toBeDefined();
+      expect(sevEvent?.metadata).not.toHaveProperty("liveAttributes");
+
+      // Added label records only the diff; removing it clears it; removing an initial label tombstones it as null
+      await sendAlert(tx, source, {
+        severity: "critical",
+        labels: { env: "prod", owner: "payments" },
+      });
+      const allRunWithOwner = await tx
+        .select()
+        .from(escalationRun)
+        .where(eq(escalationRun.id, allRun.id))
+        .get();
+      expect(allRunWithOwner?.liveAttributes).toEqual({ owner: "payments" });
+
+      await sendAlert(tx, source, {
+        severity: "critical",
+        labels: {},
+      });
+      const allRunCleared = await tx
+        .select()
+        .from(escalationRun)
+        .where(eq(escalationRun.id, allRun.id))
+        .get();
+      expect(allRunCleared?.liveAttributes).toEqual({ env: null });
+      expect(allRunCleared?.triggerPayload.attributes).toEqual({ env: "prod" });
 
       // Human cancels critRun; repeat downgrading to minor does NOT cancel allRun and does NOT restart critRun
       await cancelEscalationRun({ ctx: c, input: { runId: critRun.id } });
@@ -550,6 +573,19 @@ describe("alert triggers -> escalation integration", () => {
         .all();
       expect(a2Runs.length).toBe(2);
       expect(a2Runs.every((r) => r.status === "resolved")).toBe(true);
+      for (const run of a2Runs) {
+        const pending = await tx
+          .select()
+          .from(outbox)
+          .where(
+            and(
+              eq(outbox.subjectKey, escalationRunSubjectKey(run.id)),
+              eq(outbox.deliveryStatus, "pending"),
+            ),
+          )
+          .all();
+        expect(pending).toHaveLength(0);
+      }
     });
   });
 
@@ -593,12 +629,54 @@ describe("alert triggers -> escalation integration", () => {
         },
       });
 
+      const corruptPath = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "Corrupt Path",
+          slug: "corrupt-alert-path",
+          definition: {
+            schemaVersion: 1,
+            triggers: [
+              { id: "c1", type: "alert_source", sourceIds: [activeSource.id] },
+            ],
+            steps: notifyStep(),
+          },
+        },
+      });
+      await tx
+        .update(escalationPath)
+        .set({
+          definition: sql`'{"schemaVersion":1,"triggers":[{"id":"c1","type":"alert_source"}],"steps":null}'`,
+        })
+        .where(eq(escalationPath.id, corruptPath.id));
+
+      const healthyPath = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "Healthy Path",
+          slug: "healthy-alert-path",
+          definition: {
+            schemaVersion: 1,
+            triggers: [
+              { id: "h1", type: "alert_source", sourceIds: [activeSource.id] },
+            ],
+            steps: notifyStep(),
+          },
+        },
+      });
+
       await tx.delete(alertSource).where(eq(alertSource.id, deletedSource.id));
 
       const res = await sendAlert(tx, activeSource, { severity: "critical" });
       expect(res?.status).toBe("processed");
       expect(res?.result?.opened).toBe(1);
-      expect(res?.escalationsStarted).toBeUndefined();
+      expect(res?.escalationsStarted).toBe(1);
+      const startedRuns = await tx
+        .select()
+        .from(escalationRun)
+        .where(eq(escalationRun.workspaceId, ctx.workspace.id))
+        .all();
+      expect(startedRuns.map((r) => r.pathId)).toEqual([healthyPath.id]);
     });
   });
 });
