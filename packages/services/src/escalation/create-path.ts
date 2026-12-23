@@ -14,14 +14,13 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
-import { ConflictError, ValidationError } from "../errors";
+import { ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
 import {
   assertAlertSourcesInWorkspace,
   assertNotificationsInWorkspace,
   formatValidationErrors,
-  isUniqueConstraintError,
 } from "./internal";
 import {
   type CreateEscalationPathInput,
@@ -54,32 +53,21 @@ export async function createEscalationPath(args: {
   return withTransaction(ctx, async (tx) => {
     await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
     await assertAlertSourcesInWorkspace(tx, ctx.workspace.id, sourceIds);
-    let created: EscalationPath | undefined;
-    try {
-      created = await tx
-        .insert(escalationPath)
-        .values({
-          workspaceId: ctx.workspace.id,
-          name: parsed.name,
-          slug: parsed.slug,
-          description: parsed.description ?? null,
-          enabled: parsed.enabled ?? true,
-          hasAlertTriggers,
-          definition: normalized,
-          version: 1,
-          createdBy: userId,
-          updatedBy: userId,
-        })
-        .returning()
-        .get();
-    } catch (err) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError(
-          `Escalation path slug "${parsed.slug}" already exists in workspace`,
-        );
-      }
-      throw err;
-    }
+    const created = await tx
+      .insert(escalationPath)
+      .values({
+        workspaceId: ctx.workspace.id,
+        name: parsed.name,
+        description: parsed.description ?? null,
+        enabled: parsed.enabled ?? true,
+        hasAlertTriggers,
+        definition: normalized,
+        version: 1,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning()
+      .get();
 
     if (!created) {
       throw new Error("Failed to insert escalation path");

@@ -15,7 +15,7 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
+import { NotFoundError, ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
 import {
@@ -23,7 +23,6 @@ import {
   assertNotificationsInWorkspace,
   formatValidationErrors,
   getEscalationPathInWorkspace,
-  isUniqueConstraintError,
 } from "./internal";
 import {
   type UpdateEscalationPathInput,
@@ -80,44 +79,33 @@ export async function updateEscalationPath(args: {
         ? hasAlertSourceTriggers(normalizedDef)
         : existing.hasAlertTriggers;
 
-    let updated: EscalationPath | undefined;
-    try {
-      updated = await tx
-        .update(escalationPath)
-        .set({
-          ...(parsed.name !== undefined ? { name: parsed.name } : {}),
-          ...(parsed.slug !== undefined ? { slug: parsed.slug } : {}),
-          ...(parsed.description !== undefined
-            ? { description: parsed.description }
-            : {}),
-          ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
-          ...(normalizedDef !== undefined
-            ? {
-                definition: normalizedDef,
-                hasAlertTriggers: nextHasAlertTriggers,
-              }
-            : {}),
-          version: nextVersion,
-          updatedBy: userId,
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(escalationPath.id, existing.id),
-            eq(escalationPath.workspaceId, ctx.workspace.id),
-            isNull(escalationPath.deletedAt),
-          ),
-        )
-        .returning()
-        .get();
-    } catch (err) {
-      if (isUniqueConstraintError(err)) {
-        throw new ConflictError(
-          `Escalation path slug "${parsed.slug}" already exists in workspace`,
-        );
-      }
-      throw err;
-    }
+    const updated = await tx
+      .update(escalationPath)
+      .set({
+        ...(parsed.name !== undefined ? { name: parsed.name } : {}),
+        ...(parsed.description !== undefined
+          ? { description: parsed.description }
+          : {}),
+        ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
+        ...(normalizedDef !== undefined
+          ? {
+              definition: normalizedDef,
+              hasAlertTriggers: nextHasAlertTriggers,
+            }
+          : {}),
+        version: nextVersion,
+        updatedBy: userId,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(escalationPath.id, existing.id),
+          eq(escalationPath.workspaceId, ctx.workspace.id),
+          isNull(escalationPath.deletedAt),
+        ),
+      )
+      .returning()
+      .get();
 
     if (!updated) {
       throw new NotFoundError("escalation_path", parsed.id);

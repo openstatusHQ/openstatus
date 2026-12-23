@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "04305e8f-1027-436b-b467-4def57b8fd48",
+  "id": "5a6175e8-6a4b-4417-ae2a-1a7321f22bae",
   "prevId": "f2b33a44-578f-42f7-98d5-1392d06eea43",
   "tables": {
     "workspace": {
@@ -8991,13 +8991,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "slug": {
-          "name": "slug",
-          "type": "text(128)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "description": {
           "name": "description",
           "type": "text",
@@ -9075,15 +9068,6 @@
         }
       },
       "indexes": {
-        "escalation_path_workspace_slug_idx": {
-          "name": "escalation_path_workspace_slug_idx",
-          "columns": [
-            "workspace_id",
-            "slug"
-          ],
-          "isUnique": true,
-          "where": "\"escalation_path\".\"deleted_at\" IS NULL"
-        },
         "escalation_path_workspace_id_idx": {
           "name": "escalation_path_workspace_id_idx",
           "columns": [

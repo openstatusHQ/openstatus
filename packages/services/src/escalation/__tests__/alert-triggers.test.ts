@@ -151,7 +151,6 @@ describe("alert triggers -> escalation integration", () => {
           ctx: c,
           input: {
             name: "Cross WS",
-            slug: "cross-ws-src",
             definition: {
               schemaVersion: 1,
               triggers: [{ type: "alert_source", sourceIds: [otherSource.id] }],
@@ -165,7 +164,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Alert Path",
-          slug: "alert-path-desc",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -218,7 +216,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Team On-Call",
-          slug: "team-oncall-fanout",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -259,7 +256,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Exec P1",
-          slug: "exec-p1-fanout",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -283,7 +279,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Sentry Only",
-          slug: "sentry-only-fanout",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -342,7 +337,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "All Severities",
-          slug: "all-sev-upgrade",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -357,7 +351,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Critical Only",
-          slug: "crit-only-upgrade",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -477,7 +470,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "P1",
-          slug: "resolve-p1",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -491,7 +483,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "P2",
-          slug: "resolve-p2",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -599,7 +590,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Disabled Path",
-          slug: "disabled-alert-path",
           enabled: false,
           definition: {
             schemaVersion: 1,
@@ -614,7 +604,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Stale Source Path",
-          slug: "stale-source-path",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -633,7 +622,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Corrupt Path",
-          slug: "corrupt-alert-path",
           definition: {
             schemaVersion: 1,
             triggers: [
@@ -654,7 +642,6 @@ describe("alert triggers -> escalation integration", () => {
         ctx: c,
         input: {
           name: "Healthy Path",
-          slug: "healthy-alert-path",
           definition: {
             schemaVersion: 1,
             triggers: [

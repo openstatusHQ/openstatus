@@ -254,7 +254,7 @@ describe("escalation outbox runtime integration", () => {
 
     const path = await createEscalationPath({
       ctx,
-      input: { name: "Happy Path", slug: "happy-path", definition: def },
+      input: { name: "Happy Path", definition: def },
     });
     const { run } = await triggerEscalation({
       ctx,
@@ -319,7 +319,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Multi Notify",
-        slug: "multi-notify",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -359,7 +358,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Schedule Error",
-        slug: "schedule-error",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -474,7 +472,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Classify Path",
-        slug: "classify-path",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -572,7 +569,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Repeat Path",
-        slug: "repeat-path",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -626,7 +622,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Dead Path",
-        slug: "dead-path",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -706,7 +701,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Guards",
-        slug: "guards",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -779,7 +773,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Missing & Structured",
-        slug: "missing-structured",
         definition: {
           schemaVersion: 1,
           steps: [
@@ -878,7 +871,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "Critical Prod",
-        slug: "critical-prod",
         definition: {
           schemaVersion: 1,
           triggers: [
@@ -929,7 +921,6 @@ describe("escalation outbox runtime integration", () => {
       ctx,
       input: {
         name: "All Alerts",
-        slug: "all-alerts",
         definition: {
           schemaVersion: 1,
           triggers: [

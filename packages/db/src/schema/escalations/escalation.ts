@@ -24,7 +24,6 @@ export const escalationPath = sqliteTable(
       .notNull()
       .references(() => workspace.id, { onDelete: "cascade" }),
     name: text("name", { length: 256 }).notNull(),
-    slug: text("slug", { length: 128 }).notNull(),
     description: text("description"),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
     hasAlertTriggers: integer("has_alert_triggers", { mode: "boolean" })
@@ -49,9 +48,6 @@ export const escalationPath = sqliteTable(
     deletedAt: integer("deleted_at", { mode: "timestamp" }),
   },
   (t) => [
-    uniqueIndex("escalation_path_workspace_slug_idx")
-      .on(t.workspaceId, t.slug)
-      .where(sql`${t.deletedAt} IS NULL`),
     index("escalation_path_workspace_id_idx")
       .on(t.workspaceId)
       .where(sql`${t.deletedAt} IS NULL`),

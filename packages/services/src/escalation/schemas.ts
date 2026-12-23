@@ -1,8 +1,5 @@
 import { escalationRunStatus } from "@openstatus/db/src/schema";
-import {
-  NODE_ID_REGEX,
-  escalationPathDefinitionSchema,
-} from "@openstatus/escalation";
+import { escalationPathDefinitionSchema } from "@openstatus/escalation";
 import { z } from "zod";
 
 const isoTimestampSchema = z
@@ -14,13 +11,6 @@ const isoTimestampSchema = z
 
 export const createEscalationPathInputSchema = z.object({
   name: z.string().trim().min(1).max(256),
-  slug: z
-    .string()
-    .trim()
-    .regex(
-      NODE_ID_REGEX,
-      "Slug must match /^[a-z0-9][a-z0-9_-]{0,63}$/ (lowercase slug, max 64 chars)",
-    ),
   description: z.string().max(2000).nullable().optional(),
   enabled: z.boolean().optional(),
   definition: escalationPathDefinitionSchema,
@@ -32,7 +22,6 @@ export type CreateEscalationPathInput = z.infer<
 export const updateEscalationPathInputSchema = z.object({
   id: z.number().int().positive(),
   name: z.string().trim().min(1).max(256).optional(),
-  slug: z.string().trim().regex(NODE_ID_REGEX).optional(),
   description: z.string().max(2000).nullable().optional(),
   enabled: z.boolean().optional(),
   definition: escalationPathDefinitionSchema.optional(),

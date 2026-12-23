@@ -157,7 +157,6 @@ describe("feature flag & scopes", () => {
         ctx: readKey,
         input: {
           name: "Denied",
-          slug: "denied-read",
           definition: sampleDef(channelId),
         },
       }),
@@ -167,7 +166,6 @@ describe("feature flag & scopes", () => {
         ctx: otherGroupKey,
         input: {
           name: "Denied",
-          slug: "denied-group",
           definition: sampleDef(channelId),
         },
       }),
@@ -243,7 +241,6 @@ describe("escalation path CRUD & dryRun", () => {
           ctx: c,
           input: {
             name: "Cross WS",
-            slug: "cross-ws-path",
             definition: sampleDef(otherChannelId),
           },
         }),
@@ -253,7 +250,6 @@ describe("escalation path CRUD & dryRun", () => {
         ctx: c,
         input: {
           name: "Primary On-Call",
-          slug: "primary-oncall",
           description: "Main escalation",
           definition: sampleDef(channelId),
         },
@@ -369,7 +365,6 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: {
           name: "Lifecycle Path",
-          slug: "lifecycle-path",
           definition: sampleDef(channelId),
         },
       });
@@ -537,7 +532,6 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: {
           name: "Cancel Path",
-          slug: "cancel-path",
           definition: sampleDef(channelId),
         },
       });
@@ -571,7 +565,6 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: {
           name: "Runtime Path",
-          slug: "runtime-path",
           definition: sampleDef(channelId),
         },
       });
@@ -741,7 +734,6 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: {
           name: "Stale Path",
-          slug: "stale-path",
           definition: sampleDef(channelId),
         },
       });
