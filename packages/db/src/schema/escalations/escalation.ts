@@ -26,9 +26,6 @@ export const escalationPath = sqliteTable(
     name: text("name", { length: 256 }).notNull(),
     description: text("description"),
     enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
-    hasAlertTriggers: integer("has_alert_triggers", { mode: "boolean" })
-      .notNull()
-      .default(false),
     definition: text("definition", { mode: "json" })
       .$type<NormalizedEscalationPathDefinition>()
       .notNull(),
@@ -51,11 +48,6 @@ export const escalationPath = sqliteTable(
     index("escalation_path_workspace_id_idx")
       .on(t.workspaceId)
       .where(sql`${t.deletedAt} IS NULL`),
-    index("escalation_path_workspace_alert_triggers_idx")
-      .on(t.workspaceId)
-      .where(
-        sql`${t.deletedAt} IS NULL AND ${t.enabled} = 1 AND ${t.hasAlertTriggers} = 1`,
-      ),
   ],
 );
 

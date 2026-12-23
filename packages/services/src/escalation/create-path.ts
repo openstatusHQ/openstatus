@@ -2,7 +2,6 @@ import { escalationPath } from "@openstatus/db/src/schema";
 import {
   extractAlertSourceIds,
   extractChannelNotificationIds,
-  hasAlertSourceTriggers,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -47,7 +46,6 @@ export async function createEscalationPath(args: {
 
   const channelIds = extractChannelNotificationIds(normalized);
   const sourceIds = extractAlertSourceIds(normalized);
-  const hasAlertTriggers = hasAlertSourceTriggers(normalized);
   const userId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
@@ -60,7 +58,6 @@ export async function createEscalationPath(args: {
         name: parsed.name,
         description: parsed.description ?? null,
         enabled: parsed.enabled ?? true,
-        hasAlertTriggers,
         definition: normalized,
         version: 1,
         createdBy: userId,

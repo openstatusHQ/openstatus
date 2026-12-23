@@ -3,7 +3,6 @@ import { escalationPath } from "@openstatus/db/src/schema";
 import {
   extractAlertSourceIds,
   extractChannelNotificationIds,
-  hasAlertSourceTriggers,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -74,10 +73,6 @@ export async function updateEscalationPath(args: {
     const nextVersion = definitionChanged
       ? existing.version + 1
       : existing.version;
-    const nextHasAlertTriggers =
-      normalizedDef !== undefined
-        ? hasAlertSourceTriggers(normalizedDef)
-        : existing.hasAlertTriggers;
 
     const updated = await tx
       .update(escalationPath)
@@ -87,12 +82,7 @@ export async function updateEscalationPath(args: {
           ? { description: parsed.description }
           : {}),
         ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
-        ...(normalizedDef !== undefined
-          ? {
-              definition: normalizedDef,
-              hasAlertTriggers: nextHasAlertTriggers,
-            }
-          : {}),
+        ...(normalizedDef !== undefined ? { definition: normalizedDef } : {}),
         version: nextVersion,
         updatedBy: userId,
         updatedAt: new Date(),

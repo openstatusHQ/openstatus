@@ -4,7 +4,6 @@ CREATE TABLE `escalation_path` (
 	`name` text(256) NOT NULL,
 	`description` text,
 	`enabled` integer DEFAULT true NOT NULL,
-	`has_alert_triggers` integer DEFAULT false NOT NULL,
 	`definition` text NOT NULL,
 	`version` integer DEFAULT 1 NOT NULL,
 	`created_by` integer,
@@ -18,7 +17,6 @@ CREATE TABLE `escalation_path` (
 );
 --> statement-breakpoint
 CREATE INDEX `escalation_path_workspace_id_idx` ON `escalation_path` (`workspace_id`) WHERE "escalation_path"."deleted_at" IS NULL;--> statement-breakpoint
-CREATE INDEX `escalation_path_workspace_alert_triggers_idx` ON `escalation_path` (`workspace_id`) WHERE "escalation_path"."deleted_at" IS NULL AND "escalation_path"."enabled" = 1 AND "escalation_path"."has_alert_triggers" = 1;--> statement-breakpoint
 CREATE TABLE `escalation_run` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`workspace_id` integer NOT NULL,

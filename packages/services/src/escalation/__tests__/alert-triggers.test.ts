@@ -33,6 +33,7 @@ import {
   resolveEscalationRun,
   updateEscalationPath,
 } from "../index";
+import { loadAlertTriggeredEscalationPaths } from "../internal";
 
 let ctx: ServiceContext;
 let otherCtx: ServiceContext;
@@ -140,7 +141,7 @@ function notifyStep(id = "n1"): EscalationPathDefinition["steps"] {
 }
 
 describe("alert triggers -> escalation integration", () => {
-  test("validates alert source ownership, maintains hasAlertTriggers, and describes Triggers", async () => {
+  test("validates alert source ownership, loads alert-triggered paths from definition, and describes Triggers", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       const ownSource = await passthroughSource(tx, ctx, "Own Webhook");
@@ -184,7 +185,11 @@ describe("alert triggers -> escalation integration", () => {
           },
         },
       });
-      expect(created.hasAlertTriggers).toBe(true);
+      expect(
+        (await loadAlertTriggeredEscalationPaths(tx, ctx.workspace.id)).map(
+          (p) => p.id,
+        ),
+      ).toEqual([created.id]);
 
       const fetched = await getEscalationPath({
         ctx: c,
@@ -203,7 +208,11 @@ describe("alert triggers -> escalation integration", () => {
           definition: { schemaVersion: 1, steps: notifyStep() },
         },
       });
-      expect(cleared.hasAlertTriggers).toBe(false);
+      expect(
+        (await loadAlertTriggeredEscalationPaths(tx, ctx.workspace.id)).some(
+          (p) => p.id === cleared.id,
+        ),
+      ).toBe(false);
     });
   });
 

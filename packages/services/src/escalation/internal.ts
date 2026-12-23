@@ -13,6 +13,7 @@ import {
   type TriggerMatchResult,
   buildAlertSourceContext,
   createInitialState,
+  hasAlertSourceTriggers,
 } from "@openstatus/escalation";
 import { cancel, enqueue } from "@openstatus/outbox";
 
@@ -157,7 +158,7 @@ export async function loadAlertTriggeredEscalationPaths(
   db: DB,
   workspaceId: number,
 ): Promise<EscalationPath[]> {
-  return db
+  const rows = await db
     .select()
     .from(escalationPath)
     .where(
@@ -165,11 +166,11 @@ export async function loadAlertTriggeredEscalationPaths(
         eq(escalationPath.workspaceId, workspaceId),
         isNull(escalationPath.deletedAt),
         eq(escalationPath.enabled, true),
-        eq(escalationPath.hasAlertTriggers, true),
       ),
     )
     .orderBy(asc(escalationPath.id))
     .all();
+  return rows.filter((row) => hasAlertSourceTriggers(row.definition));
 }
 
 export async function startEscalationForAlert(args: {

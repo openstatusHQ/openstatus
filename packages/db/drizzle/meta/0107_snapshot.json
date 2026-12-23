@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5a6175e8-6a4b-4417-ae2a-1a7321f22bae",
+  "id": "68a00b69-02b1-47af-acb9-f1ca03b5d39e",
   "prevId": "f2b33a44-578f-42f7-98d5-1392d06eea43",
   "tables": {
     "workspace": {
@@ -9006,14 +9006,6 @@
           "autoincrement": false,
           "default": true
         },
-        "has_alert_triggers": {
-          "name": "has_alert_triggers",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "definition": {
           "name": "definition",
           "type": "text",
@@ -9075,14 +9067,6 @@
           ],
           "isUnique": false,
           "where": "\"escalation_path\".\"deleted_at\" IS NULL"
-        },
-        "escalation_path_workspace_alert_triggers_idx": {
-          "name": "escalation_path_workspace_alert_triggers_idx",
-          "columns": [
-            "workspace_id"
-          ],
-          "isUnique": false,
-          "where": "\"escalation_path\".\"deleted_at\" IS NULL AND \"escalation_path\".\"enabled\" = 1 AND \"escalation_path\".\"has_alert_triggers\" = 1"
         }
       },
       "foreignKeys": {
