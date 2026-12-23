@@ -34,7 +34,7 @@ export async function triggerEscalation(args: {
 }): Promise<TriggerEscalationResult> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = triggerEscalationInputSchema.parse(args.input);
   const now = new Date();

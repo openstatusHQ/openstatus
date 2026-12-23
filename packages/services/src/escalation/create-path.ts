@@ -31,7 +31,7 @@ export async function createEscalationPath(args: {
 }): Promise<EscalationPath> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = createEscalationPathInputSchema.parse(args.input);
   const normalized = normalizeEscalationPath(parsed.definition);

@@ -23,7 +23,7 @@ export async function getEscalationPath(args: {
 }): Promise<EscalationPathWithDescription> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = getEscalationPathInputSchema.parse(args.input);
   const db = getReadDb(ctx);

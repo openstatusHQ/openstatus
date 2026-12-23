@@ -24,7 +24,7 @@ export async function dryRunEscalationPath(args: {
 }): Promise<SimulationResult> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = dryRunEscalationPathInputSchema.parse(args.input);
   const db = getReadDb(ctx);

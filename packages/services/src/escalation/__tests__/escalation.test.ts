@@ -53,7 +53,7 @@ let savedFeatures: string | undefined;
 beforeAll(async () => {
   const processEnv: Record<string, string | undefined> = process.env;
   savedFeatures = processEnv.OPENSTATUS_FEATURES;
-  processEnv.OPENSTATUS_FEATURES = "oncall";
+  processEnv.OPENSTATUS_FEATURES = "alerts";
 
   const team = await createWorkspaceFixture("team");
   userId = team.userId;
@@ -122,7 +122,7 @@ function sampleDef(notificationId: number): EscalationPathDefinition {
 }
 
 describe("feature flag & scopes", () => {
-  test("rejects escalation verbs when oncall feature is disabled", async () => {
+  test("rejects escalation verbs when alerts feature is disabled", async () => {
     const processEnv: Record<string, string | undefined> = process.env;
     const prev = processEnv.OPENSTATUS_FEATURES;
     delete processEnv.OPENSTATUS_FEATURES;

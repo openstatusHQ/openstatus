@@ -10,7 +10,7 @@ export async function resolveEscalationRun(args: {
   input: TransitionEscalationRunInput;
 }): Promise<EscalationRun> {
   requireScope(args.ctx, "incidents:write");
-  requireFeature(args.ctx, "oncall");
+  requireFeature(args.ctx, "alerts");
   return transitionEscalationRun({
     ...args,
     targetStatus: "resolved",

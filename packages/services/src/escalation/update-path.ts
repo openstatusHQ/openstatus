@@ -33,7 +33,7 @@ export async function updateEscalationPath(args: {
 }): Promise<EscalationPath> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = updateEscalationPathInputSchema.parse(args.input);
   const userId = tryGetActorUserId(ctx.actor);

@@ -19,7 +19,7 @@ export async function updateEscalationRunLiveState(args: {
 }): Promise<EscalationRun> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = updateEscalationRunLiveStateInputSchema.parse(args.input);
   const now = new Date();

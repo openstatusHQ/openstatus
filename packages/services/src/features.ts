@@ -3,7 +3,7 @@ import { ForbiddenError } from "./errors";
 import type { Workspace } from "./types";
 
 const featureWorkspaces = {
-  oncall: [],
+  alerts: [1],
 } satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;

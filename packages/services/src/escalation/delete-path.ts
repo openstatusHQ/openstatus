@@ -20,7 +20,7 @@ export async function deleteEscalationPath(args: {
 }): Promise<EscalationPath> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = deleteEscalationPathInputSchema.parse(args.input);
   const userId = tryGetActorUserId(ctx.actor);

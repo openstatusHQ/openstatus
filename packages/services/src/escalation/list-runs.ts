@@ -16,7 +16,7 @@ export async function listEscalationRuns(args: {
 }): Promise<EscalationRun[]> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = listEscalationRunsInputSchema.parse(args.input);
   const db = getReadDb(ctx);

@@ -13,7 +13,7 @@ export async function listEscalationPaths(args: {
 }): Promise<EscalationPath[]> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
-  requireFeature(ctx, "oncall");
+  requireFeature(ctx, "alerts");
 
   const parsed = listEscalationPathsInputSchema.parse(args.input);
   const db = getReadDb(ctx);
