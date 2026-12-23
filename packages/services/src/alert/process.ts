@@ -13,12 +13,14 @@ import {
 } from "@openstatus/db/src/schema";
 
 import { type DB, withTransaction } from "../context";
+import { loadAlertTriggeredEscalationPaths } from "../escalation/internal";
 import { alertSourceContext, sourceMapping } from "./internal";
 import { applyNativeAlert } from "./lifecycle";
 
 export type ProcessAlertEventResult = {
   status: AlertEventStatus;
   result: AlertEventResult | null;
+  escalationsStarted?: number;
 };
 
 // oxlint-disable-next-line openstatus/services-mutation-guards -- ingest bookkeeping on the event row, not audited
@@ -108,6 +110,11 @@ export async function processAlertEvent(args: {
       resolved: 0,
       ignored: mapped.ignored,
     };
+    const candidatePaths = await loadAlertTriggeredEscalationPaths(
+      tx,
+      source.workspaceId,
+    );
+    const escalations = { started: 0 };
     for (const native of mapped.alerts) {
       const outcome = await applyNativeAlert({
         tx,
@@ -118,6 +125,8 @@ export async function processAlertEvent(args: {
           receivedAt: event.receivedAt,
           alert: native,
         },
+        candidatePaths,
+        escalations,
       });
       counts[outcome] += 1;
     }
@@ -125,7 +134,7 @@ export async function processAlertEvent(args: {
       .update(alertEvent)
       .set({ result: counts })
       .where(eq(alertEvent.id, event.id));
-    return counts;
+    return { counts, escalationsStarted: escalations.started };
   });
   if (!result) {
     const current = await db
@@ -135,5 +144,11 @@ export async function processAlertEvent(args: {
       .get();
     return current ?? null;
   }
-  return { status: "processed", result };
+  return {
+    status: "processed",
+    result: result.counts,
+    ...(result.escalationsStarted > 0
+      ? { escalationsStarted: result.escalationsStarted }
+      : {}),
+  };
 }

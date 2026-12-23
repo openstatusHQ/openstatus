@@ -1,7 +1,9 @@
 import { and, eq, isNull } from "@openstatus/db";
 import { escalationPath } from "@openstatus/db/src/schema";
 import {
+  extractAlertSourceIds,
   extractChannelNotificationIds,
+  hasAlertSourceTriggers,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -17,6 +19,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
 import {
+  assertAlertSourcesInWorkspace,
   assertNotificationsInWorkspace,
   formatValidationErrors,
   getEscalationPathInWorkspace,
@@ -62,6 +65,8 @@ export async function updateEscalationPath(args: {
     if (normalizedDef !== undefined) {
       const channelIds = extractChannelNotificationIds(normalizedDef);
       await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
+      const sourceIds = extractAlertSourceIds(normalizedDef);
+      await assertAlertSourcesInWorkspace(tx, ctx.workspace.id, sourceIds);
     }
 
     const definitionChanged =
@@ -70,6 +75,10 @@ export async function updateEscalationPath(args: {
     const nextVersion = definitionChanged
       ? existing.version + 1
       : existing.version;
+    const nextHasAlertTriggers =
+      normalizedDef !== undefined
+        ? hasAlertSourceTriggers(normalizedDef)
+        : existing.hasAlertTriggers;
 
     let updated: EscalationPath | undefined;
     try {
@@ -82,7 +91,12 @@ export async function updateEscalationPath(args: {
             ? { description: parsed.description }
             : {}),
           ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
-          ...(normalizedDef !== undefined ? { definition: normalizedDef } : {}),
+          ...(normalizedDef !== undefined
+            ? {
+                definition: normalizedDef,
+                hasAlertTriggers: nextHasAlertTriggers,
+              }
+            : {}),
           version: nextVersion,
           updatedBy: userId,
           updatedAt: new Date(),

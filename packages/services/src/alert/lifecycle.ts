@@ -5,10 +5,21 @@ import {
   type NativeAlert,
   alert,
 } from "@openstatus/db/src/schema";
+import {
+  type AlertTriggerSignal,
+  matchEscalationTriggers,
+} from "@openstatus/escalation";
 
-import { emitAudit } from "../audit";
+import { deepEqual, emitAudit } from "../audit/emit";
 import type { DB, ServiceContext } from "../context";
 import { InternalServiceError } from "../errors";
+import {
+  loadAlertTriggeredEscalationPaths,
+  resolveEscalationForAlert,
+  startEscalationForAlert,
+  syncEscalationLiveStateForAlert,
+} from "../escalation/internal";
+import type { EscalationPath } from "../types";
 
 type Signal<A extends NativeAlert = NativeAlert> = {
   eventId: number;
@@ -36,12 +47,62 @@ function firstSeenAt(signal: Signal): Date {
 
 type AlertOutcome = "opened" | "updated" | "resolved" | "ignored";
 
+function toAlertTriggerSignal(
+  source: AlertSource,
+  alertRow: Alert,
+  now: Date,
+): AlertTriggerSignal {
+  return {
+    sourceId: source.id,
+    sourceKind: source.kind,
+    sourceName: source.name,
+    dedupKey: alertRow.dedupKey,
+    title: alertRow.title,
+    summary: alertRow.description,
+    severity: alertRow.severity,
+    sourceUrl: alertRow.sourceUrl,
+    labels: alertRow.labels ?? {},
+    triggeredAt: alertRow.firstSeenAt.toISOString(),
+    now,
+  };
+}
+
+async function triggerMatchingPaths(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  source: AlertSource;
+  alert: Alert;
+  candidatePaths: readonly EscalationPath[];
+  now: Date;
+}): Promise<number> {
+  if (args.candidatePaths.length === 0) return 0;
+  const signal = toAlertTriggerSignal(args.source, args.alert, args.now);
+  let started = 0;
+  for (const path of args.candidatePaths) {
+    const match = await matchEscalationTriggers(path.definition, signal);
+    if (!match.matched) continue;
+    const res = await startEscalationForAlert({
+      tx: args.tx,
+      ctx: args.ctx,
+      path,
+      alert: args.alert,
+      source: args.source,
+      match,
+      now: args.now,
+    });
+    if (res.started) started += 1;
+  }
+  return started;
+}
+
 /** Matches the signal to the source's firing alert of its dedup key and applies it. */
 export async function applyNativeAlert(args: {
   tx: DB;
   ctx: ServiceContext;
   source: AlertSource;
   signal: Signal;
+  candidatePaths?: readonly EscalationPath[];
+  escalations?: { started: number };
 }): Promise<AlertOutcome> {
   const { tx, ctx, source, signal } = args;
   const firing = await tx
@@ -57,12 +118,53 @@ export async function applyNativeAlert(args: {
     .get();
 
   const native = signal.alert;
+  const now = new Date();
   if (native.action === "trigger") {
+    const candidatePaths =
+      args.candidatePaths ??
+      (await loadAlertTriggeredEscalationPaths(tx, source.workspaceId));
+
     if (firing) {
-      await repeatAlert({ tx, existing: firing, signal });
+      const updated = await repeatAlert({ tx, existing: firing, signal });
+      const severityChanged = updated.severity !== firing.severity;
+      const labelsChanged = !deepEqual(
+        updated.labels ?? {},
+        firing.labels ?? {},
+      );
+      if (severityChanged || labelsChanged) {
+        await syncEscalationLiveStateForAlert({
+          tx,
+          ctx,
+          alert: updated,
+          now,
+        });
+        const started = await triggerMatchingPaths({
+          tx,
+          ctx,
+          source,
+          alert: updated,
+          candidatePaths,
+          now,
+        });
+        if (args.escalations) args.escalations.started += started;
+      }
       return "updated";
     }
-    await openAlert({ tx, ctx, source, signal: { ...signal, alert: native } });
+    const created = await openAlert({
+      tx,
+      ctx,
+      source,
+      signal: { ...signal, alert: native },
+    });
+    const started = await triggerMatchingPaths({
+      tx,
+      ctx,
+      source,
+      alert: created,
+      candidatePaths,
+      now,
+    });
+    if (args.escalations) args.escalations.started += started;
     return "opened";
   }
   // a replayed resolve older than the alert's latest trigger does not end it
@@ -83,7 +185,7 @@ async function openAlert(args: {
   ctx: ServiceContext;
   source: AlertSource;
   signal: Signal<TriggerAlert>;
-}): Promise<void> {
+}): Promise<Alert> {
   const { tx, ctx, source, signal } = args;
   const native = signal.alert;
   const created = await tx
@@ -111,6 +213,7 @@ async function openAlert(args: {
     entityId: created.id,
     after: created,
   });
+  return created;
 }
 
 /** A repeat of a firing alert: not audited, the alert only counts it. */
@@ -118,7 +221,7 @@ async function repeatAlert(args: {
   tx: DB;
   existing: Alert;
   signal: Signal;
-}): Promise<void> {
+}): Promise<Alert> {
   const { tx, existing, signal } = args;
   const native = signal.alert;
   const updated = await tx
@@ -136,9 +239,10 @@ async function repeatAlert(args: {
       updatedAt: new Date(),
     })
     .where(eq(alert.id, existing.id))
-    .returning({ id: alert.id })
+    .returning()
     .get();
   if (!updated) throw new InternalServiceError("Failed to update alert");
+  return updated;
 }
 
 /**
@@ -180,6 +284,13 @@ export async function resolveFiringAlert(args: {
     entityId: updated.id,
     before: existing,
     after: updated,
+  });
+  await resolveEscalationForAlert({
+    tx,
+    ctx,
+    alert: updated,
+    expired,
+    now: at,
   });
   return updated;
 }

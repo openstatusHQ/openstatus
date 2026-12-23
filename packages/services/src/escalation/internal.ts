@@ -1,14 +1,21 @@
-import { and, eq, inArray, isNull } from "@openstatus/db";
+import { and, asc, eq, inArray, isNull } from "@openstatus/db";
 import {
+  type Alert,
+  type AlertSource,
   type EscalationRunStatus,
+  alertSource,
   escalationPath,
   escalationRun,
   escalationRunEvent,
   notification,
 } from "@openstatus/db/src/schema";
-import { cancel } from "@openstatus/outbox";
+import {
+  type TriggerMatchResult,
+  createInitialState,
+} from "@openstatus/escalation";
+import { cancel, enqueue } from "@openstatus/outbox";
 
-import { emitAudit } from "../audit";
+import { deepEqual, emitAudit } from "../audit/emit";
 import {
   type DB,
   type ServiceContext,
@@ -17,7 +24,11 @@ import {
 } from "../context";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import type { EscalationPath, EscalationRun } from "../types";
-import { escalationRunSubjectKey } from "./kinds";
+import {
+  escalationRunSubjectKey,
+  escalationStep,
+  escalationStepDedupKey,
+} from "./kinds";
 import {
   type TransitionEscalationRunInput,
   transitionEscalationRunInputSchema,
@@ -113,6 +124,336 @@ export async function assertNotificationsInWorkspace(
       `Notification channel(s) not found in workspace: ${missing.join(", ")}`,
     );
   }
+}
+
+export async function assertAlertSourcesInWorkspace(
+  db: DB,
+  workspaceId: number,
+  sourceIds: readonly number[],
+): Promise<void> {
+  if (sourceIds.length === 0) return;
+  const uniqueIds = [...new Set(sourceIds)];
+  const rows = await db
+    .select({ id: alertSource.id })
+    .from(alertSource)
+    .where(
+      and(
+        eq(alertSource.workspaceId, workspaceId),
+        inArray(alertSource.id, uniqueIds),
+      ),
+    )
+    .all();
+  const found = new Set(rows.map((r) => r.id));
+  const missing = uniqueIds.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new ValidationError(
+      `Alert source(s) not found in workspace: ${missing.join(", ")}`,
+    );
+  }
+}
+
+export async function loadAlertTriggeredEscalationPaths(
+  db: DB,
+  workspaceId: number,
+): Promise<EscalationPath[]> {
+  return db
+    .select()
+    .from(escalationPath)
+    .where(
+      and(
+        eq(escalationPath.workspaceId, workspaceId),
+        isNull(escalationPath.deletedAt),
+        eq(escalationPath.enabled, true),
+        eq(escalationPath.hasAlertTriggers, true),
+      ),
+    )
+    .orderBy(asc(escalationPath.id))
+    .all();
+}
+
+// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
+export async function startEscalationForAlert(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  path: EscalationPath;
+  alert: Alert;
+  source: AlertSource;
+  match: Extract<TriggerMatchResult, { matched: true }>;
+  now?: Date;
+}): Promise<{ started: boolean; run?: EscalationRun }> {
+  const { tx, ctx, path, alert: alertRow, source, match } = args;
+  if (!path.enabled || path.deletedAt !== null) {
+    return { started: false };
+  }
+
+  const idempotencyKey = `alert:${alertRow.id}:path:${path.id}`;
+  const existing = await findEscalationRunByIdempotencyKey(
+    tx,
+    alertRow.workspaceId,
+    idempotencyKey,
+  );
+  if (existing) {
+    return { started: false, run: existing };
+  }
+
+  const now = args.now ?? new Date();
+  const triggeredAt = alertRow.firstSeenAt.toISOString();
+  const triggerPayload: Record<string, unknown> = {
+    title: alertRow.title,
+    summary: alertRow.description ?? null,
+    severity: alertRow.severity,
+    attributes: alertRow.labels ?? {},
+    source: {
+      id: source.id,
+      kind: source.kind,
+      name: source.name,
+      dedupKey: alertRow.dedupKey,
+      url: alertRow.sourceUrl ?? null,
+      triggerId: match.triggerId,
+    },
+    triggeredAt,
+  };
+
+  let created: EscalationRun | undefined;
+  try {
+    created = await tx
+      .insert(escalationRun)
+      .values({
+        workspaceId: alertRow.workspaceId,
+        pathId: path.id,
+        alertId: alertRow.id,
+        pathVersion: path.version,
+        definitionSnapshot: path.definition,
+        idempotencyKey,
+        title: alertRow.title,
+        summary: alertRow.description ?? null,
+        severity: alertRow.severity,
+        triggerPayload,
+        liveAttributes: {},
+        status: "running",
+        state: createInitialState(),
+        stepSeq: 0,
+        nextStepAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning()
+      .get();
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      const raced = await findEscalationRunByIdempotencyKey(
+        tx,
+        alertRow.workspaceId,
+        idempotencyKey,
+      );
+      if (raced) {
+        return { started: false, run: raced };
+      }
+    }
+    throw err;
+  }
+
+  if (!created) {
+    throw new Error("Failed to insert escalation run for alert");
+  }
+
+  await tx.insert(escalationRunEvent).values({
+    runId: created.id,
+    workspaceId: alertRow.workspaceId,
+    stepSeq: null,
+    nodeId: null,
+    type: "triggered",
+    summary: `Triggered escalation path "${path.name}" from ${source.kind} alert (${alertRow.severity})`,
+    metadata: {
+      pathId: path.id,
+      pathVersion: path.version,
+      alertId: alertRow.id,
+      sourceId: source.id,
+      matchedTriggerId: match.triggerId,
+      severity: alertRow.severity,
+    },
+    createdAt: now,
+  });
+
+  const subjectKey = escalationRunSubjectKey(created.id);
+  await enqueue(tx, escalationStep, {
+    dedupKey: escalationStepDedupKey(created.id, 0),
+    subjectKey,
+    orderingKey: subjectKey,
+    workspaceId: alertRow.workspaceId,
+    delaySeconds: 0,
+    payload: {
+      runId: created.id,
+      expectedStepSeq: 0,
+    },
+  });
+
+  await emitAudit(tx, ctx, {
+    action: "escalation_run.create",
+    entityType: "escalation_run",
+    entityId: created.id,
+    after: created,
+  });
+
+  return { started: true, run: created };
+}
+
+// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
+export async function syncEscalationLiveStateForAlert(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  alert: Alert;
+  now?: Date;
+}): Promise<number> {
+  const { tx, ctx, alert: alertRow } = args;
+  const now = args.now ?? new Date();
+  const runningRuns = await tx
+    .select()
+    .from(escalationRun)
+    .where(
+      and(
+        eq(escalationRun.workspaceId, alertRow.workspaceId),
+        eq(escalationRun.alertId, alertRow.id),
+        eq(escalationRun.status, "running"),
+      ),
+    )
+    .all();
+
+  const nextLabels = alertRow.labels ?? {};
+  let updatedCount = 0;
+
+  for (const existing of runningRuns) {
+    const mergedLiveAttributes: Record<string, unknown> = {
+      ...existing.liveAttributes,
+      ...nextLabels,
+    };
+    const severityChanged = existing.severity !== alertRow.severity;
+    const attrsChanged = !deepEqual(
+      existing.liveAttributes,
+      mergedLiveAttributes,
+    );
+    if (!severityChanged && !attrsChanged) continue;
+
+    const updated = await tx
+      .update(escalationRun)
+      .set({
+        severity: alertRow.severity,
+        liveAttributes: mergedLiveAttributes,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(escalationRun.id, existing.id),
+          eq(escalationRun.workspaceId, alertRow.workspaceId),
+          eq(escalationRun.status, "running"),
+        ),
+      )
+      .returning()
+      .get();
+
+    if (!updated) continue;
+
+    await tx.insert(escalationRunEvent).values({
+      runId: updated.id,
+      workspaceId: alertRow.workspaceId,
+      stepSeq: null,
+      nodeId: null,
+      type: "live_state_updated",
+      summary: `Alert updated (${alertRow.severity})`,
+      metadata: {
+        alertId: alertRow.id,
+        ...(severityChanged ? { severity: alertRow.severity } : {}),
+        ...(attrsChanged ? { liveAttributes: nextLabels } : {}),
+      },
+      createdAt: now,
+    });
+
+    await emitAudit(tx, ctx, {
+      action: "escalation_run.update",
+      entityType: "escalation_run",
+      entityId: updated.id,
+      before: existing,
+      after: updated,
+    });
+
+    updatedCount += 1;
+  }
+
+  return updatedCount;
+}
+
+// oxlint-disable-next-line openstatus/services-mutation-guards -- internal alert-lifecycle helper; caller audits and trusts alertSource/system actor
+export async function resolveEscalationForAlert(args: {
+  tx: DB;
+  ctx: ServiceContext;
+  alert: Alert;
+  expired: boolean;
+  now?: Date;
+}): Promise<number> {
+  const { tx, ctx, alert: alertRow, expired } = args;
+  const now = args.now ?? new Date();
+  const activeRuns = await tx
+    .select()
+    .from(escalationRun)
+    .where(
+      and(
+        eq(escalationRun.workspaceId, alertRow.workspaceId),
+        eq(escalationRun.alertId, alertRow.id),
+        inArray(escalationRun.status, ["running", "acknowledged"]),
+      ),
+    )
+    .all();
+
+  let resolvedCount = 0;
+  const summary = expired ? "Alert expired" : "Alert resolved by source";
+
+  for (const existing of activeRuns) {
+    const updated = await tx
+      .update(escalationRun)
+      .set({
+        status: "resolved",
+        resolvedAt: now,
+        resolvedBy: null,
+        nextStepAt: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(escalationRun.id, existing.id),
+          eq(escalationRun.workspaceId, alertRow.workspaceId),
+          inArray(escalationRun.status, ["running", "acknowledged"]),
+        ),
+      )
+      .returning()
+      .get();
+
+    if (!updated) continue;
+
+    await tx.insert(escalationRunEvent).values({
+      runId: updated.id,
+      workspaceId: alertRow.workspaceId,
+      stepSeq: null,
+      nodeId: null,
+      type: "resolved",
+      summary,
+      metadata: { alertId: alertRow.id, expired },
+      createdAt: now,
+    });
+
+    await cancel(tx, { subjectKey: escalationRunSubjectKey(updated.id) });
+
+    await emitAudit(tx, ctx, {
+      action: "escalation_run.update",
+      entityType: "escalation_run",
+      entityId: updated.id,
+      before: existing,
+      after: updated,
+    });
+
+    resolvedCount += 1;
+  }
+
+  return resolvedCount;
 }
 
 export function isUniqueConstraintError(err: unknown): boolean {

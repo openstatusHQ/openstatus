@@ -1,6 +1,8 @@
 import { escalationPath } from "@openstatus/db/src/schema";
 import {
+  extractAlertSourceIds,
   extractChannelNotificationIds,
+  hasAlertSourceTriggers,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -16,6 +18,7 @@ import { ConflictError, ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
 import {
+  assertAlertSourcesInWorkspace,
   assertNotificationsInWorkspace,
   formatValidationErrors,
   isUniqueConstraintError,
@@ -44,10 +47,13 @@ export async function createEscalationPath(args: {
   }
 
   const channelIds = extractChannelNotificationIds(normalized);
+  const sourceIds = extractAlertSourceIds(normalized);
+  const hasAlertTriggers = hasAlertSourceTriggers(normalized);
   const userId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
     await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
+    await assertAlertSourcesInWorkspace(tx, ctx.workspace.id, sourceIds);
     let created: EscalationPath | undefined;
     try {
       created = await tx
@@ -58,6 +64,7 @@ export async function createEscalationPath(args: {
           slug: parsed.slug,
           description: parsed.description ?? null,
           enabled: parsed.enabled ?? true,
+          hasAlertTriggers,
           definition: normalized,
           version: 1,
           createdBy: userId,

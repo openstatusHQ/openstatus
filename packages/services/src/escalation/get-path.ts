@@ -1,8 +1,9 @@
 import { and, eq, inArray } from "@openstatus/db";
-import { notification } from "@openstatus/db/src/schema";
+import { alertSource, notification } from "@openstatus/db/src/schema";
 import {
   type EscalationDescribeLabels,
   describeEscalationPath,
+  extractAlertSourceIds,
   extractChannelNotificationIds,
 } from "@openstatus/escalation";
 
@@ -56,11 +57,35 @@ export async function getEscalationPath(args: {
     }
   }
 
+  const sourceIds = extractAlertSourceIds(row.definition);
+  const alertSources: NonNullable<EscalationDescribeLabels["alertSources"]> =
+    {};
+  if (sourceIds.length > 0) {
+    const sourceRows = await db
+      .select({
+        id: alertSource.id,
+        name: alertSource.name,
+        kind: alertSource.kind,
+      })
+      .from(alertSource)
+      .where(
+        and(
+          eq(alertSource.workspaceId, ctx.workspace.id),
+          inArray(alertSource.id, sourceIds),
+        ),
+      )
+      .all();
+    for (const src of sourceRows) {
+      alertSources[src.id] = { name: src.name, kind: src.kind };
+    }
+  }
+
   return {
     ...row,
     descriptionMarkdown: describeEscalationPath(row.definition, {
       title: row.name,
       channels,
+      alertSources,
     }),
   };
 }
