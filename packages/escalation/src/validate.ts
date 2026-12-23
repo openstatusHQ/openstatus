@@ -39,11 +39,7 @@ export type ValidationResult = {
 const VALID_ROOT_SET = new Set<string>(VALID_PATH_ROOTS);
 const KNOWN_SEVERITY_SET = new Set<string>(KNOWN_SEVERITIES);
 
-/**
- * Safely resolves a `WorkingHoursRef` against `definition.workingHours` using
- * `Object.hasOwn` so prototype keys (e.g., `"toString"`, `"constructor"`) never
- * match. Returns both the resolved definition and its effective timezone.
- */
+/** Resolves a working-hours ref using hasOwn so prototype keys never match. */
 export function resolveWorkingHoursRef(
   definition: Pick<EscalationPathDefinition, "timezone" | "workingHours">,
   ref: WorkingHoursRef,
@@ -303,17 +299,7 @@ function validateCondition(
   }
 }
 
-/**
- * Returns true if every non-`end` execution path through `steps` is statically
- * guaranteed to hit at least one fixed `wait` step:
- * - `wait` guarantees a wait.
- * - `wait_until` does NOT (it is a 0-second no-op when already in-window).
- * - `end` terminates the path (so it does not violate the loop guard).
- * - `branch` guarantees a wait only if every case's `then` AND an explicit
- *   non-empty `else` guarantee a wait or end.
- * - `repeat` guarantees a wait only if it has NO `stopWhen` (since `stopWhen`
- *   runs before iteration 1 and can skip the body) and its body guarantees one.
- */
+// wait_until can be a 0s no-op and repeat.stopWhen runs before iteration 1, so neither guarantees a wait.
 function guaranteesWaitOrEnd(steps: readonly EscalationStep[]): boolean {
   for (const step of steps) {
     switch (step.type) {
@@ -375,10 +361,6 @@ function validateId(
   seenIds.add(id);
 }
 
-/**
- * Performs structural, semantic, and static path validation of an escalation
- * path definition without throwing.
- */
 export function validateEscalationPath(
   definition: EscalationPathDefinition,
 ): ValidationResult {

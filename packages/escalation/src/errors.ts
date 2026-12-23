@@ -1,7 +1,4 @@
-/**
- * Thrown when an external `ScheduleResolver` port fails during step execution
- * so `@openstatus/outbox` retries the step with backoff.
- */
+/** Thrown when a ScheduleResolver port fails so callers can retry the step. */
 export class ScheduleResolutionError extends Error {
   override readonly name = "ScheduleResolutionError";
 

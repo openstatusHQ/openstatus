@@ -52,11 +52,7 @@ export type SimulationResult = {
 const DEFAULT_MAX_VIRTUAL_SECONDS = 30 * 86_400; // 30 days
 const DEFAULT_MAX_SIMULATION_TICKS = 500;
 
-/**
- * Pure virtual-clock dry-run simulator. Runs `advanceRun` deterministically
- * over an advancing virtual clock with zero I/O and zero drift on
- * `elapsedSeconds`.
- */
+/** Runs advanceRun deterministically over an advancing virtual clock with zero I/O. */
 export async function simulateEscalationPath(
   definition: EscalationPathDefinition,
   scenario: SimulationScenario,
@@ -186,7 +182,6 @@ export async function simulateEscalationPath(
 
     state = res.nextState;
 
-    // Mirror commitEscalationStepTransition: failed ticks discard queued intents.
     if (res.outcome === "failed") {
       return {
         outcome: "failed",

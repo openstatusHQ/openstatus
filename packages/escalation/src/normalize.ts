@@ -182,13 +182,7 @@ function normalizeSteps(
   return result;
 }
 
-/**
- * Two-pass normalization that guarantees every step and branch case has a
- * unique slug ID while preserving all caller-supplied IDs verbatim:
- * - Pass 1 collects every explicit step and case ID so auto-assigned IDs never
- *   collide forward with explicit IDs appearing later in the tree.
- * - Pass 2 fills omitted IDs deterministically. Idempotent.
- */
+/** Idempotently assigns unique slug IDs to omitted steps/cases while reserving explicit IDs first to avoid forward collisions. */
 export function normalizeEscalationPath(
   definition: EscalationPathDefinition,
 ): NormalizedEscalationPathDefinition {

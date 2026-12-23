@@ -193,7 +193,6 @@ export async function commitEscalationStepTransition(args: {
         scheduledNextStep = true;
       }
     } else {
-      // Failed outcome: do NOT enqueue deliveries and cancel any stray pending rows.
       await cancel(tx, { subjectKey });
     }
 

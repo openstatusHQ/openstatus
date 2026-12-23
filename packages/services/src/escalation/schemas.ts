@@ -1,13 +1,9 @@
-import { and, eq, inArray } from "@openstatus/db";
-import { escalationRunStatus, notification } from "@openstatus/db/src/schema";
+import { escalationRunStatus } from "@openstatus/db/src/schema";
 import {
   NODE_ID_REGEX,
   escalationPathDefinitionSchema,
 } from "@openstatus/escalation";
 import { z } from "zod";
-
-import type { DB } from "../context";
-import { ValidationError } from "../errors";
 
 const isoTimestampSchema = z
   .string()
@@ -151,41 +147,3 @@ export const listEscalationRunsInputSchema = z
 export const listEscalationRunEventsInputSchema = z.object({
   runId: z.number().int().positive(),
 });
-
-export async function assertNotificationsInWorkspace(
-  db: DB,
-  workspaceId: number,
-  notificationIds: readonly number[],
-): Promise<void> {
-  if (notificationIds.length === 0) return;
-  const uniqueIds = [...new Set(notificationIds)];
-  const rows = await db
-    .select({ id: notification.id })
-    .from(notification)
-    .where(
-      and(
-        eq(notification.workspaceId, workspaceId),
-        inArray(notification.id, uniqueIds),
-      ),
-    )
-    .all();
-  const found = new Set(rows.map((r) => r.id));
-  const missing = uniqueIds.filter((id) => !found.has(id));
-  if (missing.length > 0) {
-    throw new ValidationError(
-      `Notification channel(s) not found in workspace: ${missing.join(", ")}`,
-    );
-  }
-}
-
-export function isUniqueConstraintError(err: unknown): boolean {
-  let current: unknown = err;
-  for (let depth = 0; depth < 8; depth += 1) {
-    if (!current || typeof current !== "object") return false;
-    const msg = "message" in current ? String(current.message) : "";
-    if (msg.includes("UNIQUE constraint failed")) return true;
-    if (!("cause" in current) || current.cause === current) return false;
-    current = current.cause;
-  }
-  return false;
-}

@@ -38,17 +38,7 @@ function resolveAttributePath(
   return traverseNested(root, suffix.split("."));
 }
 
-/**
- * Resolves a dot-path safely against `root`.
- *
- * - Blocks `__proto__`, `constructor`, and `prototype` at every segment.
- * - Uses `hasOwn` at every hop so inherited properties (e.g., `toString`)
- *   never leak through.
- * - For `attributes.<suffix>` and `trigger.attributes.<suffix>`, checks exact
- *   flat key match first so K8s/OTel/Prometheus/Sentry labels containing dots
- *   or slashes (e.g., `k8s.cluster.name`, `app.kubernetes.io/name`) resolve
- *   cleanly before falling back to nested dot traversal.
- */
+/** Checks exact flat keys under attributes before dot-splitting so dotted/slashed label names resolve. */
 export function resolveDotPath(
   root: Record<string, unknown>,
   path: string,

@@ -131,7 +131,11 @@ describe("feature flag & scopes", () => {
         ForbiddenError,
       );
     } finally {
-      processEnv.OPENSTATUS_FEATURES = prev;
+      if (prev === undefined) {
+        delete processEnv.OPENSTATUS_FEATURES;
+      } else {
+        processEnv.OPENSTATUS_FEATURES = prev;
+      }
     }
   });
 
@@ -168,6 +172,18 @@ describe("feature flag & scopes", () => {
         },
       }),
     ).rejects.toThrow(ForbiddenError);
+    await expect(
+      updateEscalationPath({
+        ctx: readKey,
+        input: { id: 1, name: "Denied" },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      deleteEscalationPath({
+        ctx: readKey,
+        input: { id: 1 },
+      }),
+    ).rejects.toThrow(ForbiddenError);
 
     // incidents:read succeeds on reads
     expect(Array.isArray(await listEscalationPaths({ ctx: readKey }))).toBe(
@@ -194,10 +210,19 @@ describe("feature flag & scopes", () => {
       acknowledgeEscalationRun({ ctx: readKey, input: { runId: 1 } }),
     ).rejects.toThrow(ForbiddenError);
     await expect(
+      resolveEscalationRun({ ctx: readKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
       resolveEscalationRun({ ctx: otherGroupKey, input: { runId: 1 } }),
     ).rejects.toThrow(ForbiddenError);
     await expect(
       cancelEscalationRun({ ctx: readKey, input: { runId: 1 } }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(
+      updateEscalationRunLiveState({
+        ctx: readKey,
+        input: { runId: 1, severity: "minor" },
+      }),
     ).rejects.toThrow(ForbiddenError);
     await expect(
       updateEscalationRunLiveState({

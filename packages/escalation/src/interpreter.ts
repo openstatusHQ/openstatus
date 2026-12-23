@@ -176,18 +176,7 @@ function resolveFrameSteps(
   }
 }
 
-/**
- * Pure, resumable step interpreter. Never sends notifications or writes DB rows
- * directly — returns accumulated `NotifyIntent[]` and `TraceEntry[]` so the
- * caller commits state, trace, deliveries, and the next wait job atomically.
- *
- * Failure model:
- * - Structural/safety failures (corrupted cursor, `maxTransitionsPerTick`) return
- *   `{ outcome: "failed", error, nextState, intents, trace }`, preserving earlier
- *   trace entries.
- * - External port failures (`ScheduleResolutionError`) are thrown so the outbox
- *   retries the step with backoff.
- */
+/** Pure resumable step interpreter; returns intents and trace without performing I/O. */
 export async function advanceRun(
   definition: NormalizedEscalationPathDefinition,
   state: ExecutionState,

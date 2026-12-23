@@ -40,11 +40,7 @@ export type EvaluateConditionOptions = {
   loop?: LoopContext | null;
 };
 
-/**
- * Builds the unified evaluation root for both `field` conditions and
- * `{{path}}` templates. Top-level `severity` and `attributes` reflect live
- * state overlaid onto the trigger snapshot; `trigger.*` stays immutable.
- */
+/** Overlays live state onto the trigger snapshot while keeping trigger.* immutable. */
 export function buildEvaluationRoot(
   evalCtx: EvaluationContext,
   loop: LoopContext | null = null,

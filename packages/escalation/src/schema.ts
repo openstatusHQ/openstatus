@@ -590,10 +590,6 @@ export const escalationPathJsonSchema = z.toJSONSchema(
   escalationPathDefinitionSchema,
 );
 
-/**
- * Extracts unique `notificationId` values referenced by `type: "channel"`
- * targets anywhere in an escalation path AST.
- */
 export function extractChannelNotificationIds(
   definition: EscalationPathDefinition,
 ): number[] {

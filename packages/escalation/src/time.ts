@@ -40,7 +40,6 @@ const WEEKDAY_FROM_SHORT: Record<string, { day: Weekday; index: number }> = {
   Sun: { day: "sun", index: 6 },
 };
 
-// Date.getUTCDay() maps 0 = Sun, 1 = Mon, ... 6 = Sat.
 const WEEKDAY_FROM_UTC_DAY: readonly Weekday[] = [
   "sun",
   "mon",
@@ -82,11 +81,7 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-/**
- * Parses a duration string matching `/^(\d+[smhd])+$/` summing to `1..604800`
- * seconds (`"1s"` to `"7d"`). Checks `Number.isSafeInteger` and exits early
- * once the running total exceeds `604800` so huge inputs fail cleanly.
- */
+/** Parses /^(\d+[smhd])+$/ summing to 1..604800 seconds, returning null on invalid or overflowing input. */
 export function tryParseDurationSeconds(input: string): number | null {
   if (!DURATION_FULL_REGEX.test(input)) return null;
   let total = 0;
@@ -235,12 +230,7 @@ function getTimeZoneOffsetMs(utcMs: number, timeZone: string): number {
   return localAsUtcMs - Math.floor(utcMs / 1000) * 1000;
 }
 
-/**
- * Checks whether `now` falls inside any working-hours window in `timeZone`.
- * Overnight windows (`start > end`) compute `prevWeekday` via cyclic local
- * weekday math `(weekdayIndex + 6) % 7` rather than subtracting 86_400_000 ms,
- * avoiding off-by-one weekday bugs on 23-hour DST spring-forward days.
- */
+/** Checks if now falls in any window; uses cyclic weekday math to avoid 23h DST spring-forward off-by-one bugs. */
 export function isInWorkingHours(
   now: Date,
   windows: readonly WorkingHoursWindowLike[],
@@ -264,7 +254,6 @@ export function isInWorkingHours(
         return true;
       }
     } else {
-      // Overnight window (e.g. 22:00 -> 06:00).
       if (
         (window.days.includes(local.weekday) && mins >= startMins) ||
         (window.days.includes(prevWeekday) && mins < endMins)
@@ -280,14 +269,7 @@ function localWallClockKey(p: LocalWallClock): number {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
-/**
- * Resolves a local civil date-time `(year, month, day, hour, minute, 0)` in
- * `timeZone` to a UTC `Date`:
- * - Exact single match: returns it.
- * - Fall-back ambiguous fold (2 matches): returns the earlier occurrence.
- * - Spring-forward nonexistent gap (0 matches): returns the first valid instant
- *   at or after the gap (exact second where local time crosses target).
- */
+// Resolves ambiguous fall-back folds to the earlier instant and nonexistent spring-forward gaps to the first valid instant after.
 function resolveLocalDateTime(
   year: number,
   month: number,
@@ -403,12 +385,7 @@ export function getNextWorkingHoursStart(
   );
 }
 
-/**
- * Computes how many seconds to wait until the next working-hours window starts,
- * capped at `maxWaitSeconds`. Returns `null` when `now` is already in-window.
- * Uses `Math.ceil` so sub-second remainders never wake 1 s early before a
- * subsequent `working_hours` condition check.
- */
+/** Seconds until next window capped at maxWaitSeconds (null if in-window); rounds up so sub-second remainders never wake early. */
 export function computeWaitUntilSeconds(
   now: Date,
   windows: readonly WorkingHoursWindowLike[],
