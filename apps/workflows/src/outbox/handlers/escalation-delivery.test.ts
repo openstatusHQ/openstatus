@@ -12,12 +12,12 @@ import { sendEscalation as sendTelegramEscalation } from "@openstatus/notificati
 import { sendEscalation as sendSmsEscalation } from "@openstatus/notification-twillio-sms";
 import { sendEscalation as sendWebhookEscalation } from "@openstatus/notification-webhook";
 import type { ClaimedRow } from "@openstatus/outbox";
+import type { EscalationRun, Notification } from "@openstatus/services";
 import type {
   EscalationDeliveryBatch,
   EscalationDeliveryPayload,
 } from "@openstatus/services/escalation";
 import { escalationDelivery } from "@openstatus/services/escalation";
-import type { EscalationRun, Notification } from "@openstatus/services/types";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
 
@@ -42,24 +42,25 @@ function makeRun(over: Partial<EscalationRun> = {}): EscalationRun {
     id: 42,
     workspaceId: 1,
     pathId: 7,
+    alertId: null,
     pathVersion: 1,
-    pathSnapshot: { schemaVersion: 1, steps: [] },
+    definitionSnapshot: { schemaVersion: 1, steps: [] },
     status: "running",
     title: "DB latency spike",
     summary: "p99 > 2s",
     severity: "critical",
-    attributes: {},
+    triggerPayload: {},
     liveAttributes: {},
     idempotencyKey: null,
     state: { frames: [], totalStepsExecuted: 0 },
     stepSeq: 0,
     nextStepAt: null,
     acknowledgedAt: null,
-    acknowledgedByUserId: null,
+    acknowledgedBy: null,
     resolvedAt: null,
-    resolvedByUserId: null,
+    resolvedBy: null,
     canceledAt: null,
-    canceledByUserId: null,
+    canceledBy: null,
     completedAt: null,
     lastError: null,
     createdAt: now,
@@ -309,7 +310,7 @@ describe("createEscalationDeliveryHandler", () => {
       makeRow({ target: { type: "channel", notificationId: 11 } }),
     ];
 
-    await handler.load?.(rows);
+    await handler.load?.(rows, ctx);
 
     expect(deps.loadBatch).toHaveBeenCalledWith({
       runIds: [42, 42, 42, 42],
