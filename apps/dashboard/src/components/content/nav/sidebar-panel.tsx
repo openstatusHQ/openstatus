@@ -24,6 +24,10 @@ export function SidebarPanelList({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Owns the row's fill as `--row`: the action is a sibling of the button, so a
+ * `hover:` on the button alone would drop while the pointer is on the action.
+ */
 export function SidebarPanelListItem({
   className,
   ...props
@@ -31,14 +35,17 @@ export function SidebarPanelListItem({
   return (
     <li
       data-slot="sidebar-panel-list-item"
-      className={cn("group/item relative", className)}
+      className={cn(
+        "group/item relative [--row:var(--background)] hover:[--row:var(--accent)] has-data-[active=true]:[--row:var(--accent)] has-data-[state=open]:[--row:var(--accent)] has-[:focus-visible]:[--row:var(--accent)]",
+        className,
+      )}
       {...props}
     />
   );
 }
 
 const listButton =
-  "hover:bg-accent focus-visible:ring-ring/50 data-[active=true]:bg-accent data-[active=true]:text-foreground text-muted-foreground hover:text-foreground flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-inset [&_svg]:shrink-0";
+  "bg-(--row) focus-visible:ring-ring/50 data-[active=true]:text-foreground text-muted-foreground hover:text-foreground flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-inset [&_svg]:shrink-0";
 
 export function SidebarPanelListButton({
   href,
@@ -67,7 +74,7 @@ export function SidebarPanelListButton({
 
 /**
  * Hover-revealed `…` of a list row. A solid backdrop with a gradient to its
- * left covers the row's meta.
+ * left covers the row's meta, both in the row's own fill.
  */
 export function SidebarPanelListAction({
   className,
@@ -78,7 +85,7 @@ export function SidebarPanelListAction({
       type="button"
       data-slot="sidebar-panel-list-action"
       className={cn(
-        "bg-accent before:from-accent text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1 right-1 flex size-6 items-center justify-center rounded-md outline-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-gradient-to-l before:to-transparent focus-visible:ring-3 pointer-fine:opacity-0 pointer-fine:group-focus-within/item:opacity-100 pointer-fine:group-hover/item:opacity-100 pointer-fine:data-[state=open]:opacity-100 [&_svg]:size-4",
+        "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-1 right-1 flex size-6 items-center justify-center rounded-md bg-(--row) outline-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-gradient-to-l before:from-(--row) before:to-transparent focus-visible:ring-3 pointer-fine:opacity-0 pointer-fine:group-hover/item:opacity-100 pointer-fine:group-has-[:focus-visible]/item:opacity-100 pointer-fine:data-[state=open]:opacity-100 [&_svg]:size-4",
         className,
       )}
       {...props}

@@ -37,6 +37,7 @@ export const env = createEnv({
     API_RATE_LIMIT_WRITES_PER_MINUTE: z.coerce.number().optional(),
     API_RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().optional(),
     API_RATE_LIMIT_HEARTBEAT_PER_MINUTE: z.coerce.number().optional(),
+    API_RATE_LIMIT_INGEST_PER_MINUTE: z.coerce.number().optional(),
   },
 
   /**

@@ -8,6 +8,7 @@ import {
 } from "@openstatus/outbox";
 
 import {
+  attachAlertEventHandler,
   attachEscalationHandlers,
   attachMonitorNotificationHandler,
   attachPageUpdateHandlers,
@@ -30,14 +31,16 @@ export type Lane =
   | "subscribers"
   | "hooks"
   | "webhooks"
+  | "ingest"
   | "escalations"
   | "escalation_deliveries";
 export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
- * `fanout` and `webhooks` poll: their rows are written by mutations outside
- * workflows. `alerts` is woken by the transition and polls as a backstop: its
- * deadline is minutes, and the minute drain waits for every lane. The fan-out
+ * `fanout`, `webhooks` and `ingest` poll: their rows are written outside
+ * workflows, `ingest`'s by the alert ingest route in apps/server. `alerts` is
+ * woken by the transition and polls as a backstop: its deadline is minutes,
+ * and the minute drain waits for every lane. The fan-out
  * handler wakes `subscribers` (email) and `hooks` (webhook, Slack) in process
  * for the rows it writes. `webhooks` carries both the webhook-event fan-out and
  * the deliveries it writes, and POSTs to customer URLs like `hooks`.
@@ -50,6 +53,7 @@ export const LANES = {
   subscribers: { batch: 100, concurrency: 2 },
   hooks: { batch: 50, concurrency: 10 },
   webhooks: { batch: 50, concurrency: 10, pollMs: 5_000 },
+  ingest: { batch: 20, concurrency: 5, pollMs: 5_000 },
   escalations: { batch: 20, concurrency: 5, pollMs: 5_000 },
   escalation_deliveries: { batch: 50, concurrency: 10, pollMs: 5_000 },
 } satisfies Record<Lane, LaneConfig>;
@@ -73,6 +77,7 @@ export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   attachPageUpdateHandlers(instance);
   attachMonitorNotificationHandler(instance);
   attachWebhookHandlers(instance);
+  attachAlertEventHandler(instance);
   attachEscalationHandlers(instance);
   return instance;
 }

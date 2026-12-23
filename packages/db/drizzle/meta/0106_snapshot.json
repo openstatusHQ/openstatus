@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bc8719ab-3655-4e3a-8720-9a8536bbd487",
+  "id": "f2b33a44-578f-42f7-98d5-1392d06eea43",
   "prevId": "514a02bd-89e4-4fb4-9c84-1decd9724695",
   "tables": {
     "workspace": {
@@ -8401,8 +8401,370 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "escalation_path": {
-      "name": "escalation_path",
+    "alert": {
+      "name": "alert",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "dedup_key": {
+          "name": "dedup_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'firing'"
+        },
+        "severity": {
+          "name": "severity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "labels": {
+          "name": "labels",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "event_count": {
+          "name": "event_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expired": {
+          "name": "expired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "first_event_id": {
+          "name": "first_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_event_id": {
+          "name": "last_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        }
+      },
+      "indexes": {
+        "alert_source_id_dedup_key_firing_idx": {
+          "name": "alert_source_id_dedup_key_firing_idx",
+          "columns": [
+            "source_id",
+            "dedup_key"
+          ],
+          "isUnique": true,
+          "where": "\"alert\".\"status\" = 'firing'"
+        },
+        "alert_status_last_seen_at_idx": {
+          "name": "alert_status_last_seen_at_idx",
+          "columns": [
+            "status",
+            "last_seen_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "alert_workspace_id_workspace_id_fk": {
+          "name": "alert_workspace_id_workspace_id_fk",
+          "tableFrom": "alert",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "alert_source_id_alert_source_id_fk": {
+          "name": "alert_source_id_alert_source_id_fk",
+          "tableFrom": "alert",
+          "tableTo": "alert_source",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "alert_first_event_id_alert_event_id_fk": {
+          "name": "alert_first_event_id_alert_event_id_fk",
+          "tableFrom": "alert",
+          "tableTo": "alert_event",
+          "columnsFrom": [
+            "first_event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "alert_last_event_id_alert_event_id_fk": {
+          "name": "alert_last_event_id_alert_event_id_fk",
+          "tableFrom": "alert",
+          "tableTo": "alert_event",
+          "columnsFrom": [
+            "last_event_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "alert_event": {
+      "name": "alert_event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "delivery_id": {
+          "name": "delivery_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "headers": {
+          "name": "headers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'accepted'"
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "alert_event_source_id_delivery_id_idx": {
+          "name": "alert_event_source_id_delivery_id_idx",
+          "columns": [
+            "source_id",
+            "delivery_id"
+          ],
+          "isUnique": true,
+          "where": "\"alert_event\".\"delivery_id\" IS NOT NULL"
+        },
+        "alert_event_source_id_id_idx": {
+          "name": "alert_event_source_id_id_idx",
+          "columns": [
+            "source_id",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "alert_event_received_at_idx": {
+          "name": "alert_event_received_at_idx",
+          "columns": [
+            "received_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "alert_event_workspace_id_workspace_id_fk": {
+          "name": "alert_event_workspace_id_workspace_id_fk",
+          "tableFrom": "alert_event",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "alert_event_source_id_alert_source_id_fk": {
+          "name": "alert_event_source_id_alert_source_id_fk",
+          "tableFrom": "alert_event",
+          "tableTo": "alert_source",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "alert_source": {
+      "name": "alert_source",
       "columns": {
         "id": {
           "name": "id",
@@ -8420,47 +8782,83 @@
         },
         "name": {
           "name": "name",
-          "type": "text(256)",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "slug": {
-          "name": "slug",
-          "type": "text(128)",
+        "kind": {
+          "name": "kind",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "description": {
-          "name": "description",
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'active'"
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "previous_token": {
+          "name": "previous_token",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "enabled": {
-          "name": "enabled",
+        "previous_token_expires_at": {
+          "name": "previous_token_expires_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
+          "notNull": false,
+          "autoincrement": false
         },
-        "definition": {
-          "name": "definition",
+        "verify": {
+          "name": "verify",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false,
+          "default": "'{\"mode\":\"token\"}'"
+        },
+        "signing_secret": {
+          "name": "signing_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
-        "version": {
-          "name": "version",
-          "type": "integer",
+        "decode": {
+          "name": "decode",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 1
+          "default": "'json'"
+        },
+        "mapping": {
+          "name": "mapping",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expire_after_minutes": {
+          "name": "expire_after_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_by": {
           "name": "created_by",
@@ -8476,6 +8874,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "last_received_at": {
+          "name": "last_received_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -8491,38 +8896,36 @@
           "notNull": true,
           "autoincrement": false,
           "default": "(strftime('%s', 'now'))"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
-        "escalation_path_workspace_slug_idx": {
-          "name": "escalation_path_workspace_slug_idx",
+        "alert_source_token_idx": {
+          "name": "alert_source_token_idx",
           "columns": [
-            "workspace_id",
-            "slug"
+            "token"
+          ],
+          "isUnique": true
+        },
+        "alert_source_previous_token_idx": {
+          "name": "alert_source_previous_token_idx",
+          "columns": [
+            "previous_token"
           ],
           "isUnique": true,
-          "where": "\"escalation_path\".\"deleted_at\" IS NULL"
+          "where": "\"alert_source\".\"previous_token\" IS NOT NULL"
         },
-        "escalation_path_workspace_id_idx": {
-          "name": "escalation_path_workspace_id_idx",
+        "alert_source_workspace_id_idx": {
+          "name": "alert_source_workspace_id_idx",
           "columns": [
             "workspace_id"
           ],
-          "isUnique": false,
-          "where": "\"escalation_path\".\"deleted_at\" IS NULL"
+          "isUnique": false
         }
       },
       "foreignKeys": {
-        "escalation_path_workspace_id_workspace_id_fk": {
-          "name": "escalation_path_workspace_id_workspace_id_fk",
-          "tableFrom": "escalation_path",
+        "alert_source_workspace_id_workspace_id_fk": {
+          "name": "alert_source_workspace_id_workspace_id_fk",
+          "tableFrom": "alert_source",
           "tableTo": "workspace",
           "columnsFrom": [
             "workspace_id"
@@ -8533,9 +8936,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "escalation_path_created_by_user_id_fk": {
-          "name": "escalation_path_created_by_user_id_fk",
-          "tableFrom": "escalation_path",
+        "alert_source_created_by_user_id_fk": {
+          "name": "alert_source_created_by_user_id_fk",
+          "tableFrom": "alert_source",
           "tableTo": "user",
           "columnsFrom": [
             "created_by"
@@ -8546,9 +8949,9 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "escalation_path_updated_by_user_id_fk": {
-          "name": "escalation_path_updated_by_user_id_fk",
-          "tableFrom": "escalation_path",
+        "alert_source_updated_by_user_id_fk": {
+          "name": "alert_source_updated_by_user_id_fk",
+          "tableFrom": "alert_source",
           "tableTo": "user",
           "columnsFrom": [
             "updated_by"
@@ -8557,397 +8960,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "escalation_run": {
-      "name": "escalation_run",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "path_id": {
-          "name": "path_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "path_version": {
-          "name": "path_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "definition_snapshot": {
-          "name": "definition_snapshot",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "idempotency_key": {
-          "name": "idempotency_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text(512)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "severity": {
-          "name": "severity",
-          "type": "text(64)",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "trigger_payload": {
-          "name": "trigger_payload",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "live_attributes": {
-          "name": "live_attributes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'running'"
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "step_seq": {
-          "name": "step_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "next_step_at": {
-          "name": "next_step_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "acknowledged_at": {
-          "name": "acknowledged_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "canceled_at": {
-          "name": "canceled_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "acknowledged_by": {
-          "name": "acknowledged_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "canceled_by": {
-          "name": "canceled_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%s', 'now'))"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%s', 'now'))"
-        }
-      },
-      "indexes": {
-        "escalation_run_workspace_idempotency_idx": {
-          "name": "escalation_run_workspace_idempotency_idx",
-          "columns": [
-            "workspace_id",
-            "idempotency_key"
-          ],
-          "isUnique": true,
-          "where": "\"escalation_run\".\"idempotency_key\" IS NOT NULL"
-        },
-        "escalation_run_workspace_status_idx": {
-          "name": "escalation_run_workspace_status_idx",
-          "columns": [
-            "workspace_id",
-            "status",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "escalation_run_path_id_idx": {
-          "name": "escalation_run_path_id_idx",
-          "columns": [
-            "path_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "escalation_run_workspace_id_workspace_id_fk": {
-          "name": "escalation_run_workspace_id_workspace_id_fk",
-          "tableFrom": "escalation_run",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "escalation_run_path_id_escalation_path_id_fk": {
-          "name": "escalation_run_path_id_escalation_path_id_fk",
-          "tableFrom": "escalation_run",
-          "tableTo": "escalation_path",
-          "columnsFrom": [
-            "path_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "escalation_run_acknowledged_by_user_id_fk": {
-          "name": "escalation_run_acknowledged_by_user_id_fk",
-          "tableFrom": "escalation_run",
-          "tableTo": "user",
-          "columnsFrom": [
-            "acknowledged_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "escalation_run_resolved_by_user_id_fk": {
-          "name": "escalation_run_resolved_by_user_id_fk",
-          "tableFrom": "escalation_run",
-          "tableTo": "user",
-          "columnsFrom": [
-            "resolved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "escalation_run_canceled_by_user_id_fk": {
-          "name": "escalation_run_canceled_by_user_id_fk",
-          "tableFrom": "escalation_run",
-          "tableTo": "user",
-          "columnsFrom": [
-            "canceled_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "escalation_run_event": {
-      "name": "escalation_run_event",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "run_id": {
-          "name": "run_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "step_seq": {
-          "name": "step_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "node_id": {
-          "name": "node_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "metadata": {
-          "name": "metadata",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%s', 'now'))"
-        }
-      },
-      "indexes": {
-        "escalation_run_event_run_id_id_idx": {
-          "name": "escalation_run_event_run_id_id_idx",
-          "columns": [
-            "run_id",
-            "id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "escalation_run_event_run_id_escalation_run_id_fk": {
-          "name": "escalation_run_event_run_id_escalation_run_id_fk",
-          "tableFrom": "escalation_run_event",
-          "tableTo": "escalation_run",
-          "columnsFrom": [
-            "run_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "escalation_run_event_workspace_id_workspace_id_fk": {
-          "name": "escalation_run_event_workspace_id_workspace_id_fk",
-          "tableFrom": "escalation_run_event",
-          "tableTo": "workspace",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },

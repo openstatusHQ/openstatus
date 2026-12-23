@@ -1,4 +1,9 @@
 export {
+  type AlertEventHandlerDeps,
+  attachAlertEventHandler,
+  createAlertEventHandler,
+} from "./alert-event";
+export {
   type PageUpdateHandlerDeps,
   type PageUpdateOutbox,
   attachPageUpdateHandlers,

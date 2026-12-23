@@ -13,6 +13,7 @@ const SECRET_FIELDS: Partial<Record<AuditEntityType, readonly string[]>> = {
   webhook_endpoint: ["url", "secret", "previousSecret"],
   // Values are often tokens, even before a secret flag exists.
   environment_variable: ["value"],
+  alert_source: ["token", "previousToken", "signingSecret"],
 };
 
 export const REDACTED = "[redacted]";

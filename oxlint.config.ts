@@ -344,6 +344,27 @@ export default defineConfig({
       },
     },
     {
+      // @openstatus/services runs the adapter, so it stays Edge-safe too.
+      files: ["packages/alert-adapter/src/**/*.ts"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: BASE_PATHS,
+            patterns: [
+              ...BASE_IMPORTS.patterns,
+              {
+                group: ["node:*"],
+                message:
+                  "@openstatus/alert-adapter must stay runtime-agnostic: no node built-ins. Use Web Crypto.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Verbs require a group scope; "read"/"write" are what credentials hold.
       files: ["packages/services/src/**/*.ts", "apps/server/src/**/*.ts"],
       excludeFiles: [

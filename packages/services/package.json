@@ -9,6 +9,14 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./alert": {
+      "import": "./src/alert/index.ts",
+      "types": "./src/alert/index.ts"
+    },
+    "./alert/kinds": {
+      "import": "./src/alert/kinds.ts",
+      "types": "./src/alert/kinds.ts"
+    },
     "./status-report": {
       "import": "./src/status-report/index.ts",
       "types": "./src/status-report/index.ts"
@@ -216,11 +224,12 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "NODE_ENV=test RESEND_API_KEY=test-key vitest run",
+    "test": "NODE_ENV=test RESEND_API_KEY=test-key OPENSTATUS_FEATURES=alerts vitest run",
     "tsc": "tsc --noEmit"
   },
   "dependencies": {
     "@date-fns/tz": "catalog:",
+    "@openstatus/alert-adapter": "workspace:*",
     "@openstatus/assertions": "workspace:*",
     "@openstatus/db": "workspace:*",
     "@openstatus/escalation": "workspace:*",

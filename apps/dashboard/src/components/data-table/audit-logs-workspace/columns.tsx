@@ -5,6 +5,7 @@ import {
   ApiKey as KeyIcon,
   Email,
   Server as ServerIcon,
+  Webhook as WebhookIcon,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -48,6 +49,7 @@ const viaSource: Record<string, Source> = {
   slack: { icon: SlackIcon, label: "Slack" },
   apiKey: { icon: KeyIcon, label: "API key" },
   mcp: { icon: ModelContextProtocolIcon, label: "MCP server" },
+  alertSource: { icon: WebhookIcon, label: "Alert source" },
 };
 
 const actorSource: Record<string, Source> = {

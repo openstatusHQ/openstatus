@@ -141,10 +141,20 @@ describe("createGroup", () => {
   });
 
   it("keeps values unique, also against the navigation", () => {
-    const values = [...createGroup().items, ...navigationGroup().items].map(
-      (i) => i.value,
-    );
+    const values = [
+      ...createGroup(["alerts"]).items,
+      ...navigationGroup().items,
+    ].map((i) => i.value);
     expect(new Set(values).size).toBe(values.length);
+  });
+
+  it("opens the alert source sheet only for a workspace with the feature", () => {
+    const sheets = (features?: ["alerts"]) =>
+      createGroup(features).items.flatMap((i) =>
+        i.action.type === "sheet" ? [i.action.sheet.sheet] : [],
+      );
+    expect(sheets()).not.toContain("alert-source");
+    expect(sheets(["alerts"])).toContain("alert-source");
   });
 
   it("routes what is created on a page to that page", () => {

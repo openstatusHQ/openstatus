@@ -11,6 +11,7 @@ import {
   Theme,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon } from "@openstatus/icons/brand";
+import type { Feature } from "@openstatus/services";
 
 import type {
   CommandMenuGroup,
@@ -111,11 +112,23 @@ export function statusReportItem(
   };
 }
 
-export function createGroup(): CommandMenuGroup {
+export function createGroup(features?: readonly Feature[]): CommandMenuGroup {
+  const alerts = features?.includes("alerts") ?? false;
   return {
     heading: "Create",
     items: [
       declareIncidentItem(),
+      ...(alerts
+        ? [
+            {
+              value: "Create alert source",
+              label: "Create alert source",
+              icon: Add,
+              keywords: ["alertmanager", "grafana", "sentry", "ingest"],
+              action: { type: "sheet", sheet: { sheet: "alert-source" } },
+            } satisfies CommandMenuItem,
+          ]
+        : []),
       {
         value: "Create monitor",
         label: "Create monitor",

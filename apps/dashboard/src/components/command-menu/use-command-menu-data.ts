@@ -72,5 +72,6 @@ export function useCommandMenuData({ open }: { open: boolean }) {
     sortedMaintenances,
     otherWorkspaces,
     pageTitleById,
+    features: workspace?.features,
   };
 }

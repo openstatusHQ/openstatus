@@ -114,25 +114,27 @@ export function useSigningSecret(id: number) {
 
 export type SigningSecretState = ReturnType<typeof useSigningSecret>;
 
-/** Stateless: state comes from `useSigningSecret`. */
-export function SigningSecret({
+/** A masked secret with Reveal and Copy in its row's menu; `menu` adds items below them. */
+export function SigningSecretProperty({
   state,
-  endpoint,
+  summary,
+  note,
+  menu,
 }: {
-  state: SigningSecretState;
-  endpoint: Endpoint;
+  state: Pick<
+    SigningSecretState,
+    "revealed" | "shown" | "toggleRevealed" | "copy"
+  >;
+  summary: string;
+  note?: React.ReactNode;
+  menu?: React.ReactNode;
 }) {
-  const previousUntil = previousSecretExpiry(endpoint);
   return (
     <PropertySection
       label="Signing secret"
-      summary={SIGNING_SECRET_SUMMARY}
+      summary={summary}
       inline="hide"
-      note={
-        previousUntil
-          ? `The previous secret also signs requests until ${formatDateTimeShort(previousUntil)}.`
-          : undefined
-      }
+      note={note}
     >
       <PropertyList>
         <PropertyItem
@@ -147,23 +149,50 @@ export function SigningSecret({
                 <Copy />
                 Copy
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={(event) => state.openRotate(event.currentTarget)}
-              >
-                <Refresh />
-                Rotate…
-              </DropdownMenuItem>
+              {menu}
             </>
           }
         >
-          {SIGNING_SECRET_SUMMARY}
+          {summary}
         </PropertyItem>
       </PropertyList>
       {/* the row truncates: a revealed secret is read in full below it, in
           the standard code well with its own copy button */}
       {state.shown ? <Code wrap>{state.shown}</Code> : null}
     </PropertySection>
+  );
+}
+
+/** Stateless: state comes from `useSigningSecret`. */
+export function SigningSecret({
+  state,
+  endpoint,
+}: {
+  state: SigningSecretState;
+  endpoint: Endpoint;
+}) {
+  const previousUntil = previousSecretExpiry(endpoint);
+  return (
+    <SigningSecretProperty
+      state={state}
+      summary={SIGNING_SECRET_SUMMARY}
+      note={
+        previousUntil
+          ? `The previous secret also signs requests until ${formatDateTimeShort(previousUntil)}.`
+          : undefined
+      }
+      menu={
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={(event) => state.openRotate(event.currentTarget)}
+          >
+            <Refresh />
+            Rotate…
+          </DropdownMenuItem>
+        </>
+      }
+    />
   );
 }
 

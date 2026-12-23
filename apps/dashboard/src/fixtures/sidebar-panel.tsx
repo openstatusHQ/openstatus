@@ -55,7 +55,11 @@ export function SidebarPanelFixture() {
             <Text grow truncate>
               Latency by region
             </Text>
+            <Text tone="muted" font="mono" size="xs" push shrink={false}>
+              about 2 months ago
+            </Text>
           </SidebarPanelListButton>
+          <SidebarPanelListAction />
         </SidebarPanelListItem>
       </SidebarPanelList>
       <SidebarPanelFooterButton>
