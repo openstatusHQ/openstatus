@@ -2,6 +2,7 @@ import { getLogger } from "@logtape/logtape";
 import {
   type EvaluationContext,
   type ScheduleResolver,
+  type TriggerSourceContext,
   advanceRun,
   stubScheduleResolver,
 } from "@openstatus/escalation";
@@ -79,6 +80,27 @@ export const defaultEscalationStepHandlerDeps: EscalationStepHandlerDeps = {
   reportDead: reportStepDead,
 };
 
+function parseTriggerSource(raw: unknown): TriggerSourceContext | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const src = raw as Record<string, unknown>;
+  if (
+    typeof src.id !== "number" ||
+    typeof src.kind !== "string" ||
+    typeof src.name !== "string" ||
+    typeof src.dedupKey !== "string"
+  ) {
+    return null;
+  }
+  return {
+    id: src.id,
+    kind: src.kind,
+    name: src.name,
+    dedupKey: src.dedupKey,
+    url: typeof src.url === "string" ? src.url : null,
+    triggerId: typeof src.triggerId === "string" ? src.triggerId : null,
+  };
+}
+
 function buildEvaluationContext(
   run: EscalationRunForStep,
   now: Date,
@@ -98,6 +120,7 @@ function buildEvaluationContext(
     !Array.isArray(payload.attributes)
       ? (payload.attributes as Record<string, unknown>)
       : {};
+  const source = parseTriggerSource(payload.source);
   const triggeredAt =
     typeof payload.triggeredAt === "string"
       ? payload.triggeredAt
@@ -109,6 +132,7 @@ function buildEvaluationContext(
       summary: triggerSummary,
       severity: triggerSeverity,
       attributes: triggerAttributes,
+      ...(source ? { source } : {}),
       triggeredAt,
     },
     liveState: {

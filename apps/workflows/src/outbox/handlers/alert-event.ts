@@ -13,6 +13,11 @@ import * as Sentry from "@sentry/node";
 const otelLogger = getLogger(["workflow-otel"]);
 const logger = getLogger(["workflow", "outbox", "alert-event"]);
 
+export type AlertEventOutbox = Pick<
+  Outbox<"ingest" | "escalations">,
+  "handle" | "wake"
+>;
+
 export type AlertEventHandlerDeps = {
   process: typeof processAlertEvent;
   markFailed: typeof markAlertEventFailed;
@@ -71,6 +76,7 @@ function errorMessage(error: unknown): string {
  * its body will not map on a retry, and it can be replayed. A throw retries.
  */
 export function createAlertEventHandler(
+  outbox: Pick<AlertEventOutbox, "wake">,
   deps: AlertEventHandlerDeps = defaultAlertEventHandlerDeps,
 ): Handler<AlertEventProcessPayload> {
   return {
@@ -88,6 +94,9 @@ export function createAlertEventHandler(
         status: processed.status,
         ...processed.result,
       });
+      if ((processed.escalationsStarted ?? 0) > 0) {
+        outbox.wake("escalations");
+      }
       return { status: "delivered" };
     },
     // It kept throwing until the deadline: fail it, so it shows and can be replayed.
@@ -114,8 +123,8 @@ export function createAlertEventHandler(
 }
 
 export function attachAlertEventHandler(
-  outbox: Pick<Outbox<"ingest">, "handle">,
+  outbox: AlertEventOutbox,
   deps: AlertEventHandlerDeps = defaultAlertEventHandlerDeps,
 ): void {
-  outbox.handle(alertEventProcess, createAlertEventHandler(deps));
+  outbox.handle(alertEventProcess, createAlertEventHandler(outbox, deps));
 }

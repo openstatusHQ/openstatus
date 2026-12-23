@@ -1,5 +1,8 @@
 import { and, db, eq, inArray, sql } from "@openstatus/db";
 import {
+  alert,
+  alertEvent,
+  alertSource,
   escalationPath,
   escalationRun,
   escalationRunEvent,
@@ -18,6 +21,11 @@ import type { EscalationNotificationContext } from "@openstatus/notification-bas
 import { type Store, createOutbox, createStore } from "@openstatus/outbox";
 import type { ServiceContext } from "@openstatus/services";
 import {
+  createAlertSource,
+  receiveAlertEvent,
+  updateAlertSource,
+} from "@openstatus/services/alert";
+import {
   ESCALATION_STEP_DEADLINE_SECONDS,
   acknowledgeEscalationRun,
   createEscalationPath,
@@ -35,10 +43,12 @@ import { handleEscalationStaleRunsCron } from "../cron/escalation-stale";
 import {
   type EscalationDeliveryHandlerDeps,
   type EscalationStepHandlerDeps,
+  attachAlertEventHandler,
   attachEscalationHandlers,
   defaultEscalationDeliveryHandlerDeps,
   defaultEscalationStepHandlerDeps,
 } from "./handlers";
+import { defaultAlertEventHandlerDeps } from "./handlers/alert-event";
 import { LANES, type Lane } from "./index";
 
 const workspaceIds = new Set<number>();
@@ -136,6 +146,10 @@ function setup(opts?: {
     lanes: LANES,
     random: () => 0,
   });
+  attachAlertEventHandler(instance, {
+    ...defaultAlertEventHandlerDeps,
+    reportDead: vi.fn(),
+  });
   attachEscalationHandlers(instance, {
     step: stepDeps,
     delivery: deliveryDeps,
@@ -164,6 +178,9 @@ afterAll(async () => {
     .delete(escalationRunEvent)
     .where(inArray(escalationRunEvent.workspaceId, ids));
   await db.delete(escalationRun).where(inArray(escalationRun.workspaceId, ids));
+  await db.delete(alertEvent).where(inArray(alertEvent.workspaceId, ids));
+  await db.delete(alert).where(inArray(alert.workspaceId, ids));
+  await db.delete(alertSource).where(inArray(alertSource.workspaceId, ids));
   await db
     .delete(escalationPath)
     .where(inArray(escalationPath.workspaceId, ids));
@@ -828,5 +845,201 @@ describe("escalation outbox runtime integration", () => {
     expect(failed).toHaveLength(1);
     expect(failed[0]?.summary).toContain("Invalid email recipient");
     expect(failed[0]?.summary).not.toContain("[object Object]");
+  });
+
+  test("inbound alert event -> ingest -> escalations fan-out -> source.* template hydration -> repeat upgrade late-trigger -> resolve cancels pending step", async () => {
+    const { workspace: ws, user } = await createWs("alert-e2e");
+    const ctx = makeCtx(ws, user.id);
+    const ch = await createChannel(ws.id, "slack", "ops-alerts");
+
+    const createdSource = await createAlertSource({
+      ctx,
+      input: { name: "Datadog Prod", kind: "webhook" },
+    });
+    const source = await updateAlertSource({
+      ctx,
+      input: {
+        id: createdSource.id,
+        mapping: {
+          fields: {
+            action: { path: "body.action" },
+            dedupKey: { path: "body.dedupKey" },
+            title: { path: "body.title" },
+            severity: { path: "body.severity" },
+            description: { path: "body.description" },
+            sourceUrl: { path: "body.sourceUrl" },
+            labels: { path: "body.labels" },
+          },
+        },
+      },
+    });
+
+    const criticalPath = await createEscalationPath({
+      ctx,
+      input: {
+        name: "Critical Prod",
+        slug: "critical-prod",
+        definition: {
+          schemaVersion: 1,
+          triggers: [
+            {
+              id: "dd-crit",
+              type: "alert_source",
+              sourceIds: [source.id],
+              where: {
+                type: "all",
+                conditions: [
+                  {
+                    type: "field",
+                    op: "eq",
+                    path: "severity",
+                    value: "critical",
+                  },
+                  {
+                    type: "field",
+                    op: "eq",
+                    path: "attributes.env",
+                    value: "prod",
+                  },
+                ],
+              },
+            },
+          ],
+          steps: [
+            {
+              id: "notify-1",
+              type: "notify",
+              targets: [{ type: "channel", notificationId: ch }],
+              urgency: "high",
+              message: "[{{source.kind}}] {{title}} ({{source.triggerId}})",
+            },
+            { id: "wait-1", type: "wait", duration: "10m" },
+            {
+              id: "notify-2",
+              type: "notify",
+              targets: [{ type: "channel", notificationId: ch }],
+              urgency: "high",
+            },
+          ],
+        },
+      },
+    });
+
+    const allPath = await createEscalationPath({
+      ctx,
+      input: {
+        name: "All Alerts",
+        slug: "all-alerts",
+        definition: {
+          schemaVersion: 1,
+          triggers: [
+            {
+              id: "all-sev",
+              type: "alert_source",
+              sourceIds: [source.id],
+            },
+          ],
+          steps: [
+            {
+              id: "notify-1",
+              type: "notify",
+              targets: [{ type: "channel", notificationId: ch }],
+              urgency: "low",
+              message: "Any: {{title}} from {{source.name}}",
+            },
+            { id: "wait-1", type: "wait", duration: "10m" },
+            {
+              id: "notify-2",
+              type: "notify",
+              targets: [{ type: "channel", notificationId: ch }],
+              urgency: "low",
+            },
+          ],
+        },
+      },
+    });
+
+    const { outbox: runtime, sent } = setup({ workspaceIds: [ws.id] });
+    const sendWebhook = async (payload: Record<string, unknown>) => {
+      const received = await receiveAlertEvent({
+        kind: source.kind,
+        token: source.token,
+        headers: { "Content-Type": "application/json" },
+        rawBody: JSON.stringify(payload),
+      });
+      if (received.kind !== "accepted") {
+        throw new Error(`Expected accepted, got ${received.kind}`);
+      }
+      return received;
+    };
+
+    await sendWebhook({
+      action: "trigger",
+      dedupKey: "k-1",
+      title: "DB lag",
+      severity: "minor",
+      labels: { env: "prod" },
+      sourceUrl: "https://dd.example/1",
+    });
+    await drainUntilIdle(runtime);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.pathName).toBe(allPath.name);
+    expect(sent[0]?.message).toBe("Any: DB lag from Datadog Prod");
+
+    const runsAfterMinor = await db
+      .select()
+      .from(escalationRun)
+      .where(eq(escalationRun.workspaceId, ws.id))
+      .all();
+    expect(
+      runsAfterMinor.filter((r) => r.pathId === criticalPath.id),
+    ).toHaveLength(0);
+
+    await sendWebhook({
+      action: "trigger",
+      dedupKey: "k-1",
+      title: "DB lag",
+      severity: "critical",
+      labels: { env: "prod" },
+      sourceUrl: "https://dd.example/1",
+    });
+    await drainUntilIdle(runtime);
+
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.pathName).toBe(criticalPath.name);
+    expect(sent[1]?.message).toBe("[webhook] DB lag (dd-crit)");
+
+    await sendWebhook({
+      action: "resolve",
+      dedupKey: "k-1",
+      title: "DB lag",
+      severity: "critical",
+    });
+    await drainUntilIdle(runtime);
+
+    const runsAfterResolve = await db
+      .select()
+      .from(escalationRun)
+      .where(eq(escalationRun.workspaceId, ws.id))
+      .all();
+    expect(runsAfterResolve).toHaveLength(2);
+    for (const run of runsAfterResolve) {
+      expect(run.status).toBe("resolved");
+      expect(run.nextStepAt).toBeNull();
+    }
+
+    const pendingSteps = await db
+      .select()
+      .from(outbox)
+      .where(
+        and(
+          eq(outbox.workspaceId, ws.id),
+          eq(outbox.kind, escalationStep.kind),
+          eq(outbox.deliveryStatus, "pending"),
+        ),
+      )
+      .all();
+    expect(pendingSteps).toHaveLength(0);
   });
 });
