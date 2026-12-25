@@ -13,7 +13,7 @@ import {
 } from "@openstatus/db/src/schema";
 import { outbox } from "@openstatus/db/src/schema";
 import { createWorkspace } from "@openstatus/db/src/test/factories";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import {
   clearAuditLog,
@@ -1346,6 +1346,35 @@ describe("createMonitor config fields", () => {
 
       expect(row.regions).toEqual([]);
     });
+  });
+
+  test("self-hosted: no default regions, explicit ones are kept", async () => {
+    vi.stubEnv("SELF_HOST", "true");
+    try {
+      await withTestTransaction(async (tx) => {
+        const ctx = { ...teamCtx, db: tx };
+        const input = {
+          name: `${TEST_PREFIX}-self-host`,
+          jobType: "http" as const,
+          url: "https://example.com",
+          method: "GET" as const,
+          headers: [],
+          assertions: [],
+          active: false,
+        };
+
+        const omitted = await createMonitor({ ctx, input });
+        expect(omitted.regions).toEqual([]);
+
+        const explicit = await createMonitor({
+          ctx,
+          input: { ...input, regions: ["ams"] },
+        });
+        expect(explicit.regions).toEqual(["ams"]);
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
