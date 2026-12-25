@@ -21,7 +21,9 @@ import {
   readAuditLog,
   withTestTransaction,
 } from "@openstatus/services/test/helpers";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+
+import { redis } from "@/libs/clients";
 
 import { toServiceCtx } from "../adapter";
 import { registerEnvironmentVariableTools } from "./environment-variable";
@@ -1188,6 +1190,25 @@ describe("create budget", () => {
     } finally {
       testRedisStore.clear();
     }
+  });
+
+  test("allows the create when redis fails", async () => {
+    const incr = vi
+      .spyOn(redis, "incr")
+      .mockRejectedValueOnce(new Error("fetch failed"));
+    await withTestTransaction(async (tx) => {
+      const ctx = makeMcpToolCtx(teamWorkspace, { db: tx });
+      const result = await callTool(
+        registered("page", ctx),
+        "create_status_page",
+        {
+          title: "redis down",
+          slug: `${TEST_PREFIX}-redis-down-${Date.now()}`,
+        },
+      );
+      expect(incr).toHaveBeenCalledOnce();
+      expect(result.isError).toBeUndefined();
+    });
   });
 });
 
