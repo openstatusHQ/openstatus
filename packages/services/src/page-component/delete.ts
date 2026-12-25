@@ -6,6 +6,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { emitEvent } from "../webhook/emit";
+import { unsubscribeOrphanedSubscribers } from "./internal";
 import { DeletePageComponentInput } from "./schemas";
 
 /**
@@ -34,6 +35,11 @@ export async function deletePageComponent(args: {
       .get();
     if (!existing) throw new NotFoundError("page_component", input.id);
 
+    await unsubscribeOrphanedSubscribers({
+      tx,
+      ctx,
+      componentIds: [existing.id],
+    });
     await tx.delete(pageComponent).where(eq(pageComponent.id, existing.id));
 
     await emitAudit(tx, ctx, {
