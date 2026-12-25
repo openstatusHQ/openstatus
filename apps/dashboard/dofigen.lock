@@ -102,7 +102,7 @@ effective: |
     chmod: '555'
   - fromBuilder: builder
     paths:
-    - /app/node_modules/
+    - /app/apps/dashboard/.next/standalone/node_modules/
     target: /app/node_modules/
   - fromBuilder: builder
     paths:
@@ -136,7 +136,7 @@ images:
           digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
-    hash: 8af316a45bc730ec1d3ceb2a26e1f9c781d2208cd8de2c2f608f0e273938bf7b
+    hash: 19d3a36cf6efbaae3075616be8d5609a862a8521dc3764466afa4093c57de0c5
     content: |
       builders:
         # Stage 1: collect every workspace manifest (package.json) into a tree that only
@@ -220,9 +220,9 @@ resources:
           source: /app/apps/dashboard/.next/standalone/apps/dashboard/
           target: ./
           chmod: "555"
-        # Copy root node_modules (required for pnpm symlinks)
+        # Copy the node_modules that Next.js traced (target of the pnpm symlinks)
         - fromBuilder: builder
-          source: /app/node_modules/
+          source: /app/apps/dashboard/.next/standalone/node_modules/
           target: /app/node_modules/
         # Copy static assets
         - fromBuilder: builder
