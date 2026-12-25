@@ -32,7 +32,8 @@ An incident's lifecycle is tracked with timestamps rather than a manual workflow
 
 Auto-resolution fires when the monitor leaves the `error` state by the same region-agreement rule
 that opened the incident. That includes a transition to `degraded`, not only to `active`: a monitor
-that improves from down to slow closes its open incident. The notification that goes out matches the
+that improves from down to slow closes its open incident. At an even split the worse status wins, so
+an incident stays open while half of the regions still fail. The notification that goes out matches the
 new state — a recovery alert for `active`, a degraded alert for `degraded`.
 
 The stored `status` field accepts `triage` (the default), `investigating`, `identified`, `monitoring`, `resolved`, and `duplicated`.
