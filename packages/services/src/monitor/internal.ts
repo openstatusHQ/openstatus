@@ -22,6 +22,7 @@ import {
 } from "@openstatus/db/src/schema/constants";
 import { regionDict } from "@openstatus/regions";
 import { statusRegions, uniqueRegions } from "@openstatus/utils";
+import { z } from "zod";
 
 import { auditFingerprint } from "../audit/redact";
 import type { DB, ServiceContext } from "../context";
@@ -287,8 +288,11 @@ export function pickDefaultRegions(workspace: Workspace): {
     })
     .sort(() => 0.5 - Math.random())
     .slice(0, count);
+  // Self-hosted instances have no public probes, and a stored cloud region
+  // stops private-location failures from opening outages.
+  const isSelfHost = z.stringbool().catch(false).parse(process.env.SELF_HOST);
   return {
-    regions,
+    regions: isSelfHost ? [] : regions,
     periodicity: workspace.plan === "free" ? "30m" : "1m",
   };
 }
