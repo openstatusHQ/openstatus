@@ -31,6 +31,7 @@ type MonitorManager struct {
 	Ctx       context.Context
 	mu        sync.Mutex
 	configs   map[string][]byte
+	cancels   map[string]context.CancelFunc
 }
 
 // shouldSchedule reports whether a task has to be created for the monitor, and
@@ -43,6 +44,7 @@ func (mm *MonitorManager) shouldSchedule(id string, monitor proto.Message) bool 
 
 	if mm.configs == nil {
 		mm.configs = make(map[string][]byte)
+		mm.cancels = make(map[string]context.CancelFunc)
 	}
 
 	config, err := proto.MarshalOptions{Deterministic: true}.Marshal(monitor)
@@ -61,7 +63,7 @@ func (mm *MonitorManager) shouldSchedule(id string, monitor proto.Message) bool 
 	}
 
 	log.Printf("Config changed for monitor %s, rescheduling", id)
-	mm.Scheduler.Del(id)
+	mm.stop(id)
 	mm.configs[id] = config
 	return true
 }
@@ -99,7 +101,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			},
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 				monitor := m
-				c := jobCtx
+				c := ctx.Context
 				log.Printf("Starting job for monitor %s (%s)", monitor.Id, monitor.Url)
 				data, err := mm.JobRunner.HTTPJob(c, monitor, res.Msg.Region)
 
@@ -134,7 +136,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			},
 		}
 
-		if err := mm.Scheduler.AddWithID(m.Id, &task); err != nil {
+		if err := mm.start(jobCtx, m.Id, &task); err != nil {
 			log.Printf("Failed to add HTTP monitor job for %s (%s): %v", m.Id, m.Url, err)
 			continue
 		}
@@ -160,7 +162,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 				monitor := m
-				c := jobCtx
+				c := ctx.Context
 				log.Printf("Starting TCP job for monitor %s (%s)", monitor.Id, monitor.Uri)
 				data, err := mm.JobRunner.TCPJob(c, monitor, res.Msg.Region)
 				if err != nil {
@@ -191,7 +193,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			},
 		}
 
-		if err := mm.Scheduler.AddWithID(m.Id, &task); err != nil {
+		if err := mm.start(jobCtx, m.Id, &task); err != nil {
 			log.Printf("Failed to add TCP monitor job for %s (%s): %v", m.Id, m.Uri, err)
 			continue
 		}
@@ -213,7 +215,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 				monitor := m
-				c := jobCtx
+				c := ctx.Context
 				log.Printf("Starting DNS job for monitor %s (%s)", monitor.Id, monitor.Uri)
 				data, err := mm.JobRunner.DNSJob(c, monitor, res.Msg.Region)
 				if err != nil {
@@ -245,7 +247,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 			},
 		}
 
-		if err := mm.Scheduler.AddWithID(m.Id, &task); err != nil {
+		if err := mm.start(jobCtx, m.Id, &task); err != nil {
 			log.Printf("Failed to add DNS monitor job for %s (%s): %v", m.Id, m.Uri, err)
 			continue
 		}
@@ -264,7 +266,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 				FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 					monitor := m
-					c := jobCtx
+					c := ctx.Context
 					log.Printf("Starting ICMP job for monitor %s (%s)", monitor.Id, monitor.Uri)
 					data, err := mm.JobRunner.ICMPJob(c, monitor, res.Msg.Region)
 					if err != nil {
@@ -299,7 +301,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 					return nil
 				},
 			}
-			err := mm.Scheduler.AddWithID(m.Id, &task)
+			err := mm.start(jobCtx, m.Id, &task)
 			if err != nil {
 				log.Printf("Failed to add ICMP monitor job for %s (%s): %v", m.Id, m.Uri, err)
 				continue
@@ -320,7 +322,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 				FuncWithTaskContext: func(ctx tasks.TaskContext) error {
 
 					monitor := m
-					c := jobCtx
+					c := ctx.Context
 					log.Printf("Starting gRPC job for monitor %s (%s)", monitor.Id, monitor.Uri)
 					data, err := mm.JobRunner.GRPCJob(c, monitor, res.Msg.Region)
 					if err != nil {
@@ -354,7 +356,7 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 					return nil
 				},
 			}
-			err := mm.Scheduler.AddWithID(m.Id, &task)
+			err := mm.start(jobCtx, m.Id, &task)
 			if err != nil {
 				log.Printf("Failed to add gRPC monitor job for %s (%s): %v", m.Id, m.Uri, err)
 				continue
@@ -366,12 +368,59 @@ func (mm *MonitorManager) UpdateMonitors(ctx context.Context) {
 	mm.mu.Lock()
 	for id := range mm.Scheduler.Tasks() {
 		if _, stillExists := currentIDs[id]; !stillExists {
-			mm.Scheduler.Del(id)
-			delete(mm.configs, id)
+			mm.stop(id)
 		}
 	}
 	mm.mu.Unlock()
 
+}
+
+// start schedules the task and runs it once now: the scheduler waits a full
+// interval before its first run.
+func (mm *MonitorManager) start(parent context.Context, id string, task *tasks.Task) error {
+	ctx, cancel := context.WithCancel(parent)
+	run := task.FuncWithTaskContext
+	// RunSingleInstance only covers runs that the scheduler starts.
+	var running sync.Mutex
+	task.FuncWithTaskContext = func(taskCtx tasks.TaskContext) error {
+		if !running.TryLock() {
+			return nil
+		}
+		defer running.Unlock()
+		taskCtx.Context = ctx
+		return run(taskCtx)
+	}
+
+	mm.mu.Lock()
+	defer mm.mu.Unlock()
+	if err := mm.Scheduler.AddWithID(id, task); err != nil {
+		cancel()
+		return err
+	}
+	mm.cancels[id] = cancel
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("First check of monitor %s panicked: %v", id, r)
+			}
+		}()
+		if err := task.FuncWithTaskContext(task.TaskContext); err != nil {
+			log.Printf("First check of monitor %s failed: %v", id, err)
+		}
+	}()
+	return nil
+}
+
+// stop unschedules the monitor and cancels its running check, which would
+// otherwise report a result for the old config. The caller holds mm.mu.
+func (mm *MonitorManager) stop(id string) {
+	mm.Scheduler.Del(id)
+	if cancel, ok := mm.cancels[id]; ok {
+		cancel()
+	}
+	delete(mm.cancels, id)
+	delete(mm.configs, id)
 }
 
 func toProtoRecords(records map[string][]string) map[string]*v1.Records {
