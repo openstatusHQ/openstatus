@@ -33,17 +33,19 @@ const loggerProvider = new LoggerProvider({
     [ATTR_SERVICE_NAME]: "openstatus-external-status",
     [ATTR_DEPLOYMENT_ENVIRONMENT_NAME]: NODE_ENV,
   }),
-  processors: [
-    new BatchLogRecordProcessor({
-      exporter: new OTLPLogExporter({
-        url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
-        headers: {
-          Authorization: `Bearer ${AXIOM_TOKEN}`,
-          "X-Axiom-Dataset": AXIOM_DATASET,
-        },
-      }),
-    }),
-  ],
+  processors: AXIOM_TOKEN
+    ? [
+        new BatchLogRecordProcessor({
+          exporter: new OTLPLogExporter({
+            url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
+            headers: {
+              Authorization: `Bearer ${AXIOM_TOKEN}`,
+              "X-Axiom-Dataset": AXIOM_DATASET,
+            },
+          }),
+        }),
+      ]
+    : [],
 });
 
 await configure({
