@@ -1,7 +1,6 @@
 export { countActiveMonitors, listActiveMonitorIds } from "./active";
 export { cloneMonitor } from "./clone";
 export { createMonitor } from "./create";
-export { findMonitor } from "./find";
 export { fetchMonitorDailyStats } from "./get-daily-summary";
 export { deleteMonitor, deleteMonitors } from "./delete";
 export {
