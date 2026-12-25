@@ -24,24 +24,38 @@ jobs:
         include:
           - name: services
             filter: "--filter=@openstatus/services"
+            changed: "'--filter=@openstatus/services...[HEAD^1]'"
             database: true
           - name: server
             filter: "--filter=@openstatus/server"
+            changed: "'--filter=@openstatus/server...[HEAD^1]'"
             database: true
           - name: api
             filter: "--filter=@openstatus/api"
+            changed: "'--filter=@openstatus/api...[HEAD^1]'"
             database: true
           - name: workflows
             filter: "--filter=@openstatus/workflows"
+            changed: "'--filter=@openstatus/workflows...[HEAD^1]'"
             database: true
           - name: subscriptions
             filter: "--filter=@openstatus/subscriptions"
+            changed: "'--filter=@openstatus/subscriptions...[HEAD^1]'"
             database: true
           - name: outbox
             filter: "--filter=@openstatus/outbox"
+            changed: "'--filter=@openstatus/outbox...[HEAD^1]'"
             database: true
           - name: rest
             filter: >-
+              --filter=!@openstatus/services
+              --filter=!@openstatus/server
+              --filter=!@openstatus/api
+              --filter=!@openstatus/workflows
+              --filter=!@openstatus/subscriptions
+              --filter=!@openstatus/outbox
+            changed: >-
+              '--filter=...[HEAD^1]'
               --filter=!@openstatus/services
               --filter=!@openstatus/server
               --filter=!@openstatus/api
@@ -63,6 +77,9 @@ jobs:
     steps:
       - name: ⬇️ Checkout repo
         uses: actions/checkout@v6
+        with:
+          # A pull request checks out its merge commit; `HEAD^1` is the base.
+          fetch-depth: 2
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -87,7 +104,9 @@ jobs:
         working-directory: ./packages/db
 
       - name: 🧪 Tests
-        run: pnpm turbo run test ${{ matrix.filter }}
+        # On a pull request, a leg whose package and dependencies did not
+        # change runs no task. Pushes to main run every test.
+        run: pnpm turbo run test ${{ github.event_name == 'pull_request' && matrix.changed || matrix.filter }}
 
   # Single required status check, so branch protection does not need to list
   # every matrix leg.
