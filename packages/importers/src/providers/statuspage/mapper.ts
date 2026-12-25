@@ -3,6 +3,7 @@ import type {
   StatuspageComponent,
   StatuspageGroupComponent,
   StatuspageIncident,
+  StatuspageIncidentUpdate,
   StatuspagePage,
   StatuspageSubscriber,
 } from "./api-types";
@@ -83,16 +84,20 @@ export function isScheduledIncident(incident: StatuspageIncident): boolean {
   return incident.scheduled_for != null;
 }
 
+function oldestFirst(updates: StatuspageIncidentUpdate[]) {
+  return [...updates].sort(
+    (a, b) =>
+      new Date(a.display_at ?? a.created_at).getTime() -
+      new Date(b.display_at ?? b.created_at).getTime(),
+  );
+}
+
 export function mapIncidentToStatusReport(
   incident: StatuspageIncident,
   workspaceId: number,
   pageId?: number,
 ) {
-  const updates = [...(incident.incident_updates ?? [])].sort(
-    (a, b) =>
-      new Date(a.display_at ?? a.created_at).getTime() -
-      new Date(b.display_at ?? b.created_at).getTime(),
-  );
+  const updates = oldestFirst(incident.incident_updates ?? []);
 
   const mappedUpdates = updates.map((u) => ({
     status: mapIncidentUpdateStatus(u.status),
@@ -147,8 +152,10 @@ export function mapIncidentToMaintenance(
   workspaceId: number,
   pageId?: number,
 ) {
-  const updates = incident.incident_updates ?? [];
-  const message = updates.map((u) => u.body ?? "").join("\n");
+  const message = oldestFirst(incident.incident_updates ?? [])
+    .map((u) => u.body ?? "")
+    .filter(Boolean)
+    .join("\n\n");
 
   if (!incident.scheduled_for) {
     throw new Error(
