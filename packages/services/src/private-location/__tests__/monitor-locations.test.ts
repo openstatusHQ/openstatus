@@ -13,7 +13,7 @@ import {
 } from "../../../test/helpers";
 import {
   countPrivateLocationsReporting,
-  findPrivateLocationAttachment,
+  findMonitorAtLocation,
 } from "../index.ts";
 
 let fixture: WorkspaceFixture;
@@ -58,19 +58,19 @@ describe("private locations of a monitor", () => {
       );
 
       expect(
-        await findPrivateLocationAttachment({
+        await findMonitorAtLocation({
           monitorId: m.id,
           privateLocationId: office.id,
           db: tx,
         }),
-      ).toEqual({ name: "office" });
+      ).toMatchObject({ id: m.id, locationName: "office" });
       expect(
-        await findPrivateLocationAttachment({
+        await findMonitorAtLocation({
           monitorId: m.id,
           privateLocationId: detached.id,
           db: tx,
         }),
-      ).toBeUndefined();
+      ).toMatchObject({ id: m.id, locationName: null });
 
       // the detached location reports error too, but no longer counts
       expect(
