@@ -3,6 +3,8 @@
 // on stored state without a real Upstash instance.
 import { testRedisStore as store } from "./state.ts";
 
+export { cacheThrough } from "@openstatus/upstash/src/redis/cache-through";
+
 const client = {
   get: (key: string) => Promise.resolve(store.get(key) ?? null),
   // `nx` is honoured because the slack code uses it as an atomic claim; `ex`
