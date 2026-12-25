@@ -16,7 +16,6 @@ effective: |
         NEXT_PUBLIC_SELF_HOST: 'true'
         STRIPE_SECRET_KEY: test
         UPSTASH_REDIS_REST_URL: https://test.upstash.io
-        OPENPANEL_CLIENT_SECRET: test
         PATH: $PNPM_HOME:$PATH
         AUTH_SECRET: build-time-placeholder-min-32-chars-long
         DATABASE_AUTH_TOKEN: test
@@ -27,7 +26,6 @@ effective: |
         NODE_ENV: production
         UNKEY_TOKEN: test
         PNPM_HOME: /pnpm
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
         TINY_BIRD_API_KEY: test
         RESEND_API_KEY: test
         TEAM_ID_VERCEL: test
@@ -138,7 +136,7 @@ images:
           digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
-    hash: faa334a75307a18788b8e2818ac6b7fd9f43ad79700e0c0b30162771f67f334b
+    hash: 8af316a45bc730ec1d3ceb2a26e1f9c781d2208cd8de2c2f608f0e273938bf7b
     content: |
       builders:
         # Stage 1: collect every workspace manifest (package.json) into a tree that only
@@ -192,12 +190,10 @@ resources:
             # Build-time environment variables (placeholder values, overwritten by .env.docker at runtime)
             DATABASE_URL: http://libsql:8080
             DATABASE_AUTH_TOKEN: test
-            NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
             NEXT_PUBLIC_URL: http://localhost:3002
             TEAM_ID_VERCEL: test
             PROJECT_ID_VERCEL: test
             VERCEL_AUTH_BEARER_TOKEN: test
-            OPENPANEL_CLIENT_SECRET: test
             RESEND_API_KEY: test
             UPSTASH_REDIS_REST_URL: https://test.upstash.io
             UPSTASH_REDIS_REST_TOKEN: test

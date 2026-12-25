@@ -93,7 +93,7 @@ function markIdentitySent(key: string) {
 }
 
 export async function setupAnalytics(props: IdentifyProps) {
-  if (env.NODE_ENV !== "production") {
+  if (env.NODE_ENV !== "production" || !env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID) {
     return noop();
   }
 
@@ -153,13 +153,15 @@ export async function setupAnalytics(props: IdentifyProps) {
 export type Analytics = Awaited<ReturnType<typeof setupAnalytics>>;
 
 /**
- * Noop analytics for development environment
+ * Noop analytics for development and for installs without a client ID
  */
 async function noop() {
   return {
     track: (opts: EventProps & TrackProperties): Promise<unknown> => {
       return new Promise((resolve) => {
-        console.log(`>>> Track Noop Event: ${opts.name}`);
+        if (env.NODE_ENV !== "production") {
+          console.log(`>>> Track Noop Event: ${opts.name}`);
+        }
         resolve(null);
       });
     },
