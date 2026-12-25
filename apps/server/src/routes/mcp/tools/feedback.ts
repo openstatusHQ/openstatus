@@ -8,14 +8,13 @@ import {
   type ServiceContext,
 } from "@openstatus/services";
 import { submitFeedback } from "@openstatus/services/feedback";
-import { incrWithTtl } from "@openstatus/upstash";
 import { z } from "zod";
 
 import { env } from "@/env";
-import { redis } from "@/libs/clients";
 
 import { runTool } from "../adapter";
 import { trackToolSuccess } from "../analytics";
+import { isOverHourlyBudget } from "../hourly-budget";
 import { registerScopedTool } from "./register-scoped";
 
 const TOOL_NAME = "submit_feedback";
@@ -56,12 +55,8 @@ export type FeedbackToolConfig = { slackWebhookUrl?: string };
 async function assertFeedbackBudget(ctx: ServiceContext): Promise<void> {
   const { actor } = ctx;
   if (actor.type !== "mcp") return;
-  const [count] = await incrWithTtl(
-    redis,
-    [`ratelimit:mcp-feedback:${ctx.workspace.id}:${actor.keyId}`],
-    60 * 60,
-  );
-  if (count > PER_HOUR) {
+  const key = `ratelimit:mcp-feedback:${ctx.workspace.id}:${actor.keyId}`;
+  if (await isOverHourlyBudget(key, PER_HOUR)) {
     throw new PreconditionFailedError(
       `Feedback budget reached: this credential is capped at ${PER_HOUR} submissions per hour.`,
     );
