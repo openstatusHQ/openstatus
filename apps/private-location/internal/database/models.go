@@ -45,8 +45,9 @@ type Monitor struct {
 }
 
 type PrivateLocation struct {
-	ID   int    `db:"id"`
-	Name string `db:"name"`
+	ID         int           `db:"id"`
+	Name       string        `db:"name"`
+	LastSeenAt sql.NullInt64 `db:"last_seen_at"`
 }
 
 type EnvironmentVariable struct {
