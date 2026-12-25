@@ -8,7 +8,15 @@ export {
 export { getPublicStatusPageLight } from "./get-light";
 export { getPublicMaintenance } from "./get-maintenance";
 export { getPublicStatusPageMonitor } from "./get-monitor";
+export {
+  getPublicStatusPageProxyRow,
+  type PublicStatusPageProxyRow,
+} from "./get-proxy-row";
 export { getPublicStatusPageRow } from "./get-row";
+export {
+  getPublicStatusPageSitemap,
+  type PublicStatusPageSitemap,
+} from "./get-sitemap";
 export { getPublicPageStatusInputs } from "./get-status-inputs";
 export { getPublicStatusReport } from "./get-report";
 export { getPublicSubscriptionPage } from "./get-subscription-page";

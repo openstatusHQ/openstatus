@@ -66,6 +66,42 @@ const nextConfig: NextConfig = {
       fullUrl: true,
     },
   },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/badge", destination: "/api/badge" },
+        { source: "/badge/v2", destination: "/api/badge/v2" },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/badge",
+          destination: "/api/badge/:a",
+        },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/badge/v2",
+          destination: "/api/badge/:a/v2",
+        },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/:b/badge",
+          destination: "/api/badge/:a/:b",
+        },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/:b/badge/v2",
+          destination: "/api/badge/:a/:b/v2",
+        },
+        {
+          source: "/feed/:type(rss|atom|json)",
+          destination: "/api/feed/:type",
+        },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/feed/:type(rss|atom|json)",
+          destination: "/api/feed/:a/:type",
+        },
+        {
+          source: "/:a((?!api$|_next$)[^/]+)/:b/feed/:type(rss|atom|json)",
+          destination: "/api/feed/:a/:b/:type",
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {

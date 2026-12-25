@@ -134,7 +134,9 @@ function NavDesktop() {
     <PageHeaderNav>
       {nav.map((item) => (
         <StatusPageHeaderNavItem key={item.key} isActive={item.isActive}>
-          <NextLink href={item.href}>{item.label}</NextLink>
+          <NextLink href={item.href} prefetch={false}>
+            {item.label}
+          </NextLink>
         </StatusPageHeaderNavItem>
       ))}
     </PageHeaderNav>
@@ -161,7 +163,9 @@ function NavMobile() {
               active={item.isActive}
               onClick={() => setOpen(false)}
             >
-              <NextLink href={item.href}>{item.label}</NextLink>
+              <NextLink href={item.href} prefetch={false}>
+                {item.label}
+              </NextLink>
             </PageNavMobileItem>
           ))}
         </PageNavMobileList>

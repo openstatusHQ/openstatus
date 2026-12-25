@@ -31,6 +31,7 @@ export function Link({
   tone,
   target,
   rel,
+  prefetch = false,
   ...props
 }: React.ComponentProps<typeof NextLink> &
   VariantProps<typeof linkVariants> & {
@@ -61,6 +62,7 @@ export function Link({
       )}
       target={embedTarget}
       rel={embedRel}
+      prefetch={prefetch}
       {...props}
     >
       {children}

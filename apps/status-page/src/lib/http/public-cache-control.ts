@@ -5,9 +5,13 @@
 export const FEED_CACHE_CONTROL = "public, max-age=0, s-maxage=30";
 
 /**
- * 15s at the CDN, on top of the 60s the public API keeps a page's status.
+ * 15s at the CDN, on top of the 30s the badge route and the 60s the public API
+ * keep a page's status.
  */
 export const BADGE_CACHE_CONTROL = "public, max-age=0, s-maxage=15";
+
+/** 5m at the CDN: how long a gated or de-indexed page can stay listed. */
+export const CRAWLER_CACHE_CONTROL = "public, max-age=0, s-maxage=300";
 
 /**
  * Cache-Control for a feed. Only a PUBLIC page is edge-cacheable; a gated page
@@ -21,9 +25,9 @@ export function feedCacheControl(
 }
 
 /**
- * Cache-Control for a badge. The status comes from the public API, so it is
- * public for any page. `unknown` is also what a failed lookup degrades to, and
- * a failure must not stick at the CDN.
+ * Cache-Control for a badge. The public API answers `unknown` for a gated page,
+ * so a known status is always public. A failed lookup is `unknown` too, and a
+ * failure must not stick at the CDN.
  */
 export function badgeCacheControl(status: string): string {
   return status === "unknown" ? "no-store" : BADGE_CACHE_CONTROL;
