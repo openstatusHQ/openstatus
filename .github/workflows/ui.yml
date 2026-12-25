@@ -51,14 +51,15 @@ jobs:
           node scripts/dev-stack.mjs down
 
       # Both sides are shot on this runner, so fonts and anti-aliasing match
-      # and no screenshot is committed. The scripts stay the pull request's.
+      # and no screenshot is committed. The scripts stay those of the merge
+      # commit that the step above shot: the head's can be older than main's.
       - name: 📸 Shoot the base
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git checkout --force "$(git merge-base "$BASE" "$HEAD")"
-          git checkout "$HEAD" -- scripts
+          git checkout "$GITHUB_SHA" -- scripts
           if [ ! -d apps/dashboard/src/fixtures ]; then
             echo "The base has no fixtures; every shot is new."
             exit 0

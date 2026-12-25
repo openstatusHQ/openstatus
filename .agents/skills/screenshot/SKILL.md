@@ -186,6 +186,7 @@ re-seed to reset.
 - The dev-only Tailwind breakpoint badge (`[data-slot=tailwind-indicator]`),
   the Next.js dev indicator and the React Query devtools button (the beach
   logo, `.tsqd-open-btn-container`) are hidden before the capture.
+- CSS animations are off, so a pulsing skeleton is the same shade in every shot.
 - Not handled: avatar images from blocked hosts render as initials or alt
   text in the sandbox. Say so when it shows; do not chase it.
 

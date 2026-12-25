@@ -324,10 +324,12 @@ if (auth) {
 
 // Dev-only chrome floats over the page corners: the apps' Tailwind
 // breakpoint badge, the Next.js dev indicator and the React Query devtools
-// button.
-const HIDE_DEV_CHROME = `(() => {
+// button. Animations are off too: a skeleton that pulses would be a different
+// shade in every shot, and reduced motion does not stop it.
+const SHOT_STYLE = `(() => {
   const st = document.createElement("style");
-  st.textContent = "[data-slot=tailwind-indicator],nextjs-portal,.tsqd-open-btn-container{display:none!important}";
+  st.textContent = "[data-slot=tailwind-indicator],nextjs-portal,.tsqd-open-btn-container{display:none!important}"
+    + "*,::before,::after{animation:none!important}";
   document.head.appendChild(st);
   return "ok";
 })()`;
@@ -418,7 +420,7 @@ for (const { theme, device } of runs) {
         ab(session, "reload");
         ab(session, "wait", "--fn", LOADED);
       }
-      evalJs(session, HIDE_DEV_CHROME);
+      evalJs(session, SHOT_STYLE);
       const name =
         path.replace(/^\/+/, "").replace(/[^a-z0-9]+/gi, "-") || "root";
       if (flags.selector) {
