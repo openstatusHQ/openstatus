@@ -15,6 +15,31 @@
   --font-mono: var(--font-commit-mono, var(--font-geist-mono));
 }
 
+/* Bold and italic faces join next/font's `commitMono` family here so they load on use instead of being preloaded. */
+@font-face {
+  font-family: commitMono;
+  src: url("../../public/fonts/CommitMono-400-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: commitMono;
+  src: url("../../public/fonts/CommitMono-700-Regular.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: commitMono;
+  src: url("../../public/fonts/CommitMono-700-Italic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   /* Override the base radius for status-page */
   --radius: 0rem;
