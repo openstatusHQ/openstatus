@@ -4,10 +4,32 @@ import {
   notificationsToMonitors,
 } from "@openstatus/db/src/schema";
 import { TRPCError } from "@trpc/server";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { edgeRouter } from "../edge";
 import { createInnerTRPCContext } from "../trpc";
+
+const sendProviderTest = vi.hoisted(() => vi.fn());
+vi.mock("@openstatus/notification-bird-whatsapp", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-google-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-opsgenie", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-pagerduty", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
+vi.mock("@openstatus/notification-telegram", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendTest: sendProviderTest,
+}));
 
 let otherWorkspaceNotifId: number;
 
@@ -115,3 +137,46 @@ test("notification.updateNotifier rejects notification from another workspace", 
   });
   expect(associations.length).toBe(1);
 });
+
+test.each([
+  ["telegram", { telegram: { chatId: "123456789" } }],
+  ["whatsapp", { whatsapp: "+33623456789" }],
+  ["google-chat", { "google-chat": "https://example.com" }],
+  ["opsgenie", { opsgenie: { apiKey: "wrong-key", region: "us" } }],
+  [
+    "pagerduty",
+    {
+      pagerduty: JSON.stringify({
+        integration_keys: [
+          {
+            integration_key: "wrong-key",
+            name: "Default Service",
+            id: "ABCD",
+            type: "service",
+          },
+        ],
+        account: { subdomain: "test", name: "test" },
+      }),
+    },
+  ],
+] as const)(
+  "notification.sendTest fails when %s does not accept the test",
+  async (provider, data) => {
+    sendProviderTest.mockReset().mockResolvedValue(false);
+    const ctx = createInnerTRPCContext({
+      req: undefined,
+      session: { user: { id: "1" } },
+      // @ts-expect-error - minimal workspace for test
+      workspace: { id: 1 },
+    });
+    const caller = edgeRouter.createCaller(ctx);
+
+    await expect(
+      caller.notification.sendTest({ provider, data }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Failed to send test",
+    });
+    expect(sendProviderTest).toHaveBeenCalledTimes(1);
+  },
+);

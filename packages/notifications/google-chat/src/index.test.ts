@@ -164,4 +164,20 @@ describe("Google Chat Notifications", () => {
       }),
     ).rejects.toThrow();
   });
+
+  test("Send Test returns false on non-ok response", async () => {
+    fetchMock.mockRestore();
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 404 })),
+      );
+
+    const result = await sendTest(
+      "https://google.com/api/webhooks/123456789/abcdefgh",
+    );
+
+    expect(result).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

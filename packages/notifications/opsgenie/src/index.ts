@@ -139,7 +139,9 @@ export const sendTest = async (props: {
         "Access-Control-Allow-Origin": "*",
       },
     });
-    console.log(await res.json());
+    if (!res.ok) {
+      throw new Error(`Failed to send test: ${res.status} ${res.statusText}`);
+    }
     return true;
   } catch (err) {
     console.log(err);

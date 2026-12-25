@@ -151,8 +151,9 @@ describe("WhatsApp Notifications (Bird)", () => {
   });
 
   test("sendTest calls Bird API with test template and openstat.us URL", async () => {
-    await sendTest({ phoneNumber: "+33623456789" });
+    const result = await sendTest({ phoneNumber: "+33623456789" });
 
+    expect(result).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = parseRequestBody(fetchMock);
     expect(body.messageRequests[0].receiver.contacts[0].identifierValue).toBe(
@@ -167,5 +168,19 @@ describe("WhatsApp Notifications (Bird)", () => {
     expect(body.messageRequests[0].template.parameters[0].value).toBe(
       "https://openstat.us",
     );
+  });
+
+  test("sendTest returns false on non-ok response", async () => {
+    fetchMock.mockRestore();
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 401 })),
+      );
+
+    const result = await sendTest({ phoneNumber: "+33623456789" });
+
+    expect(result).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

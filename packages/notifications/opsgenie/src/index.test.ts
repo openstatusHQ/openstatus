@@ -263,4 +263,35 @@ describe("OpsGenie Notifications", () => {
     expect(result).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  test("Send Test", async () => {
+    fetchMock.mockRestore();
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 202 })),
+      );
+
+    const result = await sendTest({ apiKey: "test-api-key", region: "eu" });
+
+    expect(result).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://api.eu.opsgenie.com/v2/alerts",
+    );
+  });
+
+  test("Send Test returns false on non-ok response", async () => {
+    fetchMock.mockRestore();
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 401 })),
+      );
+
+    const result = await sendTest({ apiKey: "wrong-key", region: "us" });
+
+    expect(result).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
