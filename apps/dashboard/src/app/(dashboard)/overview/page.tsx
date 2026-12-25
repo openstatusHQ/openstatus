@@ -225,12 +225,8 @@ export default function Page() {
     trpc.statusReport.list.queryOptions({}),
   );
   const { data: maintenances } = useQuery(trpc.maintenance.list.queryOptions());
-  const { data: openIncidents, isPending: openIncidentsPending } = useQuery(
-    trpc.incident.list.queryOptions({ status: ["open", "mitigated"] }),
-  );
-  const { data: endedIncidents, isPending: endedIncidentsPending } = useQuery(
-    trpc.incident.list.queryOptions({ status: ["resolved", "canceled"] }),
-  );
+  const { data: managedIncidents, isPending: managedIncidentsPending } =
+    useQuery(trpc.incident.list.queryOptions());
 
   // a window starting or ending moves it between Scheduled, Open and Resolved
   useMaintenanceTick(maintenances ?? []);
@@ -239,17 +235,15 @@ export default function Page() {
     monitorIncidents &&
     statusReports &&
     maintenances &&
-    // wait for the incident queries; a failed one still renders (see below)
-    !openIncidentsPending &&
-    !endedIncidentsPending
+    // wait for the incident query; a failed one still renders (see below)
+    !managedIncidentsPending
       ? buildOverviewData(
           {
             monitorIncidents,
             statusReports,
             maintenances,
             // undefined on a failed query; the rest still renders
-            managedIncidents: openIncidents,
-            endedIncidents,
+            managedIncidents,
           },
           now,
         )
@@ -405,7 +399,7 @@ export default function Page() {
           </EmptyStateMedia>
           <EmptyStateTitle>All clear</EmptyStateTitle>
           <EmptyStateDescription>
-            {openIncidents
+            {managedIncidents
               ? "Failing monitors, open incidents and reports show up here."
               : "Incidents could not be loaded. Failing monitors and open reports still show up here."}
           </EmptyStateDescription>
@@ -457,7 +451,7 @@ export default function Page() {
           </EmptyStateMedia>
           <EmptyStateTitle>Quiet week</EmptyStateTitle>
           <EmptyStateDescription>
-            {endedIncidents
+            {managedIncidents
               ? "Nothing ended in the last 7 days."
               : "Incidents could not be loaded. Resolved reports and completed maintenances still show up here."}
           </EmptyStateDescription>

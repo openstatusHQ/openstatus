@@ -165,31 +165,30 @@ export async function listMaintenances(args: {
   }
   const whereClause = and(...conditions);
 
-  // Count and page queries run in parallel outside a transaction — a
-  // concurrent insert between them can leave `totalSize` one off from the
-  // returned page. Best-effort is fine for list pagination (Connect clients
-  // re-fetch; tRPC callers use a 10k sentinel and ignore totalSize).
-  const [countRow, rows] = await Promise.all([
-    db
+  const rows = await db
+    .select()
+    .from(maintenance)
+    .where(whereClause)
+    .orderBy(
+      input.order === "asc"
+        ? asc(maintenance.createdAt)
+        : desc(maintenance.createdAt),
+    )
+    .limit(input.limit)
+    .offset(input.offset)
+    .all();
+
+  // A short page is the last page, so the count is only needed for a full one.
+  let totalSize = input.offset + rows.length;
+  if (rows.length === input.limit || (rows.length === 0 && input.offset > 0)) {
+    const countRow = await db
       .select({ count: sql<number>`count(*)` })
       .from(maintenance)
       .where(whereClause)
-      .get(),
-    db
-      .select()
-      .from(maintenance)
-      .where(whereClause)
-      .orderBy(
-        input.order === "asc"
-          ? asc(maintenance.createdAt)
-          : desc(maintenance.createdAt),
-      )
-      .limit(input.limit)
-      .offset(input.offset)
-      .all(),
-  ]);
+      .get();
+    totalSize = countRow?.count ?? totalSize;
+  }
 
-  const totalSize = countRow?.count ?? 0;
   const items = await enrichMaintenancesBatch(db, rows);
   return { items, totalSize };
 }

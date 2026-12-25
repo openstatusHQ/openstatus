@@ -7,7 +7,6 @@ import {
   eq,
   gte,
   inArray,
-  sql,
 } from "@openstatus/db";
 import {
   monitorIncidentTable,
@@ -48,7 +47,6 @@ export type MonitorIncidentWithRelations = MonitorIncident & {
 
 export type ListMonitorIncidentsResult = {
   items: MonitorIncidentWithRelations[];
-  totalSize: number;
 };
 
 /**
@@ -127,29 +125,21 @@ export async function listMonitorIncidents(args: {
   }
   const whereClause = and(...conditions);
 
-  const [countRow, rows] = await Promise.all([
-    db
-      .select({ count: sql<number>`count(*)` })
-      .from(monitorIncidentTable)
-      .where(whereClause)
-      .get(),
-    db
-      .select()
-      .from(monitorIncidentTable)
-      .where(whereClause)
-      .orderBy(
-        input.order === "asc"
-          ? asc(monitorIncidentTable.startedAt)
-          : desc(monitorIncidentTable.startedAt),
-      )
-      .limit(input.limit)
-      .offset(input.offset)
-      .all(),
-  ]);
+  const rows = await db
+    .select()
+    .from(monitorIncidentTable)
+    .where(whereClause)
+    .orderBy(
+      input.order === "asc"
+        ? asc(monitorIncidentTable.startedAt)
+        : desc(monitorIncidentTable.startedAt),
+    )
+    .limit(input.limit)
+    .offset(input.offset)
+    .all();
 
-  const totalSize = countRow?.count ?? 0;
   const items = await enrichIncidentsBatch(db, rows, ctx.workspace.id);
-  return { items, totalSize };
+  return { items };
 }
 
 export async function getMonitorIncident(args: {

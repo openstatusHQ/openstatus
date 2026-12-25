@@ -125,13 +125,10 @@ export function buildOverviewData(
     statusReports,
     maintenances,
     managedIncidents,
-    endedIncidents,
   }: {
     monitorIncidents: MonitorIncident[];
-    // open/mitigated; undefined while loading or on a failed query
+    // undefined while loading or on a failed query
     managedIncidents?: RouterOutputs["incident"]["list"];
-    // resolved/canceled managed incidents — feed Recent Activity
-    endedIncidents?: RouterOutputs["incident"]["list"];
     statusReports: StatusReport[];
     maintenances: Maintenance[];
   },
@@ -141,9 +138,10 @@ export function buildOverviewData(
 
   // this order lists a calendar day's links: incidents and reports before downtime
   const events: OverviewEvent[] = [
-    ...[...(managedIncidents ?? []), ...(endedIncidents ?? [])].map(
-      (incident) => ({ type: "managedIncident" as const, incident }),
-    ),
+    ...(managedIncidents ?? []).map((incident) => ({
+      type: "managedIncident" as const,
+      incident,
+    })),
     ...statusReports.map((report) => ({ type: "report" as const, report })),
     ...maintenances.map((maintenance) => ({
       type: "maintenance" as const,
