@@ -1,12 +1,20 @@
-import { and, eq } from "@openstatus/db";
+import { and, eq, inArray, isNull } from "@openstatus/db";
 import {
   type Workspace,
   page,
   pageSubscriber,
+  pageSubscriberToPageComponent,
+  selectPageSubscriberSchema,
   selectWorkspaceSchema,
 } from "@openstatus/db/src/schema";
 
-import { type DB, getReadDb, dbOnlyContext } from "../context";
+import { emitAudit } from "../audit";
+import {
+  type DB,
+  type ServiceContext,
+  getReadDb,
+  dbOnlyContext,
+} from "../context";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 
 /**
@@ -116,4 +124,102 @@ export async function resolveSubscriberByToken(args: {
     },
     components: components.map((c) => c.pageComponentId),
   };
+}
+
+/**
+ * Unsubscribe subscribers whose entire component scope is about to be
+ * deleted.
+ *
+ * Scope is modelled purely as join rows, and "no join rows" means
+ * "entire page" everywhere it is read (fanout, dispatcher, dashboard).
+ * The join table FK-cascades on component delete, so removing a
+ * subscriber's only scoped component would silently widen them to the
+ * whole page. Callers deleting page components must run this first, in
+ * the same transaction: a subscriber scoped only to the components
+ * being removed is unsubscribed instead of widened. Subscribers with
+ * scope rows outside the deleted set keep the remainder, and genuine
+ * entire-page subscribers (no scope rows at all) are untouched.
+ *
+ * `ctx` is optional only for the legacy v1 route, which deletes
+ * components outside the service layer and writes no audit rows; when
+ * present, each unsubscribe is audited like any other subscriber
+ * update. Already-unsubscribed rows are left alone — they receive
+ * nothing either way.
+ */
+export async function unsubscribeSubscribersScopedOnlyToComponents(args: {
+  tx: DB;
+  ctx?: ServiceContext;
+  componentIds: readonly number[];
+}): Promise<number> {
+  const { tx, ctx } = args;
+  const deletedIds = new Set(args.componentIds);
+  if (deletedIds.size === 0) return 0;
+
+  const scopeRows = await tx
+    .select({
+      pageSubscriberId: pageSubscriberToPageComponent.pageSubscriberId,
+      pageComponentId: pageSubscriberToPageComponent.pageComponentId,
+    })
+    .from(pageSubscriberToPageComponent)
+    .where(
+      inArray(pageSubscriberToPageComponent.pageComponentId, [...deletedIds]),
+    )
+    .all();
+  if (scopeRows.length === 0) return 0;
+
+  const candidateIds = [...new Set(scopeRows.map((r) => r.pageSubscriberId))];
+  const allScopeRows = await tx
+    .select({
+      pageSubscriberId: pageSubscriberToPageComponent.pageSubscriberId,
+      pageComponentId: pageSubscriberToPageComponent.pageComponentId,
+    })
+    .from(pageSubscriberToPageComponent)
+    .where(
+      inArray(pageSubscriberToPageComponent.pageSubscriberId, candidateIds),
+    )
+    .all();
+
+  const subscribersWithSurvivingScope = new Set(
+    allScopeRows
+      .filter((r) => !deletedIds.has(r.pageComponentId))
+      .map((r) => r.pageSubscriberId),
+  );
+  const orphanedIds = candidateIds.filter(
+    (subscriberId) => !subscribersWithSurvivingScope.has(subscriberId),
+  );
+  if (orphanedIds.length === 0) return 0;
+
+  const existing = await tx
+    .select()
+    .from(pageSubscriber)
+    .where(
+      and(
+        inArray(pageSubscriber.id, orphanedIds),
+        isNull(pageSubscriber.unsubscribedAt),
+      ),
+    )
+    .all();
+
+  for (const row of existing) {
+    const updated = await tx
+      .update(pageSubscriber)
+      .set({ unsubscribedAt: new Date(), updatedAt: new Date() })
+      .where(eq(pageSubscriber.id, row.id))
+      .returning()
+      .get();
+    if (ctx) {
+      const { token: _bt, ...before } = selectPageSubscriberSchema.parse(row);
+      const { token: _at, ...after } = selectPageSubscriberSchema.parse(
+        updated ?? row,
+      );
+      await emitAudit(tx, ctx, {
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: row.id,
+        before,
+        after,
+      });
+    }
+  }
+  return existing.length;
 }

@@ -10,6 +10,7 @@ import {
 } from "@openstatus/db/src/schema";
 import { ConflictError } from "@openstatus/services";
 import { assertCustomDomainAvailable } from "@openstatus/services/page";
+import { unsubscribeSubscribersScopedOnlyToComponents } from "@openstatus/services/page-subscriber";
 
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { trackMiddleware } from "@/libs/middlewares";
@@ -237,14 +238,39 @@ export function registerPutPage(api: typeof pagesApi) {
 
     // Delete removed monitors from pageComponent
     if (removedMonitorIds.length) {
-      await db
-        .delete(pageComponent)
-        .where(
-          and(
-            inArray(pageComponent.monitorId, removedMonitorIds),
-            eq(pageComponent.pageId, newPage.id),
-          ),
-        );
+      const removedComponentIds = currentPageComponents
+        .filter(
+          (pc) =>
+            pc.monitorId !== null && removedMonitorIds.includes(pc.monitorId),
+        )
+        .map((pc) => pc.id);
+      await db.transaction(async (tx) => {
+        // Subscribers scoped only to the removed components are
+        // unsubscribed before the cascade clears their scope rows —
+        // empty scope means entire page, so leaving them would silently
+        // widen their scope.
+        //
+        // Only when the request actually specifies `monitors`: an
+        // omitted field currently also lands here with every monitor
+        // treated as removed (that is #3306, fixed separately), and
+        // unsubscribing on top of it would make that bug's consequence
+        // worse than it was before this guard existed. An explicit
+        // list — including an empty one — is an intentional removal.
+        if (monitors !== undefined) {
+          await unsubscribeSubscribersScopedOnlyToComponents({
+            tx,
+            componentIds: removedComponentIds,
+          });
+        }
+        await tx
+          .delete(pageComponent)
+          .where(
+            and(
+              inArray(pageComponent.monitorId, removedMonitorIds),
+              eq(pageComponent.pageId, newPage.id),
+            ),
+          );
+      });
     }
 
     // Insert or update pageComponents (primary table)

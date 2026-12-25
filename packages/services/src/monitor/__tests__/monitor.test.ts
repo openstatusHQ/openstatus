@@ -8,6 +8,10 @@ import {
   monitorTagsToMonitors,
   notification,
   notificationsToMonitors,
+  page,
+  pageComponent,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
   selectWorkspaceSchema,
   workspace,
 } from "@openstatus/db/src/schema";
@@ -108,6 +112,79 @@ afterAll(async () => {
     .where(inArray(workspace.id, [teamWorkspaceId, freeWorkspaceId]))
     .catch(() => undefined);
 });
+
+// Regression (#3309): deleting a monitor deletes its page components, and
+// empty subscriber scope means "entire page" — a subscriber scoped only to
+// the deleted monitor's component must be unsubscribed, not widened.
+async function seedMonitorScopedSubscribers(
+  tx: DrizzleTx,
+  monitorIds: number[],
+) {
+  const pageRow = await tx
+    .insert(page)
+    .values({
+      workspaceId: teamWorkspaceId,
+      title: `${TEST_PREFIX}-scope-page`,
+      description: "test",
+      slug: `${TEST_PREFIX}-scope-${monitorIds[0]}`,
+      customDomain: "",
+    })
+    .returning()
+    .get();
+  const components = [];
+  for (const [index, monitorId] of monitorIds.entries()) {
+    components.push(
+      await tx
+        .insert(pageComponent)
+        .values({
+          workspaceId: teamWorkspaceId,
+          pageId: pageRow.id,
+          type: "monitor",
+          monitorId,
+          name: `${TEST_PREFIX}-scope-component-${index}`,
+          order: index,
+        })
+        .returning()
+        .get(),
+    );
+  }
+  const seedSubscriber = async (email: string, componentIds: number[]) => {
+    const row = await tx
+      .insert(pageSubscriber)
+      .values({
+        pageId: pageRow.id,
+        email,
+        channelType: "email",
+        acceptedAt: new Date(),
+      })
+      .returning()
+      .get();
+    if (componentIds.length > 0) {
+      await tx.insert(pageSubscriberToPageComponent).values(
+        componentIds.map((pageComponentId) => ({
+          pageSubscriberId: row.id,
+          pageComponentId,
+        })),
+      );
+    }
+    return row;
+  };
+  return { pageRow, components, seedSubscriber };
+}
+
+async function subscriberState(tx: DrizzleTx, subscriberId: number) {
+  const row = await tx
+    .select()
+    .from(pageSubscriber)
+    .where(eq(pageSubscriber.id, subscriberId))
+    .get();
+  const scope = await tx
+    .select()
+    .from(pageSubscriberToPageComponent)
+    .where(eq(pageSubscriberToPageComponent.pageSubscriberId, subscriberId))
+    .all();
+  return { row, componentIds: scope.map((s) => s.pageComponentId) };
+}
 
 describe("createMonitor", () => {
   test("http happy path — stores defaults + emits audit", async () => {
@@ -348,6 +425,55 @@ describe("deleteMonitor", () => {
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
+
+  test("unsubscribes subscribers scoped only to the deleted monitor's component", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const makeMonitor = (name: string) =>
+        createMonitor({
+          ctx,
+          input: {
+            name,
+            jobType: "http",
+            url: "https://example.com",
+            method: "GET",
+            headers: [],
+            assertions: [],
+            active: false,
+          },
+        });
+      const a = await makeMonitor(`${TEST_PREFIX}-scope-delete-a`);
+      const b = await makeMonitor(`${TEST_PREFIX}-scope-delete-b`);
+      const { components, seedSubscriber } = await seedMonitorScopedSubscribers(
+        tx,
+        [a.id, b.id],
+      );
+      const [componentA, componentB] = components;
+      const onlyA = await seedSubscriber("only-a@example.com", [componentA.id]);
+      const both = await seedSubscriber("both@example.com", [
+        componentA.id,
+        componentB.id,
+      ]);
+      const entirePage = await seedSubscriber("entire@example.com", []);
+
+      await deleteMonitor({ ctx, input: { id: a.id } });
+
+      const onlyAState = await subscriberState(tx, onlyA.id);
+      expect(onlyAState.componentIds).toEqual([]);
+      expect(onlyAState.row).toBeDefined();
+      expect(onlyAState.row?.unsubscribedAt).toBeInstanceOf(Date);
+
+      const bothState = await subscriberState(tx, both.id);
+      expect(bothState.componentIds).toEqual([componentB.id]);
+      expect(bothState.row).toBeDefined();
+      expect(bothState.row?.unsubscribedAt).toBeNull();
+
+      const entireState = await subscriberState(tx, entirePage.id);
+      expect(entireState.componentIds).toEqual([]);
+      expect(entireState.row).toBeDefined();
+      expect(entireState.row?.unsubscribedAt).toBeNull();
+    });
+  });
 });
 
 describe("deleteMonitors (bulk)", () => {
@@ -391,6 +517,59 @@ describe("deleteMonitors (bulk)", () => {
         .all();
       expect(rows).toHaveLength(2);
       for (const r of rows) expect(r.deletedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  test("unsubscribes subscribers scoped only to the deleted monitors' components", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const makeMonitor = (name: string) =>
+        createMonitor({
+          ctx,
+          input: {
+            name,
+            jobType: "http",
+            url: "https://example.com",
+            method: "GET",
+            headers: [],
+            assertions: [],
+            active: false,
+          },
+        });
+      const a = await makeMonitor(`${TEST_PREFIX}-scope-bulk-a`);
+      const b = await makeMonitor(`${TEST_PREFIX}-scope-bulk-b`);
+      const c = await makeMonitor(`${TEST_PREFIX}-scope-bulk-c`);
+      const { components, seedSubscriber } = await seedMonitorScopedSubscribers(
+        tx,
+        [a.id, b.id, c.id],
+      );
+      const [componentA, componentB, componentC] = components;
+      const onlyDeleted = await seedSubscriber("only-deleted@example.com", [
+        componentA.id,
+        componentB.id,
+      ]);
+      const alsoSurviving = await seedSubscriber("also-surviving@example.com", [
+        componentA.id,
+        componentC.id,
+      ]);
+      const entirePage = await seedSubscriber("entire@example.com", []);
+
+      await deleteMonitors({ ctx, input: { ids: [a.id, b.id] } });
+
+      const onlyDeletedState = await subscriberState(tx, onlyDeleted.id);
+      expect(onlyDeletedState.componentIds).toEqual([]);
+      expect(onlyDeletedState.row).toBeDefined();
+      expect(onlyDeletedState.row?.unsubscribedAt).toBeInstanceOf(Date);
+
+      const alsoSurvivingState = await subscriberState(tx, alsoSurviving.id);
+      expect(alsoSurvivingState.componentIds).toEqual([componentC.id]);
+      expect(alsoSurvivingState.row).toBeDefined();
+      expect(alsoSurvivingState.row?.unsubscribedAt).toBeNull();
+
+      const entireState = await subscriberState(tx, entirePage.id);
+      expect(entireState.componentIds).toEqual([]);
+      expect(entireState.row).toBeDefined();
+      expect(entireState.row?.unsubscribedAt).toBeNull();
     });
   });
 });
