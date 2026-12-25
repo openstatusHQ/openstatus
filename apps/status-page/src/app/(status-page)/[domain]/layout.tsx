@@ -97,6 +97,12 @@ export async function generateMetadata({
 
   if (!page) return notFound();
 
+  // Hosted OpenStatus serves this image and cannot see self-hosted data.
+  const images =
+    process.env.SELF_HOST === "true"
+      ? undefined
+      : [`/api/og/page?slug=${page.slug}`];
+
   return {
     ...defaultMetadata,
     title: {
@@ -116,13 +122,14 @@ export async function generateMetadata({
     }),
     twitter: {
       ...twitterMetadata,
-      images: [`/api/og/page?slug=${page?.slug}`],
+      card: images ? "summary_large_image" : "summary",
+      images,
       title: page?.title,
       description: page?.description,
     },
     openGraph: {
       ...ogMetadata,
-      images: [`/api/og/page?slug=${page?.slug}`],
+      images,
       title: page?.title,
       description: page?.description,
     },
