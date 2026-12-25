@@ -1,4 +1,7 @@
-import type { NotificationContext } from "@openstatus/notification-base";
+import type {
+  EscalationNotificationContext,
+  NotificationContext,
+} from "@openstatus/notification-base";
 
 import {
   OpsGenieCloseAlert,
@@ -144,6 +147,48 @@ export const sendTest = async (props: {
   } catch (err) {
     console.log(err);
     return false;
+  }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { opsgenie } = OpsGenieSchema.parse(JSON.parse(ctx.notification.data));
+
+  const event = {
+    alias: `escalation_run:${ctx.runId}:${ctx.nodeId}`,
+    message: ctx.title,
+    description: ctx.message,
+    source: "OpenStatus",
+    details: {
+      runId: String(ctx.runId),
+      nodeId: ctx.nodeId,
+      pathName: ctx.pathName,
+      ...(ctx.stepLabel ? { stepLabel: ctx.stepLabel } : {}),
+      message: ctx.message,
+      severity: ctx.severity,
+      urgency: ctx.urgency,
+      triggeredAt: ctx.triggeredAt,
+    },
+  };
+
+  const url =
+    opsgenie.region === "eu"
+      ? "https://api.eu.opsgenie.com/v2/alerts"
+      : "https://api.opsgenie.com/v2/alerts";
+
+  const res = await fetch(url, {
+    method: "POST",
+    body: JSON.stringify(event),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `GenieKey ${opsgenie.apiKey}`,
+    },
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Failed to send OpsGenie escalation: ${res.status} ${res.statusText}`,
+    );
   }
 };
 

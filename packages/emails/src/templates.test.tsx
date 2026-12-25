@@ -13,6 +13,9 @@ import { Pill } from "../emails/_components/pill";
 import { Steps } from "../emails/_components/steps";
 import { tones } from "../emails/_components/styles";
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
+import EscalationAlertEmail, {
+  escalationAlertSubject,
+} from "../emails/escalation-alert";
 import IncidentCommanderEmail, {
   incidentCommanderSubject,
 } from "../emails/incident-commander";
@@ -802,6 +805,32 @@ describe("IncidentCommanderEmail", () => {
     expect(html).toContain("https://app.openstatus.dev/incidents/7");
     expect(incidentCommanderSubject(props)).toBe(
       "You are commander of Checkout is failing",
+    );
+  });
+});
+
+describe("EscalationAlertEmail", () => {
+  test("renders escalation details, urgency pill, and subject without a monitor", async () => {
+    const props = {
+      runId: 42,
+      nodeId: "notify-primary",
+      pathName: "Primary On-Call",
+      stepLabel: "Page L1",
+      title: "DB latency spike",
+      summary: "p99 > 2s",
+      message: "[critical] DB latency spike",
+      severity: "critical",
+      urgency: "high" as const,
+      triggeredAt: "2026-03-02T09:00:00.000Z",
+    };
+    const html = await render(<EscalationAlertEmail {...props} />);
+    expect(html).toContain("DB latency spike");
+    expect(html).toContain("Primary On-Call");
+    expect(html).toContain("Page L1");
+    expect(html).toContain("#42");
+    expect(html).toContain("critical");
+    expect(escalationAlertSubject(props)).toBe(
+      "[URGENT] [CRITICAL] DB latency spike",
     );
   });
 });

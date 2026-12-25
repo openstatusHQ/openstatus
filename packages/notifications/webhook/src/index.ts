@@ -1,4 +1,7 @@
-import type { NotificationContext } from "@openstatus/notification-base";
+import type {
+  EscalationNotificationContext,
+  NotificationContext,
+} from "@openstatus/notification-base";
 import { safeFetch, transformHeaders } from "@openstatus/utils";
 
 import { PayloadSchema, WebhookSchema } from "./schema";
@@ -133,5 +136,38 @@ export const sendTest = async ({
   } catch (err) {
     console.log(err);
     throw new Error("Failed to send test");
+  }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const notificationData = WebhookSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const res = await safeFetch(notificationData.webhook.endpoint, {
+    method: "post",
+    body: JSON.stringify({
+      type: "escalation",
+      runId: ctx.runId,
+      nodeId: ctx.nodeId,
+      pathName: ctx.pathName,
+      stepLabel: ctx.stepLabel ?? null,
+      title: ctx.title,
+      summary: ctx.summary ?? null,
+      message: ctx.message,
+      severity: ctx.severity,
+      urgency: ctx.urgency,
+      triggeredAt: ctx.triggeredAt,
+    }),
+    headers: {
+      "Content-Type": "application/json",
+      ...transformHeaders(notificationData.webhook.headers ?? []),
+    },
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Failed to send escalation webhook: ${res.status} ${res.statusText}`,
+    );
   }
 };

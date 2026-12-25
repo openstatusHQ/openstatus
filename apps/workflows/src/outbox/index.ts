@@ -9,6 +9,7 @@ import {
 
 import {
   attachAlertEventHandler,
+  attachEscalationHandlers,
   attachMonitorNotificationHandler,
   attachPageUpdateHandlers,
   attachWebhookHandlers,
@@ -30,7 +31,9 @@ export type Lane =
   | "subscribers"
   | "hooks"
   | "webhooks"
-  | "ingest";
+  | "ingest"
+  | "escalations"
+  | "escalation_deliveries";
 export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
@@ -41,6 +44,8 @@ export type WorkflowsOutbox = Outbox<Lane>;
  * handler wakes `subscribers` (email) and `hooks` (webhook, Slack) in process
  * for the rows it writes. `webhooks` carries both the webhook-event fan-out and
  * the deliveries it writes, and POSTs to customer URLs like `hooks`.
+ * `escalations` polls for step transitions and wakes `escalation_deliveries`
+ * for immediate fan-out.
  */
 export const LANES = {
   alerts: { batch: 20, concurrency: 5, pollMs: 5_000 },
@@ -49,6 +54,8 @@ export const LANES = {
   hooks: { batch: 50, concurrency: 10 },
   webhooks: { batch: 50, concurrency: 10, pollMs: 5_000 },
   ingest: { batch: 20, concurrency: 5, pollMs: 5_000 },
+  escalations: { batch: 20, concurrency: 5, pollMs: 5_000 },
+  escalation_deliveries: { batch: 50, concurrency: 10, pollMs: 5_000 },
 } satisfies Record<Lane, LaneConfig>;
 
 /**
@@ -71,6 +78,7 @@ export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   attachMonitorNotificationHandler(instance);
   attachWebhookHandlers(instance);
   attachAlertEventHandler(instance);
+  attachEscalationHandlers(instance);
   return instance;
 }
 

@@ -40,6 +40,8 @@ effective: |
         source: packages/assertions/package.json
       - target: packages/db/package.json
         source: packages/db/package.json
+      - target: packages/escalation/package.json
+        source: packages/escalation/package.json
       - target: packages/emails/package.json
         source: packages/emails/package.json
       - target: packages/importers/package.json
@@ -182,6 +184,7 @@ resources:
             - apps/external-status/package.json
             - packages/assertions/package.json
             - packages/db/package.json
+            - packages/escalation/package.json
             - packages/emails/package.json
             - packages/importers/package.json
             - packages/locales/package.json

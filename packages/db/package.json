@@ -17,6 +17,7 @@
     "./src/schema/workspaces": "./src/schema/workspaces/index.ts",
     "./src/schema/incidents": "./src/schema/incidents/index.ts",
     "./src/schema/slack_users": "./src/schema/slack_users/index.ts",
+    "./src/schema/escalations": "./src/schema/escalations/index.ts",
     "./src/*": "./src/*.ts"
   },
   "scripts": {
@@ -33,6 +34,7 @@
   "dependencies": {
     "@libsql/client": "catalog:",
     "@openstatus/assertions": "workspace:*",
+    "@openstatus/escalation": "workspace:*",
     "@openstatus/locales": "workspace:*",
     "@openstatus/regions": "workspace:*",
     "@openstatus/theme-store": "workspace:*",

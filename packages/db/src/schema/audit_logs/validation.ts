@@ -325,6 +325,21 @@ const ssoActions = [
   }),
 ] as const;
 
+const escalationPathActions = [
+  action("escalation_path.create", "escalation_path", intId),
+  action("escalation_path.update", "escalation_path", intId),
+  action("escalation_path.delete", "escalation_path", intId),
+] as const;
+
+const escalationRunActions = [
+  action("escalation_run.create", "escalation_run", intId, {
+    optionalMetadata: true,
+  }),
+  action("escalation_run.update", "escalation_run", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
 export const auditActionSchema = z.discriminatedUnion("action", [
   ...monitorActions,
   ...pageActions,
@@ -359,6 +374,8 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...alertEventActions,
   ...environmentVariableActions,
   ...ssoActions,
+  ...escalationPathActions,
+  ...escalationRunActions,
 ]);
 
 /**

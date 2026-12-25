@@ -1,5 +1,6 @@
 import { telegramDataSchema } from "@openstatus/db/src/schema";
 import {
+  type EscalationNotificationContext,
   type NotificationContext,
   monitorTarget,
 } from "@openstatus/notification-base";
@@ -71,6 +72,19 @@ export const sendTest = async ({ chatId }: { chatId: string }) => {
   return true;
 };
 
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const notificationData = telegramDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const stepLine = ctx.stepLabel ? `\nStep: ${ctx.stepLabel}` : "";
+  await sendMessage({
+    chatId: notificationData.telegram.chatId,
+    message: `[${ctx.severity.toUpperCase()}] ${ctx.title}\n${ctx.message}\nPath: ${ctx.pathName}${stepLine}\nUrgency: ${ctx.urgency} | Run #${ctx.runId}`,
+  });
+};
+
 export async function sendMessage({
   chatId,
   message,
@@ -86,7 +100,9 @@ export async function sendMessage({
     `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage?${params}`,
   );
   if (!res.ok) {
-    throw new Error(`Failed to send telegram message: ${res.statusText}`);
+    throw new Error(
+      `Failed to send telegram message: ${res.status} ${res.statusText}`,
+    );
   }
   return res;
 }

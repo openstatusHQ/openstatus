@@ -5,6 +5,7 @@ import { Cause, Effect, Fiber, Schedule } from "effect";
 import { runSentryCron } from "../lib/sentry";
 import { handleAlertSweepCron } from "./alert-sweep";
 import { runDowngradeTrimTick } from "./downgrade-trim";
+import { handleEscalationStaleRunsCron } from "./escalation-stale";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
 import { runOAuthPruneTick } from "./oauth-prune";
@@ -124,6 +125,12 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "webhook-event-retention",
     expression: "35 3 * * *",
     run: handleWebhookEventRetentionCron,
+  },
+  {
+    // A dead letter or crash leaves a running escalation without a pending step row.
+    name: "escalation-stale-runs",
+    expression: "*/15 * * * *",
+    run: handleEscalationStaleRunsCron,
   },
   {
     name: "oauth-prune",

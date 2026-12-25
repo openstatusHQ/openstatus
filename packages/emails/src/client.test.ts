@@ -407,3 +407,97 @@ describe("EmailClient.sendWebhookEndpointDisabled", () => {
     expect(batchSend).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("EmailClient.sendEscalationAlert", () => {
+  let client: EmailClient;
+  let send: MockInstance;
+
+  beforeEach(() => {
+    client = new EmailClient({ apiKey: "re_test_123" });
+    send = vi
+      .spyOn(client.client.emails, "send")
+      .mockImplementation(() => Promise.resolve(ok));
+  });
+
+  afterEach(() => {
+    send.mockRestore();
+  });
+
+  const req = {
+    to: "oncall@openstatus.dev",
+    runId: 42,
+    nodeId: "notify-1",
+    pathName: "Primary On-Call",
+    stepLabel: "Page L1",
+    title: "DB latency spike",
+    summary: "p99 > 2s",
+    message: "[critical] DB latency spike",
+    severity: "critical",
+    urgency: "high" as const,
+    triggeredAt: "2026-03-02T09:00:00.000Z",
+  };
+
+  test("sends the rendered escalation alert template from the system sender", async () => {
+    await client.sendEscalationAlert(req);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const payload = send.mock.calls[0][0];
+    expect(payload.to).toBe("oncall@openstatus.dev");
+    expect(payload.from).toBe(
+      "openstatus <notifications@notifications.openstatus.dev>",
+    );
+    expect(payload.replyTo).toBe("ping@openstatus.dev");
+    expect(payload.subject).toContain("DB latency spike");
+    expect(payload.html).toContain("DB latency spike");
+    expect(payload.html).toContain("Primary On-Call");
+    expect(payload.html).toContain("Page L1");
+    expect(payload.html).toContain("#42");
+  });
+
+  test("wraps Resend errors with statusCode on the thrown Error", async () => {
+    send.mockResolvedValueOnce({
+      data: null,
+      error: {
+        statusCode: 422,
+        message: "Invalid recipient",
+        name: "validation_error",
+      },
+    } as any);
+
+    let thrown: unknown;
+    try {
+      await client.sendEscalationAlert(req);
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain("HTTP 422 Invalid recipient");
+    expect((thrown as Error & { statusCode?: number }).statusCode).toBe(422);
+  });
+
+  test("wraps Resend errors without statusCode without attaching statusCode", async () => {
+    send.mockResolvedValueOnce({
+      data: null,
+      error: {
+        message: "Temporary failure",
+        name: "application_error",
+      },
+    } as any);
+
+    let thrown: unknown;
+    try {
+      await client.sendEscalationAlert(req);
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toBe(
+      "Failed to send escalation email: Temporary failure",
+    );
+    expect(
+      (thrown as Error & { statusCode?: number }).statusCode,
+    ).toBeUndefined();
+  });
+});

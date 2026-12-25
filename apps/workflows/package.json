@@ -17,6 +17,7 @@
     "@logtape/sentry": "catalog:",
     "@openstatus/db": "workspace:*",
     "@openstatus/emails": "workspace:*",
+    "@openstatus/escalation": "workspace:*",
     "@openstatus/health": "catalog:",
     "@openstatus/health-fly": "catalog:",
     "@openstatus/health-hono": "catalog:",

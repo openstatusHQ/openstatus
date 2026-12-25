@@ -39,3 +39,21 @@ export interface FormattedMessageData {
  * Notification type discriminator
  */
 export type NotificationType = "alert" | "recovery" | "degraded";
+
+/**
+ * Monitor-independent context passed to all notification providers for
+ * escalation steps.
+ */
+export interface EscalationNotificationContext {
+  notification: Notification;
+  runId: number;
+  nodeId: string;
+  pathName: string;
+  stepLabel?: string | null;
+  title: string;
+  summary?: string | null;
+  message: string;
+  severity: string;
+  urgency: "high" | "low";
+  triggeredAt: string; // ISO-8601
+}
