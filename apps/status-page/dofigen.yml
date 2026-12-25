@@ -50,12 +50,10 @@ builders:
       # Build-time environment variables (placeholder values, overwritten by .env.docker at runtime)
       DATABASE_URL: http://libsql:8080
       DATABASE_AUTH_TOKEN: test
-      NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
       NEXT_PUBLIC_URL: http://localhost:3002
       TEAM_ID_VERCEL: test
       PROJECT_ID_VERCEL: test
       VERCEL_AUTH_BEARER_TOKEN: test
-      OPENPANEL_CLIENT_SECRET: test
       RESEND_API_KEY: test
       UPSTASH_REDIS_REST_URL: https://test.upstash.io
       UPSTASH_REDIS_REST_TOKEN: test
