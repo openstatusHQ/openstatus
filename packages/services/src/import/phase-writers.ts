@@ -859,6 +859,7 @@ export async function writeMonitorsPhase(
         method: string;
         timeout: number;
         followRedirects?: boolean;
+        assertions?: string | null;
         sourceMonitorGroupId: string | null;
       };
 
@@ -930,6 +931,7 @@ export async function writeMonitorsPhase(
             | "OPTIONS",
           timeout: data.timeout,
           followRedirects: data.followRedirects,
+          assertions: data.assertions,
         })
         .returning();
 

@@ -488,6 +488,9 @@ describe("writeMonitorsPhase idempotency key", () => {
     await withTestTransaction(async (tx) => {
       const ctx = { ...teamCtx, db: tx };
       const url = `https://${TEST_PREFIX}.example.com/health`;
+      const assertions = JSON.stringify([
+        { version: "v1", type: "status", compare: "eq", target: 200 },
+      ]);
       const source = (sourceId: string, name: string) => ({
         sourceId,
         name,
@@ -506,6 +509,7 @@ describe("writeMonitorsPhase idempotency key", () => {
           body: "",
           method: "GET",
           timeout: 45000,
+          assertions,
           sourceMonitorGroupId: null,
         },
       });
@@ -537,9 +541,12 @@ describe("writeMonitorsPhase idempotency key", () => {
         .from(monitor)
         .where(eq(monitor.url, url))
         .all();
-      expect(
-        rows.filter((r) => r.workspaceId === ctx.workspace.id),
-      ).toHaveLength(2);
+      const imported = rows.filter((r) => r.workspaceId === ctx.workspace.id);
+      expect(imported).toHaveLength(2);
+      expect(imported.map((r) => r.assertions)).toEqual([
+        assertions,
+        assertions,
+      ]);
     });
   });
 });

@@ -1,4 +1,5 @@
 export type {
+  ChecklyAssertion,
   ChecklyCard,
   ChecklyCheck,
   ChecklyIncident,
@@ -9,6 +10,7 @@ export type {
   ChecklyStatusPage,
 } from "./api-types";
 export {
+  ChecklyAssertionSchema,
   ChecklyCardSchema,
   ChecklyCheckSchema,
   ChecklyIncidentSchema,

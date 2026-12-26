@@ -118,6 +118,13 @@ describe("mapCheck", () => {
     expect(mapCheck(MOCK_CHECKS[0], 1).followRedirects).toBe(true);
     expect(mapCheck(MOCK_CHECKS[3], 1).followRedirects).toBe(false);
   });
+
+  test("carries over the check's assertions", () => {
+    expect(JSON.parse(mapCheck(MOCK_CHECKS[0], 1).assertions ?? "")).toEqual([
+      { version: "v1", type: "status", compare: "eq", target: 200 },
+    ]);
+    expect(mapCheck(MOCK_CHECKS[1], 1).assertions).toBeNull();
+  });
 });
 
 describe("deriveSlug", () => {
