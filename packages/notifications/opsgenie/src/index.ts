@@ -49,6 +49,7 @@ export const sendAlert = async ({
 
   const res = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     body: JSON.stringify(event),
     headers: {
       "Content-Type": "application/json",
@@ -89,6 +90,7 @@ export const sendDegraded = async ({
       : "https://api.opsgenie.com/v2/alerts";
   const res = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     body: JSON.stringify(event),
     headers: {
       "Content-Type": "application/json",
@@ -116,6 +118,7 @@ export const sendRecovery = async ({
   const event = OpsGenieCloseAlert.parse({});
   const res = await fetch(url, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     body: JSON.stringify(event),
     headers: {
       "Content-Type": "application/json",
@@ -149,6 +152,7 @@ export const sendTest = async (props: {
   try {
     const res = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(alert),
       headers: {
         "Content-Type": "application/json",
