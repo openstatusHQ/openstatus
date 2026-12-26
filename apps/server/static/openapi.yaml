@@ -104,7 +104,8 @@ components:
           description: |-
             Key of the new variable (required): a letter or underscore, then letters,
              digits and underscores, max 64 characters. Case-sensitive. It cannot be
-             changed later. A workspace has at most 100 variables.
+             changed later. The number of variables is capped by the workspace's plan
+             limits (100 by default).
         value:
           type: string
           examples:
@@ -11356,7 +11357,7 @@ paths:
       tags:
         - WebhookService
       summary: CreateWebhookEndpoint
-      description: Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. A workspace has at most 10 endpoints; the 11th fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument.
+      description: Registers an HTTPS endpoint that receives the listed event types. The response carries the signing secret; GetWebhookEndpoint returns it again later. The number of endpoints is capped by the workspace's plan limits (10 by default); one past the cap fails with resource_exhausted. Unknown event types, URLs that are not HTTPS, and URLs whose host is a literal private, loopback or link-local IP or an internal hostname fail with invalid_argument.
       operationId: WebhookService_CreateWebhookEndpoint
       requestBody:
         content:

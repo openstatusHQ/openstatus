@@ -1,6 +1,3 @@
-/** A flat cap for v1; plan limits do not apply. */
-export const MAX_ENDPOINTS_PER_WORKSPACE = 10;
-
 /** Events are deleted after this; their deliveries cascade. */
 export const EVENT_RETENTION_DAYS = 90;
 

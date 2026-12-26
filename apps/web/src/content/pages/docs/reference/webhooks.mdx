@@ -214,7 +214,7 @@ Endpoints are managed under [**Developers > Webhooks**](https://app.openstatus.d
 - **Event types** (required) — at least one of the [event types](#event-types), `webhook.test` excepted.
 - **Status** — `active` or `disabled`. Disabling an endpoint by hand stops deliveries; enabling it again resumes them for new events. An automatically disabled endpoint shows why: `gone` after a `410`, `failing` after a delivery ran out of retries.
 
-A workspace can have up to **10 endpoints**, disabled ones included.
+How many endpoints a workspace can have is set by its [plan limits](/docs/reference/plan-limits): **10 endpoints** by default, disabled ones included.
 
 The signing secret is shown when the endpoint is created and can be revealed again later under **Signing secret**. **Rotate** issues a new one; the previous secret keeps signing deliveries alongside it for 24 hours (see [Verifying signatures](#verifying-signatures)).
 
@@ -239,7 +239,7 @@ Each endpoint lists its deliveries, newest first, with the attempt count, the la
 |---|---|---|
 | `ListWebhookEndpoints` | The workspace's endpoints, oldest first, without their secrets | `notifications:read` |
 | `GetWebhookEndpoint` | One endpoint with its signing secret, and after a rotation the previous secret and when it stops signing | `notifications:write` |
-| `CreateWebhookEndpoint` | Registers an endpoint from `url`, `eventTypes` and an optional `description`, and returns it with its signing secret. The 11th endpoint fails with `resource_exhausted` | `notifications:write` |
+| `CreateWebhookEndpoint` | Registers an endpoint from `url`, `eventTypes` and an optional `description`, and returns it with its signing secret. Fails with `resource_exhausted` at the plan limit (10 endpoints by default) | `notifications:write` |
 | `UpdateWebhookEndpoint` | Changes the URL, description (`clearDescription` removes it), event types or `status`; fields left out are kept | `notifications:write` |
 | `DeleteWebhookEndpoint` | Removes an endpoint and its deliveries | `notifications:write` |
 | `RotateWebhookEndpointSecret` | Issues a new signing secret; the previous one keeps signing alongside it for 24 hours | `notifications:write` |

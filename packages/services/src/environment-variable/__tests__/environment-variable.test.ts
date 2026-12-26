@@ -1,8 +1,5 @@
 import { environmentVariable } from "@openstatus/db/src/schema";
-import {
-  ENVIRONMENT_VARIABLE_MAX,
-  ENVIRONMENT_VARIABLE_VALUE_MAX_CHARS,
-} from "@openstatus/db/src/schema/environment_variables/constants";
+import { ENVIRONMENT_VARIABLE_VALUE_MAX_CHARS } from "@openstatus/db/src/schema/environment_variables/constants";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -159,11 +156,14 @@ describe("createEnvironmentVariable", () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
       await tx.insert(environmentVariable).values(
-        Array.from({ length: ENVIRONMENT_VARIABLE_MAX }, (_, i) => ({
-          workspaceId: ctx.workspace.id,
-          key: `VAR_${i}`,
-          value: "x",
-        })),
+        Array.from(
+          { length: ctx.workspace.limits["environment-variables"] },
+          (_, i) => ({
+            workspaceId: ctx.workspace.id,
+            key: `VAR_${i}`,
+            value: "x",
+          }),
+        ),
       );
       await expect(
         createEnvironmentVariable({

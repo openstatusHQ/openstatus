@@ -1,6 +1,5 @@
 "use client";
 
-import { ENVIRONMENT_VARIABLE_MAX } from "@openstatus/db/src/schema/environment_variables/constants";
 import { Api, ExternalLink } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,6 +37,7 @@ export function Client() {
   const { data: variables } = useQuery(
     trpc.environmentVariable.list.queryOptions(),
   );
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const createMutation = useMutation(
     trpc.environmentVariable.create.mutationOptions({
       onSuccess: async () => {
@@ -48,10 +48,11 @@ export function Client() {
     }),
   );
 
-  if (!variables) return null;
+  if (!variables || !workspace) return null;
 
   const takenKeys = variables.map((v) => v.key);
-  const limitReached = variables.length >= ENVIRONMENT_VARIABLE_MAX;
+  const max = workspace.limits["environment-variables"];
+  const limitReached = variables.length >= max;
 
   const createSheet = (trigger: React.ReactNode) => (
     <FormSheetEnvironmentVariable
@@ -71,8 +72,7 @@ export function Client() {
           <SectionTitle>Environment variables</SectionTitle>
           <SectionDescription>
             Store a value once and reference it as {"{{KEY}}"} in a
-            monitor&apos;s URL, headers or body. Up to{" "}
-            {ENVIRONMENT_VARIABLE_MAX} per workspace.
+            monitor&apos;s URL, headers or body. Up to {max} per workspace.
           </SectionDescription>
         </SectionHeader>
         <SectionHeaderActions>

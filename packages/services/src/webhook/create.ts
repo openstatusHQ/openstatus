@@ -1,14 +1,11 @@
-import { eq, sql } from "@openstatus/db";
 import { webhookEndpoint } from "@openstatus/db/src/schema";
-import {
-  MAX_ENDPOINTS_PER_WORKSPACE,
-  generateSecret,
-} from "@openstatus/webhook";
+import { generateSecret } from "@openstatus/webhook";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
-import { InternalServiceError, LimitExceededError } from "../errors";
+import { InternalServiceError } from "../errors";
+import { assertWithinLimit } from "../limits";
 import type { WebhookEndpoint } from "../types";
 import { endpointAuditSnapshot } from "./internal";
 import { CreateWebhookEndpointInput } from "./schemas";
@@ -18,7 +15,7 @@ import { CreateWebhookEndpointInput } from "./schemas";
  * signing secret: the dashboard shows it right away, and `getWebhookEndpoint`
  * reveals it again later.
  *
- * The cap is counted inside the transaction, so two concurrent creates
+ * The plan's cap is counted inside the transaction, so two concurrent creates
  * cannot both pass it.
  */
 export async function createWebhookEndpoint(args: {
@@ -30,19 +27,11 @@ export async function createWebhookEndpoint(args: {
   const input = CreateWebhookEndpointInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {
-    const count = await tx
-      .select({ count: sql<number>`count(*)` })
-      .from(webhookEndpoint)
-      .where(eq(webhookEndpoint.workspaceId, ctx.workspace.id))
-      .get();
-    const current = count?.count ?? 0;
-    if (current >= MAX_ENDPOINTS_PER_WORKSPACE) {
-      throw new LimitExceededError(
-        "webhook-endpoints",
-        MAX_ENDPOINTS_PER_WORKSPACE,
-        current,
-      );
-    }
+    await assertWithinLimit({
+      tx,
+      workspaceId: ctx.workspace.id,
+      limit: "webhook-endpoints",
+    });
 
     const row = await tx
       .insert(webhookEndpoint)
