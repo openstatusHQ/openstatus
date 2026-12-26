@@ -69,6 +69,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...FREE_FLY_REGIONS],
       "private-locations": false,
       "slack-agent": false,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   starter: {
@@ -181,6 +183,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": false,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   team: {
@@ -285,6 +289,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": true,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   scale: {
@@ -362,6 +368,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": true,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
 };

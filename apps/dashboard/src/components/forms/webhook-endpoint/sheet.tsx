@@ -14,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/alert-dialog";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
-import { MAX_ENDPOINTS_PER_WORKSPACE } from "@openstatus/webhook";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useState } from "react";
@@ -62,7 +61,9 @@ export function CreateWebhookEndpointSheet({
   const { data: endpoints, isPending } = useQuery(
     trpc.webhookEndpoint.list.queryOptions(undefined, { enabled: open }),
   );
-  const limitReached = (endpoints?.length ?? 0) >= MAX_ENDPOINTS_PER_WORKSPACE;
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const max = workspace?.limits["webhook-endpoints"];
+  const limitReached = max !== undefined && (endpoints?.length ?? 0) >= max;
 
   const createMutation = useMutation(
     trpc.webhookEndpoint.create.mutationOptions(),
@@ -79,7 +80,7 @@ export function CreateWebhookEndpointSheet({
             <FormSheetTitle>Create webhook endpoint</FormSheetTitle>
             <FormSheetDescription>
               {limitReached
-                ? `You have reached the limit of ${MAX_ENDPOINTS_PER_WORKSPACE} endpoints.`
+                ? `You have reached the limit of ${max} endpoints.`
                 : "openstatus sends a signed POST request to this URL for every event you select."}
             </FormSheetDescription>
           </FormSheetHeader>

@@ -7,7 +7,6 @@ import {
 } from "@openstatus/db/src/schema";
 import { enqueue } from "@openstatus/outbox";
 import {
-  MAX_ENDPOINTS_PER_WORKSPACE,
   SECRET_ROTATION_GRACE_SECONDS,
   isWebhookSecret,
 } from "@openstatus/webhook";
@@ -218,9 +217,10 @@ describe("createWebhookEndpoint", () => {
     });
   });
 
-  test(`at most ${MAX_ENDPOINTS_PER_WORKSPACE} per workspace`, async () => {
+  test("at most the plan's webhook-endpoints per workspace", async () => {
     await withTestTransaction(async (tx) => {
-      for (let i = 0; i < MAX_ENDPOINTS_PER_WORKSPACE; i++) await create(tx);
+      const max = ctx.workspace.limits["webhook-endpoints"];
+      for (let i = 0; i < max; i++) await create(tx);
       await expect(create(tx)).rejects.toBeInstanceOf(LimitExceededError);
     });
   });
