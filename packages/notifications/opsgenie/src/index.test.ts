@@ -96,6 +96,54 @@ describe("OpsGenie Notifications", () => {
     expect(body.details.message).toBe("Something went wrong");
   });
 
+  for (const { name, send, statusCode, jobType, expected } of [
+    {
+      name: "alert on a status code",
+      send: sendAlert,
+      statusCode: 503,
+      jobType: "http",
+      expected: "Status code: 503 Service Unavailable",
+    },
+    {
+      name: "degraded on a status code",
+      send: sendDegraded,
+      statusCode: 200,
+      jobType: "http",
+      expected: "Status code: 200 OK",
+    },
+    {
+      name: "alert with neither",
+      send: sendAlert,
+      statusCode: undefined,
+      jobType: "tcp",
+      expected: "No error message available",
+    },
+    {
+      name: "alert for a missed heartbeat",
+      send: sendAlert,
+      statusCode: undefined,
+      jobType: "heartbeat",
+      expected: "No ping received",
+    },
+  ] as const) {
+    test(`Sends an ${name} without an error message`, async () => {
+      await send({
+        // @ts-expect-error the mock monitor is a partial row
+        monitor: { ...createMockMonitor(), jobType },
+        notification: selectNotificationSchema.parse(createMockNotification()),
+        statusCode,
+        message: undefined,
+        cronTimestamp: Date.now(),
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.description).toBe(expected);
+      expect(body.details.message).toBe(expected);
+      expect(body.details.status).toBe(statusCode);
+    });
+  }
+
   test("Send Alert with EU region", async () => {
     const monitor = createMockMonitor();
     const notification = selectNotificationSchema.parse(
