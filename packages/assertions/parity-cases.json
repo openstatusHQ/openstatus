@@ -1321,6 +1321,136 @@
       },
       "want": false,
       "unvalidated": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.status",
+      "compare": "eq",
+      "target": "ok",
+      "input": {
+        "body": "{\"status\":\"ok\"}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.status",
+      "compare": "eq",
+      "target": "ok",
+      "input": {
+        "body": "{\"status\":\"down\"}"
+      },
+      "want": false
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.status",
+      "compare": "not_eq",
+      "target": "ok",
+      "input": {
+        "body": "{\"status\":\"ok\"}"
+      },
+      "want": false
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.status",
+      "compare": "contains",
+      "target": "o",
+      "input": {
+        "body": "{\"status\":\"ok\"}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.data.items[1].id",
+      "compare": "eq",
+      "target": "b2",
+      "input": {
+        "body": "{\"data\":{\"items\":[{\"id\":\"a1\"},{\"id\":\"b2\"}]}}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.code",
+      "compare": "eq",
+      "target": "503",
+      "input": {
+        "body": "{\"code\":503}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.ok",
+      "compare": "eq",
+      "target": "true",
+      "input": {
+        "body": "{\"ok\":true}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.nothing",
+      "compare": "eq",
+      "target": "null",
+      "input": {
+        "body": "{\"nothing\":null}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.nothing",
+      "compare": "empty",
+      "target": "",
+      "input": {
+        "body": "{\"nothing\":null}"
+      },
+      "want": false
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.missing",
+      "compare": "empty",
+      "target": "",
+      "input": {
+        "body": "{\"status\":\"ok\"}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.missing",
+      "compare": "not_eq",
+      "target": "ok",
+      "input": {
+        "body": "{\"status\":\"ok\"}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.arr",
+      "compare": "eq",
+      "target": "1,2,3",
+      "input": {
+        "body": "{\"arr\":[1,2,3]}"
+      },
+      "want": true
+    },
+    {
+      "type": "jsonBody",
+      "path": "$.status",
+      "compare": "not_eq",
+      "target": "ok",
+      "input": {
+        "body": "<html>"
+      },
+      "want": false
     }
   ]
 }

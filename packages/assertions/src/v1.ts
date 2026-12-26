@@ -382,9 +382,8 @@ export class JsonBodyAssertion implements Assertion {
     }
     try {
       const json = JSON.parse(req.body);
-      // jsonpath-plus returns the match array; evaluateString only uses
-      // `includes`/`===`, which arrays support, so this keeps prior behaviour.
-      const value = JSONPath({ path: this.schema.path, json }) as string;
+      const matches = JSONPath({ path: this.schema.path, json }) as unknown[];
+      const value = matches.length > 0 ? String(matches[0]) : "";
       const { success, message } = evaluateString(
         value,
         this.schema.compare,
