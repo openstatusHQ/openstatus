@@ -97,7 +97,7 @@ COPY \
     --from=builder \
     --chown=1000:1000 \
     --link \
-    "/app/node_modules/" "/app/node_modules/"
+    "/app/apps/status-page/.next/standalone/node_modules/" "/app/node_modules/"
 COPY \
     --from=builder \
     --chown=1000:1000 \
