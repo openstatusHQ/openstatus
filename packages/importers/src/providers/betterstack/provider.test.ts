@@ -17,6 +17,12 @@ import { createBetterstackProvider } from "./index";
 
 const originalFetch = globalThis.fetch;
 
+// MOCK_MONITORS[2] expects [200, 301], which has no exact assertion
+// equivalent, so every run over the fixtures reports it.
+const EXPECTED_ERRORS = [
+  'Some Better Stack checks have no OpenStatus equivalent and won\'t be imported: "CDN Check" (expected_status_codes [200, 301]).',
+];
+
 function makePaginated(data: unknown[]) {
   return {
     data,
@@ -117,7 +123,7 @@ describe("BetterstackProvider", () => {
 
     expect(summary.provider).toBe("betterstack");
     expect(summary.status).toBe("completed");
-    expect(summary.errors).toEqual([]);
+    expect(summary.errors).toEqual(EXPECTED_ERRORS);
 
     const phaseNames = summary.phases.map((p) => p.phase);
     expect(phaseNames).toContain("monitors");
@@ -139,6 +145,38 @@ describe("BetterstackProvider", () => {
     expect(monitorsPhase).toBeDefined();
     expect(monitorsPhase?.resources).toHaveLength(3);
     expect(monitorsPhase?.resources[0].name).toBe("API Health Check");
+  });
+
+  test("reports checks it can't import and carries over assertions", async () => {
+    const provider = createBetterstackProvider();
+    const summary = await provider.run({
+      apiKey: "test-key",
+      workspaceId: 42,
+    });
+
+    expect(summary.errors).toHaveLength(1);
+    expect(summary.errors[0]).toContain(
+      '"CDN Check" (expected_status_codes [200, 301])',
+    );
+
+    const monitorsPhase = summary.phases.find((p) => p.phase === "monitors");
+    const keywordMonitor = monitorsPhase?.resources[1].data as Record<
+      string,
+      unknown
+    >;
+    expect(JSON.parse(String(keywordMonitor.assertions))).toEqual([
+      {
+        version: "v1",
+        type: "textBody",
+        compare: "contains",
+        target: "Welcome",
+      },
+    ]);
+    const cdnMonitor = monitorsPhase?.resources[2].data as Record<
+      string,
+      unknown
+    >;
+    expect(cdnMonitor.assertions).toBeNull();
   });
 
   test("page phase maps status page correctly", async () => {
@@ -230,7 +268,7 @@ describe("BetterstackProvider", () => {
         workspaceId: 42,
       });
       expect(summary.status).toBe("completed");
-      expect(summary.errors).toEqual([]);
+      expect(summary.errors).toEqual(EXPECTED_ERRORS);
       const incident = summary.phases.find(
         (phase) => phase.phase === "incidents",
       )?.resources[0]?.data;
@@ -279,7 +317,7 @@ describe("BetterstackProvider", () => {
         workspaceId: 42,
       });
       expect(summary.status).toBe("completed");
-      expect(summary.errors).toEqual([]);
+      expect(summary.errors).toEqual(EXPECTED_ERRORS);
       expect(
         summary.phases.find((phase) => phase.phase === "incidents")
           ?.resources[0]?.data,

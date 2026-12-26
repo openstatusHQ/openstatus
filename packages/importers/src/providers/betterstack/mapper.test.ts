@@ -1,8 +1,10 @@
 import { regionDict } from "@openstatus/regions";
 import { describe, expect, test } from "vitest";
 
+import type { BetterstackMonitor } from "./api-types";
 import {
   MOCK_INCIDENTS,
+  MOCK_KEYWORD_ABSENCE_MONITOR,
   MOCK_MONITORS,
   MOCK_MONITOR_GROUPS,
   MOCK_STATUS_PAGES,
@@ -12,6 +14,7 @@ import {
   MOCK_STATUS_UPDATES_REPORT_001,
   MOCK_STATUS_UPDATES_REPORT_002,
   MOCK_STATUS_UPDATES_REPORT_003,
+  MOCK_TCP_MONITOR,
 } from "./fixtures";
 import {
   mapFrequency,
@@ -28,8 +31,19 @@ import {
   mapResource,
   mapSection,
   mapStatusPage,
+  mapTimeout,
+  mapUrl,
   REGION_MAP,
 } from "./mapper";
+
+function withAttributes(
+  attrs: Partial<BetterstackMonitor["attributes"]>,
+): BetterstackMonitor {
+  return {
+    ...MOCK_MONITORS[0],
+    attributes: { ...MOCK_MONITORS[0].attributes, ...attrs },
+  };
+}
 
 describe("mapFrequency", () => {
   test("maps known values", () => {
@@ -84,6 +98,7 @@ describe("mapMonitorType", () => {
   test("maps known types", () => {
     expect(mapMonitorType("status")).toBe("http");
     expect(mapMonitorType("keyword")).toBe("http");
+    expect(mapMonitorType("keyword_absence")).toBe("http");
     expect(mapMonitorType("expected_status_code")).toBe("http");
     expect(mapMonitorType("tcp")).toBe("tcp");
     expect(mapMonitorType("udp")).toBe("udp");
@@ -134,6 +149,161 @@ describe("mapMonitor", () => {
   test("carries over the monitor's follow_redirects setting", () => {
     expect(mapMonitor(MOCK_MONITORS[0], 42).followRedirects).toBe(true);
     expect(mapMonitor(MOCK_MONITORS[2], 42).followRedirects).toBe(false);
+  });
+
+  test("carries over the monitor's keyword assertion", () => {
+    expect(
+      JSON.parse(mapMonitor(MOCK_MONITORS[1], 42).assertions ?? ""),
+    ).toEqual([
+      {
+        version: "v1",
+        type: "textBody",
+        compare: "contains",
+        target: "Welcome",
+      },
+    ]);
+    expect(mapMonitor(MOCK_MONITORS[0], 42).assertions).toBeNull();
+  });
+
+  test("maps a tcp monitor to host:port with its millisecond timeout", () => {
+    const result = mapMonitor(MOCK_TCP_MONITOR, 42);
+    expect(result.jobType).toBe("tcp");
+    expect(result.url).toBe("db.acmecorp.com:5432");
+    expect(result.timeout).toBe(5000);
+    expect(result.assertions).toBeNull();
+  });
+
+  test("maps a keyword_absence monitor to http with its assertion", () => {
+    const result = mapMonitor(MOCK_KEYWORD_ABSENCE_MONITOR, 42);
+    expect(result.jobType).toBe("http");
+    expect(JSON.parse(result.assertions ?? "")).toEqual([
+      {
+        version: "v1",
+        type: "textBody",
+        compare: "not_contains",
+        target: "error",
+      },
+    ]);
+  });
+});
+
+describe("mapUrl", () => {
+  test("appends the separate port for tcp and udp monitors", () => {
+    expect(mapUrl(MOCK_TCP_MONITOR)).toBe("db.acmecorp.com:5432");
+    expect(
+      mapUrl(
+        withAttributes({
+          monitor_type: "udp",
+          url: "dns.acmecorp.com",
+          port: "53",
+        }),
+      ),
+    ).toBe("dns.acmecorp.com:53");
+  });
+
+  test("does not duplicate a port the url already carries", () => {
+    expect(
+      mapUrl(
+        withAttributes({
+          monitor_type: "tcp",
+          url: "db.acmecorp.com:5432",
+          port: "5432",
+        }),
+      ),
+    ).toBe("db.acmecorp.com:5432");
+    expect(
+      mapUrl(
+        withAttributes({
+          monitor_type: "tcp",
+          url: "db.acmecorp.com:443",
+          port: "5432",
+        }),
+      ),
+    ).toBe("db.acmecorp.com:443");
+  });
+
+  test("brackets a bare IPv6 host before appending the port", () => {
+    expect(
+      mapUrl(withAttributes({ monitor_type: "tcp", url: "::1", port: "5432" })),
+    ).toBe("[::1]:5432");
+    expect(
+      mapUrl(
+        withAttributes({
+          monitor_type: "tcp",
+          url: "[::1]:5432",
+          port: "5432",
+        }),
+      ),
+    ).toBe("[::1]:5432");
+  });
+
+  test("keeps the host when there is no usable port", () => {
+    expect(
+      mapUrl(withAttributes({ monitor_type: "tcp", url: "db.acmecorp.com" })),
+    ).toBe("db.acmecorp.com");
+    expect(
+      mapUrl(
+        withAttributes({
+          monitor_type: "tcp",
+          url: "db.acmecorp.com",
+          port: "",
+        }),
+      ),
+    ).toBe("db.acmecorp.com");
+  });
+
+  test("only appends the port for tcp/udp, not for smtp/pop/imap", () => {
+    for (const monitor_type of ["smtp", "pop", "imap", "status"]) {
+      expect(
+        mapUrl(
+          withAttributes({
+            monitor_type,
+            url: "mail.acmecorp.com",
+            port: "587",
+          }),
+        ),
+      ).toBe("mail.acmecorp.com");
+    }
+  });
+});
+
+describe("mapTimeout", () => {
+  test("converts seconds to milliseconds for HTTP monitor types", () => {
+    for (const monitor_type of [
+      "status",
+      "keyword",
+      "keyword_absence",
+      "expected_status_code",
+    ]) {
+      expect(
+        mapTimeout(withAttributes({ monitor_type, request_timeout: 15 })),
+      ).toBe(15000);
+    }
+    expect(mapMonitor(MOCK_MONITORS[1], 42).timeout).toBe(30000);
+  });
+
+  test("keeps milliseconds for non-HTTP monitor types", () => {
+    for (const monitor_type of [
+      "ping",
+      "tcp",
+      "udp",
+      "smtp",
+      "pop",
+      "imap",
+      "dns",
+    ]) {
+      expect(
+        mapTimeout(withAttributes({ monitor_type, request_timeout: 5000 })),
+      ).toBe(5000);
+    }
+  });
+
+  test("keeps the historical seconds conversion for unknown types", () => {
+    expect(
+      mapTimeout(
+        withAttributes({ monitor_type: "playwright", request_timeout: 30 }),
+      ),
+    ).toBe(30000);
   });
 });
 

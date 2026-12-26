@@ -9,6 +9,7 @@ import type {
   BetterstackStatusReport,
   BetterstackStatusUpdate,
 } from "./api-types";
+import { mapAssertions } from "./assertions";
 
 export type StatusReportStatus =
   | "investigating"
@@ -38,6 +39,7 @@ export const REGION_MAP: Record<string, string> = {
 const MONITOR_TYPE_MAP: Record<string, string> = {
   status: "http",
   keyword: "http",
+  keyword_absence: "http",
   expected_status_code: "http",
   tcp: "tcp",
   udp: "udp",
@@ -83,6 +85,45 @@ export function mapMethod(method: string): string {
   return method.toUpperCase();
 }
 
+// Better Stack request_timeout is milliseconds for these source types and
+// seconds for the HTTP types (status/keyword/keyword_absence/
+// expected_status_code). Keyed on the source type, not the mapped jobType,
+// so e.g. smtp -> http keeps its millisecond value. Unknown types keep the
+// historical seconds conversion.
+const TIMEOUT_IN_MILLISECONDS = new Set([
+  "ping",
+  "ping_icmp",
+  "tcp",
+  "udp",
+  "smtp",
+  "pop",
+  "imap",
+  "dns",
+]);
+
+export function mapTimeout(monitor: BetterstackMonitor): number {
+  const attrs = monitor.attributes;
+  return TIMEOUT_IN_MILLISECONDS.has(attrs.monitor_type)
+    ? attrs.request_timeout
+    : attrs.request_timeout * 1000;
+}
+
+// Better Stack tcp/udp `url` is host-only with the port in a separate
+// attribute; openstatus stores tcp/udp targets as host:port.
+export function mapUrl(monitor: BetterstackMonitor): string {
+  const attrs = monitor.attributes;
+  const { url, port } = attrs;
+  if (attrs.monitor_type !== "tcp" && attrs.monitor_type !== "udp") {
+    return url;
+  }
+  if (!port || !/^\d+$/.test(port)) return url;
+  // Already carries a port: `host:port`, or a bracketed IPv6 host with one.
+  if (url.endsWith(`:${port}`) || /^\[[^\]]+\]:\d+$/.test(url)) return url;
+  if (/^[^:]+:\d+$/.test(url)) return url;
+  const host = url.includes(":") && !url.startsWith("[") ? `[${url}]` : url;
+  return `${host}:${port}`;
+}
+
 export function mapMonitor(monitor: BetterstackMonitor, workspaceId: number) {
   const attrs = monitor.attributes;
 
@@ -96,6 +137,8 @@ export function mapMonitor(monitor: BetterstackMonitor, workspaceId: number) {
         )
       : "";
 
+  const { assertions } = mapAssertions(monitor);
+
   return {
     workspaceId,
     jobType: mapMonitorType(attrs.monitor_type),
@@ -103,14 +146,15 @@ export function mapMonitor(monitor: BetterstackMonitor, workspaceId: number) {
     status: "active" as const,
     active: attrs.status !== "paused",
     regions: mapRegions(attrs.regions),
-    url: attrs.url,
+    url: mapUrl(monitor),
     name: attrs.pronounceable_name,
     description: "",
     headers,
     body: attrs.request_body,
     method: mapMethod(attrs.http_method),
     followRedirects: attrs.follow_redirects,
-    timeout: attrs.request_timeout * 1000,
+    timeout: mapTimeout(monitor),
+    assertions: assertions.length > 0 ? JSON.stringify(assertions) : null,
   };
 }
 

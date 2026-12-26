@@ -44,16 +44,25 @@ Better Stack is the only provider where openstatus imports monitors directly. Th
 
 | Better Stack field | openstatus field | Notes |
 | --- | --- | --- |
-| `url` | `url` | Copied as-is |
+| `url` | `url` | Copied as-is for HTTP monitors; for `tcp`/`udp` the separate `port` is appended (`host:port`) |
 | `pronounceable_name` | `name` | Display name for the monitor |
-| `monitor_type` | `jobType` | Mapped: `status`, `keyword`, `expected_status_code`, `ping`, `ping_icmp`, `smtp`, `pop`, `imap` all become `http`; `tcp` stays `tcp`; `udp` stays `udp`; `dns` stays `dns` |
+| `monitor_type` | `jobType` | Mapped: `status`, `keyword`, `keyword_absence`, `expected_status_code`, `smtp`, `pop`, `imap` all become `http`; `tcp` stays `tcp`; `udp` stays `udp`; `ping`/`ping_icmp` become `icmp`; `dns` stays `dns` |
 | `http_method` | `method` | Uppercased (e.g., `get` becomes `GET`) |
 | `request_headers` | `headers` | Array of `{name, value}` converted to `{key, value}` JSON |
 | `request_body` | `body` | Copied as-is |
-| `request_timeout` | `timeout` | Converted from seconds to milliseconds |
+| `request_timeout` | `timeout` | Seconds for HTTP monitor types, converted to milliseconds; already milliseconds for `ping`, `tcp`, `udp`, `smtp`, `pop`, `imap`, and `dns` |
+| `required_keyword` | `assertions` | `keyword` becomes a text body "contains" assertion; `keyword_absence` becomes "not contains" (see below) |
+| `expected_status_codes` | `assertions` | Status code assertion for `expected_status_code` monitors (see below) |
+| `port` | `url` | Appended to the host for `tcp`/`udp` monitors, which Better Stack reports separately from `url` |
 | `check_frequency` | `periodicity` | Snapped to nearest supported value (see below) |
 | `regions` | `regions` | Mapped to openstatus probe locations (see below) |
 | `status` | `active` | `paused` maps to inactive; all others map to active |
+
+#### Assertion mapping
+
+Keyword and expected status code checks carry over as assertions. A single expected status code becomes an exact match, and a contiguous range (for example 200-202) becomes a range assertion.
+
+A non-contiguous set of expected status codes (for example 200 or 301) has no exact openstatus equivalent, because assertions must all pass and there is no "one of" operator. The preview lists those monitors, so you can add an assertion by hand instead of importing a check that would never pass.
 
 #### Region mapping
 
