@@ -89,7 +89,7 @@ export function buildAlertEmbed(data: FormattedMessageData): DiscordEmbed {
       },
       {
         name: "Error Message",
-        value: `\`\`\`${data.errorMessage}\`\`\``,
+        value: buildErrorValue(data.errorMessage),
         inline: false,
       },
     ],
@@ -273,4 +273,17 @@ function buildTitle(name: string, suffix: string): string {
     // Keep surrogate pairs complete at the title limit.
     .replace(/[\uD800-\uDBFF]$/, "");
   return `${shortenedName}${suffix}`;
+}
+
+// Discord rejects the whole message when a field value is over 1024 characters.
+const MAX_FIELD_VALUE_LENGTH = 1024;
+
+function buildErrorValue(errorMessage: string): string {
+  const fence = "```";
+  const maxLength = MAX_FIELD_VALUE_LENGTH - fence.length * 2;
+  const text =
+    errorMessage.length > maxLength
+      ? `${errorMessage.slice(0, maxLength - 1).replace(/[\uD800-\uDBFF]$/, "")}…`
+      : errorMessage;
+  return `${fence}${text}${fence}`;
 }

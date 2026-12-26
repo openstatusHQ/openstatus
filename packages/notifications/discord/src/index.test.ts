@@ -218,3 +218,46 @@ describe("Discord title limits", () => {
     });
   }
 });
+
+describe("Discord error message limit", () => {
+  const errorValue = (errorMessage: string) =>
+    buildAlertEmbed({
+      monitorName: "API Health",
+      monitorUrl: "https://example.com/health",
+      monitorJobType: "http",
+      statusCodeFormatted: "Unknown",
+      errorMessage,
+      timestampFormatted: "Sep 9, 2026 at 00:00 UTC",
+      regionsDisplay: "iad",
+      latencyDisplay: "N/A",
+      dashboardUrl: "https://app.openstatus.dev/monitors/1",
+    }).fields.find((field) => field.name === "Error Message")?.value ?? "";
+
+  test("shortens a certificate error that lists many hostnames", () => {
+    const names = Array.from({ length: 99 }, (_, i) => `site-${i}.example.com`);
+    const message = `TLS certificate verification failed: x509: certificate is valid for ${names.join(", ")}, not api.example.com`;
+    const value = errorValue(message);
+
+    expect(value.length).toBe(1024);
+    expect(value.startsWith("```TLS certificate verification failed")).toBe(
+      true,
+    );
+    expect(value.endsWith("…```")).toBe(true);
+  });
+
+  test("keeps a message that fits as it is", () => {
+    const message = "A".repeat(1024 - 6);
+    expect(errorValue(message)).toBe(`\`\`\`${message}\`\`\``);
+  });
+
+  test("does not cut a surrogate pair in half", () => {
+    for (const message of [
+      "\u{1F680}".repeat(600),
+      `A${"\u{1F680}".repeat(600)}`,
+    ]) {
+      const value = errorValue(message);
+      expect(value.length).toBeLessThanOrEqual(1024);
+      expect(value.isWellFormed()).toBe(true);
+    }
+  });
+});
