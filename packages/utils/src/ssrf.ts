@@ -66,13 +66,25 @@ function isBlockedIPv6(ip: string): boolean {
   return false;
 }
 
+function isIPv4Literal(host: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+
+function isBlockedIp(ip: string): boolean {
+  const normalized = ip.toLowerCase();
+  if (isIPv4Literal(normalized)) {
+    return isBlockedIPv4(normalized);
+  }
+  return isBlockedIPv6(normalized);
+}
+
 function isBlockedHost(hostname: string): boolean {
   // A trailing dot is the same fully qualified name ("localhost.")
   const lower = hostname.toLowerCase().replace(/\.$/, "");
   if (BLOCKED_HOSTNAMES.has(lower)) return true;
 
   // Check if hostname is a raw IP address
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(lower)) {
+  if (isIPv4Literal(lower)) {
     return isBlockedIPv4(lower);
   }
   if (lower.startsWith("[") && lower.endsWith("]")) {
@@ -82,11 +94,38 @@ function isBlockedHost(hostname: string): boolean {
   return false;
 }
 
+const PRIVATE_ADDRESS_ERROR =
+  "URL targets a private or internal address, which is not allowed.";
+
+async function assertResolvedAddressesAreSafe(hostname: string): Promise<void> {
+  const normalized = hostname.toLowerCase().replace(/\.$/, "");
+
+  // Literal IPs were already validated synchronously by isBlockedHost().
+  if (
+    isIPv4Literal(normalized) ||
+    (normalized.startsWith("[") && normalized.endsWith("]"))
+  ) {
+    return;
+  }
+
+  // Dynamic import with variable specifier avoids client-bundler resolution
+  // errors for packages that only use assertSafeUrlSync / safeUrlSchema.
+  const dnsModule = "node:dns/promises";
+  const { lookup } = (await import(
+    /* @vite-ignore */ dnsModule
+  )) as typeof import("node:dns/promises");
+
+  const records = await lookup(normalized, { all: true, verbatim: true });
+  for (const record of records) {
+    if (isBlockedIp(record.address)) {
+      throw new Error(PRIVATE_ADDRESS_ERROR);
+    }
+  }
+}
+
 /**
  * Validates that a URL is safe to fetch (not targeting internal/private infrastructure).
- * Checks protocol and hostname/literal IP only; DNS is never resolved, so a
- * public name that resolves to a private address still passes. Same checks as
- * `assertSafeUrlSync`, kept async for existing callers.
+ * Checks protocol, hostname/literal IP, and all resolved DNS addresses.
  * Throws an error if the URL is not safe.
  */
 export async function assertSafeUrl(urlString: string): Promise<void> {
@@ -106,10 +145,10 @@ export async function assertSafeUrl(urlString: string): Promise<void> {
 
   // Block known dangerous hostnames and raw private IPs
   if (isBlockedHost(parsed.hostname)) {
-    throw new Error(
-      "URL targets a private or internal address, which is not allowed.",
-    );
+    throw new Error(PRIVATE_ADDRESS_ERROR);
   }
+
+  await assertResolvedAddressesAreSafe(parsed.hostname);
 }
 
 const MAX_REDIRECTS = 3;
