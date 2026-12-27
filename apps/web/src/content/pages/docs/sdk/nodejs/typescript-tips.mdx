@@ -121,7 +121,7 @@ data: {
 ```typescript
 import { openstatus } from "@openstatus/sdk-node";
 
-const headers = { "x-openstatus-key": process.env.OPENSTATUS_API_KEY };
+const headers = { "x-openstatus-key": `${process.env.OPENSTATUS_API_KEY}` };
 
 const { httpMonitors } = await openstatus.monitor.v1.MonitorService
   .listMonitors({}, { headers });
