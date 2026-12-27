@@ -11,7 +11,7 @@ description: "Manage monitors, notifications, and status pages as HCL — same p
 category: "Product"
 faq:
   - question: "How does the Terraform provider compare to the CLI?"
-    answer: "The Terraform provider is the right choice if monitoring is part of a larger HCL-managed infrastructure. The CLI's YAML config is lighter to adopt and ships with openstatus terraform generate to bootstrap an HCL file from your existing workspace if you want to migrate."
+    answer: "The Terraform provider is the right choice if you want monitors and status pages defined as code. The CLI is for working with your workspace from the terminal, and it ships with openstatus terraform generate to bootstrap an HCL file from your existing workspace."
   - question: "What resources does the provider expose?"
     answer: "Monitors, notification channels, status pages, status page subscribers, and maintenance windows — every primary entity in the dashboard. See the Terraform reference for the full list and schema."
   - question: "How do I migrate an existing workspace into Terraform?"
@@ -73,7 +73,7 @@ Every mutation through the provider lands in the audit log under `actor_type = '
 
 ## Other surfaces
 
-- Prefer a YAML config in your repo? See the [CLI](/tooling/cli) and `openstatus monitors apply`.
+- Prefer to work from your terminal? See the [CLI](/tooling/cli).
 - Building an in-app integration? Call the [API](/tooling/api) directly.
 - Want Claude or ChatGPT to read or update status reports? See the [MCP server](/tooling/mcp-server).
 - Want your systems told when something in your workspace changes? See [webhook events](/tooling/webhooks).
@@ -86,7 +86,7 @@ Full resource list and schema in the [Terraform reference](/docs/reference/terra
 
 <Details summary="How does the Terraform provider compare to the CLI?" headingLevel={3}>
 
-The Terraform provider is the right choice if monitoring is part of a larger HCL-managed infrastructure. The CLI's YAML config is lighter to adopt and ships with openstatus terraform generate to bootstrap an HCL file from your existing workspace if you want to migrate.
+The Terraform provider is the right choice if you want monitors and status pages defined as code. The CLI is for working with your workspace from the terminal, and it ships with openstatus terraform generate to bootstrap an HCL file from your existing workspace.
 
 </Details>
 
