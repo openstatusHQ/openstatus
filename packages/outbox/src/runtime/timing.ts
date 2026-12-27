@@ -1,7 +1,7 @@
+import type { KindBackoff } from "../types";
+
 /** Used when a handler sets no `timeoutMs`. */
 export const DEFAULT_TIMEOUT_MS = 10_000;
-
-const MAX_BACKOFF_MS = 30_000;
 
 /**
  * A lease covers one attempt, not the message, so a worker that dies mid-send
@@ -42,9 +42,22 @@ export function leaseSeconds(worstCaseMs: number): number {
   return Math.ceil((worstCaseMs + LEASE_SLACK_MS) / 1000);
 }
 
-/** `min(1s × 2^attempt, 30s)`, jittered over its upper half. */
-export function backoffMs(attempt: number, random: () => number): number {
-  const ceiling = Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS);
+/** Used when a kind sets no `backoff`. */
+export const DEFAULT_BACKOFF: KindBackoff = Object.freeze({
+  baseSeconds: 1,
+  capSeconds: 30,
+});
+
+/** `min(base × 2^attempt, cap)`, jittered over its upper half. */
+export function backoffMs(
+  attempt: number,
+  random: () => number,
+  backoff: KindBackoff = DEFAULT_BACKOFF,
+): number {
+  const ceiling = Math.min(
+    backoff.baseSeconds * 1000 * 2 ** attempt,
+    backoff.capSeconds * 1000,
+  );
   return ceiling / 2 + random() * (ceiling / 2);
 }
 

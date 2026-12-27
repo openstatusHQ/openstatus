@@ -162,7 +162,7 @@ export function FormLocale({
               name="defaultLocale"
               render={({ field }) => (
                 <FormCardItem span="sm:2">
-                  <FormLabel>Default Locale</FormLabel>
+                  <FormLabel>Default locale</FormLabel>
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
@@ -238,6 +238,7 @@ export function FormLocale({
             </FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="i18n"
                 type="button"
@@ -249,7 +250,7 @@ export function FormLocale({
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

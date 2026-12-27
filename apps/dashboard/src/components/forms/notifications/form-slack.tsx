@@ -182,7 +182,7 @@ export function FormSlack({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

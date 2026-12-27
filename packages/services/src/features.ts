@@ -3,12 +3,7 @@ import { ForbiddenError } from "./errors";
 import type { Workspace } from "./types";
 
 const featureWorkspaces = {
-  // Status report and maintenance mutations enqueue subscriber notifications
-  // on the outbox instead of dispatching inline. Removed with the inline path.
-  "subscriber-outbox": [1, 3],
-  // Monitor alerts are written to the generic `outbox` instead of
-  // `notification_outbox`. Removed with the legacy store and drainer.
-  "monitor-outbox": [1, 3],
+  alerts: [1],
 } satisfies Record<string, ReadonlyArray<number>>;
 
 export type Feature = keyof typeof featureWorkspaces;

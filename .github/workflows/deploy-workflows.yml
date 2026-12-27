@@ -11,11 +11,19 @@ on:
       - "packages/tsconfig/**"
       - "packages/notifications/**"
       - "packages/outbox/**"
+      - "packages/webhook/**"
+      - "packages/alert-adapter/**"
       - "packages/services/**"
       - "packages/subscriptions/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
+# One deploy at a time: overlapping flyctl deploys fight over machine leases
+# and can leave machines stopped. Queue the next push, never cancel a rollout.
+concurrency:
+  group: fly-deploy-workflows
+  cancel-in-progress: false
+
 jobs:
   deploy-workflows:
     name: Deploy Workflows

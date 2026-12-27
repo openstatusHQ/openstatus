@@ -48,11 +48,7 @@ const TEST_PREFIX = "svc-page-update-cancel-test";
 let ctx: ServiceContext;
 let pageId: number;
 
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-
 beforeAll(async () => {
-  processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
   const { workspace, userId } = await createWorkspaceFixture("team");
   ctx = makeUserCtx(workspace, { userId });
   const pageRow = await db
@@ -75,8 +71,6 @@ afterAll(async () => {
     .delete(page)
     .where(eq(page.id, pageId))
     .catch(() => undefined);
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 type Update = { id: number; createdAt: Date | null };

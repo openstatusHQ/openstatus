@@ -14,7 +14,7 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
-import { type Store, createOutbox, createStore } from "@openstatus/outbox";
+import { type Store, createStore } from "@openstatus/outbox";
 import {
   monitorNotification,
   monitorNotificationOrderingKey,
@@ -32,22 +32,14 @@ import {
   vi,
 } from "vitest";
 
-import { applyStatusTransition, outboxTargetOf } from "../checker/transition";
-import {
-  type MonitorNotificationHandlerDeps,
-  attachMonitorNotificationHandler,
-} from "./handlers";
+import { applyStatusTransition } from "../checker/transition";
+import { createAlertOutbox } from "../test/alert-outbox";
+import type { MonitorNotificationHandlerDeps } from "./handlers";
 import { defaultMonitorNotificationHandlerDeps } from "./handlers/monitor-notification";
-import { LANES, type Lane } from "./index";
 
 // From the status transition to the provider call on a real database: the
 // transition writes the row, a real outbox over the real store claims it, the
 // real loader reads it, and only the send and the audit event are fakes.
-
-// Resolved once for the file: the transition reads the flag from the env.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "monitor-outbox";
 
 const DEADLINE_SECONDS = 300;
 /** A rescheduled row is not due again while this file runs. */
@@ -55,22 +47,11 @@ const AHEAD_SECONDS = 600;
 
 let workspaceId: number;
 
-/** The real store, limited to this suite's workspace; others' rows are handed back. */
+/** The real store for this suite's workspace, with retries pushed past the test. */
 function suiteStore(): Store {
-  const real = createStore(db);
+  const real = createStore(db, { workspaceIds: [workspaceId] });
   return {
     ...real,
-    async claim(args) {
-      const rows = await real.claim(args);
-      const foreign = rows.filter((row) => row.workspaceId !== workspaceId);
-      if (foreign.length > 0) {
-        await real.release(
-          foreign.map((row) => row.id),
-          args.workerId,
-        );
-      }
-      return rows.filter((row) => row.workspaceId === workspaceId);
-    },
     reschedule(entries, workerId) {
       return real.reschedule(
         entries.map((entry) => ({
@@ -91,8 +72,10 @@ function setup(over: Partial<MonitorNotificationHandlerDeps> = {}) {
     reportDead: vi.fn(),
     ...over,
   };
-  const instance = createOutbox<Lane>({ store: suiteStore(), lanes: LANES });
-  attachMonitorNotificationHandler(instance, deps);
+  const instance = createAlertOutbox(workspaceId, {
+    deps,
+    store: suiteStore(),
+  });
   return { deps, instance };
 }
 
@@ -168,9 +151,6 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  // assigning undefined would store the string "undefined"
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
   await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId)).run();
   await db.delete(monitor).where(eq(monitor.workspaceId, workspaceId)).run();
@@ -181,11 +161,6 @@ afterAll(async () => {
 });
 
 describe("monitor alerts on the generic outbox", () => {
-  test("the flag decides the store", () => {
-    expect(outboxTargetOf(workspaceId)).toBe("generic");
-    expect(outboxTargetOf(null)).toBe("legacy");
-  });
-
   test("a transition writes one generic row per channel and none in the old table", async () => {
     const { monitorId, notificationId } = await makeMonitor();
     const cronTimestamp = Date.now();
@@ -195,7 +170,6 @@ describe("monitor alerts on the generic outbox", () => {
     expect(result).toMatchObject({
       kind: "evaluated",
       transitioned: true,
-      outboxTarget: "generic",
     });
     if (result.kind !== "evaluated") return;
     const rows = await genericRows(monitorId);
@@ -355,7 +329,7 @@ describe("monitor alerts on the generic outbox", () => {
     const { monitorId, notificationId } = await makeMonitor();
     const t = Date.now();
     await transition(monitorId, "error", t);
-    // the workspace moved back: its recovery went to the old table
+    // a machine on the previous deploy wrote the recovery to the old table
     await insertLegacyRow({
       monitorId,
       notificationId,
@@ -381,7 +355,7 @@ describe("monitor alerts on the generic outbox", () => {
     const { deps, instance } = setup();
     const { monitorId, notificationId } = await makeMonitor();
     const t = Date.now();
-    // the alert was written before the workspace moved
+    // the alert was written before the switch
     await insertLegacyRow({ monitorId, notificationId, cronTimestamp: t });
     await db
       .update(monitor)

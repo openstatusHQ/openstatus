@@ -90,7 +90,7 @@ function actorSource(actor: Actor): IncidentEventSource {
     case "slack":
       return "slack";
     case "system":
-    case "webhook":
+    case "alertSource":
     case "subscriber":
       return "system";
   }

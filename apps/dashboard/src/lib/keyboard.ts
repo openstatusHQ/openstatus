@@ -28,6 +28,31 @@ export function isResetShortcut(
   );
 }
 
+/** A bare letter meant for the page: nothing is typed, held or already handled. */
+export function isPageShortcut(
+  e: Pick<
+    KeyboardEvent,
+    | "key"
+    | "metaKey"
+    | "ctrlKey"
+    | "altKey"
+    | "shiftKey"
+    | "repeat"
+    | "isComposing"
+    | "defaultPrevented"
+    | "target"
+  >,
+  key: string,
+) {
+  return (
+    // absent on the keydown a browser sends when it autofills a field
+    e.key?.toLowerCase() === key &&
+    !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) &&
+    !(e.repeat || e.isComposing || e.defaultPrevented) &&
+    !isKeyboardOwned(e.target)
+  );
+}
+
 /** "⌘" on Apple platforms, "Ctrl" elsewhere; ⌘ until hydrated. */
 export function useModifierKey() {
   const hydrated = useHydrated();

@@ -3,6 +3,8 @@ import * as Sentry from "@sentry/node";
 import { Cause, Effect, Fiber, Schedule } from "effect";
 
 import { runSentryCron } from "../lib/sentry";
+import { handleAlertSweepCron } from "./alert-sweep";
+import { runDowngradeTrimTick } from "./downgrade-trim";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
 import { runOAuthPruneTick } from "./oauth-prune";
@@ -14,6 +16,10 @@ import {
 } from "./outbox";
 import { handleStatusDriftCron } from "./status-drift";
 import { runUptimeFreezeTick } from "./uptime-freeze";
+import {
+  handleWebhookEventRetentionCron,
+  handleWebhookStaleDeliveriesCron,
+} from "./webhook-retention";
 
 const logger = getLogger(["workflow"]);
 const otelLogger = getLogger(["workflow-otel"]);
@@ -67,8 +73,10 @@ export type ScheduledTask = {
  * Internal maintenance only, so it runs in-process rather than needing a
  * schedule added outside this repo. Every task is safe to run on both machines
  * at once: the outbox claim is atomic, drift repair is guarded by the same
- * compare-and-swap as a live check, retention deletes are idempotent, each
- * incident reminder window is claimed in Redis before it is sent, and the
+ * compare-and-swap as a live check, retention deletes and the stale-delivery
+ * reconciliation are idempotent, each incident reminder window is claimed in
+ * Redis before it is sent, a downgrade trim claims its grace row by deleting
+ * it, the alert sweep resolves an alert only while it is firing, and the
  * uptime freeze writes one write-once row per monitor and month.
  */
 export const SCHEDULED_TASKS: ScheduledTask[] = [
@@ -78,7 +86,7 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: handleOutboxDrainCron,
   },
   {
-    // Separate from the monitor outbox's task, so neither delays the other.
+    // Separate from the `notification_outbox` task, so neither delays the other.
     name: "generic-outbox-drain",
     expression: "* * * * *",
     run: handleGenericOutboxDrainCron,
@@ -107,6 +115,17 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: handleGenericOutboxRetentionCron,
   },
   {
+    // A dead letter whose hook did not run leaves its delivery pending.
+    name: "webhook-stale-deliveries",
+    expression: "*/15 * * * *",
+    run: handleWebhookStaleDeliveriesCron,
+  },
+  {
+    name: "webhook-event-retention",
+    expression: "35 3 * * *",
+    run: handleWebhookEventRetentionCron,
+  },
+  {
     name: "oauth-prune",
     expression: "41 3 * * *",
     run: runOAuthPruneTick,
@@ -115,6 +134,16 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "incident-reminders",
     expression: "*/10 * * * *",
     run: runIncidentRemindersTick,
+  },
+  {
+    name: "alert-sweep",
+    expression: "*/5 * * * *",
+    run: handleAlertSweepCron,
+  },
+  {
+    name: "downgrade-trim",
+    expression: "52 * * * *",
+    run: () => runDowngradeTrimTick(),
   },
   {
     name: "uptime-freeze-daily",

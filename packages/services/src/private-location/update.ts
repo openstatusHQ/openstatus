@@ -10,6 +10,7 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import type { PrivateLocation } from "../types";
+import { emitEvent } from "../webhook/emit";
 import { assertMonitorsInWorkspace } from "./internal";
 import { UpdatePrivateLocationInput } from "./schemas";
 
@@ -118,6 +119,10 @@ export async function updatePrivateLocation(args: {
           ? [...monitorIds].sort((a, b) => a - b)
           : beforeMonitorIds,
       },
+    });
+    await emitEvent(tx, ctx, {
+      type: "private_location.updated",
+      data: { private_location: String(afterParsed.id) },
     });
 
     return afterParsed;

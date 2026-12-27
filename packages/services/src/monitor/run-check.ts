@@ -6,6 +6,7 @@ import { type ServiceContext, getReadDb } from "../context";
 import { InternalServiceError, ValidationError } from "../errors";
 import { getMonitorInWorkspace } from "./internal";
 import { type CheckResult, parseStoredHeaders, probeRegion } from "./probe";
+import { resolveProbeTarget } from "./probe-variables";
 
 export const RunMonitorCheckInput = z.object({
   monitorId: z.number().int(),
@@ -26,8 +27,9 @@ export async function runMonitorCheck(args: {
   requireScope(ctx, "monitors:write");
   const input = RunMonitorCheckInput.parse(args.input);
 
+  const tx = getReadDb(ctx);
   const monitor = await getMonitorInWorkspace({
-    tx: getReadDb(ctx),
+    tx,
     id: input.monitorId,
     workspaceId: ctx.workspace.id,
   });
@@ -46,12 +48,21 @@ export async function runMonitorCheck(args: {
     throw new InternalServiceError("CRON_SECRET is not set");
   }
 
+  const target = await resolveProbeTarget({
+    db: tx,
+    workspaceId: ctx.workspace.id,
+    jobType: monitor.jobType,
+    target: {
+      url: monitor.url,
+      headers: parseStoredHeaders(monitor.headers),
+      body: monitor.body ?? undefined,
+    },
+  });
+
   return probeRegion({
     region: region as Region,
-    url: monitor.url,
     method: monitor.method ?? "GET",
-    headers: parseStoredHeaders(monitor.headers),
-    body: monitor.body ?? undefined,
+    ...target,
     cronSecret,
   });
 }

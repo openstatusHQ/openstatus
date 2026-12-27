@@ -77,7 +77,7 @@ func (h *privateLocationHandler) IngestGRPC(ctx context.Context, req *connect.Re
 		RequestStatus: req.Msg.RequestStatus,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceGRPC, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceGRPC, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

@@ -41,7 +41,7 @@ export function Sheet({
       <DataTableSheetContent width="lg">
         <DataTableSheetHeader inset="table">
           <DataTableSheetTitle>
-            {isHeartbeatPing(data) ? "Ping" : "Response Logs"}
+            {isHeartbeatPing(data) ? "Ping" : "Response logs"}
           </DataTableSheetTitle>
         </DataTableSheetHeader>
         {isHeartbeatPing(data) ? (
@@ -63,7 +63,7 @@ export function Sheet({
                   }
                 }}
               >
-                Copy Request Log URL
+                Copy request log URL
                 {isCopied ? <Check /> : <Copy />}
               </Button>
             </DataTableSheetFooter>

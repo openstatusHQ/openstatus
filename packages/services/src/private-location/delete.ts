@@ -7,6 +7,7 @@ import {
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { emitEvent } from "../webhook/emit";
 import { DeletePrivateLocationInput } from "./schemas";
 
 /**
@@ -44,6 +45,10 @@ export async function deletePrivateLocation(args: {
       entityType: "private_location",
       entityId: parsed.id,
       before: parsed,
+    });
+    await emitEvent(tx, ctx, {
+      type: "private_location.deleted",
+      data: { private_location: String(parsed.id) },
     });
     return { deleted: true };
   });

@@ -8,6 +8,8 @@ import {
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import { cn } from "@openstatus/ui/lib/utils";
 
+import { RowCheck, RowMeta } from "@/components/common/list/row";
+
 const MONO = "font-commit-mono tracking-tight";
 
 const CONTENT_WIDTH = {
@@ -27,7 +29,7 @@ export function NavMenuContent({
   return (
     <DropdownMenuContent
       sideOffset={sideOffset}
-      className={cn(CONTENT_WIDTH[width], "rounded-lg", className)}
+      className={cn(CONTENT_WIDTH[width], className)}
       {...props}
     />
   );
@@ -60,22 +62,26 @@ export function NavMenuHeader({
   );
 }
 
+export { RowCheck as NavMenuCheck };
+
+/** A row's slug: a third at most, since the name is what you pick by. */
+export function NavMenuMeta({
+  className,
+  ...props
+}: React.ComponentProps<typeof RowMeta>) {
+  return <RowMeta className={cn("max-w-1/3", className)} {...props} />;
+}
+
 export function NavMenuItem({
   className,
   mono,
-  roomy,
   ...props
 }: React.ComponentProps<typeof DropdownMenuItem> & {
   /** The nav typeface, for an item outside a `NavMenuGroup`. */
   mono?: boolean;
-  /** Two-part rows: a name with its slug. */
-  roomy?: boolean;
 }) {
   return (
-    <DropdownMenuItem
-      className={cn(mono && MONO, roomy && "gap-2 p-2", className)}
-      {...props}
-    />
+    <DropdownMenuItem className={cn(mono && MONO, className)} {...props} />
   );
 }
 

@@ -411,7 +411,6 @@ describe("retry", () => {
 
     expect(summary.retried).toBe(1);
     expect(summary.dead).toBe(0);
-    expect(summary.nextRetryMs).not.toBe(null);
 
     const now = Math.floor(Date.now() / 1000);
     const rows = await db

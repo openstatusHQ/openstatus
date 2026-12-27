@@ -9,6 +9,7 @@ import {
   withTransaction,
 } from "../context";
 import { ConflictError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import { appendIncidentEvent, getIncidentInWorkspace } from "./internal";
 import { IncidentIdInput } from "./schemas";
 
@@ -58,6 +59,10 @@ export async function acknowledgeIncident(args: {
       entityId: updated.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
     });
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,

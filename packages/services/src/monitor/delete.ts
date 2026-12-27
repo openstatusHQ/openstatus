@@ -14,6 +14,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { monitorSubjectKey } from "../notification/kinds";
+import { emitEvents } from "../webhook/emit";
 import { monitorAuditSnapshot } from "./internal";
 import { DeleteMonitorInput, DeleteMonitorsInput } from "./schemas";
 
@@ -59,9 +60,10 @@ export async function deleteMonitor(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(eq(notificationsToMonitors.monitorId, existing.id));
-    await tx
+    const components = await tx
       .delete(pageComponent)
-      .where(eq(pageComponent.monitorId, existing.id));
+      .where(eq(pageComponent.monitorId, existing.id))
+      .returning({ id: pageComponent.id });
     // Also tear down `privateLocationToMonitors` — this join table was
     // previously left behind on soft-delete, leaving orphaned
     // `(privateLocationId, monitorId)` rows pointing at a tombstoned
@@ -77,6 +79,8 @@ export async function deleteMonitor(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
     });
+
+    await emitEvents(tx, ctx, monitorDeletedEvents([existing.id], components));
   });
 }
 
@@ -141,14 +145,15 @@ export async function deleteMonitors(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(inArray(notificationsToMonitors.monitorId, ids));
-    await tx
+    const components = await tx
       .delete(pageComponent)
       .where(
         and(
           inArray(pageComponent.monitorId, ids),
           eq(pageComponent.workspaceId, ctx.workspace.id),
         ),
-      );
+      )
+      .returning({ id: pageComponent.id });
     // Match the single-delete cleanup — bulk soft-delete also has to
     // strip `privateLocationToMonitors` so scheduling queries don't
     // keep routing probes to tombstoned monitors.
@@ -164,5 +169,24 @@ export async function deleteMonitors(args: {
         before: await monitorAuditSnapshot(row),
       });
     }
+
+    await emitEvents(tx, ctx, monitorDeletedEvents(ids, components));
   });
+}
+
+/** The monitors' `deleted`, and one per page component that went with them. */
+function monitorDeletedEvents(
+  monitorIds: readonly number[],
+  components: readonly { id: number }[],
+) {
+  return [
+    ...monitorIds.map((id) => ({
+      type: "monitor.deleted" as const,
+      data: { monitor: String(id) },
+    })),
+    ...components.map(({ id }) => ({
+      type: "page_component.deleted" as const,
+      data: { page_component: String(id) },
+    })),
+  ];
 }

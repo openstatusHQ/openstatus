@@ -504,8 +504,8 @@ export function DataTable({
                       ? "Loading..."
                       : isCurrentPlan
                         ? isTrialing
-                          ? "On Trial"
-                          : "Current Plan"
+                          ? "On trial"
+                          : "Current plan"
                         : pendingPlan === id
                           ? "Choosing..."
                           : isIntervalSwitch

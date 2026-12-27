@@ -26,7 +26,7 @@ import {
   protoStatusToDb,
 } from "../converters";
 
-/** Reads and removes the fan-out rows of an update. Workspace 1 is on the `subscriber-outbox` list. */
+/** Reads and removes the fan-out rows of an update. */
 async function takeFanoutRows(updateId: number) {
   const update = await db
     .select({ createdAt: statusReportUpdate.createdAt })

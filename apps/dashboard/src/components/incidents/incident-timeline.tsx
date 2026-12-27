@@ -27,7 +27,6 @@ import {
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 import { personName } from "@openstatus/utils";
-import { format } from "date-fns";
 
 import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
@@ -42,6 +41,7 @@ import {
   TimelineLink,
   TimelineTime,
 } from "@/components/content/detail/timeline";
+import { formatDateTimeShort } from "@/lib/formatter";
 
 import { IncidentSeverityBadge, IncidentStatusBadge } from "./incident-badge";
 
@@ -171,9 +171,7 @@ function parseEvent(event: Event): Parsed {
           date && !Number.isNaN(date.getTime()) ? (
             <>
               changed the start time to{" "}
-              <TimelineHighlight>
-                {format(date, "LLL dd, HH:mm")}
-              </TimelineHighlight>
+              <TimelineHighlight>{formatDateTimeShort(date)}</TimelineHighlight>
             </>
           ) : (
             "changed the start time"

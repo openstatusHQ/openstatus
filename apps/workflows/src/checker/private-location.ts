@@ -1,10 +1,10 @@
 import { getLogger } from "@logtape/logtape";
 import { monitorStatusSchema } from "@openstatus/db/src/schema/monitors/validation";
 import { isMonitorInAnyMaintenance } from "@openstatus/services/maintenance-window";
-import { findMonitor, setMonitorStatus } from "@openstatus/services/monitor";
+import { setMonitorStatus } from "@openstatus/services/monitor";
 import {
   countPrivateLocationsReporting,
-  findPrivateLocationAttachment,
+  findMonitorAtLocation,
   recordPrivateLocationMonitorStatus,
 } from "@openstatus/services/private-location";
 import type { Context } from "hono";
@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { env } from "../env";
 import type { Env } from "../index";
-import { checkerAudit } from "../utils/audit-log";
+import { type AuditEvent, publishAuditEvents } from "../utils/audit-log";
 import { systemContext } from "../utils/system-context";
 import { triggerNotifications } from "./alerting";
 import { openIncident, resolveIncident } from "./incident-utils";
@@ -41,6 +41,19 @@ async function applyMonitorStatus(
     ctx: await systemContext(monitor.workspaceId, "checker"),
     input: { id: monitor.id, status },
   });
+}
+
+function incidentResolvedEvents(
+  incidents: Awaited<ReturnType<typeof resolveIncident>>,
+  cronTimestamp: number,
+): AuditEvent[] {
+  return incidents.map((incident) => ({
+    id: `monitor:${incident.monitorId}`,
+    action: "incident.resolved",
+    timestamp: Date.now(),
+    targets: [{ id: String(incident.monitorId), type: "monitor" }],
+    metadata: { cronTimestamp, incidentId: incident.id },
+  }));
 }
 
 export async function updateStatusPrivate(c: Context<Env>) {
@@ -88,8 +101,13 @@ export async function updateStatusPrivate(c: Context<Env>) {
     return errorMessage;
   };
 
+  const auditEvents: AuditEvent[] = [];
+
   try {
-    const monitor = await findMonitor({ id: monitorIdNumber });
+    const monitor = await findMonitorAtLocation({
+      monitorId: monitorIdNumber,
+      privateLocationId: privateLocationIdNumber,
+    });
 
     if (!monitor || monitor.deletedAt || !monitor.active) {
       return c.json({ success: true }, 200);
@@ -107,12 +125,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       return c.json({ success: true }, 200);
     }
 
-    const attachment = await findPrivateLocationAttachment({
-      monitorId: monitorIdNumber,
-      privateLocationId: privateLocationIdNumber,
-    });
-
-    if (!attachment) {
+    if (monitor.locationName === null) {
       return c.json({ success: true }, 200);
     }
 
@@ -129,7 +142,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       return c.json({ success: true }, 200);
     }
 
-    const regions = [attachment.name];
+    const regions = [monitor.locationName];
 
     // Check if monitor has cloud regions
     const hasCloudRegions =
@@ -193,9 +206,10 @@ export async function updateStatusPrivate(c: Context<Env>) {
             });
             incident = opened.incident;
             if (opened.created && opened.incident) {
-              await checkerAudit.publishAuditLog({
+              auditEvents.push({
                 id: `monitor:${monitorId}`,
                 action: "incident.created",
+                timestamp: Date.now(),
                 targets: [{ id: monitorId, type: "monitor" }],
                 metadata: { cronTimestamp, incidentId: opened.incident.id },
               });
@@ -218,9 +232,10 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.failed",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -270,6 +285,9 @@ export async function updateStatusPrivate(c: Context<Env>) {
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
+            auditEvents.push(
+              ...incidentResolvedEvents(incidents, cronTimestamp),
+            );
           } catch (error) {
             logger.warning(
               "Failed to resolve incident on degraded transition",
@@ -282,9 +300,10 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.degraded",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -333,6 +352,9 @@ export async function updateStatusPrivate(c: Context<Env>) {
               cronTimestamp,
             });
             incident = incidents[0] ?? null;
+            auditEvents.push(
+              ...incidentResolvedEvents(incidents, cronTimestamp),
+            );
           } catch (error) {
             logger.warning("Failed to resolve incident on active transition", {
               monitor_id: monitorId,
@@ -342,9 +364,10 @@ export async function updateStatusPrivate(c: Context<Env>) {
           }
         }
 
-        await checkerAudit.publishAuditLog({
+        auditEvents.push({
           id: `monitor:${monitorId}`,
           action: "monitor.recovered",
+          timestamp: Date.now(),
           targets: [{ id: monitorId, type: "monitor" }],
           metadata: {
             region: privateLocationId,
@@ -385,5 +408,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       error_message: error instanceof Error ? error.message : String(error),
     });
     return c.text("Internal Server Error", 500);
+  } finally {
+    await publishAuditEvents(auditEvents);
   }
 }

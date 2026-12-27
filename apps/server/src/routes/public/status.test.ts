@@ -6,9 +6,11 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 
 import { app } from "../../index";
+import { redis } from "../../libs/clients";
 
 const testRedisStore = (globalThis as Record<string, unknown>)
   .__testRedisStore as Map<string, string> | undefined;
@@ -541,6 +543,14 @@ describe("Status Route: Cache functionality", () => {
 
     // Clean up
     await db.delete(page).where(eq(page.id, cachePage.id));
+  });
+
+  test("returns the real status when redis fails", async () => {
+    vi.spyOn(redis, "get").mockRejectedValueOnce(new Error("fetch failed"));
+
+    const res = await app.request(`/public/status/${TEST_PREFIX}-page`);
+
+    expect(await res.json()).toEqual({ status: "operational" });
   });
 });
 

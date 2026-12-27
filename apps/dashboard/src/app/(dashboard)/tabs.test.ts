@@ -8,6 +8,7 @@ import { SETTINGS_TABS } from "@/config/settings";
 import { AGENT_TABS } from "./agents/constants";
 import { DEVELOPER_TABS } from "./developers/constants";
 import { MONITOR_TABS } from "./monitors/[id]/constants";
+import { ON_CALL_TABS } from "./on-call/constants";
 import { STATUS_PAGE_TABS } from "./status-pages/[id]/constants";
 
 const isGroup = (name: string) => name.startsWith("(");
@@ -24,13 +25,19 @@ function hasPage(dir: string) {
   );
 }
 
-function routeFolders(route: string) {
-  const dir = join(import.meta.dirname, route);
+// A route group adds no URL segment: its folders count as the route's own.
+function segmentFolders(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !isGroup(entry.name))
-    .map((entry) => entry.name)
-    .filter((name) => hasPage(join(dir, name)))
-    .toSorted();
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (isGroup(entry.name)) return segmentFolders(path);
+      return hasPage(path) ? [entry.name] : [];
+    });
+}
+
+function routeFolders(route: string) {
+  return segmentFolders(join(import.meta.dirname, route)).toSorted();
 }
 
 // The tab bar, the breadcrumb and the command menu all read these lists, so a
@@ -49,6 +56,7 @@ const AREAS: {
   },
   { route: "agents", tabs: AGENT_TABS },
   { route: "developers", tabs: DEVELOPER_TABS },
+  { route: "on-call", tabs: ON_CALL_TABS },
   { route: "settings", tabs: SETTINGS_TABS },
 ];
 

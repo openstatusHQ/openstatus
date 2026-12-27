@@ -107,6 +107,25 @@ const notificationActions = [
   action("notification.delete", "notification", intId),
 ] as const;
 
+// `update` covers edits, secret rotation, and disabling or re-enabling the
+// endpoint, by a user or by the delivery side (system actor).
+const webhookEndpointActions = [
+  action("webhook_endpoint.create", "webhook_endpoint", intId),
+  action("webhook_endpoint.update", "webhook_endpoint", intId, {
+    optionalMetadata: true,
+  }),
+  action("webhook_endpoint.delete", "webhook_endpoint", intId),
+] as const;
+
+// Only replays and test sends: deliveries written by an event's fan-out are
+// the system's own log and carry no actor. `metadata` holds the trigger, and
+// the delivery replayed.
+const webhookDeliveryActions = [
+  action("webhook_delivery.create", "webhook_delivery", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
 const userActions = [action("user.delete", "user", intId)] as const;
 
 const workspaceActions = [
@@ -136,7 +155,6 @@ const maintenanceUpdateActions = [
 const monitorIncidentActions = [
   action("monitor_incident.create", "monitor_incident", intId),
   action("monitor_incident.update", "monitor_incident", intId),
-  action("monitor_incident.delete", "monitor_incident", intId),
 ] as const;
 
 const incidentActions = [
@@ -258,6 +276,31 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
+const alertSourceActions = [
+  action("alert_source.create", "alert_source", intId),
+  action("alert_source.update", "alert_source", intId),
+  action("alert_source.delete", "alert_source", intId),
+] as const;
+
+// `update` covers a resolve, by the sender or by expiry; nothing deletes one.
+const alertRecordActions = [
+  action("alert.create", "alert", intId),
+  action("alert.update", "alert", intId),
+] as const;
+
+// Only replays: a received event is the source's own log and carries no actor.
+const alertEventActions = [
+  action("alert_event.create", "alert_event", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
+const environmentVariableActions = [
+  action("environment_variable.create", "environment_variable", intId),
+  action("environment_variable.update", "environment_variable", intId),
+  action("environment_variable.delete", "environment_variable", intId),
+] as const;
+
 const privateLocationActions = [
   action("private_location.create", "private_location", intId, {
     optionalMetadata: true,
@@ -291,6 +334,8 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...apiKeyActions,
   ...oauthGrantActions,
   ...notificationActions,
+  ...webhookEndpointActions,
+  ...webhookDeliveryActions,
   ...userActions,
   ...workspaceActions,
   ...maintenanceActions,
@@ -309,6 +354,10 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
+  ...alertSourceActions,
+  ...alertRecordActions,
+  ...alertEventActions,
+  ...environmentVariableActions,
   ...ssoActions,
 ]);
 

@@ -282,6 +282,20 @@ export function EventRowMeta({
   );
 }
 
+/** Leads the first meta item while the row is folded, where its actions are hidden. */
+export function EventRowMetaFolded({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="event-row-meta-folded"
+      className={cn("after:mx-1.5 after:content-['·'] @3xl:hidden", className)}
+      {...props}
+    />
+  );
+}
+
 /** Quick actions, wide lists only; the menu carries the same when folded. */
 export function EventRowActions({
   className,
@@ -317,10 +331,7 @@ export function EventRowTag({
   return (
     <Badge
       variant="outline"
-      className={cn(
-        "text-muted-foreground font-mono text-[10px] uppercase",
-        className,
-      )}
+      className={cn("text-muted-foreground font-mono", className)}
       {...props}
     />
   );

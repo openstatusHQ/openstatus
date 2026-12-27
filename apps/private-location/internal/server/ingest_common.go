@@ -13,6 +13,11 @@ import (
 // dbTimeout bounds how long a single query waits for a pooled connection and runs.
 const dbTimeout = 5 * time.Second
 
+// lastSeenInterval limits how often last_seen_at is written. A missed 10-minute
+// monitor fetch (20 min without contact) plus this interval must stay below
+// STALE_THRESHOLD_MS (30 min) in apps/workflows, or healthy locations alert.
+const lastSeenInterval = 5 * time.Minute
+
 // attemptCount reads a missing value as one try: agents older than the field send 0.
 func attemptCount(attempts int64) int {
 	if attempts < 1 {
@@ -53,7 +58,7 @@ func (h *privateLocationHandler) getIngestContext(ctx context.Context, token str
 	defer cancelRegion()
 
 	var region database.PrivateLocation
-	err = h.db.GetContext(regionCtx, &region, "SELECT private_location.id FROM private_location join private_location_to_monitor a ON private_location.id = a.private_location_id WHERE a.monitor_id = ? AND private_location.token = ?", monitor.ID, token)
+	err = h.db.GetContext(regionCtx, &region, "SELECT private_location.id, private_location.last_seen_at FROM private_location join private_location_to_monitor a ON private_location.id = a.private_location_id WHERE a.monitor_id = ? AND private_location.token = ?", monitor.ID, token)
 	if err != nil {
 		if holder := GetEvent(ctx); holder != nil {
 			holder.Event["error"] = map[string]any{
@@ -108,7 +113,7 @@ func ingestError(err error) error {
 }
 
 // sendEventAndUpdateLastSeen sends the event to Tinybird and updates the last_seen_at timestamp
-func (h *privateLocationHandler) sendEventAndUpdateLastSeen(ctx context.Context, data any, dataSourceName string, regionID int) {
+func (h *privateLocationHandler) sendEventAndUpdateLastSeen(ctx context.Context, data any, dataSourceName string, location database.PrivateLocation) {
 	start := time.Now()
 	err := h.TbClient.SendEvent(ctx, data, dataSourceName)
 	duration := time.Since(start).Milliseconds()
@@ -128,19 +133,23 @@ func (h *privateLocationHandler) sendEventAndUpdateLastSeen(ctx context.Context,
 		}
 	}
 
-	h.touchLastSeen(ctx, regionID)
+	h.touchLastSeen(ctx, location)
 }
 
 // touchLastSeen records that the agent of a private location reached us. It
 // runs on every ingest and on every monitor-list fetch, so an agent with no
 // monitors assigned still reads as connected instead of "never seen".
-func (h *privateLocationHandler) touchLastSeen(ctx context.Context, regionID int) {
+func (h *privateLocationHandler) touchLastSeen(ctx context.Context, location database.PrivateLocation) {
+	if location.LastSeenAt.Valid && time.Since(time.Unix(location.LastSeenAt.Int64, 0)) < lastSeenInterval {
+		return
+	}
+
 	// Detached from the request so a cancelled probe still records last_seen_at.
 	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dbTimeout)
 	defer cancel()
 	_, dbErr := h.db.NamedExecContext(dbCtx, "UPDATE private_location SET last_seen_at = :last_seen_at WHERE id = :id", map[string]any{
 		"last_seen_at": time.Now().Unix(),
-		"id":           regionID,
+		"id":           location.ID,
 	})
 	if dbErr != nil {
 		if holder := GetEvent(ctx); holder != nil {

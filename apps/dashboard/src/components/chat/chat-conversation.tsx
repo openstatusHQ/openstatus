@@ -9,6 +9,7 @@ import {
   MessageContent,
   MessageMarkdown,
 } from "@/components/content/chat/message";
+import { scrollAppPageToEnd } from "@/hooks/use-app-page-scroller";
 
 import { ChatToolPart } from "./chat-tool-part";
 
@@ -18,10 +19,9 @@ type Props = {
 };
 
 export function ChatConversation({ messages, status }: Props) {
-  // No inner overflow container — pin the window itself.
+  // No overflow container of its own: pin the page's scroller.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.scrollTo({ top: document.body.scrollHeight });
+    scrollAppPageToEnd();
   }, [messages, status]);
 
   const last = messages[messages.length - 1];

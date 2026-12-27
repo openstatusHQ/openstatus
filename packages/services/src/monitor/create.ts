@@ -5,7 +5,9 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { assertWithinLimit } from "../limits";
 import type { Monitor } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
+  assertDegradedWithinTimeout,
   assertHeartbeatNotPublic,
   assertSchedulingWithinPlan,
   generateHeartbeatToken,
@@ -28,6 +30,7 @@ export async function createMonitor(args: {
   const isHeartbeat = input.jobType === "heartbeat";
   assertMonitorUrlSafe({ jobType: input.jobType, url: input.url });
   assertHeartbeatNotPublic(input, input.public);
+  assertDegradedWithinTimeout(input);
   // Only caller-supplied values: the plan defaults below are picked from the
   // plan, and a workspace's stored limits can lag behind newly added regions.
   if (!isHeartbeat) assertSchedulingWithinPlan(ctx.workspace.limits, input);
@@ -88,6 +91,10 @@ export async function createMonitor(args: {
       entityId: row.id,
       after: await monitorAuditSnapshot(row),
       metadata: { jobType: row.jobType, url: row.url },
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.created",
+      data: { monitor: String(row.id) },
     });
 
     return selectMonitorSchema.parse(row);

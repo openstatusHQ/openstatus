@@ -2,7 +2,7 @@ import { and, count, db, eq, isNull } from "@openstatus/db";
 import {
   auditLog,
   monitorTransition,
-  notificationOutbox,
+  outbox,
   monitorIncidentTable,
   monitor,
   monitorStatusTable,
@@ -13,6 +13,10 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import {
+  type MonitorNotificationPayload,
+  monitorSubjectKey,
+} from "@openstatus/services/notification";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -32,6 +36,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId)).run();
   await db.delete(monitor).where(eq(monitor.workspaceId, workspaceId)).run();
 });
@@ -47,6 +52,17 @@ async function makeMonitor(regionCount: number, withNotification = true) {
     await linkNotificationToMonitor(notif.id, row.id);
   }
   return { monitorId: row.id, regions };
+}
+
+/** The alerts enqueued for a monitor, oldest first. */
+async function alertsOf(monitorId: number) {
+  const rows = await db
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(eq(outbox.subjectKey, monitorSubjectKey(monitorId)))
+    .orderBy(outbox.id)
+    .all();
+  return rows.map((row) => row.payload as MonitorNotificationPayload);
 }
 
 async function seedRegionStatus(
@@ -316,12 +332,7 @@ describe("replay", () => {
       .all();
     expect(incidents[0]?.total).toBe(1);
 
-    const outbox = await db
-      .select({ total: count() })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(outbox[0]?.total).toBe(1);
+    expect(await alertsOf(monitorId)).toHaveLength(1);
   });
 
   test("re-evaluating a landed transition writes no second audit row", async () => {
@@ -402,12 +413,8 @@ describe("recovery", () => {
       .all();
     expect(open[0]?.total).toBe(0);
 
-    const events = await db
-      .select({ eventType: notificationOutbox.eventType })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(events.map((row) => row.eventType).sort()).toEqual([
+    const events = await alertsOf(monitorId);
+    expect(events.map((alert) => alert.eventType)).toEqual([
       "alert",
       "recovery",
     ]);
@@ -494,12 +501,7 @@ describe("concurrency", () => {
       .all();
     expect(incidents[0]?.total).toBe(1);
 
-    const outbox = await db
-      .select({ total: count() })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(outbox[0]?.total).toBe(1);
+    expect(await alertsOf(monitorId)).toHaveLength(1);
 
     const monitorRow = await db
       .select({ status: monitor.status })
@@ -538,20 +540,13 @@ describe("degraded", () => {
     expect(degraded.outboxRows.length).toBe(1);
     expect(degraded.incidentId).not.toBe(null);
 
-    const events = await db
-      .select({
-        eventType: notificationOutbox.eventType,
-        incidentId: notificationOutbox.incidentId,
-      })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(events.map((row) => row.eventType).sort()).toEqual([
+    const events = await alertsOf(monitorId);
+    expect(events.map((alert) => alert.eventType)).toEqual([
       "alert",
       "degraded",
     ]);
     // the degraded row captured the incident before it was resolved
-    for (const row of events) expect(row.incidentId).not.toBe(null);
+    for (const alert of events) expect(alert.incidentId).not.toBe(null);
 
     const open = await db
       .select({ total: count() })

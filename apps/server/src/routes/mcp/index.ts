@@ -32,6 +32,16 @@ mcpRoute.onError((err, c) => {
   return res;
 });
 
+// Glama.ai connector ownership verification. The claim token is public, not a
+// secret; Glama fetches this unauthenticated and without following redirects,
+// so the route must stay ahead of `authMiddleware`.
+const GLAMA_VERIFICATION = {
+  $schema: "https://glama.ai/mcp/schemas/connector.json",
+  claim: "glama_claim_PuppitvYWyjwwq56qv5Yt9xmP92aiyL1",
+};
+
+mcpRoute.get("/.well-known/glama.json", (c) => c.json(GLAMA_VERIFICATION));
+
 /**
  * `/mcp` is an OAuth protected resource (RFC 9728), so every request needs a
  * credential and one without gets a 401 carrying `WWW-Authenticate`.

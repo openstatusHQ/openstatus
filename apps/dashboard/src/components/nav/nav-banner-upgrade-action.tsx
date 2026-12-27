@@ -10,8 +10,10 @@ import { UpgradeDialog } from "@/components/dialogs/upgrade";
 
 export function NavBannerUpgradeAction({
   trialEligible,
+  label = trialEligible ? "Start trial" : "Upgrade",
 }: {
   trialEligible: boolean;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -19,7 +21,7 @@ export function NavBannerUpgradeAction({
     <>
       <SidebarBannerItem look="action">
         <SidebarBannerButton onClick={() => setOpen(true)}>
-          {trialEligible ? "Start trial" : "Upgrade"}
+          {label}
         </SidebarBannerButton>
       </SidebarBannerItem>
       {trialEligible ? (

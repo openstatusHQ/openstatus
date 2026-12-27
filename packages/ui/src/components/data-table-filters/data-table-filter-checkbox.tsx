@@ -131,7 +131,7 @@ export function DataTableFilterCheckbox<TData>({
       {/* FIXME: due to the added max-h and overflow-y-auto, the hover state and border is laying on top of the scroll bar */}
       <div className="border-border max-h-[200px] overflow-y-auto rounded-lg border empty:border-none">
         {filterOptions
-          // TODO: we shoudn't sort the options here, instead filterOptions should be sorted by default
+          // TODO: we shouldn't sort the options here, instead filterOptions should be sorted by default
           // .sort((a, b) => a.label.localeCompare(b.label))
           ?.map((option, index) => {
             const checked = filters.includes(option.value);

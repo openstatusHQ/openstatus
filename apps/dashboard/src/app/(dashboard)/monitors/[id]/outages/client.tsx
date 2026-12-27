@@ -96,7 +96,7 @@ export function Client() {
     <SectionGroup>
       <Section id="outages">
         <SectionHeader>
-          <SectionTitle>Outages</SectionTitle>
+          <SectionTitle>{monitor.name}</SectionTitle>
           <SectionDescription>
             {heartbeat
               ? "Recorded automatically when a ping is missed or fails."

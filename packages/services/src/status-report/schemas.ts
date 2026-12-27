@@ -39,7 +39,7 @@ export const CreateStatusReportInput = z.object({
   incidentId: z.number().int().optional(),
   /**
    * Notify page subscribers of this update. Written to the outbox in the same
-   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   * transaction.
    */
   notify: z.boolean().optional(),
 });
@@ -66,7 +66,7 @@ export const AddStatusReportUpdateInput = z.object({
   componentImpacts: componentImpactsSchema.optional(),
   /**
    * Notify page subscribers of this update. Written to the outbox in the same
-   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   * transaction.
    */
   notify: z.boolean().optional(),
 });
@@ -92,7 +92,7 @@ export const ResolveStatusReportInput = z.object({
   date: z.coerce.date().optional(),
   /**
    * Notify page subscribers of this update. Written to the outbox in the same
-   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   * transaction.
    */
   notify: z.boolean().optional(),
 });

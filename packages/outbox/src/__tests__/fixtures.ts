@@ -34,6 +34,7 @@ export async function insertRow(args: {
   kind: string;
   subjectKey: string;
   orderingKey?: string | null;
+  workspaceId?: number | null;
   deliveryStatus?: "pending" | "settled";
   outcome?: "delivered" | "skipped" | "canceled" | null;
   nextAttemptAt?: number;
@@ -49,6 +50,7 @@ export async function insertRow(args: {
       dedupKey: crypto.randomUUID(),
       orderingKey: args.orderingKey ?? null,
       subjectKey: args.subjectKey,
+      workspaceId: args.workspaceId ?? null,
       payload: { n: 1 },
       deliveryStatus: args.deliveryStatus ?? "pending",
       outcome: args.outcome ?? null,

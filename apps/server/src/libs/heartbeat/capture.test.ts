@@ -6,7 +6,6 @@ import {
   captureIp,
   captureUserAgent,
   readCappedBody,
-  redactHeartbeatToken,
 } from "./capture";
 
 describe("captureHeaders", () => {
@@ -123,11 +122,4 @@ describe("readCappedBody", () => {
       truncated: false,
     });
   });
-});
-
-test("redactHeartbeatToken", () => {
-  expect(redactHeartbeatToken("https://api.dev/heartbeat/abc123?x=1")).toBe(
-    "https://api.dev/heartbeat/[redacted]?x=1",
-  );
-  expect(redactHeartbeatToken("/v1/monitor")).toBe("/v1/monitor");
 });

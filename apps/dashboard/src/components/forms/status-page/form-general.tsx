@@ -287,7 +287,7 @@ export function FormGeneral({
             />
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending || disabled}>
+            <Button size="sm" type="submit" disabled={isPending || disabled}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

@@ -14,8 +14,13 @@ import {
   forgetCascadedPageUpdates,
   forgetPageUpdateDeliveries,
 } from "../page-update/enqueue";
+import { emitEvents } from "../webhook/emit";
 import { recomputeReportStatus } from "./derive-status";
-import { getReportInWorkspace, getReportUpdateInWorkspace } from "./internal";
+import {
+  emitStatusReportUpdateChanged,
+  getReportInWorkspace,
+  getReportUpdateInWorkspace,
+} from "./internal";
 import {
   DeleteStatusReportInput,
   DeleteStatusReportUpdateInput,
@@ -46,7 +51,7 @@ export async function deleteStatusReport(args: {
       statusReportId: report.id,
     });
     // the cascade removes the updates; nothing may be sent for them after
-    await forgetCascadedPageUpdates({
+    const { status_report_update: updates } = await forgetCascadedPageUpdates({
       tx,
       scope: { statusReportId: report.id },
     });
@@ -58,6 +63,20 @@ export async function deleteStatusReport(args: {
       entityId: report.id,
       before: report,
     });
+
+    await emitEvents(tx, ctx, [
+      {
+        type: "status_report.deleted",
+        data: { status_report: String(report.id) },
+      },
+      ...updates.map(({ id }) => ({
+        type: "status_report_update.deleted" as const,
+        data: {
+          status_report_update: String(id),
+          status_report: String(report.id),
+        },
+      })),
+    ]);
   });
 }
 
@@ -111,5 +130,7 @@ export async function deleteStatusReportUpdate(args: {
       before: existing,
       metadata: { statusReportId: existing.statusReportId },
     });
+
+    await emitStatusReportUpdateChanged(tx, ctx, "deleted", existing);
   });
 }

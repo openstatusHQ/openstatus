@@ -175,7 +175,7 @@ export function FormEmail({
               onClick={testAction}
               disabled={isPending}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

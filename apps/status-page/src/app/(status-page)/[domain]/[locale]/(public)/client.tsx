@@ -11,7 +11,6 @@ import {
   StatusComponentIcon,
   StatusComponentLatency,
   StatusComponentStatus,
-  StatusComponentTitle,
   StatusComponentUptime,
   StatusComponentUptimeSkeleton,
 } from "@openstatus/ui/components/blocks/status-component";
@@ -38,6 +37,7 @@ import {
   StatusLatencyLabel,
   StatusLatencyLink,
   StatusLatencySkeleton,
+  StatusMonitorTitle,
 } from "@/components/content/status/blocks";
 import { StatusComponentGroup } from "@/components/content/status/component-group";
 import { StatusBlocksProvider } from "@/components/i18n/status-blocks-provider";
@@ -465,12 +465,15 @@ function ComponentCard({
   isLoading?: boolean;
   latency?: { label: string; isLoading: boolean; value?: string; href: string };
 }) {
+  const t = useExtracted();
   return (
     <StatusComponent variant={status}>
       <StatusComponentHeader>
         <StatusComponentHeaderLeft>
-          <StatusComponentTitle>{name}</StatusComponentTitle>
-          <StatusComponentDescription>{description}</StatusComponentDescription>
+          <StatusMonitorTitle title={name}>{name}</StatusMonitorTitle>
+          <StatusComponentDescription aria-label={t("About {name}", { name })}>
+            {description}
+          </StatusComponentDescription>
           {latency ? (
             latency.value ? (
               <StatusLatencyLink href={latency.href}>

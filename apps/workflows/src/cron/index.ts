@@ -17,11 +17,7 @@ import {
   workflowStepSchema,
 } from "./monitor";
 import { handleOAuthPruneCron } from "./oauth-prune";
-import {
-  handleOutboxDrainCron,
-  handleOutboxRetentionCron,
-  handleOutboxShadowCron,
-} from "./outbox";
+import { handleOutboxDrainCron, handleOutboxRetentionCron } from "./outbox";
 import { handlePrivateLocationHealthCron } from "./private-location-health";
 import { handleStatusDriftCron } from "./status-drift";
 import {
@@ -132,6 +128,13 @@ app.get("/checker/:period", async (c) => {
               await safeSentryCall(() =>
                 reportBackgroundError(
                   `sendCheckerTasks for ${periodicity} skipped ${result.invalid} invalid monitor rows`,
+                ),
+              );
+            }
+            if (result.held > 0) {
+              await safeSentryCall(() =>
+                reportBackgroundError(
+                  `sendCheckerTasks for ${periodicity} held ${result.held} monitors: their environment variables could not be read`,
                 ),
               );
             }
@@ -249,11 +252,6 @@ app.get("/outbox/drain", async (c) => {
 app.get("/outbox/retention", async (c) => {
   const summary = await handleOutboxRetentionCron();
   return c.json({ success: true, ...summary }, 200);
-});
-
-app.get("/outbox/shadow", async (c) => {
-  const result = await handleOutboxShadowCron();
-  return c.json({ success: true, ...result }, 200);
 });
 
 app.get("/status-drift", async (c) => {

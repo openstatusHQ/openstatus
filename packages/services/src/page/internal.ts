@@ -132,8 +132,8 @@ export async function validateMonitorIdsActive(args: {
 }
 
 /**
- * Plan gate for the access-type options on create / update. Mirrors the
- * existing tRPC gates.
+ * Plan gate for the access-type options on create / update. A private page kept
+ * by a downgrade is locked too: without the plan it can only turn public.
  */
 export function assertAccessTypeAllowed(
   workspace: Workspace,
@@ -143,6 +143,7 @@ export function assertAccessTypeAllowed(
     allowedIpRanges?: ReadonlyArray<string> | null;
     allowIndex?: boolean;
   },
+  current?: { allowIndex: boolean },
 ): void {
   const limits = workspace.limits;
 
@@ -172,7 +173,12 @@ export function assertAccessTypeAllowed(
       "At least one IP range is required for IP restriction.",
     );
   }
-  if (args.allowIndex === false && limits["no-index"] === false) {
+  // `false` on a page that turns public is reset by the update, not refused.
+  if (
+    args.allowIndex === false &&
+    limits["no-index"] === false &&
+    current?.allowIndex !== false
+  ) {
     throw new LimitExceededError("no-index", 0);
   }
 }

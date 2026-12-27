@@ -15,6 +15,7 @@ import {
   withTransaction,
 } from "../context";
 import { NotFoundError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import { appendIncidentEvent, assertMember } from "./internal";
 import { assertStatusReportLinkable } from "./link-status-report";
 import { DeclareIncidentInput } from "./schemas";
@@ -101,6 +102,10 @@ export async function declareIncident(args: {
       ...(input.source
         ? { metadata: { source: input.source.type, ref: input.source.id } }
         : {}),
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.created",
+      data: { incident: String(record.id) },
     });
 
     await appendIncidentEvent(tx, ctx, {

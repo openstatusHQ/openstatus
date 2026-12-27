@@ -8,17 +8,16 @@ import type {
 } from "@openstatus/db/src/schema";
 import {
   monitorTransition,
-  notificationOutbox,
   notificationOutboxEventType,
   monitorIncidentTable,
   monitor,
   monitorStatusTable,
   notification,
   notificationsToMonitors,
-  outbox as genericOutbox,
+  outbox,
   selectMonitorSchema,
 } from "@openstatus/db/src/schema";
-import { isFeatureEnabled, withBusyRetry } from "@openstatus/services";
+import { withBusyRetry } from "@openstatus/services";
 import { monitorIncidentAuditStatement } from "@openstatus/services/monitor-incident";
 import {
   monitorNotification,
@@ -58,17 +57,6 @@ export type OutboxRowRef = {
   provider: NotificationProvider;
 };
 
-/** The store a transition's alerts were written to: each has its own drainer. */
-export type OutboxTarget = "legacy" | "generic";
-
-/** `monitor-outbox` workspaces write to the generic `outbox`. */
-export function outboxTargetOf(workspaceId: number | null): OutboxTarget {
-  return workspaceId !== null &&
-    isFeatureEnabled({ id: workspaceId }, "monitor-outbox")
-    ? "generic"
-    : "legacy";
-}
-
 export type TransitionResult =
   | { kind: "unchanged" }
   | { kind: "monitor-missing" }
@@ -78,7 +66,6 @@ export type TransitionResult =
       quorumCount: number;
       regionCount: number;
       affectedRegions: string[];
-      outboxTarget: OutboxTarget;
       outboxRows: OutboxRowRef[];
       incidentId: number | null;
       incidentCreatedId: number | null;
@@ -204,49 +191,11 @@ function resolveAuditStatement(input: TransitionInput, guard: SQL) {
   );
 }
 
-function outboxStatement(
-  input: TransitionInput,
-  payload: NotificationOutboxPayload,
-  guard: SQL,
-) {
-  const dedupPrefix = `${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
-
-  return db.all<OutboxInsertRow>(sql`
-    INSERT INTO ${notificationOutbox}
-      (dedup_key, monitor_id, workspace_id, notification_id, provider, event_type,
-       from_status, to_status, cron_timestamp, incident_id, payload,
-       delivery_status, next_attempt_at, deadline_at, created_at)
-    SELECT
-      ${dedupPrefix} || ${notification.id},
-      ${monitor.id}, ${monitor.workspaceId}, ${notification.id},
-      ${notification.provider}, ${EVENT_TYPE[input.status]},
-      ${monitor.status}, ${input.status}, ${input.cronTimestamp},
-      (SELECT id FROM ${monitorIncidentTable}
-        WHERE ${monitorIncidentTable.monitorId} = ${monitor.id}
-          AND ${monitorIncidentTable.resolvedAt} IS NULL
-        ORDER BY id DESC LIMIT 1),
-      ${JSON.stringify(payload)},
-      'pending',
-      unixepoch(), unixepoch() + ${input.deadlineSeconds}, unixepoch()
-    FROM ${monitor}
-    JOIN ${notificationsToMonitors}
-      ON ${notificationsToMonitors.monitorId} = ${monitor.id}
-    JOIN ${notification}
-      ON ${notification.id} = ${notificationsToMonitors.notificationId}
-    WHERE ${monitor.id} = ${input.monitorId}
-      AND ${monitor.status} <> ${input.status}
-      AND ${guard}
-    ON CONFLICT (dedup_key) DO NOTHING
-    RETURNING id, notification_id, incident_id, provider
-  `);
-}
-
 /**
- * The same insert against the generic `outbox`: what were columns are facts in
- * `payload`, and the ordering group becomes `ordering_key`. `RETURNING` reads
- * them back so the caller sees the same shape from either store.
+ * One `outbox` row per channel of the monitor. `RETURNING` reads the facts back
+ * out of `payload`.
  */
-function genericOutboxStatement(
+function outboxStatement(
   input: TransitionInput,
   payload: NotificationOutboxPayload,
   guard: SQL,
@@ -256,7 +205,7 @@ function genericOutboxStatement(
   const orderingPrefix = `${subjectKey}:notification:`;
 
   return db.all<OutboxInsertRow>(sql`
-    INSERT INTO ${genericOutbox}
+    INSERT INTO ${outbox}
       (kind, dedup_key, ordering_key, subject_key, workspace_id, payload,
        delivery_status, next_attempt_at, deadline_at, created_at)
     SELECT
@@ -409,11 +358,7 @@ export async function evaluateTransition(
           new Date(input.observedAt ?? input.cronTimestamp),
         )})`;
   const journal = journalStatement(input, regionsJson, regionCount, guard);
-  const outboxTarget = outboxTargetOf(parsed.data.workspaceId);
-  const outbox =
-    outboxTarget === "generic"
-      ? genericOutboxStatement(input, payload, guard)
-      : outboxStatement(input, payload, guard);
+  const alerts = outboxStatement(input, payload, guard);
   const cas = casStatement(input, guard);
 
   let journalRows: JournalRow[];
@@ -431,7 +376,7 @@ export async function evaluateTransition(
           journal,
           createIncidentStatement(input, guard),
           createAuditStatement(input),
-          outbox,
+          alerts,
           cas,
         ]),
     );
@@ -443,7 +388,7 @@ export async function evaluateTransition(
       () =>
         db.batch([
           journal,
-          outbox,
+          alerts,
           resolveAuditStatement(input, guard),
           resolveIncidentStatement(input, guard),
           cas,
@@ -468,7 +413,6 @@ export async function evaluateTransition(
     quorumCount: journalRows[0]?.quorum_count ?? 0,
     regionCount,
     affectedRegions,
-    outboxTarget,
     outboxRows: outboxRows.map((row) => ({
       id: row.id,
       notificationId: row.notification_id,

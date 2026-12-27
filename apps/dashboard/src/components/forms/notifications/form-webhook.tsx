@@ -194,7 +194,7 @@ export function FormWebhook({
             )}
           />
           <FormItem>
-            <FormLabel>Request Headers</FormLabel>
+            <FormLabel>Request headers</FormLabel>
             <FormDescription>
               Custom headers to include in every webhook request.
             </FormDescription>
@@ -242,7 +242,7 @@ export function FormWebhook({
                 onClick={() => append({ key: "", value: "" })}
               >
                 <Add />
-                Add Header
+                Add header
               </Button>
             </Stack>
             <FormMessage />
@@ -254,7 +254,7 @@ export function FormWebhook({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

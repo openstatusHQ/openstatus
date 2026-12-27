@@ -25,6 +25,10 @@ import StatusPageMagicLinkEmail from "../emails/status-page-magic-link";
 import type { StatusPageMagicLinkProps } from "../emails/status-page-magic-link";
 import TeamInvitationEmail from "../emails/team-invitation";
 import type { TeamInvitationProps } from "../emails/team-invitation";
+import WebhookEndpointDisabledEmail, {
+  webhookEndpointDisabledSubject,
+} from "../emails/webhook-endpoint-disabled";
+import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
 import { statusPageFrom } from "./sender";
 
@@ -516,24 +520,26 @@ export class EmailClient {
           monitorCount={req.monitorCount}
         />,
       );
-      const result = await this.client.batch.send(
-        req.to.map((to) => ({
-          from: SYSTEM_FROM,
-          replyTo: SUPPORT_EMAIL,
-          subject,
-          to,
-          html,
-        })),
-      );
-
-      if (result.error) {
-        if (result.error?.name === "rate_limit_exceeded") {
-          throw result.error;
-        }
-        console.error(
-          `Error sending private location alert to ${req.to}: ${result.error}`,
+      for (const recipients of chunk(req.to, 100)) {
+        const result = await this.client.batch.send(
+          recipients.map((to) => ({
+            from: SYSTEM_FROM,
+            replyTo: SUPPORT_EMAIL,
+            subject,
+            to,
+            html,
+          })),
         );
-        return;
+
+        if (result.error) {
+          if (result.error?.name === "rate_limit_exceeded") {
+            throw result.error;
+          }
+          console.error(
+            `Error sending private location alert to ${req.to}: ${result.error}`,
+          );
+          return;
+        }
       }
 
       console.log(`Sent private location ${req.status} email to ${req.to}`);
@@ -542,5 +548,47 @@ export class EmailClient {
         `Error sending private location alert to ${req.to}: ${err}`,
       );
     }
+  }
+
+  /** Throws on any failure: the caller decides whether a missed notice matters. */
+  public async sendWebhookEndpointDisabled(
+    req: Omit<WebhookEndpointDisabledProps, "disabledAt"> & {
+      to: string[];
+      disabledAt: Date;
+    },
+  ) {
+    if (req.to.length === 0) return;
+
+    const subject = webhookEndpointDisabledSubject(req);
+
+    if (env.NODE_ENV === "development") {
+      console.log(
+        `Sending webhook endpoint disabled email to ${req.to.join(", ")}`,
+      );
+      return;
+    }
+
+    const html = await render(
+      <WebhookEndpointDisabledEmail
+        endpointHost={req.endpointHost}
+        description={req.description}
+        reason={req.reason}
+        disabledAt={req.disabledAt.toISOString()}
+      />,
+    );
+    for (const recipients of chunk(req.to, 100)) {
+      const result = await this.client.batch.send(
+        recipients.map((to) => ({
+          from: SYSTEM_FROM,
+          replyTo: SUPPORT_EMAIL,
+          subject,
+          to,
+          html,
+        })),
+      );
+      if (result.error) throw result.error;
+    }
+
+    console.log(`Sent webhook endpoint disabled email to ${req.to}`);
   }
 }

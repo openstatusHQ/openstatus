@@ -146,3 +146,25 @@ describe("buildMcpServerInstructions", () => {
     expect(off).not.toContain("Notify subscribers? yes/no");
   });
 });
+
+describe("webhook events", () => {
+  const webhookTools = Object.values(agentTools).filter((t) =>
+    /event|webhook/.test(t.name),
+  );
+  const names = (text: string) =>
+    webhookTools
+      .map((t) => t.name)
+      .filter((name) => new RegExp(`\\b${name}\\b`).test(text));
+
+  test("every surface names the tools", () => {
+    expect(webhookTools.length).toBeGreaterThan(0);
+    for (const surface of ["dashboard", "slack"] as const) {
+      const prompt = buildAgentSystemPrompt({ ...base, surface });
+      expect(names(prompt)).toEqual(webhookTools.map((t) => t.name));
+    }
+    const mcpWrites = webhookTools.filter((t) => !isReadScope(t.scope));
+    expect(
+      names(buildMcpServerInstructions({ canNotifySubscribers: true })),
+    ).toEqual(mcpWrites.map((t) => t.name));
+  });
+});

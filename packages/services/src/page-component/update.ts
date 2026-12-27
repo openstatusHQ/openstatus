@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   assertGroupOnPage,
   assertNoPublicHeartbeat,
@@ -70,6 +71,10 @@ export async function updatePageComponent(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "page_component.updated",
+      data: { page_component: String(existing.id) },
     });
 
     return updated;

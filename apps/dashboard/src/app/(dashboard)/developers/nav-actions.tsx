@@ -13,14 +13,14 @@ import { DEVELOPER_TABS } from "./constants";
 
 export function NavActions() {
   const pathname = usePathname();
-  const segment = pathname.split("/").pop() ?? "";
+  const [, , segment = ""] = pathname.split("/");
   const currentTab = DEVELOPER_TABS.find((tab) => tab.value === segment);
   const docs = currentTab?.docs ?? "https://www.openstatus.dev/docs";
 
   return (
     <AppPageActions>
       <NavFeedback />
-      <AppPageAction label="View Documentation" icon={Docs} href={docs} />
+      <AppPageAction label="View documentation" icon={Docs} href={docs} />
     </AppPageActions>
   );
 }

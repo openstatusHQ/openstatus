@@ -42,7 +42,7 @@ export function takesServiceContext(param) {
   );
 }
 
-/** Service folder → scope group, mirroring SCOPES.md. */
+/** Service folder → scope group, mirroring docs/SCOPES.md. */
 export const FOLDER_GROUP = {
   monitor: "monitors",
   "monitor-tag": "monitors",
@@ -50,6 +50,7 @@ export const FOLDER_GROUP = {
   "monitor-incident": "monitors",
   "frozen-uptime": "monitors",
   "maintenance-window": "monitors",
+  "environment-variable": "monitors",
   page: "pages",
   "page-component": "pages",
   "page-component-group": "pages",
@@ -58,6 +59,7 @@ export const FOLDER_GROUP = {
   incident: "incidents",
   maintenance: "incidents",
   playbook: "incidents",
+  alert: "incidents",
   notification: "notifications",
   "page-subscriber": "subscribers",
 };

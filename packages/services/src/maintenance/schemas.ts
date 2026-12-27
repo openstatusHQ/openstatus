@@ -35,7 +35,7 @@ export const CreateMaintenanceInput = z
     pageComponentIds: z.array(z.number().int()).default([]),
     /**
      * Notify page subscribers of this update. Written to the outbox in the same
-     * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+     * transaction.
      */
     notify: z.boolean().optional(),
   })
@@ -63,7 +63,7 @@ export const AddMaintenanceUpdateInput = z.object({
   date: pastDate.optional(),
   /**
    * Notify page subscribers of this update. Written to the outbox in the same
-   * transaction while the `subscriber-outbox` flag is on; ignored otherwise.
+   * transaction.
    */
   notify: z.boolean().optional(),
 });

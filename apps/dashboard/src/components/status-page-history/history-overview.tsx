@@ -332,8 +332,8 @@ export function HistoryOverview({
   const estimate = rows.some((row) => row.unit !== "time");
   const monthLabel = (key: string, i: number) => {
     const year = key.slice(0, 4);
-    // only where the months cross into an older year
-    const showYear = i > 0 && desc[i - 1].slice(0, 4) !== year;
+    // only where the months cross into a new year
+    const showYear = i > 0 && months[i - 1].slice(0, 4) !== year;
     return (
       <>
         {format(monthKeyToDate(key), "MMM")}
@@ -377,7 +377,8 @@ export function HistoryOverview({
           <TableHeader>
             <MonthTableRow>
               <MonthTableHead name>Component</MonthTableHead>
-              {desc.map((key, i) => (
+              {/* left to right in time: oldest first, the latest by Total */}
+              {months.map((key, i) => (
                 <MonthTableHead key={key} selected={key === selected}>
                   <MonthTableMonth
                     aria-label={monthKeyToFullLabel(key)}
@@ -397,7 +398,7 @@ export function HistoryOverview({
                 <MonthTableCell name title={row.component.name}>
                   {row.component.name}
                 </MonthTableCell>
-                {desc.map((key) => {
+                {months.map((key) => {
                   const value = row.months[key]?.percentage ?? null;
                   return (
                     <MonthTableCell
@@ -444,7 +445,8 @@ export function HistoryOverview({
             const key = format(m, "yyyy-MM");
             if (months.includes(key)) setSelected(key);
           }}
-          disableFuture
+          // from the period's first day: nothing older is loaded
+          range={{ from: monthKeyToDate(months[0]) }}
           title="All components"
         />
         <HistoryItemLegend />

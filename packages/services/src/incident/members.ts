@@ -3,6 +3,7 @@ import { incident } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import type { DB, ServiceContext } from "../context";
+import { emitEvent } from "../webhook/emit";
 import { appendIncidentEvent } from "./internal";
 
 /**
@@ -40,6 +41,10 @@ export async function clearIncidentCommander(args: {
       entityId: updated.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.updated",
+      data: { incident: String(updated.id) },
     });
     await appendIncidentEvent(tx, ctx, {
       incidentId: updated.id,

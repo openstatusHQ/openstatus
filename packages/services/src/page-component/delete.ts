@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import { DeletePageComponentInput } from "./schemas";
 
 /**
@@ -40,6 +41,10 @@ export async function deletePageComponent(args: {
       entityType: "page_component",
       entityId: existing.id,
       before: existing,
+    });
+    await emitEvent(tx, ctx, {
+      type: "page_component.deleted",
+      data: { page_component: String(existing.id) },
     });
   });
 }

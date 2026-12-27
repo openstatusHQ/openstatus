@@ -4,10 +4,16 @@ import { MethodOptions_IdempotencyLevel } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Scope } from "@openstatus/db/src/schema";
 import { StatusPageService } from "@openstatus/proto/status_page/v1";
+import { WebhookService } from "@openstatus/proto/webhook/v1";
 import { describe, expect, test, vi } from "vitest";
 
 import { RPC_CONTEXT_KEY } from "../auth";
-import { RPC_METHOD_GROUP, requiredScopeFor, scopeInterceptor } from "../scope";
+import {
+  RPC_METHOD_GROUP,
+  RPC_WRITE_SCOPED_READS,
+  requiredScopeFor,
+  scopeInterceptor,
+} from "../scope";
 
 const MONITOR = "openstatus.monitor.v1.MonitorService";
 const PAGE = "openstatus.status_page.v1.StatusPageService";
@@ -16,9 +22,13 @@ const INCIDENT = "openstatus.incident.v1.IncidentService";
 const MAINTENANCE = "openstatus.maintenance.v1.MaintenanceService";
 const PLAYBOOK = "openstatus.playbook.v1.PlaybookService";
 const NOTIFICATION = "openstatus.notification.v1.NotificationService";
+const WEBHOOK = "openstatus.webhook.v1.WebhookService";
+const EVENT = "openstatus.event.v1.EventService";
 const PRIVATE_LOCATION =
   "openstatus.private_location.v1.PrivateLocationService";
 const HEALTH = "openstatus.health.v1.HealthService";
+const ENVIRONMENT_VARIABLE =
+  "openstatus.environment_variable.v1.EnvironmentVariableService";
 
 const NO_SIDE_EFFECTS = MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS;
 const UNKNOWN = MethodOptions_IdempotencyLevel.IDEMPOTENCY_UNKNOWN;
@@ -79,6 +89,16 @@ describe("requiredScopeFor", () => {
     expect(
       requiredScopeFor(PRIVATE_LOCATION, { name: "CreatePrivateLocation" }),
     ).toBe("monitors:write");
+    expect(
+      requiredScopeFor(ENVIRONMENT_VARIABLE, {
+        name: "CreateEnvironmentVariable",
+      }),
+    ).toBe("monitors:write");
+    expect(
+      requiredScopeFor(ENVIRONMENT_VARIABLE, {
+        name: "ListEnvironmentVariables",
+      }),
+    ).toBe("monitors:read");
     expect(requiredScopeFor(PAGE, { name: "CreateStatusPage" })).toBe(
       "pages:write",
     );
@@ -99,6 +119,15 @@ describe("requiredScopeFor", () => {
     );
     expect(requiredScopeFor(NOTIFICATION, { name: "CreateNotification" })).toBe(
       "notifications:write",
+    );
+    expect(requiredScopeFor(WEBHOOK, { name: "ReplayWebhookDelivery" })).toBe(
+      "notifications:write",
+    );
+    expect(requiredScopeFor(WEBHOOK, { name: "ListWebhookDeliveries" })).toBe(
+      "notifications:read",
+    );
+    expect(requiredScopeFor(EVENT, { name: "ListEvents" })).toBe(
+      "incidents:read",
     );
   });
 
@@ -150,14 +179,42 @@ describe("requiredScopeFor", () => {
     );
   });
 
+  test("a read that returns a credential needs :write", () => {
+    expect(requiredScopeFor(WEBHOOK, { name: "GetWebhookEndpoint" })).toBe(
+      "notifications:write",
+    );
+    expect(
+      requiredScopeFor(WEBHOOK, {
+        name: "GetWebhookEndpoint",
+        idempotency: NO_SIDE_EFFECTS,
+      }),
+    ).toBe("notifications:write");
+    expect(requiredScopeFor(WEBHOOK, { name: "GetWebhookDelivery" })).toBe(
+      "notifications:read",
+    );
+  });
+
   test("every method override names a real proto method", () => {
     const known = new Set(
-      [StatusPageService].flatMap((service) =>
+      [StatusPageService, WebhookService].flatMap((service) =>
         service.methods.map((m) => `${service.typeName}/${m.name}`),
       ),
     );
-    for (const key of Object.keys(RPC_METHOD_GROUP)) {
+    for (const key of [
+      ...Object.keys(RPC_METHOD_GROUP),
+      ...RPC_WRITE_SCOPED_READS,
+    ]) {
       expect(known.has(key), key).toBe(true);
+    }
+  });
+
+  test("write-scoped reads are not served over GET", () => {
+    for (const method of WebhookService.methods) {
+      if (
+        !RPC_WRITE_SCOPED_READS.has(`${WebhookService.typeName}/${method.name}`)
+      )
+        continue;
+      expect(method.idempotency, method.name).not.toBe(NO_SIDE_EFFECTS);
     }
   });
 
@@ -212,6 +269,36 @@ describe("scopeInterceptor", () => {
       idempotency: NO_SIDE_EFFECTS,
     });
     await expect(result).resolves.toBeDefined();
+  });
+
+  test("environment variables need monitors:*, not incidents:*", async () => {
+    const read = await run(ENVIRONMENT_VARIABLE, "GetEnvironmentVariable", {
+      scopes: ["monitors:read"],
+      idempotency: NO_SIDE_EFFECTS,
+    });
+    await expect(read.result).resolves.toBeDefined();
+
+    const readOnlyWrite = await run(
+      ENVIRONMENT_VARIABLE,
+      "UpdateEnvironmentVariable",
+      { scopes: ["monitors:read"] },
+    );
+    await expectDenied(
+      readOnlyWrite.result,
+      Code.PermissionDenied,
+      /monitors:write/,
+    );
+
+    const otherGroup = await run(
+      ENVIRONMENT_VARIABLE,
+      "CreateEnvironmentVariable",
+      { scopes: ["incidents:write"] },
+    );
+    await expectDenied(
+      otherGroup.result,
+      Code.PermissionDenied,
+      /monitors:write/,
+    );
   });
 
   test("group read key cannot read another group", async () => {

@@ -322,13 +322,13 @@ func Test_HttpRedirectResetsTimingBetweenHops(t *testing.T) {
 	assert.NotZero(t, res.Timing.FirstByteDone)
 }
 
-func Test_HttpLatencyIncludesBodyTransfer(t *testing.T) {
+func Test_HttpLatencyExcludesBodyTransfer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(150 * time.Millisecond)
 		_, _ = w.Write([]byte("delayed-body"))
 	}))
 	defer srv.Close()
@@ -342,8 +342,10 @@ func Test_HttpLatencyIncludesBodyTransfer(t *testing.T) {
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, http.StatusOK, res.Status)
-	assert.GreaterOrEqual(t, res.Latency, int64(45))
-	assert.GreaterOrEqual(t, res.Timing.TransferDone-res.Timing.TransferStart, int64(40))
+	assert.Equal(t, "delayed-body", res.Body)
+	transfer := res.Timing.TransferDone - res.Timing.TransferStart
+	assert.GreaterOrEqual(t, transfer, int64(130))
+	assert.Less(t, res.Latency, transfer)
 }
 
 func Test_HttpPreservesMultiValueHeaders(t *testing.T) {

@@ -35,6 +35,9 @@ import PrivateLocationAlertEmail, {
 } from "../emails/private-location-alert";
 import StatusPageMagicLinkEmail from "../emails/status-page-magic-link";
 import TeamInvitationEmail from "../emails/team-invitation";
+import WebhookEndpointDisabledEmail, {
+  webhookEndpointDisabledSubject,
+} from "../emails/webhook-endpoint-disabled";
 import WelcomeEmail from "../emails/welcome";
 
 const alert = {
@@ -394,6 +397,47 @@ describe("private location alert", () => {
   });
 });
 
+describe("webhook endpoint disabled", () => {
+  const base = {
+    endpointHost: "hooks.example.com",
+    disabledAt: "2026-12-14T10:30:00Z",
+  };
+
+  test("failing names the endpoint, the reason and the way back", async () => {
+    const html = await render(
+      <WebhookEndpointDisabledEmail
+        {...base}
+        reason="failing"
+        description="Incident bot"
+      />,
+    );
+    expect(html).toContain("DISABLED");
+    expect(html).toContain("hooks.example.com");
+    expect(html).toContain("Incident bot");
+    expect(html).toContain("Failing for 24 hours");
+    expect(html).toContain("14 Dec, 10:30 UTC");
+    expect(html).toContain("To receive events again");
+    expect(html).toContain("you are a member of this workspace");
+    expect(html).toContain(
+      'href="https://app.openstatus.dev/developers/webhooks"',
+    );
+  });
+
+  test("gone says 410; no description drops the row", async () => {
+    const html = await render(
+      <WebhookEndpointDisabledEmail {...base} reason="gone" />,
+    );
+    expect(html).toContain("Responded 410 Gone");
+    expect(html).not.toContain("Description");
+  });
+
+  test("subject", () => {
+    expect(webhookEndpointDisabledSubject(base)).toBe(
+      'Webhook endpoint disabled — "hooks.example.com" stopped accepting events',
+    );
+  });
+});
+
 describe("page update", () => {
   test("eyebrow, components, markdown, links", async () => {
     const html = await render(<PageUpdateEmail {...report} />);
@@ -701,6 +745,11 @@ describe("every transactional template", () => {
         locationName="a"
         status="error"
         lastSeenAt="2026-07-23T10:00:00Z"
+      />
+    ),
+    webhookEndpointDisabled: (
+      <WebhookEndpointDisabledEmail
+        {...WebhookEndpointDisabledEmail.PreviewProps}
       />
     ),
     pageUpdate: <PageUpdateEmail {...report} />,

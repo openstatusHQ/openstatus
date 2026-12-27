@@ -1,7 +1,7 @@
 ---
 title: "Uptime Monitoring"
 publishedAt: "2025-11-10"
-updatedAt: "2026-10-16"
+updatedAt: "2026-12-22"
 seo:
   title: "Website & API Uptime Monitoring from 27 Regions"
   description: "Uptime monitoring for websites and APIs. Checks from 27 regions every 30s, alerts to Slack, PagerDuty and email, monitoring as code."
@@ -245,6 +245,31 @@ Some services are not reachable from the internet. Run the probe in your VPC or 
 - [Private location docs](/docs/guides/how-to-create-private-location)
 - [Cloudflare Containers guide](/docs/guides/how-to-deploy-probes-cloudflare-containers)
 - [Raspberry Pi deployment](/blog/deploy-private-locations-raspberry-pi)
+
+</div>
+</Grid>
+
+## Environment variables
+
+<Grid variant="borderless" sticky>
+<div>
+
+Store a base URL or a token once and reference it as `{{KEY}}` in any monitor's URL, headers or body. Rotate the value in one place: cloud checks use the new one within a minute, private locations within ten.
+
+- [Environment variables reference](/docs/reference/environment-variables)
+- [Who can read a value](/docs/reference/environment-variables#visibility)
+- [Manage them with Terraform](/docs/reference/terraform#openstatus_environment_variable)
+
+</div>
+<div>
+
+<Demo type="environment-variables" />
+
+<SrOnly>
+
+Two environment variables, API_HOST set to api.piedpiper.dev and a masked API_TOKEN. The Checkout API monitor references them in its URL and its authorization header, and the request sent goes to https://api.piedpiper.dev/v1/checkout with the token filled in.
+
+</SrOnly>
 
 </div>
 </Grid>

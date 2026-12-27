@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   assertAccessTypeAllowed,
   assertCustomDomainAvailable,
@@ -67,6 +68,10 @@ export async function updatePageGeneral(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -108,6 +113,10 @@ export async function updatePageCustomDomain(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
 
     return { existingDomain: existing.customDomain };
   });
@@ -131,18 +140,21 @@ export async function updatePagePasswordProtection(args: {
   requireScope(ctx, "pages:write");
   const input = UpdatePagePasswordProtectionInput.parse(args.input);
 
-  assertAccessTypeAllowed(ctx.workspace, {
-    accessType: input.accessType,
-    allowedIpRanges: input.allowedIpRanges ?? null,
-    allowIndex: input.allowIndex,
-  });
-
   await withTransaction(ctx, async (tx) => {
     const existing = await getPageInWorkspace({
       tx,
       id: input.id,
       workspaceId: ctx.workspace.id,
     });
+    assertAccessTypeAllowed(
+      ctx.workspace,
+      {
+        accessType: input.accessType,
+        allowedIpRanges: input.allowedIpRanges ?? null,
+        allowIndex: input.allowIndex,
+      },
+      existing,
+    );
 
     const updated = await tx
       .update(page)
@@ -161,6 +173,10 @@ export async function updatePagePasswordProtection(args: {
         password: input.accessType === "password" ? input.password : null,
         allowedIpRanges: input.allowedIpRanges?.join(",") || null,
         ...(input.allowIndex !== undefined && { allowIndex: input.allowIndex }),
+        // A private page kept by a downgrade may carry `false`, which free
+        // has no switch to undo once the page is public.
+        ...(input.accessType === "public" &&
+          !ctx.workspace.limits["no-index"] && { allowIndex: true }),
         updatedAt: new Date(),
       })
       .where(eq(page.id, existing.id))
@@ -173,6 +189,10 @@ export async function updatePagePasswordProtection(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }
@@ -219,6 +239,10 @@ export async function updatePageAppearance(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -255,6 +279,10 @@ export async function updatePageCustomTheme(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -289,6 +317,10 @@ export async function updatePageLinks(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }
@@ -332,6 +364,10 @@ export async function updatePageLocales(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -369,6 +405,10 @@ export async function updatePageTimezone(args: {
       before: existing,
       after: updated,
     });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
+    });
   });
 }
 
@@ -403,6 +443,10 @@ export async function updatePageSubscriptionChannels(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }
@@ -451,6 +495,10 @@ export async function updatePageConfiguration(args: {
       entityId: existing.id,
       before: existing,
       after: updated,
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_page.updated",
+      data: { status_page: String(existing.id) },
     });
   });
 }

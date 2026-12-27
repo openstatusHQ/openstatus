@@ -17,6 +17,8 @@ import { ConflictError, InternalServiceError } from "../errors";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
+  emitStatusReportChanged,
+  emitStatusReportUpdateChanged,
   getComponentImpactsForUpdate,
   getPageComponentIdsForReport,
   getReportInWorkspace,
@@ -136,6 +138,8 @@ export async function updateStatusReport(args: {
       after: withPageComponentIds(updated, afterComponentIds),
     });
 
+    await emitStatusReportChanged(tx, ctx, updated.id);
+
     return updated;
   });
 }
@@ -247,6 +251,8 @@ export async function updateStatusReportUpdate(args: {
       after: withComponentImpacts(updated, afterImpacts),
       metadata: { statusReportId: existing.statusReportId },
     });
+
+    await emitStatusReportUpdateChanged(tx, ctx, "updated", updated);
 
     return updated;
   });

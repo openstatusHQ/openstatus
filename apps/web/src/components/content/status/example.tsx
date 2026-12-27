@@ -14,7 +14,7 @@ export function StatusExampleFrame({
   return (
     <Status
       className={cn(
-        "mx-auto max-w-[800px] px-2 py-2 sm:px-4 md:px-[125px]",
+        "mx-auto max-w-[850px] px-2 py-2 sm:px-4 md:px-[150px]",
         className,
       )}
       {...props}

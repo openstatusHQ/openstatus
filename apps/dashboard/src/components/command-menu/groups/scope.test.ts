@@ -4,7 +4,7 @@ import { MONITOR_TABS } from "@/app/(dashboard)/monitors/[id]/constants";
 import { STATUS_PAGE_TABS } from "@/app/(dashboard)/status-pages/[id]/constants";
 
 import { INCIDENT_ANCHORS, incidentScopeGroups } from "./incident-scope";
-import { MONITOR_EDIT_ANCHORS, monitorScopeGroups } from "./monitor-scope";
+import { monitorScopeGroups } from "./monitor-scope";
 import {
   STATUS_PAGE_EDIT_ANCHORS,
   statusPageScopeGroups,
@@ -20,8 +20,20 @@ function rows<K extends "statusReports" | "maintenances">(
 }
 
 describe("monitorScopeGroups", () => {
+  type Input = Parameters<typeof monitorScopeGroups>[0];
+  const scope = (jobType?: string) =>
+    monitorScopeGroups({
+      page: { type: "monitor", id: 3, name: "API" },
+      // safe because monitorScopeGroups only reads the fields set here
+      monitors: (jobType
+        ? [{ id: 3, jobType }]
+        : undefined) as unknown as Input["monitors"],
+    });
+  const sections = (jobType?: string) =>
+    scope(jobType)[2].items.map((i) => i.label);
+
   it("lists every monitor tab under the monitor name", () => {
-    const [group] = monitorScopeGroups({ type: "monitor", id: 3, name: "API" });
+    const [group] = scope("http");
     expect(group.heading).toBe("API");
     expect(group.items.map((i) => i.action)).toEqual(
       MONITOR_TABS.map((t) => ({
@@ -31,18 +43,48 @@ describe("monitorScopeGroups", () => {
     );
   });
 
+  it("creates a maintenance window for the monitor", () => {
+    expect(scope("http")[1].items.map((i) => i.action)).toEqual([
+      { type: "sheet", sheet: { sheet: "maintenance-window", monitorId: 3 } },
+    ]);
+  });
+
   it("deep-links to edit page cards", () => {
-    const [, settings] = monitorScopeGroups({
-      type: "monitor",
-      id: 3,
-      name: "API",
-    });
-    expect(settings.items.map((i) => i.action)).toEqual(
-      MONITOR_EDIT_ANCHORS.map((a) => ({
+    expect(scope("http")[2].items.map((i) => i.action)).toEqual(
+      [
+        "monitor-configuration",
+        "response-time",
+        "tags",
+        "scheduling-regions",
+        "notifications",
+        "retry-policy",
+        "follow-redirects",
+        "opentelemetry",
+        "visibility",
+        "danger-zone",
+      ].map((id) => ({
         type: "navigate",
-        href: `/monitors/3/edit#${a.id}`,
+        href: `/monitors/3/edit#${id}`,
       })),
     );
+  });
+
+  it("offers only the cards the monitor type has", () => {
+    expect(sections("http")).toContain("Scheduling & regions");
+    expect(sections("http")).not.toContain("Ping URL");
+    expect(sections("heartbeat")).toEqual([
+      "Configuration",
+      "Ping URL",
+      "Tags",
+      "Notifications",
+      "Danger zone",
+    ]);
+    expect(sections()).toEqual([
+      "Configuration",
+      "Tags",
+      "Notifications",
+      "Danger zone",
+    ]);
   });
 });
 
@@ -127,15 +169,15 @@ describe("statusPageScopeGroups", () => {
   it("returns the groups in order", () => {
     expect(groups.map((g) => g.heading)).toEqual([
       "Actions",
-      "Status Reports",
+      "Status reports",
       "Maintenances",
       "Pages",
-      "Settings Sections",
+      "Settings sections",
     ]);
   });
 
   it("deep-links to edit page cards", () => {
-    expect(byHeading["Settings Sections"].items.map((i) => i.action)).toEqual(
+    expect(byHeading["Settings sections"].items.map((i) => i.action)).toEqual(
       STATUS_PAGE_EDIT_ANCHORS.map((a) => ({
         type: "navigate",
         href: `/status-pages/4/edit#${a.id}`,
@@ -144,7 +186,7 @@ describe("statusPageScopeGroups", () => {
   });
 
   it("scopes create actions to the page", () => {
-    const [report, maintenance] = byHeading.Actions.items;
+    const [report, maintenance, subscriber] = byHeading.Actions.items;
     expect(report.action).toEqual({
       type: "sheet",
       sheet: { sheet: "status-report", pageId: 4 },
@@ -153,11 +195,15 @@ describe("statusPageScopeGroups", () => {
       type: "sheet",
       sheet: { sheet: "maintenance", pageId: 4 },
     });
+    expect(subscriber.action).toEqual({
+      type: "sheet",
+      sheet: { sheet: "subscriber", pageId: 4 },
+    });
   });
 
   it("offers an update only for this page's unresolved reports", () => {
-    const updates = byHeading.Actions.items.slice(2);
-    expect(updates.map((i) => i.label)).toEqual(["Add Update to Outage"]);
+    const updates = byHeading.Actions.items.slice(3);
+    expect(updates.map((i) => i.label)).toEqual(["Add update to Outage"]);
     expect(updates[0].action).toEqual({
       type: "sheet",
       sheet: { sheet: "status-report-update", reportId: 1 },
@@ -165,15 +211,15 @@ describe("statusPageScopeGroups", () => {
   });
 
   it("lists all of this page's reports, resolved included", () => {
-    expect(byHeading["Status Reports"].items.map((i) => i.action)).toEqual([
+    expect(byHeading["Status reports"].items.map((i) => i.action)).toEqual([
       { type: "navigate", href: "/status-pages/4/status-reports/1" },
       { type: "navigate", href: "/status-pages/4/status-reports/2" },
     ]);
   });
 
   it("lists only this page's maintenances", () => {
-    expect(byHeading.Maintenances.items.map((i) => i.value)).toEqual([
-      "maintenance-10",
+    expect(byHeading.Maintenances.items.map((i) => i.action)).toEqual([
+      { type: "navigate", href: "/status-pages/4/maintenances/10" },
     ]);
   });
 
@@ -193,7 +239,7 @@ describe("statusPageScopeGroups", () => {
       maintenances: undefined,
     });
     expect(loading.map((g) => g.items.length)).toEqual([
-      2,
+      3,
       0,
       0,
       STATUS_PAGE_TABS.length,

@@ -28,7 +28,8 @@ export type Actor =
       permalink?: string;
     }
   | { type: "system"; job: string }
-  | { type: "webhook"; source: string; externalId?: string }
+  // `userId`: the source's `created_by`.
+  | { type: "alertSource"; sourceId: number; userId?: number }
   | { type: "subscriber"; subscriberId: number };
 
 export type ServiceContext = {
@@ -124,8 +125,8 @@ export function extractActorId(actor: Actor): string {
       return actor.slackUserId;
     case "system":
       return actor.job;
-    case "webhook":
-      return actor.externalId ?? actor.source;
+    case "alertSource":
+      return String(actor.sourceId);
     case "subscriber":
       return String(actor.subscriberId);
   }
@@ -143,9 +144,9 @@ export function tryGetActorUserId(actor: Actor): number | null {
       return actor.userId;
     case "apiKey":
     case "mcp":
+    case "alertSource":
       return actor.userId ?? null;
     case "system":
-    case "webhook":
     case "subscriber":
       return null;
   }

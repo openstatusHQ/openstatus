@@ -39,7 +39,7 @@ export default function TelegramQRCode({
       <Text as="div" size="sm" tone="muted">
         <Stack direction="row" align="center" gap="2">
           {isLoading ? (
-            "Generating QR Code..."
+            "Generating QR code..."
           ) : isPolling ? (
             <>
               <Icon icon={LoadingIcon} size="3" />

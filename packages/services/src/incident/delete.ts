@@ -6,6 +6,7 @@ import { requireScope } from "../auth";
 import { requireRole } from "../auth/require-role";
 import { type ServiceContext, withTransaction } from "../context";
 import { ConcurrentUpdateError, ConflictError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import { getIncidentInWorkspace } from "./internal";
 import { IncidentIdInput } from "./schemas";
 
@@ -61,6 +62,10 @@ export async function deleteIncident(args: {
       entityType: "incident",
       entityId: deleted.id,
       before: deleted,
+    });
+    await emitEvent(tx, ctx, {
+      type: "incident.deleted",
+      data: { incident: String(deleted.id) },
     });
   });
 }

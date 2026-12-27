@@ -196,7 +196,7 @@ export function ActivityCalendarGrid({
   return (
     <div
       ref={scroller}
-      className="relative overflow-x-auto"
+      className="relative overflow-x-auto overscroll-x-contain"
       onScroll={(e) => setCovered(coveredWeek(e.currentTarget))}
     >
       <div

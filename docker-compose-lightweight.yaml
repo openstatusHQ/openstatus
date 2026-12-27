@@ -6,6 +6,8 @@ networks:
 volumes:
     libsql-data:
         name: openstatus-libsql-data
+    workflows-data:
+        name: openstatus-workflows-data
 
 services:
     # External services
@@ -61,6 +63,45 @@ services:
                 condition: service_healthy
         # retries absorb transient DB races; still settles to failure for the gates
         restart: on-failure:3
+
+    # Delivers the subscriber notifications the dashboard queues. No host port:
+    # it polls the database and nothing outside the network calls it.
+    workflows:
+        container_name: openstatus-workflows
+        build:
+            context: .
+            dockerfile: apps/workflows/Dockerfile
+        image: openstatus/workflows:latest
+        networks:
+            - openstatus
+        volumes:
+            - workflows-data:/app/data
+        env_file:
+            - .env.docker
+        environment:
+            - DATABASE_URL=http://libsql:8080
+            - PORT=3000
+            # no Tinybird in this stack; without this the healthcheck probes it
+            - TINYBIRD_NOOP=true
+        depends_on:
+            db-migrate:
+                condition: service_completed_successfully
+            libsql:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "curl", "-f", "http://localhost:3000/ping"]
+            interval: 15s
+            timeout: 10s
+            retries: 3
+            start_period: 30s
+        restart: unless-stopped
+        memswap_limit: 512M
+        deploy:
+            resources:
+                limits:
+                    memory: 512M
+                reservations:
+                    memory: 256M
 
     dashboard:
         container_name: openstatus-dashboard

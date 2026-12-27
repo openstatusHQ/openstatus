@@ -24,6 +24,7 @@ import {
   FormCardTitle,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -56,7 +57,7 @@ export function FormWorkspace({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {

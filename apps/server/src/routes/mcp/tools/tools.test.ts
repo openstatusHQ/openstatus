@@ -24,6 +24,7 @@ import {
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { toServiceCtx } from "../adapter";
+import { registerEnvironmentVariableTools } from "./environment-variable";
 import { registerMaintenanceTools } from "./maintenance";
 import { registerMonitorTools } from "./monitor";
 import { registerPageTools } from "./page";
@@ -117,7 +118,8 @@ function registered(
     | "maintenance"
     | "monitor"
     | "private-location"
-    | "workspace",
+    | "workspace"
+    | "environment-variable",
   ctx: ServiceContext,
 ) {
   const server = new McpServer(
@@ -137,6 +139,8 @@ function registered(
       return registerWorkspaceTools(server, ctx);
     case "private-location":
       return registerPrivateLocationTools(server, ctx);
+    case "environment-variable":
+      return registerEnvironmentVariableTools(server, ctx);
   }
 }
 
@@ -1229,6 +1233,74 @@ describe("scope filter", () => {
     expect(reportTools.has("list_status_reports")).toBe(true);
     expect(reportTools.has("create_status_report")).toBe(true);
     expect(reportTools.has("resolve_status_report")).toBe(true);
+  });
+});
+
+describe("environment variable tools", () => {
+  test("list, create and update never carry the value", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = makeMcpToolCtx(teamWorkspace, { db: tx });
+      const tools = registered("environment-variable", ctx);
+      const first = `sk_live_${crypto.randomUUID()}`;
+      const second = `sk_live_${crypto.randomUUID()}`;
+
+      const created = await callTool(tools, "create_environment_variable", {
+        key: "API_TOKEN",
+        value: first,
+      });
+      expect(created.isError).toBeUndefined();
+      expect(created.structuredContent).toMatchObject({ key: "API_TOKEN" });
+      expect(JSON.stringify(created)).not.toContain(first);
+
+      const updated = await callTool(tools, "update_environment_variable", {
+        key: "API_TOKEN",
+        value: second,
+      });
+      expect(updated.isError).toBeUndefined();
+      expect(JSON.stringify(updated)).not.toContain(second);
+
+      const listed = await callTool(tools, "list_environment_variables", {});
+      expect(listed.isError).toBeUndefined();
+      const items = (listed.structuredContent as { items: { key: string }[] })
+        .items;
+      expect(items.map((i) => i.key)).toEqual(["API_TOKEN"]);
+      expect(JSON.stringify(listed)).not.toContain(first);
+      expect(JSON.stringify(listed)).not.toContain(second);
+    });
+  });
+
+  test("returns isError: true for a taken key (CONFLICT) and a missing key (NOT_FOUND)", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = makeMcpToolCtx(teamWorkspace, { db: tx });
+      const tools = registered("environment-variable", ctx);
+      await callTool(tools, "create_environment_variable", {
+        key: "API_TOKEN",
+        value: "one",
+      });
+      const taken = await callTool(tools, "create_environment_variable", {
+        key: "API_TOKEN",
+        value: "two",
+      });
+      expect(taken.isError).toBe(true);
+      const missing = await callTool(tools, "update_environment_variable", {
+        key: "MISSING",
+        value: "two",
+      });
+      expect(missing.isError).toBe(true);
+    });
+  });
+
+  test("monitors:read sees only the list tool; another group sees none", () => {
+    const reader = registered(
+      "environment-variable",
+      makeMcpToolCtx(teamWorkspace, { scopes: ["monitors:read"] }),
+    );
+    expect([...reader.keys()]).toEqual(["list_environment_variables"]);
+    const other = registered(
+      "environment-variable",
+      makeMcpToolCtx(teamWorkspace, { scopes: ["incidents:write"] }),
+    );
+    expect(other.size).toBe(0);
   });
 });
 

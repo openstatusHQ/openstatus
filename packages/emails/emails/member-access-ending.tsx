@@ -24,8 +24,8 @@ export function memberAccessEndingSubject(
 const MemberAccessEndingEmail = (props: MemberAccessEndingProps) => {
   const ask =
     props.owners.length > 0
-      ? `Ask ${props.owners[0]} to keep the plan if you still need access.`
-      : "Ask a workspace owner to keep the plan if you still need access.";
+      ? `Ask ${props.owners[0]} to subscribe again if you still need access.`
+      : "Ask a workspace owner to subscribe again if you still need access.";
   return (
     <Layout
       preview={ask}
@@ -38,11 +38,11 @@ const MemberAccessEndingEmail = (props: MemberAccessEndingProps) => {
         title={`You lose access to ${props.workspaceName} on ${formatLongDay(props.endsAt)}`}
       >
         {props.reason === "trial"
-          ? `The workspace’s ${props.plan} trial ends without a payment method on file.`
-          : `The workspace’s ${props.plan} subscription is cancelled and ends on that day.`}{" "}
-        The free plan holds a single member, so every other member is removed
-        unless an owner keeps the plan. Your openstatus account and your other
-        workspaces are unchanged.
+          ? `The workspace’s ${props.plan} trial ended without a subscription.`
+          : `The workspace’s ${props.plan} subscription ended.`}{" "}
+        The free plan holds a single member, so every other member is removed on
+        that day unless an owner subscribes again. Your openstatus account and
+        your other workspaces are unchanged.
       </Heading>
       <KeyValue
         rows={[

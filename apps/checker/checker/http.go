@@ -321,9 +321,10 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	start := time.Now()
 
 	response, err := client.Do(req)
+	// Latency stops at response headers; body transfer is tracked separately in Timing.
+	latency := time.Since(start).Milliseconds()
 
 	if err != nil {
-		latency := time.Since(start).Milliseconds()
 		errorMsg := httpErrorMessage(err, latency)
 		timing := timer.snapshot()
 
@@ -350,7 +351,6 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBodyBytes))
 
 	timer.set(func(t *Timing) { t.TransferDone = now() })
-	latency := time.Since(start).Milliseconds()
 	timing := timer.snapshot()
 
 	headers := make(map[string]string, len(response.Header))

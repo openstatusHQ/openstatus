@@ -3,6 +3,7 @@ import { DialogContent } from "@openstatus/ui/components/ui/dialog";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Label } from "@openstatus/ui/components/ui/label";
 import { SelectTrigger } from "@openstatus/ui/components/ui/select";
+import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
 
 /** The rendered side of a Writing / Preview tab pair. */
@@ -63,6 +64,16 @@ export function InputMono({
   ...props
 }: React.ComponentProps<typeof Input>) {
   return <Input className={cn("font-mono", className)} {...props} />;
+}
+
+/** A textarea for a value used verbatim (a token, a URL): keeps line breaks an input would drop. */
+export function TextareaMono({
+  className,
+  ...props
+}: React.ComponentProps<typeof Textarea>) {
+  return (
+    <Textarea className={cn("font-mono break-all", className)} {...props} />
+  );
 }
 
 const SELECT_WIDTH = {

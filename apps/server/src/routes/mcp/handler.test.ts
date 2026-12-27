@@ -108,6 +108,18 @@ describe("MCP transport", () => {
     expect(res.headers.get("WWW-Authenticate")).toBeTruthy();
   });
 
+  test("serves Glama verification JSON without auth or redirect", async () => {
+    const app = makeApp();
+    const res = await app.request("/mcp/.well-known/glama.json");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({
+      $schema: "https://glama.ai/mcp/schemas/connector.json",
+      claim: "glama_claim_PuppitvYWyjwwq56qv5Yt9xmP92aiyL1",
+    });
+  });
+
   test("resources/list serves the public documents to an authenticated key", async () => {
     const app = makeApp();
     const res = await app.fetch(jsonRpc({ method: "resources/list" }));
@@ -155,18 +167,22 @@ describe("MCP transport", () => {
       "add_status_report_update",
       "approve_postmortem",
       "create_component_group",
+      "create_environment_variable",
       "create_maintenance",
       "create_monitor",
       "create_playbook",
       "create_status_page",
       "create_status_report",
+      "create_webhook_endpoint",
       "declare_incident",
       "delete_maintenance_update",
       "delete_status_report_update",
+      "delete_webhook_endpoint",
       "draft_postmortem",
       "get_audit_log",
       "get_content_page",
       "get_doc_page",
+      "get_event",
       "get_incident",
       "get_maintenance",
       "get_monitor",
@@ -178,6 +194,9 @@ describe("MCP transport", () => {
       "get_status_report",
       "get_workspace",
       "list_audit_logs",
+      "list_environment_variables",
+      "list_event_types",
+      "list_events",
       "list_incidents",
       "list_maintenances",
       "list_monitors",
@@ -188,13 +207,18 @@ describe("MCP transport", () => {
       "list_response_logs",
       "list_status_pages",
       "list_status_reports",
+      "list_webhook_deliveries",
+      "list_webhook_endpoints",
+      "replay_webhook_delivery",
       "resolve_incident",
       "resolve_status_report",
       "search_content",
       "search_docs",
+      "send_webhook_test_event",
       "set_incident_status",
       "submit_feedback",
       "update_component_group",
+      "update_environment_variable",
       "update_incident",
       "update_maintenance",
       "update_maintenance_update",
@@ -204,6 +228,7 @@ describe("MCP transport", () => {
       "update_status_page",
       "update_status_report",
       "update_status_report_update",
+      "update_webhook_endpoint",
     ]);
   });
 
@@ -511,11 +536,13 @@ const INCIDENT_GROUP_TOOLS = [
   "delete_maintenance_update",
   "delete_status_report_update",
   "draft_postmortem",
+  "get_event",
   "get_incident",
   "get_maintenance",
   "get_playbook",
   "get_postmortem",
   "get_status_report",
+  "list_events",
   "list_incidents",
   "list_maintenances",
   "list_playbooks",
@@ -535,6 +562,7 @@ const ANY_TOOLS = [
   "get_content_page",
   "get_doc_page",
   "get_workspace",
+  "list_event_types",
   "search_content",
   "search_docs",
   "submit_feedback",
@@ -544,6 +572,9 @@ const ANY_TOOLS = [
 const AUDIT_TOOLS = ["get_audit_log", "list_audit_logs"];
 
 const OTHER_GROUP_TOOLS = [
+  "create_environment_variable",
+  "list_environment_variables",
+  "update_environment_variable",
   "get_monitor",
   "get_monitor_status",
   "get_monitor_summary",
@@ -554,6 +585,21 @@ const OTHER_GROUP_TOOLS = [
   "list_page_components",
   "list_private_locations",
   "list_status_pages",
+  "list_webhook_endpoints",
+  "list_webhook_deliveries",
+];
+
+const WEBHOOK_READ_TOOLS = [
+  "list_webhook_deliveries",
+  "list_webhook_endpoints",
+];
+
+const WEBHOOK_WRITE_TOOLS = [
+  "create_webhook_endpoint",
+  "delete_webhook_endpoint",
+  "replay_webhook_delivery",
+  "send_webhook_test_event",
+  "update_webhook_endpoint",
 ];
 
 describe("MCP transport — group scopes", () => {
@@ -589,6 +635,9 @@ describe("MCP transport — group scopes", () => {
       for (const name of ["list_monitors", "get_monitor", "get_monitor_status"])
         expect(names).toContain(name);
       expect(names).not.toContain("create_monitor");
+      expect(names).toContain("list_environment_variables");
+      expect(names).not.toContain("create_environment_variable");
+      expect(names).not.toContain("update_environment_variable");
       for (const name of INCIDENT_GROUP_TOOLS)
         expect(names).not.toContain(name);
       for (const tool of tools) {
@@ -601,6 +650,32 @@ describe("MCP transport — group scopes", () => {
       }
     } finally {
       await close();
+    }
+  });
+
+  test("notifications:read sees the webhook reads, notifications:write its writes", async () => {
+    const reader = await connectScoped(["notifications:read"]);
+    try {
+      const names = (await reader.client.listTools()).tools.map((t) => t.name);
+      for (const name of WEBHOOK_READ_TOOLS) expect(names).toContain(name);
+      for (const name of WEBHOOK_WRITE_TOOLS) expect(names).not.toContain(name);
+    } finally {
+      await reader.close();
+    }
+    const writer = await connectScoped(["notifications:write"]);
+    try {
+      const { tools } = await writer.client.listTools();
+      for (const name of WEBHOOK_WRITE_TOOLS) {
+        const tool = tools.find((t) => t.name === name);
+        expect(tool?.annotations?.readOnlyHint, name).toBe(false);
+        expect(tool?.annotations?.destructiveHint, name).toBe(true);
+      }
+      // events are read with incidents:read, not the notifications group
+      const names = tools.map((t) => t.name);
+      expect(names).not.toContain("list_events");
+      expect(names).not.toContain("get_event");
+    } finally {
+      await writer.close();
     }
   });
 

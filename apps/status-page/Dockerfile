@@ -41,7 +41,6 @@ LABEL \
     org.opencontainers.image.base.digest="sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8" \
     org.opencontainers.image.base.name="docker.io/node:24-slim"
 ENV \
-    OPENPANEL_CLIENT_SECRET="test" \
     DATABASE_URL="http://libsql:8080" \
     CRON_SECRET="test" \
     UPSTASH_REDIS_REST_URL="https://test.upstash.io" \
@@ -49,7 +48,6 @@ ENV \
     NEXT_PUBLIC_URL="http://localhost:3002" \
     PNPM_HOME="/pnpm" \
     DATABASE_AUTH_TOKEN="test" \
-    NEXT_PUBLIC_OPENPANEL_CLIENT_ID="test" \
     TEAM_ID_VERCEL="test" \
     UNKEY_API_ID="test" \
     PROJECT_ID_VERCEL="test" \

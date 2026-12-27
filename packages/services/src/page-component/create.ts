@@ -7,6 +7,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { ConflictError, NotFoundError } from "../errors";
 import { assertWithinLimit } from "../limits";
 import { assertHeartbeatNotPublic } from "../monitor/internal";
+import { emitEvent } from "../webhook/emit";
 import { assertGroupOnPage, assertPageInWorkspace } from "./internal";
 import { CreatePageComponentInput } from "./schemas";
 
@@ -123,6 +124,10 @@ export async function createPageComponent(args: {
       entityType: "page_component",
       entityId: created.id,
       after: created,
+    });
+    await emitEvent(tx, ctx, {
+      type: "page_component.created",
+      data: { page_component: String(created.id) },
     });
 
     return created;

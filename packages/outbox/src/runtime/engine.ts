@@ -5,6 +5,7 @@ import type {
   DeliveryOutcome,
   DrainSummary,
   Handler,
+  KindBackoff,
   KindDefinition,
   LaneConfig,
   OutboxLogger,
@@ -267,10 +268,13 @@ export function createOutboxEngine<TLanes extends string>(
    * batch handler sees them again. The backoff is written to the row, not slept
    * through, so a retry survives this process; past the deadline a row is dead.
    */
-  function retryTogether(items: RetryItem[]): Result[] {
+  function retryTogether(
+    items: RetryItem[],
+    backoff: KindBackoff | undefined,
+  ): Result[] {
     if (items.length === 0) return [];
     const attempts = Math.max(...items.map(({ row }) => row.attempts));
-    const delaySeconds = Math.ceil(backoffMs(attempts, random) / 1000);
+    const delaySeconds = Math.ceil(backoffMs(attempts, random, backoff) / 1000);
     const nowMs = now();
     const dueAt = Math.floor(nowMs / 1000) + delaySeconds;
     return items.map(({ row, payload, error }): Result => {
@@ -548,6 +552,7 @@ export function createOutboxEngine<TLanes extends string>(
       const { entry, raw, claimed, deps, loadError } = kindWork;
       const handler = entry.handler;
       const timeout = timeoutOf(entry);
+      const backoff = entry.definition.backoff;
       const rawOf = (row: ClaimedRow<unknown>) => raw.get(row.id) as OutboxRow;
       const itemOf = (row: ClaimedRow<unknown>, error: string) => ({
         row: rawOf(row),
@@ -558,7 +563,10 @@ export function createOutboxEngine<TLanes extends string>(
       if (loadError !== null && !stopping) {
         hold(claimed.map((row) => row.id));
         results.push(
-          ...retryTogether(claimed.map((row) => itemOf(row, loadError))),
+          ...retryTogether(
+            claimed.map((row) => itemOf(row, loadError)),
+            backoff,
+          ),
         );
         continue;
       }
@@ -578,10 +586,10 @@ export function createOutboxEngine<TLanes extends string>(
               );
               const result = fromOutcome(rawOf(row), row, outcome);
               return typeof result === "string"
-                ? retryTogether([itemOf(row, result)])
+                ? retryTogether([itemOf(row, result)], backoff)
                 : [result];
             } catch (error) {
-              return retryTogether([itemOf(row, errorMessage(error))]);
+              return retryTogether([itemOf(row, errorMessage(error))], backoff);
             }
           });
         }
@@ -608,10 +616,13 @@ export function createOutboxEngine<TLanes extends string>(
               else settled.push(result);
             }
             // Every row this call leaves for later comes back together.
-            return [...settled, ...retryTogether(retry)];
+            return [...settled, ...retryTogether(retry, backoff)];
           } catch (error) {
             const message = errorMessage(error);
-            return retryTogether(claimed.map((row) => itemOf(row, message)));
+            return retryTogether(
+              claimed.map((row) => itemOf(row, message)),
+              backoff,
+            );
           }
         });
       }
@@ -676,6 +687,7 @@ export function createOutboxEngine<TLanes extends string>(
             payload: row.payload,
             error: message,
           })),
+          handlers.get(kind)?.definition.backoff,
         )) {
           sort(result);
         }

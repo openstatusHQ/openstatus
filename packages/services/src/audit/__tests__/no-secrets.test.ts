@@ -11,8 +11,19 @@ import {
   withTestTransaction,
   type WorkspaceFixture,
 } from "../../../test/helpers";
+import {
+  createAlertSource,
+  deleteAlertSource,
+  rotateAlertSourceToken,
+  updateAlertSource,
+} from "../../alert";
 import { createApiKey, revokeApiKey } from "../../api-key";
 import type { DB, ServiceContext } from "../../context";
+import {
+  createEnvironmentVariable,
+  deleteEnvironmentVariable,
+  updateEnvironmentVariable,
+} from "../../environment-variable";
 import { installSlackAgent } from "../../integration";
 import { createInvitation, deleteInvitation } from "../../invitation";
 import { regenerateHeartbeatToken } from "../../monitor";
@@ -235,6 +246,56 @@ describe("audit snapshots carry no secrets", () => {
       });
 
       await expectNotAudited(tx, [secret]);
+    });
+  });
+
+  test("environment variable value", async () => {
+    await withTestTransaction(async (tx) => {
+      const txCtx = { ...ctx, db: tx };
+      const value = `tok-${crypto.randomUUID()}`;
+      const rotated = `tok-${crypto.randomUUID()}`;
+      await createEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET", value },
+      });
+      await updateEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET", value: rotated },
+      });
+      await deleteEnvironmentVariable({
+        ctx: txCtx,
+        input: { key: "AUDIT_SECRET" },
+      });
+
+      await expectNotAudited(tx, [value, rotated]);
+    });
+  });
+
+  test("alert source token and signing secret", async () => {
+    await withTestTransaction(async (tx) => {
+      const txCtx = { ...ctx, db: tx };
+      const created = await createAlertSource({
+        ctx: txCtx,
+        input: { name: "Grafana", kind: "grafana" },
+      });
+      const updated = await updateAlertSource({
+        ctx: txCtx,
+        input: { id: created.id, signingSecret: `sec-${crypto.randomUUID()}` },
+      });
+      const rotated = await rotateAlertSourceToken({
+        ctx: txCtx,
+        input: { id: created.id },
+      });
+      await deleteAlertSource({ ctx: txCtx, input: { id: created.id } });
+
+      const secrets = [
+        created.token,
+        created.signingSecret,
+        updated.signingSecret,
+        rotated.token,
+      ].filter((s): s is string => !!s);
+      expect(secrets).toHaveLength(4);
+      await expectNotAudited(tx, secrets);
     });
   });
 });

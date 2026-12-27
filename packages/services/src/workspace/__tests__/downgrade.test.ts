@@ -304,7 +304,7 @@ describe("downgradeWorkspaceToFree", () => {
     });
   });
 
-  test("deletes all but the oldest page and strips the survivor's paid features", async () => {
+  test("deletes all but the oldest page and resets the survivor, but leaves it private", async () => {
     await withTestTransaction(async (tx) => {
       const s = await seedTeamWorkspace(tx);
       const ctx: ServiceContext = {
@@ -329,10 +329,9 @@ describe("downgradeWorkspaceToFree", () => {
         .where(eq(page.id, s.keptPage.id))
         .get();
       expect(kept?.customDomain).toBe("");
-      expect(kept?.password).toBeNull();
-      expect(kept?.accessType).toBe("public");
-      // no-index is paid-only — the survivor must become indexable again.
-      expect(kept?.allowIndex).toBe(true);
+      expect(kept?.accessType).toBe("password");
+      expect(kept?.password).toBe("hunter2");
+      expect(kept?.allowIndex).toBe(false);
       // so is the page time zone
       expect(kept?.defaultTimezone).toBe("UTC");
       // and translations: back to English only
@@ -353,6 +352,31 @@ describe("downgradeWorkspaceToFree", () => {
         entityId: s.keptPage.id,
         db: tx,
       });
+    });
+  });
+
+  test("a kept public page is indexable again", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seedTeamWorkspace(tx);
+      await tx
+        .update(page)
+        .set({ accessType: "public", password: null })
+        .where(eq(page.id, s.keptPage.id));
+
+      await downgradeWorkspaceToFree({
+        ctx: {
+          workspace: s.ws,
+          actor: { type: "system", job: "stripe-subscription-deleted" },
+          db: tx,
+        },
+      });
+
+      const kept = await tx
+        .select()
+        .from(page)
+        .where(eq(page.id, s.keptPage.id))
+        .get();
+      expect(kept).toMatchObject({ accessType: "public", allowIndex: true });
     });
   });
 

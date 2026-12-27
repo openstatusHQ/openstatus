@@ -29,12 +29,12 @@ import (
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 
 	// otelz "go.opentelemetry.io/contrib/bridges/otelzerolog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otlploghttp "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
-	"go.opentelemetry.io/otel/log/global"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 func shouldSample(event map[string]any) bool {
@@ -255,7 +255,7 @@ func main() {
 		}
 	}()
 
-	global.SetLoggerProvider(logProvider)
+	otel.SetLoggerProvider(logProvider)
 	slog.SetDefault(otelslog.NewLogger("openstatus-checker"))
 	httpClient := &http.Client{
 		Timeout: 45 * time.Second,

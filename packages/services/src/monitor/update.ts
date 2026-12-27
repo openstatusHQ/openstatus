@@ -6,8 +6,10 @@ import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
 import type { Monitor } from "../types";
+import { emitEvent, emitEvents } from "../webhook/emit";
 import { heartbeatConfigChanged, syncHeartbeatDeadline } from "./heartbeat";
 import {
+  assertDegradedWithinTimeout,
   assertHeartbeatNotPublic,
   assertSchedulingWithinPlan,
   dropStoredRetiredRegions,
@@ -72,6 +74,16 @@ export async function updateMonitorConfig(args: {
       );
     }
     assertHeartbeatNotPublic(existing, input.public);
+    // Either field may arrive alone: the other one is the stored value.
+    if (input.timeout !== undefined || input.degradedAfter !== undefined) {
+      assertDegradedWithinTimeout({
+        timeout: input.timeout ?? existing.timeout,
+        degradedAfter:
+          input.degradedAfter !== undefined
+            ? input.degradedAfter
+            : existing.degradedAfter,
+      });
+    }
     const regions =
       input.regions === undefined
         ? undefined
@@ -144,6 +156,10 @@ export async function updateMonitorConfig(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
 
     return selectMonitorSchema.parse(updated);
@@ -230,6 +246,10 @@ export async function updateMonitorGeneral(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
 
     return selectMonitorSchema.parse(updated);
   });
@@ -261,6 +281,10 @@ export async function updateMonitorRetry(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -289,6 +313,10 @@ export async function updateMonitorFollowRedirects(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
@@ -323,6 +351,10 @@ export async function updateMonitorOtel(args: {
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -338,6 +370,14 @@ export async function updateMonitorResponseTime(args: {
       tx,
       id: input.id,
       workspaceId: ctx.workspace.id,
+    });
+    // An omitted threshold keeps the stored one, so that is what is checked.
+    assertDegradedWithinTimeout({
+      timeout: input.timeout,
+      degradedAfter:
+        input.degradedAfter !== undefined
+          ? input.degradedAfter
+          : existing.degradedAfter,
     });
     const updated = await tx
       .update(monitor)
@@ -355,6 +395,10 @@ export async function updateMonitorResponseTime(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
@@ -441,5 +485,13 @@ export async function bulkUpdateMonitors(args: {
         after: await monitorAuditSnapshot(updated),
       });
     }
+    await emitEvents(
+      tx,
+      ctx,
+      updatedRows.map(({ id }) => ({
+        type: "monitor.updated" as const,
+        data: { monitor: String(id) },
+      })),
+    );
   });
 }

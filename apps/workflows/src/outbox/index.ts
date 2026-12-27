@@ -8,8 +8,10 @@ import {
 } from "@openstatus/outbox";
 
 import {
+  attachAlertEventHandler,
   attachMonitorNotificationHandler,
   attachPageUpdateHandlers,
+  attachWebhookHandlers,
 } from "./handlers";
 
 const logtape = getLogger(["workflow", "outbox"]);
@@ -22,19 +24,31 @@ const logger: OutboxLogger = {
   error: (message, properties) => logtape.error(message, properties),
 };
 
-export type Lane = "alerts" | "fanout" | "subscribers" | "hooks";
+export type Lane =
+  | "alerts"
+  | "fanout"
+  | "subscribers"
+  | "hooks"
+  | "webhooks"
+  | "ingest";
 export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
- * `fanout` is the only lane that polls: its rows are written by mutations
- * outside workflows. The fan-out handler wakes `subscribers` (email) and
- * `hooks` (webhook, Slack) in process for the rows it writes.
+ * `fanout`, `webhooks` and `ingest` poll: their rows are written outside
+ * workflows, `ingest`'s by the alert ingest route in apps/server. `alerts` is
+ * woken by the transition and polls as a backstop: its deadline is minutes,
+ * and the minute drain waits for every lane. The fan-out
+ * handler wakes `subscribers` (email) and `hooks` (webhook, Slack) in process
+ * for the rows it writes. `webhooks` carries both the webhook-event fan-out and
+ * the deliveries it writes, and POSTs to customer URLs like `hooks`.
  */
 export const LANES = {
-  alerts: { batch: 20, concurrency: 5 },
+  alerts: { batch: 20, concurrency: 5, pollMs: 5_000 },
   fanout: { batch: 5, concurrency: 5, pollMs: 5_000 },
   subscribers: { batch: 100, concurrency: 2 },
   hooks: { batch: 50, concurrency: 10 },
+  webhooks: { batch: 50, concurrency: 10, pollMs: 5_000 },
+  ingest: { batch: 20, concurrency: 5, pollMs: 5_000 },
 } satisfies Record<Lane, LaneConfig>;
 
 /**
@@ -48,14 +62,15 @@ let instance: WorkflowsOutbox | null = null;
 
 /**
  * Takes the client as an argument so importing this module opens no connection.
- * `alerts` delivers the monitor alerts of `monitor-outbox` workspaces;
- * `checker/outbox.ts` still delivers everyone else's.
+ * `checker/outbox.ts` still drains the alerts left in `notification_outbox`.
  */
 export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   if (instance) return instance;
   instance = createOutbox<Lane>({ db, lanes: LANES, logger });
   attachPageUpdateHandlers(instance);
   attachMonitorNotificationHandler(instance);
+  attachWebhookHandlers(instance);
+  attachAlertEventHandler(instance);
   return instance;
 }
 

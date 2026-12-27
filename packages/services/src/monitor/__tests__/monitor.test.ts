@@ -675,6 +675,46 @@ describe("list / get", () => {
       expect(teamItems.find((m) => m.id === row.id)).toBeUndefined();
     });
   });
+
+  test("returns each monitor's open and latest outages, newest first", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const createHttpMonitor = (name: string) =>
+        createMonitor({
+          ctx,
+          input: {
+            name: `${TEST_PREFIX}-${name}`,
+            jobType: "http",
+            url: "https://example.com",
+            method: "GET",
+            headers: [],
+            assertions: [],
+            active: true,
+          },
+        });
+      const busy = await createHttpMonitor("outages-busy");
+      const quiet = await createHttpMonitor("outages-quiet");
+      const jan = new Date("2026-01-01T00:00:00Z");
+      const feb = new Date("2026-02-01T00:00:00Z");
+      const mar = new Date("2026-03-01T00:00:00Z");
+      const workspaceId = teamWorkspaceId;
+      await tx.insert(monitorIncidentTable).values([
+        { workspaceId, monitorId: busy.id, startedAt: jan, resolvedAt: jan },
+        { workspaceId, monitorId: busy.id, startedAt: feb },
+        { workspaceId, monitorId: busy.id, startedAt: mar, resolvedAt: mar },
+        { workspaceId, monitorId: quiet.id, startedAt: jan, resolvedAt: jan },
+      ]);
+
+      const { items } = await listMonitors({
+        ctx,
+        input: { limit: 1000, offset: 0, order: "desc" },
+      });
+      const startedAt = (id: number) =>
+        items.find((m) => m.id === id)?.incidents.map((i) => i.startedAt);
+      expect(startedAt(busy.id)).toEqual([mar, feb]);
+      expect(startedAt(quiet.id)).toEqual([jan]);
+    });
+  });
 });
 
 // `totalSize` is derived from the page length whenever that is unambiguous,

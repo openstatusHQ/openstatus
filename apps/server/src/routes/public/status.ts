@@ -5,6 +5,9 @@ import { endTime, setMetric, startTime } from "hono/timing";
 
 const logger = getLogger("api-server");
 import { Status, Tracker } from "@openstatus/tracker";
+import { cacheThrough } from "@openstatus/upstash";
+
+import { env } from "@/env";
 
 import { cacheKeys } from "../../libs/cache-keys";
 import { redis } from "../../libs/clients";
@@ -17,29 +20,24 @@ status.get("/:slug", async (c) => {
   try {
     const { slug } = c.req.param();
 
+    let cached = true;
+    const load = async () => {
+      cached = false;
+      startTime(c, "database");
+      const inputs = await getPublicPageStatusInputs({ slug });
+      endTime(c, "database");
+      return inputs ? new Tracker(inputs).currentStatus : Status.Unknown;
+    };
+
     // Only public pages are ever written under this prefix, so a hit needs no
     // access check; a page made private can stay cached for up to the 60s TTL.
-    const cache = await redis.get(cacheKeys.pageStatus(slug));
+    const status = env.UPSTASH_REDIS_REST_URL
+      ? await cacheThrough(redis, cacheKeys.pageStatus(slug), 60, load, {
+          shouldCache: (value) => value !== Status.Unknown,
+        })
+      : await load();
 
-    if (cache) {
-      setMetric(c, "OpenStatus-Cache", "HIT");
-      return c.json({ status: cache });
-    }
-
-    startTime(c, "database");
-
-    const inputs = await getPublicPageStatusInputs({ slug });
-
-    endTime(c, "database");
-
-    if (!inputs) {
-      return c.json({ status: Status.Unknown });
-    }
-
-    const tracker = new Tracker(inputs);
-
-    const status = tracker.currentStatus;
-    await redis.set(cacheKeys.pageStatus(slug), status, { ex: 60 }); // 1m cache
+    if (cached) setMetric(c, "OpenStatus-Cache", "HIT");
 
     return c.json({ status });
   } catch (e) {

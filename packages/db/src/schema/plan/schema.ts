@@ -69,6 +69,8 @@ export const limitsSchema = z.object({
    * Other limits
    */
   "slack-agent": z.boolean().prefault(false),
+  "webhook-endpoints": z.number().prefault(10),
+  "environment-variables": z.number().prefault(100),
 });
 
 export type Limits = z.infer<typeof limitsSchema>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { Info, Lock } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -8,12 +9,14 @@ import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 
+import { InlineControlGroup } from "@/components/common/inline/control";
 import { NoteDismissible } from "@/components/common/note/dismissible";
 import { Note, NoteButton } from "@/components/common/note/note";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
 } from "@/components/content/billing/overlay";
 import {
@@ -187,11 +190,7 @@ export function Client() {
           )}
         </SectionHeaderRow>
         {!isLimited ? (
-          <Text as="div">
-            {source === "outages"
-              ? "Availability from outages"
-              : `Check success from ${source}`}{" "}
-            over the{" "}
+          <InlineControlGroup>
             <PeriodSelect
               value={periodMonths}
               limit={historyLimit}
@@ -200,14 +199,15 @@ export function Client() {
                 setSearchParams({ period: next, month: null })
               }
             />
-            . Months and days in UTC.
-          </Text>
+            <HighlightSelect value={threshold} onValueChange={setThreshold} />
+          </InlineControlGroup>
         ) : null}
         {!isLimited ? (
-          <Text as="div" tone="muted">
-            {threshold === null ? null : "Highlighting months "}
-            <HighlightSelect value={threshold} onValueChange={setThreshold} />.
-            Kept in this browser.
+          <Text as="div" tone="muted" size="sm">
+            {source === "outages"
+              ? "Availability from outages."
+              : `Check success from ${source}.`}{" "}
+            Months and days in UTC. The highlight is kept in this browser.
           </Text>
         ) : null}
         {!isLimited ? (
@@ -221,7 +221,7 @@ export function Client() {
                   "I'm interested in a report across all my monitors. What I need: ",
               }}
             >
-              <NoteButton variant="default">Tell us what you need</NoteButton>
+              <NoteButton variant="outline">Tell us what you need</NoteButton>
             </FormDialogSupportContact>
           </NoteDismissible>
         ) : null}
@@ -253,9 +253,9 @@ export function Client() {
       <Section id="history-overview">
         {isLimited ? (
           <BillingOverlayContainer>
-            <Section aria-hidden inert>
-              {overview}
-            </Section>
+            <BillingOverlayContent>
+              <Stack gap="4">{overview}</Stack>
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

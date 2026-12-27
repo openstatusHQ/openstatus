@@ -31,6 +31,7 @@ test("Get Test Workspace", async () => {
     updatedAt: expect.any(Date),
     createdAt: expect.any(Date),
     endsAt: null,
+    downgrade: null,
   });
 });
 

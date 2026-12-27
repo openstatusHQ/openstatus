@@ -188,7 +188,7 @@ export function FormPagerDuty({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

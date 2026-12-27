@@ -37,11 +37,6 @@ import { LANES, type Lane } from "./index";
 // the real store claims it, the real fan-out expands it, the real loader reads
 // each delivery, and only the senders are fakes.
 
-// Resolved once for the file: the mutations read the flag from the env.
-const processEnv: Record<string, string | undefined> = process.env;
-const savedFeatures = processEnv.OPENSTATUS_FEATURES;
-processEnv.OPENSTATUS_FEATURES = "subscriber-outbox";
-
 const TEST_PREFIX = "wf-outbox-page-update-e2e";
 
 let ctx: ServiceContext;
@@ -58,24 +53,12 @@ const AHEAD_MS = 10 * 60_000;
 /**
  * The real store, limited to this suite's workspace: other suites may have
  * committed `page_update.*` rows in the same database, and this one must not
- * deliver them. Theirs are handed straight back. Backoffs are pushed
- * `AHEAD_MS` out.
+ * deliver them. Backoffs are pushed `AHEAD_MS` out.
  */
 function suiteStore(): Store {
-  const real = createStore(db);
+  const real = createStore(db, { workspaceIds: [workspaceId] });
   return {
     ...real,
-    async claim(args) {
-      const rows = await real.claim(args);
-      const foreign = rows.filter((r) => r.workspaceId !== workspaceId);
-      if (foreign.length > 0) {
-        await real.release(
-          foreign.map((r) => r.id),
-          args.workerId,
-        );
-      }
-      return rows.filter((r) => r.workspaceId === workspaceId);
-    },
     reschedule(entries, workerId) {
       return real.reschedule(
         entries.map((e) => ({
@@ -239,8 +222,6 @@ afterAll(async () => {
   if (pageIds.length > 0) {
     await db.delete(page).where(inArray(page.id, pageIds));
   }
-  if (savedFeatures === undefined) delete processEnv.OPENSTATUS_FEATURES;
-  else processEnv.OPENSTATUS_FEATURES = savedFeatures;
 });
 
 describe("subscriber notifications through the outbox", () => {
