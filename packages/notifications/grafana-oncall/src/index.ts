@@ -1,4 +1,7 @@
-import type { NotificationContext } from "@openstatus/notification-base";
+import type {
+  EscalationNotificationContext,
+  NotificationContext,
+} from "@openstatus/notification-base";
 import { safeFetch } from "@openstatus/utils";
 
 import { GrafanaOncallPayload, GrafanaOncallSchema } from "./schema";
@@ -134,6 +137,36 @@ export const sendTest = async (props: { webhookUrl: string }) => {
   } catch (err) {
     console.log(err);
     return false;
+  }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { "grafana-oncall": config } = GrafanaOncallSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+
+  const event = GrafanaOncallPayload.parse({
+    alert_uid: `escalation_run:${ctx.runId}:${ctx.nodeId}`,
+    title: ctx.title,
+    message: ctx.message,
+    state: "alerting",
+    link_to_upstream_details: "https://www.openstatus.dev/app/",
+  });
+
+  const res = await safeFetch(config.webhookUrl, {
+    method: "POST",
+    body: JSON.stringify(event),
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Failed to send Grafana OnCall escalation: ${res.status} ${res.statusText}`,
+    );
   }
 };
 

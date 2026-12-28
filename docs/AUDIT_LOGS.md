@@ -72,6 +72,8 @@ fixed 14-day window in `listAuditLogs`.
 | `alert_source` | `create` `update` `delete` | `token` `previousToken` `signingSecret` | `update` covers a token rotation |
 | `alert` | `create` `update` | | an alert opened, or resolved by its sender or by expiry; repeats and raw events are not audited |
 | `alert_event` | `create` | | replays only; received events are not audited |
+| `escalation_path` | `create` `update` `delete` | | |
+| `escalation_run` | `create` `update` | | |
 | `notification` | `create` `update` `delete` | `data` | the provider config holds webhook URLs and API keys |
 | `webhook_endpoint` | `create` `update` `delete` | `url` `secret` `previousSecret` | `update` covers a rotation and a disable, by a member or by the delivery side |
 | `webhook_delivery` | `create` | | replays and test sends only; a delivery from an event's fan-out has no actor |

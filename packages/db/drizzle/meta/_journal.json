@@ -750,6 +750,13 @@
       "when": 1797965555226,
       "tag": "0106_brainy_kronos",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1798031855156,
+      "tag": "0107_loud_firestar",
+      "breakpoints": true
     }
   ]
 }

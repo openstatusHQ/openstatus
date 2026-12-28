@@ -16,6 +16,7 @@ RUN \
     --mount=type=bind,target=apps/external-status/package.json,source=apps/external-status/package.json \
     --mount=type=bind,target=packages/assertions/package.json,source=packages/assertions/package.json \
     --mount=type=bind,target=packages/db/package.json,source=packages/db/package.json \
+    --mount=type=bind,target=packages/escalation/package.json,source=packages/escalation/package.json \
     --mount=type=bind,target=packages/emails/package.json,source=packages/emails/package.json \
     --mount=type=bind,target=packages/importers/package.json,source=packages/importers/package.json \
     --mount=type=bind,target=packages/locales/package.json,source=packages/locales/package.json \

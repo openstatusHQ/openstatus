@@ -37,8 +37,13 @@ const row: ClaimedRow<AlertEventProcessPayload> = {
   createdAt: 0,
 };
 
-function handler(deps: Partial<AlertEventHandlerDeps> = {}) {
-  return createAlertEventHandler({
+function handler(
+  deps: Partial<AlertEventHandlerDeps> = {},
+  outbox: { wake: (lane: "ingest" | "escalations") => void } = {
+    wake: vi.fn(),
+  },
+) {
+  return createAlertEventHandler(outbox, {
     process: vi.fn(),
     markFailed: vi.fn(async () => {}),
     reportDead: vi.fn(),
@@ -49,13 +54,16 @@ function handler(deps: Partial<AlertEventHandlerDeps> = {}) {
 function deliver(
   process: AlertEventHandlerDeps["process"],
   deps: Partial<AlertEventHandlerDeps> = {},
+  outbox: { wake: (lane: "ingest" | "escalations") => void } = {
+    wake: vi.fn(),
+  },
 ) {
-  return handler({ process, ...deps }).deliver?.(row, undefined, ctx);
+  return handler({ process, ...deps }, outbox).deliver?.(row, undefined, ctx);
 }
 
 describe("attachAlertEventHandler", () => {
   test("attaches the kind on the ingest lane", () => {
-    const outbox = { handle: vi.fn() };
+    const outbox = { handle: vi.fn(), wake: vi.fn() };
     attachAlertEventHandler(outbox, {
       process: vi.fn(),
       markFailed: vi.fn(),
@@ -72,12 +80,43 @@ describe("alert event", () => {
   const result = { opened: 1, updated: 0, resolved: 0, ignored: 0 };
 
   test("a processed event is delivered", async () => {
+    const wake = vi.fn();
     const process = vi.fn(async () => ({
       status: "processed" as const,
       result,
     }));
-    expect(await deliver(process)).toEqual({ status: "delivered" });
+    expect(await deliver(process, {}, { wake })).toEqual({
+      status: "delivered",
+    });
     expect(process).toHaveBeenCalledWith({ eventId: 11 });
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  test("wakes escalations when escalationsStarted is positive", async () => {
+    const wake = vi.fn();
+    const process = vi.fn(async () => ({
+      status: "processed" as const,
+      result,
+      escalationsStarted: 2,
+    }));
+    expect(await deliver(process, {}, { wake })).toEqual({
+      status: "delivered",
+    });
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledWith("escalations");
+  });
+
+  test("does not wake escalations when escalationsStarted is 0", async () => {
+    const wake = vi.fn();
+    const process = vi.fn(async () => ({
+      status: "processed" as const,
+      result,
+      escalationsStarted: 0,
+    }));
+    expect(await deliver(process, {}, { wake })).toEqual({
+      status: "delivered",
+    });
+    expect(wake).not.toHaveBeenCalled();
   });
 
   test("a failed event settles: a retry would not map it either", async () => {
