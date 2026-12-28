@@ -234,7 +234,7 @@ Lets the assistant tell the openstatus team when something did not work: a tool 
 |-------------------|------|---------|
 | `submit_feedback` | any | Send a `message` to the openstatus team, with an optional `type` (`bug`, `feature`, `question`, `security`, `demo`), the `tool` it is about and a `blocker` flag. Stored with the workspace and the user behind the credential, so it needs OAuth or an API key created in the dashboard. Capped at 10 submissions per credential per hour. |
 
-The MCP client gates every tool call behind your approval — the server does not gate again. Each tool also carries [MCP annotations](https://modelcontextprotocol.io/specification/server/tools#tool-annotations) (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so well-behaved clients can decide whether to confirm, cache, or surface differently.
+The MCP client gates every tool call behind your approval — the server does not gate again. Each tool also carries a display `title` (mirrored in `annotations.title`) and [MCP annotations](https://modelcontextprotocol.io/specification/server/tools#tool-annotations) (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so well-behaved clients can decide whether to confirm, cache, or surface differently.
 
 ### Resources
 
