@@ -92,7 +92,7 @@ func TestGuardBlocksGRPCToLoopback(t *testing.T) {
 
 	checker.BlockPrivateTargetsForTest(t)
 
-	got, err := checker.CheckGRPC(5000, addr, "", checker.GRPCTLSModePlaintext, nil)
+	got, err := checker.CheckGRPC(context.Background(), 5000, addr, "", checker.GRPCTLSModePlaintext, nil)
 	if err == nil {
 		t.Fatalf("CheckGRPC() = %+v, want an error", got)
 	}
@@ -104,7 +104,7 @@ func TestGuardBlocksGRPCToLoopback(t *testing.T) {
 func TestGuardBlocksICMPToLoopback(t *testing.T) {
 	checker.BlockPrivateTargetsForTest(t)
 
-	if _, err := checker.PingICMP(1000, "127.0.0.1"); !errors.Is(err, checker.ErrPrivateTarget) {
+	if _, err := checker.PingICMP(context.Background(), 1000, "127.0.0.1"); !errors.Is(err, checker.ErrPrivateTarget) {
 		t.Errorf("PingICMP() error = %v, want ErrPrivateTarget", err)
 	}
 }

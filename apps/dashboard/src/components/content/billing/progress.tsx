@@ -19,7 +19,8 @@ export function BillingProgress({ label, value, max }: BillingProgressProps) {
             /{new Intl.NumberFormat("de-DE").format(max)}
           </div>
         </div>
-        <Progress value={(value / max) * 100} />
+        {/* Over the limit after a downgrade: above 100 the bar renders empty. */}
+        <Progress value={Math.min((value / max) * 100, 100)} />
       </div>
     </div>
   );

@@ -11,11 +11,6 @@ import { TRPCReactProvider } from "@/lib/trpc/client";
 
 import { defaultMetadata } from "./metadata";
 
-const cal = LocalFont({
-  src: "../../public/fonts/CalSans-SemiBold.ttf",
-  variable: "--font-cal-sans",
-});
-
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -32,21 +27,6 @@ const commitMono = LocalFont({
       path: "../../public/fonts/CommitMono-400-Regular.woff2",
       weight: "400",
       style: "normal",
-    },
-    {
-      path: "../../public/fonts/CommitMono-400-Italic.woff2",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../../public/fonts/CommitMono-700-Regular.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../../public/fonts/CommitMono-700-Italic.woff2",
-      weight: "700",
-      style: "italic",
     },
   ],
   variable: "--font-commit-mono",
@@ -67,7 +47,6 @@ export default function RootLayout({
         className={cn(
           geistSans.variable,
           geistMono.variable,
-          cal.variable,
           commitMono.variable,
           "antialiased",
         )}

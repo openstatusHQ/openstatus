@@ -32,15 +32,15 @@ import {
 import { FormDescriptionLead } from "@/components/content/form/fields";
 import { FormRoot } from "@/components/content/form/layout";
 import { FormCardItem } from "@/components/content/form/layout";
+import {
+  OptionList,
+  type OptionListItem,
+} from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   EmptyStateContainer,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
-import {
-  CheckboxTree,
-  type CheckboxTreeItem,
-} from "@/components/ui/checkbox-tree";
 
 const headerSchema = z.object({
   key: z.string().min(1, "Key is required"),
@@ -132,7 +132,7 @@ export function FormSubscriber({
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   /** When true, channel type is locked (editing an existing subscriber). */
   editMode?: boolean;
@@ -313,7 +313,7 @@ export function FormSubscriber({
             <FormCardSeparator />
             <FormCardContent>
               <FormItem>
-                <FormLabel>Request Headers</FormLabel>
+                <FormLabel>Request headers</FormLabel>
                 <FormDescription>
                   Custom headers to include in every webhook request.
                 </FormDescription>
@@ -361,7 +361,7 @@ export function FormSubscriber({
                     onClick={() => append({ key: "", value: "" })}
                   >
                     <Add />
-                    Add Header
+                    Add header
                   </Button>
                 </Stack>
                 <FormMessage />
@@ -376,14 +376,17 @@ export function FormSubscriber({
             name="componentIds"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Page Components</FormLabel>
+                <FormLabel>Page components</FormLabel>
                 <FormDescription>
                   Leave empty to notify for the entire page. Select components
                   to only notify on matching reports.
                 </FormDescription>
                 {items.length ? (
                   <FormControl>
-                    <CheckboxTree
+                    <OptionList
+                      noun="components"
+                      // empty means the whole page, which an explicit "all" would not
+                      selectAll={false}
                       items={items}
                       value={field.value ?? []}
                       onValueChange={field.onChange}

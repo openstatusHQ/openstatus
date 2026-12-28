@@ -2,8 +2,8 @@ import { db, eq } from "@openstatus/db";
 import {
   monitorIncidentTable,
   monitor,
-  notificationOutbox,
   notificationTrigger,
+  outbox,
 } from "@openstatus/db/src/schema";
 import {
   createMonitor,
@@ -24,6 +24,7 @@ import {
 } from "vitest";
 
 import { env } from "../env";
+import { createAlertOutbox } from "../test/alert-outbox";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
 import { providerToFunction } from "./utils";
@@ -66,10 +67,7 @@ afterEach(async () => {
     .delete(notificationTrigger)
     .where(eq(notificationTrigger.monitorId, monitorId))
     .run();
-  await db
-    .delete(notificationOutbox)
-    .where(eq(notificationOutbox.monitorId, monitorId))
-    .run();
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db
     .delete(monitorIncidentTable)
     .where(eq(monitorIncidentTable.monitorId, monitorId))
@@ -174,6 +172,8 @@ describe("updateStatus audit failures", () => {
     // Retrying this transition is useless — the region status is already
     // written, so the retry takes the fast path and sends nothing.
     expect(res.status).toBe(200);
+    // The route only writes the outbox row; no consumer runs in a test.
+    await createAlertOutbox(workspaceId).drain("alerts");
     expect(sendAlert).toHaveBeenCalledTimes(1);
 
     const rows = await db

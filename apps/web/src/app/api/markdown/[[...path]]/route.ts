@@ -1,13 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { notFoundMarkdown } from "@/content/agent-recovery";
+import {
+  notFoundMarkdown,
+  statusDirectoryGoneMarkdown,
+} from "@/content/agent-recovery";
 import { convertMdxToMarkdown } from "@/content/convert";
 import { generateOssFriendsMarkdown } from "@/content/oss-friends";
-import {
-  generateStatusComponentMarkdown,
-  generateStatusDetailMarkdown,
-  generateStatusIndexMarkdown,
-} from "@/content/status-markdown";
 import { resolveContent } from "@/content/utils/resolve";
 
 export const runtime = "nodejs"; // Need fs access for content loading
@@ -36,15 +34,15 @@ export async function GET(
     const { path: pathSegments } = await params;
     const pathname = pathSegments ? `/${pathSegments.join("/")}` : "/";
 
-    const statusMd = await resolveStatusMarkdown(pathSegments);
-    if (statusMd != null) {
-      return new NextResponse(statusMd, {
-        status: 200,
+    // The `/status` directory was removed; see `app/status/[[...path]]`.
+    if (pathSegments?.[0] === "status") {
+      return new NextResponse(statusDirectoryGoneMarkdown(), {
+        status: 410,
         headers: {
           ...MARKDOWN_HEADERS,
-          "Cache-Control":
-            "public, max-age=60, s-maxage=60, stale-while-revalidate=300",
-          "X-Content-Source": "status",
+          "Cache-Control": "public, max-age=3600, s-maxage=86400",
+          "X-Robots-Tag": "noindex",
+          "X-Content-Source": "gone",
         },
       });
     }
@@ -106,27 +104,6 @@ export async function GET(
     console.error("Error serving markdown:", error);
     return new NextResponse("Internal Server Error", { status: 500 });
   }
-}
-
-async function resolveStatusMarkdown(
-  pathSegments: string[] | undefined,
-): Promise<string | null> {
-  if (!pathSegments || pathSegments.length === 0) return null;
-  if (pathSegments[0] !== "status") return null;
-  if (pathSegments.length === 1) {
-    return generateStatusIndexMarkdown();
-  }
-  if (pathSegments.length === 2) {
-    const slug = pathSegments[1];
-    if (!slug) return null;
-    return generateStatusDetailMarkdown(slug);
-  }
-  if (pathSegments.length === 3) {
-    const [, slug, component] = pathSegments;
-    if (!slug || !component) return null;
-    return generateStatusComponentMarkdown(slug, component);
-  }
-  return null;
 }
 
 // Only allow GET requests

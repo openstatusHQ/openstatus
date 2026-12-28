@@ -16,7 +16,7 @@ export function FeedbackTrigger({
       variant="ghost"
       size="sm"
       className={cn(
-        "group text-muted-foreground hover:text-foreground data-[state=open]:text-foreground gap-0 px-2 text-sm hover:bg-transparent",
+        "group text-muted-foreground hover:text-foreground data-[state=open]:text-foreground h-7 gap-0 px-2 text-sm hover:bg-transparent pointer-coarse:h-11",
         className,
       )}
       {...props}

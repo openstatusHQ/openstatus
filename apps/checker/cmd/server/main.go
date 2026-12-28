@@ -29,12 +29,12 @@ import (
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 
 	// otelz "go.opentelemetry.io/contrib/bridges/otelzerolog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otlploghttp "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
-	"go.opentelemetry.io/otel/log/global"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 func shouldSample(event map[string]any) bool {
@@ -236,9 +236,17 @@ func main() {
 		sdklog.WithResource(res),
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 	)
-	defer logProvider.Shutdown(ctx)
+	defer func() {
+		// ctx is already cancelled by the time main returns; use a fresh bounded
+		// context so final Axiom logs still flush.
+		logShutdownCtx, logShutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer logShutdownCancel()
+		if err := logProvider.Shutdown(logShutdownCtx); err != nil {
+			log.Error().Err(err).Msg("failed to shutdown log provider")
+		}
+	}()
 
-	global.SetLoggerProvider(logProvider)
+	otel.SetLoggerProvider(logProvider)
 	slog.SetDefault(otelslog.NewLogger("openstatus-checker"))
 	httpClient := &http.Client{
 		Timeout: 45 * time.Second,
@@ -284,8 +292,9 @@ func main() {
 	})
 
 	httpServer := &http.Server{
-		Addr:    fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
-		Handler: router,
+		Addr:              fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	go func() {

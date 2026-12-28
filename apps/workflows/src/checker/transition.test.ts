@@ -2,7 +2,7 @@ import { and, count, db, eq, isNull } from "@openstatus/db";
 import {
   auditLog,
   monitorTransition,
-  notificationOutbox,
+  outbox,
   monitorIncidentTable,
   monitor,
   monitorStatusTable,
@@ -13,9 +13,12 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import {
+  type MonitorNotificationPayload,
+  monitorSubjectKey,
+} from "@openstatus/services/notification";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { drainOutbox } from "./outbox";
 import {
   applyStatusTransition,
   evaluateTransition,
@@ -33,6 +36,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db.delete(auditLog).where(eq(auditLog.workspaceId, workspaceId)).run();
   await db.delete(monitor).where(eq(monitor.workspaceId, workspaceId)).run();
 });
@@ -48,6 +52,17 @@ async function makeMonitor(regionCount: number, withNotification = true) {
     await linkNotificationToMonitor(notif.id, row.id);
   }
   return { monitorId: row.id, regions };
+}
+
+/** The alerts enqueued for a monitor, oldest first. */
+async function alertsOf(monitorId: number) {
+  const rows = await db
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(eq(outbox.subjectKey, monitorSubjectKey(monitorId)))
+    .orderBy(outbox.id)
+    .all();
+  return rows.map((row) => row.payload as MonitorNotificationPayload);
 }
 
 async function seedRegionStatus(
@@ -80,7 +95,6 @@ function transitionInput(
     status: "error" as const,
     cronTimestamp,
     deadlineSeconds: DEADLINE_SECONDS,
-    rolloutPct: 100,
   };
 }
 
@@ -277,7 +291,6 @@ describe("fast path", () => {
       status: "active",
       cronTimestamp: now - 60_000,
       deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 100,
     });
 
     expect(stale.kind).toBe("unchanged");
@@ -319,12 +332,7 @@ describe("replay", () => {
       .all();
     expect(incidents[0]?.total).toBe(1);
 
-    const outbox = await db
-      .select({ total: count() })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(outbox[0]?.total).toBe(1);
+    expect(await alertsOf(monitorId)).toHaveLength(1);
   });
 
   test("re-evaluating a landed transition writes no second audit row", async () => {
@@ -386,7 +394,6 @@ describe("recovery", () => {
       status: "active",
       cronTimestamp: down + 60_000,
       deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 100,
     });
 
     expect(recovery.kind).toBe("evaluated");
@@ -406,12 +413,8 @@ describe("recovery", () => {
       .all();
     expect(open[0]?.total).toBe(0);
 
-    const events = await db
-      .select({ eventType: notificationOutbox.eventType })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(events.map((row) => row.eventType).sort()).toEqual([
+    const events = await alertsOf(monitorId);
+    expect(events.map((alert) => alert.eventType)).toEqual([
       "alert",
       "recovery",
     ]);
@@ -429,7 +432,6 @@ describe("recovery", () => {
       status: "active",
       cronTimestamp: down + 60_000,
       deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 100,
     });
 
     if (opened.kind !== "evaluated") throw new Error("expected a transition");
@@ -499,12 +501,7 @@ describe("concurrency", () => {
       .all();
     expect(incidents[0]?.total).toBe(1);
 
-    const outbox = await db
-      .select({ total: count() })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(outbox[0]?.total).toBe(1);
+    expect(await alertsOf(monitorId)).toHaveLength(1);
 
     const monitorRow = await db
       .select({ status: monitor.status })
@@ -535,7 +532,6 @@ describe("degraded", () => {
       status: "degraded",
       cronTimestamp: down + 60_000,
       deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 100,
     });
 
     expect(degraded.kind).toBe("evaluated");
@@ -544,20 +540,13 @@ describe("degraded", () => {
     expect(degraded.outboxRows.length).toBe(1);
     expect(degraded.incidentId).not.toBe(null);
 
-    const events = await db
-      .select({
-        eventType: notificationOutbox.eventType,
-        incidentId: notificationOutbox.incidentId,
-      })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(events.map((row) => row.eventType).sort()).toEqual([
+    const events = await alertsOf(monitorId);
+    expect(events.map((alert) => alert.eventType)).toEqual([
       "alert",
       "degraded",
     ]);
     // the degraded row captured the incident before it was resolved
-    for (const row of events) expect(row.incidentId).not.toBe(null);
+    for (const alert of events) expect(alert.incidentId).not.toBe(null);
 
     const open = await db
       .select({ total: count() })
@@ -570,63 +559,5 @@ describe("degraded", () => {
       )
       .all();
     expect(open[0]?.total).toBe(0);
-  });
-});
-
-describe("rollout gate", () => {
-  test("a row written outside the rollout is not redelivered when the gate opens", async () => {
-    const { monitorId, regions } = await makeMonitor(1);
-
-    const result = await applyStatusTransition({
-      monitorId,
-      region: regions[0],
-      status: "error",
-      cronTimestamp: Date.now(),
-      deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 0,
-    });
-
-    expect(result.kind).toBe("evaluated");
-    if (result.kind !== "evaluated") return;
-    expect(result.transitioned).toBe(true);
-
-    const rows = await db
-      .select()
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(rows.length).toBe(1);
-    expect(rows[0]?.deliveryStatus).toBe("settled");
-    expect(rows[0]?.outcome).toBe("inline");
-
-    // The inline sender already delivered this one; opening the gate must not
-    // make the drainer claim it a second time.
-    const summary = await drainOutbox({
-      timeoutMs: 100,
-      rolloutPct: 100,
-      monitorIds: [monitorId],
-    });
-    expect(summary.claimed).toBe(0);
-  });
-
-  test("a row written inside the rollout is claimable", async () => {
-    const { monitorId, regions } = await makeMonitor(1);
-
-    await applyStatusTransition({
-      monitorId,
-      region: regions[0],
-      status: "error",
-      cronTimestamp: Date.now(),
-      deadlineSeconds: DEADLINE_SECONDS,
-      rolloutPct: 100,
-    });
-
-    const rows = await db
-      .select()
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorId))
-      .all();
-    expect(rows[0]?.deliveryStatus).toBe("pending");
-    expect(rows[0]?.outcome).toBe(null);
   });
 });

@@ -1,6 +1,5 @@
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -8,9 +7,10 @@ import {
 } from "@openstatus/ui/components/ui/dialog";
 import { useIsMobile } from "@openstatus/ui/hooks/use-mobile";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { Link } from "@/components/common/link/link";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ContactForm, type FormValues } from "./form";
@@ -26,9 +26,10 @@ export function FormDialogSupportContact({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const isMobile = useIsMobile();
   const trpc = useTRPC();
   const { data: user } = useQuery(trpc.user.get.queryOptions());
@@ -41,7 +42,7 @@ export function FormDialogSupportContact({
           {children}
         </DialogTrigger>
       ) : null}
-      <DialogContent>
+      <DialogContentScroll>
         <DialogHeader>
           <DialogTitle>Support</DialogTitle>
           <DialogDescription>
@@ -72,7 +73,7 @@ export function FormDialogSupportContact({
             setOpen(false);
           }}
         />
-      </DialogContent>
+      </DialogContentScroll>
     </Dialog>
   );
 }

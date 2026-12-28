@@ -2,9 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { monitorMaintenanceWindowModes } from "@openstatus/db/src/schema/monitor_maintenance_windows/constants";
-import { Grid } from "@openstatus/ui/components/custom/grid";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -16,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { RadioGroupItem } from "@openstatus/ui/components/ui/radio-group";
-import { isTRPCClientError } from "@trpc/client";
 import { addHours } from "date-fns";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -36,6 +33,7 @@ import {
   OptionCardRadioGroup,
   OptionCardText,
 } from "@/components/content/form/option-card";
+import { OptionList } from "@/components/content/form/option-list";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
 import {
   EmptyStateContainer,
@@ -45,6 +43,8 @@ import {
   maintenanceWindowModeDescriptions,
   maintenanceWindowModeLabels,
 } from "@/data/maintenance-windows.client";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z
   .object({
@@ -68,7 +68,7 @@ export function FormMaintenanceWindow({
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit" | "defaultValue"> & {
   defaultValues?: Partial<FormValues>;
-  monitors: { id: number; name: string; url: string }[];
+  monitors: MonitorOption[];
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -100,8 +100,7 @@ export function FormMaintenanceWindow({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: (error) =>
-            isTRPCClientError(error) ? error.message : "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -239,32 +238,15 @@ export function FormMaintenanceWindow({
                   Every selected monitor is in maintenance for the whole window.
                 </FormDescription>
                 {monitors.length ? (
-                  <Grid gap="2">
-                    {monitors.map((monitor) => {
-                      const id = `window-monitor-${monitor.id}`;
-                      return (
-                        <OptionCard key={monitor.id} htmlFor={id}>
-                          <Checkbox
-                            id={id}
-                            checked={field.value.includes(monitor.id)}
-                            onCheckedChange={(next) =>
-                              field.onChange(
-                                next === true
-                                  ? [...field.value, monitor.id]
-                                  : field.value.filter((v) => v !== monitor.id),
-                              )
-                            }
-                          />
-                          <OptionCardText>
-                            <Text weight="medium">{monitor.name}</Text>
-                            <Text size="xs" tone="muted" font="mono" truncate>
-                              {monitor.url}
-                            </Text>
-                          </OptionCardText>
-                        </OptionCard>
-                      );
-                    })}
-                  </Grid>
+                  <FormControl>
+                    <OptionList
+                      noun="monitors"
+                      mono
+                      items={toMonitorOptions(monitors)}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    />
+                  </FormControl>
                 ) : (
                   <EmptyStateContainer>
                     <EmptyStateTitle>No monitors found</EmptyStateTitle>

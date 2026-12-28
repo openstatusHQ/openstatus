@@ -6,8 +6,8 @@ import { calendarDate } from "@/data/monitor-history.client";
 export const HISTORY_PERIODS = [3, 6, 12, 24] as const;
 export type HistoryPeriod = (typeof HISTORY_PERIODS)[number];
 
-/** Months shown when none is picked: a year, or all the plan keeps. */
-export const defaultHistoryPeriod = (limit: number) => Math.min(limit, 12);
+/** Months shown when none is picked: six, or all the plan keeps. Mirrors `getUptimeHistory`. */
+export const defaultHistoryPeriod = (limit: number) => Math.min(limit, 6);
 
 /** Months the history spans: the picked period capped at the plan, a year without history. */
 export const historyPeriodMonths = (period: number | null, limit: number) =>

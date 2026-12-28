@@ -56,7 +56,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             </h1>
             <p className="font-commit-mono text-muted-foreground">
               Communicate incidents, prove uptime, and monitor every endpoint
-              from 28 regions. Open source. Free to start.
+              from 27 regions. Open source. Free to start.
             </p>
             <p className="font-commit-mono text-muted-foreground">
               Coming from{" "}

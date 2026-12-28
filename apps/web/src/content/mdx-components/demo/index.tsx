@@ -3,6 +3,7 @@ import { AlertDemo } from "./alert";
 import { AssertionsDemo } from "./assertions";
 import { AuditDemo, StatusReportDemo } from "./audit";
 import { ComponentsDemo } from "./components";
+import { EnvironmentVariablesDemo } from "./environment-variables";
 import { ImportDemo } from "./import";
 import { IncidentDemo, PostmortemDemo } from "./incident";
 import {
@@ -43,6 +44,7 @@ const demos = {
   regions: RegionsDemo,
   assertions: AssertionsDemo,
   "private-location": PrivateLocationDemo,
+  "environment-variables": EnvironmentVariablesDemo,
   timing: TimingDemo,
   logs: LogsDemo,
   incident: IncidentDemo,

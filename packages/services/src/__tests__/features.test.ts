@@ -5,7 +5,7 @@ import { type Feature, isFeatureEnabled, requireFeature } from "../features";
 import type { Workspace } from "../types";
 
 const none = new Set<string>();
-// No feature is registered right now; cast a placeholder to exercise the logic.
+// A placeholder outside the registry, so the logic is tested apart from it.
 const feature = "test-feature" as Feature;
 
 describe("isFeatureEnabled", () => {
@@ -16,6 +16,14 @@ describe("isFeatureEnabled", () => {
   test("env override enables it for every workspace", () => {
     expect(
       isFeatureEnabled({ id: 987654321 }, feature, new Set([feature])),
+    ).toBe(true);
+  });
+
+  test("gcp-regions is enabled for workspace 1 only by default", () => {
+    expect(isFeatureEnabled({ id: 1 }, "gcp-regions", none)).toBe(true);
+    expect(isFeatureEnabled({ id: 2 }, "gcp-regions", none)).toBe(false);
+    expect(
+      isFeatureEnabled({ id: 2 }, "gcp-regions", new Set(["gcp-regions"])),
     ).toBe(true);
   });
 });

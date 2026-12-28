@@ -15,7 +15,7 @@ export async function getPublicSubscriptionPage(args: {
   input: PublicPageInput;
   visitor: PageVisitor;
   db?: DB;
-}): Promise<{ id: number } | null> {
+}): Promise<{ id: number; workspaceId: number } | null> {
   const input = PublicPageInput.parse(args.input);
   const db = getReadDb(dbOnlyContext(args.db));
 
@@ -39,5 +39,5 @@ export async function getPublicSubscriptionPage(args: {
       "This page does not accept email subscriptions.",
     );
   }
-  return { id: page.id };
+  return { id: page.id, workspaceId: workspace.data.id };
 }

@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request replaces the run of the previous one. Pushes to
+# main each get their own group, so none is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     name: 🔍 Check
@@ -45,6 +51,12 @@ jobs:
 
       - name: 🧰 Agent tool lists
         run: pnpm check:agent-tools
+
+      - name: 🧾 Audit log table
+        run: pnpm check:audit-logs
+
+      - name: 📨 Event tables
+        run: pnpm check:events
 
       - name: 📡 RPC maps
         run: pnpm check:rpc

@@ -5,8 +5,8 @@ import {
   monitorIncidentTable,
   monitorMaintenanceWindow,
   monitorStatusTable,
-  notificationOutbox,
   notificationTrigger,
+  outbox,
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
@@ -33,6 +33,7 @@ import {
 } from "vitest";
 
 import { env } from "../env";
+import { createAlertOutbox } from "../test/alert-outbox";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
 import { providerToFunction } from "./utils";
@@ -72,6 +73,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   const monitors = await db
     .select({ id: monitor.id })
     .from(monitor)
@@ -81,10 +83,6 @@ afterAll(async () => {
     await db
       .delete(notificationTrigger)
       .where(eq(notificationTrigger.monitorId, id))
-      .run();
-    await db
-      .delete(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, id))
       .run();
     await db
       .delete(monitorIncidentTable)
@@ -164,12 +162,13 @@ function postError(monitorId: number, cronTimestamp = Date.now()) {
   return post(monitorId, "error", cronTimestamp);
 }
 
-function post(
+/** The route only writes the outbox row; no consumer runs in a test, so drain it here. */
+async function post(
   monitorId: number,
   status: "error" | "active",
   cronTimestamp = Date.now(),
 ) {
-  return checkerRoute.request("/updateStatus", {
+  const res = await checkerRoute.request("/updateStatus", {
     method: "POST",
     headers: {
       Authorization: `Basic ${cronSecret}`,
@@ -183,6 +182,8 @@ function post(
       statusCode: status === "error" ? 500 : 200,
     }),
   });
+  await createAlertOutbox(workspaceId).drain("alerts");
+  return res;
 }
 
 async function stateOf(monitorId: number) {

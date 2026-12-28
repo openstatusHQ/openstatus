@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Pause, Schedule, Trend } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
@@ -14,6 +15,7 @@ import { useQueryStates } from "nuqs";
 import React, { useEffect } from "react";
 import { toast } from "sonner";
 
+import { InlineControlGroup } from "@/components/common/inline/control";
 import { ChartAreaLatency } from "@/components/content/chart/area-latency";
 import { ChartAreaTimingPhases } from "@/components/content/chart/area-timing-phases";
 import { ChartBarPings } from "@/components/content/chart/bar-pings";
@@ -50,6 +52,7 @@ import { GlobalUptimeSection } from "@/components/metric/global-uptime/section";
 import { HeartbeatSection } from "@/components/metric/heartbeat/section";
 import { PopoverQuantile } from "@/components/popovers/popover-quantile";
 import { PopoverResolution } from "@/components/popovers/popover-resolution";
+import { ShareImageDialog } from "@/components/share/share-image-dialog";
 import {
   HEARTBEAT_WINDOW_DAYS,
   downtimeSince,
@@ -64,6 +67,7 @@ import {
 } from "@/data/metrics.client";
 import { periodToFromDate, periodToInterval } from "@/data/metrics.client";
 import type { RegionMetric } from "@/data/region-metrics";
+import { shareUrl } from "@/lib/share/options";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { searchParamsParsers } from "./search-params";
@@ -249,9 +253,35 @@ export function Client() {
           </SectionHeader>
           {isHeartbeat ? null : (
             <SectionHeaderActions>
-              <ButtonReset
-                only={["period", "regions", "percentile", "interval"]}
-              />
+              <Stack direction="row" gap="2">
+                <ButtonReset
+                  only={["period", "regions", "percentile", "interval"]}
+                />
+                <ShareImageDialog
+                  name={monitor.name}
+                  images={[
+                    {
+                      value: "uptime",
+                      label: "Uptime",
+                      url: shareUrl(`/api/share/monitor/${id}`, {
+                        card: "uptime",
+                        period: effectivePeriod,
+                        regions: selectedRegions?.join(","),
+                      }),
+                    },
+                    {
+                      value: "latency",
+                      label: "Latency",
+                      url: shareUrl(`/api/share/monitor/${id}`, {
+                        card: "latency",
+                        period: effectivePeriod,
+                        regions: selectedRegions?.join(","),
+                        interval,
+                      }),
+                    },
+                  ]}
+                />
+              </Stack>
             </SectionHeaderActions>
           )}
         </SectionHeaderRow>
@@ -278,13 +308,13 @@ export function Client() {
           </>
         ) : (
           <>
-            <Text as="div">
-              <DropdownPeriod /> including{" "}
+            <InlineControlGroup>
+              <DropdownPeriod />
               <CommandRegion
                 regions={monitor.regions}
                 privateLocations={monitor.privateLocations}
               />
-            </Text>
+            </InlineControlGroup>
             <GlobalUptimeSection
               metrics={metrics}
               isLoading={isMetricsLoading}
@@ -315,7 +345,7 @@ export function Client() {
                     }
                   >
                     {isCopied ? <Check /> : <Copy />}
-                    Copy Heartbeat URL
+                    Copy heartbeat URL
                   </Button>
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/monitors/${id}/edit#heartbeat`}>
@@ -415,12 +445,14 @@ export function Client() {
                 Response time across the selected regions
               </SectionDescription>
             </SectionHeader>
-            <Text as="div">
-              The <DropdownPercentile />{" "}
-              <PopoverQuantile>quantile</PopoverQuantile> within a{" "}
-              <DropdownInterval />{" "}
-              <PopoverResolution>resolution</PopoverResolution>
-            </Text>
+            <InlineControlGroup>
+              <DropdownPercentile />
+              <DropdownInterval />
+              <Text tone="muted" size="sm">
+                About <PopoverQuantile>quantiles</PopoverQuantile> and{" "}
+                <PopoverResolution>resolution</PopoverResolution>
+              </Text>
+            </InlineControlGroup>
             {noData ? (
               <ChartEmpty>
                 <EmptyStateMedia>
@@ -473,9 +505,7 @@ export function Client() {
               </SectionDescription>
             </SectionHeader>
             <SectionToolbar>
-              <Text as="div">
-                Latency spread over the <DropdownPeriod />
-              </Text>
+              <DropdownPeriod />
               <RegionsLegend degradedAfter={monitor.degradedAfter} />
             </SectionToolbar>
             {isRegionTimelineError ? (

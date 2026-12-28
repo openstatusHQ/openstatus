@@ -15,6 +15,8 @@ import (
 	"github.com/openstatushq/openstatus/apps/checker/request"
 )
 
+var httpJobRetryBudget = backoff.DefaultMaxElapsedTime
+
 func ProtoNumberAssertionToComparator(assertion v1.NumberComparator) (request.NumberComparator, error) {
 	switch assertion {
 	case v1.NumberComparator_NUMBER_COMPARATOR_EQUAL:
@@ -69,7 +71,7 @@ func httpFailureMessage(res checker.Response, statusOK bool) string {
 func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region string) (*HttpPrivateRegionData, error) {
 
 	retry := monitor.Retry
-	if retry == 0 {
+	if retry <= 0 {
 		retry = 3
 	}
 
@@ -125,8 +127,11 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 	op := func() (*HttpPrivateRegionData, error) {
 		called++
 		res, err := checker.Http(ctx, requestClient, req)
+		if ctx.Err() != nil {
+			return nil, backoff.Permanent(ctx.Err())
+		}
 		if err != nil {
-			return nil, fmt.Errorf("unable to ping: %w", err)
+			return nil, backoff.Permanent(fmt.Errorf("unable to ping: %w", err))
 		}
 		lastRes = res
 
@@ -139,59 +144,59 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			return nil, fmt.Errorf("error while parsing headers %s: %w", req.URL, err)
 		}
 		status := statusCode(res.Status)
-		// Only use default 2xx check if no status assertions exist
-		// If status assertions are configured, let them determine success
-		hasStatusAssertions := len(monitor.StatusCodeAssertions) > 0
-		isSuccessful := status.IsSuccessful()
-		if hasStatusAssertions {
-			isSuccessful = true // Start with true, assertions will override
-		}
-
-		if len(monitor.HeaderAssertions) > 0 {
-			headersAsString, err := json.Marshal(res.Headers)
-			if err != nil {
-				return nil, fmt.Errorf("error while parsing headers %s: %w", req.URL, err)
+		isSuccessful := false
+		if res.Error == "" {
+			// Only use default 2xx check if no status assertions exist
+			// If status assertions are configured, let them determine success
+			hasStatusAssertions := len(monitor.StatusCodeAssertions) > 0
+			isSuccessful = status.IsSuccessful()
+			if hasStatusAssertions {
+				isSuccessful = true // Start with true, assertions will override
 			}
-			for _, assertion := range monitor.HeaderAssertions {
 
-				a, err := ProtoStringAssertionToComparator(assertion.Comparator)
-				if err != nil {
-					return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
+			if len(monitor.HeaderAssertions) > 0 {
+				headersAsString := string(headersBytes)
+				for _, assertion := range monitor.HeaderAssertions {
+
+					a, err := ProtoStringAssertionToComparator(assertion.Comparator)
+					if err != nil {
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing header assertion comparator: %w", err))
+					}
+					assert := assertions.HeaderTarget{
+						Comparator: a,
+						Target:     assertion.Target,
+						Key:        assertion.Key,
+					}
+					isSuccessful = isSuccessful && assert.HeaderEvaluate(headersAsString)
 				}
-				assert := assertions.HeaderTarget{
-					Comparator: a,
-					Target:     assertion.Target,
-					Key:        assertion.Key,
-				}
-				isSuccessful = isSuccessful && assert.HeaderEvaluate(string(headersAsString))
 			}
-		}
 
-		if len(monitor.StatusCodeAssertions) > 0 {
-			for _, assertion := range monitor.StatusCodeAssertions {
-				a, err := ProtoNumberAssertionToComparator(assertion.Comparator)
-				if err != nil {
-					return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
-				}
+			if len(monitor.StatusCodeAssertions) > 0 {
+				for _, assertion := range monitor.StatusCodeAssertions {
+					a, err := ProtoNumberAssertionToComparator(assertion.Comparator)
+					if err != nil {
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing status code assertion comparator: %w", err))
+					}
 
-				assert := assertions.StatusTarget{
-					Comparator: a,
-					Target:     assertion.Target,
+					assert := assertions.StatusTarget{
+						Comparator: a,
+						Target:     assertion.Target,
+					}
+					isSuccessful = isSuccessful && assert.StatusEvaluate(int64(res.Status))
 				}
-				isSuccessful = isSuccessful && assert.StatusEvaluate(int64(res.Status))
 			}
-		}
-		if len(monitor.BodyAssertions) > 0 {
-			for _, assertion := range monitor.BodyAssertions {
-				a, err := ProtoStringAssertionToComparator(assertion.Comparator)
-				if err != nil {
-					return nil, fmt.Errorf("error while parsing header assertion comparator: %w", err)
+			if len(monitor.BodyAssertions) > 0 {
+				for _, assertion := range monitor.BodyAssertions {
+					a, err := ProtoStringAssertionToComparator(assertion.Comparator)
+					if err != nil {
+						return nil, backoff.Permanent(fmt.Errorf("error while parsing body assertion comparator: %w", err))
+					}
+					assert := assertions.StringTargetType{
+						Comparator: a,
+						Target:     assertion.Target,
+					}
+					isSuccessful = isSuccessful && assert.StringEvaluate(res.Body)
 				}
-				assert := assertions.StringTargetType{
-					Comparator: a,
-					Target:     assertion.Target,
-				}
-				isSuccessful = isSuccessful && assert.StringEvaluate(res.Body)
 			}
 		}
 
@@ -219,8 +224,8 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 		}
 
 		if isSuccessful {
-			if req.DegradedAfter != 0 && res.Latency > req.DegradedAfter {
-				data.Body = res.Body
+			if requestStatus == "degraded" {
+				data.Body = checker.TruncateBody(res.Body, checker.MaxStoredBodyBytes)
 			}
 		} else {
 			data.Error = 1
@@ -228,17 +233,17 @@ func (jr jobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region
 			// Mark the recorded response as errored so OTel emits the error counter
 			// for non-2xx / failed assertions, matching the public checker.
 			lastRes.Error = "Error"
-			if called < int(retry) {
-				return nil, fmt.Errorf("unable to ping: %v with status %v", res, res.Status)
+			if called < int(retry) && !res.Permanent {
+				return nil, fmt.Errorf("unable to ping %s: %s", req.URL, data.Message)
 			}
 		}
 
 		return &data, nil
 	}
 
-	resp, err := backoff.Retry(ctx, op, backoff.WithMaxTries(uint(retry)), backoff.WithBackOff(backoff.NewExponentialBackOff()))
+	resp, err := backoff.Retry(ctx, op, backoff.WithMaxTries(uint(retry)), backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxElapsedTime(httpJobRetryBudget))
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		if err != nil && lastRes.Error == "" {
 			lastRes.Error = err.Error()
 		}

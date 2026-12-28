@@ -32,16 +32,13 @@ export function runSentryCron(
   return {
     cronCompleted: async () => {
       Sentry.captureCheckIn({ checkInId, monitorSlug, status: "ok" });
-      await Sentry.flush();
     },
     cronFailed: async () => {
       Sentry.captureCheckIn({ checkInId, monitorSlug, status: "error" });
-      await Sentry.flush();
     },
   };
 }
 
 export async function reportBackgroundError(message: string): Promise<void> {
   Sentry.captureMessage(message, "error");
-  await Sentry.flush();
 }

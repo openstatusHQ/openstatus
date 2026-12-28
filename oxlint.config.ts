@@ -41,7 +41,7 @@ const BASE_IMPORTS = {
         "@react-spring/*",
       ],
       message:
-        'CSS transitions only; there is no animation library in this repo. See DESIGN.md "Motion".',
+        'CSS transitions only; there is no animation library in this repo. See docs/DESIGN.md "Motion".',
     },
     {
       group: [
@@ -64,6 +64,11 @@ const COLUMN_DEF_PATH = {
   importNames: ["ColumnDef"],
   message:
     "Define table columns in `components/data-table/<name>/columns.tsx`, not inline.",
+};
+const LUCIDE_PATTERN = {
+  group: ["lucide-react", "lucide-react/**"],
+  message:
+    "Import from `@openstatus/icons`, which the ICON_SET build switches to Nucleo. Add a missing icon to both sets there.",
 };
 // Viewer ids and dashboard user ids share a numeric space, so the status
 // page serves `statusPageAppRouter` and nothing else.
@@ -174,6 +179,32 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/dashboard/src/**/*.ts", "apps/dashboard/src/**/*.tsx"],
+      excludeFiles: ["**/data-table/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            ...BASE_IMPORTS,
+            paths: [...BASE_PATHS, COLUMN_DEF_PATH],
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
+          },
+        ],
+      },
+    },
+    {
+      files: ["apps/dashboard/src/**/data-table/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: BASE_PATHS,
+            patterns: [...BASE_IMPORTS.patterns, LUCIDE_PATTERN],
+          },
+        ],
+      },
+    },
+    {
       files: ["apps/status-page/src/**/*.ts", "apps/status-page/src/**/*.tsx"],
       excludeFiles: ["**/data-table/**"],
       rules: {
@@ -251,6 +282,31 @@ export default defineConfig({
       rules: { "no-restricted-imports": "off" },
     },
     {
+      // The outbox writes its own SQL with the helpers `@openstatus/db`
+      // re-exports but never holds a client: every function is handed its
+      // handle. So the helpers are allowed and the `db` value stays banned.
+      files: ["packages/outbox/src/**"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              ...BASE_PATHS.filter((path) => path.name !== "@openstatus/db"),
+              {
+                name: "@openstatus/db",
+                importNames: ["db"],
+                allowTypeImports: true,
+                message:
+                  "The outbox package takes the handle it runs on; import the client's type only.",
+              },
+            ],
+            patterns: BASE_IMPORTS.patterns,
+          },
+        ],
+      },
+    },
+    {
       // Tests legitimately use `any` for spies/fixtures.
       files: ["**/*.test.ts", "**/__tests__/**"],
       rules: {
@@ -281,6 +337,27 @@ export default defineConfig({
                 group: ["@logtape/*"],
                 message:
                   "logtape breaks Edge builds, and @openstatus/services stays Edge-safe. Use `console.warn`.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // @openstatus/services runs the adapter, so it stays Edge-safe too.
+      files: ["packages/alert-adapter/src/**/*.ts"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: BASE_PATHS,
+            patterns: [
+              ...BASE_IMPORTS.patterns,
+              {
+                group: ["node:*"],
+                message:
+                  "@openstatus/alert-adapter must stay runtime-agnostic: no node built-ins. Use Web Crypto.",
               },
             ],
           },
@@ -329,7 +406,7 @@ export default defineConfig({
       },
     },
     {
-      // Locked files compose kit parts (DESIGN.md "Where things live"). The
+      // Locked files compose kit parts (docs/DESIGN.md "Where things live"). The
       // kit folders and the files that cannot use them are excluded.
       files: [
         "apps/dashboard/src/**/*.tsx",
@@ -348,6 +425,7 @@ export default defineConfig({
         "apps/*/src/app/**/route.tsx",
         "apps/*/src/app/**/opengraph-image.tsx",
         "apps/web/src/app/api/og/**",
+        "apps/dashboard/src/app/api/share/**",
         "**/*.test.tsx",
         "apps/*/src/test/**",
       ],
@@ -363,6 +441,14 @@ export default defineConfig({
         "openstatus/no-db-barrel-in-client": "error",
         "openstatus/no-text-link-as-child": "error",
       },
+    },
+    {
+      // server data reaches a route's client through the query cache
+      files: [
+        "apps/dashboard/src/app/**/*.tsx",
+        "apps/dashboard/src/app/**/*.ts",
+      ],
+      rules: { "openstatus/no-query-seed": "error" },
     },
   ],
 });

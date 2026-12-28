@@ -43,10 +43,6 @@ const resourcesFooterSection = {
       href: "/guides",
     },
     {
-      label: "External Status",
-      href: "/status",
-    },
-    {
       label: "OSS Friends",
       href: "/oss-friends",
     },
@@ -163,9 +159,14 @@ const toolingSection = {
   })),
 };
 
+// Statuspage leads: it is the comparison most visitors come for.
 const compareSection = {
   label: "Compare",
   items: getComparePages()
+    .sort(
+      (a, b) =>
+        Number(b.slug === "statuspage") - Number(a.slug === "statuspage"),
+    )
     .map((page) => ({
       label: page.metadata.title,
       href: `/compare/${page.slug}`,

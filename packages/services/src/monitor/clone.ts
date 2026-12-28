@@ -6,7 +6,9 @@ import { type ServiceContext, withTransaction } from "../context";
 import { InternalServiceError } from "../errors";
 import { assertWithinLimit } from "../limits";
 import type { Monitor } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
+  assertDegradedWithinTimeout,
   assertSchedulingWithinPlan,
   generateHeartbeatToken,
   getMonitorInWorkspace,
@@ -41,11 +43,15 @@ export async function cloneMonitor(args: {
     });
 
     if (source.jobType !== "heartbeat") {
-      assertSchedulingWithinPlan(ctx.workspace.limits, {
+      assertSchedulingWithinPlan(ctx.workspace, {
         periodicity: source.periodicity,
         regions: source.regions.split(",").filter(Boolean),
       });
     }
+
+    // A source saved before the rule existed must not produce a second
+    // monitor that breaks it.
+    assertDegradedWithinTimeout(source);
 
     const { id: _id, status: _status, ...rest } = source;
     const row = await tx
@@ -72,6 +78,10 @@ export async function cloneMonitor(args: {
       entityId: row.id,
       after: await monitorAuditSnapshot(row),
       metadata: { clonedFromMonitorId: source.id },
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.created",
+      data: { monitor: String(row.id) },
     });
 
     return selectMonitorSchema.parse(row);

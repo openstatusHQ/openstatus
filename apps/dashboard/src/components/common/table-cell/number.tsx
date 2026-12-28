@@ -34,7 +34,9 @@ export function TableCellNumber({
     unit?: string;
     empty?: string;
   }) {
-  const _value = Number(value);
+  // `Number(null)` is 0: a missing value is not a zero
+  const _value =
+    value === null || value === undefined || value === "" ? NaN : Number(value);
   if (Number.isNaN(_value)) {
     return (
       <TableCellEmpty

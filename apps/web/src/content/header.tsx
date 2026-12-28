@@ -9,9 +9,11 @@ import {
   SiteHeaderMenuTrigger,
 } from "@/components/content/site/header";
 import { headerLinks } from "@/data/content";
+import { APP_URL } from "@/lib/metadata/shared-metadata";
 
 import { CmdK } from "./cmdk";
 import { LogoWithContextMenu } from "./logo-with-context-menu";
+import { withRef } from "./mdx-components/actions";
 
 export function Header() {
   return (
@@ -32,7 +34,10 @@ export function Header() {
       <SiteHeaderLink href="/docs">Docs</SiteHeaderLink>
       <SiteHeaderLink href="/pricing">Pricing</SiteHeaderLink>
       <CmdK placement="desktop" />
-      <SiteHeaderLink href="https://app.openstatus.dev/login" tone="accent">
+      <SiteHeaderLink
+        href={withRef(`${APP_URL}/login`, "header")}
+        tone="accent"
+      >
         Dashboard
       </SiteHeaderLink>
     </SiteHeader>

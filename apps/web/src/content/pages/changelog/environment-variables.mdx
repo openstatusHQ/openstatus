@@ -1,0 +1,18 @@
+---
+title: "Environment variables"
+description: "Store a base URL or a token once and reference it in every monitor."
+image: "/assets/changelog/environment-variables.png"
+publishedAt: "2026-12-21"
+category: "monitoring"
+author: "openstatus"
+---
+
+Rotating a token used to mean editing every monitor that held it. Now the workspace stores it once as an environment variable, and monitors reference it as `{{KEY}}` in the URL, header values or request body. Type `{{` in the monitor form to pick a key.
+
+Change a value and every monitor picks it up: cloud checks within a minute, private locations within ten. An unknown key stays in the request as written, and the form warns about it.
+
+Terraform and CLI monitors can reference a variable too, since HCL and YAML pass `{{KEY}}` through untouched. To manage the variables themselves in Terraform, use the [`openstatus_environment_variable`](/docs/reference/terraform#openstatus_environment_variable) resource, available from provider version 0.10.0.
+
+Variables are not secrets yet: every workspace member can read a value, and the API returns it. Write-only secrets come later.
+
+Manage them under [**Environment Variables**](https://app.openstatus.dev/environment-variables), through the API, with Terraform, or over [MCP](/docs/reference/mcp-server#environment-variables), which never returns a value. See the [reference](/docs/reference/environment-variables) for details.

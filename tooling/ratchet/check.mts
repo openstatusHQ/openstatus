@@ -186,7 +186,7 @@ const METRICS: Record<string, Metric> = {
   immutability: {
     fix: "Do not reassign or mutate a prop, state or render-scope variable after render; use state.",
   },
-  // Design rules a line shows (DESIGN.md).
+  // Design rules a line shows (docs/DESIGN.md).
   "transition-all": {
     fix: "Name the properties: `transition-colors`, `transition-opacity`, `transition-transform`, or `transition-[opacity,transform]`.",
     files: UI,

@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
   FormSheetBody,
   FormSheetContent,
@@ -18,12 +18,12 @@ import {
   type SubmitPayload,
   type SubscriberFormValues,
 } from "@/components/forms/subscriber/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 type FormSheetSubscriberProps = {
   children?: React.ReactNode;
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   editMode?: boolean;
   title?: string;
@@ -42,15 +42,16 @@ export function FormSheetSubscriber({
   onSubmit,
   items,
   editMode = false,
-  title = "Add subscriber",
-  description = "Add an email or webhook subscriber. Partner starts receiving notifications immediately - no verification required.",
+  title = "Create subscriber",
+  description = "Create an email or webhook subscriber. Partner starts receiving notifications immediately - no verification required.",
   open: controlledOpen,
   onOpenChange,
   triggerProps,
 }: FormSheetSubscriberProps) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -78,7 +79,7 @@ export function FormSheetSubscriber({
         </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="subscriber-form">
-            Submit
+            {editMode ? "Submit" : "Create subscriber"}
           </Button>
         </FormSheetFooter>
       </FormSheetContent>

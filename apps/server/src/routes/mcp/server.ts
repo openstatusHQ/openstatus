@@ -6,6 +6,7 @@ import packageJson from "../../../package.json" with { type: "json" };
 import { registerPublicResources } from "./resources";
 import { registerAuditTools } from "./tools/audit";
 import { registerContentTools } from "./tools/content";
+import { registerEnvironmentVariableTools } from "./tools/environment-variable";
 import { registerFeedbackTools } from "./tools/feedback";
 import { registerIncidentTools } from "./tools/incident";
 import { registerMaintenanceTools } from "./tools/maintenance";
@@ -15,6 +16,7 @@ import { registerPageTools } from "./tools/page";
 import { registerPlaybookTools } from "./tools/playbook";
 import { registerPrivateLocationTools } from "./tools/private-location";
 import { registerStatusReportTools } from "./tools/status-report";
+import { registerWebhookTools } from "./tools/webhook";
 import { registerWorkspaceTools } from "./tools/workspace";
 
 type McpRegistrar = (server: McpServer, ctx: ServiceContext) => void;
@@ -55,7 +57,9 @@ export function createMcpServer(
   registerMaintenanceTools(server, ctx);
   registerPlaybookTools(server, ctx);
   registerMonitorTools(server, ctx);
+  registerEnvironmentVariableTools(server, ctx);
   registerNotificationTools(server, ctx);
+  registerWebhookTools(server, ctx);
   registerPrivateLocationTools(server, ctx);
   registerWorkspaceTools(server, ctx);
   registerAuditTools(server, ctx);

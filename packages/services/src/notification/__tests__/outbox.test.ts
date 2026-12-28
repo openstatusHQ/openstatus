@@ -86,11 +86,10 @@ async function insertRow(
   return row;
 }
 
-const claim = (workerId: string, rolloutPct = 100) =>
+const claim = (workerId: string) =>
   claimOutboxRows({
     workerId,
     limit: 20,
-    rolloutPct,
     leaseSeconds: 30,
     monitorIds: [monitorId],
   });
@@ -113,12 +112,6 @@ describe("claimOutboxRows", () => {
 
     // leased rows are not claimable by another worker
     expect(await claim("worker-b")).toEqual([]);
-  });
-
-  test("a rollout below the monitor's bucket claims nothing", async () => {
-    await insertRow();
-    expect(await claim("worker-a", monitorId % 100)).toEqual([]);
-    expect(await claim("worker-a", 100)).toHaveLength(1);
   });
 
   test("a rescheduled row waits for its next attempt", async () => {

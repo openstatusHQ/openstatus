@@ -60,11 +60,14 @@ export function BlockWrapper({
               isOpened ? "inset-x-0 bottom-0 h-12" : "inset-0",
             )}
           >
-            <CollapsibleTrigger asChild>
-              <Button variant="outline" size="sm">
-                Expand
-              </Button>
-            </CollapsibleTrigger>
+            {/* the outline fill is translucent in dark: an opaque backing keeps the rows from showing through */}
+            <span className="bg-background rounded-md">
+              <CollapsibleTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Expand
+                </Button>
+              </CollapsibleTrigger>
+            </span>
           </div>
         ) : null}
       </div>

@@ -1,4 +1,4 @@
-import { Events } from "@openstatus/analytics";
+import { type EventProps, Events, setupAnalytics } from "@openstatus/analytics";
 import {
   pageCardValues,
   pageConfigurationSchema,
@@ -39,6 +39,7 @@ import {
 } from "@openstatus/services/public-status-page";
 import { TRPCError } from "@trpc/server";
 import { endOfDay, startOfDay, subDays } from "date-fns";
+import { after } from "next/server.js";
 import { z } from "zod";
 
 import { visitorFromCtx } from "../lib/page-access";
@@ -211,6 +212,34 @@ async function fetchStatusDays(
       err,
     );
     return { timeZone: "UTC", rows: await readIn("UTC") };
+  }
+}
+
+/**
+ * Counts a status-page visitor's action against the page's workspace.
+ * `.meta({ track })` only runs on `protectedProcedure`, so these send by hand.
+ * The visitor is our customer's user: no profile, IP or user agent is sent.
+ */
+function trackVisitorEvent(
+  event: EventProps,
+  { workspaceId, ...props }: { workspaceId?: number } & Record<string, unknown>,
+) {
+  const send = async () => {
+    try {
+      const analytics = await setupAnalytics({
+        source: "status-page",
+        workspaceId: workspaceId ? String(workspaceId) : undefined,
+      });
+      await analytics.track({ ...props, ...event });
+    } catch (error) {
+      console.error(`Failed to track ${event.name}:`, error);
+    }
+  };
+  try {
+    after(send);
+  } catch {
+    // No request scope (tests, scripts): send without holding the caller.
+    void send();
   }
 }
 
@@ -1046,7 +1075,6 @@ export const statusPageRouter = createTRPCRouter({
     }),
 
   subscribe: publicProcedure
-    .meta({ track: Events.SubscribePage, trackProps: ["slug"] })
     .input(
       z.object({
         slug: z.string().toLowerCase(),
@@ -1112,6 +1140,13 @@ export const statusPageRouter = createTRPCRouter({
       await callVisitorVerb(() =>
         sendSubscriberVerification({ subscriber: subscription }),
       );
+
+      trackVisitorEvent(Events.SubscribePage, {
+        workspaceId: _page.workspaceId,
+        slug: opts.input.slug,
+        pageId: _page.id,
+        components: opts.input.subscribeComponents,
+      });
 
       return { id: subscription.id };
     }),
@@ -1197,7 +1232,6 @@ export const statusPageRouter = createTRPCRouter({
     }),
 
   verifyEmail: publicProcedure
-    .meta({ track: Events.VerifySubscribePage, trackProps: ["slug"] })
     .input(z.object({ slug: z.string().toLowerCase(), token: z.uuid() }))
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
@@ -1214,7 +1248,18 @@ export const statusPageRouter = createTRPCRouter({
           });
         }
 
-        return subscription;
+        const { workspaceId, newlyVerified, ...result } = subscription;
+        // Only the first acceptance counts: reopening the link is not a
+        // second verification.
+        if (newlyVerified) {
+          trackVisitorEvent(Events.VerifySubscribePage, {
+            workspaceId,
+            slug: opts.input.slug,
+            pageId: subscription.pageId,
+          });
+        }
+
+        return result;
       } catch (error) {
         if (error instanceof TRPCError) throw error;
         if (error instanceof Error) {

@@ -51,6 +51,7 @@ import {
   FormRadioCards,
   FormRadioCardsContact,
 } from "@/components/content/form/parts";
+import { canImport } from "@/components/forms/components/import-preview";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -75,11 +76,11 @@ function getPhaseCount(preview: ImportSummary, phase: string): number {
 
 const PHASE_LABELS: Record<string, string> = {
   monitors: "Monitors",
-  componentGroups: "Component Groups",
-  monitorGroups: "Monitor Groups",
+  componentGroups: "Component groups",
+  monitorGroups: "Monitor groups",
   sections: "Sections",
   components: "Components",
-  incidents: "Status Reports",
+  incidents: "Status reports",
   maintenances: "Maintenances",
   subscribers: "Subscribers",
 };
@@ -167,7 +168,7 @@ export function FormImport({
   }
 
   function submitAction(values: ImportFormValues) {
-    if (isPending || !previewMutation.data) return;
+    if (isPending || !canImport(previewMutation.data)) return;
 
     startTransition(async () => {
       try {
@@ -266,7 +267,7 @@ export function FormImport({
                   name="apiKey"
                   render={({ field }) => (
                     <FormCardItem span="sm:2">
-                      <FormLabel>API Key</FormLabel>
+                      <FormLabel>API key</FormLabel>
                       <FormControl>
                         <Input
                           type="password"
@@ -332,7 +333,7 @@ export function FormImport({
                     name="betterstackStatusPageId"
                     render={({ field }) => (
                       <FormCardItem span="sm:2">
-                        <FormLabel>Status Page ID (optional)</FormLabel>
+                        <FormLabel>Status page ID (optional)</FormLabel>
                         <FormControl>
                           <Input placeholder="e.g. 123456789" {...field} />
                         </FormControl>
@@ -386,7 +387,7 @@ export function FormImport({
                       name="checklyStatusPageId"
                       render={({ field }) => (
                         <FormCardItem span="sm:2">
-                          <FormLabel>Status Page ID (optional)</FormLabel>
+                          <FormLabel>Status page ID (optional)</FormLabel>
                           <FormControl>
                             <Input placeholder="e.g. 1a2b3c4d-..." {...field} />
                           </FormControl>
@@ -407,7 +408,7 @@ export function FormImport({
                 >
                   {previewMutation.isPending
                     ? "Loading preview..."
-                    : "Preview Import"}
+                    : "Preview import"}
                 </Button>
               </FormCardContent>
             </>
@@ -431,7 +432,14 @@ export function FormImport({
                   </Stack>
                 </Stack>
                 {previewMutation.data.errors.length > 0 ? (
-                  <Note color="error" size="sm">
+                  <Note
+                    color={
+                      previewMutation.data.status === "failed"
+                        ? "error"
+                        : "warning"
+                    }
+                    size="sm"
+                  >
                     <Warning />
                     <Text as="p" size="sm">
                       {previewMutation.data.errors.join(" ")}
@@ -468,7 +476,7 @@ export function FormImport({
                   render={({ field }) => (
                     <FormCardItem layout="row">
                       <Stack gap="0.5">
-                        <FormLabel>Status Reports & Maintenances</FormLabel>
+                        <FormLabel>Status reports & maintenances</FormLabel>
                         <FormDescription>
                           Import incidents as status reports and scheduled
                           maintenances.
@@ -531,12 +539,9 @@ export function FormImport({
           ) : null}
           <FormCardFooter>
             <Button
+              size="sm"
               type="submit"
-              disabled={
-                !previewMutation.data ||
-                isPending ||
-                previewMutation.data.errors.length > 0
-              }
+              disabled={isPending || !canImport(previewMutation.data)}
             >
               {isPending ? "Importing..." : "Import"}
             </Button>

@@ -71,7 +71,7 @@ func (h *privateLocationHandler) IngestTCP(ctx context.Context, req *connect.Req
 		ErrorMessage:  req.Msg.Message,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceTCP, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceTCP, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

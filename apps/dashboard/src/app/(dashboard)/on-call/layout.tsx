@@ -1,20 +1,43 @@
-import { AppPageMain } from "@/components/content/layout/app-page";
+import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
   AppHeaderActions,
   AppHeaderContent,
 } from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
-import { HydrateClient } from "@/lib/trpc/server";
+import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
 import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
+import { Tabs } from "./tabs";
 
 export default async function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const workspace = await getQueryClient().fetchQuery(
+    trpc.workspace.get.queryOptions(),
+  );
+
+  if (workspace.features.includes("alerts")) {
+    return (
+      <AppPage>
+        <AppHeader>
+          <AppHeaderContent>
+            <AppSidebarTrigger />
+            <Breadcrumb sources />
+          </AppHeaderContent>
+          <AppHeaderActions>
+            <NavActions />
+          </AppHeaderActions>
+        </AppHeader>
+        <Tabs />
+        <AppPageMain>{children}</AppPageMain>
+      </AppPage>
+    );
+  }
+
   return (
     <HydrateClient>
       <AppHeader>

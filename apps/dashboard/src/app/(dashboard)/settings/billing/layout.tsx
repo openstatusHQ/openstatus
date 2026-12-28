@@ -1,3 +1,4 @@
+import { Breadcrumb } from "@/app/(dashboard)/settings/breadcrumb";
 import { Tabs } from "@/app/(dashboard)/settings/tabs";
 import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
@@ -7,7 +8,6 @@ import {
 } from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 
-import { Breadcrumb } from "./breadcrumb";
 import { NavActions } from "./nav-actions";
 
 export default function Layout({ children }: { children: React.ReactNode }) {

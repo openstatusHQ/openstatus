@@ -133,6 +133,8 @@ On a password-protected page, append `?pw=your-secret-password` to read them. Fo
 
 A webhook subscriber receives a POST request for every status report and scheduled maintenance update. openstatus inspects the destination URL and emits a payload tailored to it.
 
+Webhook subscribers are for your status page's audience. To receive signed events in your own systems when a status report, maintenance, incident, monitor configuration, or other resource changes, use [webhooks](/docs/reference/webhooks) instead; the [event types](/docs/reference/webhooks#event-types) list every one.
+
 ### Slack
 
 A URL starting with `https://hooks.slack.com/services/` is treated as a Slack incoming webhook. The payload uses Slack [Block Kit](https://api.slack.com/block-kit) attachments — a colored header (red/yellow/green/blue by status), status and page fields, the update message, affected components, and footer links to view, manage, and unsubscribe.

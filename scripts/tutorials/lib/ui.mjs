@@ -61,7 +61,7 @@ export function createUi({ page, click, type, wait, expect }) {
     await wait(300);
   }
 
-  // A menu that stays open while options are toggled, like "Add Component".
+  // A menu that stays open while options are toggled, like "Add component".
   async function multiSelect(trigger, submenu, options) {
     await click(button(trigger));
     if (submenu) await click(page.getByRole("menuitem", { name: submenu }));

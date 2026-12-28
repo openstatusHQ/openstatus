@@ -29,6 +29,10 @@ tags:
     description: |
       Create, update, delete, and query monitors. Supports HTTP, TCP, and DNS monitor types
       with configurable check intervals, regions, assertions, and alerting thresholds.
+  - name: EnvironmentVariableService
+    description: |
+      Store values once per workspace and reference them as {{KEY}} in a monitor's URL,
+      header values and body. The value is filled in when the check runs. One variable per key.
   - name: StatusPageService
     description: |
       Manage public status pages with components, component groups, and email subscribers.
@@ -49,6 +53,14 @@ tags:
     description: |
       Read and write the team's playbooks: how they run incidents, write on the status
       page, schedule maintenance and write postmortems. One playbook per slug.
+  - name: WebhookService
+    description: |
+      Register webhook endpoints that receive the workspace's events, signed per Standard
+      Webhooks, and inspect and replay the deliveries sent to them.
+  - name: EventService
+    description: |
+      Read the workspace's events: what changed on status reports, maintenances and
+      incidents. The same envelope webhook endpoints receive.
   - name: MaintenanceService
     description: |
       Schedule maintenance windows for status page components. Subscribers can be

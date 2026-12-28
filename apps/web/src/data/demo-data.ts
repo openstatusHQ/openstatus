@@ -357,10 +357,6 @@ export const demo = {
       { label: "Status Reports", value: 37 },
       { label: "Maintenances", value: 3 },
       { label: "Subscribers", value: subscribers.email },
-      {
-        label: "Monitors",
-        value: components.filter((c) => !("external" in c)).length,
-      },
     ],
   },
   privateLocation: {
@@ -370,6 +366,16 @@ export const demo = {
       { name: "vpc-eu-west", ip: "10.0.4.12", seen: "2s ago" },
       { name: "office-berlin", ip: "192.168.1.40", seen: "5s ago" },
     ],
+  },
+  // The Checkout API monitor written with variables; filled in, `url` and
+  // `authorization` are `monitor.url` and its first header.
+  environment: {
+    variables: [
+      { key: "API_HOST", value: "api.piedpiper.dev" },
+      { key: "API_TOKEN", value: "••••••••" },
+    ],
+    url: "https://{{API_HOST}}/v1/checkout",
+    authorization: "Bearer {{API_TOKEN}}",
   },
 } as const;
 

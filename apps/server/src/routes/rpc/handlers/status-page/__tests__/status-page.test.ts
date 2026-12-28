@@ -1916,15 +1916,26 @@ describe("StatusPageService.RemoveComponent", () => {
         .get();
       expect(row).toBeDefined();
     } finally {
+      // Neither delete goes by the component id alone: once RemoveComponent
+      // has removed the row, SQLite can hand its id to another suite's insert.
       await db
         .delete(auditLog)
         .where(
           and(
+            eq(auditLog.workspaceId, 1),
             eq(auditLog.entityType, "page_component"),
             eq(auditLog.entityId, String(component.id)),
+            eq(auditLog.action, "page_component.delete"),
           ),
         );
-      await db.delete(pageComponent).where(eq(pageComponent.id, component.id));
+      await db
+        .delete(pageComponent)
+        .where(
+          and(
+            eq(pageComponent.id, component.id),
+            eq(pageComponent.name, component.name),
+          ),
+        );
     }
   });
 });
@@ -4151,6 +4162,52 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
     expect(res.status).toBe(403);
 
     await db.delete(page).where(eq(page.id, ws2Page.id));
+  });
+
+  test("a protected page on free can only turn public", async () => {
+    const kept = await db
+      .insert(page)
+      .values({
+        workspaceId: OTHER_WORKSPACE_ID,
+        title: `${TEST_PREFIX}-kept-pw`,
+        slug: `${TEST_PREFIX}-kept-pw-slug`,
+        description: "Kept private by a downgrade",
+        customDomain: "",
+        accessType: "password",
+        password: "old",
+        allowIndex: false,
+      })
+      .returning()
+      .get();
+    const stored = () =>
+      db.select().from(page).where(eq(page.id, kept.id)).get();
+    const headers = { "x-openstatus-key": String(OTHER_WORKSPACE_ID) };
+
+    const edit = await connectRequest(
+      "UpdateStatusPage",
+      {
+        id: String(kept.id),
+        accessType: "PAGE_ACCESS_TYPE_PASSWORD_PROTECTED",
+        password: "new",
+      },
+      headers,
+    );
+    expect(edit.status).toBe(403);
+    expect(await stored()).toMatchObject({ password: "old" });
+
+    const open = await connectRequest(
+      "UpdateStatusPage",
+      { id: String(kept.id), accessType: "PAGE_ACCESS_TYPE_PUBLIC" },
+      headers,
+    );
+    expect(open.status).toBe(200);
+    expect(await stored()).toMatchObject({
+      accessType: "public",
+      password: null,
+      allowIndex: true,
+    });
+
+    await db.delete(page).where(eq(page.id, kept.id));
   });
 
   test("returns 403 when updating with AUTHENTICATED on free plan", async () => {

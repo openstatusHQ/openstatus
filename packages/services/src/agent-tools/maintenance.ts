@@ -263,6 +263,7 @@ export const createMaintenanceTool: AgentTool<
         to: new Date(input.to),
         pageId: input.pageId,
         pageComponentIds: input.pageComponentIds ?? [],
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -344,6 +345,7 @@ export const addMaintenanceUpdateTool: AgentTool<
         maintenanceId: input.maintenanceId,
         message: input.message,
         date: input.date ? new Date(input.date) : undefined,
+        notify: input.notify,
       },
     });
     let notified = false;

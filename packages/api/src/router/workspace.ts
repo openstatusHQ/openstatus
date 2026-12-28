@@ -1,6 +1,7 @@
 import { Events } from "@openstatus/analytics";
 import { enabledFeatures } from "@openstatus/services";
 import {
+  getDowngradeGrace,
   getTrialDaysLeft,
   getWorkspaceUsage,
   updateWorkspaceName,
@@ -17,7 +18,8 @@ export const workspaceRouter = createTRPCRouter({
   // `limits` on every route, the counts only on two surfaces.
   // `trialDaysLeft` is derived here, not stored: it depends on "now".
   // `trial` skips Stripe and costs no read for a non-free
-  // workspace; the Checkout mutation re-checks with Stripe.
+  // workspace; the Checkout mutation re-checks with Stripe. `downgrade` reads
+  // only on the free plan too.
   get: protectedProcedure.query(async ({ ctx }) => ({
     ...ctx.workspace,
     trialDaysLeft: getTrialDaysLeft(ctx.workspace.trialEndsAt),
@@ -26,6 +28,7 @@ export const workspaceRouter = createTRPCRouter({
       email: ctx.user.email,
       stripe: false,
     }),
+    downgrade: await getDowngradeGrace({ ctx: toServiceCtx(ctx) }),
     features: enabledFeatures(ctx.workspace),
   })),
 

@@ -84,6 +84,8 @@ Delivers alerts to a specified Telegram chat.
 
 Sends HTTP POST requests to a custom endpoint with a JSON payload.
 
+This channel alerts on monitor state changes. To receive signed events in your own systems when a status report, maintenance, incident, monitor configuration, or other resource changes, use [webhooks](/docs/reference/webhooks) instead; the [event types](/docs/reference/webhooks#event-types) list every one.
+
 **Configuration:**
 
 - **URL** (required) — the endpoint URL to which the webhook payload will be sent.

@@ -1,5 +1,5 @@
 /**
- * Fails when the two tables in SCOPES.md drift from the code: the service
+ * Fails when the two tables in docs/SCOPES.md drift from the code: the service
  * verbs (from `requireScope(ctx, "<scope>")` calls) and the agent tools (from
  * each tool's `scope`). A row may annotate an entry in parentheses or after a
  * `;`; only the names before that are compared.
@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SCOPES_MD = join(REPO_ROOT, "SCOPES.md");
+const SCOPES_MD = join(REPO_ROOT, "docs/SCOPES.md");
 
 type ScopeMap = Map<string, Set<string>>;
 
@@ -87,7 +87,8 @@ function toolsInCode(): ScopeMap {
 
 function tableInDoc(md: string, heading: string): ScopeMap {
   const start = md.indexOf(heading);
-  if (start === -1) throw new Error(`SCOPES.md has no "${heading}" section`);
+  if (start === -1)
+    throw new Error(`docs/SCOPES.md has no "${heading}" section`);
   const next = md.indexOf("\n## ", start + heading.length);
   const section = md.slice(start, next === -1 ? undefined : next);
   const map: ScopeMap = new Map();
@@ -128,8 +129,8 @@ const problems = [
 ];
 
 if (problems.length > 0) {
-  console.error("SCOPES.md is out of date:");
+  console.error("docs/SCOPES.md is out of date:");
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log("SCOPES.md matches the code.");
+console.log("docs/SCOPES.md matches the code.");

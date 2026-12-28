@@ -5,13 +5,13 @@ import {
   pageSubscriberToPageComponent,
   selectPageSubscriberSchema,
 } from "@openstatus/db/src/schema";
-import { assertSafeUrl } from "@openstatus/utils";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ConflictError, ValidationError } from "../errors";
 import {
+  assertSafeWebhookUrl,
   assertSubscribersAllowed,
   loadPageForWorkspace,
   parseWorkspaceForContext,
@@ -61,7 +61,7 @@ export async function createPageSubscriber(args: {
   // String-only check (no DNS resolution) — a public name pointing at a
   // private address still passes. Delivery and test sends never follow redirects.
   if (input.channelType === "webhook") {
-    await assertSafeUrl(input.webhookUrl);
+    await assertSafeWebhookUrl(input.webhookUrl);
   }
 
   return withTransaction(ctx, async (tx) => {

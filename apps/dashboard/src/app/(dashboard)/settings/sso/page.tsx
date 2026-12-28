@@ -9,7 +9,6 @@ import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -20,6 +19,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { StepBadge } from "@/components/common/badge/step-badge";
+import { DialogContentScroll } from "@/components/common/overlay/dialog-content";
 import {
   FormCard,
   FormCardContent,
@@ -87,7 +87,7 @@ export default function Page() {
       <SectionGroup>
         <Section id="sso">
           <SectionHeader>
-            <SectionTitle>Single Sign-On</SectionTitle>
+            <SectionTitle>Single sign-on</SectionTitle>
             <SectionDescription>
               Only workspace owners can manage SSO.
             </SectionDescription>
@@ -120,7 +120,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="sso">
         <SectionHeader>
-          <SectionTitle>Single Sign-On</SectionTitle>
+          <SectionTitle>Single sign-on</SectionTitle>
           <SectionDescription>
             Let your team sign in through your identity provider with SAML.
             GitHub and Google stay available for everyone.
@@ -297,7 +297,7 @@ export default function Page() {
       />
 
       <Dialog open={disableOpen} onOpenChange={setDisableOpen}>
-        <DialogContent>
+        <DialogContentScroll>
           <DialogHeader>
             <DialogTitle>Disable SSO?</DialogTitle>
             <DialogDescription>
@@ -319,7 +319,7 @@ export default function Page() {
               Disable SSO
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </DialogContentScroll>
       </Dialog>
     </SectionGroup>
   );

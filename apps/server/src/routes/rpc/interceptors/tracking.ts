@@ -44,18 +44,40 @@ function incidentProps(message: Message): Record<string, string> {
   return { source: "api" };
 }
 
+// Which paid-for monitor features a create or update request sets, so their
+// adoption through the API (Terraform, CLI) is countable. Private locations
+// are not here: `private_location_ids` is read-only on the monitor messages.
+const MONITOR_FEATURE_PROPS = ["otel"];
+
+function monitorFeatures(monitor: Record<string, unknown>) {
+  const otel = monitor.openTelemetry as { endpoint?: unknown } | undefined;
+  return { otel: Boolean(otel?.endpoint) };
+}
+
+function nestedMonitor(message: unknown) {
+  if (typeof message !== "object" || message === null) return undefined;
+  return (message as { monitor?: Record<string, unknown> | undefined }).monitor;
+}
+
 // Create*Monitor requests nest the config under `monitor`, so top-level
 // extraction yields nothing; ICMP and gRPC name their target `uri` and none of
 // them carries jobType on the wire.
 function monitorCreateInput(jobType: string) {
   return (message: unknown): Record<string, unknown> => {
-    if (typeof message !== "object" || message === null) return {};
-    const { monitor } = message as {
-      monitor?: Record<string, unknown> | undefined;
-    };
+    const monitor = nestedMonitor(message);
     if (!monitor) return {};
-    return { ...monitor, url: monitor.uri ?? monitor.url, jobType };
+    return {
+      ...monitor,
+      ...monitorFeatures(monitor),
+      url: monitor.uri ?? monitor.url,
+      jobType,
+    };
   };
+}
+
+function monitorUpdateInput(message: unknown): Record<string, unknown> {
+  const monitor = nestedMonitor(message);
+  return monitor ? monitorFeatures(monitor) : {};
 }
 
 /**
@@ -67,51 +89,63 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   // MonitorService
   "openstatus.monitor.v1.MonitorService/CreateHTTPMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["url", "jobType"],
+    eventProps: ["url", "jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("http"),
   },
   "openstatus.monitor.v1.MonitorService/CreateTCPMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["url", "jobType"],
+    eventProps: ["url", "jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("tcp"),
   },
   "openstatus.monitor.v1.MonitorService/CreateDNSMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["url", "jobType"],
+    eventProps: ["url", "jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("dns"),
   },
   "openstatus.monitor.v1.MonitorService/CreateICMPMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["url", "jobType"],
+    eventProps: ["url", "jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("icmp"),
   },
   "openstatus.monitor.v1.MonitorService/CreateGRPCMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["url", "jobType"],
+    eventProps: ["url", "jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("grpc"),
   },
   "openstatus.monitor.v1.MonitorService/CreateHeartbeatMonitor": {
     event: Events.CreateMonitor,
-    eventProps: ["jobType"],
+    eventProps: ["jobType", ...MONITOR_FEATURE_PROPS],
     normalizeInput: monitorCreateInput("heartbeat"),
   },
   "openstatus.monitor.v1.MonitorService/UpdateHTTPMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/UpdateTCPMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/UpdateDNSMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/UpdateICMPMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/UpdateGRPCMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/UpdateHeartbeatMonitor": {
     event: Events.UpdateMonitor,
+    eventProps: MONITOR_FEATURE_PROPS,
+    normalizeInput: monitorUpdateInput,
   },
   "openstatus.monitor.v1.MonitorService/RegenerateHeartbeatToken": {
     event: Events.UpdateMonitor,
@@ -157,6 +191,27 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.status_page.v1.StatusPageService/CreatePageSubscription": {
     event: Events.SubscribePage,
   },
+  "openstatus.status_page.v1.StatusPageService/AddMonitorComponent": {
+    event: Events.CreatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/AddStaticComponent": {
+    event: Events.CreatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/UpdateComponent": {
+    event: Events.UpdatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/RemoveComponent": {
+    event: Events.DeletePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/CreateComponentGroup": {
+    event: Events.CreatePageComponentGroup,
+  },
+  "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup": {
+    event: Events.UpdatePageComponentGroup,
+  },
+  "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup": {
+    event: Events.DeletePageComponentGroup,
+  },
 
   // MaintenanceService
   "openstatus.maintenance.v1.MaintenanceService/CreateMaintenance": {
@@ -177,6 +232,14 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.maintenance.v1.MaintenanceService/DeleteMaintenanceUpdate": {
     event: Events.DeleteMaintenanceUpdate,
   },
+
+  // EnvironmentVariableService
+  "openstatus.environment_variable.v1.EnvironmentVariableService/CreateEnvironmentVariable":
+    { event: Events.CreateEnvironmentVariable },
+  "openstatus.environment_variable.v1.EnvironmentVariableService/UpdateEnvironmentVariable":
+    { event: Events.UpdateEnvironmentVariable },
+  "openstatus.environment_variable.v1.EnvironmentVariableService/DeleteEnvironmentVariable":
+    { event: Events.DeleteEnvironmentVariable },
 
   // PlaybookService
   "openstatus.playbook.v1.PlaybookService/CreatePlaybook": {
@@ -202,6 +265,26 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   },
   "openstatus.notification.v1.NotificationService/SendTestNotification": {
     event: Events.TestNotification,
+  },
+
+  // WebhookService
+  "openstatus.webhook.v1.WebhookService/CreateWebhookEndpoint": {
+    event: Events.CreateWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/UpdateWebhookEndpoint": {
+    event: Events.UpdateWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/DeleteWebhookEndpoint": {
+    event: Events.DeleteWebhookEndpoint,
+  },
+  "openstatus.webhook.v1.WebhookService/RotateWebhookEndpointSecret": {
+    event: Events.RotateWebhookEndpointSecret,
+  },
+  "openstatus.webhook.v1.WebhookService/SendWebhookTestEvent": {
+    event: Events.SendWebhookTestEvent,
+  },
+  "openstatus.webhook.v1.WebhookService/ReplayWebhookDelivery": {
+    event: Events.ReplayWebhookDelivery,
   },
 
   // PrivateLocationService
@@ -264,13 +347,6 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
 export const RPC_UNTRACKED_METHODS = new Set([
   "openstatus.incident.v1.IncidentService/UnlinkStatusReport",
   "openstatus.monitor.v1.MonitorService/TriggerMonitor",
-  "openstatus.status_page.v1.StatusPageService/AddMonitorComponent",
-  "openstatus.status_page.v1.StatusPageService/AddStaticComponent",
-  "openstatus.status_page.v1.StatusPageService/UpdateComponent",
-  "openstatus.status_page.v1.StatusPageService/RemoveComponent",
-  "openstatus.status_page.v1.StatusPageService/CreateComponentGroup",
-  "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup",
-  "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup",
   "openstatus.status_page.v1.StatusPageService/UnsubscribeFromPage",
 ]);
 

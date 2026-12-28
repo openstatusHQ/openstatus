@@ -184,7 +184,7 @@ Components for displaying incident reports and maintenance.
 #### Timeline Components
 - **StatusEventTimelineReport**: Incident updates timeline
 - **StatusEventTimelineReportUpdate**: Single update entry
-- **StatusEventTimelineMaintenance**: Maintenance entry
+- **StatusEventTimelineMaintenance**: Maintenance entry, led by the window's status (Scheduled, In progress, Completed)
 - **StatusEventTimelineTitle**: Timeline entry title
 - **StatusEventTimelineMessage**: Timeline entry message
 - **StatusEventTimelineDot**: Colored status dot
@@ -460,7 +460,7 @@ Internally, `useStatusBlocksLabels()` returns `defaultStatusBlocksLabels` (expor
 
 ### Localizing in your app
 
-Mount `<StatusBlocksI18nProvider>` once near the root of your tree and pass a `StatusBlocksLabelsInput` object (`StatusBlocksLabels` with `formatDay` and `formatTimestamp` optional; missing ones fall back to the defaults):
+Mount `<StatusBlocksI18nProvider>` once near the root of your tree and pass a `StatusBlocksLabelsInput` object (`StatusBlocksLabels` with `maintenanceStatus`, `formatDay` and `formatTimestamp` optional; missing ones fall back to the defaults):
 
 ```tsx
 "use client";
@@ -496,6 +496,12 @@ export function MyStatusBlocksProvider({ children }: { children: React.ReactNode
         monitoring: t("Monitoring"),
         identified: t("Identified"),
         investigating: t("Investigating"),
+      },
+      // optional: falls back to English
+      maintenanceStatus: {
+        scheduled: t("Scheduled"),
+        in_progress: t("In progress"),
+        completed: t("Completed"),
       },
       requestStatus: {
         success: t("Normal"),

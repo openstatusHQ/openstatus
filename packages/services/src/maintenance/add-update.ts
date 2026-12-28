@@ -8,7 +8,9 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { MaintenanceUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { AddMaintenanceUpdateInput } from "./schemas";
 
@@ -42,12 +44,33 @@ export async function addMaintenanceUpdate(args: {
 
     await touchMaintenance(tx, record.id, actorUserId);
 
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "maintenance_update",
+      update: created,
+      pageId: record.pageId,
+    });
+
     await emitAudit(tx, ctx, {
       action: "maintenance_update.create",
       entityType: "maintenance_update",
       entityId: created.id,
       after: created,
       metadata: { maintenanceId: record.id },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance_update.created",
+      data: {
+        maintenance_update: String(created.id),
+        maintenance: String(record.id),
+      },
+    });
+    await emitEvent(tx, ctx, {
+      type: "maintenance.updated",
+      data: { maintenance: String(record.id) },
     });
 
     return created;

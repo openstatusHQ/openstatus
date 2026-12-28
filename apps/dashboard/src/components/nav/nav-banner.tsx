@@ -7,20 +7,23 @@ import { TRIAL_BANNER_DAYS } from "@/lib/trial";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { NavBannerChecklist, useChecklistItems } from "./nav-banner-checklist";
+import { NavBannerRestore } from "./nav-banner-restore";
 import { NavBannerTrial } from "./nav-banner-trial";
 import { NavBannerUpgrade } from "./nav-banner-upgrade";
 
 const EXPIRES_IN = 7 * 24 * 60 * 60 * 1000; // in 7 days
-const TRIAL_REFETCH_MS = 60 * 60 * 1000;
+const COUNTDOWN_REFETCH_MS = 60 * 60 * 1000;
 
 export function NavBanner() {
   const trpc = useTRPC();
   const { data: workspace } = useQuery({
     ...trpc.workspace.get.queryOptions(),
-    // `trialDaysLeft` is computed server-side, so a sidebar left open would
+    // Days left are computed server-side, so a sidebar left open would
     // otherwise keep yesterday's count and miss the banner threshold.
-    refetchInterval: (query) =>
-      query.state.data?.trialDaysLeft != null ? TRIAL_REFETCH_MS : false,
+    refetchInterval: ({ state: { data } }) =>
+      data?.trialDaysLeft != null || data?.downgrade
+        ? COUNTDOWN_REFETCH_MS
+        : false,
   });
   const checklistItems = useChecklistItems();
   const [openChecklist, setOpenChecklist] = useCookieState<"true" | "false">(
@@ -38,8 +41,22 @@ export function NavBanner() {
     "true",
     { expires: EXPIRES_IN },
   );
+  const [openRestore, setOpenRestore] = useCookieState<"true" | "false">(
+    "sidebar_banner_restore",
+    "true",
+    { expires: EXPIRES_IN },
+  );
 
   if (!workspace) return null;
+
+  if (openRestore === "true" && workspace.downgrade) {
+    return (
+      <NavBannerRestore
+        daysLeft={workspace.downgrade.daysLeft}
+        handleClose={() => setOpenRestore("false")}
+      />
+    );
+  }
 
   const trialDaysLeft = workspace.trialDaysLeft;
   if (

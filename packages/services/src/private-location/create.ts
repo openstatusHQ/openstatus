@@ -8,6 +8,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import type { PrivateLocation } from "../types";
+import { emitEvent } from "../webhook/emit";
 import { assertMonitorsInWorkspace } from "./internal";
 import { CreatePrivateLocationInput } from "./schemas";
 
@@ -72,6 +73,10 @@ export async function createPrivateLocation(args: {
       entityType: "private_location",
       entityId: parsed.id,
       after: { ...parsed, monitorIds },
+    });
+    await emitEvent(tx, ctx, {
+      type: "private_location.created",
+      data: { private_location: String(parsed.id) },
     });
 
     return parsed;

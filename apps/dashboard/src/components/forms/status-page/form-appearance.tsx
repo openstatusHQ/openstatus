@@ -166,16 +166,16 @@ export function FormAppearance({
               toggle.
             </FormCardFooterInfo>
             <Stack direction="row" align="center" gap="2">
-              <Button type="button" variant="ghost" asChild>
+              <Button size="sm" type="button" variant="ghost" asChild>
                 <Link
                   href="https://themes.openstatus.dev"
                   rel="noreferrer"
                   target="_blank"
                 >
-                  View Theme Explorer <ArrowUpRight />
+                  View theme explorer <ArrowUpRight />
                 </Link>
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             </Stack>

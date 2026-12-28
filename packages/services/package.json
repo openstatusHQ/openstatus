@@ -9,6 +9,14 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./alert": {
+      "import": "./src/alert/index.ts",
+      "types": "./src/alert/index.ts"
+    },
+    "./alert/kinds": {
+      "import": "./src/alert/kinds.ts",
+      "types": "./src/alert/kinds.ts"
+    },
     "./status-report": {
       "import": "./src/status-report/index.ts",
       "types": "./src/status-report/index.ts"
@@ -28,6 +36,10 @@
     "./notification": {
       "import": "./src/notification/index.ts",
       "types": "./src/notification/index.ts"
+    },
+    "./notification/kinds": {
+      "import": "./src/notification/kinds.ts",
+      "types": "./src/notification/kinds.ts"
     },
     "./page-component": {
       "import": "./src/page-component/index.ts",
@@ -109,6 +121,10 @@
       "import": "./src/sso/index.ts",
       "types": "./src/sso/index.ts"
     },
+    "./environment-variable": {
+      "import": "./src/environment-variable/index.ts",
+      "types": "./src/environment-variable/index.ts"
+    },
     "./playbook": {
       "import": "./src/playbook/index.ts",
       "types": "./src/playbook/index.ts"
@@ -140,6 +156,34 @@
     "./page-access/cookie-key": {
       "import": "./src/page-access/cookie-key.ts",
       "types": "./src/page-access/cookie-key.ts"
+    },
+    "./page-update": {
+      "import": "./src/page-update/index.ts",
+      "types": "./src/page-update/index.ts"
+    },
+    "./page-update/kinds": {
+      "import": "./src/page-update/kinds.ts",
+      "types": "./src/page-update/kinds.ts"
+    },
+    "./page-update/delivery-status": {
+      "import": "./src/page-update/delivery-status.ts",
+      "types": "./src/page-update/delivery-status.ts"
+    },
+    "./webhook": {
+      "import": "./src/webhook/index.ts",
+      "types": "./src/webhook/index.ts"
+    },
+    "./webhook/kinds": {
+      "import": "./src/webhook/kinds.ts",
+      "types": "./src/webhook/kinds.ts"
+    },
+    "./escalation": {
+      "import": "./src/escalation/index.ts",
+      "types": "./src/escalation/index.ts"
+    },
+    "./escalation/kinds": {
+      "import": "./src/escalation/kinds.ts",
+      "types": "./src/escalation/kinds.ts"
     },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
@@ -180,20 +224,24 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "NODE_ENV=test RESEND_API_KEY=test-key vitest run",
+    "test": "NODE_ENV=test RESEND_API_KEY=test-key OPENSTATUS_FEATURES=alerts vitest run",
     "tsc": "tsc --noEmit"
   },
   "dependencies": {
     "@date-fns/tz": "catalog:",
+    "@openstatus/alert-adapter": "workspace:*",
     "@openstatus/assertions": "workspace:*",
     "@openstatus/db": "workspace:*",
+    "@openstatus/escalation": "workspace:*",
     "@openstatus/importers": "workspace:*",
     "@openstatus/locales": "workspace:*",
+    "@openstatus/outbox": "workspace:*",
     "@openstatus/regions": "workspace:*",
     "@openstatus/subscriptions": "workspace:*",
     "@openstatus/theme-store": "workspace:*",
     "@openstatus/tinybird": "workspace:*",
     "@openstatus/utils": "workspace:*",
+    "@openstatus/webhook": "workspace:*",
     "@workos-inc/node": "catalog:",
     "effect": "catalog:",
     "ip-cidr": "catalog:",

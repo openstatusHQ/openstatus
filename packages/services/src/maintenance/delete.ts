@@ -4,10 +4,15 @@ import { maintenance } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { forgetCascadedPageUpdates } from "../page-update/enqueue";
+import { emitEvents } from "../webhook/emit";
 import { getMaintenanceInWorkspace } from "./internal";
 import { DeleteMaintenanceInput } from "./schemas";
 
-/** Delete a maintenance row. Cascade removes `maintenances_to_page_components`. */
+/**
+ * Delete a maintenance row. Cascade removes its updates and
+ * `maintenances_to_page_components`.
+ */
 export async function deleteMaintenance(args: {
   ctx: ServiceContext;
   input: DeleteMaintenanceInput;
@@ -23,6 +28,11 @@ export async function deleteMaintenance(args: {
       workspaceId: ctx.workspace.id,
     });
 
+    // the cascade removes the updates; nothing may be sent for them after
+    const { maintenance_update: updates } = await forgetCascadedPageUpdates({
+      tx,
+      scope: { maintenanceId: existing.id },
+    });
     await tx.delete(maintenance).where(eq(maintenance.id, existing.id));
 
     await emitAudit(tx, ctx, {
@@ -31,5 +41,19 @@ export async function deleteMaintenance(args: {
       entityId: existing.id,
       before: existing,
     });
+
+    await emitEvents(tx, ctx, [
+      {
+        type: "maintenance.deleted",
+        data: { maintenance: String(existing.id) },
+      },
+      ...updates.map(({ id }) => ({
+        type: "maintenance_update.deleted" as const,
+        data: {
+          maintenance_update: String(id),
+          maintenance: String(existing.id),
+        },
+      })),
+    ]);
   });
 }

@@ -162,15 +162,22 @@ describe("API Key Utilities", () => {
       expect(shouldUpdateLastUsed(justNow, 5)).toBe(false);
     });
 
+    // The boundary is one millisecond wide, so both sides are measured against
+    // an injected clock: read from the wall clock, the "exactly five minutes"
+    // case tips over whenever a millisecond passes before the comparison.
     it("should handle boundary case at exact debounce time", () => {
-      const exactlyFiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const now = new Date("2026-01-01T00:05:00.000Z");
+      const exactlyFiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
       // At exactly the debounce time, it should not update (needs to be > not >=)
-      expect(shouldUpdateLastUsed(exactlyFiveMinutesAgo, 5)).toBe(false);
+      expect(shouldUpdateLastUsed(exactlyFiveMinutesAgo, 5, now)).toBe(false);
     });
 
     it("should handle boundary case just after debounce time", () => {
-      const justOverFiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000 - 1);
-      expect(shouldUpdateLastUsed(justOverFiveMinutesAgo, 5)).toBe(true);
+      const now = new Date("2026-01-01T00:05:00.000Z");
+      const justOverFiveMinutesAgo = new Date(
+        now.getTime() - 5 * 60 * 1000 - 1,
+      );
+      expect(shouldUpdateLastUsed(justOverFiveMinutesAgo, 5, now)).toBe(true);
     });
 
     it("should use default debounce of 5 minutes when not specified", () => {

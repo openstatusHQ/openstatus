@@ -164,12 +164,13 @@ export function SlackIntegrationCard({
             rel="noreferrer"
             target="_blank"
           >
-            Slack Agent
+            Slack agent
           </Link>
           .
         </FormCardFooterInfo>
         {locked ? (
           <Button
+            size="sm"
             data-track="paywall_viewed"
             data-limit="slack-agent"
             type="button"

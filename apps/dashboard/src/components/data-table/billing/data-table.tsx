@@ -17,6 +17,7 @@ import {
   getPriceConfig,
 } from "@openstatus/db/src/schema/plan/utils";
 import { Check } from "@openstatus/icons";
+import { regionDict } from "@openstatus/regions";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
@@ -93,11 +94,13 @@ function FeatureValue({
   feature,
   currency,
   interval,
+  gcpEnabled,
 }: {
   plan: Plan;
   feature: Feature;
   currency: string | undefined;
   interval: BillingInterval;
+  gcpEnabled: boolean;
 }) {
   const limitValue = plan.limits[feature.value];
 
@@ -138,11 +141,27 @@ function FeatureValue({
     const months = plan.limits["uptime-history"];
     return months > 0 ? `${months} months` : <PricingTableValueNone />;
   }
+  if (feature.value === "max-regions" && typeof limitValue === "number") {
+    const visibleRegionsCount = Array.isArray(plan.limits.regions)
+      ? plan.limits.regions.filter(
+          (r) =>
+            gcpEnabled ||
+            regionDict[r as keyof typeof regionDict]?.provider !== "gcp",
+        ).length
+      : limitValue;
+    return new Intl.NumberFormat("us").format(
+      Math.min(limitValue, visibleRegionsCount),
+    );
+  }
   if (typeof limitValue === "number") {
     return new Intl.NumberFormat("us").format(limitValue);
   }
   if (feature.value === "regions" && Array.isArray(limitValue)) {
-    return limitValue.length;
+    return limitValue.filter(
+      (r) =>
+        gcpEnabled ||
+        regionDict[r as keyof typeof regionDict]?.provider !== "gcp",
+    ).length;
   }
   if (Array.isArray(limitValue)) return limitValue[0] ?? null;
   return limitValue ?? null;
@@ -154,12 +173,14 @@ function FeatureCells({
   recommended,
   currency,
   interval,
+  gcpEnabled,
 }: {
   feature: Feature;
   plans: Plan[];
   recommended?: WorkspacePlan;
   currency: string | undefined;
   interval: BillingInterval;
+  gcpEnabled: boolean;
 }) {
   return (
     <>
@@ -179,6 +200,7 @@ function FeatureCells({
             feature={feature}
             currency={currency}
             interval={interval}
+            gcpEnabled={gcpEnabled}
           />
           {feature.monthly ? "/mo." : ""}
         </PricingTableValueCell>
@@ -328,6 +350,7 @@ export function DataTable({
 
   if (!workspace) return null;
 
+  const gcpEnabled = workspace.features.includes("gcp-regions");
   const isTrialing = workspace.trialDaysLeft !== null;
   const filteredPlans = Object.values(plans).filter((plan) =>
     restrictTo ? restrictTo.includes(plan.id) : true,
@@ -504,8 +527,8 @@ export function DataTable({
                       ? "Loading..."
                       : isCurrentPlan
                         ? isTrialing
-                          ? "On Trial"
-                          : "Current Plan"
+                          ? "On trial"
+                          : "Current plan"
                         : pendingPlan === id
                           ? "Choosing..."
                           : isIntervalSwitch
@@ -527,6 +550,7 @@ export function DataTable({
                 plans={filteredPlans}
                 currency={currency}
                 interval={interval}
+                gcpEnabled={gcpEnabled}
               />
             </PricingTablePinnedRow>
           ) : null}
@@ -566,6 +590,7 @@ export function DataTable({
                             recommended={recommended}
                             currency={currency}
                             interval={interval}
+                            gcpEnabled={gcpEnabled}
                           />
                         </TableRow>
                       ))

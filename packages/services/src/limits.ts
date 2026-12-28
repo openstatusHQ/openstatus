@@ -1,11 +1,13 @@
 import { and, count, db as defaultDb, eq, gte, isNull } from "@openstatus/db";
 import {
+  environmentVariable,
   monitor,
   monitorRun,
   notification,
   page,
   pageComponent,
   selectWorkspaceSchema,
+  webhookEndpoint,
   workspace as workspaceTable,
 } from "@openstatus/db/src/schema";
 import { getLimits } from "@openstatus/db/src/schema/plan/utils";
@@ -28,6 +30,8 @@ export const LIMIT_KEYS = [
   "page-components",
   "notification-channels",
   "synthetic-checks",
+  "webhook-endpoints",
+  "environment-variables",
 ] as const;
 
 export type LimitKey = (typeof LIMIT_KEYS)[number];
@@ -146,6 +150,23 @@ export async function countWorkspaceUsage(
         workspaceId,
         syntheticChecksWindowStart().date,
       );
+    // Disabled endpoints count too.
+    case "webhook-endpoints": {
+      const row = await tx
+        .select({ count: count() })
+        .from(webhookEndpoint)
+        .where(eq(webhookEndpoint.workspaceId, workspaceId))
+        .get();
+      return row?.count ?? 0;
+    }
+    case "environment-variables": {
+      const row = await tx
+        .select({ count: count() })
+        .from(environmentVariable)
+        .where(eq(environmentVariable.workspaceId, workspaceId))
+        .get();
+      return row?.count ?? 0;
+    }
     default: {
       const unhandled: never = limit;
       throw new Error(

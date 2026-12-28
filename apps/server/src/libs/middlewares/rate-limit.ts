@@ -19,6 +19,10 @@ function isHeartbeat(path: string): boolean {
   return path.startsWith("/heartbeat/");
 }
 
+function isIngest(path: string): boolean {
+  return path.startsWith("/ingest/");
+}
+
 function isPublic(path: string): boolean {
   return path === "/public" || path.startsWith("/public/") || isHeartbeat(path);
 }
@@ -69,6 +73,10 @@ function clientIp(c: Context): string {
 
 async function heartbeatTokenKey(c: Context): Promise<string> {
   return `heartbeat:${await fingerprint(c.req.path.split("/")[2] ?? "")}`;
+}
+
+async function ingestTokenKey(c: Context): Promise<string> {
+  return `ingest:${await fingerprint(c.req.path.split("/")[3] ?? "")}`;
 }
 
 export async function credentialKey(c: Context): Promise<string> {
@@ -126,6 +134,7 @@ export type RateLimitConfig = {
   writesPerMinute: number;
   publicPerMinute: number;
   heartbeatPerTokenPerMinute: number;
+  ingestPerTokenPerMinute: number;
 };
 
 /**
@@ -139,8 +148,9 @@ export type RateLimitConfig = {
  * failures count, so tenants behind one egress IP never pay for each other.
  */
 export function createRateLimit(config: RateLimitConfig): MiddlewareHandler[] {
+  // an alert storm from a shared egress IP must not starve other sources
   const skipKeyed = (c: Context) =>
-    isExempt(c.req.path) || isPublic(c.req.path);
+    isExempt(c.req.path) || isPublic(c.req.path) || isIngest(c.req.path);
 
   const authFailures = limiter({
     windowMs: 60_000,
@@ -181,7 +191,22 @@ export function createRateLimit(config: RateLimitConfig): MiddlewareHandler[] {
     skip: (c) => !isHeartbeat(c.req.path),
   });
 
-  return [authFailures, burst, minute, writes, publicLimiter, heartbeatToken];
+  const ingestToken = limiter({
+    windowMs: 60_000,
+    limit: () => config.ingestPerTokenPerMinute,
+    keyGenerator: ingestTokenKey,
+    skip: (c) => !isIngest(c.req.path),
+  });
+
+  return [
+    authFailures,
+    burst,
+    minute,
+    writes,
+    publicLimiter,
+    heartbeatToken,
+    ingestToken,
+  ];
 }
 
 export const rateLimit = createRateLimit(limits);

@@ -109,11 +109,20 @@ export function FormSchedulingRegions({
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: defaultValues ?? {
-      regions: DEFAULT_REGIONS,
-      periodicity: DEFAULT_PERIODICITY,
-      privateLocations: DEFAULT_PRIVATE_LOCATIONS,
-    },
+    defaultValues: defaultValues
+      ? {
+          ...defaultValues,
+          // Retired regions have no checkbox below: left in, they could not be
+          // unchecked and would count against the plan's maximum.
+          regions: defaultValues.regions.filter(
+            (r) => !regionDict[r as keyof typeof regionDict]?.deprecated,
+          ),
+        }
+      : {
+          regions: DEFAULT_REGIONS,
+          periodicity: DEFAULT_PERIODICITY,
+          privateLocations: DEFAULT_PRIVATE_LOCATIONS,
+        },
   });
   const [isPending, startTransition] = useTransition();
   const watchPeriodicity = form.watch("periodicity");
@@ -146,9 +155,11 @@ export function FormSchedulingRegions({
 
   if (!workspace) return null;
 
-  const allowedRegions = workspace.limits.regions.filter(
-    (r) => !regionDict[r as keyof typeof regionDict].deprecated,
-  );
+  const gcpEnabled = workspace.features.includes("gcp-regions");
+  const allowedRegions = workspace.limits.regions.filter((r) => {
+    const info = regionDict[r as keyof typeof regionDict];
+    return !info.deprecated && (gcpEnabled || info.provider !== "gcp");
+  });
   const maxRegions = workspace.limits["max-regions"];
   const periodicity = workspace.limits.periodicity;
 
@@ -163,7 +174,7 @@ export function FormSchedulingRegions({
       >
         <FormCard id="scheduling-regions">
           <FormCardHeader>
-            <FormCardTitle>Scheduling & Regions</FormCardTitle>
+            <FormCardTitle>Scheduling & regions</FormCardTitle>
             <FormCardDescription>
               Configure the scheduling and regions for your monitor.
             </FormCardDescription>
@@ -182,13 +193,20 @@ export function FormSchedulingRegions({
                         max={PERIODICITY.length - 1}
                         aria-label="Slider with ticks"
                         onValueChange={(value) => {
+                          // a locked step is taken too: it brings up the
+                          // upgrade note, and the arrow keys can pass it
                           field.onChange(PERIODICITY[value[0]]);
                         }}
                         invalid={!periodicity.includes(watchPeriodicity)}
                       />
                       <TickSliderScale>
                         {PERIODICITY.map((period) => (
-                          <TickSliderMark key={period}>{period}</TickSliderMark>
+                          <TickSliderMark
+                            key={period}
+                            locked={!periodicity.includes(period)}
+                          >
+                            {period}
+                          </TickSliderMark>
                         ))}
                       </TickSliderScale>
                     </TickSliderRoot>
@@ -228,8 +246,16 @@ export function FormSchedulingRegions({
                     <Grid gap="4">
                       {Object.entries(groupByContinent).map(
                         ([continent, r]) => {
-                          const selectableInContinent = r.filter((item) =>
-                            allowedRegions.includes(item.code),
+                          const visibleRegions = r.filter(
+                            (item) =>
+                              gcpEnabled ||
+                              item.provider !== "gcp" ||
+                              watchRegions.includes(item.code),
+                          );
+                          if (visibleRegions.length === 0) return null;
+
+                          const selectableInContinent = visibleRegions.filter(
+                            (item) => allowedRegions.includes(item.code),
                           );
                           const selected = selectableInContinent.reduce(
                             (prev, curr) => {
@@ -262,7 +288,7 @@ export function FormSchedulingRegions({
                                 <FormLabel>
                                   {continent}{" "}
                                   <FormLabelCount>
-                                    ({selected}/{r.length})
+                                    ({selected}/{visibleRegions.length})
                                   </FormLabelCount>
                                 </FormLabel>
                                 <FormSelectAll
@@ -288,7 +314,7 @@ export function FormSchedulingRegions({
                                         "regions",
                                         watchRegions?.filter(
                                           (region) =>
-                                            !r
+                                            !visibleRegions
                                               .map(({ code }) => code)
                                               .includes(region as Region),
                                         ),
@@ -298,7 +324,7 @@ export function FormSchedulingRegions({
                                 />
                               </Stack>
                               <Grid cols="2" gap="2">
-                                {r.map((region) => {
+                                {visibleRegions.map((region) => {
                                   return (
                                     <FormField
                                       key={region.code}
@@ -341,6 +367,12 @@ export function FormSchedulingRegions({
                                             <FormOptionLabel
                                               htmlFor={region.code}
                                               mono
+                                              locked={
+                                                !checked &&
+                                                !allowedRegions.includes(
+                                                  region.code,
+                                                )
+                                              }
                                             >
                                               <Text wrap="nowrap">
                                                 {formatRegionCode(region.code)}{" "}
@@ -389,7 +421,7 @@ export function FormSchedulingRegions({
                   <FormItem>
                     <Stack direction="row" align="center" justify="between">
                       <FormLabel>
-                        Private Locations{" "}
+                        Private locations{" "}
                         <FormLabelCount>
                           ({watchPrivateLocations.length}/
                           {privateLocations.length})
@@ -476,7 +508,7 @@ export function FormSchedulingRegions({
             <FormCardFooterInfo>
               Your plan allows you to run{" "}
               <Text tone="foreground" weight="medium">
-                {maxRegions}
+                {Math.min(maxRegions, allowedRegions.length)}
               </Text>{" "}
               out of{" "}
               <Text tone="foreground" weight="medium">
@@ -500,7 +532,7 @@ export function FormSchedulingRegions({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

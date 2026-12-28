@@ -11,9 +11,11 @@ import {
   withTransaction,
 } from "../context";
 import { ConflictError, InternalServiceError } from "../errors";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
 import { recomputeReportStatus } from "./derive-status";
 import {
+  emitStatusReportUpdateChanged,
   getCurrentImpactsForReport,
   getReportInWorkspace,
   insertUpdateComponentImpacts,
@@ -112,6 +114,15 @@ export async function addStatusReportUpdate(args: {
       componentImpacts: writtenImpacts,
     });
 
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "status_report_update",
+      update: newUpdate,
+      pageId: report.pageId,
+    });
+
     // derived, not assigned — a back-dated update must not win
     const updatedReport = await recomputeReportStatus(tx, report.id, {
       touchIfLatestIs: newUpdate.id,
@@ -131,6 +142,8 @@ export async function addStatusReportUpdate(args: {
       after: withComponentImpacts(newUpdate, writtenImpacts),
       metadata: { statusReportId: report.id },
     });
+
+    await emitStatusReportUpdateChanged(tx, ctx, "created", newUpdate);
 
     return { statusReport: updatedReport, statusReportUpdate: newUpdate };
   });

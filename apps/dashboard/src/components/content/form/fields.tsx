@@ -3,6 +3,7 @@ import { DialogContent } from "@openstatus/ui/components/ui/dialog";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Label } from "@openstatus/ui/components/ui/label";
 import { SelectTrigger } from "@openstatus/ui/components/ui/select";
+import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { cn } from "@openstatus/ui/lib/utils";
 
 /** The rendered side of a Writing / Preview tab pair. */
@@ -65,6 +66,16 @@ export function InputMono({
   return <Input className={cn("font-mono", className)} {...props} />;
 }
 
+/** A textarea for a value used verbatim (a token, a URL): keeps line breaks an input would drop. */
+export function TextareaMono({
+  className,
+  ...props
+}: React.ComponentProps<typeof Textarea>) {
+  return (
+    <Textarea className={cn("font-mono break-all", className)} {...props} />
+  );
+}
+
 const SELECT_WIDTH = {
   auto: "",
   fixed: "w-[180px]",
@@ -87,8 +98,12 @@ export function SelectTriggerMono({
   );
 }
 
-/** A dialog whose form can outgrow the viewport. */
-export function FormDialogContent({
+/**
+ * The dialog content to reach for: capped to the viewport, it scrolls as a
+ * whole when its content outgrows a small screen. Import it from
+ * `common/overlay/dialog-content` outside a form.
+ */
+export function DialogContentScroll({
   className,
   ...props
 }: React.ComponentProps<typeof DialogContent>) {
@@ -99,3 +114,6 @@ export function FormDialogContent({
     />
   );
 }
+
+// the same part under the name form dialogs use
+export { DialogContentScroll as FormDialogContent };

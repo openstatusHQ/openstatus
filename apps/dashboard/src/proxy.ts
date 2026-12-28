@@ -2,6 +2,7 @@ import {
   ATTRIBUTION_COOKIE,
   ATTRIBUTION_DOMAIN,
   ATTRIBUTION_MAX_AGE,
+  ATTRIBUTION_PARAMS,
   type Attribution,
   parseAttribution,
   serializeAttribution,
@@ -19,24 +20,14 @@ import {
 import { SSO_ORG_COOKIE } from "@/lib/sso-cookie";
 import { WORKSPACE_SLUG_COOKIE } from "@/lib/workspace-cookie";
 
-const ATTRIBUTION_PARAMS = [
-  "ref",
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-] as const;
-
 function referrerHost(req: NextRequest): string | undefined {
   const referer = req.headers.get("referer");
   if (!referer) return undefined;
   try {
+    // Only reached without a cookie, so a marketing-site referrer is kept: it
+    // marks a visitor whose first touch there was never stored.
     const host = new URL(referer).hostname;
-    const own = ATTRIBUTION_DOMAIN.slice(1);
-    const internal =
-      host === own ||
-      host.endsWith(ATTRIBUTION_DOMAIN) ||
-      host === req.nextUrl.hostname;
-    return internal ? undefined : host;
+    return host === req.nextUrl.hostname ? undefined : host;
   } catch {
     return undefined;
   }
@@ -61,6 +52,7 @@ function withAttributionRef(
   } else {
     if (req.auth) return response;
     next = {
+      landing_host: req.nextUrl.hostname,
       landing_path: req.nextUrl.pathname,
       landing_referrer: referrerHost(req),
     };

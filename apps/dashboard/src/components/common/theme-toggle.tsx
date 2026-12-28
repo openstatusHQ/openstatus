@@ -29,7 +29,11 @@ export function ThemeToggle({
   if (!mounted) {
     return (
       <Select>
-        <SelectTrigger className={cn("w-[180px]", className)} {...props}>
+        <SelectTrigger
+          aria-label="Theme"
+          className={cn("w-[180px]", className)}
+          {...props}
+        >
           <SelectValue placeholder="Select theme" />
         </SelectTrigger>
       </Select>
@@ -38,7 +42,11 @@ export function ThemeToggle({
 
   return (
     <Select value={theme} onValueChange={setTheme}>
-      <SelectTrigger className={cn("w-[180px]", className)} {...props}>
+      <SelectTrigger
+        aria-label="Theme"
+        className={cn("w-[180px]", className)}
+        {...props}
+      >
         <SelectValue defaultValue={theme} placeholder="Select theme" />
       </SelectTrigger>
       <SelectContent>

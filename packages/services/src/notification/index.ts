@@ -3,13 +3,14 @@ export { createNotification } from "./create";
 export { deleteNotification } from "./delete";
 export { assertProviderAllowed } from "./internal";
 export { getNotificationLimit, type NotificationLimit } from "./limit";
+export { pruneNotificationOutbox } from "./outbox-retention";
 export {
-  listOutboxRowsWithoutTrigger,
-  listTriggersWithoutOutboxRow,
-  type OutboxShadowKey,
-  pruneNotificationOutbox,
-} from "./outbox-retention";
-export {
+  type AlertChannel,
+  alertChannelKey,
+  listAttachedAlertChannels,
+  oldestPendingInGenericOutbox,
+  oldestPendingInLegacyOutbox,
+  notificationTriggerStatements,
   claimOutboxRows,
   deadLetterOutboxRows,
   discardOutboxRows,
@@ -22,6 +23,12 @@ export {
   settleDeliveredOutboxRows,
   settleSkippedOutboxRows,
 } from "./outbox";
+export {
+  type MonitorNotificationPayload,
+  monitorNotification,
+  monitorNotificationOrderingKey,
+  monitorSubjectKey,
+} from "./kinds";
 export { loadSmsQuotaBlocked } from "./sms-quota";
 export { listMonitorNotificationTargets } from "./targets";
 export {

@@ -107,8 +107,7 @@ function SpreadCell({
           <RangePlotRange variant="box" from={p75} to={p95} />
           {clipped ? null : <RangePlotMarker value={p99} variant="end" />}
           <HoverCardTrigger asChild>
-            {/* lifted over the overflow badge, ringed so it reads on top of it */}
-            <RangePlotMarker value={p90} variant="tick" lifted={clipped} />
+            <RangePlotMarker value={p90} variant="tick" />
           </HoverCardTrigger>
           <RangePlotMarker value={p50} variant="dot" />
           {clipped ? <RangePlotOverflow>P99 {p99}</RangePlotOverflow> : null}

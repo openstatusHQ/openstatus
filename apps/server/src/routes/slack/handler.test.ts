@@ -16,7 +16,14 @@ import {
   createUser,
 } from "@openstatus/db/src/test/factories";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+} from "vitest";
 
 import { settleBackgroundTasks } from "@/libs/background";
 // workspace-resolver / @slack/web-api / agent are swapped for doubles via the
@@ -73,16 +80,25 @@ function signAndPost(
   });
 }
 
-// Generous: the member gate hits the DB, which is slow under `--parallel`.
-async function waitForCall(method: string, timeoutMs = 5000) {
+// For a turn that is still running. Anything that finishes on its own is
+// awaited with `settleBackgroundTasks`, which also proves nothing more follows.
+async function waitFor(done: () => boolean, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const call = slackTestState.calls.find((m) => m.method === method);
-    if (call) return call;
+  while (!done() && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 10));
   }
-  return undefined;
 }
+
+// Generous: the member gate hits the DB, which is slow under `--parallel`.
+async function waitForCall(method: string, timeoutMs = 5000) {
+  const find = () => slackTestState.calls.find((m) => m.method === method);
+  await waitFor(() => find() !== undefined, timeoutMs);
+  return find();
+}
+
+// An event outlives the request that delivered it, and its Slack calls land in
+// whichever test is running by then: let the previous test's work finish first.
+beforeEach(settleBackgroundTasks);
 
 function resetSlackTestState() {
   slackTestState.calls = [];
@@ -203,8 +219,6 @@ describe("handleSlackEvent", () => {
   });
 
   test("welcomes whoever adds the bot to a channel", async () => {
-    await settleBackgroundTasks();
-    slackTestState.calls = [];
     await signAndPost(app, {
       type: "event_callback",
       team_id: "T_KNOWN",
@@ -234,8 +248,6 @@ describe("handleSlackEvent", () => {
   });
 
   test("stays quiet when the bot joins on its own or a person joins", async () => {
-    await settleBackgroundTasks();
-    slackTestState.calls = [];
     for (const [i, event] of [
       { user: "UBOT", channel: "C_INC" },
       { user: "U2", inviter: "U1", channel: "C_NEW" },
@@ -252,8 +264,6 @@ describe("handleSlackEvent", () => {
   });
 
   test("stays quiet when added to a channel in an unknown workspace", async () => {
-    await settleBackgroundTasks();
-    slackTestState.calls = [];
     await signAndPost(app, {
       type: "event_callback",
       team_id: "T_UNKNOWN",
@@ -270,9 +280,6 @@ describe("handleSlackEvent", () => {
   });
 
   test("ignores app_home_opened for the messages tab", async () => {
-    // Earlier tests' events may still be posting; only this one's calls count.
-    await settleBackgroundTasks();
-    slackTestState.calls = [];
     const res = await signAndPost(app, {
       type: "event_callback",
       team_id: "T_KNOWN",
@@ -314,7 +321,7 @@ describe("handleSlackEvent", () => {
       event_id: `evt_message_${ts}`,
       event: { ...base.event, type: "message" },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const thinking = slackTestState.calls.filter(
       (m) => m.method === "postMessage",
@@ -364,11 +371,11 @@ describe("handleSlackEvent", () => {
     };
 
     await signAndPost(app, body);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     slackTestState.calls = [];
     await signAndPost(app, body);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     expect(slackTestState.calls.length).toBe(0);
   });
@@ -388,7 +395,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -407,7 +414,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -427,7 +434,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -447,7 +454,7 @@ describe("handleSlackEvent", () => {
         ts,
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const statuses = slackTestState.calls
       .filter((m) => m.method === "agents.sessions.setStatus")
@@ -501,10 +508,7 @@ describe("handleSlackEvent", () => {
         ts,
       },
     });
-    const deadline = Date.now() + 5000;
-    while (actor === undefined && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
+    await settleBackgroundTasks();
 
     expect(actor?.permalink).toBe(
       `https://slack.test/archives/C1/p${ts.replace(".", "")}`,
@@ -529,7 +533,7 @@ describe("handleSlackEvent", () => {
         ts,
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const errorPost = slackTestState.calls.find(
       (m) =>
@@ -569,7 +573,7 @@ describe("handleSlackEvent", () => {
         thread_ts: "5.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const answer = slackTestState.calls.find(
       (m) =>
@@ -604,7 +608,7 @@ describe("handleSlackEvent", () => {
         thread_ts: "6.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(
       slackTestState.calls.filter((c) => c.method !== "conversations.replies"),
@@ -629,7 +633,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const status = slackTestState.calls.find(
       (m) => m.method === "assistant.threads.setStatus",
@@ -669,7 +673,7 @@ describe("handleSlackEvent", () => {
       expect(res.status).toBe(200);
     }
 
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -691,7 +695,7 @@ describe("handleSlackEvent", () => {
         thread_ts: "1.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const errorPost = slackTestState.calls.find(
       (m) =>
@@ -719,7 +723,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     // The greeting lands in the thread that was just opened, and states the
     // approval guarantee where it matters rather than only in App Home.
@@ -747,7 +751,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -765,7 +769,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -783,7 +787,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -798,7 +802,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -818,7 +822,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -838,7 +842,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -850,7 +854,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.length).toBe(0);
   });
 
@@ -884,7 +888,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const fallbackPost = slackTestState.calls.find(
       (m) => m.method === "postMessage" && !m.args.thread_ts,
@@ -916,7 +920,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const updateMessages = slackTestState.calls.filter(
       (m) => m.method === "update",
@@ -952,10 +956,7 @@ describe("handleSlackEvent", () => {
           typeof m.args.text === "string" &&
           m.args.text.includes("Something went wrong"),
       );
-    const deadline = Date.now() + 5000;
-    while (!findError() && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
+    await settleBackgroundTasks();
     expect(findError()).toBeDefined();
   });
 
@@ -985,7 +986,7 @@ describe("handleSlackEvent", () => {
     });
 
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
     // No unhandled rejection — the .catch() in the error handler swallows it
   });
 });
@@ -1137,7 +1138,7 @@ describe("streaming the agent's answer", () => {
 
     const res = await mention("1");
     expect(res.status).toBe(200);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const appended = slackTestState.calls
       .filter((m) => m.method === "stream.append")
@@ -1161,7 +1162,7 @@ describe("streaming the agent's answer", () => {
     });
 
     await mention("2");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const tasks = slackTestState.calls
       .filter((m) => m.method === "stream.append" && m.args.chunks)
@@ -1187,7 +1188,7 @@ describe("streaming the agent's answer", () => {
     streamTurn(async () => {});
 
     await mention("3");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     // No agent session and no stream leaves the thread status as the only
     // loading indicator; the answer is posted as a message of its own.
@@ -1218,7 +1219,7 @@ describe("streaming the agent's answer", () => {
     });
 
     await mention("4");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const rewrite = slackTestState.calls.find((m) => m.method === "update");
     expect(rewrite?.args).toMatchObject({
@@ -1246,7 +1247,7 @@ describe("streaming the agent's answer", () => {
     });
 
     await mention("5");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const rewrite = slackTestState.calls.find((m) => m.method === "update");
     expect(rewrite?.args).toMatchObject({
@@ -1359,6 +1360,8 @@ describe("stopping a turn", () => {
     };
 
     const ts = "6001.1";
+    // Lets the blocked turn go if an assertion fails before the stop does.
+    onTestFinished(() => void abortTurn("C_STOP", ts));
     await signAndPost(app, {
       type: "event_callback",
       team_id: "T_KNOWN",
@@ -1371,12 +1374,13 @@ describe("stopping a turn", () => {
         ts,
       },
     });
-    await new Promise((r) => setTimeout(r, 50));
+    // The agent is blocked until the stop, so the turn cannot settle yet.
+    await waitFor(() => signal !== undefined);
     expect(signal).toBeDefined();
     expect(signal?.aborted).toBe(false);
 
     await stopEvent("C_STOP", ts);
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(signal?.aborted).toBe(true);
     // Twice over: the aborted turn's own cleanup, and the stop branch, which
@@ -1405,7 +1409,7 @@ describe("stopping a turn", () => {
 
   test("clears the status even when no turn is running here", async () => {
     await stopEvent("C_STOP2", "7001.1");
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     // Nothing to abort — another instance may hold the turn — but the user
     // still has to get out of the loading state.
@@ -1452,7 +1456,7 @@ describe("titling a thread", () => {
 
   test("names the pane thread after what the user asked", async () => {
     await paneMessage("8001.1", "which reports are currently open?");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(renameCalls()).toHaveLength(1);
     expect(renameCalls()[0].args).toMatchObject({
@@ -1464,13 +1468,13 @@ describe("titling a thread", () => {
 
   test("names it once and leaves it alone after that", async () => {
     await paneMessage("8002.1", "is the checkout monitor healthy?");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
     expect(renameCalls()).toHaveLength(1);
 
     // A second turn on the same thread: the subject hasn't changed, and the
     // name shouldn't follow whatever was asked next.
     await paneMessage("8002.2", "and what about billing?", "8002.1");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
     expect(renameCalls()).toHaveLength(1);
   });
 
@@ -1488,10 +1492,10 @@ describe("titling a thread", () => {
         event_ts: "1.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     await paneMessage("8003.2", "any update on this?", "8003.1");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(renameCalls()).toHaveLength(0);
   });
@@ -1511,7 +1515,7 @@ describe("titling a thread", () => {
         ts: "8004.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(renameCalls()).toHaveLength(0);
   });
@@ -1521,7 +1525,7 @@ describe("titling a thread", () => {
       Promise.reject(new Error("feature_disabled"));
 
     await paneMessage("8005.1", "which reports are open?");
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const answered = slackTestState.calls.some(
       (m) =>
@@ -1668,7 +1672,7 @@ describe("the channel the user is viewing", () => {
     await contextChanged([
       { type: "slack#/types/channel_id", value: "C_INCIDENT" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     expect(redisStore.get("slack:context:T_KNOWN:U1")).toBe("C_INCIDENT");
     // Never attributed to the bot authorization.
@@ -1679,9 +1683,9 @@ describe("the channel the user is viewing", () => {
     await contextChanged([
       { type: "slack#/types/channel_id", value: "C_INCIDENT" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     await contextChanged(undefined);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     // A channel they left is worse than no context at all.
     expect(redisStore.has("slack:context:T_KNOWN:U1")).toBe(false);
@@ -1691,7 +1695,7 @@ describe("the channel the user is viewing", () => {
     await contextChanged([
       { type: "slack#/types/channel_id", value: "C_INCIDENT" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     const seen = captureAgentOptions();
     await signAndPost(app, {
@@ -1707,7 +1711,7 @@ describe("the channel the user is viewing", () => {
         ts: "9101.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(seen).toHaveLength(1);
     expect(seen[0].contextNote).toContain("<#C_INCIDENT>");
@@ -1722,7 +1726,7 @@ describe("the channel the user is viewing", () => {
     await contextChanged([
       { type: "slack#/types/channel_id", value: "C_INCIDENT" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
 
     const seen = captureAgentOptions();
     await signAndPost(app, {
@@ -1737,7 +1741,7 @@ describe("the channel the user is viewing", () => {
         ts: "9102.1",
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     expect(seen).toHaveLength(1);
     expect(seen[0].contextNote).toContain("<#C_OTHER>");
@@ -1791,7 +1795,7 @@ describe("confirmation cards", () => {
         ts: `${Date.now()}.30`,
       },
     });
-    await new Promise((r) => setTimeout(r, 100));
+    await settleBackgroundTasks();
 
     const actionIds = slackTestState.calls
       .filter((m) => m.method === "update" && Array.isArray(m.args.blocks))
@@ -2016,7 +2020,7 @@ describe("hardening", () => {
     await signAndPost(app, body);
     await signAndPost(app, body);
     expect(redisStore.has(`slack:event:${eventId}`)).toBe(true);
-    await new Promise((r) => setTimeout(r, 150));
+    await settleBackgroundTasks();
     const thinking = slackTestState.calls.filter(
       (c) =>
         c.method === "chatStream" ||
@@ -2028,9 +2032,12 @@ describe("hardening", () => {
 
   test("a stop from another instance aborts the running turn", async () => {
     const turn = startTurn("C_REMOTE", "7.7");
+    // Only a stop counted after the turn has read its baseline aborts it; the
+    // read is in-memory here, so any timer runs after it.
     await new Promise((r) => setTimeout(r, 10));
     await broadcastStop("C_REMOTE", "7.7");
-    await new Promise((r) => setTimeout(r, 1_200));
+    // The turn polls for the stop once a second.
+    await waitFor(() => turn.signal.aborted);
     expect(turn.signal.aborted).toBe(true);
     endTurn("C_REMOTE", "7.7", turn);
   });
@@ -2038,6 +2045,8 @@ describe("hardening", () => {
   test("an earlier stop does not abort a newer turn", async () => {
     await broadcastStop("C_OLD", "8.8");
     const turn = startTurn("C_OLD", "8.8");
+    // Nothing reports a poll that found no stop, so outlast one: the 1s poll
+    // was scheduled first, and timers fire in order.
     await new Promise((r) => setTimeout(r, 1_200));
     expect(turn.signal.aborted).toBe(false);
     endTurn("C_OLD", "8.8", turn);
@@ -2177,10 +2186,7 @@ describe("incident channel context", () => {
           ts: `${Date.now()}.71`,
         },
       });
-      const deadline = Date.now() + 2000;
-      while (contextNote === undefined && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 20));
-      }
+      await settleBackgroundTasks();
       expect(contextNote).toContain(`id ${row.id}`);
       expect(contextNote).toContain("Context incident");
     } finally {
@@ -2350,7 +2356,9 @@ describe("incident channel events", () => {
       await pin("510.1");
       await settleBackgroundTasks();
       expect(await notes()).toHaveLength(0);
-      expect(await waitForCall("reactions.add", 100)).toBeUndefined();
+      expect(
+        slackTestState.calls.some((c) => c.method === "reactions.add"),
+      ).toBe(false);
       const notice = await waitForCall("postEphemeral");
       expect(notice?.args.text).toContain("Pin it again");
 
@@ -2403,7 +2411,7 @@ describe("incident channel events", () => {
     await pin("506.1");
     const ephemeral = await waitForCall("postEphemeral");
     expect(ephemeral?.args.text).toContain("Nothing to copy");
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.some((c) => c.method === "reactions.add")).toBe(
       false,
     );
@@ -2422,8 +2430,7 @@ describe("incident channel events", () => {
       });
     await pin("501.1");
     expect(await waitForCall("reactions.get")).toBeDefined();
-    // The handler returns right after reactions.get; give it a tick to settle.
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(slackTestState.calls.some((c) => c.method === "reactions.add")).toBe(
       false,
     );
@@ -2435,7 +2442,7 @@ describe("incident channel events", () => {
       Promise.resolve({ messages: [{ ts: "502.1", text: "Once" }] });
     await Promise.all([pin("502.1"), pin("502.1", "U3")]);
     await waitForCall("reactions.add");
-    await new Promise((r) => setTimeout(r, 50));
+    await settleBackgroundTasks();
     expect(await notes()).toHaveLength(1);
   });
 
@@ -2452,7 +2459,6 @@ describe("incident channel events", () => {
       },
     });
     await settleBackgroundTasks();
-    await new Promise((r) => setTimeout(r, 50));
     expect(slackTestState.calls).toHaveLength(0);
   });
 
@@ -2484,18 +2490,13 @@ describe("incident channel events", () => {
       event_id: `evt_archive_${crypto.randomUUID()}`,
       event: { type: "channel_archive", channel: channelId, user: "U1" },
     });
-    const deadline = Date.now() + 2000;
-    let bound: string | null = channelId;
-    while (bound && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 20));
-      const row = await db
-        .select({ slackChannelId: incident.slackChannelId })
-        .from(incident)
-        .where(eq(incident.id, incidentId))
-        .get();
-      bound = row?.slackChannelId ?? null;
-    }
-    expect(bound).toBeNull();
+    await settleBackgroundTasks();
+    const row = await db
+      .select({ slackChannelId: incident.slackChannelId })
+      .from(incident)
+      .where(eq(incident.id, incidentId))
+      .get();
+    expect(row?.slackChannelId).toBeNull();
   });
 });
 
@@ -2503,13 +2504,6 @@ describe("channel history", () => {
   const app = createTestApp();
 
   beforeEach(resetSlackTestState);
-
-  async function waitFor(done: () => boolean, timeoutMs = 5000) {
-    const deadline = Date.now() + timeoutMs;
-    while (!done() && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 10));
-    }
-  }
 
   function captureNotes() {
     const notes: Array<string | undefined> = [];

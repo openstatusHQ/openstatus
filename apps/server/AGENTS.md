@@ -1,7 +1,7 @@
 # AGENTS.md — apps/server
 
 Hono on Node. Four surfaces under `apps/server/src/routes/`: `v1` (public
-REST), `rpc` (ConnectRPC), `mcp`, and `slack`. `SCOPES.md` lists every scope
+REST), `rpc` (ConnectRPC), `mcp`, and `slack`. `docs/SCOPES.md` lists every scope
 and what requires it.
 
 ## Two scope gates, and both stay

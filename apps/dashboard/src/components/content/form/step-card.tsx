@@ -1,7 +1,6 @@
 import { Check } from "@openstatus/icons";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
-  Card,
   CardContent,
   CardHeader,
   CardTitle,
@@ -9,12 +8,14 @@ import {
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
+import { Card } from "@/components/common/card/card";
+
 export type StepCardVariant = NonNullable<
   VariantProps<typeof stepCardVariants>["variant"]
 >;
 
 const stepCardVariants = cva(
-  "group relative w-full gap-0 overflow-hidden py-0 shadow-none",
+  "group relative w-full gap-0 overflow-hidden py-0",
   {
     variants: {
       variant: {

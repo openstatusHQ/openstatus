@@ -10,7 +10,7 @@ ratchet metric or a `check:*` script; `/retro` proposes which.
 ## What not to report
 
 `pnpm verify` is CI's `Check` job. Formatting, lint, types, tRPC naming and
-tracking, scope tables, agent tool lists, RPC maps, toolchain pins, the migration
+tracking, scope, audit-log and event tables, agent tool lists, RPC maps, toolchain pins, the migration
 count, design-token classes and escape hatches without a reason are held there. Do not repeat them in a review.
 
 ## Rules not covered by checks
@@ -20,6 +20,9 @@ Look for these by hand:
 - An assertion change on one side of the Go / TypeScript boundary only.
 - A join, transaction or integrity assumption across Turso and Tinybird.
 - A primitive from `@openstatus/ui` forked into an app.
+- A layout part (breadcrumb, nav actions, panel) that renders a query only a
+  child page loads, without `useHydrated`: the server has the data and the
+  first client render may not. `node scripts/check-hydration.mjs` looks for it.
 - A test that loads a shared seeded workspace, or cleans a table without
   scoping to its own workspace id.
 - A new resource whose names differ between layers (service verb, tRPC

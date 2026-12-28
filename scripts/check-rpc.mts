@@ -1,8 +1,10 @@
 /**
  * Fails when the hand-kept RPC maps drift from the proto services: every
- * public service has a scope group in `RPC_SERVICE_GROUP`, and every mutating
+ * public service has a scope group in `RPC_SERVICE_GROUP`, every mutating
  * method has an analytics entry in `RPC_EVENT_MAP` or is listed in
- * `RPC_UNTRACKED_METHODS`.
+ * `RPC_UNTRACKED_METHODS`, and every `RPC_WRITE_SCOPED_READS` entry is a
+ * `Get*`/`List*` method the proto does not mark `NO_SIDE_EFFECTS` (Connect
+ * would otherwise serve it over GET).
  *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
  */
@@ -66,11 +68,18 @@ function mapKeys(file: string, name: string): Set<string> {
   );
 }
 
-function between(text: string, start: string, end: string) {
+function between(file: string, start: string, end: string) {
+  const text = read(file);
   const from = text.indexOf(start);
   const to = from === -1 ? -1 : text.indexOf(end, from);
-  if (to === -1) throw new Error(`${TRACKING}: no "${start}" block`);
+  if (to === -1) throw new Error(`${file}: no "${start}" block`);
   return text.slice(from + start.length, to);
+}
+
+/** The strings of `export const <name> = new Set([ … ]);`. */
+function setEntries(file: string, name: string): Set<string> {
+  const body = between(file, `${name} = new Set([`, "]);");
+  return new Set([...body.matchAll(/"([\w./]+)"/g)].map((m) => m[1]));
 }
 
 const problems: string[] = [];
@@ -99,23 +108,40 @@ for (const key of mapKeys(SCOPE, "RPC_METHOD_GROUP")) {
   }
 }
 
+// The `Get*`/`List*` fallback `requiredScopeFor` treats as a read.
+const isReadName = (key: string) =>
+  /^(Get|List)[A-Z]/.test(key.split("/")[1] ?? "");
+
+const writeScopedReads = setEntries(SCOPE, "RPC_WRITE_SCOPED_READS");
+for (const key of writeScopedReads) {
+  const method = methods.find((m) => m.key === key);
+  if (!method) {
+    problems.push(`${SCOPE} RPC_WRITE_SCOPED_READS: remove ${key}`);
+  } else if (method.read) {
+    problems.push(
+      `${SCOPE} RPC_WRITE_SCOPED_READS: ${key} must not be NO_SIDE_EFFECTS`,
+    );
+  } else if (!isReadName(key)) {
+    // anything else is already write-scoped; listing it must not exempt a
+    // mutation from tracking
+    problems.push(
+      `${SCOPE} RPC_WRITE_SCOPED_READS: ${key} is not a Get*/List* method`,
+    );
+  }
+}
+
 const mutating = new Set(
   methods
     .filter(
-      (m) => !m.read && !UNSCOPED_SERVICES.some((s) => m.key.startsWith(s)),
+      (m) =>
+        !m.read &&
+        !(writeScopedReads.has(m.key) && isReadName(m.key)) &&
+        !UNSCOPED_SERVICES.some((s) => m.key.startsWith(s)),
     )
     .map((m) => m.key),
 );
 const tracked = mapKeys(TRACKING, "RPC_EVENT_MAP");
-const untracked = new Set(
-  [
-    ...between(
-      read(TRACKING),
-      "RPC_UNTRACKED_METHODS = new Set([",
-      "]);",
-    ).matchAll(/"([\w./]+)"/g),
-  ].map((m) => m[1]),
-);
+const untracked = setEntries(TRACKING, "RPC_UNTRACKED_METHODS");
 same(
   `${TRACKING} RPC_EVENT_MAP or RPC_UNTRACKED_METHODS`,
   new Set([...tracked, ...untracked]),

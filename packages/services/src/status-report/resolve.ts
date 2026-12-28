@@ -27,6 +27,7 @@ export async function resolveStatusReport(args: {
       status: "resolved",
       message: input.message,
       date: input.date,
+      notify: input.notify,
     },
   });
 }

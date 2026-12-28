@@ -17,14 +17,17 @@ const logger = getLogger(["workflow", "private-location-health"]);
 
 export const emailClient = new EmailClient({ apiKey: env().RESEND_API_KEY });
 
-export const STALE_THRESHOLD_MS = 15 * 60 * 1000;
+// Agents fetch their monitors every 10 min, so one missed fetch must not alert.
+// The dashboard mirrors it as PRIVATE_LOCATION_STALE_MS.
+export const STALE_THRESHOLD_MS = 30 * 60 * 1000;
 
 type HealthSummary = { checked: number; toError: number; toActive: number };
 
 /**
  * Flip private-location status from the agent heartbeat and email members on
- * every transition. Locations that have never reported (`lastSeenAt IS NULL`)
- * stay `active` and are skipped.
+ * every transition. Locations whose agent has never reached us
+ * (`lastSeenAt IS NULL`) keep their initial `error` status and are skipped;
+ * the agent's first monitor fetch or ingest sets `lastSeenAt`.
  */
 export async function runPrivateLocationHealth(
   now: Date = new Date(),

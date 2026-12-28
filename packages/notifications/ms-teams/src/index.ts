@@ -1,5 +1,6 @@
 import { msTeamsDataSchema } from "@openstatus/db/src/schema";
 import {
+  type EscalationNotificationContext,
   type NotificationContext,
   buildCommonMessageData,
 } from "@openstatus/notification-base";
@@ -67,4 +68,43 @@ export const sendTest = async ({
   webhookUrl: string;
 }): Promise<void> => {
   await postCard(buildTestCard(), webhookUrl);
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const config = msTeamsDataSchema.parse(JSON.parse(ctx.notification.data));
+  const card: AdaptiveCard = {
+    type: "AdaptiveCard",
+    $schema: "https://adaptivecards.io/schemas/adaptive-card.json",
+    version: "1.5",
+    body: [
+      {
+        type: "TextBlock",
+        text: ctx.title,
+        weight: "Bolder",
+        size: "Medium",
+        color: ctx.urgency === "high" ? "Attention" : "Warning",
+        wrap: true,
+      },
+      {
+        type: "TextBlock",
+        text: ctx.message,
+        wrap: true,
+      },
+      {
+        type: "FactSet",
+        facts: [
+          { title: "Path", value: ctx.pathName },
+          ...(ctx.stepLabel ? [{ title: "Step", value: ctx.stepLabel }] : []),
+          { title: "Severity", value: ctx.severity },
+          { title: "Urgency", value: ctx.urgency },
+          { title: "Run ID", value: `#${ctx.runId}` },
+          { title: "Triggered", value: ctx.triggeredAt },
+        ],
+      },
+    ],
+    actions: [],
+  };
+  await postCard(card, config["ms-teams"].webhookUrl);
 };

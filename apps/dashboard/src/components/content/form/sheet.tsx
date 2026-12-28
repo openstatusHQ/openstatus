@@ -30,15 +30,17 @@ import React, {
 } from "react";
 
 import { FormCard, FormCardGroup } from "@/components/content/form/card";
+import { AppSheetContent } from "@/components/content/layout/app-sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetContent({
   children,
   className,
   width,
   ...props
-}: React.ComponentProps<typeof SheetContent> & { width?: "lg" }) {
+}: React.ComponentProps<typeof AppSheetContent> & { width?: "lg" }) {
   return (
-    <SheetContent
+    <AppSheetContent
       className={cn(
         "max-h-screen gap-0",
         width === "lg" && "sm:max-w-lg",
@@ -47,7 +49,7 @@ export function FormSheetContent({
       {...props}
     >
       {children}
-    </SheetContent>
+    </AppSheetContent>
   );
 }
 
@@ -195,13 +197,14 @@ export function FormSheetWithDirtyProtection({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
   const shouldBypassAlert = useRef(false);
 
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = controlledOnOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange: controlledOnOpenChange,
+  });
 
   // Reset states when sheet closes
   useEffect(() => {

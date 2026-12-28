@@ -9,6 +9,18 @@ export const AGENT_RECOVERY_LINKS = [
   ["MCP server card", "/.well-known/mcp.json"],
 ] as const;
 
+/** Body for the `/status` directory of third-party services, which was removed. */
+export function statusDirectoryGoneMarkdown(): string {
+  return `# 410 — Gone
+
+The openstatus directory of third-party service status was removed in December 2026. No page under \`/status\` will come back.
+
+- For the status of a service, read its official status page.
+- [Public status MCP server](${BASE}/docs/reference/mcp-server#public-status-server): \`get_status\`, \`search_services\` and \`list_current_outages\`, no account needed.
+- [Create your own status page](${BASE}/status-page)
+`;
+}
+
 /**
  * Body for a path that does not exist. Markdown rather than an app shell, so a
  * crawler that hits a dead link can find its way back instead of re-crawling.

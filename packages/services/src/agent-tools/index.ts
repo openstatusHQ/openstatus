@@ -8,6 +8,12 @@ import { getAuditLogTool, listAuditLogsTool } from "./audit";
 import { getContentPageTool, searchContentTool } from "./content";
 import { getDocPageTool, searchDocsTool } from "./docs";
 import {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
+import { getEventTool, listEventsTool, listEventTypesTool } from "./event";
+import {
   addIncidentNoteTool,
   approvePostmortemTool,
   declareIncidentTool,
@@ -71,11 +77,26 @@ import {
   updateStatusReportUpdateTool,
 } from "./status-report";
 import type { AgentToolRegistry, AnyAgentTool, ApprovalBefore } from "./types";
+import {
+  createWebhookEndpointTool,
+  deleteWebhookEndpointTool,
+  listWebhookDeliveriesTool,
+  listWebhookEndpointsTool,
+  replayWebhookDeliveryTool,
+  sendWebhookTestEventTool,
+  updateWebhookEndpointTool,
+} from "./webhook";
 import { getWorkspaceTool } from "./workspace";
 
 export { getAuditLogTool, listAuditLogsTool } from "./audit";
 export { getContentPageTool, searchContentTool } from "./content";
 export { getDocPageTool, searchDocsTool } from "./docs";
+export {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
+export { getEventTool, listEventsTool, listEventTypesTool } from "./event";
 export {
   addIncidentNoteTool,
   approvePostmortemTool,
@@ -140,6 +161,15 @@ export {
   updateStatusReportTool,
   updateStatusReportUpdateTool,
 } from "./status-report";
+export {
+  createWebhookEndpointTool,
+  deleteWebhookEndpointTool,
+  listWebhookDeliveriesTool,
+  listWebhookEndpointsTool,
+  replayWebhookDeliveryTool,
+  sendWebhookTestEventTool,
+  updateWebhookEndpointTool,
+} from "./webhook";
 export type {
   AgentTool,
   AgentToolRegistry,
@@ -214,7 +244,20 @@ export const agentTools = {
   get_monitor_summary: getMonitorSummaryTool,
   list_response_logs: listResponseLogsTool,
   get_response_log: getResponseLogTool,
+  list_environment_variables: listEnvironmentVariablesTool,
+  create_environment_variable: createEnvironmentVariableTool,
+  update_environment_variable: updateEnvironmentVariableTool,
   list_notifications: listNotificationsTool,
+  list_event_types: listEventTypesTool,
+  list_events: listEventsTool,
+  get_event: getEventTool,
+  list_webhook_endpoints: listWebhookEndpointsTool,
+  create_webhook_endpoint: createWebhookEndpointTool,
+  update_webhook_endpoint: updateWebhookEndpointTool,
+  delete_webhook_endpoint: deleteWebhookEndpointTool,
+  list_webhook_deliveries: listWebhookDeliveriesTool,
+  replay_webhook_delivery: replayWebhookDeliveryTool,
+  send_webhook_test_event: sendWebhookTestEventTool,
   list_private_locations: listPrivateLocationsTool,
   get_workspace: getWorkspaceTool,
   list_audit_logs: listAuditLogsTool,

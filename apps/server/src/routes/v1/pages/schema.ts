@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { pageAccessTypes } from "@openstatus/db/src/schema";
 
 export const ParamsSchema = z.object({
   id: z
@@ -51,19 +52,19 @@ export const PageSchema = z
         description: "The icon of the page",
         example: "https://example.com/icon.png",
       }),
-    passwordProtected: z.boolean().prefault(false).openapi({
-      description:
-        "Deprecated in favor of `accessType`. Used to set the password protection type. Returns true if `accessType` is set to 'password' and false otherwise.",
-      example: true,
-      deprecated: true,
-    }),
-    accessType: z
-      .enum(["public", "password", "email-domain"])
-      .default("public")
+    passwordProtected: z
+      .boolean()
       .openapi({
-        description: "The access type of the page",
-        example: "public",
-      }),
+        description:
+          "Deprecated in favor of `accessType`. Used to set the password protection type. Returns true if `accessType` is set to 'password' and false otherwise.",
+        example: true,
+        deprecated: true,
+      })
+      .prefault(false),
+    accessType: z.enum(pageAccessTypes).default("public").openapi({
+      description: "The access type of the page",
+      example: "public",
+    }),
     password: z.string().optional().nullish().openapi({
       description: "Your password to protect the page from the public",
       example: "hidden-password",
@@ -86,12 +87,17 @@ export const PageSchema = z
         description: "The email domains of the page",
         example: ["example.com", "example.org"],
       }),
-    showMonitorValues: z.boolean().optional().nullish().prefault(true).openapi({
-      description:
-        "Displays the total and failed request numbers for each monitor. Deprecated and will be removed in the future in favor for `configuration` property.",
-      example: true,
-      deprecated: true,
-    }),
+    showMonitorValues: z
+      .boolean()
+      .optional()
+      .nullish()
+      .openapi({
+        description:
+          "Displays the total and failed request numbers for each monitor. Deprecated and will be removed in the future in favor for `configuration` property.",
+        example: true,
+        deprecated: true,
+      })
+      .prefault(true),
     monitors: z
       .array(z.number())
       .openapi({
@@ -116,6 +122,29 @@ export const PageSchema = z
   .openapi("Page");
 
 export type PageSchema = z.infer<typeof PageSchema>;
+
+// v1 has no field for the allowed ip ranges, so it cannot set "ip-restriction".
+const writableAccessType = z
+  .enum(pageAccessTypes)
+  .exclude(["ip-restriction"])
+  .openapi({
+    description: "The access type of the page",
+    example: "public",
+  });
+
+export const CreatePageSchema = PageSchema.omit({ id: true }).extend({
+  accessType: writableAccessType.default("public"),
+});
+
+// `.partial()` keeps defaults, which would overwrite the stored values of
+// omitted fields.
+export const UpdatePageSchema = PageSchema.omit({ id: true })
+  .extend({
+    accessType: writableAccessType,
+    passwordProtected: PageSchema.shape.passwordProtected.unwrap(),
+    showMonitorValues: PageSchema.shape.showMonitorValues.unwrap(),
+  })
+  .partial();
 
 /**
  * Transforms page data to ensure passwordProtected reflects accessType

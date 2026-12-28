@@ -8,7 +8,6 @@ import {
 import { Lock } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import { Form, FormField } from "@openstatus/ui/components/ui/form";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
@@ -26,14 +25,30 @@ import {
   FormCardHeader,
   FormCardTitle,
 } from "@/components/content/form/card";
-import { CheckboxLabel } from "@/components/content/form/controls";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
 
-const CHANNELS: Record<SubscriptionChannel, string> = {
-  email: "Email",
-  "slack-feed": "Slack feed",
-  rss: "RSS and Atom",
-  json: "JSON",
+const CHANNELS: Record<
+  SubscriptionChannel,
+  { label: string; description: string }
+> = {
+  email: {
+    label: "Email",
+    description:
+      "Visitors sign up to get emails for status updates and scheduled maintenance.",
+  },
+  "slack-feed": {
+    label: "Slack feed",
+    description: "A feed command that posts updates into a Slack channel.",
+  },
+  rss: {
+    label: "RSS and Atom",
+    description: "Feed URLs for any feed reader.",
+  },
+  json: {
+    label: "JSON",
+    description: "A JSON endpoint for scripts and integrations.",
+  },
 };
 
 type PageAccessType = (typeof pageAccessTypes)[number];
@@ -110,45 +125,26 @@ export function FormSubscriptionChannels({
               name="subscriptionChannels"
               render={({ field }) => (
                 <FormCardItem>
-                  <Stack gap="2">
-                    {subscriptionChannels.map((channel) => {
+                  <OptionList
+                    noun="channels"
+                    items={subscriptionChannels.map((channel) => ({
+                      id: channel,
+                      ...CHANNELS[channel],
                       // A locked box keeps its stored state: what the page
                       // offers again once the plan or access type allows it.
-                      const locked =
+                      disabled:
                         !reachableSubscriptionChannels[accessType].includes(
                           channel,
                         ) ||
-                        (channel === "email" && emailLocked);
-                      return (
-                        <Stack
-                          key={channel}
-                          direction="row"
-                          align="center"
-                          gap="2"
-                        >
-                          <Checkbox
-                            id={`channel-${channel}`}
-                            checked={field.value.includes(channel)}
-                            disabled={locked}
-                            onCheckedChange={(checked) =>
-                              field.onChange(
-                                checked === true
-                                  ? subscriptionChannels.filter(
-                                      (c) =>
-                                        c === channel ||
-                                        field.value.includes(c),
-                                    )
-                                  : field.value.filter((c) => c !== channel),
-                              )
-                            }
-                          />
-                          <CheckboxLabel htmlFor={`channel-${channel}`}>
-                            {CHANNELS[channel]}
-                          </CheckboxLabel>
-                        </Stack>
-                      );
-                    })}
-                  </Stack>
+                        (channel === "email" && emailLocked),
+                    }))}
+                    value={field.value}
+                    onValueChange={(next) =>
+                      field.onChange(
+                        subscriptionChannels.filter((c) => next.includes(c)),
+                      )
+                    }
+                  />
                 </FormCardItem>
               )}
             />
@@ -168,6 +164,7 @@ export function FormSubscriptionChannels({
             <Stack direction="row" align="center" gap="2">
               {emailLocked ? (
                 <Button
+                  size="sm"
                   data-track="paywall_viewed"
                   data-limit="status-subscribers"
                   type="button"
@@ -180,7 +177,7 @@ export function FormSubscriptionChannels({
                   </NextLink>
                 </Button>
               ) : null}
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             </Stack>

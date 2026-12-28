@@ -17,9 +17,9 @@ effective: |
         path: node
         digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       label:
+        org.opencontainers.image.stage: install
         org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
         org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
-        org.opencontainers.image.stage: install
       workdir: /app/
       run:
       - npm install -g corepack@0.36.0
@@ -40,6 +40,8 @@ effective: |
         source: packages/assertions/package.json
       - target: packages/db/package.json
         source: packages/db/package.json
+      - target: packages/escalation/package.json
+        source: packages/escalation/package.json
       - target: packages/emails/package.json
         source: packages/emails/package.json
       - target: packages/importers/package.json
@@ -52,6 +54,12 @@ effective: |
         source: packages/regions/package.json
       - target: packages/services/package.json
         source: packages/services/package.json
+      - target: packages/outbox/package.json
+        source: packages/outbox/package.json
+      - target: packages/webhook/package.json
+        source: packages/webhook/package.json
+      - target: packages/alert-adapter/package.json
+        source: packages/alert-adapter/package.json
       - target: packages/status-fetcher/package.json
         source: packages/status-fetcher/package.json
       - target: packages/subscriptions/package.json
@@ -72,8 +80,8 @@ effective: |
         digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       label:
         org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
-        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
         org.opencontainers.image.stage: build
+        org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
       workdir: /app/apps/external-status
       env:
         NODE_ENV: production
@@ -102,14 +110,14 @@ effective: |
     path: node
     digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
   label:
-    io.dofigen.version: 2.8.0
-    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
-    org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
-    org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
-    org.opencontainers.image.title: OpenStatus External Status
     org.opencontainers.image.authors: OpenStatus Team
+    org.opencontainers.image.title: OpenStatus External Status
+    org.opencontainers.image.base.digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
     org.opencontainers.image.description: Polls third-party status pages for OpenStatus
+    org.opencontainers.image.source: https://github.com/openstatusHQ/openstatus
     org.opencontainers.image.vendor: OpenStatus
+    org.opencontainers.image.base.name: docker.io/node:26.8.1-slim
+    io.dofigen.version: 2.9.0
   user:
     user: '1000'
     group: '1000'
@@ -149,7 +157,7 @@ images:
           digest: sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146
 resources:
   dofigen.yml:
-    hash: 5425faebd20c5ddaef5e3103512daa974596f265393c9193637e1eeac345cbe6
+    hash: c8eb70f295933c09546afd5d2458a4d688fb386d629210be23570e0072926df0
     content: |
       ignore:
         - node_modules
@@ -176,12 +184,16 @@ resources:
             - apps/external-status/package.json
             - packages/assertions/package.json
             - packages/db/package.json
+            - packages/escalation/package.json
             - packages/emails/package.json
             - packages/importers/package.json
             - packages/locales/package.json
             - packages/notifications/base/package.json
             - packages/regions/package.json
             - packages/services/package.json
+            - packages/outbox/package.json
+            - packages/webhook/package.json
+            - packages/alert-adapter/package.json
             - packages/status-fetcher/package.json
             - packages/subscriptions/package.json
             - packages/test-utils/package.json

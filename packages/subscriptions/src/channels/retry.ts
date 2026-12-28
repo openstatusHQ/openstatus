@@ -3,14 +3,17 @@ import { Effect, Schedule } from "effect";
 
 export class WebhookSendError extends Error {
   readonly httpStatus?: number;
+  /** Set when the request was never sent because it can never succeed. */
+  readonly permanent: boolean;
 
   constructor(
     message: string,
-    opts?: { httpStatus?: number; cause?: unknown },
+    opts?: { httpStatus?: number; cause?: unknown; permanent?: boolean },
   ) {
     super(message, { cause: opts?.cause });
     this.name = "WebhookSendError";
     this.httpStatus = opts?.httpStatus;
+    this.permanent = opts?.permanent ?? false;
   }
 }
 
@@ -20,6 +23,11 @@ const isRetryable = (err: WebhookSendError): boolean =>
   err.httpStatus === undefined ||
   err.httpStatus >= 500 ||
   err.httpStatus === 429;
+
+/** Whether sending the same request again may succeed. */
+export function isRetryableWebhookError(err: WebhookSendError): boolean {
+  return !err.permanent && isRetryable(err);
+}
 
 const describeFailure = (status: number) =>
   status >= 300 && status < 400
@@ -72,4 +80,43 @@ export function postWebhookWithRetry(opts: {
   );
 
   return Effect.runPromise(send);
+}
+
+/**
+ * One POST, no retry: the caller owns retries (the outbox row is the retry).
+ * Rejects with `WebhookSendError`; its message never contains the URL.
+ */
+export async function postWebhookOnce(opts: {
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const timeout = AbortSignal.timeout(opts.timeoutMs);
+  const signal = opts.signal
+    ? AbortSignal.any([opts.signal, timeout])
+    : timeout;
+  let response: Response;
+  try {
+    response = await safeFetch(opts.url, {
+      method: "POST",
+      headers: opts.headers,
+      body: opts.body,
+      signal,
+    });
+  } catch (cause) {
+    throw new WebhookSendError(
+      timeout.aborted
+        ? `Webhook timed out after ${opts.timeoutMs}ms`
+        : "Webhook request failed",
+      { cause },
+    );
+  }
+  await response.body?.cancel().catch(() => undefined);
+  if (!response.ok) {
+    throw new WebhookSendError(describeFailure(response.status), {
+      httpStatus: response.status,
+    });
+  }
 }

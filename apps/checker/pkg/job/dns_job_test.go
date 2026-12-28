@@ -16,7 +16,7 @@ func TestDNSJob_Success(t *testing.T) {
 		Retry:   1,
 	}
 
-	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor)
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -77,7 +77,7 @@ func TestDNSJob_UnsupportedAssertionIsReported(t *testing.T) {
 				RecordAssertions: []*v1.RecordAssertion{tt.assertion},
 			}
 
-			data, err := job.NewJobRunner().DNSJob(context.Background(), monitor)
+			data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
 			if err != nil {
 				t.Fatalf("expected no error, got %v", err)
 			}
@@ -106,7 +106,7 @@ func TestDNSJob_LookupFailureIsReported(t *testing.T) {
 		Retry:   1,
 	}
 
-	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor)
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -133,7 +133,7 @@ func TestDNSJob_LookupFailureIsReportedWhenRetryBudgetExpires(t *testing.T) {
 		Retry:   3,
 	}
 
-	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor)
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -157,21 +157,23 @@ func TestDNSJob_LookupFailureIsReportedWhenRetryBudgetExpires(t *testing.T) {
 // A cancelled parent is us shutting down, not an outage — it must not be
 // reported as one.
 func TestDNSJob_CallerCancellationIsNotReportedAsOutage(t *testing.T) {
-	monitor := &v1.DNSMonitor{
-		Uri:     "openstatus-does-not-resolve.invalid",
-		Timeout: 5000,
-		Retry:   3,
-	}
+	for _, retry := range []int64{1, 3} {
+		monitor := &v1.DNSMonitor{
+			Uri:     "openstatus-does-not-resolve.invalid",
+			Timeout: 5000,
+			Retry:   retry,
+		}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
 
-	data, err := job.NewJobRunner().DNSJob(ctx, monitor)
-	if err == nil {
-		t.Fatalf("expected an error, got data %v", data)
-	}
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("expected a context.Canceled error, got %v", err)
+		data, err := job.NewJobRunner().DNSJob(ctx, monitor, "test-region")
+		if data != nil {
+			t.Fatalf("retry=%d: expected nil data, got %+v", retry, data)
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("retry=%d: expected a context.Canceled error, got %v", retry, err)
+		}
 	}
 }
 
@@ -189,7 +191,7 @@ func TestDNSJob_FailedAssertionIsReported(t *testing.T) {
 		},
 	}
 
-	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor)
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}

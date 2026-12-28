@@ -1,39 +1,40 @@
-import { Badge } from "@openstatus/ui/components/ui/badge";
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
 } from "@openstatus/ui/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import type { Column } from "@tanstack/react-table";
-import { Check, PlusCircle } from "lucide-react";
 import type * as React from "react";
+
+import {
+  InlineCommandCheck,
+  InlineCommandCount,
+  InlineCommandMeta,
+  InlineCommandContent,
+  InlineControlButton,
+} from "@/components/common/inline/control";
+import { SearchField } from "@/components/common/inline/search-field";
+import { TagMark } from "@/components/common/tag/tag";
 
 interface DataTableFacetedFilterProps<TData, TValue> {
   column?: Column<TData, TValue>;
   title?: string;
-  icon?: React.ComponentType<{ className?: string }>;
   options: {
     label: string;
     value: string | number;
     icon?: React.ComponentType<{ className?: string }>;
+    /** A swatch before the label, like a tag's own colour. */
+    color?: string;
   }[];
 }
 
 export function DataTableFacetedFilter<TData, TValue>({
   column,
   title,
-  icon: Icon,
   options,
 }: DataTableFacetedFilterProps<TData, TValue>) {
   const facets = column?.getFacetedUniqueValues();
@@ -41,56 +42,27 @@ export function DataTableFacetedFilter<TData, TValue>({
     column?.getFilterValue() as (string | number)[],
   );
 
+  const selected = options.filter((option) => selectedValues.has(option.value));
+
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            "h-8 border-dashed shadow-none",
-            selectedValues?.size > 0 && "border-solid",
+        <InlineControlButton label={title ?? "Filter"}>
+          {selected.length === 0 ? (
+            <span className="text-muted-foreground">Any</span>
+          ) : selected.length > 2 ? (
+            `${selected.length} selected`
+          ) : (
+            selected.map((option) => option.label).join(", ")
           )}
-        >
-          {Icon ? <Icon /> : <PlusCircle />}
-          {title}
-          {selectedValues?.size > 0 && (
-            <>
-              <Badge
-                variant="secondary"
-                className="rounded-sm px-1 font-normal lg:hidden"
-              >
-                {selectedValues.size}
-              </Badge>
-              <div className="hidden space-x-1 lg:flex">
-                {selectedValues.size > 2 ? (
-                  <Badge
-                    variant="secondary"
-                    className="rounded-sm px-1 font-normal"
-                  >
-                    {selectedValues.size} selected
-                  </Badge>
-                ) : (
-                  options
-                    .filter((option) => selectedValues.has(option.value))
-                    .map((option) => (
-                      <Badge
-                        variant="secondary"
-                        key={option.value}
-                        className="rounded-sm px-1 font-normal"
-                      >
-                        {option.label}
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
-          )}
-        </Button>
+        </InlineControlButton>
       </PopoverTrigger>
-      <PopoverContent className="w-[200px] p-0" align="start">
+      <InlineCommandContent align="start">
         <Command>
-          <CommandInput placeholder={title} />
+          <SearchField
+            variant="list"
+            placeholder={title ? `Search ${title.toLowerCase()}…` : "Search…"}
+          />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup>
@@ -111,29 +83,19 @@ export function DataTableFacetedFilter<TData, TValue>({
                       );
                     }}
                   >
-                    <div
-                      className={cn(
-                        "border-primary mr-2 flex h-4 w-4 items-center justify-center rounded-sm border",
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "opacity-50 [&_svg]:invisible",
-                      )}
-                    >
-                      <Check
-                        className={cn(
-                          isSelected ? "text-primary-foreground" : undefined,
-                        )}
-                      />
-                    </div>
-                    {option.icon && (
-                      <option.icon className="text-muted-foreground mr-2 h-4 w-4" />
-                    )}
+                    <InlineCommandCheck checked={isSelected} />
                     <span className="truncate">{option.label}</span>
-                    {facets?.get(option.value) && (
-                      <span className="ml-auto flex h-4 w-4 items-center justify-center font-mono text-xs">
-                        {facets.get(option.value)}
-                      </span>
-                    )}
+                    <InlineCommandMeta>
+                      {option.icon && (
+                        <option.icon className="text-muted-foreground h-4 w-4" />
+                      )}
+                      {option.color ? <TagMark color={option.color} /> : null}
+                      {facets ? (
+                        <InlineCommandCount>
+                          {facets.get(option.value) ?? 0}
+                        </InlineCommandCount>
+                      ) : null}
+                    </InlineCommandMeta>
                   </CommandItem>
                 );
               })}
@@ -144,8 +106,9 @@ export function DataTableFacetedFilter<TData, TValue>({
                 <CommandGroup>
                   <CommandItem
                     onSelect={() => column?.setFilterValue(undefined)}
-                    className="justify-center text-center"
                   >
+                    {/* an empty check slot, so the text starts where the rows' does */}
+                    <InlineCommandCheck checked={false} />
                     Clear filters
                   </CommandItem>
                 </CommandGroup>
@@ -153,7 +116,7 @@ export function DataTableFacetedFilter<TData, TValue>({
             )}
           </CommandList>
         </Command>
-      </PopoverContent>
+      </InlineCommandContent>
     </Popover>
   );
 }

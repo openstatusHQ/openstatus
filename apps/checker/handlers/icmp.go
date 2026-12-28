@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -100,7 +101,7 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 	var recordErr error
 
 	var retry int
-	if req.Retry != 0 {
+	if req.Retry > 0 {
 		retry = int(req.Retry)
 	} else {
 		retry = 3
@@ -110,9 +111,13 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 
 	op := func() (struct{}, error) {
 		called++
-		res, err := checker.PingICMP(req.Timeout, req.URI)
+		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
+			wrapped := fmt.Errorf("unable to check icmp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		timingAsString, err := json.Marshal(res.Timing)
@@ -121,16 +126,6 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 		}
 
 		latency := res.Latency
-
-		var requestStatus = ""
-		switch req.Status {
-		case "active":
-			requestStatus = "success"
-		case "error":
-			requestStatus = "error"
-		case "degraded":
-			requestStatus = "degraded"
-		}
 
 		id, err := uuid.NewV7()
 		if err != nil {
@@ -157,7 +152,6 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			CronTimestamp:   req.CronTimestamp,
 			Trigger:         trigger,
 			URI:             req.URI,
-			RequestStatus:   requestStatus,
 		}
 
 		response = checker.ICMPResponse{
@@ -172,37 +166,16 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			JobType:         "icmp",
 		}
 
-		if req.DegradedAfter == 0 && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
+		newStatus, reqStatus, changed := evaluateStatusTransition(req.Status, true, latency, req.DegradedAfter)
+		data.RequestStatus = reqStatus
+		if changed {
+			updateStatus(ctx, checker.UpdateData{
 				MonitorId:     req.MonitorID,
-				Status:        "active",
+				Status:        newStatus,
 				Region:        h.Region,
 				CronTimestamp: req.CronTimestamp,
 				Latency:       latency,
 			})
-			data.RequestStatus = "success"
-		}
-
-		if (req.DegradedAfter > 0 && latency < req.DegradedAfter) && req.Status != "active" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "active",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "success"
-		}
-
-		if req.DegradedAfter > 0 && latency > req.DegradedAfter && req.Status != "degraded" {
-			checker.UpdateStatus(ctx, checker.UpdateData{
-				MonitorId:     req.MonitorID,
-				Status:        "degraded",
-				Region:        h.Region,
-				CronTimestamp: req.CronTimestamp,
-				Latency:       latency,
-			})
-			data.RequestStatus = "degraded"
 		}
 
 		if err := h.TbClient.SendEvent(ctx, data, dataSourceName); err != nil {
@@ -214,16 +187,21 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 	}
 
 	if _, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(uint(retry)), backoff.WithMaxElapsedTime(retryBudget)); err != nil {
+		if ctx.Err() != nil {
+			return response, ctx.Err()
+		}
 		id, e := uuid.NewV7()
 		if e != nil {
 			log.Ctx(ctx).Error().Err(e).Msg("failed to send event to tinybird")
 			return response, e
 		}
+		now := time.Now().UTC().UnixMilli()
 		data := ICMPData{
 			Attempts:      called,
 			ID:            id.String(),
 			WorkspaceID:   workspaceId,
 			CronTimestamp: req.CronTimestamp,
+			Timestamp:     now,
 			ErrorMessage:  err.Error(),
 			Region:        h.Region,
 			MonitorID:     monitorId,
@@ -236,23 +214,27 @@ func (h Handler) RunICMPCheck(ctx context.Context, req request.ICMPCheckerReques
 			log.Ctx(ctx).Error().Err(err).Msg("failed to send event to tinybird")
 			recordErr = err
 		}
-		checker.UpdateStatus(ctx, checker.UpdateData{
-			MonitorId:     req.MonitorID,
-			Status:        "error",
-			Message:       err.Error(),
-			Region:        h.Region,
-			CronTimestamp: req.CronTimestamp,
-		})
+		if req.Status != "error" {
+			updateStatus(ctx, checker.UpdateData{
+				MonitorId:     req.MonitorID,
+				Status:        "error",
+				Message:       err.Error(),
+				Region:        h.Region,
+				CronTimestamp: req.CronTimestamp,
+			})
+		}
 
 		// Only the success path inside op() fills these in, so a check that
 		// exhausted its retries would otherwise be returned under `?data=true`
 		// with an empty jobType and region — a shape no caller can parse.
 		response.JobType = "icmp"
 		response.Region = h.Region
+		response.Timestamp = now
+		response.ErrorMessage = err.Error()
 		response.Error = 1
 	}
 
-	if req.OtelConfig.Endpoint != "" {
+	if req.OtelConfig.Endpoint != "" && ctx.Err() == nil {
 		otelOS.RecordICMPMetrics(ctx, req, response, h.Region)
 	}
 
@@ -263,28 +245,9 @@ func (h Handler) ICMPHandlerRegion(c *gin.Context) {
 	ctx := c.Request.Context()
 	dataSourceName := "check_icmp_response__v0"
 
-	region := c.Param("region")
-	if region == "" {
-		c.String(http.StatusBadRequest, "region is required")
-
+	region, ok := h.acceptRegion(c)
+	if !ok {
 		return
-	}
-
-	if c.GetHeader("Authorization") != fmt.Sprintf("Basic %s", h.Secret) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-
-		return
-	}
-
-	if h.CloudProvider == "fly" {
-		// if the request has been routed to a wrong region, we forward it to the correct one.
-		region := c.GetHeader("fly-prefer-region")
-		if region != "" && region != h.Region {
-			c.Header("fly-replay", fmt.Sprintf("region=%s", region))
-			c.String(http.StatusAccepted, "Forwarding request to %s", region)
-
-			return
-		}
 	}
 
 	var req request.ICMPCheckerRequest
@@ -301,9 +264,13 @@ func (h Handler) ICMPHandlerRegion(c *gin.Context) {
 
 	op := func() (struct{}, error) {
 		timestamp := time.Now().UTC().UnixMilli()
-		res, err := checker.PingICMP(req.Timeout, req.URI)
+		res, err := checker.PingICMP(ctx, req.Timeout, req.URI)
 		if err != nil {
-			return struct{}{}, fmt.Errorf("unable to check icmp %s", err)
+			wrapped := fmt.Errorf("unable to check icmp %w", err)
+			if errors.Is(err, checker.ErrPrivateTarget) {
+				return struct{}{}, backoff.Permanent(wrapped)
+			}
+			return struct{}{}, wrapped
 		}
 
 		response = checker.ICMPResponse{
@@ -349,7 +316,7 @@ func (h Handler) ICMPHandlerRegion(c *gin.Context) {
 		return struct{}{}, nil
 	}
 
-	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3))
+	_, err := backoff.Retry(ctx, op, backoff.WithBackOff(backoff.NewExponentialBackOff()), backoff.WithMaxTries(3), backoff.WithMaxElapsedTime(retryBudget))
 	if err != nil {
 		response.Error = 1
 	}

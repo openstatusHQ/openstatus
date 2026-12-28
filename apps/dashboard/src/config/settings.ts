@@ -11,6 +11,7 @@ import {
 export type SettingsTab = {
   value: string;
   label: string;
+  description: string;
   icon: IconType;
   href: string;
   keywords?: string[];
@@ -23,6 +24,7 @@ export const SETTINGS_TABS = [
     value: "general",
     label: "General",
     icon: Settings,
+    description: "Manage your workspace settings.",
     href: "/settings/general",
     keywords: ["workspace"],
   },
@@ -30,6 +32,7 @@ export const SETTINGS_TABS = [
     value: "account",
     label: "Account",
     icon: Account,
+    description: "Manage your account information.",
     href: "/settings/account",
     keywords: ["profile", "user"],
   },
@@ -37,6 +40,7 @@ export const SETTINGS_TABS = [
     value: "billing",
     label: "Billing",
     icon: Billing,
+    description: "Manage your billing information and payment methods.",
     href: "/settings/billing",
     keywords: ["plan", "subscription", "upgrade"],
   },
@@ -44,19 +48,22 @@ export const SETTINGS_TABS = [
     value: "integrations",
     label: "Integrations",
     icon: Integrations,
+    description: "Connect third-party services to your workspace.",
     href: "/settings/integrations",
   },
   {
     value: "sso",
     label: "SSO",
     icon: Shield,
+    description: "Sign in to your workspace with your identity provider.",
     href: "/settings/sso",
     keywords: ["saml", "single sign-on", "okta", "identity"],
   },
   {
     value: "audit-logs",
-    label: "Audit Logs",
+    label: "Audit logs",
     icon: AuditLog,
+    description: "See who changed what in your workspace.",
     href: "/settings/audit-logs",
     keywords: ["activity", "history"],
   },

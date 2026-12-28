@@ -1,15 +1,13 @@
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@openstatus/ui/components/ui/sidebar";
-import { cookies } from "next/headers";
-
 import { CommandMenu } from "@/components/command-menu/command-menu";
 import { CommandMenuProvider } from "@/components/command-menu/provider";
 import { DismissedNotesProvider } from "@/components/common/note/dismissible";
+import { AppShell, AppShellCard } from "@/components/content/layout/app-page";
+import { AppPanelProvider } from "@/components/content/layout/app-panel";
 import { AppSidebar } from "@/components/nav/app-sidebar";
+import { getDismissedNotes } from "@/lib/dismissed-notes";
 import {
   LEFT_SIDEBAR_COOKIE,
+  getAppPanelDefaultOpen,
   getSidebarDefaultOpen,
 } from "@/lib/sidebar-cookie";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
@@ -19,26 +17,24 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  const defaultOpen = await getSidebarDefaultOpen(LEFT_SIDEBAR_COOKIE, true);
-  const cookieStore = await cookies();
-  const dismissedNotes = cookieStore
-    .getAll()
-    .filter((c) => c.name.startsWith("note_") && c.value === "false")
-    .map((c) => c.name);
+  const [defaultOpen, panelDefaultOpen, dismissedNotes] = await Promise.all([
+    getSidebarDefaultOpen(LEFT_SIDEBAR_COOKIE, true),
+    getAppPanelDefaultOpen(),
+    getDismissedNotes(),
+  ]);
 
   return (
     <DismissedNotesProvider dismissed={dismissedNotes}>
       <HydrateSidebar>
-        <SidebarProvider
-          defaultOpen={defaultOpen}
-          cookieName={LEFT_SIDEBAR_COOKIE}
-        >
-          <CommandMenuProvider>
-            <AppSidebar />
-            <CommandMenu />
-            <SidebarInset>{children}</SidebarInset>
-          </CommandMenuProvider>
-        </SidebarProvider>
+        <AppShell defaultOpen={defaultOpen} cookieName={LEFT_SIDEBAR_COOKIE}>
+          <AppPanelProvider defaultOpen={panelDefaultOpen}>
+            <CommandMenuProvider>
+              <AppSidebar />
+              <CommandMenu />
+              <AppShellCard>{children}</AppShellCard>
+            </CommandMenuProvider>
+          </AppPanelProvider>
+        </AppShell>
       </HydrateSidebar>
     </DismissedNotesProvider>
   );

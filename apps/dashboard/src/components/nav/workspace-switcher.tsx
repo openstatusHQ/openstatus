@@ -2,6 +2,7 @@
 
 import { Expand, Add } from "@openstatus/icons";
 import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   DropdownMenu,
@@ -17,9 +18,11 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import {
+  NavMenuCheck,
   NavMenuContent,
   NavMenuItem,
   NavMenuLabel,
+  NavMenuMeta,
 } from "@/components/content/nav/menu";
 import {
   NavMono,
@@ -52,30 +55,39 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarNavButton look="bar" framed={framed}>
+            <SidebarNavButton look="workspace" framed={framed}>
               <SidebarWorkspaceAvatar
                 src={`https://api.dicebear.com/9.x/glass/svg?seed=${workspace.slug}`}
               />
               <SidebarIdentity>
                 <Text as="div" truncate weight="medium">
-                  {workspace.name || "Untitled Workspace"}
+                  {workspace.name || "Untitled workspace"}
                 </Text>
+                {/* the slug gives way, the plan stays readable */}
                 <Text as="div" truncate size="xs">
-                  <NavMono>{workspace.slug}</NavMono>{" "}
-                  {trialDaysLeft ? (
-                    <Text
-                      tabular
-                      tone={
-                        trialDaysLeft <= TRIAL_BANNER_DAYS ? "warning" : "muted"
-                      }
-                    >
-                      trial · {trialDaysLeft}d
+                  <Stack direction="row" gap="1">
+                    <NavMono truncate>{workspace.slug}</NavMono>
+                    <Text tone="muted" shrink={false}>
+                      ·
                     </Text>
-                  ) : (
-                    <Text tone="muted">
-                      {workspace.plan === "team" ? "pro" : workspace.plan}
-                    </Text>
-                  )}
+                    {trialDaysLeft ? (
+                      <Text
+                        tabular
+                        shrink={false}
+                        tone={
+                          trialDaysLeft <= TRIAL_BANNER_DAYS
+                            ? "warning"
+                            : "muted"
+                        }
+                      >
+                        trial · {trialDaysLeft}d
+                      </Text>
+                    ) : (
+                      <Text tone="muted" shrink={false}>
+                        {workspace.plan === "team" ? "pro" : workspace.plan}
+                      </Text>
+                    )}
+                  </Stack>
                 </Text>
               </SidebarIdentity>
               <Icon icon={Expand} push />
@@ -86,28 +98,26 @@ export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
             side={side ?? (isMobile ? "bottom" : "right")}
           >
             <NavMenuLabel>Workspaces</NavMenuLabel>
-            {workspaces?.map((workspace) => (
+            {workspaces?.map((item) => (
               <NavMenuItem
-                key={workspace.id}
+                key={item.id}
+                mono
+                aria-current={item.id === workspace.id ? "true" : undefined}
                 onClick={() => {
-                  switchWorkspace(workspace.slug);
+                  switchWorkspace(item.slug);
                   setOpenMobile(false);
                 }}
-                roomy
               >
-                <Text truncate>{workspace.name || "Untitled Workspace"}</Text>
-                <Text truncate tone="muted" font="mono" size="xs">
-                  {workspace.slug}
-                </Text>
+                <NavMenuCheck checked={item.id === workspace.id} />
+                <Text truncate>{item.name || "Untitled workspace"}</Text>
+                <NavMenuMeta>{item.slug}</NavMenuMeta>
               </NavMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <NavMenuItem roomy asChild>
-              <Link href="/settings/general">
+            <NavMenuItem mono asChild>
+              <Link href="/settings/general#team-members">
                 <Add />
-                <NavMono as="div" muted>
-                  Add team member
-                </NavMono>
+                Add team member
               </Link>
             </NavMenuItem>
           </NavMenuContent>

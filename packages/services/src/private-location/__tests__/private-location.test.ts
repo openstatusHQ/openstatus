@@ -767,7 +767,13 @@ describe("deletePrivateLocation", () => {
         input: { name: `${TEST_PREFIX}-delete`, monitors: [teamMonitorId] },
       });
 
-      await deletePrivateLocation({ ctx, input: { id: created.id } });
+      expect(
+        await deletePrivateLocation({ ctx, input: { id: created.id } }),
+      ).toEqual({ deleted: true });
+      // Already gone: a no-op the caller can tell apart.
+      expect(
+        await deletePrivateLocation({ ctx, input: { id: created.id } }),
+      ).toEqual({ deleted: false });
 
       const remaining = await tx
         .select()

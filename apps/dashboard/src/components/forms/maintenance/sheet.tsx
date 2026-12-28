@@ -2,8 +2,8 @@
 
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
   FormSheetBody,
   FormSheetContent,
@@ -19,7 +19,8 @@ import {
   FormMaintenance,
   type FormValues,
 } from "@/components/forms/maintenance/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 export function FormSheetMaintenance({
   children,
@@ -31,17 +32,15 @@ export function FormSheetMaintenance({
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: FormValues) => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -71,8 +70,10 @@ export function FormSheetMaintenance({
         <FormSheetFooter>
           {defaultValues ? (
             <FormSheetFooterInfo>
-              Last Updated {/* TODO: use updatedAt */}
-              <Text as="time">{defaultValues.startDate.toLocaleString()}</Text>
+              Last updated {/* TODO: use updatedAt */}
+              <Text as="time">
+                {formatDateTimeWithYear(defaultValues.startDate)}
+              </Text>
             </FormSheetFooterInfo>
           ) : null}
           <Button type="submit" form="maintenance-form">

@@ -1,6 +1,7 @@
 import { db, eq } from "@openstatus/db";
 import {
   monitor,
+  outbox,
   privateLocation,
   privateLocationToMonitors,
   workspace,
@@ -140,6 +141,8 @@ afterAll(async () => {
   for (const id of [entitledWorkspaceId, freeWorkspaceId]) {
     await db.delete(privateLocation).where(eq(privateLocation.workspaceId, id));
     await db.delete(monitor).where(eq(monitor.workspaceId, id));
+    // webhook fan-out rows reference the workspace without a cascade
+    await db.delete(outbox).where(eq(outbox.workspaceId, id));
     await db.delete(workspace).where(eq(workspace.id, id));
   }
 });

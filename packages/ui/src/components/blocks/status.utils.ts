@@ -149,6 +149,7 @@ export function formatDateRangeParts(
 }
 
 import type {
+  StatusMaintenanceStatus,
   StatusReportImpact,
   StatusReportUpdateType,
   StatusType,
@@ -268,6 +269,27 @@ export const incidentStatusLabels: Record<StatusReportUpdateType, string> = {
 } as const;
 
 /**
+ * Maintenance status display labels
+ * Used for the status of a maintenance window in the event timeline
+ */
+export const maintenanceStatusLabels: Record<StatusMaintenanceStatus, string> =
+  {
+    scheduled: "Scheduled",
+    in_progress: "In progress",
+    completed: "Completed",
+  } as const;
+
+/** A window is scheduled before `from`, completed after `to`, in progress between. */
+export function getMaintenanceStatus(
+  maintenance: { from: Date; to: Date },
+  now = new Date(),
+): StatusMaintenanceStatus {
+  if (now < maintenance.from) return "scheduled";
+  if (now > maintenance.to) return "completed";
+  return "in_progress";
+}
+
+/**
  * Legacy status object for backwards compatibility
  * @deprecated Use incidentStatusLabels instead
  */
@@ -301,6 +323,7 @@ const withUTC = (value: string) => `${value} (UTC)`;
 export const defaultStatusBlocksLabels = {
   systemStatus: systemStatusLabels,
   incidentStatus: incidentStatusLabels,
+  maintenanceStatus: maintenanceStatusLabels,
   requestStatus: requestStatusLabels,
   componentImpact: componentImpactLabels,
 

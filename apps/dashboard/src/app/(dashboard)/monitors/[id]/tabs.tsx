@@ -11,9 +11,10 @@ export function Tabs() {
 
   return (
     <NavTabs
-      items={MONITOR_TABS.map((tab) => ({
-        ...tab,
-        href: `/monitors/${id}/${tab.value}`,
+      items={MONITOR_TABS.map(({ value, label }) => ({
+        value,
+        label,
+        href: `/monitors/${id}/${value}`,
       }))}
     />
   );

@@ -14,10 +14,23 @@ async function collect<T>(gen: AsyncGenerator<T>) {
 
 describe("yieldMany", () => {
   it("yields values in settle order, not input order", async () => {
-    const out = await collect(
-      yieldMany([delay(30, "slow"), delay(0, "fast"), delay(15, "mid")]),
-    );
+    // Settled by hand, out of input order: timers a few milliseconds apart are
+    // not guaranteed to fire in order on a stalled runner.
+    const slow = Promise.withResolvers<string>();
+    const fast = Promise.withResolvers<string>();
+    const mid = Promise.withResolvers<string>();
+    const gen = yieldMany([slow.promise, fast.promise, mid.promise]);
+
+    const out: string[] = [];
+    for (const next of [fast, mid, slow]) {
+      const pending = gen.next();
+      next.resolve(["fast", "mid", "slow"][out.length]);
+      const { value } = await pending;
+      out.push(value);
+    }
+
     expect(out).toEqual(["fast", "mid", "slow"]);
+    expect(await gen.next()).toEqual({ value: "done", done: true });
   });
 
   it("keeps every value that settles in the same microtask batch", async () => {

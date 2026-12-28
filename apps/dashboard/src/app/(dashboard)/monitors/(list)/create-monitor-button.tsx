@@ -1,11 +1,9 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
-import { ButtonLimited } from "@/components/common/button/limited";
+import { CreateButton } from "@/components/common/button/create";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -23,20 +21,11 @@ export function CreateMonitorButton() {
   return (
     <>
       {limitReached ? (
-        <ButtonLimited
-          data-section="action"
-          data-track="paywall_viewed"
-          data-limit="monitors"
-          size="sm"
-          limited={limitReached}
-          onClick={() => setOpenDialog(true)}
-        >
+        <CreateButton limit="monitors" onClick={() => setOpenDialog(true)}>
           Create monitor
-        </ButtonLimited>
+        </CreateButton>
       ) : (
-        <Button data-section="action" size="sm" asChild>
-          <Link href="/monitors/create">Create monitor</Link>
-        </Button>
+        <CreateButton href="/monitors/create">Create monitor</CreateButton>
       )}
       <UpgradeDialog
         open={openDialog}

@@ -16,6 +16,7 @@ function build(
     writesPerMinute?: number;
     publicPerMinute?: number;
     heartbeatPerTokenPerMinute?: number;
+    ingestPerTokenPerMinute?: number;
   },
   handler: (c: Context<Env>) => Response = (c) => c.text("ok"),
 ) {
@@ -37,6 +38,7 @@ function build(
       writesPerMinute: HUGE,
       publicPerMinute: HUGE,
       heartbeatPerTokenPerMinute: HUGE,
+      ingestPerTokenPerMinute: HUGE,
       ...config,
     }),
   );
@@ -370,5 +372,23 @@ describe("heartbeat rate limit", () => {
   test("does not touch other routes", async () => {
     const { app } = heartbeat;
     expect((await fire(app, "/v1/monitor", 5)).status).toBe(200);
+  });
+});
+
+const ingest = build({ ingestPerTokenPerMinute: 2, publicPerMinute: 1 });
+
+describe("ingest rate limit", () => {
+  test("limits each token on its own, not by IP", async () => {
+    const { app } = ingest;
+    const post = { method: "POST" };
+    expect((await fire(app, "/ingest/grafana/token-a", 2, post)).status).toBe(
+      200,
+    );
+    expect((await app.request("/ingest/grafana/token-a", post)).status).toBe(
+      429,
+    );
+    expect((await app.request("/ingest/grafana/token-b", post)).status).toBe(
+      200,
+    );
   });
 });

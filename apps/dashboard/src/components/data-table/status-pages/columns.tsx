@@ -36,7 +36,7 @@ export const columns: ColumnDef<StatusPage>[] = [
     cell: ({ row }) => {
       const value = row.getValue("icon");
       if (!value || typeof value !== "string")
-        return <TableCellEmpty>No favicon</TableCellEmpty>;
+        return <TableCellEmpty label="No favicon" />;
       return (
         <TableCellFavicon
           src={`${value}`}
@@ -72,8 +72,8 @@ export const columns: ColumnDef<StatusPage>[] = [
     header: "Domain",
     cell: ({ row }) => {
       const value = row.getValue("domain");
-      if (typeof value !== "string")
-        return <TableCellEmpty>No domain</TableCellEmpty>;
+      if (!value || typeof value !== "string")
+        return <TableCellEmpty label="No domain" />;
       return <TableCellText value={value} mono />;
     },
     enableSorting: false,

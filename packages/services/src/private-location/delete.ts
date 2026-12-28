@@ -7,6 +7,7 @@ import {
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { emitEvent } from "../webhook/emit";
 import { DeletePrivateLocationInput } from "./schemas";
 
 /**
@@ -20,12 +21,12 @@ import { DeletePrivateLocationInput } from "./schemas";
 export async function deletePrivateLocation(args: {
   ctx: ServiceContext;
   input: DeletePrivateLocationInput;
-}): Promise<void> {
+}): Promise<{ deleted: boolean }> {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = DeletePrivateLocationInput.parse(args.input);
 
-  await withTransaction(ctx, async (tx) => {
+  return withTransaction(ctx, async (tx) => {
     const [deleted] = await tx
       .delete(privateLocation)
       .where(
@@ -36,7 +37,7 @@ export async function deletePrivateLocation(args: {
       )
       .returning();
 
-    if (!deleted) return;
+    if (!deleted) return { deleted: false };
 
     const parsed = selectPrivateLocationSchema.parse(deleted);
     await emitAudit(tx, ctx, {
@@ -45,5 +46,10 @@ export async function deletePrivateLocation(args: {
       entityId: parsed.id,
       before: parsed,
     });
+    await emitEvent(tx, ctx, {
+      type: "private_location.deleted",
+      data: { private_location: String(parsed.id) },
+    });
+    return { deleted: true };
   });
 }

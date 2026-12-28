@@ -4,6 +4,7 @@ import {
   db as defaultDb,
   eq,
   inArray,
+  isNull,
   ne,
   not,
 } from "@openstatus/db";
@@ -22,6 +23,7 @@ function scheduled(periodicity: MonitorPeriodicity) {
   return [
     eq(monitor.periodicity, periodicity),
     eq(monitor.active, true),
+    isNull(monitor.deletedAt),
     ne(monitor.jobType, "heartbeat"),
   ];
 }
@@ -38,7 +40,26 @@ export async function listMonitorsToCheck(args: {
   const db = args.db ?? defaultDb;
   const now = args.now ?? new Date();
   return db
-    .select()
+    .select({
+      id: monitor.id,
+      workspaceId: monitor.workspaceId,
+      jobType: monitor.jobType,
+      status: monitor.status,
+      regions: monitor.regions,
+      url: monitor.url,
+      method: monitor.method,
+      body: monitor.body,
+      headers: monitor.headers,
+      timeout: monitor.timeout,
+      degradedAfter: monitor.degradedAfter,
+      assertions: monitor.assertions,
+      otelEndpoint: monitor.otelEndpoint,
+      otelHeaders: monitor.otelHeaders,
+      retry: monitor.retry,
+      followRedirects: monitor.followRedirects,
+      grpcService: monitor.grpcService,
+      grpcTls: monitor.grpcTls,
+    })
     .from(monitor)
     .where(
       and(
@@ -70,15 +91,34 @@ export async function countPausedMonitors(args: {
   return row?.count ?? 0;
 }
 
+const DEFAULT_STATUS_CHUNK_SIZE = 500;
+
 /** Raw per-region status rows of the given monitors, unparsed. */
 export async function listMonitorRegionStatuses(args: {
   monitorIds: number[];
   db?: ReadDb;
+  chunkSize?: number;
 }) {
+  if (args.monitorIds.length === 0) return [];
   const db = args.db ?? defaultDb;
-  return db
-    .select()
-    .from(monitorStatusTable)
-    .where(inArray(monitorStatusTable.monitorId, args.monitorIds))
-    .all();
+  const chunkSize = Math.max(1, args.chunkSize ?? DEFAULT_STATUS_CHUNK_SIZE);
+  const rows: {
+    monitorId: number;
+    region: string;
+    status: (typeof monitorStatusTable.$inferSelect)["status"];
+  }[] = [];
+  for (let i = 0; i < args.monitorIds.length; i += chunkSize) {
+    const chunk = args.monitorIds.slice(i, i + chunkSize);
+    const chunkRows = await db
+      .select({
+        monitorId: monitorStatusTable.monitorId,
+        region: monitorStatusTable.region,
+        status: monitorStatusTable.status,
+      })
+      .from(monitorStatusTable)
+      .where(inArray(monitorStatusTable.monitorId, chunk))
+      .all();
+    rows.push(...chunkRows);
+  }
+  return rows;
 }

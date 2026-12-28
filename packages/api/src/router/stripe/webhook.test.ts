@@ -4,6 +4,7 @@ import {
   user,
   usersToWorkspaces,
   workspace,
+  workspaceDowngradeGrace,
 } from "@openstatus/db/src/schema";
 import {
   addUserToWorkspace,
@@ -179,7 +180,7 @@ describe("stripe webhook emails", () => {
       expect(batch).toHaveBeenCalledTimes(0);
     });
 
-    test("none left → plan-downgraded to owners + customer, member-removed per trimmed member", async () => {
+    test("none left → plan-downgraded to owners + customer, members warned, nothing deleted yet", async () => {
       const s = await seed();
       const member = await createUser();
       const memberEmail = `member-${member.id}@example.test`;
@@ -206,34 +207,43 @@ describe("stripe webhook emails", () => {
       );
       await caller().customerSubscriptionDeleted(evt);
 
-      expect(send).toHaveBeenCalledTimes(1);
+      const grace = await db
+        .select()
+        .from(workspaceDowngradeGrace)
+        .where(eq(workspaceDowngradeGrace.workspaceId, s.workspace.id))
+        .get();
+      expect(grace).toBeDefined();
+
+      expect(send).toHaveBeenCalledTimes(2);
       const [payload, options] = send.mock.calls[0];
+      expect(payload.react.props.trimAt).toEqual(grace?.trimAt);
       expect(payload.to).toEqual([
         s.ownerEmail,
         "Billing-Contact@example.test",
       ]);
-      expect(payload.subject).toBe(
-        "Your workspace is on the free plan — 1 status page deleted",
+      expect(payload.subject).toContain(
+        "Your workspace is on the free plan — 1 status page gets deleted on",
       );
       expect(options).toEqual({
         idempotencyKey: `stripe:${evt.event.id}:plan-downgraded`,
       });
       expect(payload.react.props.loss.membersRemoved).toBe(2);
 
-      expect(batch).toHaveBeenCalledTimes(1);
-      const [emails, batchOptions] = batch.mock.calls[0];
-      expect(emails.map((e: { to: string }) => e.to)).toEqual([memberEmail]);
-      expect(emails[0].html).toContain(s.ownerEmail);
-      expect(batchOptions).toEqual({
-        idempotencyKey: `stripe:${evt.event.id}:member-removed:0`,
+      const [warning, warningOptions] = send.mock.calls[1];
+      expect(warning.to).toEqual([memberEmail]);
+      expect(warning.react.props.owners).toEqual([s.ownerEmail]);
+      expect(warning.react.props.endsAt).toEqual(grace?.trimAt);
+      expect(warningOptions).toEqual({
+        idempotencyKey: `stripe:${evt.event.id}:member-access-ending:0`,
       });
+      expect(batch).toHaveBeenCalledTimes(0);
 
       const pages = await db
         .select()
         .from(page)
         .where(eq(page.workspaceId, s.workspace.id))
         .all();
-      expect(pages.length).toBe(1);
+      expect(pages.length).toBe(2);
     });
 
     test("a mail failure never fails the handler; the downgrade is committed", async () => {
@@ -259,14 +269,13 @@ describe("stripe webhook emails", () => {
         .where(eq(workspace.id, s.workspace.id))
         .get();
       expect(ws?.plan).toBe("free");
-      expect(send).toHaveBeenCalledTimes(1);
-      expect(batch).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledTimes(2);
       const members = await db
         .select()
         .from(usersToWorkspaces)
         .where(eq(usersToWorkspaces.workspaceId, s.workspace.id))
         .all();
-      expect(members.length).toBe(1);
+      expect(members.length).toBe(2);
     });
   });
 
@@ -312,47 +321,21 @@ describe("stripe webhook emails", () => {
       ]);
     });
 
-    test("cancellation scheduled → members get a reminder 3 days before, id stored", async () => {
+    test("cancellation scheduled → members are not mailed before the plan ends", async () => {
       const s = await seed();
       const memberEmail = await addMember(s.workspace.id);
       const sub = subscription(s.stripeId, { cancel_at_period_end: true });
       live = [sub];
-      send.mockRestore();
-      stubs = stubs.filter((x) => x !== send);
-      let n = 0;
-      send = vi
-        .spyOn(resend.emails, "send")
-        .mockImplementation(() =>
-          Promise.resolve({ data: { id: `email_${n++}` }, error: null } as any),
-        );
-      stubs.push(send);
 
-      const evt = event("customer.subscription.updated", sub, {
-        cancel_at_period_end: false,
-      });
-      await caller().customerSubscriptionUpdated(evt);
-
-      expect(send).toHaveBeenCalledTimes(3);
-      const [warning, options] = send.mock.calls[2];
-      expect(warning.to).toEqual([memberEmail]);
-      expect(warning.subject).toContain("ends on");
-      expect(warning.react.props.owners).toEqual([s.ownerEmail]);
-      expect(new Date(warning.scheduledAt).getTime()).toBe(
-        (sub.items.data[0].current_period_end - 3 * DAY) * 1000,
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", sub, {
+          cancel_at_period_end: false,
+        }),
       );
-      expect(options).toEqual({
-        idempotencyKey: `stripe:${evt.event.id}:member-access-ending:0`,
-      });
-      expect(batch).toHaveBeenCalledTimes(0);
-      expect(updateSubscription.mock.calls[0]).toEqual([
-        sub.id,
-        {
-          metadata: {
-            reminder_email_id: "email_1",
-            member_reminder_email_ids: "email_2",
-          },
-        },
-      ]);
+
+      expect(send.mock.calls.flatMap((c) => c[0].to)).not.toContain(
+        memberEmail,
+      );
     });
 
     test("true → false: member reminders are cancelled with the owner one", async () => {
@@ -612,6 +595,135 @@ describe("stripe webhook emails", () => {
     });
   });
 
+  describe("resubscribing within the grace period", () => {
+    let vercel: AnyStub;
+    let vercelOk: boolean;
+
+    beforeEach(() => {
+      vercelOk = true;
+      const realFetch = globalThis.fetch;
+      vercel = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation((input, init) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (new URL(url).origin !== "https://api.vercel.com") {
+            return realFetch(input, init);
+          }
+          return Promise.resolve(
+            Response.json(vercelOk ? {} : { error: { code: "domain_taken" } }, {
+              status: vercelOk || init?.method === "DELETE" ? 200 : 403,
+            }),
+          );
+        });
+      stubs.push(vercel);
+    });
+
+    async function downgraded() {
+      const s = await seed();
+      const domain = `status-${s.workspace.id}.example.test`;
+      const { id: pageId } = await createPage(s.workspace.id, {
+        title: "Kept",
+        customDomain: domain,
+      });
+      await caller().customerSubscriptionDeleted(
+        event(
+          "customer.subscription.deleted",
+          subscription(s.stripeId, { status: "canceled" }),
+        ),
+      );
+      send.mockClear();
+      const domainOf = async () =>
+        (await db.select().from(page).where(eq(page.id, pageId)).get())
+          ?.customDomain;
+      expect(await domainOf()).toBe("");
+      const sub = subscription(s.stripeId, {
+        id: "sub_test_2",
+        created: now(),
+      });
+      live = [sub];
+      return { ...s, domain, domainOf, sub };
+    }
+
+    test("reconnects the domain and mails once, also when redelivered", async () => {
+      const s = await downgraded();
+      const evt = event("customer.subscription.updated", s.sub);
+
+      await caller().customerSubscriptionUpdated(evt);
+      await caller().customerSubscriptionUpdated(evt);
+
+      expect(await s.domainOf()).toBe(s.domain);
+      expect(send).toHaveBeenCalledTimes(1);
+      const [payload, options] = send.mock.calls[0];
+      expect(payload.react.props).toMatchObject({
+        customDomains: [s.domain],
+        leftToDo: [],
+      });
+      expect(options).toEqual({
+        idempotencyKey: `stripe:${evt.event.id}:plan-restored`,
+      });
+    });
+
+    test("checkout.session.completed restores too", async () => {
+      const s = await downgraded();
+      stubs.push(
+        vi
+          .spyOn(stripe.subscriptions, "retrieve")
+          .mockImplementation(() => Promise.resolve(s.sub as any)),
+      );
+
+      await caller().sessionCompleted({
+        event: {
+          id: `evt_${crypto.randomUUID()}`,
+          created: now(),
+          type: "checkout.session.completed",
+          data: {
+            object: { mode: "subscription", subscription: s.sub.id },
+          },
+        },
+      });
+
+      expect(await s.domainOf()).toBe(s.domain);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    test("reconnects a domain whose release had failed", async () => {
+      const s = await downgraded();
+      const base = vercel.getMockImplementation() as typeof fetch;
+      vercel.mockImplementation((input: any, init: any) =>
+        new URL(String(input)).origin === "https://api.vercel.com" &&
+        init?.method === "POST"
+          ? Promise.resolve(
+              Response.json(
+                { error: { code: "domain_already_in_use" } },
+                { status: 409 },
+              ),
+            )
+          : base(input, init),
+      );
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", s.sub),
+      );
+
+      expect(await s.domainOf()).toBe(s.domain);
+      expect(send.mock.calls[0][0].react.props.leftToDo).toEqual([]);
+    });
+
+    test("a domain Vercel refuses stays off and is named in the mail", async () => {
+      const s = await downgraded();
+      vercelOk = false;
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", s.sub),
+      );
+
+      expect(await s.domainOf()).toBe("");
+      const { customDomains, leftToDo } = send.mock.calls[0][0].react.props;
+      expect(customDomains).toEqual([]);
+      expect(leftToDo.join()).toContain(s.domain);
+    });
+  });
+
   describe("customer.subscription.trial_will_end", () => {
     const trialEnd = now() + 3 * DAY;
 
@@ -645,38 +757,6 @@ describe("stripe webhook emails", () => {
       expect(options).toEqual({
         idempotencyKey: `stripe:${evt.event.id}:trial-ending`,
       });
-    });
-
-    test("no card → non-owner members are warned now; card on file → not", async () => {
-      const s = await seed();
-      const memberEmail = await addMember(s.workspace.id);
-
-      const evt = event(
-        "customer.subscription.trial_will_end",
-        subscription(s.stripeId, { status: "trialing", trial_end: trialEnd }),
-      );
-      await caller().customerSubscriptionTrialWillEnd(evt);
-
-      expect(send).toHaveBeenCalledTimes(2);
-      const [warning, options] = send.mock.calls[1];
-      expect(warning.to).toEqual([memberEmail]);
-      expect(warning.react.props.reason).toBe("trial");
-      expect(warning.scheduledAt).toBeUndefined();
-      expect(options).toEqual({
-        idempotencyKey: `stripe:${evt.event.id}:member-access-ending:0`,
-      });
-
-      await caller().customerSubscriptionTrialWillEnd(
-        event(
-          "customer.subscription.trial_will_end",
-          subscription(s.stripeId, {
-            status: "trialing",
-            trial_end: trialEnd,
-            default_payment_method: "pm_test_1",
-          }),
-        ),
-      );
-      expect(send).toHaveBeenCalledTimes(3);
     });
 
     test("card on file → plan continues, no loss lines", async () => {

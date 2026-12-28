@@ -20,6 +20,7 @@ function createClient(props: IdentifyProps) {
     env: process.env.VERCEL_ENV || env.NODE_ENV || "localhost",
     source: props.source,
     plan: props.plan,
+    ...(props.client ? { client: props.client } : {}),
   });
   return client;
 }
@@ -31,7 +32,8 @@ export type AnalyticsSource =
   | "slack"
   | "stripe"
   | "workflows"
-  | "web";
+  | "web"
+  | "status-page";
 
 export type IdentifyProps = {
   userId?: string;
@@ -42,6 +44,12 @@ export type IdentifyProps = {
   workspaceName?: string | null;
   plan?: "free" | "starter" | "team" | "scale";
   source?: AnalyticsSource;
+  // What made an API request (`terraform`, `cli`, ...); lands on every event.
+  client?: string;
+  // Stored on the profile, so they outlive the event that set them: `kind`
+  // tells a dashboard user from an API profile, the first touch says where a
+  // sign-up came from.
+  profileProperties?: Record<string, string>;
   // headers from the request
   location?: string;
   userAgent?: string;
@@ -63,6 +71,7 @@ function identityKey(props: IdentifyProps) {
     props.workspaceId,
     props.workspaceName,
     props.plan,
+    props.profileProperties,
   ]);
 }
 
@@ -84,7 +93,7 @@ function markIdentitySent(key: string) {
 }
 
 export async function setupAnalytics(props: IdentifyProps) {
-  if (env.NODE_ENV !== "production") {
+  if (env.NODE_ENV !== "production" || !env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID) {
     return noop();
   }
 
@@ -120,6 +129,7 @@ export async function setupAnalytics(props: IdentifyProps) {
       email: props.email,
       firstName: firstName,
       lastName: lastName,
+      properties: props.profileProperties,
     });
   }
 
@@ -143,13 +153,15 @@ export async function setupAnalytics(props: IdentifyProps) {
 export type Analytics = Awaited<ReturnType<typeof setupAnalytics>>;
 
 /**
- * Noop analytics for development environment
+ * Noop analytics for development and for installs without a client ID
  */
 async function noop() {
   return {
     track: (opts: EventProps & TrackProperties): Promise<unknown> => {
       return new Promise((resolve) => {
-        console.log(`>>> Track Noop Event: ${opts.name}`);
+        if (env.NODE_ENV !== "production") {
+          console.log(`>>> Track Noop Event: ${opts.name}`);
+        }
         resolve(null);
       });
     },

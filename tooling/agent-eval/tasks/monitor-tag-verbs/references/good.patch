@@ -1,7 +1,7 @@
-diff --git a/SCOPES.md b/SCOPES.md
+diff --git a/docs/SCOPES.md b/docs/SCOPES.md
 index 0bc806d..e55daa4 100644
---- a/SCOPES.md
-+++ b/SCOPES.md
+--- a/docs/SCOPES.md
++++ b/docs/SCOPES.md
 @@ -19,7 +19,7 @@ mount. Lint (`openstatus/services-no-legacy-scope`) rejects a bare `"read"` /
  | Value | Settable | Satisfied by | Meaning |
  | --- | --- | --- | --- |

@@ -180,7 +180,10 @@ describe.each(MODES)("$name", (mode) => {
       expect((await calls.uptime())?.page.pageComponents).toHaveLength(1);
       expect(await calls.monitors()).toHaveLength(1);
       expect(await calls.monitor()).toHaveLength(1);
-      expect(await calls.subscription()).toEqual({ id: p.page.id });
+      expect(await calls.subscription()).toEqual({
+        id: p.page.id,
+        workspaceId: p.page.workspaceId,
+      });
     });
   });
 

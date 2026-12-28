@@ -7,6 +7,10 @@ import { Resend } from "resend";
 
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
 import type { DashboardMagicLinkProps } from "../emails/dashboard-magic-link";
+import EscalationAlertEmail, {
+  type EscalationAlertProps,
+  escalationAlertSubject,
+} from "../emails/escalation-alert";
 import FollowUpEmail from "../emails/followup";
 import MonitorAlertEmail, {
   monitorAlertSubject,
@@ -25,6 +29,10 @@ import StatusPageMagicLinkEmail from "../emails/status-page-magic-link";
 import type { StatusPageMagicLinkProps } from "../emails/status-page-magic-link";
 import TeamInvitationEmail from "../emails/team-invitation";
 import type { TeamInvitationProps } from "../emails/team-invitation";
+import WebhookEndpointDisabledEmail, {
+  webhookEndpointDisabledSubject,
+} from "../emails/webhook-endpoint-disabled";
+import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
 import { statusPageFrom } from "./sender";
 
@@ -54,6 +62,11 @@ const NON_RETRYABLE_RESEND_ERRORS = new Set<string>([
 function isRetryableSendError(error: { name: string }): boolean {
   return !NON_RETRYABLE_RESEND_ERRORS.has(error.name);
 }
+
+/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`). */
+export type PageUpdateBatchResult =
+  | { ok: true }
+  | { ok: false; code: string; retryable: boolean };
 
 // split an array into chunks of a given size.
 function chunk<T>(array: T[], size: number): T[][] {
@@ -270,6 +283,76 @@ export class EmailClient {
     );
   }
 
+  /**
+   * No chunking (the claim is the chunk) and no in-process retry (the outbox row
+   * is the retry). Never throws; `code` never quotes a recipient.
+   */
+  public async sendPageUpdateBatch(
+    req: Omit<
+      PageUpdateProps,
+      "unsubscribeUrl" | "manageUrl" | "statusPageUrl"
+    > & {
+      subscribers: Array<{ email: string; token: string }>;
+      pageSlug: string;
+      customDomain?: string | null;
+      /** Must be stable across retries of the same recipients. */
+      idempotencyKey: string;
+      /** Aborts the request; it then reads as a retryable failure. */
+      signal?: AbortSignal;
+    },
+  ): Promise<PageUpdateBatchResult> {
+    if (req.subscribers.length === 0) return { ok: true };
+    if (req.subscribers.length > 100) {
+      return {
+        ok: false,
+        code: "too_many_recipients",
+        retryable: false,
+      };
+    }
+
+    if (env.NODE_ENV === "development") {
+      console.log(
+        `Sending page update emails to ${req.subscribers.length} subscribers`,
+      );
+      return { ok: true };
+    }
+
+    const statusPageBaseUrl = req.customDomain
+      ? `https://${req.customDomain}`
+      : `https://${req.pageSlug}.openstatus.dev`;
+    const { subscribers, idempotencyKey, signal, ...props } = req;
+
+    try {
+      const result = await this.client.batch.send(
+        subscribers.map((subscriber) => ({
+          from: statusPageFrom(req.pageTitle),
+          subject: pageUpdateSubject(req),
+          to: subscriber.email,
+          react: (
+            <PageUpdateEmail
+              {...props}
+              statusPageUrl={statusPageBaseUrl}
+              unsubscribeUrl={`${statusPageBaseUrl}/unsubscribe/${subscriber.token}`}
+              manageUrl={`${statusPageBaseUrl}/manage/${subscriber.token}`}
+            />
+          ),
+        })),
+        { idempotencyKey, signal },
+      );
+      if (result.error) {
+        return {
+          ok: false,
+          code: result.error.name,
+          retryable: isRetryableSendError(result.error),
+        };
+      }
+      return { ok: true };
+    } catch {
+      // A network failure or an SDK throw; the request may not have arrived.
+      return { ok: false, code: "request_failed", retryable: true };
+    }
+  }
+
   public async sendTeamInvitation(req: TeamInvitationProps & { to: string }) {
     if (env.NODE_ENV === "development") {
       const inviteUrl = `${req.baseUrl ?? "http://localhost:3000/invite"}?token=${req.token}`;
@@ -441,24 +524,26 @@ export class EmailClient {
           monitorCount={req.monitorCount}
         />,
       );
-      const result = await this.client.batch.send(
-        req.to.map((to) => ({
-          from: SYSTEM_FROM,
-          replyTo: SUPPORT_EMAIL,
-          subject,
-          to,
-          html,
-        })),
-      );
-
-      if (result.error) {
-        if (result.error?.name === "rate_limit_exceeded") {
-          throw result.error;
-        }
-        console.error(
-          `Error sending private location alert to ${req.to}: ${result.error}`,
+      for (const recipients of chunk(req.to, 100)) {
+        const result = await this.client.batch.send(
+          recipients.map((to) => ({
+            from: SYSTEM_FROM,
+            replyTo: SUPPORT_EMAIL,
+            subject,
+            to,
+            html,
+          })),
         );
-        return;
+
+        if (result.error) {
+          if (result.error?.name === "rate_limit_exceeded") {
+            throw result.error;
+          }
+          console.error(
+            `Error sending private location alert to ${req.to}: ${result.error}`,
+          );
+          return;
+        }
       }
 
       console.log(`Sent private location ${req.status} email to ${req.to}`);
@@ -466,6 +551,83 @@ export class EmailClient {
       console.error(
         `Error sending private location alert to ${req.to}: ${err}`,
       );
+    }
+  }
+
+  /** Throws on any failure: the caller decides whether a missed notice matters. */
+  public async sendWebhookEndpointDisabled(
+    req: Omit<WebhookEndpointDisabledProps, "disabledAt"> & {
+      to: string[];
+      disabledAt: Date;
+    },
+  ) {
+    if (req.to.length === 0) return;
+
+    const subject = webhookEndpointDisabledSubject(req);
+
+    if (env.NODE_ENV === "development") {
+      console.log(
+        `Sending webhook endpoint disabled email to ${req.to.join(", ")}`,
+      );
+      return;
+    }
+
+    const html = await render(
+      <WebhookEndpointDisabledEmail
+        endpointHost={req.endpointHost}
+        description={req.description}
+        reason={req.reason}
+        disabledAt={req.disabledAt.toISOString()}
+      />,
+    );
+    for (const recipients of chunk(req.to, 100)) {
+      const result = await this.client.batch.send(
+        recipients.map((to) => ({
+          from: SYSTEM_FROM,
+          replyTo: SUPPORT_EMAIL,
+          subject,
+          to,
+          html,
+        })),
+      );
+      if (result.error) throw result.error;
+    }
+
+    console.log(`Sent webhook endpoint disabled email to ${req.to}`);
+  }
+
+  /** Throws on any failure so the escalation delivery outbox retries or dead-letters. */
+  public async sendEscalationAlert(req: EscalationAlertProps & { to: string }) {
+    const { to, ...props } = req;
+    const subject = escalationAlertSubject(props);
+
+    if (env.NODE_ENV === "development") {
+      console.log(`Sending escalation alert email to ${to}: ${subject}`);
+      return;
+    }
+
+    const html = await render(<EscalationAlertEmail {...props} />);
+
+    const result = await this.client.emails.send({
+      from: SYSTEM_FROM,
+      replyTo: SUPPORT_EMAIL,
+      subject,
+      to,
+      html,
+    });
+    if (result.error) {
+      const statusCode =
+        "statusCode" in result.error &&
+        typeof result.error.statusCode === "number"
+          ? result.error.statusCode
+          : undefined;
+      const err = new Error(
+        statusCode !== undefined
+          ? `Failed to send escalation email: HTTP ${statusCode} ${result.error.message}`
+          : `Failed to send escalation email: ${result.error.message}`,
+      ) as Error & { statusCode?: number };
+      if (statusCode !== undefined) err.statusCode = statusCode;
+      throw err;
     }
   }
 }

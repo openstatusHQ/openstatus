@@ -113,8 +113,7 @@ export function StatusPageDemo() {
             </StatusPageHeaderActions>
           </StatusPageHeaderContent>
         </StatusPageHeader>
-        {/* The group block pulls itself out by 12px; pad so it lands on the cell gutter. */}
-        <StatusPageMain className="max-w-none gap-6 px-3 py-4">
+        <StatusPageMain className="max-w-none gap-6 py-4">
           <StatusBanner status={worstStatus(monitors)} />
           <div className="flex flex-col gap-5">
             {groups.map((group) => (

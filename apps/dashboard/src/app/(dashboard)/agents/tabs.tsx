@@ -7,9 +7,10 @@ import { AGENT_TABS } from "./constants";
 export function Tabs() {
   return (
     <NavTabs
-      items={AGENT_TABS.map((tab) => ({
-        ...tab,
-        href: `/agents/${tab.value}`,
+      items={AGENT_TABS.map(({ value, label }) => ({
+        value,
+        label,
+        href: `/agents/${value}`,
       }))}
     />
   );

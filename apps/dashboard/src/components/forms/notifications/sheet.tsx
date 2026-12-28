@@ -13,6 +13,7 @@ import {
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
+import type { MonitorOption } from "@/data/monitors.client";
 import { config } from "@/data/notifications.client";
 
 import type { FormValues } from "./form";
@@ -29,7 +30,7 @@ export function FormSheetNotifier({
   defaultValues?: FormValues;
   provider: FormValues["provider"];
   onSubmit?: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen ?? false);
