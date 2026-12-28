@@ -48,12 +48,17 @@ npm i @openstatus/sdk-node
 ```
 
 ```ts
-import { Openstatus } from "@openstatus/sdk-node";
+import { createOpenStatusClient } from "@openstatus/sdk-node";
 
-const client = new Openstatus({ apiKey: process.env.OPENSTATUS_API_KEY });
+const client = createOpenStatusClient({
+  apiKey: process.env.OPENSTATUS_API_KEY,
+});
 
-const monitors = await client.monitors.list();
-await client.statusReports.create({ /* ... */ });
+const { httpMonitors } =
+  await client.monitor.v1.MonitorService.listMonitors({});
+await client.statusReport.v1.StatusReportService.createStatusReport({
+  /* ... */
+});
 ```
 
 [Reach out](mailto:ping@openstatus.dev) if you want us to port it to another language.

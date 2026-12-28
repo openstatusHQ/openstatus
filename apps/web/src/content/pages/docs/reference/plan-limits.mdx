@@ -20,6 +20,8 @@ Plans set limits per workspace. The free plan is **Hobby**, which costs nothing 
 | Uptime history | Not included |
 | Status pages | 1, with 3 components |
 | Workspace members | 1 |
+| Webhook endpoints | 10 |
+| Environment variables | 100 |
 
 ### Monitors
 
@@ -55,6 +57,10 @@ Response logs are retained for 14 days on Hobby. The **Logs** tab and the log AP
 ### Status pages and members
 
 Hobby includes one status page with up to 3 components and one workspace member. Status page subscribers, custom domains, password protection, custom themes, i18n, white label, audit log, SSO and the Slack agent are not included.
+
+### Webhook endpoints and environment variables
+
+Hobby includes 10 [webhook endpoints](/docs/reference/webhooks), disabled ones included, and 100 [environment variables](/docs/reference/environment-variables). These are the defaults on every plan today. Creating one past the limit is refused with `resource_exhausted`.
 
 ## Get started
 

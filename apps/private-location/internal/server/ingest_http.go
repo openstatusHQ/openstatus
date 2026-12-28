@@ -82,7 +82,7 @@ func (h *privateLocationHandler) IngestHTTP(ctx context.Context, req *connect.Re
 		Attempts:      attemptCount(req.Msg.Attempts),
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceHTTP, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceHTTP, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

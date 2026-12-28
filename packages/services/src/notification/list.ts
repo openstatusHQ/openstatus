@@ -91,31 +91,34 @@ export async function listNotifications(args: {
 
   const whereClause = eq(notification.workspaceId, ctx.workspace.id);
 
-  const [countRow, rows] = await Promise.all([
-    db
+  const rows = await db
+    .select()
+    .from(notification)
+    .where(whereClause)
+    // Secondary sort by `id` (matching the primary direction) so
+    // pages are stable when two rows share a `createdAt` — pure
+    // `createdAt ORDER BY` can shuffle ties across requests, which
+    // drops or duplicates rows at page boundaries.
+    .orderBy(
+      ...(input.order === "asc"
+        ? [asc(notification.createdAt), asc(notification.id)]
+        : [desc(notification.createdAt), desc(notification.id)]),
+    )
+    .limit(input.limit)
+    .offset(input.offset)
+    .all();
+
+  // A short page is the last page, so the count is only needed for a full one.
+  let totalSize = input.offset + rows.length;
+  if (rows.length === input.limit || (rows.length === 0 && input.offset > 0)) {
+    const countRow = await db
       .select({ count: sql<number>`count(*)` })
       .from(notification)
       .where(whereClause)
-      .get(),
-    db
-      .select()
-      .from(notification)
-      .where(whereClause)
-      // Secondary sort by `id` (matching the primary direction) so
-      // pages are stable when two rows share a `createdAt` — pure
-      // `createdAt ORDER BY` can shuffle ties across requests, which
-      // drops or duplicates rows at page boundaries.
-      .orderBy(
-        ...(input.order === "asc"
-          ? [asc(notification.createdAt), asc(notification.id)]
-          : [desc(notification.createdAt), desc(notification.id)]),
-      )
-      .limit(input.limit)
-      .offset(input.offset)
-      .all(),
-  ]);
+      .get();
+    totalSize = countRow?.count ?? totalSize;
+  }
 
-  const totalSize = countRow?.count ?? 0;
   const items = await enrichNotificationsBatch(db, rows, ctx.workspace.id);
   return { items, totalSize };
 }

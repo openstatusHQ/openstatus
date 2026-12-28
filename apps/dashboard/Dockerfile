@@ -48,7 +48,6 @@ ENV \
     NEXT_PUBLIC_SELF_HOST="true" \
     STRIPE_SECRET_KEY="test" \
     UPSTASH_REDIS_REST_URL="https://test.upstash.io" \
-    OPENPANEL_CLIENT_SECRET="test" \
     PATH="$PNPM_HOME:$PATH" \
     AUTH_SECRET="build-time-placeholder-min-32-chars-long" \
     DATABASE_AUTH_TOKEN="test" \
@@ -59,7 +58,6 @@ ENV \
     NODE_ENV="production" \
     UNKEY_TOKEN="test" \
     PNPM_HOME="/pnpm" \
-    NEXT_PUBLIC_OPENPANEL_CLIENT_ID="test" \
     TINY_BIRD_API_KEY="test" \
     RESEND_API_KEY="test" \
     TEAM_ID_VERCEL="test"

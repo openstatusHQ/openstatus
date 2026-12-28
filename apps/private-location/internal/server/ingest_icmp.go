@@ -79,7 +79,7 @@ func (h *privateLocationHandler) IngestICMP(ctx context.Context, req *connect.Re
 		RequestStatus:   req.Msg.RequestStatus,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceICMP, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceICMP, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

@@ -104,7 +104,8 @@ export type CreateEnvironmentVariableRequest = Message<"openstatus.environment_v
   /**
    * Key of the new variable (required): a letter or underscore, then letters,
    * digits and underscores, max 64 characters. Case-sensitive. It cannot be
-   * changed later. A workspace has at most 100 variables.
+   * changed later. The number of variables is capped by the workspace's plan
+   * limits (100 by default).
    *
    * @generated from field: string key = 1;
    */

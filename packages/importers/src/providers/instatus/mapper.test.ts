@@ -175,6 +175,18 @@ describe("mapMaintenanceToMaintenance", () => {
     expect(result.message).toContain("Starting CDN cache purge");
     expect(result.message).toContain("Cache purge completed successfully");
   });
+
+  it("puts the updates oldest first, each in its own paragraph", () => {
+    const m = MOCK_MAINTENANCES[1];
+    const result = mapMaintenanceToMaintenance(
+      { ...m, updates: [...(m.updates ?? [])].reverse() },
+      1,
+      10,
+    );
+    expect(result.message).toBe(
+      "Starting CDN cache purge.\n\nCache purge completed successfully.",
+    );
+  });
 });
 
 describe("mapSubscriber", () => {

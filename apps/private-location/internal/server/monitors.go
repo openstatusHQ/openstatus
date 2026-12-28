@@ -187,7 +187,7 @@ func (h *privateLocationHandler) Monitors(ctx context.Context, req *connect.Requ
 	defer cancelLocation()
 
 	var location database.PrivateLocation
-	if err := h.db.GetContext(locationCtx, &location, "SELECT id, name FROM private_location WHERE token = ?", token); err != nil {
+	if err := h.db.GetContext(locationCtx, &location, "SELECT id, name, last_seen_at FROM private_location WHERE token = ?", token); err != nil {
 		// An unknown token used to fall through to an empty monitor list, so a
 		// probe configured with a typo looked healthy while checking nothing.
 		if errors.Is(err, sql.ErrNoRows) {
@@ -199,7 +199,7 @@ func (h *privateLocationHandler) Monitors(ctx context.Context, req *connect.Requ
 	// A fetch is a heartbeat: with no monitors assigned the agent sends no
 	// results, and the location would otherwise stay "never seen" while the
 	// agent runs fine.
-	h.touchLastSeen(ctx, location.ID)
+	h.touchLastSeen(ctx, location)
 
 	monitorsCtx, cancelMonitors := context.WithTimeout(ctx, dbTimeout)
 	defer cancelMonitors()

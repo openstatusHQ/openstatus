@@ -1,10 +1,10 @@
 import { getLogger } from "@logtape/logtape";
 import { monitorStatusSchema } from "@openstatus/db/src/schema/monitors/validation";
 import { isMonitorInAnyMaintenance } from "@openstatus/services/maintenance-window";
-import { findMonitor, setMonitorStatus } from "@openstatus/services/monitor";
+import { setMonitorStatus } from "@openstatus/services/monitor";
 import {
   countPrivateLocationsReporting,
-  findPrivateLocationAttachment,
+  findMonitorAtLocation,
   recordPrivateLocationMonitorStatus,
 } from "@openstatus/services/private-location";
 import type { Context } from "hono";
@@ -104,7 +104,10 @@ export async function updateStatusPrivate(c: Context<Env>) {
   const auditEvents: AuditEvent[] = [];
 
   try {
-    const monitor = await findMonitor({ id: monitorIdNumber });
+    const monitor = await findMonitorAtLocation({
+      monitorId: monitorIdNumber,
+      privateLocationId: privateLocationIdNumber,
+    });
 
     if (!monitor || monitor.deletedAt || !monitor.active) {
       return c.json({ success: true }, 200);
@@ -122,12 +125,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       return c.json({ success: true }, 200);
     }
 
-    const attachment = await findPrivateLocationAttachment({
-      monitorId: monitorIdNumber,
-      privateLocationId: privateLocationIdNumber,
-    });
-
-    if (!attachment) {
+    if (monitor.locationName === null) {
       return c.json({ success: true }, 200);
     }
 
@@ -144,7 +142,7 @@ export async function updateStatusPrivate(c: Context<Env>) {
       return c.json({ success: true }, 200);
     }
 
-    const regions = [attachment.name];
+    const regions = [monitor.locationName];
 
     // Check if monitor has cloud regions
     const hasCloudRegions =

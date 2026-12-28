@@ -1,6 +1,7 @@
-import type {
-  EscalationNotificationContext,
-  NotificationContext,
+import {
+  type EscalationNotificationContext,
+  formatStatusCode,
+  type NotificationContext,
 } from "@openstatus/notification-base";
 
 import {
@@ -8,6 +9,18 @@ import {
   OpsGeniePayloadAlert,
   OpsGenieSchema,
 } from "./schema";
+
+/** A check that fails on its status code or an assertion carries no message. */
+function describeFailure({
+  monitor,
+  message,
+  statusCode,
+}: Pick<NotificationContext, "monitor" | "message" | "statusCode">): string {
+  if (message) return message;
+  if (monitor.jobType === "heartbeat") return "No ping received";
+  if (statusCode) return `Status code: ${formatStatusCode(statusCode)}`;
+  return "No error message available";
+}
 
 export const sendAlert = async ({
   monitor,
@@ -17,13 +30,14 @@ export const sendAlert = async ({
 }: NotificationContext) => {
   const { opsgenie } = OpsGenieSchema.parse(JSON.parse(notification.data));
   const { name } = monitor;
+  const description = describeFailure({ monitor, message, statusCode });
 
   const event = OpsGeniePayloadAlert.parse({
     alias: `${monitor.id}`,
     message: `${name} is down`,
-    description: message,
+    description,
     details: {
-      message,
+      message: description,
       status: statusCode,
       severity: "down",
     },
@@ -57,13 +71,14 @@ export const sendDegraded = async ({
 }: NotificationContext) => {
   const { opsgenie } = OpsGenieSchema.parse(JSON.parse(notification.data));
   const { name } = monitor;
+  const description = describeFailure({ monitor, message, statusCode });
 
   const event = OpsGeniePayloadAlert.parse({
     alias: `${monitor.id}`,
     message: `${name} is degraded`,
-    description: message,
+    description,
     details: {
-      message,
+      message: description,
       status: statusCode,
       severity: "degraded",
     },

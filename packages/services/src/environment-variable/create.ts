@@ -1,14 +1,10 @@
-import { count, eq } from "@openstatus/db";
-import {
-  type EnvironmentVariable,
-  environmentVariable,
-} from "@openstatus/db/src/schema";
-import { ENVIRONMENT_VARIABLE_MAX } from "@openstatus/db/src/schema/environment_variables/constants";
+import type { EnvironmentVariable } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
-import { ConflictError, LimitExceededError } from "../errors";
+import { ConflictError } from "../errors";
+import { assertWithinLimit } from "../limits";
 import {
   getEnvironmentVariableByKey,
   insertEnvironmentVariable,
@@ -30,19 +26,11 @@ export async function createEnvironmentVariable(args: {
         `An environment variable ${input.key} already exists.`,
       );
     }
-    const row = await tx
-      .select({ count: count() })
-      .from(environmentVariable)
-      .where(eq(environmentVariable.workspaceId, ctx.workspace.id))
-      .get();
-    const current = row?.count ?? 0;
-    if (current >= ENVIRONMENT_VARIABLE_MAX) {
-      throw new LimitExceededError(
-        "environment-variables",
-        ENVIRONMENT_VARIABLE_MAX,
-        current,
-      );
-    }
+    await assertWithinLimit({
+      tx,
+      workspaceId: ctx.workspace.id,
+      limit: "environment-variables",
+    });
     const created = await insertEnvironmentVariable(tx, ctx, {
       key: input.key,
       value: input.value,

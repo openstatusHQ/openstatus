@@ -18,7 +18,7 @@ A workspace has one set of variables. There are no per-monitor or per-group vari
 | Case | Keys are case-sensitive: `API_TOKEN` and `api_token` are two variables. |
 | Changing a key | Not possible. Delete the variable and create a new one. |
 | Value | Plain text, 1 to 8,192 characters. Stored as written, without trimming. |
-| Limit | 100 variables per workspace |
+| Limit | Set by the workspace's [plan limits](/docs/reference/plan-limits): 100 variables by default |
 
 ## Syntax
 
@@ -107,7 +107,7 @@ Through the [MCP server](/docs/reference/mcp-server#environment-variables), the 
 |---|---|---|
 | `ListEnvironmentVariables` | Every variable of the workspace, with its value | `monitors:read` |
 | `GetEnvironmentVariable` | One variable by key, with its value and timestamps. Returns `not_found` when the workspace has no variable under that key | `monitors:read` |
-| `CreateEnvironmentVariable` | Creates a variable: `key` and `value` are required. Returns `failed_precondition` when the key is taken and `resource_exhausted` at the limit of 100 | `monitors:write` |
+| `CreateEnvironmentVariable` | Creates a variable: `key` and `value` are required. Returns `failed_precondition` when the key is taken and `resource_exhausted` at the plan limit (100 variables by default) | `monitors:write` |
 | `UpdateEnvironmentVariable` | Replaces the value of an existing variable. Returns `not_found` when the workspace has no variable under that key: it never creates one | `monitors:write` |
 | `DeleteEnvironmentVariable` | Removes the variable of a key, even while monitors reference it | `monitors:write` |
 

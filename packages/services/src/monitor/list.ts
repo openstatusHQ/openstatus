@@ -1,12 +1,16 @@
 import {
   type SQL,
+  aliasedTable,
   and,
   asc,
   db as defaultDb,
   desc,
   eq,
+  gt,
   inArray,
   isNull,
+  notExists,
+  or,
   sql,
 } from "@openstatus/db";
 import {
@@ -46,8 +50,11 @@ import {
   ListMonitorsInput,
 } from "./schemas";
 
+const newer = aliasedTable(monitorIncidentTable, "newer");
+
 export type MonitorListItem = Monitor & {
   tags: MonitorTag[];
+  /** Only the open outage and the latest one, newest first. */
   incidents: MonitorIncident[];
   /** The maintenance window or status-page maintenance it is in right now. */
   maintenance: ActiveMaintenance | null;
@@ -55,6 +62,7 @@ export type MonitorListItem = Monitor & {
 
 export type MonitorWithRelations = Monitor & {
   tags: MonitorTag[];
+  /** Only the open outage and the latest one, newest first. */
   incidents: MonitorIncident[];
   maintenance: ActiveMaintenance | null;
   notifications: Notification[];
@@ -114,8 +122,23 @@ async function enrichMonitorsBatch(
             // incident.monitorId somehow points cross-workspace. The
             // `incident.monitorId` FK doesn't enforce workspace ownership.
             eq(monitorIncidentTable.workspaceId, workspaceId),
+            or(
+              isNull(monitorIncidentTable.resolvedAt),
+              notExists(
+                db
+                  .select({ id: newer.id })
+                  .from(newer)
+                  .where(
+                    and(
+                      eq(newer.monitorId, monitorIncidentTable.monitorId),
+                      gt(newer.startedAt, monitorIncidentTable.startedAt),
+                    ),
+                  ),
+              ),
+            ),
           ),
         )
+        .orderBy(desc(monitorIncidentTable.startedAt))
         .all(),
       include.notifications
         ? db

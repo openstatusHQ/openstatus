@@ -88,6 +88,8 @@ export const config: Record<
     features: [
       { value: "members", label: "Team members" },
       { value: "audit-log", label: "Audit log" },
+      { value: "webhook-endpoints", label: "Webhook endpoints" },
+      { value: "environment-variables", label: "Environment variables" },
       { value: "sso", label: "SAML single sign-on" },
     ],
   },
