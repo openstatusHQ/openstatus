@@ -71,12 +71,13 @@ function PanelHeader({
 
 /** The selected step: its menu and its fields. */
 export function StepPanel({ step, at }: { step: Step; at: Position }) {
+  const { resets } = useEscalationEditor();
   return (
     <Stack direction="column" gap="3">
       <PanelHeader title={STEP_META[step.type].label}>
         <StepMenu step={step} at={at} />
       </PanelHeader>
-      <StepForm key={step.id} step={step} />
+      <StepForm key={`${step.id}:${resets}`} step={step} />
     </Stack>
   );
 }

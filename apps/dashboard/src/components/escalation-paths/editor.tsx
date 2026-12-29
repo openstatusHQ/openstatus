@@ -34,6 +34,18 @@ function useEditorState(
   sources: Source[],
 ) {
   const [draft, setDraft] = useState(initial);
+  // what the draft is compared against: the saved definition
+  const [baseline, setBaseline] = useState(initial);
+  const [seen, setSeen] = useState(initial);
+  const [resets, setResets] = useState(0);
+  // the server has a new definition: take it, unless there are edits to keep
+  if (seen !== initial) {
+    setSeen(initial);
+    if (draft === baseline) {
+      setDraft(initial);
+      setBaseline(initial);
+    }
+  }
   const [selected, setSelected] = useState<string | null>(null);
   const panel = useAppPanel();
 
@@ -54,7 +66,11 @@ function useEditorState(
 
   return {
     draft,
-    dirty: draft !== initial,
+    dirty: draft !== baseline,
+    /** Bumped by a discard, for fields that hold their own text. */
+    resets,
+    /** After a save: edits made since `snapshot` was sent stay unsaved. */
+    saved: (snapshot: Draft) => setBaseline(snapshot),
     ...derived,
     channels,
     sources,
@@ -69,7 +85,10 @@ function useEditorState(
       // below xl the panel is a sheet: selecting a step opens it
       if (id && !panel.open) panel.toggle();
     },
-    reset: () => setDraft(initial),
+    reset: () => {
+      setDraft(baseline);
+      setResets((n) => n + 1);
+    },
     update: (id: string, patch: (step: Step) => Step) =>
       setDraft((d) => updateStep(d, id, patch)),
     remove: (id: string) => {
@@ -93,7 +112,7 @@ export type EscalationEditor = ReturnType<typeof useEditorState>;
 
 const EditorContext = createContext<EscalationEditor | null>(null);
 
-/** One draft of a path's definition; remount it (by version) to start from a saved one. */
+/** One draft of a path's definition, measured against the saved one. */
 export function EscalationEditorProvider({
   initial,
   channels,

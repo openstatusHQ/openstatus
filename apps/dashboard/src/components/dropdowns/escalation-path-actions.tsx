@@ -88,7 +88,7 @@ export function EscalationPathActions({
       deleteAction={{
         confirmationValue: path.name,
         description:
-          "The path and its steps are deleted. Alerts that started it stop escalating. This cannot be undone.",
+          "The path and its steps are deleted and no new alert starts it. Escalations already running carry on to their end. This cannot be undone.",
         submitAction: remove,
       }}
     />

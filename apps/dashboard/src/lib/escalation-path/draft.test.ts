@@ -1,3 +1,4 @@
+import { normalizeEscalationPath } from "@openstatus/escalation";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -15,7 +16,7 @@ import {
   updateStep,
 } from "./draft";
 import { buildGraph } from "./graph";
-import { issueText } from "./text";
+import { conditionText, issueText } from "./text";
 
 const base = () => starterDefinition("Europe/Berlin", 1);
 
@@ -96,5 +97,110 @@ describe("escalation path draft", () => {
     expect(arms().find((a) => a.kind === "else")).toMatchObject({
       empty: false,
     });
+  });
+});
+
+describe("escalation path edge cases", () => {
+  const branchWith = (caseId: string, otherwise?: []) =>
+    normalizeEscalationPath({
+      schemaVersion: 1,
+      steps: [
+        {
+          id: "b",
+          type: "branch",
+          cases: [
+            {
+              id: caseId,
+              when: {
+                type: "field",
+                path: "severity",
+                op: "in",
+                value: ["critical"],
+              },
+              // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
+              then: [
+                {
+                  id: "n1",
+                  type: "notify",
+                  urgency: "high",
+                  targets: [{ type: "channel", notificationId: 1 }],
+                },
+              ],
+            },
+          ],
+          ...(otherwise
+            ? { else: otherwise }
+            : {
+                else: [
+                  {
+                    id: "n2",
+                    type: "notify",
+                    urgency: "low",
+                    targets: [{ type: "channel", notificationId: 1 }],
+                  },
+                ],
+              }),
+        },
+      ],
+    });
+
+  it("keeps a case named else apart from the otherwise list", () => {
+    const draft = branchWith("else");
+    const at = buildGraph(draft).steps.get("n1")?.at;
+    const next = at && insertStep(draft, at.ref, 1, newStep("end", draft));
+    const branch = next?.steps[0];
+    expect(branch?.type === "branch" && branch.cases[0]?.then.length).toBe(2);
+    expect(branch?.type === "branch" && branch.else?.length).toBe(1);
+  });
+
+  it("draws an empty otherwise list as carry on", () => {
+    const graph = buildGraph(branchWith("c", []));
+    expect(graph.arms.get("b:else")).toMatchObject({ empty: true });
+    expect(graph.edges.every((e) => e.source && e.target)).toBe(true);
+  });
+
+  it("does not let a step named trigger shadow the trigger node", () => {
+    const draft = normalizeEscalationPath({
+      schemaVersion: 1,
+      steps: [{ id: "trigger", type: "wait", duration: "5m" }],
+    });
+    const ids = buildGraph(draft).nodes.map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("draws no loop back from a round that ends the run", () => {
+    const draft = normalizeEscalationPath({
+      schemaVersion: 1,
+      steps: [
+        {
+          id: "r",
+          type: "repeat",
+          maxIterations: 2,
+          steps: [
+            { id: "w", type: "wait", duration: "5m" },
+            { id: "e", type: "end" },
+          ],
+        },
+      ],
+    });
+    expect(buildGraph(draft).edges.some((e) => e.id === "r>loop")).toBe(false);
+  });
+
+  it("keeps the grouping of nested conditions readable", () => {
+    const sev = (value: string) => ({
+      type: "field" as const,
+      path: "severity",
+      op: "in" as const,
+      value: [value],
+    });
+    expect(
+      conditionText({
+        type: "all",
+        conditions: [
+          { type: "any", conditions: [sev("critical"), sev("major")] },
+          sev("minor"),
+        ],
+      }),
+    ).toBe("(severity is critical or severity is major) and severity is minor");
   });
 });

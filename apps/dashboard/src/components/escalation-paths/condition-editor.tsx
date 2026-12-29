@@ -17,6 +17,8 @@ import { conditionText } from "@/lib/escalation-path/text";
 
 import { useEscalationEditor } from "./editor";
 
+const SEVERITIES: string[] = [...KNOWN_SEVERITIES];
+
 type Kind = "during" | "outside" | "severity" | "custom";
 
 const hoursOf = (c: Condition) =>
@@ -27,13 +29,20 @@ const hoursOf = (c: Condition) =>
 function kindOf(c: Condition): Kind {
   if (hoursOf(c)) return "during";
   if (c.type === "not" && hoursOf(c.condition)) return "outside";
-  if (c.type === "field" && c.path === "severity" && c.op === "in") {
+  // any other shape (case-insensitive, a severity alerts do not have) is
+  // shown as text, so editing cannot drop what it says
+  if (
+    c.type === "field" &&
+    c.path === "severity" &&
+    c.op === "in" &&
+    !c.caseInsensitive &&
+    Array.isArray(c.value) &&
+    c.value.every((v) => SEVERITIES.includes(String(v)))
+  ) {
     return "severity";
   }
   return "custom";
 }
-
-const SEVERITIES: string[] = [...KNOWN_SEVERITIES];
 
 /** A select of the path's named working hours. */
 export function WorkingHoursSelect({

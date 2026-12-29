@@ -7,6 +7,7 @@ import {
   type Position,
   ROOT,
   type Step,
+  caseSlot,
 } from "./draft";
 
 const PILL_H = 28;
@@ -15,6 +16,10 @@ const LOOP = 40;
 // One size for every step, so the layout needs no measuring pass.
 const SIZE = { w: 216, h: 36 };
 const GAP_Y = 32;
+// a step id is a slug, so it can never be one of these
+export const TRIGGER_ID = "::trigger";
+const ADD_ID = "::add";
+
 export const STEP_WIDTH = SIZE.w;
 export const STEP_HEIGHT = SIZE.h;
 export const STEP_GAP = GAP_Y;
@@ -115,7 +120,7 @@ export function buildGraph(draft: Draft) {
       }
       if (step.type === "branch") {
         for (const c of step.cases) {
-          register(c.then, { parent: step.id, slot: c.id });
+          register(c.then, { parent: step.id, slot: caseSlot(c.id) });
         }
         if (step.else) {
           register(step.else, { parent: step.id, slot: "else" });
@@ -143,9 +148,10 @@ export function buildGraph(draft: Draft) {
     if (step.type === "repeat") {
       const body = seq(step.steps, { parent: step.id, slot: "steps" });
       const inner = stack([self, body]);
-      // one edge back up, from the last step of the round
+      // one edge back up, from the last step of the round; none from an end,
+      // which stops the run
       const last = step.steps.at(-1);
-      if (last) {
+      if (last && last.type !== "end") {
         link(last.id, step.id, {
           id: `${step.id}>loop`,
           sourceHandle: "loop-out",
@@ -172,10 +178,11 @@ export function buildGraph(draft: Draft) {
               first: i === 0,
               only: step.cases.length === 1,
             }),
-            () => seq(c.then, { parent: step.id, slot: c.id }),
+            () => seq(c.then, { parent: step.id, slot: caseSlot(c.id) }),
           ),
         ),
-        step.else
+        // an empty list runs nothing: the same as no otherwise at all
+        step.else?.length
           ? armOf(
               pill(`${step.id}:else`, {
                 kind: "else",
@@ -212,8 +219,8 @@ export function buildGraph(draft: Draft) {
     return self;
   };
 
-  const trigger = leaf("trigger", "trigger", {}, { w: stepW, h: 56 });
-  const add = leaf("add", "add", {}, { w: stepW, h: 32 });
+  const trigger = leaf(TRIGGER_ID, "trigger", {}, { w: stepW, h: 56 });
+  const add = leaf(ADD_ID, "add", {}, { w: stepW, h: 32 });
   stack([trigger, seq(draft.steps, ROOT), add]).place(0, 0);
   return { nodes, edges, steps, arms };
 }

@@ -49,7 +49,8 @@ type Path = { id: number; name: string; enabled: boolean; version: number };
 
 function Editor({ path }: { path: Path }) {
   const router = useRouter();
-  const { draft, dirty, issues, reset, selected } = useEscalationEditor();
+  const { draft, dirty, issues, reset, saved, selected } =
+    useEscalationEditor();
   const { graph, step, arm, onReady, jump } = useEscalationGraph();
   const rename = useUpdateEscalationPath(path.id);
   const save = useUpdateEscalationPath(path.id);
@@ -104,10 +105,9 @@ function Editor({ path }: { path: Path }) {
                   size="sm"
                   disabled={!dirty || blocked || save.isPending}
                   onClick={() => {
-                    const promise = save.mutateAsync({
-                      id: path.id,
-                      definition: draft,
-                    });
+                    const promise = save
+                      .mutateAsync({ id: path.id, definition: draft })
+                      .then(() => saved(draft));
                     toast.promise(promise, {
                       loading: "Saving...",
                       success: "Saved",
@@ -173,9 +173,7 @@ export function Client({ id }: { id: number }) {
   if (!path || !initial) return null;
 
   return (
-    // a save bumps the version: start again from what was saved
     <EscalationEditorProvider
-      key={path.version}
       initial={initial}
       channels={channels}
       sources={sources}

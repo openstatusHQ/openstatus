@@ -11,12 +11,18 @@ function list(words: string[]) {
   return `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
 }
 
+// "(a or b) and c" and "a or (b and c)" must not read the same
+const grouped = (condition: Condition) =>
+  condition.type === "all" || condition.type === "any"
+    ? `(${conditionText(condition)})`
+    : conditionText(condition);
+
 export function conditionText(condition: Condition): string {
   switch (condition.type) {
     case "all":
-      return condition.conditions.map(conditionText).join(" and ");
+      return condition.conditions.map(grouped).join(" and ");
     case "any":
-      return condition.conditions.map(conditionText).join(" or ");
+      return condition.conditions.map(grouped).join(" or ");
     case "not":
       return condition.condition.type === "working_hours"
         ? conditionText(condition.condition).replace("during", "outside")

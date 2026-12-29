@@ -24,6 +24,7 @@ import {
   STEP_GAP,
   STEP_HEIGHT,
   STEP_WIDTH,
+  TRIGGER_ID,
   buildGraph,
 } from "@/lib/escalation-path/graph";
 import {
@@ -93,7 +94,7 @@ function ArmNode({ id, data }: NodeProps) {
   );
 }
 
-export const TRIGGER = "trigger";
+export const TRIGGER = TRIGGER_ID;
 
 function TriggerNode() {
   const { draft, sources, selected, select } = useEscalationEditor();
@@ -180,7 +181,7 @@ export function EscalationCanvas({
   graph,
   onReady,
 }: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady">) {
-  const head = graph.nodes.find((n) => n.id === "trigger");
+  const head = graph.nodes.find((n) => n.id === TRIGGER_ID);
   return (
     <FlowCanvas
       nodes={graph.nodes}

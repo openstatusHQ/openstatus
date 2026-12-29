@@ -14,8 +14,11 @@ export type StepType = Step["type"];
 export type Case = NormalizedBranchCase;
 export type Draft = NormalizedEscalationPathDefinition;
 
-/** A list of steps: the root, a repeat body, a branch case (by its id) or the else arm. */
+/** A list of steps: the root, a repeat body, a branch case or the else arm. */
 export type ListRef = { parent: string | null; slot: string };
+
+// prefixed, so a case a path names "else" or "steps" is not taken for those lists
+export const caseSlot = (caseId: string) => `case:${caseId}`;
 export const ROOT: ListRef = { parent: null, slot: "steps" };
 
 /** Where a step sits, so a menu knows whether it can move or be removed. */
@@ -42,7 +45,7 @@ function walk(
         cases: step.cases.map((c) => ({
           ...c,
           // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
-          then: walk(c.then, { parent: step.id, slot: c.id }, fn),
+          then: walk(c.then, { parent: step.id, slot: caseSlot(c.id) }, fn),
         })),
         ...(step.else
           ? { else: walk(step.else, { parent: step.id, slot: "else" }, fn) }
