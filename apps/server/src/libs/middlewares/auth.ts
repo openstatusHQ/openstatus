@@ -68,6 +68,13 @@ export async function authMiddleware(
     });
   }
 
+  if (result.mobile) {
+    throw new OpenStatusApiError({
+      code: "FORBIDDEN",
+      message: "Mobile grants are only allowed on the on-call mobile service",
+    });
+  }
+
   const ownerId = Number.parseInt(result.ownerId);
 
   if (Number.isNaN(ownerId)) {
@@ -139,6 +146,8 @@ export async function validateKey(key: string): Promise<{
      * uniformly without a hardcoded bypass.
      */
     scopes?: Scope[];
+    /** True only for an OAuth grant whose client has the sole mobile callback. */
+    mobile: boolean;
   };
   error?: { message: string };
 }> {
@@ -149,7 +158,7 @@ export async function validateKey(key: string): Promise<{
     const grant = await verifyAccessToken(key);
     if (!grant) {
       return {
-        result: { valid: false },
+        result: { valid: false, mobile: false },
         error: { message: "Invalid or expired access token" },
       };
     }
@@ -161,6 +170,7 @@ export async function validateKey(key: string): Promise<{
         keyId: `oat_${grant.grantId}`,
         createdById: grant.userId,
         scopes: grant.scopes,
+        mobile: grant.mobile,
       },
     };
   }
@@ -176,13 +186,13 @@ export async function validateKey(key: string): Promise<{
 
       if (custom.status === "invalid") {
         return {
-          result: { valid: false },
+          result: { valid: false, mobile: false },
           error: { message: "Invalid API Key" },
         };
       }
       if (custom.status === "expired") {
         return {
-          result: { valid: false },
+          result: { valid: false, mobile: false },
           error: { message: "API Key expired" },
         };
       }
@@ -201,6 +211,7 @@ export async function validateKey(key: string): Promise<{
             keyId: String(customKey.id),
             createdById: customKey.createdById,
             scopes: customKey.scopes,
+            mobile: false,
           },
         };
       }
@@ -214,7 +225,7 @@ export async function validateKey(key: string): Promise<{
       if (!res.ok) {
         logger.error("Unkey Error {*}", { ...res.error });
         return {
-          result: { valid: false, ownerId: undefined },
+          result: { valid: false, ownerId: undefined, mobile: false },
           error: { message: "Invalid API verification" },
         };
       }
@@ -225,6 +236,7 @@ export async function validateKey(key: string): Promise<{
           authMethod: "unkey",
           keyId: res.value.data.keyId,
           scopes: ["write"],
+          mobile: false,
         },
         error: undefined,
       };
@@ -239,6 +251,7 @@ export async function validateKey(key: string): Promise<{
           authMethod: "super_admin",
           keyId: "super_admin",
           scopes: ["*"],
+          mobile: false,
         },
       };
     }
@@ -261,6 +274,7 @@ export async function validateKey(key: string): Promise<{
       authMethod: "dev",
       keyId: key,
       scopes: ["*"],
+      mobile: false,
     },
   };
 }

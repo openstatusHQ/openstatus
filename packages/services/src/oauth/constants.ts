@@ -18,3 +18,10 @@ export const GRANT_TYPES = ["authorization_code", "refresh_token"] as const;
 export const RESPONSE_TYPES = ["code"] as const;
 export const CODE_CHALLENGE_METHODS = ["S256"] as const;
 export const TOKEN_ENDPOINT_AUTH_METHODS = ["none"] as const;
+
+/**
+ * The only redirect URI that identifies an On-Call mobile OAuth client.
+ * Keep this exact: mobile grants are confined to the hidden mobile service.
+ */
+export const MOBILE_REDIRECT_URI =
+  "https://app.openstatus.dev/oauth/mobile/callback";

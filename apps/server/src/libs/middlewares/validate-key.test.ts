@@ -21,6 +21,7 @@ describe("validateKey (dev fallback)", () => {
     expect(error).toBeUndefined();
     expect(result.valid).toBe(true);
     expect(result.scopes).toEqual(["*"]);
+    expect(result.mobile).toBe(false);
   });
 
   test("uses the input string as both ownerId and keyId", async () => {
@@ -28,6 +29,7 @@ describe("validateKey (dev fallback)", () => {
     expect(result.ownerId).toBe("dev-key-42");
     expect(result.keyId).toBe("dev-key-42");
     expect(result.authMethod).toBe("dev");
+    expect(result.mobile).toBe(false);
   });
 });
 
@@ -35,6 +37,7 @@ describe("validateKey (oauth access tokens)", () => {
   test("rejects an unknown os_oat_ token before the dev fallback", async () => {
     const { result, error } = await validateKey("os_oat_not-a-real-token");
     expect(result.valid).toBe(false);
+    expect(result.mobile).toBe(false);
     expect(error?.message).toContain("access token");
   });
 });

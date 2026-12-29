@@ -35,6 +35,7 @@ import {
 import { removeMemberInWorkspace } from "../../member/internal";
 import type { Workspace } from "../../types";
 import { deleteAccount } from "../../user/delete";
+import { MOBILE_REDIRECT_URI } from "../constants";
 import { pkceChallenge, randomBase64Url, sha256Hex } from "../crypto";
 import { OAuthError } from "../errors";
 import {
@@ -127,9 +128,16 @@ async function mintGrant(
     workspaceId: number;
     scope?: SettableScope[];
     now?: Date;
+    redirectUri?: string;
   },
 ) {
-  const { id } = await start(tx, args.clientId, {}, args.now);
+  const redirectUri = args.redirectUri ?? REDIRECT;
+  const { id } = await start(
+    tx,
+    args.clientId,
+    { redirect_uri: redirectUri },
+    args.now,
+  );
   const code = await consent(
     tx,
     id,
@@ -143,7 +151,7 @@ async function mintGrant(
       clientId: args.clientId,
       code,
       codeVerifier: VERIFIER,
-      redirectUri: REDIRECT,
+      redirectUri,
     },
     db: tx,
     now: args.now,
@@ -930,6 +938,55 @@ describe("exchangeCode", () => {
 });
 
 describe("verifyAccessToken", () => {
+  test.each([
+    {
+      label: "the exact sole mobile callback",
+      redirectUris: [MOBILE_REDIRECT_URI],
+      expectedMobile: true,
+    },
+    {
+      label: "an ordinary client callback",
+      redirectUris: [REDIRECT],
+      expectedMobile: false,
+    },
+    {
+      label: "the mobile callback plus another URI",
+      redirectUris: [MOBILE_REDIRECT_URI, REDIRECT],
+      expectedMobile: false,
+    },
+    {
+      label: "a near-match mobile callback",
+      redirectUris: [`${MOBILE_REDIRECT_URI}/`],
+      expectedMobile: false,
+    },
+  ])(
+    "classifies $label as mobile=$expectedMobile",
+    async ({ redirectUris, expectedMobile }) => {
+      await withTestTransaction(async (tx) => {
+        const client = await registerClient({
+          input: {
+            client_name: "Mobile classification",
+            redirect_uris: redirectUris,
+          },
+          db: tx,
+        });
+        const redirectUri = redirectUris[0];
+        if (!redirectUri)
+          throw new Error("test client requires a redirect URI");
+        const tokens = await mintGrant(tx, {
+          clientId: client.client_id,
+          userId: ownerId,
+          workspaceId: team.id,
+          redirectUri,
+        });
+
+        expect(
+          (await verifyAccessToken(tokens.access_token, { db: tx }))?.mobile,
+        ).toBe(expectedMobile);
+      });
+    },
+  );
+
   test("rejects access tokens at the expiration instant", async () => {
     await withTestTransaction(async (tx) => {
       const client = await register(tx);

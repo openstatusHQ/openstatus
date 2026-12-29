@@ -1,10 +1,10 @@
 import { db as defaultDb, eq } from "@openstatus/db";
-import { oauthGrant } from "@openstatus/db/src/schema";
+import { oauthClient, oauthGrant } from "@openstatus/db/src/schema";
 import type { Scope } from "@openstatus/db/src/schema/api-keys/constants";
 import { shouldUpdateLastUsed } from "@openstatus/db/src/utils/api-key";
 
 import type { DB } from "../context";
-import { ACCESS_TOKEN_PREFIX } from "./constants";
+import { ACCESS_TOKEN_PREFIX, MOBILE_REDIRECT_URI } from "./constants";
 import { sha256Hex } from "./crypto";
 
 export type VerifiedAccessToken = {
@@ -12,6 +12,7 @@ export type VerifiedAccessToken = {
   workspaceId: number;
   userId: number;
   scopes: Scope[];
+  mobile: boolean;
 };
 
 export function isAccessToken(token: string): boolean {
@@ -40,6 +41,15 @@ export async function verifyAccessToken(
   if (!grant || grant.revokedAt) return null;
   if (grant.accessTokenExpiresAt <= now) return null;
 
+  const client = await db
+    .select()
+    .from(oauthClient)
+    .where(eq(oauthClient.clientId, grant.clientId))
+    .get();
+  const mobile =
+    client?.redirectUris.length === 1 &&
+    client.redirectUris[0] === MOBILE_REDIRECT_URI;
+
   if (shouldUpdateLastUsed(grant.lastUsedAt, undefined, now)) {
     await db
       .update(oauthGrant)
@@ -53,5 +63,6 @@ export async function verifyAccessToken(
     workspaceId: grant.workspaceId,
     userId: grant.userId,
     scopes: grant.scope,
+    mobile,
   };
 }
