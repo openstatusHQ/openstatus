@@ -58,7 +58,7 @@ export const listIncidentsTool: AgentTool<
 > = {
   name: "list_incidents",
   description:
-    "List managed incidents in this workspace (declared by the team, not monitor downtime), newest declared first. Filter by `status` to see only open ones; use `get_incident` for one incident's timeline and linked status report, and `list_status_reports` for public communication. Not a monitor-downtime log — use `list_events` or `list_response_logs` for that.",
+    "List managed incidents in this workspace (declared by the team, not monitor downtime), newest declared first. Filter by `status` to see only open ones; use `get_incident` for one incident's timeline and linked status report, and `list_status_reports` for public communication. Not a monitor-downtime log — use `list_response_logs` for check outcomes and `get_monitor_status` for current per-region health.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListIncidentsInput,

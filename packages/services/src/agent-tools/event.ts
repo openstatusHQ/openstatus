@@ -122,7 +122,7 @@ export const getEventTool: AgentTool<
   z.infer<typeof EventOutput>
 > = {
   name: "get_event",
-  description: `Get one webhook event by id: the same thin body its webhook deliveries carry. ${THIN_EVENTS} Use after \`list_events\` when you need the event itself; for delivery status use \`list_webhook_deliveries\`. Resolve \`eventId\` via \`list_events\` — never guess.`,
+  description: `Get one webhook event by id: the same thin body its webhook deliveries carry. ${THIN_EVENTS} Use after \`list_events\` or \`list_webhook_deliveries\` (each delivery includes its \`eventId\`) when you need the event itself; for delivery status use \`list_webhook_deliveries\`. Never guess the id.`,
   scope: "incidents:read",
   destructive: false,
   inputSchema: GetEventInput,

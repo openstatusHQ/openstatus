@@ -55,7 +55,7 @@ export const listPageComponentsTool: AgentTool<
 > = {
   name: "list_page_components",
   description:
-    "List page components in this workspace with their id, name, type ('monitor' or 'static'), `pageId`, linked `monitorId` and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the `pageComponentIds` required by `create_status_report`, `create_maintenance`, `update_status_report` and `update_maintenance` — those tools reject ids that don't belong to the workspace/page — and the `groupId` for `update_page_component` / `update_component_group`.",
+    "List page components in this workspace with their id, name, type ('monitor' or 'static'), `pageId`, linked `monitorId` and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the `pageComponentIds` accepted by `create_status_report`, `create_maintenance`, `update_status_report` and `update_maintenance` — optional, and those tools reject ids that don't belong to the workspace/page — and the `groupId` for `update_page_component` / `update_component_group`.",
   scope: "pages:read",
   destructive: false,
   inputSchema: ListPageComponentsInputShape,

@@ -25,7 +25,7 @@ export const getWorkspaceTool: AgentTool<
 > = {
   name: "get_workspace",
   description:
-    "The current workspace: name, slug, plan, trial end and usage counts for monitors, status pages, components, notification channels and status reports. Use to answer which-plan, how-many or plan-limit/feature questions (e.g. before `list_audit_logs`); plan limits and billing identifiers are NOT exposed. Does not list resources — use `list_monitors`, `list_status_pages` and `list_status_reports`.",
+    "The current workspace: name, slug, plan, trial end and usage counts for monitors, status pages, components, notification channels and status reports. Use to answer which-plan or how-many questions and to identify the plan before a feature-gated tool such as `list_audit_logs`. Exact plan limits and billing identifiers are NOT exposed — do not infer them from the plan name. Does not list resources — use `list_monitors`, `list_status_pages` and `list_status_reports`.",
   scope: "any",
   destructive: false,
   inputSchema: GetWorkspaceInput,

@@ -397,7 +397,7 @@ export const updateMaintenanceUpdateTool: AgentTool<
 > = {
   name: "update_maintenance_update",
   description:
-    "Edit an existing maintenance timeline entry (message or date). Use `add_maintenance_update` to append a new entry, `delete_maintenance_update` to remove one, and `update_maintenance` to change the window itself. PUBLIC and AUDIT-LOGGED. Does not notify subscribers. The update id MUST come from `list_maintenances` (or a prior create/add result)." +
+    "Edit an existing maintenance timeline entry (message or date). Use `add_maintenance_update` to append a new entry, `delete_maintenance_update` to remove one, and `update_maintenance` to change the window itself. PUBLIC and AUDIT-LOGGED. Does not notify subscribers. The update id MUST come from `list_maintenances`, `get_maintenance`, or a prior `add_maintenance_update` result — `create_maintenance` returns the maintenance id, not the update id." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
