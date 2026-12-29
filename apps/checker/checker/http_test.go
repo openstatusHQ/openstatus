@@ -251,6 +251,72 @@ func Test_HttpRequestIDHeader(t *testing.T) {
 	}
 }
 
+func Test_HttpHostHeader(t *testing.T) {
+	type customHeader = struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+
+	hosts := make(chan string, 2)
+	record := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hosts <- r.Host
+		switch r.URL.Path {
+		case "/relative":
+			w.Header().Set("Location", "/")
+			w.WriteHeader(http.StatusFound)
+		case "/absolute":
+			w.Header().Set("Location", "http://"+r.Context().Value(http.LocalAddrContextKey).(net.Addr).String()+"/")
+			w.WriteHeader(http.StatusFound)
+		}
+	})
+
+	plain := httptest.NewServer(record)
+	defer plain.Close()
+	plainHost := strings.TrimPrefix(plain.URL, "http://")
+
+	h2 := httptest.NewUnstartedServer(record)
+	h2.EnableHTTP2 = true
+	h2.StartTLS()
+	defer h2.Close()
+
+	custom := []customHeader{{Key: "host", Value: "app.example.com"}}
+
+	tests := []struct {
+		name    string
+		client  *http.Client
+		url     string
+		headers []customHeader
+		want    []string
+	}{
+		{name: "defaults to the URL host", client: plain.Client(), url: plain.URL, want: []string{plainHost}},
+		{name: "empty value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host"}}, want: []string{plainHost}},
+		{name: "blank value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " "}}, want: []string{plainHost}},
+		{name: "spaces around the value are trimmed", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " app.example.com "}}, want: []string{"app.example.com"}},
+		{name: "custom value over HTTP/1.1", client: plain.Client(), url: plain.URL, headers: custom, want: []string{"app.example.com"}},
+		{name: "custom value over HTTP/2", client: h2.Client(), url: h2.URL, headers: custom, want: []string{"app.example.com"}},
+		{name: "kept on a relative redirect", client: plain.Client(), url: plain.URL + "/relative", headers: custom, want: []string{"app.example.com", "app.example.com"}},
+		{name: "dropped on an absolute redirect", client: plain.Client(), url: plain.URL + "/absolute", headers: custom, want: []string{"app.example.com", plainHost}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := checker.Http(context.Background(), tt.client, request.HttpCheckerRequest{
+				URL:     tt.url,
+				Method:  http.MethodGet,
+				Headers: tt.headers,
+			})
+			require.NoError(t, err)
+			require.Empty(t, res.Error)
+
+			got := make([]string, 0, len(tt.want))
+			for len(hosts) > 0 {
+				got = append(got, <-hosts)
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestTruncateBody(t *testing.T) {
 	t.Run("caps ASCII exactly at limit", func(t *testing.T) {
 		got := checker.TruncateBody(strings.Repeat("a", 20), 10)

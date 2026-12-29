@@ -281,6 +281,10 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 		if header.Key != "" {
 			req.Header.Set(header.Key, header.Value)
 		}
+		// net/http sends req.Host and ignores a Host entry in req.Header.
+		if host := strings.TrimSpace(header.Value); host != "" && strings.EqualFold(header.Key, "Host") {
+			req.Host = host
+		}
 	}
 	if inputData.RequestID != "" {
 		req.Header.Set(request.RequestIDHeader, inputData.RequestID)
