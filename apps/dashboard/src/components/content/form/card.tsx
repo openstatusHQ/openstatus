@@ -9,7 +9,7 @@ import { Separator } from "@openstatus/ui/components/ui/separator";
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
-import { Card } from "@/components/common/card/card";
+import { Card, cardStripClassName } from "@/components/common/card/card";
 
 // py-0; scroll-mt keeps `#anchor` deep-links clear of the sticky header +
 // tabs below md, and off the card's top edge above.
@@ -49,11 +49,11 @@ export function FormCard({
 }
 
 const formCardHeaderVariants = cva(
-  "px-4 pt-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50 [.border-b]:pb-4",
+  "px-3 pt-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50 sm:px-4 [.border-b]:pb-4",
   {
     variants: {
       /** A heading inside a `FormCardContent`, which already has the padding. */
-      nested: { true: "col-span-full px-0 pt-0 pb-0" },
+      nested: { true: "col-span-full px-0 pt-0 pb-0 sm:px-0" },
     },
   },
 );
@@ -88,7 +88,7 @@ export function FormCardDescription({
 
 const formCardContentVariants = cva(
   [
-    "px-4 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50",
+    "px-3 group-has-data-[slot=card-upgrade]:pointer-events-none group-has-data-[slot=card-upgrade]:opacity-50 sm:px-4",
     "has-data-[slot=card-content-upgrade]:pointer-events-none has-data-[slot=card-content-upgrade]:opacity-50",
     "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
   ],
@@ -142,7 +142,8 @@ export function FormCardSeparator({
 }
 
 const formCardFooterVariants = cva(
-  "flex items-center gap-2 border-t px-4 pb-4 [.border-t]:pt-4 [&>:last-child]:ml-auto",
+  // the stock footer adds 24px above when it has a top border
+  cn(cardStripClassName, "gap-2 [.border-t]:pt-2.5 [&>:last-child]:ml-auto"),
   {
     variants: {
       variant: {

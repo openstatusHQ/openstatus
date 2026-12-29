@@ -6,6 +6,7 @@ import {
   PropertyItem,
   PropertySection,
 } from "@/components/content/detail/properties";
+import { formatNumber } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 /** Who is told when something is published on the page. */
@@ -34,7 +35,7 @@ export function Notifications({ pageId }: { pageId: number }) {
           label="Subscribers"
           href={`/status-pages/${pageId}/subscribers`}
         >
-          {active.length.toLocaleString()}
+          {formatNumber(active.length)}
         </PropertyItem>
       ) : (
         <PropertyItem label="Subscribers" muted>

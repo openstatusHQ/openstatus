@@ -1,5 +1,7 @@
 import { Progress } from "@openstatus/ui/components/ui/progress";
 
+import { formatNumber } from "@/lib/formatter";
+
 interface BillingProgressProps {
   label: string;
   value: number;
@@ -13,10 +15,8 @@ export function BillingProgress({ label, value, max }: BillingProgressProps) {
         <div className="text-muted-foreground flex justify-between text-sm">
           <div className="font-medium">{label}</div>
           <div className="font-mono">
-            <span className="text-foreground">
-              {new Intl.NumberFormat("de-DE").format(value)}
-            </span>
-            /{new Intl.NumberFormat("de-DE").format(max)}
+            <span className="text-foreground">{formatNumber(value)}</span>/
+            {formatNumber(max)}
           </div>
         </div>
         {/* Over the limit after a downgrade: above 100 the bar renders empty. */}

@@ -31,6 +31,7 @@ import {
   SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { Switch } from "@openstatus/ui/components/ui/switch";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
@@ -295,23 +296,15 @@ export function FormConfiguration({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Show uptime percentage</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={String(field.value ?? true)}
-                    >
-                      <FormControl>
-                        <SelectTriggerFull>
-                          <SelectValue placeholder="Select a type" />
-                        </SelectTriggerFull>
-                      </FormControl>
-                      <SelectContent>
-                        {["true", "false"].map((type) => (
-                          <SelectItem key={type} value={type}>
-                            <Text transform="capitalize">{type}</Text>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      {/* the field is the string the page config stores */}
+                      <Switch
+                        checked={String(field.value ?? true) === "true"}
+                        onCheckedChange={(checked) =>
+                          field.onChange(String(checked))
+                        }
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

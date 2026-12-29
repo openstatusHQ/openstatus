@@ -373,7 +373,7 @@ function ActivityCalendarDay({
                 className="hover:bg-muted focus-visible:bg-muted col-span-full grid grid-cols-subgrid items-baseline gap-x-2 rounded-sm px-2 py-1.5 text-sm outline-none"
               >
                 {kinds ? (
-                  <span className="text-muted-foreground font-mono text-xs uppercase">
+                  <span className="text-muted-foreground font-mono text-xs">
                     {link.kind}
                   </span>
                 ) : null}

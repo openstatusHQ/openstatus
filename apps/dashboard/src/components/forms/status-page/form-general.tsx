@@ -185,7 +185,7 @@ export function FormGeneral({
                 <FormCardItem span="sm:2">
                   <FormLabel>Title</FormLabel>
                   <FormControl>
-                    <Input placeholder="My Status Page" {...field} />
+                    <Input placeholder="My status page" {...field} />
                   </FormControl>
                   <FormMessage />
                   <FormDescription>

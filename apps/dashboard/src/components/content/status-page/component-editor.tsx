@@ -313,7 +313,8 @@ export function ComponentEditorDeleteButton({
       size="icon"
       aria-label="Delete"
       className={cn(
-        "text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 [&_svg]:text-destructive [&_svg]:size-4",
+        // red only once it is aimed at: a column of red icons outweighs the names
+        "text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20 [&_svg]:size-4",
         className,
       )}
       {...props}
