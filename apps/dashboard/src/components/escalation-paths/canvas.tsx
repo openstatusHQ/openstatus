@@ -127,6 +127,23 @@ function AddNode() {
   );
 }
 
+function TailNode({ data }: NodeProps) {
+  // safe because buildGraph gives every "tail" node this data
+  const { at } = data as { at: Pick<Position, "ref" | "index"> };
+  const label =
+    at.ref.slot === "steps"
+      ? "Add step at the end of this round"
+      : "Add step at the end of this branch";
+  return (
+    <>
+      <FlowHandles loop />
+      <AddStepMenu at={at}>
+        <FlowInsert aria-label={label} title={label} />
+      </AddStepMenu>
+    </>
+  );
+}
+
 function InsertEdge(props: EdgeProps) {
   // safe because buildGraph sets `at` on every "insert" edge
   const at = (props.data as { at?: Position } | undefined)?.at;
@@ -146,6 +163,7 @@ const nodeTypes = {
   arm: ArmNode,
   trigger: TriggerNode,
   add: AddNode,
+  tail: TailNode,
 };
 const edgeTypes = { insert: InsertEdge };
 

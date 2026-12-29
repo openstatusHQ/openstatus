@@ -19,6 +19,8 @@ const GAP_Y = 32;
 // a step id is a slug, so it can never be one of these
 export const TRIGGER_ID = "::trigger";
 const ADD_ID = "::add";
+const tailId = (ref: ListRef) => `::tail:${ref.parent}:${ref.slot}`;
+const TAIL = 20;
 
 export const STEP_WIDTH = SIZE.w;
 export const STEP_HEIGHT = SIZE.h;
@@ -140,19 +142,29 @@ export function buildGraph(draft: Draft) {
     return leaf(id, "arm", data, { w: stepW, h: PILL_H });
   };
 
-  const armOf = (head: Box, body: () => Box): Box => stack([head, body()]);
+  // The "+" that ends a nested list. The one on the edge below it adds after
+  // the whole branch or repeat, so without this a list could not grow at its end.
+  const withTail = (body: Box, list: Step[], ref: ListRef): Box => {
+    // nothing runs after an end
+    if (body.exits.length === 0) return body;
+    const at = { ref, index: list.length };
+    const size = { w: TAIL, h: TAIL };
+    return stack([body, leaf(tailId(ref), "tail", { at }, size)]);
+  };
+
+  const armOf = (head: Box, list: Step[], ref: ListRef): Box =>
+    stack([head, withTail(seq(list, ref), list, ref)]);
 
   const one = (step: Step, at: Position): Box => {
     const size = SIZE;
     const self = leaf(step.id, "step", { step, at }, size, step.type !== "end");
     if (step.type === "repeat") {
-      const body = seq(step.steps, { parent: step.id, slot: "steps" });
+      const ref = { parent: step.id, slot: "steps" };
+      const body = withTail(seq(step.steps, ref), step.steps, ref);
       const inner = stack([self, body]);
-      // one edge back up, from the last step of the round; none from an end,
-      // which stops the run
-      const last = step.steps.at(-1);
-      if (last && last.type !== "end") {
-        link(last.id, step.id, {
+      // one edge back up, from where the round ends; none when it ends the run
+      if (body.exits.length > 0) {
+        link(tailId(ref), step.id, {
           id: `${step.id}>loop`,
           sourceHandle: "loop-out",
           targetHandle: "loop-in",
@@ -178,7 +190,8 @@ export function buildGraph(draft: Draft) {
               first: i === 0,
               only: step.cases.length === 1,
             }),
-            () => seq(c.then, { parent: step.id, slot: caseSlot(c.id) }),
+            c.then,
+            { parent: step.id, slot: caseSlot(c.id) },
           ),
         ),
         // an empty list runs nothing: the same as no otherwise at all
@@ -189,7 +202,8 @@ export function buildGraph(draft: Draft) {
                 branchId: step.id,
                 empty: false,
               }),
-              () => seq(step.else ?? [], { parent: step.id, slot: "else" }),
+              step.else,
+              { parent: step.id, slot: "else" },
             )
           : pill(`${step.id}:else`, {
               kind: "else",

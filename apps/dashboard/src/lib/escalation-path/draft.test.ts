@@ -204,3 +204,41 @@ describe("escalation path edge cases", () => {
     ).toBe("(severity is critical or severity is major) and severity is minor");
   });
 });
+
+describe("the end of a nested list", () => {
+  it("has its own place to add a step, apart from the one after the branch", () => {
+    const branch = newStep("branch", base());
+    let draft = insertStep(base(), ROOT, 1, branch);
+    draft = setElse(draft, branch.id, true);
+    draft = insertStep(draft, ROOT, 2, newStep("wait", draft));
+    const tails = buildGraph(draft).nodes.filter((n) => n.type === "tail");
+    expect(tails).toHaveLength(2);
+
+    const elseTail = tails.find((n) => n.id.endsWith(":else"));
+    // safe because buildGraph gives every "tail" node this data
+    const at = elseTail?.data.at as { ref: typeof ROOT; index: number };
+    const next = insertStep(draft, at.ref, at.index, newStep("end", draft));
+    const edited = next.steps[1];
+    expect(
+      edited?.type === "branch" && edited.else?.map((s) => s.type),
+    ).toEqual(["notify", "end"]);
+    expect(next.steps).toHaveLength(3);
+  });
+
+  it("is where a repeat loops back from, and is left out after an end", () => {
+    const repeat = newStep("repeat", base());
+    let draft = insertStep(base(), ROOT, 1, repeat);
+    const loop = () =>
+      buildGraph(draft).edges.find((e) => e.id === `${repeat.id}>loop`);
+    expect(loop()?.source).toBe(`::tail:${repeat.id}:steps`);
+
+    draft = insertStep(
+      draft,
+      { parent: repeat.id, slot: "steps" },
+      2,
+      newStep("end", draft),
+    );
+    expect(loop()).toBeUndefined();
+    expect(buildGraph(draft).nodes.some((n) => n.type === "tail")).toBe(false);
+  });
+});
