@@ -47,7 +47,7 @@ export const listEnvironmentVariablesTool: AgentTool<
 > = {
   name: "list_environment_variables",
   description:
-    "List the workspace's environment variables by key, with when each was created and last updated. Values are never returned. A monitor references a variable as {{KEY}} in its URL, header values and body; it is filled in when the check runs.",
+    "List the workspace's environment variables by key, with when each was created and last updated. Values are never returned. A monitor references a variable as {{KEY}} in its URL, header values and body; it is filled in when the check runs. Use create_environment_variable to add a variable or update_environment_variable to replace an existing value.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: ListEnvironmentVariablesInput,
