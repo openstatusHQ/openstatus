@@ -9,6 +9,7 @@ import {
   FlowCanvas,
   FlowHandles,
   FlowInsert,
+  FlowGutterEdge,
   FlowInsertEdge,
   FlowStep,
   FlowTrigger,
@@ -165,7 +166,25 @@ const nodeTypes = {
   add: AddNode,
   tail: TailNode,
 };
-const edgeTypes = { insert: InsertEdge };
+function GutterEdge(props: EdgeProps) {
+  // safe because buildGraph sets `reach` on every "gutter" edge
+  const { at, reach, label } = props.data as {
+    at?: Position;
+    reach: number;
+    label?: string;
+  };
+  return (
+    <FlowGutterEdge {...props} reach={reach} lift={STEP_GAP / 2} label={label}>
+      {at ? (
+        <AddStepMenu at={at}>
+          <FlowInsert aria-label="Add step here" />
+        </AddStepMenu>
+      ) : null}
+    </FlowGutterEdge>
+  );
+}
+
+const edgeTypes = { insert: InsertEdge, gutter: GutterEdge };
 
 /** The path as a graph. Returns what the panel needs to edit the selection and jump to a step. */
 export function useEscalationGraph() {

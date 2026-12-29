@@ -351,6 +351,40 @@ function guaranteesWaitOrEnd(steps: readonly EscalationStep[]): boolean {
   return false;
 }
 
+/**
+ * Whether the run is over once this step is done, whatever the alert: an end,
+ * or a branch or repeat that reaches one on every path.
+ */
+function alwaysEnds(step: EscalationStep): boolean {
+  switch (step.type) {
+    case "end":
+      return true;
+    case "branch":
+      // without an else, an alert no case matches carries on
+      return (
+        Array.isArray(step.else) &&
+        step.else.some(alwaysEnds) &&
+        Array.isArray(step.cases) &&
+        step.cases.every(
+          (c) => Array.isArray(c.then) && c.then.some(alwaysEnds),
+        )
+      );
+    case "repeat":
+      // a stopWhen that already holds skips every round
+      return (
+        !step.stopWhen &&
+        Array.isArray(step.steps) &&
+        step.steps.some(alwaysEnds)
+      );
+    case "notify":
+    case "wait":
+    case "wait_until":
+      return false;
+    default:
+      return assertNever(step, "Unknown escalation step type");
+  }
+}
+
 function validateId(
   id: string | undefined,
   location: string,
@@ -510,7 +544,7 @@ export function validateEscalationPath(
       if (seenUnconditionalEnd) {
         warnings.push({
           code: "unreachable_step",
-          message: `${loc} is unreachable after an unconditional end step`,
+          message: `${loc} is unreachable: every path before it ends the escalation`,
           ...(nodeId ? { nodeId } : {}),
         });
       }
@@ -675,13 +709,12 @@ export function validateEscalationPath(
           }
           break;
         }
-        case "end": {
-          seenUnconditionalEnd = true;
+        case "end":
           break;
-        }
         default:
           assertNever(step, "Unknown escalation step type");
       }
+      if (alwaysEnds(step)) seenUnconditionalEnd = true;
     }
   };
 

@@ -10,6 +10,7 @@ import {
   FlowArm,
   FlowCanvas,
   FlowGlyphs,
+  FlowGutterEdge,
   FlowHandles,
   FlowInsert,
   FlowInsertEdge,
@@ -46,10 +47,18 @@ const EDGES: Edge[] = [
   { id: "a", source: "trigger", target: "notify", type: "insert" },
   { id: "b", source: "notify", target: "wait", type: "insert" },
   { id: "c", source: "wait", target: "repeat", type: "insert" },
-  { id: "d", source: "repeat", target: "if", type: "smoothstep" },
-  { id: "e", source: "repeat", target: "else", type: "smoothstep" },
-  { id: "f", source: "if", target: "add", type: "smoothstep" },
-  { id: "g", source: "else", target: "add", type: "smoothstep" },
+  { id: "d", source: "repeat", target: "if", type: "plain" },
+  { id: "e", source: "repeat", target: "else", type: "plain" },
+  { id: "f", source: "if", target: "add", type: "plain" },
+  { id: "g", source: "else", target: "add", type: "plain" },
+  {
+    id: "h",
+    source: "wait",
+    target: "notify",
+    type: "gutter",
+    sourceHandle: "loop-out",
+    targetHandle: "loop-in",
+  },
 ];
 
 const Selection = createContext<{
@@ -79,7 +88,7 @@ function TriggerNode({ id }: NodeProps) {
 function NotifyNode({ id }: NodeProps) {
   return (
     <>
-      <FlowHandles />
+      <FlowHandles loop />
       <FlowStep
         icon={Notification}
         issue="warning"
@@ -102,7 +111,7 @@ function NotifyNode({ id }: NodeProps) {
 function WaitNode({ id }: NodeProps) {
   return (
     <>
-      <FlowHandles />
+      <FlowHandles loop />
       <FlowStep
         icon={Pending}
         time={
@@ -177,7 +186,15 @@ const nodeTypes = {
   arm: ArmNode,
   add: AddNode,
 };
-const edgeTypes = { insert: InsertEdge };
+function PlainEdge(props: EdgeProps) {
+  return <FlowInsertEdge {...props} lift={16} />;
+}
+
+function GutterEdge(props: EdgeProps) {
+  return <FlowGutterEdge {...props} reach={20} lift={16} label="×3" />;
+}
+
+const edgeTypes = { insert: InsertEdge, plain: PlainEdge, gutter: GutterEdge };
 
 export function FlowFixture() {
   const [selected, setSelected] = useState<string | null>("wait");

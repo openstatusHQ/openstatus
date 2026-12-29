@@ -55,18 +55,21 @@ export function buildGraph(draft: Draft) {
   const arms = new Map<string, ArmData>();
   const stepW = SIZE.w;
 
-  const link = (source: string, target: string, extra?: Partial<Edge>) => {
+  const skips = new Map<string, number>();
+
+  const link = (source: string, target: string) => {
     // one "+" above each step, however many edges arrive there
     const at = steps.get(target)?.at;
-    const insert = at && !extra && !hasInsert.has(target);
+    const insert = at && !hasInsert.has(target);
     if (insert) hasInsert.add(target);
+    const reach = skips.get(source);
     edges.push({
       id: `${source}>${target}`,
       source,
       target,
-      type: insert ? "insert" : "smoothstep",
-      ...(insert ? { data: { at } } : {}),
-      ...extra,
+      type: reach === undefined ? "insert" : "gutter",
+      ...(reach === undefined ? {} : { sourceHandle: "skip-out" }),
+      data: { ...(insert ? { at } : {}), reach },
     });
   };
 
@@ -94,7 +97,7 @@ export function buildGraph(draft: Draft) {
   });
 
   const stack = (boxes: Box[]): Box => {
-    const w = Math.max(...boxes.map((b) => b.w));
+    const w = Math.max(0, ...boxes.map((b) => b.w));
     boxes.slice(1).forEach((box, i) => {
       for (const exit of boxes[i]?.exits ?? []) link(exit, box.entry);
     });
@@ -102,7 +105,10 @@ export function buildGraph(draft: Draft) {
       w,
       h: boxes.reduce((sum, b) => sum + b.h, 0) + GAP_Y * (boxes.length - 1),
       entry: boxes[0]?.entry ?? "",
-      exits: boxes.at(-1)?.exits ?? [],
+      // once one box ends the run, the ones below it lead nowhere either
+      exits: boxes.some((b) => b.exits.length === 0)
+        ? []
+        : (boxes.at(-1)?.exits ?? []),
       place: (x, y) => {
         let top = y;
         for (const box of boxes) {
@@ -144,37 +150,50 @@ export function buildGraph(draft: Draft) {
 
   // The "+" that ends a nested list. The one on the edge below it adds after
   // the whole branch or repeat, so without this a list could not grow at its end.
-  const withTail = (body: Box, list: Step[], ref: ListRef): Box => {
-    // nothing runs after an end
-    if (body.exits.length === 0) return body;
+  const listOf = (list: Step[], ref: ListRef): Box => {
     const at = { ref, index: list.length };
-    const size = { w: TAIL, h: TAIL };
-    return stack([body, leaf(tailId(ref), "tail", { at }, size)]);
+    const tail = () => leaf(tailId(ref), "tail", { at }, { w: TAIL, h: TAIL });
+    // an empty list is invalid, and this is the way out of it
+    if (list.length === 0) return tail();
+    const body = seq(list, ref);
+    // nothing runs after an end
+    return body.exits.length === 0 ? body : stack([body, tail()]);
   };
 
   const armOf = (head: Box, list: Step[], ref: ListRef): Box =>
-    stack([head, withTail(seq(list, ref), list, ref)]);
+    stack([head, listOf(list, ref)]);
 
   const one = (step: Step, at: Position): Box => {
     const size = SIZE;
     const self = leaf(step.id, "step", { step, at }, size, step.type !== "end");
     if (step.type === "repeat") {
       const ref = { parent: step.id, slot: "steps" };
-      const body = withTail(seq(step.steps, ref), step.steps, ref);
+      const body = listOf(step.steps, ref);
       const inner = stack([self, body]);
+      // how far the gutter is from the header, past the widest step of the round
+      const reach = (inner.w - size.w) / 2 + LOOP / 2;
+      const ends = body.exits.length === 0;
       // one edge back up, from where the round ends; none when it ends the run
-      if (body.exits.length > 0) {
-        link(tailId(ref), step.id, {
+      if (!ends) {
+        edges.push({
           id: `${step.id}>loop`,
+          source: tailId(ref),
+          target: step.id,
+          type: "gutter",
           sourceHandle: "loop-out",
           targetHandle: "loop-in",
-          label: `×${step.maxIterations}`,
-          style: { strokeDasharray: "4 4" },
+          data: { reach, label: `×${step.maxIterations}` },
         });
       }
+      // a stopWhen that already holds skips the rounds: the one way past a
+      // round that ends the run
+      const skip = ends && step.stopWhen !== undefined;
+      if (skip) skips.set(step.id, reach);
       return {
         ...inner,
-        w: inner.w + LOOP,
+        // a gutter on both sides keeps the round in line with the steps around it
+        w: inner.w + LOOP * 2,
+        exits: skip ? [step.id] : inner.exits,
         place: (x, y) => inner.place(x + LOOP, y),
       };
     }
@@ -235,7 +254,8 @@ export function buildGraph(draft: Draft) {
 
   const trigger = leaf(TRIGGER_ID, "trigger", {}, { w: stepW, h: 56 });
   const add = leaf(ADD_ID, "add", {}, { w: stepW, h: 32 });
-  stack([trigger, seq(draft.steps, ROOT), add]).place(0, 0);
+  const root = draft.steps.length > 0 ? [seq(draft.steps, ROOT)] : [];
+  stack([trigger, ...root, add]).place(0, 0);
   return { nodes, edges, steps, arms };
 }
 

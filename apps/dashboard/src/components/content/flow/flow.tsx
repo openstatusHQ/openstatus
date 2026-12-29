@@ -17,9 +17,10 @@ import {
   Position,
   ReactFlow,
   type ReactFlowInstance,
-  getSmoothStepPath,
 } from "@xyflow/react";
 import * as React from "react";
+
+import { type Point, gutterRoute, insertRoute } from "./route";
 
 type Glyph = React.ComponentType<{ className?: string }>;
 
@@ -192,6 +193,12 @@ export function FlowHandles({ loop = false }: { loop?: boolean }) {
             id="loop-out"
             type="source"
             position={Position.Left}
+            className={handle}
+          />
+          <Handle
+            id="skip-out"
+            type="source"
+            position={Position.Right}
             className={handle}
           />
         </>
@@ -417,7 +424,8 @@ export function FlowInsert({
       data-slot="flow-insert"
       className={cn(
         pressable,
-        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-2.5",
+        // the hit area stops short of the next control, 26px away at the closest
+        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75",
         className,
       )}
       {...props}
@@ -427,42 +435,121 @@ export function FlowInsert({
   );
 }
 
-/** An edge with a control on it, `lift` above the node it enters. */
+/** A path through the points, its corners rounded. */
+function cornered(points: Point[], radius = 5) {
+  const pts = points.filter(
+    (p, i) =>
+      i === 0 || p[0] !== points[i - 1]?.[0] || p[1] !== points[i - 1]?.[1],
+  );
+  return pts
+    .map(([x, y], i) => {
+      const prev = pts[i - 1];
+      const next = pts[i + 1];
+      if (!prev) return `M ${x} ${y}`;
+      if (!next) return `L ${x} ${y}`;
+      const toward = (p: Point) => {
+        const length = Math.hypot(p[0] - x, p[1] - y);
+        const r = Math.min(radius, length / 2);
+        return `${x + ((p[0] - x) / length) * r} ${y + ((p[1] - y) / length) * r}`;
+      };
+      return `L ${toward(prev)} Q ${x} ${y} ${toward(next)}`;
+    })
+    .join(" ");
+}
+
+function EdgeControl({
+  x,
+  y,
+  children,
+}: {
+  x: number;
+  y: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <EdgeLabelRenderer>
+      <div
+        data-slot="flow-insert-edge"
+        className="nodrag nopan pointer-events-auto absolute"
+        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+      >
+        {children}
+      </div>
+    </EdgeLabelRenderer>
+  );
+}
+
+/**
+ * An edge that runs down its source's column and turns `lift` above the node
+ * it enters, where its control sits. Edges into one node all turn there, so
+ * none crosses the columns between.
+ */
 export function FlowInsertEdge({
   id,
   sourceX,
   sourceY,
-  sourcePosition,
   targetX,
   targetY,
-  targetPosition,
   style,
   lift,
   children,
 }: EdgeProps & { lift: number; children?: React.ReactNode }) {
-  const [path] = getSmoothStepPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  });
+  const turn = targetY - lift;
+  const path = cornered(
+    insertRoute([sourceX, sourceY], [targetX, targetY], lift),
+  );
   return (
     <>
       <BaseEdge id={id} path={path} style={style} />
       {children ? (
-        <EdgeLabelRenderer>
-          <div
-            data-slot="flow-insert-edge"
-            className="nodrag nopan pointer-events-auto absolute"
-            style={{
-              transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - lift}px)`,
-            }}
-          >
-            {children}
-          </div>
-        </EdgeLabelRenderer>
+        <EdgeControl x={targetX} y={turn}>
+          {children}
+        </EdgeControl>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * An edge that leaves its source sideways and runs in a gutter, `reach` past
+ * the node it is drawn around: a loop back up, or a way past what is below.
+ */
+export function FlowGutterEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  targetPosition,
+  style,
+  reach,
+  lift,
+  label,
+  children,
+}: EdgeProps & { reach: number; lift: number; children?: React.ReactNode }) {
+  const back = targetPosition !== Position.Top;
+  const route = gutterRoute([sourceX, sourceY], [targetX, targetY], {
+    reach,
+    lift,
+    back,
+  });
+  const turn = targetY - lift;
+  const x = route[1]?.[0] ?? sourceX;
+  const path = cornered(route);
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        label={label}
+        labelX={x}
+        labelY={(sourceY + (back ? targetY : turn)) / 2}
+        style={{ strokeDasharray: "4 4", ...style }}
+      />
+      {children && !back ? (
+        <EdgeControl x={targetX} y={turn}>
+          {children}
+        </EdgeControl>
       ) : null}
     </>
   );

@@ -240,14 +240,17 @@ export type Offset = { seconds: number; approx: boolean };
 // Time since the trigger at which a step starts if nobody acknowledges. A
 // branch takes its slowest arm and a repeat all its rounds, so both are an
 // upper bound from there on.
+/** Sets when each step starts; a step the path ends before gets no time. */
 function offsets(
   steps: Step[],
   start: Offset,
   out: Map<string, Offset>,
-): Offset {
+): Offset | null {
   let cur = start;
   for (const step of steps) {
     out.set(step.id, cur);
+    const from = cur;
+    if (step.type === "end") return null;
     if (step.type === "wait") {
       cur = {
         ...cur,
@@ -261,9 +264,10 @@ function offsets(
       };
     } else if (step.type === "branch") {
       const ends = [
-        ...step.cases.map((c) => offsets(c.then, cur, out)),
-        step.else ? offsets(step.else, cur, out) : cur,
-      ];
+        ...step.cases.map((c) => offsets(c.then, from, out)),
+        step.else ? offsets(step.else, from, out) : from,
+      ].filter((end) => end !== null);
+      if (ends.length === 0) return null;
       const seconds = Math.max(...ends.map((e) => e.seconds));
       cur = {
         seconds,
@@ -272,10 +276,18 @@ function offsets(
       };
     } else if (step.type === "repeat") {
       const end = offsets(step.steps, cur, out);
-      cur = {
-        seconds: cur.seconds + (end.seconds - cur.seconds) * step.maxIterations,
-        approx: true,
-      };
+      if (end) {
+        cur = {
+          seconds:
+            cur.seconds + (end.seconds - cur.seconds) * step.maxIterations,
+          approx: true,
+        };
+      } else if (step.stopWhen) {
+        // the rounds end the run, so the only way on is to skip them
+        cur = { ...cur, approx: true };
+      } else {
+        return null;
+      }
     }
   }
   return cur;
