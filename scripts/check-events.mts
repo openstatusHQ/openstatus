@@ -15,6 +15,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVICES = "packages/services/src";
 const CATALOG = "packages/webhook/src/events.ts";
 const DOC = "docs/EVENTS.md";
+// ONM-03 documents this entity before ONM-04 adds the device service verbs.
+const PREDECLARED_ENTITIES = new Set(["oncall_device"]);
 
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 
@@ -147,7 +149,7 @@ for (const fn of audited) {
   }
 }
 for (const entity of [...withEvents.keys(), ...withoutEvents.keys()]) {
-  if (!seenEntities.has(entity)) {
+  if (!seenEntities.has(entity) && !PREDECLARED_ENTITIES.has(entity)) {
     problems.push(`\`${entity}\` is audited nowhere: remove its row`);
   }
 }

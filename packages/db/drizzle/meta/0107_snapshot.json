@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "68a00b69-02b1-47af-acb9-f1ca03b5d39e",
+  "id": "8e65edaa-4985-4d49-9b88-88604492a618",
   "prevId": "f2b33a44-578f-42f7-98d5-1392d06eea43",
   "tables": {
     "workspace": {
@@ -9521,6 +9521,194 @@
           "tableTo": "workspace",
           "columnsFrom": [
             "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "oncall_device": {
+      "name": "oncall_device",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "installation_id": {
+          "name": "installation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expo_push_token": {
+          "name": "expo_push_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_invalidated_at": {
+          "name": "token_invalidated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "device_configuration": {
+          "name": "device_configuration",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "test_nonce": {
+          "name": "test_nonce",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "test_sent_at": {
+          "name": "test_sent_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "test_acked_at": {
+          "name": "test_acked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_reported_at": {
+          "name": "last_reported_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_delivered_at": {
+          "name": "last_delivered_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(strftime('%s', 'now'))"
+        }
+      },
+      "indexes": {
+        "oncall_device_installation_id_idx": {
+          "name": "oncall_device_installation_id_idx",
+          "columns": [
+            "installation_id"
+          ],
+          "isUnique": true
+        },
+        "oncall_device_expo_push_token_idx": {
+          "name": "oncall_device_expo_push_token_idx",
+          "columns": [
+            "expo_push_token"
+          ],
+          "isUnique": true,
+          "where": "\"oncall_device\".\"expo_push_token\" IS NOT NULL"
+        },
+        "oncall_device_workspace_id_user_id_idx": {
+          "name": "oncall_device_workspace_id_user_id_idx",
+          "columns": [
+            "workspace_id",
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "oncall_device_grant_id_idx": {
+          "name": "oncall_device_grant_id_idx",
+          "columns": [
+            "grant_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "oncall_device_workspace_id_workspace_id_fk": {
+          "name": "oncall_device_workspace_id_workspace_id_fk",
+          "tableFrom": "oncall_device",
+          "tableTo": "workspace",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oncall_device_user_id_user_id_fk": {
+          "name": "oncall_device_user_id_user_id_fk",
+          "tableFrom": "oncall_device",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "oncall_device_grant_id_oauth_grant_id_fk": {
+          "name": "oncall_device_grant_id_oauth_grant_id_fk",
+          "tableFrom": "oncall_device",
+          "tableTo": "oauth_grant",
+          "columnsFrom": [
+            "grant_id"
           ],
           "columnsTo": [
             "id"
