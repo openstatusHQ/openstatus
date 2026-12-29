@@ -51,6 +51,7 @@ import {
 let ctx: ServiceContext;
 let otherCtx: ServiceContext;
 let userId: number;
+let otherUserId: number;
 let channelId: number;
 let otherChannelId: number;
 let savedFeatures: string | undefined;
@@ -65,6 +66,7 @@ beforeAll(async () => {
   ctx = makeUserCtx(team.workspace, { userId });
 
   const other = await createWorkspaceFixture("team");
+  otherUserId = other.userId;
   otherCtx = makeUserCtx(other.workspace, { userId: other.userId });
 
   const [ch1] = await (
@@ -237,6 +239,59 @@ describe("feature flag & scopes", () => {
 });
 
 describe("escalation path CRUD & dryRun", () => {
+  test("accepts member user targets, describes them, and rejects non-members on create and update", async () => {
+    await withTestTransaction(async (tx) => {
+      const c = { ...ctx, db: tx };
+      const definitionFor = (
+        targetUserId: number,
+      ): EscalationPathDefinition => ({
+        schemaVersion: 1,
+        timezone: "UTC",
+        steps: [
+          {
+            type: "notify",
+            targets: [{ type: "user", userId: targetUserId }],
+            urgency: "high",
+          },
+          { type: "end" },
+        ],
+      });
+
+      const created = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "User push path",
+          definition: definitionFor(userId),
+        },
+      });
+      const described = await getEscalationPath({
+        ctx: c,
+        input: { id: created.id },
+      });
+      expect(described.descriptionMarkdown).toContain("Test User");
+      expect(described.descriptionMarkdown).toContain("(push)");
+
+      await expect(
+        createEscalationPath({
+          ctx: c,
+          input: {
+            name: "Non-member target",
+            definition: definitionFor(otherUserId),
+          },
+        }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        updateEscalationPath({
+          ctx: c,
+          input: {
+            id: created.id,
+            definition: definitionFor(otherUserId),
+          },
+        }),
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
   test("normalizes, validates, rejects cross-workspace channels, audits, versions, and soft-deletes", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };

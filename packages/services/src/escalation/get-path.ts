@@ -1,12 +1,19 @@
 import { and, eq, inArray } from "@openstatus/db";
-import { alertSource, notification } from "@openstatus/db/src/schema";
+import {
+  alertSource,
+  notification,
+  user,
+  usersToWorkspaces,
+} from "@openstatus/db/src/schema";
 import {
   type EscalationDescribeLabels,
   describeEscalationPath,
   extractAlertSourceIds,
   extractChannelNotificationIds,
+  extractUserIds,
 } from "@openstatus/escalation";
 
+import { toAttributedUser } from "../attribution";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { requireFeature } from "../features";
@@ -80,11 +87,39 @@ export async function getEscalationPath(args: {
     }
   }
 
+  const targetUserIds = extractUserIds(row.definition);
+  const users: NonNullable<EscalationDescribeLabels["users"]> = {};
+  if (targetUserIds.length > 0) {
+    const userRows = await db
+      .select({
+        id: user.id,
+        name: user.name,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        deletedAt: user.deletedAt,
+      })
+      .from(usersToWorkspaces)
+      .innerJoin(user, eq(user.id, usersToWorkspaces.userId))
+      .where(
+        and(
+          eq(usersToWorkspaces.workspaceId, ctx.workspace.id),
+          inArray(usersToWorkspaces.userId, targetUserIds),
+        ),
+      )
+      .all();
+    for (const row of userRows) {
+      const attributed = toAttributedUser(row);
+      if (attributed) users[row.id] = { name: attributed.name };
+    }
+  }
+
   return {
     ...row,
     descriptionMarkdown: describeEscalationPath(row.definition, {
       title: row.name,
       channels,
+      users,
       alertSources,
     }),
   };

@@ -2,6 +2,7 @@ import { escalationPath } from "@openstatus/db/src/schema";
 import {
   extractAlertSourceIds,
   extractChannelNotificationIds,
+  extractUserIds,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -19,6 +20,7 @@ import type { EscalationPath } from "../types";
 import {
   assertAlertSourcesInWorkspace,
   assertNotificationsInWorkspace,
+  assertUsersInWorkspace,
   formatValidationErrors,
 } from "./internal";
 import {
@@ -45,11 +47,13 @@ export async function createEscalationPath(args: {
   }
 
   const channelIds = extractChannelNotificationIds(normalized);
+  const targetUserIds = extractUserIds(normalized);
   const sourceIds = extractAlertSourceIds(normalized);
   const userId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
     await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
+    await assertUsersInWorkspace(tx, ctx.workspace.id, targetUserIds);
     await assertAlertSourcesInWorkspace(tx, ctx.workspace.id, sourceIds);
     const created = await tx
       .insert(escalationPath)

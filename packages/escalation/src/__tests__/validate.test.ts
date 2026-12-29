@@ -418,7 +418,7 @@ describe("validateEscalationPath", () => {
     ).toBe(true);
   });
 
-  it("emits non-blocking warnings for unreachable steps, v2 targets, and schedule conditions", () => {
+  it("warns for unreachable steps and deferred targets, but not push targets", () => {
     const result = validateEscalationPath(
       validBase({
         steps: [
@@ -426,7 +426,11 @@ describe("validateEscalationPath", () => {
             type: "notify",
             targets: [
               { type: "channel", notificationId: 1 },
-              { type: "user", userId: 2 },
+              { type: "user", userId: 2, method: "push" },
+              { type: "user", userId: 3 },
+              { type: "user", userId: 4, method: "email" },
+              { type: "user", userId: 5, method: "sms" },
+              { type: "user", userId: 6, method: "slack_dm" },
               { type: "schedule", scheduleId: 3 },
             ],
             urgency: "high",
@@ -451,12 +455,21 @@ describe("validateEscalationPath", () => {
     );
     expect(result.valid).toBe(true);
     expect(result.errors).toEqual([]);
-    expect(result.warnings.some((w) => w.code === "unreachable_step")).toBe(
-      true,
+    expect(
+      result.warnings.some((warning) => warning.code === "unreachable_step"),
+    ).toBe(true);
+    const deferredWarnings = result.warnings.filter(
+      (warning) => warning.code === "deferred_target_type",
     );
-    expect(result.warnings.some((w) => w.code === "deferred_target_type")).toBe(
-      true,
-    );
+    expect(deferredWarnings).toHaveLength(4);
+    expect(
+      deferredWarnings.some((warning) =>
+        warning.message.includes('"schedule"'),
+      ),
+    ).toBe(true);
+    expect(
+      deferredWarnings.filter((warning) => warning.message.includes('"user"')),
+    ).toHaveLength(3);
     expect(
       result.warnings.some((w) => w.code === "deferred_condition_type"),
     ).toBe(true);

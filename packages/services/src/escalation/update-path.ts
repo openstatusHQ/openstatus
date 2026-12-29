@@ -3,6 +3,7 @@ import { escalationPath } from "@openstatus/db/src/schema";
 import {
   extractAlertSourceIds,
   extractChannelNotificationIds,
+  extractUserIds,
   normalizeEscalationPath,
   validateEscalationPath,
 } from "@openstatus/escalation";
@@ -20,6 +21,7 @@ import type { EscalationPath } from "../types";
 import {
   assertAlertSourcesInWorkspace,
   assertNotificationsInWorkspace,
+  assertUsersInWorkspace,
   formatValidationErrors,
   getEscalationPathInWorkspace,
 } from "./internal";
@@ -73,6 +75,8 @@ export async function updateEscalationPath(args: {
     if (normalizedDef !== undefined) {
       const channelIds = extractChannelNotificationIds(normalizedDef);
       await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
+      const targetUserIds = extractUserIds(normalizedDef);
+      await assertUsersInWorkspace(tx, ctx.workspace.id, targetUserIds);
       const sourceIds = extractAlertSourceIds(normalizedDef);
       await assertAlertSourcesInWorkspace(tx, ctx.workspace.id, sourceIds);
     }

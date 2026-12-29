@@ -8,6 +8,7 @@ import {
   escalationRun,
   escalationRunEvent,
   notification,
+  usersToWorkspaces,
 } from "@openstatus/db/src/schema";
 import {
   type TriggerMatchResult,
@@ -124,6 +125,32 @@ export async function assertNotificationsInWorkspace(
   if (missing.length > 0) {
     throw new ValidationError(
       `Notification channel(s) not found in workspace: ${missing.join(", ")}`,
+    );
+  }
+}
+
+export async function assertUsersInWorkspace(
+  db: DB,
+  workspaceId: number,
+  userIds: readonly number[],
+): Promise<void> {
+  if (userIds.length === 0) return;
+  const uniqueIds = [...new Set(userIds)];
+  const rows = await db
+    .select({ userId: usersToWorkspaces.userId })
+    .from(usersToWorkspaces)
+    .where(
+      and(
+        eq(usersToWorkspaces.workspaceId, workspaceId),
+        inArray(usersToWorkspaces.userId, uniqueIds),
+      ),
+    )
+    .all();
+  const found = new Set(rows.map((row) => row.userId));
+  const missing = uniqueIds.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new ValidationError(
+      `User(s) not found in workspace: ${missing.join(", ")}`,
     );
   }
 }

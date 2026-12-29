@@ -153,11 +153,9 @@ export const notificationTargetSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("user"),
       userId: z.number().int().positive(),
-      method: z.enum(["email", "sms", "slack_dm"]).optional(),
+      method: z.enum(["push", "email", "sms", "slack_dm"]).optional(),
     })
-    .describe(
-      "Deferred v2 target: notifies a specific user directly (emits a non-blocking warning and is skipped in v1).",
-    ),
+    .describe("Notifies a specific workspace user."),
   z
     .object({
       type: z.literal("schedule"),
@@ -660,6 +658,36 @@ export function extractChannelNotificationIds(
     }
   };
   walk(definition.steps);
+  return [...ids];
+}
+
+export function extractUserIds(definition: EscalationPathDefinition): number[] {
+  const ids = new Set<number>();
+  const visit = (steps: readonly EscalationStep[]) => {
+    for (const step of steps) {
+      switch (step.type) {
+        case "notify":
+          for (const target of step.targets) {
+            if (target.type === "user") ids.add(target.userId);
+          }
+          break;
+        case "branch":
+          for (const branchCase of step.cases) visit(branchCase.then);
+          if (step.else) visit(step.else);
+          break;
+        case "repeat":
+          visit(step.steps);
+          break;
+        case "wait":
+        case "wait_until":
+        case "end":
+          break;
+        default:
+          assertNever(step, "Unknown escalation step type");
+      }
+    }
+  };
+  visit(definition.steps);
   return [...ids];
 }
 
