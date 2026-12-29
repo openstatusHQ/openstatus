@@ -3,7 +3,7 @@
 // Keep numbers in sync with src/content/pages/unrelated/pricing.mdx.
 
 export const PRODUCT_SUMMARY =
-  "Openstatus is the open-source status page, backed by real checks. Teams publish a branded status page on their own domain; its component status and uptime numbers come from synthetic checks run in parallel from 27 regions across Fly.io, Koyeb, and Railway, and incident updates go to subscribers by email, RSS and Slack. Pricing is flat: no per-seat or per-subscriber fees. Incident response (declare from Slack or the dashboard, one timeline, a drafted postmortem) is built in, and monitors, status pages and incidents can be managed from a CLI, a typed API, Terraform, or an MCP server (Claude, ChatGPT, Cursor). Available as managed SaaS or self-hosted (AGPL-3.0). Bootstrapped, founded in 2023.";
+  "Openstatus is the open-source status page, backed by real checks. Teams publish a branded status page on their own domain; its component status and uptime numbers come from synthetic checks run in parallel from 43 regions across Fly.io, Koyeb, Railway, and Google Cloud, and incident updates go to subscribers by email, RSS and Slack. Pricing is flat: no per-seat or per-subscriber fees. Incident response (declare from Slack or the dashboard, one timeline, a drafted postmortem) is built in, and monitors, status pages and incidents can be managed from a CLI, a typed API, Terraform, or an MCP server (Claude, ChatGPT, Cursor). Available as managed SaaS or self-hosted (AGPL-3.0). Bootstrapped, founded in 2023.";
 
 export const PRODUCT_CONTEXT_MARKDOWN = `## Who it's for
 
@@ -19,15 +19,15 @@ export const PRODUCT_CONTEXT_MARKDOWN = `## Who it's for
 ## Pricing
 
 - **Hobby** — $0/month: 1 monitor, 6 regions, 10m check interval, 1 status page, 3 page components, 14-day data retention
-- **Starter** — $30/month: 20 monitors, 27 regions (6 per monitor), 1m check interval, 1 status page, 20 components, 3-month retention, subscribers, custom domain, WhatsApp/PagerDuty alerts
-- **Pro** — $100/month: 50 monitors, 27 regions, 30s check interval, 5 status pages, 50 components, 12-month retention, private locations, OTel exporter, 20 notification channels
+- **Starter** — $30/month: 20 monitors, 43 regions (6 per monitor), 1m check interval, 1 status page, 20 components, 3-month retention, subscribers, custom domain, WhatsApp/PagerDuty alerts
+- **Pro** — $100/month: 50 monitors, 43 regions, 30s check interval, 5 status pages, 50 components, 12-month retention, private locations, OTel exporter, 20 notification channels
 - **Scale** — $500/month: everything in Pro plus 10 status pages, 500 page components, and White Label, Magic Link auth, and IP Restriction included at no extra cost
 
 Annual billing gives 2 months free (Starter $300/yr, Pro $1,000/yr, Scale $5,000/yr). Pricing is available in USD and EUR.
 
 ## Key Features
 
-- **27-region monitoring** — Parallel checks across Europe, North America, South America, Asia, Africa, and Oceania; no round-robin, all selected regions fire simultaneously
+- **43-region monitoring** — Parallel checks across Europe, North America, South America, Asia, Africa, and Oceania; no round-robin, all selected regions fire simultaneously
 - **Multi-cloud** — Monitors run on Fly.io, Koyeb, and Railway for true cloud diversity
 - **Status Pages** — Branded public or password-protected pages with custom domains, themes, maintenance windows, and subscriber notifications (email, RSS, Slack)
 - **Incident Response** — Declare incidents from Slack or the dashboard, a dedicated Slack channel for incidents declared in Slack, one timeline with reminders, internal status alongside public status page updates, and AI-drafted postmortems

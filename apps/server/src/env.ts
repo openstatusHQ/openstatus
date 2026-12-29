@@ -13,6 +13,7 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: z.string().min(1),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     FLY_REGION: z.enum(monitorRegions),
+    GCP_CHECKER_URL: z.url().optional(),
     CRON_SECRET: z.string(),
     NODE_ENV: z.string().prefault("development"),
     SUPER_ADMIN_TOKEN: z.string(),

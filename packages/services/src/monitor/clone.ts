@@ -43,7 +43,7 @@ export async function cloneMonitor(args: {
     });
 
     if (source.jobType !== "heartbeat") {
-      assertSchedulingWithinPlan(ctx.workspace.limits, {
+      assertSchedulingWithinPlan(ctx.workspace, {
         periodicity: source.periodicity,
         regions: source.regions.split(",").filter(Boolean),
       });

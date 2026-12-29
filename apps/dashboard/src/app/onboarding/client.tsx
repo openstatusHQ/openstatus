@@ -222,6 +222,7 @@ export function Client() {
             monitorData={monitorData}
             checkResults={checkResults}
             isStreaming={isStreaming}
+            gcpEnabled={workspace?.features.includes("gcp-regions") ?? false}
             onSubmit={async (values) => {
               await createMonitorMutation.mutateAsync({
                 url: values.url,

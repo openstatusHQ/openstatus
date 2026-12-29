@@ -86,6 +86,7 @@ export {
   RunMonitorCheckInput,
   runMonitorCheck,
 } from "./run-check";
+export { getCheckerEndpoint, getCheckerTarget } from "./probe";
 export {
   getHeartbeatState,
   type HeartbeatState,

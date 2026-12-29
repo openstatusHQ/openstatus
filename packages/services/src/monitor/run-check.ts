@@ -1,9 +1,10 @@
-import { ALL_REGIONS, type Region } from "@openstatus/regions";
+import { ALL_REGIONS, type Region, regionDict } from "@openstatus/regions";
 import { z } from "zod";
 
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { InternalServiceError, ValidationError } from "../errors";
+import { requireFeature } from "../features";
 import { getMonitorInWorkspace } from "./internal";
 import { type CheckResult, parseStoredHeaders, probeRegion } from "./probe";
 import { resolveProbeTarget } from "./probe-variables";
@@ -41,6 +42,12 @@ export async function runMonitorCheck(args: {
   }
   if (!(ALL_REGIONS as readonly string[]).includes(region)) {
     throw new ValidationError(`Unknown region: ${region}`);
+  }
+  if (
+    input.region !== undefined &&
+    regionDict[region as Region]?.provider === "gcp"
+  ) {
+    requireFeature(ctx, "gcp-regions");
   }
 
   const cronSecret = process.env.CRON_SECRET;

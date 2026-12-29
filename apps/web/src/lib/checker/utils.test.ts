@@ -1,10 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 
 import {
   type Timing,
   getTimingPhases,
   getTimingPhasesWidth,
   getTotalLatency,
+  getWebCheckerTarget,
   is32CharHex,
   isTimeoutError,
   latencyFormatter,
@@ -12,6 +13,16 @@ import {
   regionFormatter,
   timestampFormatter,
 } from "./utils";
+
+const originalGcpCheckerUrl = process.env.GCP_CHECKER_URL;
+
+afterEach(() => {
+  if (originalGcpCheckerUrl === undefined) {
+    delete process.env.GCP_CHECKER_URL;
+  } else {
+    process.env.GCP_CHECKER_URL = originalGcpCheckerUrl;
+  }
+});
 
 const timing: Timing = {
   dnsStart: 0,
@@ -116,5 +127,41 @@ describe("regionCheckerSchemaResponse", () => {
       regionCheckerSchemaResponse.safeParse({ region: "xxx", message: "x" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("getWebCheckerTarget", () => {
+  test("routes ping and tcp checks by provider", () => {
+    delete process.env.GCP_CHECKER_URL;
+
+    expect(getWebCheckerTarget("ams", "ping")).toEqual({
+      endpoint: "https://checker.openstatus.dev/ping/ams",
+      regionHeader: { "fly-prefer-region": "ams" },
+    });
+    expect(getWebCheckerTarget("koyeb_fra", "tcp")).toEqual({
+      endpoint: "https://openstatus-checker.koyeb.app/tcp/koyeb_fra",
+      regionHeader: { "X-KOYEB-REGION-OVERRIDE": "fra" },
+    });
+    expect(getWebCheckerTarget("railway_us-west2", "tcp")).toEqual({
+      endpoint:
+        "https://railway-proxy-production-9cb1.up.railway.app/tcp/railway_us-west2",
+      regionHeader: { "railway-region": "us-west2" },
+    });
+    expect(getWebCheckerTarget("gcp_me-central1", "ping")).toEqual({
+      endpoint: "https://gcp-checker.openstatus.dev/ping/gcp_me-central1",
+      regionHeader: { "gcp-region": "me-central1" },
+    });
+    expect(getWebCheckerTarget("gcp_me-central1", "tcp")).toEqual({
+      endpoint: "https://gcp-checker.openstatus.dev/tcp/gcp_me-central1",
+      regionHeader: { "gcp-region": "me-central1" },
+    });
+  });
+
+  test("normalizes custom GCP_CHECKER_URL", () => {
+    process.env.GCP_CHECKER_URL = "https://custom-gcp.example.com/ping/";
+    expect(getWebCheckerTarget("gcp_europe-west4", "tcp")).toEqual({
+      endpoint: "https://custom-gcp.example.com/tcp/gcp_europe-west4",
+      regionHeader: { "gcp-region": "europe-west4" },
+    });
   });
 });

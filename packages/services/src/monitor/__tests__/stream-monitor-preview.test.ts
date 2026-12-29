@@ -199,4 +199,51 @@ describe("streamMonitorPreview", () => {
       expect(probedUrls[0]).toBe("10.0.0.1:5432");
     });
   });
+
+  test("skips gcp_* regions unless gcp-regions feature is enabled", async () => {
+    const ws = (await createWorkspaceFixture("team")).workspace;
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...makeUserCtx(ws), db: tx };
+      const created = await createMonitor({
+        ctx,
+        input: {
+          name: "preview-gcp-gate",
+          jobType: "http",
+          url: "https://example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: true,
+        },
+      });
+
+      const processEnv: Record<string, string | undefined> = process.env;
+      const saved = processEnv.OPENSTATUS_FEATURES;
+      try {
+        processEnv.OPENSTATUS_FEATURES = "alerts";
+        const withoutGcp: string[] = [];
+        for await (const result of streamMonitorPreview({
+          ctx,
+          input: { monitorId: created.id },
+        })) {
+          withoutGcp.push(result.region);
+        }
+        expect(withoutGcp.some((r) => r.startsWith("gcp_"))).toBe(false);
+
+        processEnv.OPENSTATUS_FEATURES = "alerts,gcp-regions";
+        const withGcp: string[] = [];
+        for await (const result of streamMonitorPreview({
+          ctx,
+          input: { monitorId: created.id },
+        })) {
+          withGcp.push(result.region);
+        }
+        expect(withGcp.some((r) => r.startsWith("gcp_"))).toBe(true);
+        expect(withGcp.length).toBeGreaterThan(withoutGcp.length);
+      } finally {
+        if (saved === undefined) delete processEnv.OPENSTATUS_FEATURES;
+        else processEnv.OPENSTATUS_FEATURES = saved;
+      }
+    });
+  });
 });

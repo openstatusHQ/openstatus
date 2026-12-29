@@ -252,7 +252,10 @@ describe("validateMonitorPatchBounds", () => {
   });
 
   test("rejects more regions than the proto allows", () => {
-    const tooMany = Array.from({ length: 29 }, () => 1 as Region);
+    const atLimit = Array.from({ length: 43 }, () => 1 as Region);
+    validateMonitorPatchBounds({ regions: atLimit });
+
+    const tooMany = Array.from({ length: 44 }, () => 1 as Region);
     expect(() => validateMonitorPatchBounds({ regions: tooMany })).toThrow(
       ConnectError,
     );

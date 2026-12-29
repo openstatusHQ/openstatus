@@ -155,9 +155,11 @@ export function FormSchedulingRegions({
 
   if (!workspace) return null;
 
-  const allowedRegions = workspace.limits.regions.filter(
-    (r) => !regionDict[r as keyof typeof regionDict].deprecated,
-  );
+  const gcpEnabled = workspace.features.includes("gcp-regions");
+  const allowedRegions = workspace.limits.regions.filter((r) => {
+    const info = regionDict[r as keyof typeof regionDict];
+    return !info.deprecated && (gcpEnabled || info.provider !== "gcp");
+  });
   const maxRegions = workspace.limits["max-regions"];
   const periodicity = workspace.limits.periodicity;
 
@@ -244,22 +246,37 @@ export function FormSchedulingRegions({
                     <Grid gap="4">
                       {Object.entries(groupByContinent).map(
                         ([continent, r]) => {
-                          const selected = r
-                            .filter((r) => allowedRegions.includes(r.code))
-                            .reduce((prev, curr) => {
+                          const visibleRegions = r.filter(
+                            (item) =>
+                              gcpEnabled ||
+                              item.provider !== "gcp" ||
+                              watchRegions.includes(item.code),
+                          );
+                          if (visibleRegions.length === 0) return null;
+
+                          const selectableInContinent = visibleRegions.filter(
+                            (item) => allowedRegions.includes(item.code),
+                          );
+                          const selected = selectableInContinent.reduce(
+                            (prev, curr) => {
                               return (
                                 prev +
                                 (watchRegions.includes(curr.code) ? 1 : 0)
                               );
-                            }, 0);
+                            },
+                            0,
+                          );
                           const isAllSelected =
-                            selected ===
-                            r.filter((r) => allowedRegions.includes(r.code))
-                              .length;
+                            selectableInContinent.length > 0 &&
+                            selected === selectableInContinent.length;
 
                           const disabled =
-                            r.length + watchRegions.length - selected >
-                            maxRegions;
+                            selectableInContinent.length === 0 ||
+                            (!isAllSelected &&
+                              selectableInContinent.length +
+                                watchRegions.length -
+                                selected >
+                                maxRegions);
 
                           return (
                             <Stack key={continent} gap="2">
@@ -271,7 +288,7 @@ export function FormSchedulingRegions({
                                 <FormLabel>
                                   {continent}{" "}
                                   <FormLabelCount>
-                                    ({selected}/{r.length})
+                                    ({selected}/{visibleRegions.length})
                                   </FormLabelCount>
                                 </FormLabel>
                                 <FormSelectAll
@@ -281,13 +298,15 @@ export function FormSchedulingRegions({
                                     if (!isAllSelected) {
                                       // Add all regions from this continent
                                       const newRegions = [...watchRegions];
-                                      r.filter((r) =>
-                                        allowedRegions.includes(r.code),
-                                      ).forEach((region) => {
-                                        if (!newRegions.includes(region.code)) {
-                                          newRegions.push(region.code);
-                                        }
-                                      });
+                                      selectableInContinent.forEach(
+                                        (region) => {
+                                          if (
+                                            !newRegions.includes(region.code)
+                                          ) {
+                                            newRegions.push(region.code);
+                                          }
+                                        },
+                                      );
                                       form.setValue("regions", newRegions);
                                     } else {
                                       // Remove all regions from this continent
@@ -295,7 +314,7 @@ export function FormSchedulingRegions({
                                         "regions",
                                         watchRegions?.filter(
                                           (region) =>
-                                            !r
+                                            !visibleRegions
                                               .map(({ code }) => code)
                                               .includes(region as Region),
                                         ),
@@ -305,7 +324,7 @@ export function FormSchedulingRegions({
                                 />
                               </Stack>
                               <Grid cols="2" gap="2">
-                                {r.map((region) => {
+                                {visibleRegions.map((region) => {
                                   return (
                                     <FormField
                                       key={region.code}

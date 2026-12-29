@@ -13,6 +13,10 @@ export const env = createEnv({
     TINY_BIRD_API_KEY: isSelfHost ? z.string().optional() : z.string(),
     TINYBIRD_URL: z.string().default("https://api.tinybird.co"),
     CHECKER_URL: z.url().default("https://openstatus-checker.fly.dev"),
+    GCP_CHECKER_URL: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.url().optional(),
+    ),
     TINYBIRD_NOOP: z.stringbool().catch(false),
     RESEND_API_KEY: z.string(),
     CRON_SECRET: z.string(),
@@ -37,6 +41,7 @@ export const env = createEnv({
     TINY_BIRD_API_KEY: process.env.TINY_BIRD_API_KEY,
     TINYBIRD_URL: process.env.TINYBIRD_URL,
     CHECKER_URL: process.env.CHECKER_URL,
+    GCP_CHECKER_URL: process.env.GCP_CHECKER_URL,
     TINYBIRD_NOOP: process.env.TINYBIRD_NOOP,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     CRON_SECRET: process.env.CRON_SECRET,

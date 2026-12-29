@@ -33,7 +33,7 @@ export async function createMonitor(args: {
   assertDegradedWithinTimeout(input);
   // Only caller-supplied values: the plan defaults below are picked from the
   // plan, and a workspace's stored limits can lag behind newly added regions.
-  if (!isHeartbeat) assertSchedulingWithinPlan(ctx.workspace.limits, input);
+  if (!isHeartbeat) assertSchedulingWithinPlan(ctx.workspace, input);
 
   return withTransaction(ctx, async (tx) => {
     await assertWithinLimit({
