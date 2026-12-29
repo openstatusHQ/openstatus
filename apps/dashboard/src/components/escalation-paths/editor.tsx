@@ -38,16 +38,25 @@ function useEditorState(
   const [baseline, setBaseline] = useState(initial);
   const [seen, setSeen] = useState(initial);
   const [resets, setResets] = useState(0);
-  // the server has a new definition: take it, unless there are edits to keep
+  // the server has a new definition: it is what a discard goes back to, and
+  // what the draft becomes unless there are edits to keep
   if (seen !== initial) {
     setSeen(initial);
+    setBaseline(initial);
     if (draft === baseline) {
       setDraft(initial);
-      setBaseline(initial);
+      setResets((n) => n + 1);
     }
   }
-  const [selected, setSelected] = useState<string | null>(null);
+  const [picked, setSelected] = useState<string | null>(null);
   const panel = useAppPanel();
+  // closing the panel drops the selection, so reopening it shows the path
+  const [wasOpen, setWasOpen] = useState(panel.open);
+  if (wasOpen !== panel.open) {
+    setWasOpen(panel.open);
+    if (!panel.open) setSelected(null);
+  }
+  const selected = panel.open ? picked : null;
 
   const derived = useMemo(() => {
     const issues = draftIssues(draft);
@@ -67,7 +76,7 @@ function useEditorState(
   return {
     draft,
     dirty: draft !== baseline,
-    /** Bumped by a discard, for fields that hold their own text. */
+    /** Bumped when the draft is replaced, for fields that hold their own text. */
     resets,
     /** After a save: edits made since `snapshot` was sent stay unsaved. */
     saved: (snapshot: Draft) => setBaseline(snapshot),
