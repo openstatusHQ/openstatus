@@ -565,6 +565,19 @@ describe("validateEscalationPath", () => {
       ).toEqual(["after"]);
     });
 
+    it("reports a path nested too deep instead of overflowing the stack", () => {
+      let steps: EscalationPathDefinition["steps"] = [{ type: "end" }];
+      for (let i = 0; i < 3000; i++) {
+        steps = [
+          { type: "branch", cases: [{ when, then: steps }], else: steps },
+        ];
+      }
+      const result = validateEscalationPath(validBase({ steps }));
+      expect(result.errors.some((e) => e.code === "max_depth_exceeded")).toBe(
+        true,
+      );
+    });
+
     it("does not when an alert can match no case", () => {
       expect(
         unreachable([

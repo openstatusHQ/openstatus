@@ -203,15 +203,14 @@ export function buildGraph(draft: Draft) {
           data: { reach, label: `×${step.maxIterations}` },
         });
       }
-      // a stopWhen that already holds skips the rounds: the one way past a
-      // round that ends the run
-      const skip = ends && step.stopWhen !== undefined;
+      // a stopWhen that already holds skips the rounds, straight to what is next
+      const skip = step.stopWhen !== undefined;
       if (skip) skips.set(step.id, reach);
       return {
         ...inner,
         // a gutter on both sides keeps the round in line with the steps around it
         w: inner.w + LOOP * 2,
-        exits: skip ? [step.id] : inner.exits,
+        exits: skip ? [...inner.exits, step.id] : inner.exits,
         place: (x, y) => inner.place(x + LOOP, y),
       };
     }

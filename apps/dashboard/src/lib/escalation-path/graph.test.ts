@@ -188,12 +188,37 @@ function check(draft: Draft) {
     );
   }
 
+  // a step never runs if it is flagged, or sits inside a step that is
+  const dead = (id: string): boolean => {
+    const parent = graph.steps.get(id)?.at.ref.parent;
+    return flagged.has(id) || (parent ? dead(parent) : false);
+  };
   const times = stepOffsets(draft);
-  for (const id of flagged) {
-    if (id && times.has(id)) problems.push(`${id} never runs but has a time`);
+  for (const id of graph.steps.keys()) {
+    if (times.has(id) === dead(id)) {
+      problems.push(
+        `${id} ${dead(id) ? "never runs but has" : "runs but has no"} time`,
+      );
+    }
   }
-  if (flagged.size === 0 && times.size !== graph.steps.size) {
-    problems.push("a step that runs has no time");
+
+  // the end of each list adds to that list, after its last step
+  for (const node of graph.nodes) {
+    if (node.type !== "tail") continue;
+    // safe because buildGraph gives every "tail" node this data
+    const at = node.data.at as {
+      ref: { parent: string; slot: string };
+      index: number;
+    };
+    const count = [...graph.steps.values()].filter(
+      (s) => s.at.ref.parent === at.ref.parent && s.at.ref.slot === at.ref.slot,
+    ).length;
+    if (
+      node.id !== `::tail:${at.ref.parent}:${at.ref.slot}` ||
+      at.index !== count
+    ) {
+      problems.push(`${node.id} adds at ${at.index} of ${count}`);
+    }
   }
 
   // every step that runs has one place above it to add a step

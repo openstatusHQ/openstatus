@@ -126,18 +126,29 @@ export function FlowCanvas({
         // measured after the reset, or the browser's scroll hides that it is cut off
         const box = frame.current?.getBoundingClientRect();
         const rect = target.getBoundingClientRect();
-        if (!node || !box || !flow.current) return;
+        if (!box || !flow.current) return;
         const inside =
           rect.left >= box.left &&
           rect.right <= box.right &&
           rect.top >= box.top &&
           rect.bottom <= box.bottom;
         if (inside) return;
-        void flow.current.setCenter(
-          node.position.x + (node.width ?? 0) / 2,
-          node.position.y + (node.height ?? 0) / 2,
-          { zoom: flow.current.getZoom() },
-        );
+        // a control on an edge sits in no node: go to where it is on screen
+        const centre = node
+          ? {
+              x: node.position.x + (node.width ?? 0) / 2,
+              y: node.position.y + (node.height ?? 0) / 2,
+            }
+          : target.closest(".react-flow")
+            ? flow.current.screenToFlowPosition({
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+              })
+            : undefined;
+        if (!centre) return;
+        void flow.current.setCenter(centre.x, centre.y, {
+          zoom: flow.current.getZoom(),
+        });
       }}
       {...props}
     >

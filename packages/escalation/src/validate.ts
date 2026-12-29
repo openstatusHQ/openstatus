@@ -355,7 +355,10 @@ function guaranteesWaitOrEnd(steps: readonly EscalationStep[]): boolean {
  * Whether the run is over once this step is done, whatever the alert: an end,
  * or a branch or repeat that reaches one on every path.
  */
-function alwaysEnds(step: EscalationStep): boolean {
+function alwaysEnds(step: EscalationStep, depth: number): boolean {
+  // deeper than a path may nest: walkSteps reports it, so this need not look
+  if (depth > MAX_NESTING_DEPTH) return false;
+  const ends = (s: EscalationStep) => alwaysEnds(s, depth + 1);
   switch (step.type) {
     case "end":
       return true;
@@ -363,18 +366,14 @@ function alwaysEnds(step: EscalationStep): boolean {
       // without an else, an alert no case matches carries on
       return (
         Array.isArray(step.else) &&
-        step.else.some(alwaysEnds) &&
+        step.else.some(ends) &&
         Array.isArray(step.cases) &&
-        step.cases.every(
-          (c) => Array.isArray(c.then) && c.then.some(alwaysEnds),
-        )
+        step.cases.every((c) => Array.isArray(c.then) && c.then.some(ends))
       );
     case "repeat":
       // a stopWhen that already holds skips every round
       return (
-        !step.stopWhen &&
-        Array.isArray(step.steps) &&
-        step.steps.some(alwaysEnds)
+        !step.stopWhen && Array.isArray(step.steps) && step.steps.some(ends)
       );
     case "notify":
     case "wait":
@@ -714,7 +713,7 @@ export function validateEscalationPath(
         default:
           assertNever(step, "Unknown escalation step type");
       }
-      if (alwaysEnds(step)) seenUnconditionalEnd = true;
+      if (alwaysEnds(step, depth)) seenUnconditionalEnd = true;
     }
   };
 
