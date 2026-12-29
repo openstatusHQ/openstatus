@@ -192,6 +192,11 @@ func NewHTTPClient(timeout time.Duration, followRedirects bool) *http.Client {
 			if len(via) >= 10 {
 				return http.ErrUseLastResponse
 			}
+			// net/http keeps a custom Host on any redirect without a scheme, even
+			// one to another host (Location: //other.example/).
+			if req.URL.Host != via[len(via)-1].URL.Host {
+				req.Host = ""
+			}
 
 			return nil
 		}

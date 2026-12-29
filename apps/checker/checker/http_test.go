@@ -258,7 +258,8 @@ func Test_HttpHostHeader(t *testing.T) {
 		Value string `json:"value"`
 	}
 
-	hosts := make(chan string, 2)
+	hosts := make(chan string, 3)
+	var otherHost string
 	record := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hosts <- r.Host
 		switch r.URL.Path {
@@ -268,8 +269,15 @@ func Test_HttpHostHeader(t *testing.T) {
 		case "/absolute":
 			w.Header().Set("Location", "http://"+r.Context().Value(http.LocalAddrContextKey).(net.Addr).String()+"/")
 			w.WriteHeader(http.StatusFound)
+		case "/scheme-relative":
+			w.Header().Set("Location", "//"+otherHost+"/relative")
+			w.WriteHeader(http.StatusFound)
 		}
 	})
+
+	other := httptest.NewServer(record)
+	defer other.Close()
+	otherHost = strings.TrimPrefix(other.URL, "http://")
 
 	plain := httptest.NewServer(record)
 	defer plain.Close()
@@ -283,6 +291,8 @@ func Test_HttpHostHeader(t *testing.T) {
 	proxyURL, err := url.Parse(plain.URL)
 	require.NoError(t, err)
 	proxied := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+
+	redirecting := checker.NewHTTPClient(10*time.Second, true)
 
 	custom := []customHeader{{Key: "host", Value: "app.example.com"}}
 
@@ -301,8 +311,9 @@ func Test_HttpHostHeader(t *testing.T) {
 		{name: "an HTTP proxy still gets the URL host", client: proxied, url: "http://origin.example:8080/", headers: custom, want: []string{"origin.example:8080"}},
 		{name: "custom value over HTTP/1.1", client: plain.Client(), url: plain.URL, headers: custom, want: []string{"app.example.com"}},
 		{name: "custom value over HTTP/2", client: h2.Client(), url: h2.URL, headers: custom, want: []string{"app.example.com"}},
-		{name: "kept on a relative redirect", client: plain.Client(), url: plain.URL + "/relative", headers: custom, want: []string{"app.example.com", "app.example.com"}},
-		{name: "dropped on an absolute redirect", client: plain.Client(), url: plain.URL + "/absolute", headers: custom, want: []string{"app.example.com", plainHost}},
+		{name: "kept on a relative redirect", client: redirecting, url: plain.URL + "/relative", headers: custom, want: []string{"app.example.com", "app.example.com"}},
+		{name: "dropped on an absolute redirect", client: redirecting, url: plain.URL + "/absolute", headers: custom, want: []string{"app.example.com", plainHost}},
+		{name: "dropped on a scheme-relative redirect to another host", client: redirecting, url: plain.URL + "/scheme-relative", headers: custom, want: []string{"app.example.com", otherHost, otherHost}},
 	}
 
 	for _, tt := range tests {
