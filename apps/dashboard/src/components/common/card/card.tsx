@@ -10,3 +10,10 @@ export function Card({
     <StockCard className={cn("rounded-lg shadow-none", className)} {...props} />
   );
 }
+
+/**
+ * The strip that closes a card under a line, such as a form's submit row: a
+ * faint fill (`bg-muted/50`, as elsewhere in the kit), 52px tall whatever it holds.
+ */
+export const cardStripClassName =
+  "bg-muted/50 flex min-h-13 items-center border-t px-3 py-2.5 sm:px-4";
