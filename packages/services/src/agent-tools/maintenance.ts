@@ -523,7 +523,7 @@ export const updateMaintenanceTool: AgentTool<
 > = {
   name: "update_maintenance",
   description:
-    "Change a maintenance window: title, time range, affected components or the newest message. Use `add_maintenance_update` to append progress and `update_maintenance_update` / `delete_maintenance_update` for existing entries. PUBLIC and AUDIT-LOGGED; does not notify subscribers. Call `get_maintenance` first and send only the fields that change. `message` rewrites the newest timeline entry (it does not append — use `add_maintenance_update` for progress). `from` must stay before `to`." +
+    "Change a maintenance window: title, time range, affected components or the newest message. Use `add_maintenance_update` to append progress and `update_maintenance_update` / `delete_maintenance_update` for existing entries. PUBLIC and AUDIT-LOGGED; does not notify subscribers. Call `get_maintenance` first and send only the fields that change. `pageComponentIds` from another page in the workspace move the maintenance to that page; ids outside the workspace are rejected. `message` rewrites the newest timeline entry (it does not append — use `add_maintenance_update` for progress). `from` must stay before `to`." +
     playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,

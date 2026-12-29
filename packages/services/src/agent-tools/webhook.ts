@@ -119,7 +119,7 @@ export const listWebhookEndpointsTool: AgentTool<
 > = {
   name: "list_webhook_endpoints",
   description:
-    "List the webhook endpoints of this workspace, oldest first, with the event types each receives and whether it is active or disabled (and why: manual, failing, gone). Use to find the endpoint id for `update_webhook_endpoint`, `delete_webhook_endpoint`, `list_webhook_deliveries`, `replay_webhook_delivery` and `send_webhook_test_event`; use `list_event_types` for subscribable types and `list_events` for recorded events. Read-only — the URL is reduced to its host and the signing secret is NOT exposed.",
+    "List the webhook endpoints of this workspace, oldest first, with the event types each receives and whether it is active or disabled (and why: manual, failing, gone). Use to find the endpoint id for `update_webhook_endpoint`, `delete_webhook_endpoint`, `list_webhook_deliveries` and `send_webhook_test_event`; `list_webhook_deliveries` then supplies the delivery id for `replay_webhook_delivery`. Use `list_event_types` for subscribable types and `list_events` for recorded events. Read-only — the URL is reduced to its host and the signing secret is NOT exposed.",
   scope: "notifications:read",
   destructive: false,
   inputSchema: ListWebhookEndpointsInput,

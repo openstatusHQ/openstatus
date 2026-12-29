@@ -269,7 +269,7 @@ export const updateIncidentTool: AgentTool<
 > = {
   name: "update_incident",
   description:
-    "Edit a managed incident's metadata — title, severity, summary, commander or start time — without changing status, timeline or linked report. Use `set_incident_status` or `resolve_incident` for status changes, `add_incident_note` for timeline notes, `declare_incident` to open a new incident, and `create_status_report` for public communication. Internal only. Read the incident with `get_incident` first; canceled or otherwise closed incidents cannot be edited.",
+    "Edit a managed incident's metadata — title, severity, summary, commander or start time — without changing status or linked report. Severity, commander and start-time edits append a timeline event. Use `set_incident_status` or `resolve_incident` for status changes, `add_incident_note` for timeline notes, `declare_incident` to open a new incident, and `create_status_report` for public communication. Internal only. Read the incident with `get_incident` first; canceled or otherwise closed incidents cannot be edited.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdateIncidentInput,
@@ -376,7 +376,7 @@ export const setIncidentStatusTool: AgentTool<
 > = {
   name: "set_incident_status",
   description:
-    "Move a managed incident to mitigated, resolved, canceled (false alarm) or back to open. Use `resolve_incident` for the common resolve step and `update_incident` for metadata. Canceled is final; allowed moves are open → mitigated/resolved/canceled, mitigated → resolved/open/canceled, resolved → open. Does not touch its status report — resolve that separately with `resolve_status_report`.",
+    "Move a managed incident to mitigated, resolved, canceled (false alarm) or back to open. Use `resolve_incident` for the common resolve step and `update_incident` for metadata. Canceled is final; allowed moves are open → mitigated/resolved/canceled, mitigated → resolved/open/canceled, resolved → open only before the incident is closed. Does not touch its status report — resolve that separately with `resolve_status_report`.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: SetIncidentStatusInput,

@@ -596,7 +596,7 @@ export const updateStatusReportTool: AgentTool<
 > = {
   name: "update_status_report",
   description:
-    "Edit metadata on an existing status report (title, non-resolved status, affected components) without adding a public update. Use `add_status_report_update` to publish an update, `resolve_status_report` to resolve with a final update, and `update_status_report_update` to edit a timeline entry. Does NOT and CANNOT notify subscribers — there is no notify path on this tool because metadata edits do not create a new update entry to dispatch. Audit-logged.",
+    "Edit metadata on an existing status report (title, non-resolved status, affected components) without adding a public update. Use `add_status_report_update` to publish an update, `resolve_status_report` to resolve with a final update, and `update_status_report_update` to edit a timeline entry. `pageComponentIds` from another page in the workspace move the report to that page; ids outside the workspace are rejected. Does NOT and CANNOT notify subscribers — there is no notify path on this tool because metadata edits do not create a new update entry to dispatch. Audit-logged.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdateStatusReportInputShape,
