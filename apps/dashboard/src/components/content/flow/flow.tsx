@@ -26,6 +26,52 @@ type Glyph = React.ComponentType<{ className?: string }>;
 const pressable =
   "nodrag nopan focus-visible:ring-ring/50 outline-none transition duration-150 ease-out focus-visible:ring-3 active:scale-97 motion-reduce:transition-none";
 
+const scrollerOf = (el: HTMLElement) => {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
+};
+
+/**
+ * The height that makes the page end exactly at the bottom of its scroller,
+ * whatever sits above and below the element. Undefined until measured, and
+ * where nothing scrolls: the CSS height stands in.
+ */
+function useRemainingHeight(ref: React.RefObject<HTMLElement | null>) {
+  const [height, setHeight] = React.useState<number>();
+
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    const scroller = el ? scrollerOf(el) : null;
+    if (!el || !scroller) return;
+    // the scroller's child the element sits in: siblings (a docked panel)
+    // have their own height
+    let content: Element = el;
+    while (content.parentElement && content.parentElement !== scroller) {
+      content = content.parentElement;
+    }
+    const measure = () => {
+      const box = content.getBoundingClientRect();
+      // everything in that child but the element itself
+      const rest =
+        box.bottom -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
+        el.getBoundingClientRect().height;
+      setHeight(Math.floor(scroller.clientHeight - rest));
+    };
+    measure();
+    // the content resizes when anything around the element does
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return height;
+}
+
 /**
  * A read-only graph the page lays out itself: nothing is dragged, connected
  * or selected, and the wheel scrolls the page. Opens on `head` at full size.
@@ -50,6 +96,7 @@ export function FlowCanvas({
 }) {
   const frame = React.useRef<HTMLDivElement>(null);
   const flow = React.useRef<ReactFlowInstance | null>(null);
+  const height = useRemainingHeight(frame);
 
   return (
     <div
@@ -61,6 +108,7 @@ export function FlowCanvas({
       )}
       // a node reached with Tab can sit outside the view: pan to it, and undo
       // the scroll the browser applied to a frame that must not scroll
+      style={height ? { height } : undefined}
       onFocusCapture={(event) => {
         const target = event.target as HTMLElement;
         if (!target.matches(":focus-visible")) return;

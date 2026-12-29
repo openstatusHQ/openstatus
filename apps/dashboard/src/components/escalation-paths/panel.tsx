@@ -17,7 +17,6 @@ import { useId } from "react";
 
 import { StatusDot } from "@/components/common/status/dot";
 import {
-  PropertiesPanel,
   PropertyItem,
   PropertySection,
 } from "@/components/content/detail/properties";
@@ -251,8 +250,8 @@ function daysText(days: string[]) {
 }
 
 /**
- * The path itself, shown while nothing is selected: what is wrong with it
- * first, each issue a way to its step.
+ * The path itself: what is wrong with it first, each issue a way to its step.
+ * Renders in the panel and, while that is closed, on the line under the title.
  */
 export function PathProperties({
   enabled,
@@ -291,9 +290,14 @@ export function PathProperties({
   };
 
   return (
-    <PropertiesPanel>
+    <>
       {issues.length > 0 ? (
-        <PropertySection label="Issues" count={issues.length}>
+        <PropertyItem label="Issues" panel={false} tabular>
+          {issues.length}
+        </PropertyItem>
+      ) : null}
+      {issues.length > 0 ? (
+        <PropertySection label="Issues" count={issues.length} inline="hide">
           {issues.map((issue) => {
             const at = target(issue.nodeId);
             return (
@@ -340,7 +344,7 @@ export function PathProperties({
             </>
           )}
         />
-        <PropertyItem label="Version" tabular>
+        <PropertyItem label="Version" tabular inline="hide">
           {version}
         </PropertyItem>
         <PropertyItem label="Timezone" muted={!draft.timezone}>
@@ -356,7 +360,11 @@ export function PathProperties({
         </PropertyItem>
       </PropertySection>
       {hours.length > 0 ? (
-        <PropertySection label="Working hours" count={hours.length}>
+        <PropertySection
+          label="Working hours"
+          count={hours.length}
+          inline="hide"
+        >
           {hours.map(([name, value]) => (
             <PropertyItem key={name} label={name} mono>
               {value.windows
@@ -366,6 +374,6 @@ export function PathProperties({
           ))}
         </PropertySection>
       ) : null}
-    </PropertiesPanel>
+    </>
   );
 }

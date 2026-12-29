@@ -20,6 +20,10 @@ import {
   DetailTitle,
   DetailTitleRow,
 } from "@/components/content/detail/detail";
+import {
+  PropertiesInline,
+  PropertiesPanel,
+} from "@/components/content/detail/properties";
 import { AppPanel } from "@/components/content/layout/app-panel";
 import { SectionGroup } from "@/components/content/layout/section";
 import {
@@ -58,6 +62,17 @@ function Editor({ path }: { path: Path }) {
   const onDeleted = () => router.push("/on-call/escalation-paths");
   const blocked = issues.some((issue) => issue.severity === "error");
 
+  const properties = (
+    <PathProperties
+      enabled={path.enabled}
+      saving={status.isPending}
+      version={path.version}
+      onEnabledChange={status.set}
+      onJump={jump}
+      graph={graph}
+    />
+  );
+
   return (
     <>
       <SectionGroup>
@@ -84,6 +99,7 @@ function Editor({ path }: { path: Path }) {
               <EscalationPathActions path={path} onDeleted={onDeleted} />
             </DetailActions>
           </DetailTitleRow>
+          <PropertiesInline>{properties}</PropertiesInline>
         </DetailHeader>
         <DetailMain>
           <DetailSection id="steps">
@@ -142,14 +158,7 @@ function Editor({ path }: { path: Path }) {
         ) : selected === TRIGGER ? (
           <TriggerPanel />
         ) : (
-          <PathProperties
-            enabled={path.enabled}
-            saving={status.isPending}
-            version={path.version}
-            onEnabledChange={status.set}
-            onJump={jump}
-            graph={graph}
-          />
+          <PropertiesPanel>{properties}</PropertiesPanel>
         )}
       </AppPanel>
     </>
