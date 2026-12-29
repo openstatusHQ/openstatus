@@ -1,6 +1,5 @@
 import {
   Download,
-  FileJson,
   ApiKey as KeyIcon,
   Login,
   Report,
@@ -15,7 +14,6 @@ import React from "react";
 
 import { Code } from "@/components/common/code";
 import { CodeList } from "@/components/common/code-list";
-import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
 import {
   TabsStack,
@@ -37,7 +35,7 @@ const installs = [
     title: "Install CLI",
     icon: Terminal,
     description:
-      "Install the OpenStatus CLI to set up your monitors straight in your code.",
+      "Install the OpenStatus CLI to manage your workspace from the terminal.",
     command: {
       macOS: [
         "brew install openstatusHQ/cli/openstatus --cask",
@@ -85,17 +83,11 @@ const installs = [
     command: "openstatus status-report list",
   },
   {
-    title: "Import monitors",
+    title: "Export to Terraform",
     icon: Download,
-    description: "Import monitors from your workspace to a YAML file.",
-    command: "openstatus monitors import",
-  },
-  {
-    title: "Manage monitors",
-    icon: FileJson,
     description:
-      "Add, remove, or update monitors from a YAML file and apply your changes.",
-    command: "openstatus monitors apply",
+      "Generate Terraform configuration from your workspace to manage it as code.",
+    command: "openstatus terraform generate",
   },
 ] satisfies {
   title: string;
@@ -141,43 +133,6 @@ const commands = [
   },
 ];
 
-const templates = [
-  {
-    description: "MCP server",
-    template: `# yaml-language-server: $schema=https://www.openstatus.dev/schema.json
-
-mcp-server:
-  name: "HF MCP Server"
-  description: "Hugging Face MCP server monitoring"
-  frequency: "1m"
-  active: true
-  regions: ["iad", "ams", "lax"]
-  retry: 3
-  kind: http
-  request:
-    url: https://hf.co/mcp
-    method: POST
-    body: >
-      {
-        "jsonrpc": "2.0",
-        "id": "openstatus",
-        "method": "ping"
-      }
-    headers:
-      User-Agent: OpenStatus
-      Accept: application/json, text/event-stream
-      Content-Type: application/json
-  assertions:
-    - kind: statusCode
-      compare: eq
-      target: 200
-    - kind: textBody
-      compare: eq
-      target: '{"result":{},"jsonrpc":"2.0","id":"openstatus"}'
-`,
-  },
-];
-
 const githubActions = [
   {
     description: "Run synthetic tests",
@@ -193,23 +148,6 @@ jobs:
         uses: openstatusHQ/openstatus-github-action@v1
         with:
           api_key: \${{ secrets.OPENSTATUS_API_KEY }}`,
-  },
-  {
-    description: "Apply monitors configuration",
-    template: `name: OpenStatus
-on: [push]
-
-jobs:
-  apply-monitors:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: OpenStatus CLI Action
-        uses: openstatusHQ/cli-action@v1
-        with:
-          args: monitors apply
-        env:
-          OPENSTATUS_API_TOKEN: \${{ secrets.OPENSTATUS_API_TOKEN }}`,
   },
 ];
 
@@ -344,32 +282,6 @@ export default function Page() {
                 {action.description}
               </Text>
               <Code>{action.template}</Code>
-            </Stack>
-          ))}
-        </Stack>
-      </Section>
-      <Section id="templates">
-        <SectionHeader>
-          <SectionTitle>Templates</SectionTitle>
-          <SectionDescription>
-            We have a few templates to help you get started. Check the{" "}
-            <Link
-              href="https://github.com/openstatusHQ/cli-template"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <InlineCode>@openstatusHQ/cli-template</InlineCode>
-            </Link>{" "}
-            repository for more.
-          </SectionDescription>
-        </SectionHeader>
-        <Stack gap="6">
-          {templates.map((template, i) => (
-            <Stack gap="0.5" key={i}>
-              <Text as="p" tone="muted" size="xs">
-                {template.description}
-              </Text>
-              <Code>{template.template}</Code>
             </Stack>
           ))}
         </Stack>
