@@ -10,6 +10,9 @@ import {
   MonthTableMonth,
   MonthTableRow,
 } from "@/components/content/history/month-table";
+import { thresholdTone } from "@/data/history-highlight.client";
+
+const THRESHOLD = 99.9;
 
 const MONTHS = ["Dec", "Nov", "Oct", "Sep", "Aug", "Jul"];
 const ROWS = [
@@ -29,7 +32,8 @@ export function MonthTableFixture() {
     <MonthTable
       footer={
         <MonthTableHint>
-          Pick a month for its days. A month reads green at 99.9% or above.
+          Pick a month for its days. A component's month reads green at 99.9% or
+          above, red below.
         </MonthTableHint>
       }
     >
@@ -68,12 +72,14 @@ export function MonthTableFixture() {
               <MonthTableCell
                 key={MONTHS[i]}
                 selected={MONTHS[i] === "Nov"}
-                tone={value === null ? "faint" : "muted"}
+                tone={thresholdTone(value, THRESHOLD)}
               >
                 {pct(value)}
               </MonthTableCell>
             ))}
-            <MonthTableCell tone="muted">{pct(row.total)}</MonthTableCell>
+            <MonthTableCell tone={thresholdTone(row.total, THRESHOLD)}>
+              {pct(row.total)}
+            </MonthTableCell>
           </MonthTableRow>
         ))}
       </TableBody>

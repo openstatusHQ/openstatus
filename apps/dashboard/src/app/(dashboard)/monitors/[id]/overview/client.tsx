@@ -298,9 +298,10 @@ export function Client() {
           )}
         </SectionHeaderRow>
         {isHeartbeat ? (
-          <>
-            <Text as="div">Last {HEARTBEAT_WINDOW_DAYS} days</Text>
-            {waiting ? (
+          // once it has pinged, the pings card below carries these figures
+          waiting ? (
+            <>
+              <Text as="div">Last {HEARTBEAT_WINDOW_DAYS} days</Text>
               <HeartbeatSection
                 monitor={monitor}
                 heartbeat={heartbeat}
@@ -311,15 +312,10 @@ export function Client() {
                     ? downtimeSince(monitorIncidents, pingWindow.from)
                     : undefined
                 }
-                isWindowLoading={
-                  !waiting &&
-                  !isPingsError &&
-                  !isHeartbeatError &&
-                  !isIncidentsError
-                }
+                isWindowLoading={false}
               />
-            ) : null}
-          </>
+            </>
+          ) : null
         ) : (
           <>
             <InlineControlGroup>

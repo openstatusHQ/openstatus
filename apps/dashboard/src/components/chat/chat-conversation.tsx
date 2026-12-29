@@ -10,7 +10,7 @@ import {
   MessageMarkdown,
 } from "@/components/content/chat/message";
 import { scrollAppPageToEnd } from "@/hooks/use-app-page-scroller";
-import { formatDateTime } from "@/lib/formatter";
+import { formatTimestamp } from "@/lib/formatter";
 
 import { ChatToolPart } from "./chat-tool-part";
 
@@ -42,7 +42,7 @@ export function ChatConversation({ messages, status }: Props) {
       {visibleMessages.map((m, mIdx) => {
         const createdAt = (m as { createdAt?: number }).createdAt;
         const tooltip =
-          createdAt != null ? formatDateTime(new Date(createdAt)) : undefined;
+          createdAt != null ? formatTimestamp(new Date(createdAt)) : undefined;
         return (
           // Older persisted rows can have `id: ""` (pre-`generateMessageId`).
           <Message key={m.id || `msg-${mIdx}`} from={m.role} title={tooltip}>

@@ -185,6 +185,11 @@ export function formatDateTimeWithYear(date: Date): string {
   return format(date, "LLL dd, yyyy HH:mm");
 }
 
+/** "Dec 10, 2026 17:20:42": the full timestamp, one hover away from a short date. */
+export function formatTimestamp(date: Date): string {
+  return format(date, "LLL dd, y HH:mm:ss");
+}
+
 /** "Dec 10, 2026": a date without a time. */
 export function formatDay(date: Date): string {
   return format(date, "LLL dd, yyyy");
