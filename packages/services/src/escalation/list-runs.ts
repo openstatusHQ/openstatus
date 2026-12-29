@@ -1,19 +1,31 @@
-import { and, desc, eq } from "@openstatus/db";
-import {
-  type EscalationRunStatus,
-  escalationRun,
-} from "@openstatus/db/src/schema";
+import { and, asc, desc, eq, inArray, sql } from "@openstatus/db";
+import { escalationRun, escalationRunEvent } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { requireFeature } from "../features";
 import type { EscalationRun } from "../types";
-import { listEscalationRunsInputSchema } from "./schemas";
+import {
+  type ListEscalationRunsInput,
+  listEscalationRunsInputSchema,
+} from "./schemas";
+
+type EscalationRunCursor = NonNullable<
+  NonNullable<ListEscalationRunsInput>["cursor"]
+>;
+
+const isOpenRunOrder = sql<number>`case
+  when ${escalationRun.status} in ('running', 'acknowledged') then 0
+  else 1
+end`;
 
 export async function listEscalationRuns(args: {
   ctx: ServiceContext;
-  input?: { pathId?: number; status?: EscalationRunStatus; limit?: number };
-}): Promise<EscalationRun[]> {
+  input?: ListEscalationRunsInput;
+}): Promise<{
+  data: EscalationRun[];
+  nextCursor: EscalationRunCursor | null;
+}> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
   requireFeature(ctx, "alerts");
@@ -28,12 +40,57 @@ export async function listEscalationRuns(args: {
   if (parsed?.status !== undefined) {
     conditions.push(eq(escalationRun.status, parsed.status));
   }
+  if (parsed?.pagedUserId !== undefined) {
+    const runsPagedToUser = db
+      .select({ runId: escalationRunEvent.runId })
+      .from(escalationRunEvent)
+      .where(
+        and(
+          eq(escalationRunEvent.workspaceId, ctx.workspace.id),
+          inArray(escalationRunEvent.type, [
+            "notify_queued",
+            "delivery_succeeded",
+            "delivery_failed",
+            "delivery_skipped",
+          ]),
+          sql`json_extract(${escalationRunEvent.metadata}, '$.userId') = ${parsed.pagedUserId}`,
+        ),
+      );
+    conditions.push(inArray(escalationRun.id, runsPagedToUser));
+  }
+  if (parsed?.cursor !== undefined) {
+    const cursorOpenOrder = parsed.cursor.open ? 0 : 1;
+    conditions.push(
+      sql`(
+        ${isOpenRunOrder} > ${cursorOpenOrder}
+        or (
+          ${isOpenRunOrder} = ${cursorOpenOrder}
+          and ${escalationRun.id} < ${parsed.cursor.id}
+        )
+      )`,
+    );
+  }
 
-  return db
+  const limit = parsed?.limit ?? 50;
+  const rows = await db
     .select()
     .from(escalationRun)
     .where(and(...conditions))
-    .orderBy(desc(escalationRun.id))
-    .limit(parsed?.limit ?? 50)
+    .orderBy(asc(isOpenRunOrder), desc(escalationRun.id))
+    .limit(limit + 1)
     .all();
+
+  const hasMore = rows.length > limit;
+  const data = hasMore ? rows.slice(0, limit) : rows;
+  const last = data.at(-1);
+  return {
+    data,
+    nextCursor:
+      hasMore && last
+        ? {
+            open: last.status === "running" || last.status === "acknowledged",
+            id: last.id,
+          }
+        : null,
+  };
 }

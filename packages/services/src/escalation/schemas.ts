@@ -108,6 +108,9 @@ export type TriggerEscalationInput = z.infer<
 export const transitionEscalationRunInputSchema = z.object({
   runId: z.number().int().positive(),
   note: z.string().max(2000).optional(),
+  surface: z
+    .enum(["dashboard", "api", "mobile_notification", "mobile_app"])
+    .optional(),
 });
 export type TransitionEscalationRunInput = z.infer<
   typeof transitionEscalationRunInputSchema
@@ -131,9 +134,19 @@ export const listEscalationRunsInputSchema = z
   .object({
     pathId: z.number().int().positive().optional(),
     status: z.enum(escalationRunStatus).optional(),
+    pagedUserId: z.number().int().positive().optional(),
+    cursor: z
+      .object({
+        open: z.boolean(),
+        id: z.number().int().positive(),
+      })
+      .optional(),
     limit: z.number().int().min(1).max(200).optional(),
   })
   .optional();
+export type ListEscalationRunsInput = z.infer<
+  typeof listEscalationRunsInputSchema
+>;
 
 export const listEscalationRunEventsInputSchema = z.object({
   runId: z.number().int().positive(),

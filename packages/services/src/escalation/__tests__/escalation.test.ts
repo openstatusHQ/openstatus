@@ -1,5 +1,10 @@
 import { and, eq, inArray } from "@openstatus/db";
-import { escalationRun, notification, outbox } from "@openstatus/db/src/schema";
+import {
+  escalationRun,
+  escalationRunEvent,
+  notification,
+  outbox,
+} from "@openstatus/db/src/schema";
 import type { EscalationPathDefinition } from "@openstatus/escalation";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -519,7 +524,11 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       // Acknowledge cancels pending outbox rows and moves running -> acknowledged
       const acked = await acknowledgeEscalationRun({
         ctx: c,
-        input: { runId: first.run.id, note: "Looking into it" },
+        input: {
+          runId: first.run.id,
+          note: "Looking into it",
+          surface: "mobile_notification",
+        },
       });
       expect(acked.status).toBe("acknowledged");
       expect(acked.acknowledgedAt).not.toBeNull();
@@ -558,7 +567,11 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       // Resolve after acknowledge preserves both timestamps
       const resolved = await resolveEscalationRun({
         ctx: c,
-        input: { runId: first.run.id, note: "Recovered" },
+        input: {
+          runId: first.run.id,
+          note: "Recovered",
+          surface: "mobile_app",
+        },
       });
       expect(resolved.status).toBe("resolved");
       expect(resolved.acknowledgedAt).not.toBeNull();
@@ -585,7 +598,7 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: { pathId: path.id, status: "resolved" },
       });
-      expect(listed).toHaveLength(1);
+      expect(listed.data).toHaveLength(1);
 
       const events = await listEscalationRunEvents({
         ctx: c,
@@ -597,6 +610,18 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         "acknowledged",
         "resolved",
       ]);
+      expect(
+        events.find((event) => event.type === "acknowledged")?.metadata,
+      ).toEqual({
+        userId,
+        surface: "mobile_notification",
+      });
+      expect(
+        events.find((event) => event.type === "resolved")?.metadata,
+      ).toEqual({
+        userId,
+        surface: "mobile_app",
+      });
 
       // Cancel works on running runs
       const path2 = await createEscalationPath({
@@ -619,6 +644,66 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         input: { runId: second.run.id },
       });
       expect(canceled.status).toBe("canceled");
+
+      const third = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          title: "Still open",
+          severity: "minor",
+        },
+      });
+      await tx.insert(escalationRunEvent).values([
+        {
+          runId: first.run.id,
+          workspaceId: c.workspace.id,
+          type: "notify_queued",
+          summary: "Push queued",
+          metadata: { userId },
+        },
+        {
+          runId: second.run.id,
+          workspaceId: c.workspace.id,
+          type: "notify_queued",
+          summary: "Push queued for another user",
+          metadata: { userId: userId + 1 },
+        },
+        {
+          runId: third.run.id,
+          workspaceId: c.workspace.id,
+          type: "notify_queued",
+          summary: "Push queued",
+          metadata: { userId },
+        },
+      ]);
+
+      const firstPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1 },
+      });
+      expect(firstPage.data.map((run) => run.id)).toEqual([third.run.id]);
+      expect(firstPage.nextCursor).toEqual({ open: true, id: third.run.id });
+      const cursor = firstPage.nextCursor;
+      if (cursor === null) {
+        throw new Error("Expected another page of escalation runs");
+      }
+
+      const secondPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1, cursor },
+      });
+      expect(secondPage.data.map((run) => run.id)).toEqual([first.run.id]);
+      expect(secondPage.nextCursor).toBeNull();
+
+      const openFirst = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id },
+      });
+      expect(openFirst.data.map((run) => run.id)).toEqual([
+        third.run.id,
+        second.run.id,
+      ]);
+
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
         action: "escalation_run.update",

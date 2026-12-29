@@ -581,7 +581,15 @@ export async function transitionEscalationRun(args: {
       nodeId: null,
       type: targetStatus,
       summary: parsed.note ?? defaultSummary,
-      metadata: userId !== null ? { userId } : undefined,
+      metadata:
+        userId !== null || parsed.surface !== undefined
+          ? {
+              ...(userId !== null ? { userId } : {}),
+              ...(parsed.surface !== undefined
+                ? { surface: parsed.surface }
+                : {}),
+            }
+          : undefined,
       createdAt: now,
     });
 
