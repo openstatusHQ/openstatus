@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package openstatus.oncall_mobile.v1;
+
+import "oncall_mobile/v1/oncall_mobile.proto";
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/oncall_mobile/v1;oncallmobilev1";
+
+// OnCallMobileService is the private ConnectRPC contract used by the
+// first-party On-Call mobile app.
+service OnCallMobileService {
+  // GetSession returns the authenticated user, selected workspace, grant
+  // scopes, and minimum supported app version.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+
+  // RegisterDevice registers or rebinds this app installation to the grant.
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse);
+
+  // ReportDeviceState updates the platform configuration for this installation.
+  rpc ReportDeviceState(ReportDeviceStateRequest) returns (ReportDeviceStateResponse);
+
+  // UnregisterDevice removes this app installation from the responder's devices.
+  rpc UnregisterDevice(UnregisterDeviceRequest) returns (UnregisterDeviceResponse);
+
+  // ListMyDevices returns only devices belonging to the authenticated responder.
+  rpc ListMyDevices(ListMyDevicesRequest) returns (ListMyDevicesResponse);
+
+  // SendTestPush sends a test notification to the selected installation.
+  rpc SendTestPush(SendTestPushRequest) returns (SendTestPushResponse);
+
+  // AcknowledgeTestPush records receipt of a test notification nonce.
+  rpc AcknowledgeTestPush(AcknowledgeTestPushRequest) returns (AcknowledgeTestPushResponse);
+
+  // ListPages returns a cursor-paginated list of escalation pages.
+  rpc ListPages(ListPagesRequest) returns (ListPagesResponse);
+
+  // GetPage returns an escalation page and its event timeline.
+  rpc GetPage(GetPageRequest) returns (GetPageResponse);
+
+  // AcknowledgePage acknowledges an active page from the mobile app. A
+  // transition conflict returns FAILED_PRECONDITION with PageTransitionConflict.
+  rpc AcknowledgePage(AcknowledgePageRequest) returns (AcknowledgePageResponse);
+
+  // ResolvePage resolves an active page from the mobile app. A transition
+  // conflict returns FAILED_PRECONDITION with PageTransitionConflict.
+  rpc ResolvePage(ResolvePageRequest) returns (ResolvePageResponse);
+}
+
+message GetSessionRequest {
+  string app_version = 1;
+}
+
+message GetSessionResponse {
+  SessionUser user = 1;
+  SessionWorkspace workspace = 2;
+  repeated string scopes = 3;
+  string minimum_supported_app_version = 4;
+  bool app_update_required = 5;
+}
+
+message RegisterDeviceRequest {
+  string installation_id = 1;
+  optional string expo_push_token = 2;
+  DeviceConfiguration configuration = 3;
+}
+
+message RegisterDeviceResponse {
+  OnCallDevice device = 1;
+}
+
+message ReportDeviceStateRequest {
+  string installation_id = 1;
+  DeviceConfiguration configuration = 2;
+}
+
+message ReportDeviceStateResponse {
+  OnCallDevice device = 1;
+}
+
+message UnregisterDeviceRequest {
+  string installation_id = 1;
+}
+
+message UnregisterDeviceResponse {}
+
+message ListMyDevicesRequest {}
+
+message ListMyDevicesResponse {
+  repeated OnCallDevice devices = 1;
+}
+
+message SendTestPushRequest {
+  string installation_id = 1;
+}
+
+message SendTestPushResponse {
+  string test_nonce = 1;
+  string sent_at = 2;
+}
+
+message AcknowledgeTestPushRequest {
+  string installation_id = 1;
+  string test_nonce = 2;
+}
+
+message AcknowledgeTestPushResponse {
+  OnCallDevice device = 1;
+}
+
+message ListPagesRequest {
+  // Omit status to include every status. An explicit UNSPECIFIED is invalid.
+  optional PageStatus status = 1;
+  // When true, only pages with a push delivery to the caller are returned.
+  bool paged_me = 2;
+  // Omit cursor for the first page.
+  optional string cursor = 3;
+  // Omit to use the service default; values must be positive.
+  optional int32 limit = 4;
+}
+
+message ListPagesResponse {
+  repeated EscalationPage pages = 1;
+  // Omitted when there is no next page.
+  optional string next_cursor = 2;
+}
+
+message GetPageRequest {
+  string page_id = 1;
+}
+
+message GetPageResponse {
+  EscalationPage page = 1;
+  repeated PageEvent events = 2;
+}
+
+message AcknowledgePageRequest {
+  string page_id = 1;
+  PageSurface surface = 2;
+}
+
+message AcknowledgePageResponse {
+  EscalationPage page = 1;
+}
+
+message ResolvePageRequest {
+  string page_id = 1;
+  PageSurface surface = 2;
+  optional string note = 3;
+}
+
+message ResolvePageResponse {
+  EscalationPage page = 1;
+}

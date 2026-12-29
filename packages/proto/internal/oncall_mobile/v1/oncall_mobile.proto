@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package openstatus.oncall_mobile.v1;
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/oncall_mobile/v1;oncallmobilev1";
+
+// All timestamp fields in this contract are RFC 3339 strings.
+
+// NotificationPermission describes the OS-level notification permission.
+enum NotificationPermission {
+  NOTIFICATION_PERMISSION_UNSPECIFIED = 0;
+  NOTIFICATION_PERMISSION_GRANTED = 1;
+  NOTIFICATION_PERMISSION_PROVISIONAL = 2;
+  NOTIFICATION_PERMISSION_DENIED = 3;
+  NOTIFICATION_PERMISSION_UNDETERMINED = 4;
+}
+
+// CriticalAlertPermission describes iOS critical-alert authorization.
+enum CriticalAlertPermission {
+  CRITICAL_ALERT_PERMISSION_UNSPECIFIED = 0;
+  CRITICAL_ALERT_PERMISSION_GRANTED = 1;
+  CRITICAL_ALERT_PERMISSION_DENIED = 2;
+  CRITICAL_ALERT_PERMISSION_NOT_REQUESTED = 3;
+}
+
+// DeviceReadiness is the result of evaluating a device's push configuration.
+enum DeviceReadiness {
+  DEVICE_READINESS_UNSPECIFIED = 0;
+  DEVICE_READINESS_UNREACHABLE = 1;
+  DEVICE_READINESS_UNKNOWN = 2;
+  DEVICE_READINESS_SETUP_INCOMPLETE = 3;
+  DEVICE_READINESS_LIMITED = 4;
+  DEVICE_READINESS_READY = 5;
+}
+
+// PageStatus is the lifecycle state of an escalation page.
+enum PageStatus {
+  PAGE_STATUS_UNSPECIFIED = 0;
+  PAGE_STATUS_RUNNING = 1;
+  PAGE_STATUS_ACKNOWLEDGED = 2;
+  PAGE_STATUS_RESOLVED = 3;
+  PAGE_STATUS_CANCELED = 4;
+  PAGE_STATUS_COMPLETED = 5;
+  PAGE_STATUS_FAILED = 6;
+}
+
+// PageEventType identifies an event in an escalation page's timeline.
+enum PageEventType {
+  PAGE_EVENT_TYPE_UNSPECIFIED = 0;
+  PAGE_EVENT_TYPE_TRIGGERED = 1;
+  PAGE_EVENT_TYPE_CONDITION_EVALUATED = 2;
+  PAGE_EVENT_TYPE_LOOP_ITERATION = 3;
+  PAGE_EVENT_TYPE_NOTIFY_QUEUED = 4;
+  PAGE_EVENT_TYPE_DELIVERY_SUCCEEDED = 5;
+  PAGE_EVENT_TYPE_DELIVERY_FAILED = 6;
+  PAGE_EVENT_TYPE_DELIVERY_SKIPPED = 7;
+  PAGE_EVENT_TYPE_WAITING = 8;
+  PAGE_EVENT_TYPE_ACKNOWLEDGED = 9;
+  PAGE_EVENT_TYPE_RESOLVED = 10;
+  PAGE_EVENT_TYPE_CANCELED = 11;
+  PAGE_EVENT_TYPE_LIVE_STATE_UPDATED = 12;
+  PAGE_EVENT_TYPE_COMPLETED = 13;
+  PAGE_EVENT_TYPE_FAILED = 14;
+}
+
+// PageSurface records where a responder acknowledged or resolved a page.
+enum PageSurface {
+  PAGE_SURFACE_UNSPECIFIED = 0;
+  PAGE_SURFACE_MOBILE_APP = 1;
+  PAGE_SURFACE_MOBILE_NOTIFICATION = 2;
+}
+
+// DeviceConfiguration mirrors the app's platform-specific push settings.
+message DeviceConfiguration {
+  string device_name = 1;
+  string app_version = 2;
+  string os_version = 3;
+  NotificationPermission notification_permission = 4;
+
+  oneof platform {
+    IosConfiguration ios = 5;
+    AndroidConfiguration android = 6;
+  }
+}
+
+// IosConfiguration contains push settings available on iOS.
+message IosConfiguration {
+  CriticalAlertPermission critical_alerts = 1;
+  bool time_sensitive = 2;
+}
+
+// AndroidConfiguration contains push settings available on Android.
+message AndroidConfiguration {
+  bool dnd_access = 1;
+  bool channel_bypass_dnd = 2;
+}
+
+// SessionUser is the authenticated responder returned to the mobile app.
+message SessionUser {
+  string id = 1;
+  string name = 2;
+  optional string email = 3;
+}
+
+// SessionWorkspace is the workspace selected during OAuth consent.
+message SessionWorkspace {
+  string id = 1;
+  string name = 2;
+}
+
+// OnCallDevice is a responder's registered device. Push tokens are never
+// returned by the service.
+message OnCallDevice {
+  string id = 1;
+  string installation_id = 2;
+  DeviceConfiguration configuration = 3;
+  DeviceReadiness readiness = 4;
+  string created_at = 5;
+  string updated_at = 6;
+  optional string last_reported_at = 7;
+  optional string last_delivered_at = 8;
+  optional string token_invalidated_at = 9;
+  optional string test_acked_at = 10;
+  optional string test_sent_at = 11;
+}
+
+// EscalationPage is the mobile-facing summary of an escalation run.
+message EscalationPage {
+  string id = 1;
+  string path_id = 2;
+  string path_name = 3;
+  string title = 4;
+  optional string summary = 5;
+  string severity = 6;
+  PageStatus status = 7;
+  string created_at = 8;
+  string updated_at = 9;
+  optional string acknowledged_at = 10;
+  optional string acknowledged_by = 11;
+  optional string resolved_at = 12;
+  optional string resolved_by = 13;
+}
+
+// PageEvent is one entry in an escalation page's timeline.
+message PageEvent {
+  string id = 1;
+  PageEventType type = 2;
+  string created_at = 3;
+  optional string actor_name = 4;
+  optional string summary = 5;
+}
+
+// PageTransitionConflict is returned as a FAILED_PRECONDITION error detail
+// when a page transition loses a race; current_page is the latest state.
+message PageTransitionConflict {
+  EscalationPage current_page = 1;
+}

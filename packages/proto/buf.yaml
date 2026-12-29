@@ -14,6 +14,9 @@ lint:
     - STANDARD
   except:
     - PACKAGE_VERSION_SUFFIX
+  ignore_only:
+    PACKAGE_DIRECTORY_MATCH:
+      - internal/oncall_mobile
 breaking:
   use:
     - FILE
