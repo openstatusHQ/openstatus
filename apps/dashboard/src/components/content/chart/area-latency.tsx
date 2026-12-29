@@ -4,6 +4,8 @@ import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
@@ -38,8 +40,7 @@ import { ChartEmpty, ChartSkeleton } from "./empty";
 import { computeLatencyYAxisDomain } from "./latency-domain";
 import { ChartTooltipNumber } from "./tooltip-number";
 
-/** Also feeds the legend in the strip of the card the chart sits in. */
-export const chartAreaLatencyConfig = {
+const chartConfig = {
   latency: {
     label: "Latency",
     color: "var(--success)",
@@ -100,15 +101,8 @@ export function ChartAreaLatency({
   const refinedLatency = mapLatency(latency, percentile);
 
   return (
-    <ChartContainer
-      config={chartAreaLatencyConfig}
-      className="h-[250px] w-full"
-    >
-      <AreaChart
-        accessibilityLayer
-        data={refinedLatency}
-        margin={{ top: 5, right: 5, bottom: 5, left: 0 }}
-      >
+    <ChartContainer config={chartConfig} className="h-[250px] w-full">
+      <AreaChart accessibilityLayer data={refinedLatency}>
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="timestamp"
@@ -129,7 +123,7 @@ export function ChartAreaLatency({
               }
               formatter={(value, name) => (
                 <ChartTooltipNumber
-                  chartConfig={chartAreaLatencyConfig}
+                  chartConfig={chartConfig}
                   value={value}
                   name={name}
                 />
@@ -171,6 +165,7 @@ export function ChartAreaLatency({
           orientation="right"
           tickFormatter={(value) => `${value}ms`}
         />
+        <ChartLegend content={<ChartLegendContent />} />
       </AreaChart>
     </ChartContainer>
   );

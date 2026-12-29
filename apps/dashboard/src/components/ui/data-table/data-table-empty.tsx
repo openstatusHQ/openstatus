@@ -65,7 +65,7 @@ export function DataTableEmpty({
       className={cn(
         "relative -mt-(--ghost-height)",
         // overlay fading the ghost rows out towards the content
-        "before:via-card before:to-card before:absolute before:inset-x-0 before:top-0 before:h-(--ghost-height) before:bg-gradient-to-b before:from-transparent before:via-70%",
+        "before:via-background before:to-background before:absolute before:inset-x-0 before:top-0 before:h-(--ghost-height) before:bg-gradient-to-b before:from-transparent before:via-70%",
         className,
       )}
       style={{ "--ghost-height": GHOST_HEIGHT } as React.CSSProperties}

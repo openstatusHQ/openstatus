@@ -5,11 +5,6 @@ import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 import type * as React from "react";
 
-import {
-  cardStripClassName,
-  tableStripClassName,
-} from "@/components/common/card/card";
-
 /*
  * Every part is positioned in CSS from `--max` (set once on `RangePlot`) and
  * its own `--value`, so rows on the same `max` share one axis without context.
@@ -288,7 +283,6 @@ export function RangePlotEmpty({
   );
 }
 
-/** The strip that closes the frame of a table of plots; pass it as the table's `footer`. */
 export function RangePlotLegend({
   className,
   ...props
@@ -297,9 +291,7 @@ export function RangePlotLegend({
     <ul
       data-slot="range-plot-legend"
       className={cn(
-        cardStripClassName,
-        tableStripClassName,
-        "text-muted-foreground flex-wrap gap-x-3 gap-y-1 text-xs",
+        "flex flex-wrap items-center gap-x-4 gap-y-1 text-xs",
         className,
       )}
       {...props}

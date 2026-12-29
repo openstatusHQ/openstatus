@@ -48,7 +48,6 @@ import {
   MonthTable,
   MonthTableCell,
   MonthTableHead,
-  MonthTableHint,
   MonthTableMonth,
   MonthTableRow,
 } from "@/components/content/history/month-table";
@@ -374,19 +373,7 @@ export function HistoryOverview({
           </EmptyStateDescription>
         </EmptyStateContainer>
       ) : (
-        <MonthTable
-          footer={
-            <>
-              <DataTablePaginationSimple table={table} />
-              <MonthTableHint>
-                Pick a month for its days and events.
-                {threshold !== null
-                  ? ` A component's month reads green at ${threshold}% or above, red below.`
-                  : ""}
-              </MonthTableHint>
-            </>
-          }
-        >
+        <MonthTable footer={<DataTablePaginationSimple table={table} />}>
           <TableHeader>
             <MonthTableRow>
               <MonthTableHead name>Component</MonthTableHead>
@@ -440,6 +427,12 @@ export function HistoryOverview({
           </TableBody>
         </MonthTable>
       )}
+      <Text as="p" tone="muted" size="sm">
+        Pick a month for its days and events.
+        {threshold !== null
+          ? ` A component's month reads green at ${threshold}% or above, red below.`
+          : ""}
+      </Text>
 
       <Activity>
         <ActivityHeader>
@@ -455,8 +448,8 @@ export function HistoryOverview({
           // from the period's first day: nothing older is loaded
           range={{ from: monthKeyToDate(months[0]) }}
           title="All components"
-          footer={<HistoryItemLegend strip />}
         />
+        <HistoryItemLegend />
       </Activity>
 
       <EventGroup>

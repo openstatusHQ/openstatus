@@ -38,16 +38,12 @@ import {
 import {
   DayBreakdown,
   DayBreakdownRow,
-  HistoryDot,
-  HistoryLegend,
-  HistoryLegendItem,
   MonthStripYear,
 } from "@/components/content/history/history";
 import {
   MonthTable,
   MonthTableCell,
   MonthTableHead,
-  MonthTableHint,
   MonthTableMonth,
   MonthTableRow,
 } from "@/components/content/history/month-table";
@@ -360,16 +356,7 @@ export function MonitorHistoryOverview({
           </MetricStrip>
         </Activity>
       ) : null}
-      <MonthTable
-        footer={
-          <MonthTableHint>
-            Pick a month for its days and outages.
-            {target !== null
-              ? ` A month reads green at ${target}% or above, red below.`
-              : ""}
-          </MonthTableHint>
-        }
-      >
+      <MonthTable>
         <TableHeader>
           <MonthTableRow>
             <MonthTableHead name>Measure</MonthTableHead>
@@ -423,6 +410,12 @@ export function MonitorHistoryOverview({
           ))}
         </TableBody>
       </MonthTable>
+      <Text as="p" tone="muted" size="sm">
+        Pick a month for its days and outages.
+        {target !== null
+          ? ` A month reads green at ${target}% or above, red below.`
+          : ""}
+      </Text>
 
       {selected ? (
         <>
@@ -452,27 +445,6 @@ export function MonitorHistoryOverview({
               // from the period's first day: nothing older is loaded
               range={{ from: oldest ? monthKeyToDate(oldest.key) : undefined }}
               title={`${title} · ${historySourceLabel[source]}`}
-              footer={
-                <HistoryLegend strip>
-                  {source === "outages" ? (
-                    <HistoryLegendItem>
-                      <HistoryDot kind="incident" />
-                      Outage
-                    </HistoryLegendItem>
-                  ) : (
-                    <>
-                      <HistoryLegendItem>
-                        <HistoryDot kind="report" />
-                        Some failed
-                      </HistoryLegendItem>
-                      <HistoryLegendItem>
-                        <HistoryDot kind="incident" />
-                        Over 5% failed
-                      </HistoryLegendItem>
-                    </>
-                  )}
-                </HistoryLegend>
-              }
               // check markers only tint the day; the day card carries their numbers
               renderMarkerRow={(marker) =>
                 isCheckMarker(marker) ? null : (
@@ -497,6 +469,11 @@ export function MonitorHistoryOverview({
                 );
               }}
             />
+            {source !== "outages" ? (
+              <Text as="p" tone="muted" size="sm">
+                Amber: some failed · Red: over 5% failed
+              </Text>
+            ) : null}
           </Activity>
 
           <EventGroup>

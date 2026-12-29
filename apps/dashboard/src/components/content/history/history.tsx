@@ -1,7 +1,6 @@
 import { cn } from "@openstatus/ui/lib/utils";
 import { type VariantProps, cva } from "class-variance-authority";
 
-import { cardStripClassName } from "@/components/common/card/card";
 import { StatusDot } from "@/components/common/status/dot";
 
 /** After the month name, where the strip crosses into an older year. */
@@ -41,18 +40,15 @@ export function HistoryDot({
   return <StatusDot className={dotVariants({ kind })} {...props} />;
 }
 
-/** `strip`: the legend is the footer that closes a calendar's frame. */
 export function HistoryLegend({
   className,
-  strip,
   ...props
-}: React.ComponentProps<"div"> & { strip?: boolean }) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="history-legend"
       className={cn(
         "text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs",
-        strip && cn(cardStripClassName, "rounded-b-lg"),
         className,
       )}
       {...props}

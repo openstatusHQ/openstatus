@@ -25,12 +25,7 @@ export function ChartEmpty({
   return (
     <EmptyStateContainer
       data-slot="chart-empty"
-      className={cn(
-        chartSlotVariants({ height }),
-        // the chart card is the frame
-        "py-2 in-data-[slot=chart-card]:border-0",
-        className,
-      )}
+      className={cn(chartSlotVariants({ height }), "py-2", className)}
       {...props}
     >
       {children}

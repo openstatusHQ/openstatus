@@ -18,7 +18,7 @@ interface DataTableSkeletonProps {
 
 export function DataTableSkeleton({ rows = 3 }: DataTableSkeletonProps) {
   return (
-    <div className="bg-card overflow-hidden rounded-lg border">
+    <div className="bg-background overflow-hidden rounded-md border">
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow className="hover:bg-transparent">

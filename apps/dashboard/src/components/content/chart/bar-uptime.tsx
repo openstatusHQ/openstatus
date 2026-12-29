@@ -4,6 +4,8 @@ import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
@@ -27,8 +29,7 @@ import { useTRPC } from "@/lib/trpc/client";
 
 import { ChartEmpty, ChartSkeleton } from "./empty";
 
-/** Also feeds the legend in the strip of the card the chart sits in. */
-export const chartBarUptimeConfig = {
+const chartConfig = {
   ok: {
     label: "Success",
     color: "var(--color-success)",
@@ -89,10 +90,9 @@ export function ChartBarUptime({
   const refinedUptime = mapUptime(uptime);
 
   return (
-    <ChartContainer config={chartBarUptimeConfig} className="h-[130px] w-full">
+    <ChartContainer config={chartConfig} className="h-[130px] w-full">
       <BarChart
         accessibilityLayer
-        margin={{ top: 5, right: 5, bottom: 5, left: 0 }}
         data={refinedUptime}
         barCategoryGap={isMobile ? 0 : 2}
       >
@@ -128,6 +128,7 @@ export function ChartBarUptime({
             formatAxisTick(new Date(value), period, interval)
           }
         />
+        <ChartLegend content={<ChartLegendContent />} />
       </BarChart>
     </ChartContainer>
   );

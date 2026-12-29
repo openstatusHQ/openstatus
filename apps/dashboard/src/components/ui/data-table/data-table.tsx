@@ -56,8 +56,6 @@ export interface DataTableProps<TData, TValue> {
   toolbarComponent?: React.ComponentType<DataTableToolbarProps<TData>>;
   actionBar?: React.ComponentType<DataTableActionBarProps<TData>>;
   paginationComponent?: React.ComponentType<DataTablePaginationProps<TData>>;
-  /** Closes the frame under the rows, rendered as given: a card strip such as a legend. */
-  footer?: React.ReactNode;
   /** First-run body when `data` is empty, a `DataTableEmpty` so it covers the ghost rows; a filter mismatch has its own row. */
   emptyState?: React.ReactNode;
   onRowClick?: (row: Row<TData>) => void;
@@ -87,7 +85,6 @@ export function DataTable<TData, TValue>({
   toolbarComponent,
   actionBar,
   paginationComponent,
-  footer,
   emptyState,
   onRowClick,
   getRowId = recordRowId,
@@ -165,7 +162,7 @@ export function DataTable<TData, TValue>({
       {toolbarComponent
         ? React.createElement(toolbarComponent, { table })
         : null}
-      <div className="bg-card @container overflow-hidden rounded-lg border">
+      <div className="bg-background @container overflow-hidden rounded-md border">
         <Table>
           <TableHeader className="bg-muted/40">
             {table.getHeaderGroups().map((headerGroup) => (
@@ -217,7 +214,7 @@ export function DataTable<TData, TValue>({
                     ))}
                   </TableRow>
                   {row.getIsExpanded() && (
-                    <TableRow className="hover:bg-card">
+                    <TableRow className="hover:bg-background">
                       <TableCell
                         className="p-0"
                         colSpan={row.getVisibleCells().length}
@@ -268,7 +265,6 @@ export function DataTable<TData, TValue>({
         {paginationComponent
           ? React.createElement(paginationComponent, { table })
           : null}
-        {footer}
       </div>
     </div>
   );

@@ -3,6 +3,8 @@
 import {
   type ChartConfig,
   ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
@@ -12,8 +14,7 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { PingDay } from "@/data/heartbeat.client";
 import { formatAxisTick, formatDate } from "@/lib/formatter";
 
-/** Also feeds the legend in the strip of the card the chart sits in. */
-export const chartBarPingsConfig = {
+const chartConfig = {
   ok: {
     label: "Success",
     color: "var(--color-success)",
@@ -31,10 +32,9 @@ export function ChartBarPings({ data }: { data: PingDay[] }) {
   const isMobile = useIsMobile();
 
   return (
-    <ChartContainer config={chartBarPingsConfig} className="h-[130px] w-full">
+    <ChartContainer config={chartConfig} className="h-[130px] w-full">
       <BarChart
         accessibilityLayer
-        margin={{ top: 5, right: 5, bottom: 5, left: 0 }}
         data={data}
         barCategoryGap={isMobile ? 0 : 2}
       >
@@ -71,6 +71,7 @@ export function ChartBarPings({ data }: { data: PingDay[] }) {
             formatAxisTick(new Date(value), "30d", DAY_MINUTES)
           }
         />
+        <ChartLegend content={<ChartLegendContent />} />
       </BarChart>
     </ChartContainer>
   );

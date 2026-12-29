@@ -254,43 +254,6 @@ marketing site runs a tighter 12px rhythm (`px-3 py-2` for controls and cells,
 `p-3` for containers, `px-3` for page gutters). Sections are `my-12` in
 marketing prose, `gap-4` between stacked rows, and a page caps at `max-w-6xl`.
 
-Every framed block in the dashboard is the same frame: a card, a list, a
-table, a chart, a heatmap, a calendar. `bg-card`, `rounded-lg`, a 1px border.
-What differs is what is in it, in this order:
-
-- **Outside, above**: the section or group heading, its hint on the right, and
-  the controls that change what the frame shows (period, percentile, tabs).
-- **Inside, first row**: what heads the content. Metric cells on a chart
-  (`ChartCardMetrics`), column heads on a table, the month and its arrows on a
-  calendar.
-- **Inside**: the content with everything that labels it: a chart's axes, a
-  heatmap's months and weekdays, a calendar's weekday row. Nothing that labels
-  the data floats around the frame. A plot runs to the frame's left and right
-  edges with its axes as the only margin; empty and loading states keep the
-  card's padding.
-- **Inside, last row**: the footer strip.
-
-A form card is the exception to the first line: it is a section of its own, so
-its title and description are its first row.
-
-The footer is one strip (`cardStripClassName`): under a 1px line, filled
-`bg-card-strip` (a step back from the card in both themes), 52px tall, with the
-card's side padding. In a list or a table it takes the row's height and the
-cell's side padding instead (44px in a list, `tableStripClassName` in a table).
-What goes in it depends on the frame:
-
-- a form card: helper text on the left, the submit button on the right. A
-  destructive or info card tints the strip and the border instead.
-- a chart, a heatmap, a calendar or a table: what its colours and marks mean,
-  never inside the plot. Entries are a round dot and a label; a heatmap and the
-  range plot show the mark itself. When the metric cells already name every
-  series with its dot, they are the legend and there is no strip.
-- a list: its "show more" button, centred, the whole strip clickable.
-
-A frame with nothing to say there has no footer; do not add an empty strip. A
-table that paginates keeps its pager as its own row in the same fill, above
-the strip.
-
 ```yaml
 spacing:
   xs: 0.25rem

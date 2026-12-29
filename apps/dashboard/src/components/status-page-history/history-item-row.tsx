@@ -178,9 +178,9 @@ const LEGEND: { label: string; kinds: [HistoryItemKind, string][] }[] = [
   },
 ];
 
-export function HistoryItemLegend({ strip }: { strip?: boolean }) {
+export function HistoryItemLegend() {
   return (
-    <HistoryLegend strip={strip}>
+    <HistoryLegend>
       {LEGEND.map((group, i) => (
         <HistoryLegendGroup
           key={group.label}

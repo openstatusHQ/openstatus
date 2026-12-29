@@ -29,7 +29,7 @@ export function DataTableSticky<TData>({
     <div
       data-slot="data-table-sticky"
       className={cn(
-        "border-border bg-card overflow-auto rounded-lg border md:min-h-0 md:flex-1",
+        "border-border bg-background overflow-auto rounded-md border md:min-h-0 md:flex-1",
         embedded && "rounded-none border-0",
       )}
     >
