@@ -7,12 +7,14 @@ import type { Metadata } from "next";
 import { SessionProvider } from "next-auth/react";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import LocalFont from "next/font/local";
+import { headers } from "next/headers";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { TailwindIndicator } from "@/components/common/tailwind-indicator";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ScrollToHash } from "@/hooks/use-scroll-to-hash";
 import { auth } from "@/lib/auth";
+import { MOBILE_OAUTH_CALLBACK_REQUEST_HEADER } from "@/lib/mobile-oauth-callback";
 import { SentryUser } from "@/lib/sentry/sentry-user";
 import { TRPCReactProvider } from "@/lib/trpc/client";
 
@@ -82,7 +84,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await auth();
+  const [session, requestHeaders] = await Promise.all([auth(), headers()]);
+  const isMobileOAuthCallback =
+    requestHeaders.get(MOBILE_OAUTH_CALLBACK_REQUEST_HEADER) === "true";
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -110,18 +114,19 @@ export default async function RootLayout({
                 <ScrollToHash />
                 <TailwindIndicator />
                 <Toaster richColors expand />
-                {process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID && (
-                  <OpenPanelComponent
-                    clientId={process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID}
-                    profileId={
-                      session?.user?.id ? `usr_${session.user.id}` : undefined
-                    }
-                    globalProperties={{ source: "dashboard" }}
-                    trackScreenViews
-                    trackOutgoingLinks
-                    trackAttributes
-                  />
-                )}
+                {!isMobileOAuthCallback &&
+                  process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID && (
+                    <OpenPanelComponent
+                      clientId={process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID}
+                      profileId={
+                        session?.user?.id ? `usr_${session.user.id}` : undefined
+                      }
+                      globalProperties={{ source: "dashboard" }}
+                      trackScreenViews
+                      trackOutgoingLinks
+                      trackAttributes
+                    />
+                  )}
               </ThemeProvider>
             </NuqsAdapter>
           </TRPCReactProvider>

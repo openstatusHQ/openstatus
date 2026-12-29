@@ -1,10 +1,23 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
+import {
+  MOBILE_OAUTH_CALLBACK_HEADERS,
+  MOBILE_OAUTH_CALLBACK_PATH,
+} from "./src/lib/mobile-oauth-callback";
+
 // ICON_SET=nucleo swaps the icon set at resolution time (see packages/icons)
 const useNucleoIcons = process.env.ICON_SET === "nucleo";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: MOBILE_OAUTH_CALLBACK_PATH,
+        headers: MOBILE_OAUTH_CALLBACK_HEADERS,
+      },
+    ];
+  },
   output: process.env.SELF_HOST === "true" ? "standalone" : undefined,
   // the share image routes read their two fonts from disk at run time; name
   // them so the deployed functions carry exactly those files
