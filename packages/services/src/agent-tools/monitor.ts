@@ -218,7 +218,7 @@ export const getMonitorStatusTool: AgentTool<
 > = {
   name: "get_monitor_status",
   description:
-    "Per-region health for a monitor (one row per configured region: active/degraded/error). Report at the worst region's level — DO NOT invent a composite 'overall' label. Use before drafting a status report so the public message reflects the actual blast radius; use `get_monitor_summary` for trends and `list_response_logs` for individual checks.",
+    "Per-region health for a monitor (one row per configured region: active/degraded/error). Configured regions are public regions only — this does not report private-location status, so a private-location check can fail while the public regions appear active. Report at the worst region's level — DO NOT invent a composite 'overall' label. Use before drafting a status report so the public message reflects the actual blast radius; use `get_monitor_summary` for trends and `list_response_logs` for individual checks.",
   scope: "monitors:read",
   destructive: false,
   inputSchema: GetMonitorStatusInputShape,
