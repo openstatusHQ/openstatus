@@ -1,0 +1,597 @@
+"use client";
+
+import "@xyflow/react/dist/style.css";
+import { Add, Alert, Error as ErrorIcon, Warning } from "@openstatus/icons";
+import { cn } from "@openstatus/ui/lib/utils";
+import {
+  Background,
+  BaseEdge,
+  Controls,
+  type Edge,
+  EdgeLabelRenderer,
+  type EdgeProps,
+  type EdgeTypes,
+  Handle,
+  type Node,
+  type NodeTypes,
+  Position,
+  ReactFlow,
+  type ReactFlowInstance,
+} from "@xyflow/react";
+import * as React from "react";
+
+import { type Point, gutterRoute, insertRoute } from "./route";
+
+type Glyph = React.ComponentType<{ className?: string }>;
+
+const pressable =
+  "nodrag nopan focus-visible:ring-ring/50 outline-none transition duration-150 ease-out focus-visible:ring-3 active:scale-97 motion-reduce:transition-none";
+
+const scrollerOf = (el: HTMLElement) => {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
+};
+
+/**
+ * The height that makes the page end exactly at the bottom of its scroller,
+ * whatever sits above and below the element. Undefined until measured, and
+ * where nothing scrolls: the CSS height stands in.
+ */
+function useRemainingHeight(ref: React.RefObject<HTMLElement | null>) {
+  const [height, setHeight] = React.useState<number>();
+
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    const scroller = el ? scrollerOf(el) : null;
+    if (!el || !scroller) return;
+    // the scroller's child the element sits in: siblings (a docked panel)
+    // have their own height
+    let content: Element = el;
+    while (content.parentElement && content.parentElement !== scroller) {
+      content = content.parentElement;
+    }
+    const measure = () => {
+      const box = content.getBoundingClientRect();
+      // everything in that child but the element itself
+      const rest =
+        box.bottom -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
+        el.getBoundingClientRect().height;
+      setHeight(Math.floor(scroller.clientHeight - rest));
+    };
+    measure();
+    // the content resizes when anything around the element does
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return height;
+}
+
+/**
+ * A read-only graph the page lays out itself: nothing is dragged, connected
+ * or selected, and the wheel scrolls the page. Opens on `head` at full size.
+ */
+export function FlowCanvas({
+  nodes,
+  edges,
+  nodeTypes,
+  edgeTypes,
+  head,
+  onReady,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"div">, "children"> & {
+  nodes: Node[];
+  edges: Edge[];
+  nodeTypes: NodeTypes;
+  edgeTypes?: EdgeTypes;
+  /** The x of the node the canvas centres on when it opens. */
+  head: number;
+  onReady?: (flow: ReactFlowInstance) => void;
+}) {
+  const frame = React.useRef<HTMLDivElement>(null);
+  const flow = React.useRef<ReactFlowInstance | null>(null);
+  const height = useRemainingHeight(frame);
+
+  return (
+    <div
+      ref={frame}
+      data-slot="flow-canvas"
+      className={cn(
+        "relative h-(--flow-canvas-height) min-h-80 overflow-hidden rounded-lg border",
+        className,
+      )}
+      // a node reached with Tab can sit outside the view: pan to it, and undo
+      // the scroll the browser applied to a frame that must not scroll
+      style={height ? { height } : undefined}
+      onFocusCapture={(event) => {
+        const target = event.target as HTMLElement;
+        if (!target.matches(":focus-visible")) return;
+        const id = target
+          .closest<HTMLElement>(".react-flow__node")
+          ?.getAttribute("data-id");
+        const node = id ? flow.current?.getNode(id) : undefined;
+        for (const el of [
+          frame.current,
+          frame.current?.querySelector(".react-flow"),
+        ]) {
+          el?.scrollTo(0, 0);
+        }
+        // measured after the reset, or the browser's scroll hides that it is cut off
+        const box = frame.current?.getBoundingClientRect();
+        const rect = target.getBoundingClientRect();
+        if (!box || !flow.current) return;
+        const inside =
+          rect.left >= box.left &&
+          rect.right <= box.right &&
+          rect.top >= box.top &&
+          rect.bottom <= box.bottom;
+        if (inside) return;
+        // a control on an edge sits in no node: go to where it is on screen
+        const centre = node
+          ? {
+              x: node.position.x + (node.width ?? 0) / 2,
+              y: node.position.y + (node.height ?? 0) / 2,
+            }
+          : target.closest(".react-flow")
+            ? flow.current.screenToFlowPosition({
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+              })
+            : undefined;
+        if (!centre) return;
+        void flow.current.setCenter(centre.x, centre.y, {
+          zoom: flow.current.getZoom(),
+        });
+      }}
+      {...props}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onInit={(instance) => {
+          flow.current = instance;
+          instance.setViewport({
+            x: (frame.current?.clientWidth ?? 0) / 2 - head,
+            y: 24,
+            zoom: 1,
+          });
+          onReady?.(instance);
+        }}
+        minZoom={0.25}
+        maxZoom={1.25}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        elementsSelectable={false}
+        zoomOnScroll={false}
+        preventScrolling={false}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background gap={16} size={1} />
+        <Controls showInteractive={false} />
+      </ReactFlow>
+    </div>
+  );
+}
+
+const handle = "!size-px !min-h-0 !min-w-0 !border-0 !bg-transparent opacity-0";
+
+/** The invisible anchors edges attach to; `loop` adds the pair a loop-back edge uses. */
+export function FlowHandles({ loop = false }: { loop?: boolean }) {
+  return (
+    <>
+      <Handle type="target" position={Position.Top} className={handle} />
+      <Handle type="source" position={Position.Bottom} className={handle} />
+      {loop ? (
+        <>
+          <Handle
+            id="loop-in"
+            type="target"
+            position={Position.Left}
+            className={handle}
+          />
+          <Handle
+            id="loop-out"
+            type="source"
+            position={Position.Left}
+            className={handle}
+          />
+          <Handle
+            id="skip-out"
+            type="source"
+            position={Position.Right}
+            className={handle}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A step: one line, selectable. `issue` colours the border and adds its mark,
+ * so the state never rests on colour alone.
+ */
+export function FlowStep({
+  icon: Icon,
+  issue,
+  time,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & {
+  icon: Glyph;
+  issue?: "error" | "warning";
+  time?: React.ReactNode;
+}) {
+  const Mark = issue === "error" ? ErrorIcon : Warning;
+  return (
+    <button
+      type="button"
+      data-slot="flow-step"
+      data-issue={issue}
+      className={cn(
+        pressable,
+        "bg-card text-muted-foreground hover:bg-muted/50 aria-pressed:border-ring aria-pressed:ring-ring/50 data-[issue=error]:border-destructive/60 data-[issue=warning]:border-warning/60 flex h-full w-full items-center gap-2 rounded-lg border px-3 text-left text-sm shadow-xs aria-pressed:ring-3",
+        className,
+      )}
+      {...props}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {issue ? (
+        <Mark
+          role="img"
+          aria-label={issue === "error" ? "Has an error" : "Has a warning"}
+          className={cn(
+            "size-3.5 shrink-0",
+            issue === "error" ? "text-destructive" : "text-warning",
+          )}
+        />
+      ) : null}
+      {time}
+    </button>
+  );
+}
+
+/** A value inside a step's label: what the step is set to, in the foreground. */
+export function FlowValue({
+  mono = false,
+  className,
+  ...props
+}: React.ComponentProps<"span"> & { mono?: boolean }) {
+  return (
+    <span
+      data-slot="flow-value"
+      className={cn(
+        "text-foreground font-medium",
+        mono && "font-mono tabular-nums",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** A few small glyphs inline in a label: where a step sends, not what each target is called. */
+export function FlowGlyphs({
+  glyphs,
+  className,
+  ...props
+}: React.ComponentProps<"span"> & {
+  glyphs: { key: string; icon: Glyph; warning?: boolean }[];
+}) {
+  return (
+    <span
+      aria-hidden
+      data-slot="flow-glyphs"
+      className={cn(
+        "text-foreground mx-0.5 inline-flex items-center gap-1 align-middle",
+        className,
+      )}
+      {...props}
+    >
+      {glyphs.map(({ key, icon: Icon, warning }) => (
+        <Icon
+          key={key}
+          className={cn("size-3.5 shrink-0", warning && "text-warning")}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** When a step starts, counted from the trigger; `meaning` is read out and shown on hover. */
+export function FlowTime({
+  meaning,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & { meaning: string }) {
+  return (
+    <span
+      data-slot="flow-time"
+      title={meaning}
+      className={cn(
+        "text-muted-foreground shrink-0 font-mono text-xs tabular-nums",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      <span className="sr-only">. {meaning}</span>
+    </span>
+  );
+}
+
+/** The head of one arm of a branch: "If …", "Otherwise". `issue` marks it as a step is marked. */
+export function FlowArm({
+  label,
+  issue,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & {
+  label: string;
+  issue?: "error" | "warning";
+}) {
+  const Mark = issue === "error" ? ErrorIcon : Warning;
+  return (
+    <button
+      type="button"
+      data-slot="flow-arm"
+      data-issue={issue}
+      className={cn(
+        pressable,
+        "bg-muted text-muted-foreground hover:text-foreground aria-pressed:border-ring aria-pressed:ring-ring/50 data-[issue=error]:border-destructive/60 data-[issue=warning]:border-warning/60 flex h-full w-full items-center justify-center gap-1.5 rounded-full border border-transparent px-3 text-xs aria-pressed:ring-3",
+        className,
+      )}
+      {...props}
+    >
+      <span className="text-foreground font-medium">{label}</span>
+      {children ? <span className="truncate">{children}</span> : null}
+      {issue ? (
+        <Mark
+          role="img"
+          aria-label={issue === "error" ? "Has an error" : "Has a warning"}
+          className={cn(
+            "size-3.5 shrink-0",
+            issue === "error" ? "text-destructive" : "text-warning",
+          )}
+        />
+      ) : null}
+    </button>
+  );
+}
+
+/** What starts the graph. Not a step: dashed, with a title and one line under it. */
+export function FlowTrigger({
+  title,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & { title: string }) {
+  return (
+    <button
+      type="button"
+      data-slot="flow-trigger"
+      className={cn(
+        pressable,
+        "text-muted-foreground hover:bg-muted/50 aria-pressed:border-ring aria-pressed:ring-ring/50 flex h-full w-full flex-col justify-center gap-0.5 rounded-lg border border-dashed px-3 text-left text-sm aria-pressed:border-solid aria-pressed:ring-3",
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex items-center gap-2">
+        <Alert aria-hidden className="size-4 shrink-0" />
+        <span className="text-foreground truncate font-medium">{title}</span>
+      </span>
+      <span className="truncate pl-6 text-xs">{children}</span>
+    </button>
+  );
+}
+
+/** The dashed button that ends the graph: add a step after the last one. */
+export function FlowAdd({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="flow-add"
+      className={cn(
+        pressable,
+        "text-muted-foreground hover:bg-muted hover:text-foreground flex h-full w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-sm",
+        className,
+      )}
+      {...props}
+    >
+      <Add aria-hidden className="size-4" />
+      {children}
+    </button>
+  );
+}
+
+/** The "+" on a connector. Always shown: a control that waits for hover does not exist on touch. */
+export function FlowInsert({
+  className,
+  ...props
+}: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="flow-insert"
+      className={cn(
+        pressable,
+        // the hit area stops short of the next control, 26px away at the closest
+        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75",
+        className,
+      )}
+      {...props}
+    >
+      <Add aria-hidden className="size-3" />
+    </button>
+  );
+}
+
+/** A path through the points, its corners rounded. */
+function cornered(points: Point[], radius = 5) {
+  const pts = points.filter(
+    (p, i) =>
+      i === 0 || p[0] !== points[i - 1]?.[0] || p[1] !== points[i - 1]?.[1],
+  );
+  return pts
+    .map(([x, y], i) => {
+      const prev = pts[i - 1];
+      const next = pts[i + 1];
+      if (!prev) return `M ${x} ${y}`;
+      if (!next) return `L ${x} ${y}`;
+      const toward = (p: Point) => {
+        const length = Math.hypot(p[0] - x, p[1] - y);
+        const r = Math.min(radius, length / 2);
+        return `${x + ((p[0] - x) / length) * r} ${y + ((p[1] - y) / length) * r}`;
+      };
+      return `L ${toward(prev)} Q ${x} ${y} ${toward(next)}`;
+    })
+    .join(" ");
+}
+
+function EdgeControl({
+  x,
+  y,
+  children,
+}: {
+  x: number;
+  y: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <EdgeLabelRenderer>
+      <div
+        data-slot="flow-insert-edge"
+        className="nodrag nopan pointer-events-auto absolute"
+        style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+      >
+        {children}
+      </div>
+    </EdgeLabelRenderer>
+  );
+}
+
+/**
+ * An edge that runs down its source's column and turns `lift` above the node
+ * it enters, where its control sits. Edges into one node all turn there, so
+ * none crosses the columns between.
+ */
+export function FlowInsertEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  style,
+  lift,
+  children,
+}: EdgeProps & { lift: number; children?: React.ReactNode }) {
+  const turn = targetY - lift;
+  const path = cornered(
+    insertRoute([sourceX, sourceY], [targetX, targetY], lift),
+  );
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} />
+      {children ? (
+        <EdgeControl x={targetX} y={turn}>
+          {children}
+        </EdgeControl>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * An edge that leaves its source sideways and runs in a gutter, `reach` past
+ * the node it is drawn around: a loop back up, or a way past what is below.
+ */
+export function FlowGutterEdge({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  targetPosition,
+  style,
+  reach,
+  lift,
+  label,
+  children,
+}: EdgeProps & { reach: number; lift: number; children?: React.ReactNode }) {
+  const back = targetPosition !== Position.Top;
+  const route = gutterRoute([sourceX, sourceY], [targetX, targetY], {
+    reach,
+    lift,
+    back,
+  });
+  const turn = targetY - lift;
+  const x = route[1]?.[0] ?? sourceX;
+  const path = cornered(route);
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        label={label}
+        labelX={x}
+        labelY={(sourceY + (back ? targetY : turn)) / 2}
+        style={{ strokeDasharray: "4 4", ...style }}
+      />
+      {children && !back ? (
+        <EdgeControl x={targetX} y={turn}>
+          {children}
+        </EdgeControl>
+      ) : null}
+    </>
+  );
+}
+
+/** A problem as a property value: its mark and the step it is about, which it leads to. */
+export function FlowIssue({
+  issue,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & { issue: "error" | "warning" }) {
+  const Mark = issue === "error" ? ErrorIcon : Warning;
+  return (
+    <button
+      type="button"
+      data-slot="flow-issue"
+      className={cn(
+        "hover:text-foreground focus-visible:ring-ring/50 relative flex min-w-0 items-center gap-1.5 rounded-sm text-left transition-colors duration-150 ease-out outline-none before:absolute before:-inset-x-1 before:-inset-y-2 focus-visible:ring-3",
+        className,
+      )}
+      {...props}
+    >
+      <Mark
+        aria-hidden
+        className={cn(
+          "size-3.5 shrink-0",
+          issue === "error" ? "text-destructive" : "text-warning",
+        )}
+      />
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}

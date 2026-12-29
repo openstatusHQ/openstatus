@@ -514,4 +514,77 @@ describe("validateEscalationPath", () => {
       result.warnings.some((w) => w.code === "duplicate_trigger_source_kind"),
     ).toBe(true);
   });
+
+  describe("unreachable steps", () => {
+    const unreachable = (steps: EscalationPathDefinition["steps"]) =>
+      validateEscalationPath(validBase({ steps }))
+        .warnings.filter((w) => w.code === "unreachable_step")
+        .map((w) => w.nodeId);
+    const after = { id: "after", type: "wait", duration: "5m" } as const;
+    const round = [{ type: "wait", duration: "5m" }, { type: "end" }] as const;
+    const when = {
+      type: "field",
+      path: "severity",
+      op: "eq",
+      value: "critical",
+    } as const;
+
+    it("flags a step after a repeat whose round ends the run", () => {
+      expect(
+        unreachable([
+          { type: "repeat", maxIterations: 2, steps: [...round] },
+          after,
+        ]),
+      ).toEqual(["after"]);
+    });
+
+    it("does not when a stopWhen can skip the rounds", () => {
+      expect(
+        unreachable([
+          {
+            type: "repeat",
+            maxIterations: 2,
+            stopWhen: when,
+            steps: [...round],
+          },
+          after,
+        ]),
+      ).toEqual([]);
+    });
+
+    it("flags a step after a branch whose every arm ends the run", () => {
+      expect(
+        unreachable([
+          {
+            type: "branch",
+            cases: [{ when, then: [{ type: "end" }] }],
+            else: [{ type: "end" }],
+          },
+          after,
+        ]),
+      ).toEqual(["after"]);
+    });
+
+    it("reports a path nested too deep instead of overflowing the stack", () => {
+      let steps: EscalationPathDefinition["steps"] = [{ type: "end" }];
+      for (let i = 0; i < 3000; i++) {
+        steps = [
+          { type: "branch", cases: [{ when, then: steps }], else: steps },
+        ];
+      }
+      const result = validateEscalationPath(validBase({ steps }));
+      expect(result.errors.some((e) => e.code === "max_depth_exceeded")).toBe(
+        true,
+      );
+    });
+
+    it("does not when an alert can match no case", () => {
+      expect(
+        unreachable([
+          { type: "branch", cases: [{ when, then: [{ type: "end" }] }] },
+          after,
+        ]),
+      ).toEqual([]);
+    });
+  });
 });

@@ -11,6 +11,7 @@ import { EmptyStateFixture } from "./empty-state";
 import { EventRowFixture } from "./event-row";
 import { EventTypeBadgesFixture } from "./event-type-badges";
 import { FieldsFixture } from "./fields";
+import { FlowFixture } from "./flow";
 import { FormCardFixture } from "./form-card";
 import { InlineFixture } from "./inline";
 import { MessageProseFixture } from "./message-prose";
@@ -40,6 +41,7 @@ export const fixtures: Record<string, ComponentType> = {
   "event-row": EventRowFixture,
   "event-type-badges": EventTypeBadgesFixture,
   fields: FieldsFixture,
+  flow: FlowFixture,
   "form-card": FormCardFixture,
   inline: InlineFixture,
   "message-prose": MessageProseFixture,

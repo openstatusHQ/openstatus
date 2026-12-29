@@ -35,6 +35,8 @@
   /* the gap a sheet keeps to the viewport: the card's own inset */
   --shell-inset: 0.5rem;
   --app-panel-width: 20rem;
+  /* what a detail page has left under its header, tabs and title, down to the page padding */
+  --flow-canvas-height: calc(100dvh - 17.5rem);
   /* as a sheet, the panel keeps the gap on both sides of a small phone */
   --app-panel-sheet-width: min(
     var(--app-panel-width),
@@ -316,4 +318,23 @@
   /* slide the whole gap out too, or a sliver stays on screen */
   --tw-enter-translate-x: calc(-100% - var(--shell-inset));
   --tw-exit-translate-x: calc(-100% - var(--shell-inset));
+}
+
+/* The flow kit's graph, on the theme's tokens. */
+[data-slot="flow-canvas"] {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+  --xy-edge-label-background-color: var(--background);
+  --xy-edge-label-color: var(--muted-foreground);
+  --xy-controls-button-background-color: var(--background);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--muted-foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 0 1px var(--border);
+}
+
+[data-slot="flow-canvas"] .react-flow__controls {
+  overflow: hidden;
+  border-radius: var(--radius-md);
 }

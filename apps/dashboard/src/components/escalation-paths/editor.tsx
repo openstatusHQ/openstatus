@@ -1,0 +1,148 @@
+"use client";
+
+import type { Condition } from "@openstatus/escalation";
+import { createContext, useContext, useMemo, useState } from "react";
+
+import { useAppPanel } from "@/components/content/layout/app-panel";
+import {
+  type Draft,
+  type Issue,
+  type ListRef,
+  type Step,
+  type StepType,
+  type TriggerMode,
+  addCase,
+  draftIssues,
+  insertStep,
+  moveStep,
+  newStep,
+  removeCase,
+  removeStep,
+  setElse,
+  setTrigger,
+  stepOffsets,
+  updateCase,
+  updateStep,
+} from "@/lib/escalation-path/draft";
+
+export type Channel = { id: number; name: string; provider: string };
+export type Source = { id: number; name: string };
+
+function useEditorState(
+  initial: Draft,
+  channels: Channel[],
+  sources: Source[],
+) {
+  const [draft, setDraft] = useState(initial);
+  // what the draft is compared against: the saved definition
+  const [baseline, setBaseline] = useState(initial);
+  const [seen, setSeen] = useState(initial);
+  const [resets, setResets] = useState(0);
+  // the server has a new definition: it is what a discard goes back to, and
+  // what the draft becomes unless there are edits to keep
+  if (seen !== initial) {
+    setSeen(initial);
+    setBaseline(initial);
+    if (draft === baseline) {
+      setDraft(initial);
+      setResets((n) => n + 1);
+    }
+  }
+  const [picked, setSelected] = useState<string | null>(null);
+  const panel = useAppPanel();
+  // closing the panel drops the selection, so reopening it shows the path
+  const [wasOpen, setWasOpen] = useState(panel.open);
+  if (wasOpen !== panel.open) {
+    setWasOpen(panel.open);
+    if (!panel.open) setSelected(null);
+  }
+  const selected = panel.open ? picked : null;
+
+  const derived = useMemo(() => {
+    const issues = draftIssues(draft);
+    const byNode = new Map<string, Issue[]>();
+    for (const issue of issues) {
+      if (!issue.nodeId) continue;
+      byNode.set(issue.nodeId, [...(byNode.get(issue.nodeId) ?? []), issue]);
+    }
+    return { issues, byNode, times: stepOffsets(draft) };
+  }, [draft]);
+
+  const names = useMemo(
+    () => new Map(channels.map((c) => [c.id, c])),
+    [channels],
+  );
+
+  return {
+    draft,
+    dirty: draft !== baseline,
+    /** Bumped when the draft is replaced, for fields that hold their own text. */
+    resets,
+    /** After a save: edits made since `snapshot` was sent stay unsaved. */
+    saved: (snapshot: Draft) => setBaseline(snapshot),
+    ...derived,
+    channels,
+    sources,
+    setTrigger: (mode: TriggerMode, sourceIds: number[]) =>
+      setDraft((d) => setTrigger(d, mode, sourceIds)),
+    channel: (id: number) => names.get(id),
+    channelName: (id: number) =>
+      names.get(id)?.name ?? `Deleted channel #${id}`,
+    selected,
+    select: (id: string | null) => {
+      setSelected(id);
+      // below xl the panel is a sheet: selecting a step opens it
+      if (id && !panel.open) panel.toggle();
+    },
+    reset: () => {
+      setDraft(baseline);
+      setResets((n) => n + 1);
+    },
+    update: (id: string, patch: (step: Step) => Step) =>
+      setDraft((d) => updateStep(d, id, patch)),
+    remove: (id: string) => {
+      setSelected((current) => (current === id ? null : current));
+      setDraft((d) => removeStep(d, id));
+    },
+    insert: (ref: ListRef, index: number, type: StepType) =>
+      setDraft((d) => insertStep(d, ref, index, newStep(type, d))),
+    move: (id: string, by: -1 | 1) => setDraft((d) => moveStep(d, id, by)),
+    updateCase: (branchId: string, caseId: string, when: Condition) =>
+      setDraft((d) => updateCase(d, branchId, caseId, when)),
+    addCase: (branchId: string) => setDraft((d) => addCase(d, branchId)),
+    removeCase: (branchId: string, caseId: string) =>
+      setDraft((d) => removeCase(d, branchId, caseId)),
+    setElse: (branchId: string, on: boolean) =>
+      setDraft((d) => setElse(d, branchId, on)),
+  };
+}
+
+export type EscalationEditor = ReturnType<typeof useEditorState>;
+
+const EditorContext = createContext<EscalationEditor | null>(null);
+
+/** One draft of a path's definition, measured against the saved one. */
+export function EscalationEditorProvider({
+  initial,
+  channels,
+  sources,
+  children,
+}: {
+  initial: Draft;
+  channels: Channel[];
+  sources: Source[];
+  children: React.ReactNode;
+}) {
+  const editor = useEditorState(initial, channels, sources);
+  return (
+    <EditorContext.Provider value={editor}>{children}</EditorContext.Provider>
+  );
+}
+
+export function useEscalationEditor() {
+  const editor = useContext(EditorContext);
+  if (!editor) {
+    throw new Error("useEscalationEditor needs an EscalationEditorProvider");
+  }
+  return editor;
+}
