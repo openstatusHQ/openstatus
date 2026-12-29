@@ -31,6 +31,8 @@ export function ChartCardContent({
         "p-3 sm:p-4",
         // a plot runs to the frame's edges: its own axes are the margin
         "has-data-[slot=chart]:px-0 has-data-[slot=chart]:pb-1",
+        // the loading and empty slots keep the plot's footprint, so the card holds its height
+        "has-data-[slot=chart-empty]:pb-1 has-data-[slot=chart-skeleton]:pb-1",
         className,
       )}
       {...props}
@@ -63,7 +65,10 @@ export function ChartCardLegend({
   config,
   className,
   ...props
-}: Omit<React.ComponentProps<"ul">, "children"> & { config: ChartConfig }) {
+}: Omit<React.ComponentProps<"ul">, "children"> & {
+  // a color the strip can paint: it sits outside the chart, where `theme` and `--color-<key>` do not resolve
+  config: Record<string, ChartConfig[string] & { color: string }>;
+}) {
   return (
     <ul
       data-slot="chart-card-legend"
