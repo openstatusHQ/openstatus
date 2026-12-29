@@ -245,6 +245,18 @@ func httpErrorMessage(err error, latency int64) string {
 	return err.Error()
 }
 
+// viaHTTPProxy reports whether req goes to an HTTP proxy without a tunnel.
+// net/http then puts req.Host in the request line, so the proxy would connect
+// to that host instead of the one in the URL.
+func viaHTTPProxy(client *http.Client, req *http.Request) bool {
+	transport, ok := client.Transport.(*http.Transport)
+	if !ok || transport.Proxy == nil || req.URL.Scheme != "http" {
+		return false
+	}
+	proxy, err := transport.Proxy(req)
+	return err == nil && proxy != nil && strings.HasPrefix(proxy.Scheme, "http")
+}
+
 // FIXME: This should only return the TCP Timing Data;
 func Http(ctx context.Context, client *http.Client, inputData request.HttpCheckerRequest) (Response, error) {
 	logger := log.Ctx(ctx).With().Str("monitor", inputData.URL).Logger()
@@ -281,10 +293,10 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 		if header.Key != "" {
 			req.Header.Set(header.Key, header.Value)
 		}
-		// net/http sends req.Host and ignores a Host entry in req.Header.
-		if host := strings.TrimSpace(header.Value); host != "" && strings.EqualFold(header.Key, "Host") {
-			req.Host = host
-		}
+	}
+	// net/http sends req.Host and ignores a Host entry in req.Header.
+	if host := strings.TrimSpace(req.Header.Get("Host")); host != "" && !viaHTTPProxy(client, req) {
+		req.Host = host
 	}
 	if inputData.RequestID != "" {
 		req.Header.Set(request.RequestIDHeader, inputData.RequestID)

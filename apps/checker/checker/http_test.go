@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -279,6 +280,10 @@ func Test_HttpHostHeader(t *testing.T) {
 	h2.StartTLS()
 	defer h2.Close()
 
+	proxyURL, err := url.Parse(plain.URL)
+	require.NoError(t, err)
+	proxied := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+
 	custom := []customHeader{{Key: "host", Value: "app.example.com"}}
 
 	tests := []struct {
@@ -292,6 +297,8 @@ func Test_HttpHostHeader(t *testing.T) {
 		{name: "empty value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host"}}, want: []string{plainHost}},
 		{name: "blank value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " "}}, want: []string{plainHost}},
 		{name: "spaces around the value are trimmed", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " app.example.com "}}, want: []string{"app.example.com"}},
+		{name: "last value wins", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: "app.example.com"}, {Key: "Host"}}, want: []string{plainHost}},
+		{name: "an HTTP proxy still gets the URL host", client: proxied, url: "http://origin.example:8080/", headers: custom, want: []string{"origin.example:8080"}},
 		{name: "custom value over HTTP/1.1", client: plain.Client(), url: plain.URL, headers: custom, want: []string{"app.example.com"}},
 		{name: "custom value over HTTP/2", client: h2.Client(), url: h2.URL, headers: custom, want: []string{"app.example.com"}},
 		{name: "kept on a relative redirect", client: plain.Client(), url: plain.URL + "/relative", headers: custom, want: []string{"app.example.com", "app.example.com"}},
