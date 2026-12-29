@@ -304,6 +304,18 @@ export const Events = {
     name: "alert_source_deleted",
     channel: "alert",
   },
+  CreateEscalationPath: {
+    name: "escalation_path_created",
+    channel: "alert",
+  },
+  UpdateEscalationPath: {
+    name: "escalation_path_updated",
+    channel: "alert",
+  },
+  DeleteEscalationPath: {
+    name: "escalation_path_deleted",
+    channel: "alert",
+  },
   RotateAlertSourceToken: {
     name: "alert_source_token_rotated",
     channel: "alert",

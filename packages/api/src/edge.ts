@@ -4,6 +4,7 @@ import { chatSessionRouter } from "./router/chatSession";
 import { checkerRouter } from "./router/checker";
 import { domainRouter } from "./router/domain";
 import { environmentVariableRouter } from "./router/environmentVariable";
+import { escalationPathRouter } from "./router/escalationPath";
 import { externalServiceRouter } from "./router/externalService";
 import { feedbackRouter } from "./router/feedback";
 import { importRouter } from "./router/import";
@@ -45,6 +46,7 @@ export const edgeRouter = createTRPCRouter({
   monitorIncident: monitorIncidentRouter,
   incident: incidentRouter,
   alertSource: alertSourceRouter,
+  escalationPath: escalationPathRouter,
   pageSubscriber: pageSubscriberRouter,
   tinybird: tinybirdRouter,
   monitorTag: monitorTagRouter,

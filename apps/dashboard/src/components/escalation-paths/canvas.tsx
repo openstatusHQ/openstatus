@@ -1,0 +1,194 @@
+"use client";
+
+import type { EdgeProps, NodeProps, ReactFlowInstance } from "@xyflow/react";
+import { useMemo, useRef } from "react";
+
+import {
+  FlowAdd,
+  FlowArm,
+  FlowCanvas,
+  FlowHandles,
+  FlowInsert,
+  FlowInsertEdge,
+  FlowStep,
+  FlowTrigger,
+} from "@/components/content/flow/flow";
+import {
+  type Issue,
+  type Position,
+  ROOT,
+  type Step,
+} from "@/lib/escalation-path/draft";
+import {
+  type ArmData,
+  STEP_GAP,
+  STEP_HEIGHT,
+  STEP_WIDTH,
+  buildGraph,
+} from "@/lib/escalation-path/graph";
+import {
+  conditionText,
+  stepText,
+  triggerText,
+} from "@/lib/escalation-path/text";
+
+import { useEscalationEditor } from "./editor";
+import { STEP_META, StepLabel, StepTime } from "./step-label";
+import { AddStepMenu } from "./step-menu";
+
+const toneOf = (issues: Issue[] | undefined) =>
+  issues?.some((issue) => issue.severity === "error")
+    ? "error"
+    : issues
+      ? "warning"
+      : undefined;
+
+function StepNode({ id, data }: NodeProps) {
+  // safe because buildGraph gives every "step" node this data
+  const { step } = data as { step: Step };
+  const { selected, select, byNode, channelName } = useEscalationEditor();
+  const issues = byNode.get(id);
+  return (
+    <>
+      <FlowHandles loop />
+      <FlowStep
+        icon={STEP_META[step.type].icon}
+        issue={toneOf(issues)}
+        // the label drops detail: the sentence stays one hover away
+        title={stepText(step, channelName)}
+        aria-pressed={selected === id}
+        onClick={() => select(selected === id ? null : id)}
+        time={<StepTime id={id} />}
+      >
+        <StepLabel step={step} />
+      </FlowStep>
+    </>
+  );
+}
+
+export const armLabel = (arm: ArmData) =>
+  arm.kind === "else" ? "Otherwise" : arm.first ? "If" : "Else if";
+
+function ArmNode({ id, data }: NodeProps) {
+  // safe because buildGraph gives every "arm" node this data
+  const arm = data as ArmData;
+  const { selected, select, byNode } = useEscalationEditor();
+  const issues = arm.kind === "case" ? byNode.get(arm.caseId) : undefined;
+  return (
+    <>
+      <FlowHandles />
+      <FlowArm
+        label={armLabel(arm)}
+        issue={toneOf(issues)}
+        aria-pressed={selected === id}
+        onClick={() => select(selected === id ? null : id)}
+      >
+        {arm.kind === "case"
+          ? conditionText(arm.when)
+          : arm.empty
+            ? "carry on"
+            : null}
+      </FlowArm>
+    </>
+  );
+}
+
+export const TRIGGER = "trigger";
+
+function TriggerNode() {
+  const { draft, sources, selected, select } = useEscalationEditor();
+  return (
+    <>
+      <FlowHandles />
+      <FlowTrigger
+        title="When an alert comes in"
+        aria-pressed={selected === TRIGGER}
+        onClick={() => select(selected === TRIGGER ? null : TRIGGER)}
+      >
+        {triggerText(
+          draft,
+          (id) => sources.find((s) => s.id === id)?.name ?? `Source #${id}`,
+        )}
+      </FlowTrigger>
+    </>
+  );
+}
+
+function AddNode() {
+  const { draft } = useEscalationEditor();
+  return (
+    <>
+      <FlowHandles />
+      <AddStepMenu at={{ ref: ROOT, index: draft.steps.length }}>
+        <FlowAdd>Add step</FlowAdd>
+      </AddStepMenu>
+    </>
+  );
+}
+
+function InsertEdge(props: EdgeProps) {
+  // safe because buildGraph sets `at` on every "insert" edge
+  const at = (props.data as { at?: Position } | undefined)?.at;
+  return (
+    <FlowInsertEdge {...props} lift={STEP_GAP / 2}>
+      {at ? (
+        <AddStepMenu at={at}>
+          <FlowInsert aria-label="Add step here" />
+        </AddStepMenu>
+      ) : null}
+    </FlowInsertEdge>
+  );
+}
+
+const nodeTypes = {
+  step: StepNode,
+  arm: ArmNode,
+  trigger: TriggerNode,
+  add: AddNode,
+};
+const edgeTypes = { insert: InsertEdge };
+
+/** The path as a graph. Returns what the panel needs to edit the selection and jump to a step. */
+export function useEscalationGraph() {
+  const { draft, selected, select } = useEscalationEditor();
+  const graph = useMemo(() => buildGraph(draft), [draft]);
+  const flow = useRef<ReactFlowInstance | null>(null);
+
+  return {
+    graph,
+    step: selected ? graph.steps.get(selected) : undefined,
+    arm: selected ? graph.arms.get(selected) : undefined,
+    onReady: (instance: ReactFlowInstance) => {
+      flow.current = instance;
+    },
+    /** Select a step and bring it to the middle of the canvas. */
+    jump: (id: string) => {
+      const node = graph.nodes.find((n) => n.id === id);
+      if (node) {
+        void flow.current?.setCenter(
+          node.position.x + STEP_WIDTH / 2,
+          node.position.y + STEP_HEIGHT / 2,
+          { zoom: 1 },
+        );
+      }
+      select(id);
+    },
+  };
+}
+
+export function EscalationCanvas({
+  graph,
+  onReady,
+}: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady">) {
+  const head = graph.nodes.find((n) => n.id === "trigger");
+  return (
+    <FlowCanvas
+      nodes={graph.nodes}
+      edges={graph.edges}
+      nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      head={(head?.position.x ?? 0) + STEP_WIDTH / 2}
+      onReady={onReady}
+    />
+  );
+}

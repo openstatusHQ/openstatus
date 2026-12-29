@@ -147,6 +147,7 @@ catalog:
   "@vercel/blob": 2.9.0
   "@workos-inc/node": 12.4.0
   "@xterm/headless": 6.0.0
+  "@xyflow/react": 13.1.0
   ai: 7.0.180
   bcryptjs: 3.0.3
   class-variance-authority: 0.7.1

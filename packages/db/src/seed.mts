@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { env } from "../env.mjs";
 import {
   environmentVariable,
+  escalationPath,
   event,
   externalService,
   frozenMonitorUptime,
@@ -32,6 +33,7 @@ import {
   webhookEndpoint,
   workspace,
 } from "./schema";
+import { escalationPathsSeed } from "./seed/escalation-paths";
 import { externalServicesSeed } from "./seed/external-services";
 import { frozenUptimeSeed } from "./seed/frozen-uptime";
 import { TEAM_WORKSPACE_LIMITS } from "./seed/limits";
@@ -878,6 +880,12 @@ async function main() {
   await db
     .insert(externalService)
     .values(externalServicesSeed)
+    .onConflictDoNothing()
+    .run();
+
+  await db
+    .insert(escalationPath)
+    .values(escalationPathsSeed())
     .onConflictDoNothing()
     .run();
 

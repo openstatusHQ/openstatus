@@ -21,25 +21,31 @@ export function Breadcrumb({ sources = false }: { sources?: boolean }) {
   const pathname = usePathname();
   const [, , segment = "", child] = pathname.split("/");
   const tab = ON_CALL_TABS.find((t) => t.value === segment);
-  const sourceId =
-    sources && tab?.value === "sources" ? idOf(child) : undefined;
+  const id = sources && tab ? idOf(child) : undefined;
+  const sourceId = tab?.value === "sources" ? id : undefined;
+  const pathId = tab?.value === "escalation-paths" ? id : undefined;
   const trpc = useTRPC();
   const { data: source } = useQuery({
     ...trpc.alertSource.get.queryOptions({ id: sourceId ?? 0 }),
     enabled: sourceId !== undefined,
     retry: false,
   });
+  const { data: path } = useQuery({
+    ...trpc.escalationPath.get.queryOptions({ id: pathId ?? 0 }),
+    enabled: pathId !== undefined,
+    retry: false,
+  });
 
-  if (tab && sourceId !== undefined) {
+  if (tab && id !== undefined) {
+    const name = sourceId !== undefined ? source?.name : path?.name;
+    const fallback =
+      sourceId !== undefined ? `Source #${id}` : `Escalation path #${id}`;
     return (
       <NavBreadcrumb
         items={[
           { type: "link", label: NAV.onCall.label, href: NAV.onCall.href },
           { type: "link", label: tab.label, href: `/on-call/${tab.value}` },
-          {
-            type: "page",
-            label: (hydrated && source?.name) || `Source #${sourceId}`,
-          },
+          { type: "page", label: (hydrated && name) || fallback },
         ]}
       />
     );
