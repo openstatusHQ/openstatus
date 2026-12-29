@@ -88,7 +88,7 @@ export function TimelineCard({
     <div
       data-slot="timeline-card"
       className={cn(
-        "bg-card text-card-foreground relative col-span-full flex flex-col rounded-lg border shadow-xs",
+        "bg-card text-card-foreground relative col-span-full flex flex-col rounded-lg border",
         className,
       )}
       {...props}

@@ -15,6 +15,7 @@ import { format, isSameDay } from "date-fns";
 import NextLink from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 
+import { cardStripClassName } from "@/components/common/card/card";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { cn } from "@/lib/utils";
 
@@ -53,7 +54,8 @@ export function ActivityCalendar({
     <div
       data-slot="activity-calendar"
       className={cn(
-        "flex flex-col gap-3 [--activity-cell:12px] [--activity-gap:3px]",
+        // a card: the grid padded, the legend in the strip that closes it
+        "bg-card flex flex-col overflow-hidden rounded-lg border [--activity-cell:12px] [--activity-gap:3px]",
         className,
       )}
       {...props}
@@ -109,7 +111,7 @@ const WEEK_MS = DAYS_PER_WEEK * 24 * 60 * 60 * 1000;
 // a month label needs this many columns so it never runs into the next one
 const MIN_MONTH_COLUMNS = 3;
 const STICKY =
-  "bg-background sticky left-0 z-10 shadow-[0_0_0_var(--activity-gap)_var(--background)]";
+  "bg-card sticky left-0 z-10 shadow-[0_0_0_var(--activity-gap)_var(--card)]";
 // columns are weeks, rows are weekdays
 const ARROW_STEPS: Record<string, number> = {
   ArrowLeft: -DAYS_PER_WEEK,
@@ -196,7 +198,8 @@ export function ActivityCalendarGrid({
   return (
     <div
       ref={scroller}
-      className="relative overflow-x-auto overscroll-x-contain"
+      // the card's padding, less the grid's own 3px inset
+      className="relative mx-2.25 my-2.25 overflow-x-auto overscroll-x-contain sm:mx-3.25 sm:my-3.25"
       onScroll={(e) => setCovered(coveredWeek(e.currentTarget))}
     >
       <div
@@ -373,7 +376,7 @@ function ActivityCalendarDay({
                 className="hover:bg-muted focus-visible:bg-muted col-span-full grid grid-cols-subgrid items-baseline gap-x-2 rounded-sm px-2 py-1.5 text-sm outline-none"
               >
                 {kinds ? (
-                  <span className="text-muted-foreground font-mono text-xs uppercase">
+                  <span className="text-muted-foreground font-mono text-xs">
                     {link.kind}
                   </span>
                 ) : null}
@@ -458,7 +461,8 @@ export function ActivityCalendarLegend({
     <ul
       data-slot="activity-calendar-legend"
       className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs",
+        cardStripClassName,
+        "text-muted-foreground flex-wrap gap-x-3 gap-y-1 text-xs",
         className,
       )}
       {...props}

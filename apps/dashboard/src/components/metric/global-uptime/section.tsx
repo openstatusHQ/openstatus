@@ -48,9 +48,12 @@ type MetricKey = (typeof ROWS)[number]["keys"][number];
 export function GlobalUptimeSection({
   metrics,
   isLoading,
+  row: only,
 }: {
   metrics: RouterOutputs["tinybird"]["metrics"] | undefined;
   isLoading: boolean;
+  /** One row, without its label: the cells that head that row's chart. */
+  row?: (typeof ROWS)[number]["label"];
 }) {
   // Helper to transform the data the same way it used to be in the page
   function defineMetrics() {
@@ -151,8 +154,8 @@ export function GlobalUptimeSection({
 
   return (
     <MetricStrip>
-      {ROWS.map((row) => (
-        <MetricStripRow key={row.label} label={row.label}>
+      {ROWS.filter((row) => !only || row.label === only).map((row) => (
+        <MetricStripRow key={row.label} label={only ? undefined : row.label}>
           {row.keys.map((key) => {
             const metric = refine(key);
             const { value, unit } =

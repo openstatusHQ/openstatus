@@ -6,6 +6,11 @@ import {
 } from "@openstatus/ui/components/ui/table";
 import { cn } from "@openstatus/ui/lib/utils";
 
+import {
+  cardStripClassName,
+  tableStripClassName,
+} from "@/components/common/card/card";
+
 /**
  * Rows are components, columns are months: framed like `DataTable`, scrolling
  * sideways under a pinned name column. `footer` sits inside the frame, for the pagination.
@@ -19,15 +24,31 @@ export function MonthTable({
   return (
     <div
       data-slot="month-table"
-      className={cn(
-        "bg-background overflow-hidden rounded-md border",
-        className,
-      )}
+      className={cn("bg-card overflow-hidden rounded-lg border", className)}
       {...props}
     >
       <Table>{children}</Table>
       {footer}
     </div>
+  );
+}
+
+/** A line of help in the strip that closes the table. */
+export function MonthTableHint({
+  className,
+  ...props
+}: React.ComponentProps<"p">) {
+  return (
+    <p
+      data-slot="month-table-hint"
+      className={cn(
+        cardStripClassName,
+        tableStripClassName,
+        "text-muted-foreground text-sm",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -41,7 +62,7 @@ export function MonthTableRow({
   );
 }
 
-const NAME = "bg-background sticky left-0 z-10 max-w-48 truncate";
+const NAME = "bg-card sticky left-0 z-10 max-w-48 truncate";
 
 export function MonthTableHead({
   name,
@@ -60,7 +81,7 @@ export function MonthTableHead({
         // DataTable's header tint, painted per cell: the pinned one has to be opaque
         selected
           ? "bg-muted"
-          : "bg-background from-muted/40 to-muted/40 bg-gradient-to-r",
+          : "bg-card from-muted/40 to-muted/40 bg-gradient-to-r",
         // a month button fills the cell, so the whole header is the target
         name
           ? "sticky left-0 z-10 max-w-48 truncate"

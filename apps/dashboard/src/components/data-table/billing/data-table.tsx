@@ -60,6 +60,7 @@ import {
   PricingTableValueNone,
 } from "@/components/content/billing/pricing-table";
 import { config as featureGroups, planOrder, plans } from "@/data/plans";
+import { formatNumber } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 const BASE_URL =
@@ -109,9 +110,7 @@ function FeatureValue({
     const isNumber = typeof limitValue === "number";
     return (
       <Text as="div">
-        <Text>
-          {isNumber ? new Intl.NumberFormat("us").format(limitValue) : null}
-        </Text>
+        <Text>{isNumber ? formatNumber(limitValue) : null}</Text>
         <Text>
           <Text tone="muted">{isNumber ? " + " : ""}</Text>
           <Text>
@@ -139,7 +138,7 @@ function FeatureValue({
     return months > 0 ? `${months} months` : <PricingTableValueNone />;
   }
   if (typeof limitValue === "number") {
-    return new Intl.NumberFormat("us").format(limitValue);
+    return formatNumber(limitValue);
   }
   if (feature.value === "regions" && Array.isArray(limitValue)) {
     return limitValue.length;

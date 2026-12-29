@@ -1,6 +1,6 @@
 import { cn } from "@openstatus/ui/lib/utils";
 
-/** A line of controls above a section's content: a sentence on the left, a legend on the right. */
+/** A line of controls above a section's content: a sentence on the left. A legend goes in the content's footer strip instead. */
 export function SectionToolbar({
   className,
   ...props

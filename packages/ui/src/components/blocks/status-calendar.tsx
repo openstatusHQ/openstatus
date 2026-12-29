@@ -97,6 +97,8 @@ export interface StatusCalendarProps {
    * omitted, all event types are shown.
    */
   eventTypes?: StatusEventType[];
+  /** Closes the frame under the grid, e.g. a legend. Rendered as given. */
+  footer?: ReactNode;
 }
 
 const SEVERITY_RANK: Record<StatusCalendarMarker["status"], number> = {
@@ -158,6 +160,7 @@ export function StatusCalendar({
   locale,
   renderMarkerRow,
   renderDayCard,
+  footer,
   eventTypes,
 }: StatusCalendarProps) {
   const labels = useStatusBlocksLabels();
@@ -419,6 +422,7 @@ export function StatusCalendar({
           />
         </ActiveDayContext.Provider>
       </div>
+      {footer}
     </div>
   );
 }

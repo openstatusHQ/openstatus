@@ -4,8 +4,6 @@ import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
 } from "@openstatus/ui/components/ui/chart";
@@ -40,7 +38,8 @@ import { ChartEmpty, ChartSkeleton } from "./empty";
 import { computeLatencyYAxisDomain } from "./latency-domain";
 import { ChartTooltipNumber, ChartTooltipNumberRaw } from "./tooltip-number";
 
-const chartConfig = {
+/** Also feeds the legend in the strip of the card the chart sits in. */
+export const chartAreaTimingPhasesConfig = {
   dns: {
     label: "DNS",
     color: "var(--chart-1)",
@@ -117,8 +116,15 @@ export function ChartAreaTimingPhases({
   const refinedTimingPhases = mapTimingPhases(timingPhases, percentile);
 
   return (
-    <ChartContainer config={chartConfig} className="h-[250px] w-full">
-      <AreaChart accessibilityLayer data={refinedTimingPhases}>
+    <ChartContainer
+      config={chartAreaTimingPhasesConfig}
+      className="h-[250px] w-full"
+    >
+      <AreaChart
+        accessibilityLayer
+        data={refinedTimingPhases}
+        margin={{ top: 5, right: 5, bottom: 5, left: 0 }}
+      >
         <CartesianGrid vertical={false} />
         <XAxis
           dataKey="timestamp"
@@ -142,7 +148,7 @@ export function ChartAreaTimingPhases({
                 if (name !== "transfer") {
                   return (
                     <ChartTooltipNumber
-                      chartConfig={chartConfig}
+                      chartConfig={chartAreaTimingPhasesConfig}
                       value={value}
                       name={name}
                     />
@@ -159,7 +165,7 @@ export function ChartAreaTimingPhases({
                 return (
                   <>
                     <ChartTooltipNumber
-                      chartConfig={chartConfig}
+                      chartConfig={chartAreaTimingPhasesConfig}
                       value={value}
                       name={name}
                     />
@@ -240,7 +246,6 @@ export function ChartAreaTimingPhases({
           orientation="right"
           tickFormatter={(value) => `${value}ms`}
         />
-        <ChartLegend content={<ChartLegendContent />} />
       </AreaChart>
     </ChartContainer>
   );

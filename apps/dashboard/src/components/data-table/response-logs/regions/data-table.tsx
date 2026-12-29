@@ -25,11 +25,7 @@ import type { RegionMetric } from "@/data/region-metrics";
 
 import { getColumns } from "./columns";
 
-export function RegionsLegend({
-  degradedAfter,
-}: {
-  degradedAfter?: number | null;
-}) {
+function RegionsLegend({ degradedAfter }: { degradedAfter?: number | null }) {
   return (
     <RangePlotLegend>
       <RangePlotLegendItem variant="dot">P50</RangePlotLegendItem>
@@ -92,6 +88,7 @@ export function RegionsDataTable({
         data={reported}
         columns={columns}
         defaultSorting={[{ id: "p50", desc: false }]}
+        footer={<RegionsLegend degradedAfter={degradedAfter} />}
         emptyState={
           <DataTableEmpty>
             <EmptyStateMedia>

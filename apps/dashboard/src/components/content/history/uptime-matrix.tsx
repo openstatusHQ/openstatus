@@ -25,7 +25,7 @@ export function UptimeMatrix({
   return (
     <div
       data-slot="uptime-matrix"
-      className={cn("overflow-hidden rounded-lg border", className)}
+      className={cn("bg-card overflow-hidden rounded-lg border", className)}
       {...props}
     >
       <Table>{children}</Table>

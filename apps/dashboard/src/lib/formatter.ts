@@ -59,27 +59,31 @@ export function formatNumber(value: number) {
 
 // TODO: think of supporting custom formats
 
+/** `Dec 17, 2026` */
 export function formatDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
 }
 
+/** `Dec 17, 15:10` */
 export function formatDateTime(date: Date) {
-  return date.toLocaleDateString("en-US", {
-    month: "long",
+  // joined by hand: some engines put "at" between a date and a time
+  const day = date.toLocaleDateString("en-US", {
+    month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
   });
+  return `${day}, ${formatTime(date)}`;
 }
 
+/** `15:10` */
 export function formatTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   });
 }
 
@@ -95,12 +99,7 @@ export function formatAxisTick(
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
   if (period === "1d") return formatTime(date);
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    ...(date.getMinutes() ? { minute: "numeric" } : {}),
-  });
+  return formatDateTime(date);
 }
 
 export function formatDateRange(from?: Date, to?: Date) {

@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 
+import { cardStripClassName } from "@/components/common/card/card";
 import { Link } from "@/components/common/link/link";
 import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
 import { UserAvatar } from "@/components/common/user-avatar";
@@ -42,7 +43,10 @@ export function EventListMore({
       <button
         type="button"
         className={cn(
-          "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-full rounded-b-lg px-3 py-2 text-center text-sm outline-none focus-visible:ring-[3px]",
+          // the list's strip, as tall as one of its rows; the list's own
+          // divider is the line above it
+          cardStripClassName,
+          "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 min-h-11 w-full justify-center rounded-b-lg border-t-0 text-sm outline-none focus-visible:ring-[3px]",
           className,
         )}
         {...props}
@@ -132,7 +136,7 @@ export function EventRowDate({
   );
 }
 
-/** Indicator plus a short label: `● SCHEDULED`, `▮▮▮ MAJOR OUTAGE`. */
+/** Indicator plus a short label: `● Scheduled`, `▮▮▮ Major outage`. */
 export function EventRowStatus({
   className,
   children,
@@ -142,9 +146,10 @@ export function EventRowStatus({
     <div
       data-slot="event-row-status"
       className={cn(
-        "text-muted-foreground flex min-w-0 items-center gap-1.5 font-mono text-xs uppercase",
-        // one line; a long label like "degraded performance" truncates
-        "[&>span:last-child]:truncate",
+        "text-muted-foreground flex min-w-0 items-center gap-1.5 font-mono text-xs",
+        // one line; a long label like "degraded performance" truncates.
+        // Sentence case, whatever case the status arrives in
+        "[&>span:last-child]:truncate [&>span:last-child]:first-letter:uppercase",
         "[grid-area:status]",
         className,
       )}

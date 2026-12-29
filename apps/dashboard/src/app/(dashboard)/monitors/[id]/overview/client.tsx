@@ -16,10 +16,25 @@ import React, { useEffect } from "react";
 import { toast } from "sonner";
 
 import { InlineControlGroup } from "@/components/common/inline/control";
-import { ChartAreaLatency } from "@/components/content/chart/area-latency";
-import { ChartAreaTimingPhases } from "@/components/content/chart/area-timing-phases";
-import { ChartBarPings } from "@/components/content/chart/bar-pings";
+import {
+  ChartAreaLatency,
+  chartAreaLatencyConfig,
+} from "@/components/content/chart/area-latency";
+import {
+  ChartAreaTimingPhases,
+  chartAreaTimingPhasesConfig,
+} from "@/components/content/chart/area-timing-phases";
+import {
+  ChartBarPings,
+  chartBarPingsConfig,
+} from "@/components/content/chart/bar-pings";
 import { ChartBarUptime } from "@/components/content/chart/bar-uptime";
+import {
+  ChartCard,
+  ChartCardContent,
+  ChartCardLegend,
+  ChartCardMetrics,
+} from "@/components/content/chart/card";
 import { ChartEmpty } from "@/components/content/chart/empty";
 import {
   EmptyStateActions,
@@ -44,10 +59,7 @@ import { DropdownInterval } from "@/components/controls-search/dropdown-interval
 import { DropdownPercentile } from "@/components/controls-search/dropdown-percentile";
 import { DropdownPeriod } from "@/components/controls-search/dropdown-period";
 import { AuditLogsWrapper } from "@/components/data-table/audit-logs/wrapper";
-import {
-  RegionsDataTable,
-  RegionsLegend,
-} from "@/components/data-table/response-logs/regions/data-table";
+import { RegionsDataTable } from "@/components/data-table/response-logs/regions/data-table";
 import { GlobalUptimeSection } from "@/components/metric/global-uptime/section";
 import { HeartbeatSection } from "@/components/metric/heartbeat/section";
 import { PopoverQuantile } from "@/components/popovers/popover-quantile";
@@ -288,23 +300,25 @@ export function Client() {
         {isHeartbeat ? (
           <>
             <Text as="div">Last {HEARTBEAT_WINDOW_DAYS} days</Text>
-            <HeartbeatSection
-              monitor={monitor}
-              heartbeat={heartbeat}
-              isLoading={!isHeartbeatError}
-              days={pingWindow?.days}
-              downtime={
-                pingWindow && monitorIncidents
-                  ? downtimeSince(monitorIncidents, pingWindow.from)
-                  : undefined
-              }
-              isWindowLoading={
-                !waiting &&
-                !isPingsError &&
-                !isHeartbeatError &&
-                !isIncidentsError
-              }
-            />
+            {waiting ? (
+              <HeartbeatSection
+                monitor={monitor}
+                heartbeat={heartbeat}
+                isLoading={!isHeartbeatError}
+                days={pingWindow?.days}
+                downtime={
+                  pingWindow && monitorIncidents
+                    ? downtimeSince(monitorIncidents, pingWindow.from)
+                    : undefined
+                }
+                isWindowLoading={
+                  !waiting &&
+                  !isPingsError &&
+                  !isHeartbeatError &&
+                  !isIncidentsError
+                }
+              />
+            ) : null}
           </>
         ) : (
           <>
@@ -315,10 +329,6 @@ export function Client() {
                 privateLocations={monitor.privateLocations}
               />
             </InlineControlGroup>
-            <GlobalUptimeSection
-              metrics={metrics}
-              isLoading={isMetricsLoading}
-            />
           </>
         )}
       </Section>
@@ -365,26 +375,50 @@ export function Client() {
                 days
               </SectionDescription>
             </SectionHeader>
-            {/* the slot keeps the chart's height so the tinybird fetch never shifts the page */}
-            {(isPingsError || isHeartbeatError) && !pingWindow ? (
-              <ChartEmpty height="sm">
-                <EmptyStateMedia>
-                  <Trend />
-                </EmptyStateMedia>
-                <EmptyStateTitle>Couldn&apos;t load pings</EmptyStateTitle>
-              </ChartEmpty>
-            ) : noPings ? (
-              <ChartEmpty height="sm">
-                <EmptyStateMedia>
-                  <Trend />
-                </EmptyStateMedia>
-                <EmptyStateTitle>
-                  No pings in the last {HEARTBEAT_WINDOW_DAYS} days
-                </EmptyStateTitle>
-              </ChartEmpty>
-            ) : (
-              <ChartBarPings data={pingWindow?.days ?? []} />
-            )}
+            <ChartCard>
+              <ChartCardMetrics>
+                <HeartbeatSection
+                  monitor={monitor}
+                  heartbeat={heartbeat}
+                  isLoading={!isHeartbeatError}
+                  days={pingWindow?.days}
+                  downtime={
+                    pingWindow && monitorIncidents
+                      ? downtimeSince(monitorIncidents, pingWindow.from)
+                      : undefined
+                  }
+                  isWindowLoading={
+                    !waiting &&
+                    !isPingsError &&
+                    !isHeartbeatError &&
+                    !isIncidentsError
+                  }
+                />
+              </ChartCardMetrics>
+              <ChartCardContent>
+                {/* the slot keeps the chart's height so the tinybird fetch never shifts the page */}
+                {(isPingsError || isHeartbeatError) && !pingWindow ? (
+                  <ChartEmpty height="sm">
+                    <EmptyStateMedia>
+                      <Trend />
+                    </EmptyStateMedia>
+                    <EmptyStateTitle>Couldn&apos;t load pings</EmptyStateTitle>
+                  </ChartEmpty>
+                ) : noPings ? (
+                  <ChartEmpty height="sm">
+                    <EmptyStateMedia>
+                      <Trend />
+                    </EmptyStateMedia>
+                    <EmptyStateTitle>
+                      No pings in the last {HEARTBEAT_WINDOW_DAYS} days
+                    </EmptyStateTitle>
+                  </ChartEmpty>
+                ) : (
+                  <ChartBarPings data={pingWindow?.days ?? []} />
+                )}
+              </ChartCardContent>
+              <ChartCardLegend config={chartBarPingsConfig} />
+            </ChartCard>
           </Section>
         )
       ) : (
@@ -396,46 +430,63 @@ export function Client() {
                 Uptime across all the selected regions
               </SectionDescription>
             </SectionHeader>
-            {/* the slot keeps the chart's height so the tinybird fetch never shifts the page */}
-            {paused ? (
-              <ChartEmpty height="sm">
-                <EmptyStateMedia>
-                  <Pause />
-                </EmptyStateMedia>
-                <EmptyStateTitle>This monitor is paused</EmptyStateTitle>
-              </ChartEmpty>
-            ) : noData ? (
-              <ChartEmpty height="sm">
-                <EmptyStateMedia>
-                  <Trend />
-                </EmptyStateMedia>
-                <EmptyStateTitle>
-                  {filteredOut
-                    ? "No checks from the selected regions"
-                    : "No checks in this period"}
-                </EmptyStateTitle>
-                {filteredOut ? (
-                  <EmptyStateActions>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSearchParams({ regions: null })}
-                    >
-                      Show all regions
-                    </Button>
-                  </EmptyStateActions>
-                ) : null}
-              </ChartEmpty>
-            ) : (
-              <ChartBarUptime
-                monitorId={id}
-                type={
-                  monitor.jobType as "http" | "tcp" | "dns" | "icmp" | "grpc"
-                }
-                period={effectivePeriod}
-                regions={selectedRegions}
-              />
-            )}
+            <ChartCard>
+              {/* the cells carry the status dots, so they are the legend */}
+              <ChartCardMetrics>
+                <GlobalUptimeSection
+                  row="Checks"
+                  metrics={metrics}
+                  isLoading={isMetricsLoading}
+                />
+              </ChartCardMetrics>
+              <ChartCardContent>
+                {/* the slot keeps the chart's height so the tinybird fetch never shifts the page */}
+                {paused ? (
+                  <ChartEmpty height="sm">
+                    <EmptyStateMedia>
+                      <Pause />
+                    </EmptyStateMedia>
+                    <EmptyStateTitle>This monitor is paused</EmptyStateTitle>
+                  </ChartEmpty>
+                ) : noData ? (
+                  <ChartEmpty height="sm">
+                    <EmptyStateMedia>
+                      <Trend />
+                    </EmptyStateMedia>
+                    <EmptyStateTitle>
+                      {filteredOut
+                        ? "No checks from the selected regions"
+                        : "No checks in this period"}
+                    </EmptyStateTitle>
+                    {filteredOut ? (
+                      <EmptyStateActions>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSearchParams({ regions: null })}
+                        >
+                          Show all regions
+                        </Button>
+                      </EmptyStateActions>
+                    ) : null}
+                  </ChartEmpty>
+                ) : (
+                  <ChartBarUptime
+                    monitorId={id}
+                    type={
+                      monitor.jobType as
+                        | "http"
+                        | "tcp"
+                        | "dns"
+                        | "icmp"
+                        | "grpc"
+                    }
+                    period={effectivePeriod}
+                    regions={selectedRegions}
+                  />
+                )}
+              </ChartCardContent>
+            </ChartCard>
           </Section>
           <Section id="latency">
             {/* TODO: based on http, we have Timing Phases instead of Latency */}
@@ -453,49 +504,72 @@ export function Client() {
                 <PopoverResolution>resolution</PopoverResolution>
               </Text>
             </InlineControlGroup>
-            {noData ? (
-              <ChartEmpty>
-                <EmptyStateMedia>
-                  {paused ? <Pause /> : <Trend />}
-                </EmptyStateMedia>
-                <EmptyStateTitle>
-                  {paused
-                    ? "No latency while paused"
-                    : filteredOut
-                      ? "No latency from the selected regions"
-                      : "No latency in this period"}
-                </EmptyStateTitle>
-                <EmptyStateDescription>
-                  {paused
-                    ? "Resume the monitor and response times fill in from the first check."
-                    : filteredOut
-                      ? "Pick a region that has reported in this period."
-                      : "The first check lands within a minute of activation."}
-                </EmptyStateDescription>
-              </ChartEmpty>
-            ) : monitor.jobType === "http" ? (
-              <ChartAreaTimingPhases
-                monitorId={id}
-                degradedAfter={monitor.degradedAfter}
-                type={monitor.jobType as "http"}
-                period={effectivePeriod}
-                percentile={percentile}
-                interval={interval}
-                regions={selectedRegions}
-              />
-            ) : (
-              <ChartAreaLatency
-                monitorId={id}
-                percentile={percentile}
-                degradedAfter={monitor.degradedAfter}
-                type={
-                  monitor.jobType as "http" | "tcp" | "dns" | "icmp" | "grpc"
+            <ChartCard>
+              <ChartCardMetrics>
+                <GlobalUptimeSection
+                  row="Latency"
+                  metrics={metrics}
+                  isLoading={isMetricsLoading}
+                />
+              </ChartCardMetrics>
+              <ChartCardContent>
+                {noData ? (
+                  <ChartEmpty>
+                    <EmptyStateMedia>
+                      {paused ? <Pause /> : <Trend />}
+                    </EmptyStateMedia>
+                    <EmptyStateTitle>
+                      {paused
+                        ? "No latency while paused"
+                        : filteredOut
+                          ? "No latency from the selected regions"
+                          : "No latency in this period"}
+                    </EmptyStateTitle>
+                    <EmptyStateDescription>
+                      {paused
+                        ? "Resume the monitor and response times fill in from the first check."
+                        : filteredOut
+                          ? "Pick a region that has reported in this period."
+                          : "The first check lands within a minute of activation."}
+                    </EmptyStateDescription>
+                  </ChartEmpty>
+                ) : monitor.jobType === "http" ? (
+                  <ChartAreaTimingPhases
+                    monitorId={id}
+                    degradedAfter={monitor.degradedAfter}
+                    type={monitor.jobType as "http"}
+                    period={effectivePeriod}
+                    percentile={percentile}
+                    interval={interval}
+                    regions={selectedRegions}
+                  />
+                ) : (
+                  <ChartAreaLatency
+                    monitorId={id}
+                    percentile={percentile}
+                    degradedAfter={monitor.degradedAfter}
+                    type={
+                      monitor.jobType as
+                        | "http"
+                        | "tcp"
+                        | "dns"
+                        | "icmp"
+                        | "grpc"
+                    }
+                    period={effectivePeriod}
+                    interval={interval}
+                    regions={selectedRegions}
+                  />
+                )}
+              </ChartCardContent>
+              <ChartCardLegend
+                config={
+                  monitor.jobType === "http"
+                    ? chartAreaTimingPhasesConfig
+                    : chartAreaLatencyConfig
                 }
-                period={effectivePeriod}
-                interval={interval}
-                regions={selectedRegions}
               />
-            )}
+            </ChartCard>
           </Section>
           <Section id="regions">
             <SectionHeader>
@@ -506,7 +580,6 @@ export function Client() {
             </SectionHeader>
             <SectionToolbar>
               <DropdownPeriod />
-              <RegionsLegend degradedAfter={monitor.degradedAfter} />
             </SectionToolbar>
             {isRegionTimelineError ? (
               <EmptyStateContainer>

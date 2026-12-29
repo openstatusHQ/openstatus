@@ -231,11 +231,14 @@ export function useIncidentProperties({
           ["Mitigated in", responseTimes.mitigate],
           ["Resolved in", responseTimes.resolve],
         ] as const
-      ).map(([label, ms]) => (
-        <PropertyItem key={label} label={label} inline="hide" tabular>
-          {ms === null ? null : formatDurationShort(ms)}
-        </PropertyItem>
-      ))}
+      )
+        // "Acked at" below already says it is not acked yet
+        .filter(([label, ms]) => label !== "Acked in" || ms !== null)
+        .map(([label, ms]) => (
+          <PropertyItem key={label} label={label} inline="hide" tabular>
+            {ms === null ? null : formatDurationShort(ms)}
+          </PropertyItem>
+        ))}
       {lastUpdateAt ? (
         <PropertyItem label="Last update" inline="hide">
           <DetailMetaTime date={lastUpdateAt} side="left">

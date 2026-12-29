@@ -21,6 +21,8 @@
  * `--background`. Dark mode keeps the frame darker than the card. */
 :root {
   --shell: oklch(0.975 0 0);
+  /* the strip that closes a card: a step back from the card in both themes */
+  --card-strip: oklch(0.982 0 0);
   --shell-accent: oklch(0.935 0 0);
   /* the current tab: the same step from the card as a nav row is from the
    * shell, or the same grey reads darker on white */
@@ -74,6 +76,7 @@
 }
 .dark {
   --shell: oklch(0.1 0 0);
+  --card-strip: oklch(0.18 0 0);
   --shell-accent: oklch(0.2 0 0);
   --tab-accent: oklch(0.245 0 0);
   --shell-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
@@ -102,6 +105,7 @@
   --color-warning: var(--warning);
   --color-error: var(--destructive);
   --color-info: var(--info);
+  --color-card-strip: var(--card-strip);
 }
 
 @layer base {

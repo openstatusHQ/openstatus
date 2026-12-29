@@ -21,7 +21,7 @@ export function Client() {
     <SectionGroup>
       <Section id="api">
         <SectionHeader>
-          <SectionTitle>Authentication</SectionTitle>
+          <SectionTitle>API keys</SectionTitle>
           <SectionDescription>
             One key authenticates the REST API, the CLI, the Terraform provider
             and the MCP server.

@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { ActionCardFixture } from "./action-card";
 import { AppShellFixture } from "./app-shell";
 import { BillingOverlayFixture } from "./billing-overlay";
+import { ChartCardFixture } from "./chart-card";
 import { ChartEmptyFixture } from "./chart-empty";
 import { ChatFixture } from "./chat";
 import { CodeListFixture } from "./code-list";
@@ -32,6 +33,7 @@ export const fixtures: Record<string, ComponentType> = {
   "action-card": ActionCardFixture,
   "app-shell": AppShellFixture,
   "billing-overlay": BillingOverlayFixture,
+  "chart-card": ChartCardFixture,
   "chart-empty": ChartEmptyFixture,
   chat: ChatFixture,
   "code-list": CodeListFixture,

@@ -54,7 +54,7 @@ export function DataTablePaginationSimple<TData>({
   );
 
   return (
-    <div className="bg-muted/40 flex min-h-10 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t px-2 py-1.5">
+    <div className="bg-card-strip flex min-h-10 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t px-2 py-1.5">
       <div className="flex items-center gap-3">
         <div className="text-muted-foreground text-sm tabular-nums">
           {from}–{to} of {total}

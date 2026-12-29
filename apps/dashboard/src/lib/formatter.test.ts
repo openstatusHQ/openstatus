@@ -53,8 +53,8 @@ describe("formatDateRange", () => {
 
   it("describes open-ended ranges", () => {
     const date = new Date(2024, 0, 15, 9, 5);
-    expect(formatDateRange(date)).toMatch(/^Since January 15/);
-    expect(formatDateRange(undefined, date)).toMatch(/^Until January 15/);
+    expect(formatDateRange(date)).toBe("Since Jan 15, 09:05");
+    expect(formatDateRange(undefined, date)).toBe("Until Jan 15, 09:05");
   });
 
   it("shows only the end time for a same-day range", () => {
@@ -62,7 +62,7 @@ describe("formatDateRange", () => {
       new Date(2024, 0, 15, 9, 5),
       new Date(2024, 0, 15, 17, 30),
     );
-    expect(range).toMatch(/^January 15.* - 5:30\sPM$/);
+    expect(range).toBe("Jan 15, 09:05 - 17:30");
   });
 
   it("shows only dates for whole-day ranges", () => {
@@ -71,7 +71,7 @@ describe("formatDateRange", () => {
         new Date(2024, 0, 1),
         new Date(2024, 0, 31, 23, 59, 59, 999),
       ),
-    ).toBe("January 1, 2024 - January 31, 2024");
+    ).toBe("Jan 1, 2024 - Jan 31, 2024");
   });
 
   it("shows date and time for partial-day ranges", () => {
@@ -79,7 +79,7 @@ describe("formatDateRange", () => {
       new Date(2024, 0, 1, 8, 0),
       new Date(2024, 0, 3, 18, 0),
     );
-    expect(range).toMatch(/^January 1.*8:00\sAM - January 3.*6:00\sPM$/);
+    expect(range).toBe("Jan 1, 08:00 - Jan 3, 18:00");
   });
 });
 
@@ -223,13 +223,13 @@ describe("formatAxisTick", () => {
   const evenHour = new Date(2026, 9, 22, 16, 0);
 
   it("shows only the time on 1d, with the date at midnight", () => {
-    expect(formatAxisTick(afternoon, "1d", 30)).toBe("2:30 PM");
+    expect(formatAxisTick(afternoon, "1d", 30)).toBe("14:30");
     expect(formatAxisTick(midnight, "1d", 30)).toBe("Oct 23");
   });
 
   it("shows short date and hour for multi-day sub-daily buckets", () => {
-    expect(formatAxisTick(evenHour, "7d", 240)).toBe("Oct 22, 4 PM");
-    expect(formatAxisTick(afternoon, "7d", 30)).toBe("Oct 22, 2:30 PM");
+    expect(formatAxisTick(evenHour, "7d", 240)).toBe("Oct 22, 16:00");
+    expect(formatAxisTick(afternoon, "7d", 30)).toBe("Oct 22, 14:30");
   });
 
   it("shows only the date for daily buckets", () => {

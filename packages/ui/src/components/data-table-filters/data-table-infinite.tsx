@@ -502,7 +502,7 @@ export function DataTableInfinite<TData, TValue>({
                         {isFetching ? (
                           <Loading className="mr-2 h-4 w-4 animate-spin" />
                         ) : null}
-                        Load More
+                        Load more
                       </Button>
                     ) : (
                       <p className="text-muted-foreground text-sm">

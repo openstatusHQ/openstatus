@@ -6,6 +6,7 @@ import {
   MonthTable,
   MonthTableCell,
   MonthTableHead,
+  MonthTableHint,
   MonthTableMonth,
   MonthTableRow,
 } from "@/components/content/history/month-table";
@@ -25,7 +26,13 @@ const pct = (value: number | null) =>
 
 export function MonthTableFixture() {
   return (
-    <MonthTable>
+    <MonthTable
+      footer={
+        <MonthTableHint>
+          Pick a month for its days. A month reads green at 99.9% or above.
+        </MonthTableHint>
+      }
+    >
       <TableHeader>
         <MonthTableRow>
           <MonthTableHead name>Component</MonthTableHead>
