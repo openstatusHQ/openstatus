@@ -22,7 +22,6 @@ import {
 } from "@/lib/escalation-path/draft";
 import {
   type ArmData,
-  STEP_GAP,
   STEP_HEIGHT,
   STEP_WIDTH,
   TRIGGER_ID,
@@ -146,10 +145,10 @@ function TailNode({ data }: NodeProps) {
 }
 
 function InsertEdge(props: EdgeProps) {
-  // safe because buildGraph sets `at` on every "insert" edge
-  const at = (props.data as { at?: Position } | undefined)?.at;
+  // safe because buildGraph sets `lift` on every "insert" edge
+  const { at, lift } = props.data as { at?: Position; lift: number };
   return (
-    <FlowInsertEdge {...props} lift={STEP_GAP / 2}>
+    <FlowInsertEdge {...props} lift={lift}>
       {at ? (
         <AddStepMenu at={at}>
           <FlowInsert aria-label="Add step here" />
@@ -168,13 +167,14 @@ const nodeTypes = {
 };
 function GutterEdge(props: EdgeProps) {
   // safe because buildGraph sets `reach` on every "gutter" edge
-  const { at, reach, label } = props.data as {
+  const { at, reach, lift, label } = props.data as {
     at?: Position;
     reach: number;
+    lift?: number;
     label?: string;
   };
   return (
-    <FlowGutterEdge {...props} reach={reach} lift={STEP_GAP / 2} label={label}>
+    <FlowGutterEdge {...props} reach={reach} lift={lift ?? 0} label={label}>
       {at ? (
         <AddStepMenu at={at}>
           <FlowInsert aria-label="Add step here" />

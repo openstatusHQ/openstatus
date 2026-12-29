@@ -11,7 +11,7 @@ import {
 } from "@/components/content/flow/route";
 
 import { type Draft, draftIssues, stepOffsets } from "./draft";
-import { STEP_GAP, buildGraph } from "./graph";
+import { buildGraph } from "./graph";
 
 type RawStep = EscalationPathDefinition["steps"][number];
 
@@ -106,7 +106,6 @@ function check(draft: Draft) {
     }
   });
 
-  const lift = STEP_GAP / 2;
   for (const edge of graph.edges) {
     const s = byId.get(edge.source);
     const t = byId.get(edge.target);
@@ -115,6 +114,8 @@ function check(draft: Draft) {
       continue;
     }
     const top: Point = [t.x + t.w / 2, t.y];
+    // safe because buildGraph sets `lift` on every edge that enters from above
+    const lift = (edge.data as { lift?: number }).lift ?? 0;
     let route: Point[];
     if (edge.type === "insert") {
       route = insertRoute([s.x + s.w / 2, s.y + s.h], top, lift);

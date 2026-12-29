@@ -21,10 +21,11 @@ export const TRIGGER_ID = "::trigger";
 const ADD_ID = "::add";
 const tailId = (ref: ListRef) => `::tail:${ref.parent}:${ref.slot}`;
 const TAIL = 20;
+// close under the last step of its list, so it reads as that list's end
+const TAIL_GAP = 12;
 
 export const STEP_WIDTH = SIZE.w;
 export const STEP_HEIGHT = SIZE.h;
-export const STEP_GAP = GAP_Y;
 
 export type ArmData =
   | {
@@ -43,6 +44,8 @@ type Box = {
   entry: string;
   /** Nodes the next step hangs off; none after an `end`. */
   exits: string[];
+  /** The room above it in a stack, when not the usual. */
+  gap?: number;
   place: (x: number, y: number) => void;
 };
 
@@ -56,6 +59,7 @@ export function buildGraph(draft: Draft) {
   const stepW = SIZE.w;
 
   const skips = new Map<string, number>();
+  const tails = new Set<string>();
 
   const link = (source: string, target: string) => {
     // one "+" above each step, however many edges arrive there
@@ -69,7 +73,12 @@ export function buildGraph(draft: Draft) {
       target,
       type: reach === undefined ? "insert" : "gutter",
       ...(reach === undefined ? {} : { sourceHandle: "skip-out" }),
-      data: { ...(insert ? { at } : {}), reach },
+      data: {
+        ...(insert ? { at } : {}),
+        reach,
+        // where the edge turns: halfway down the room above its target
+        lift: (tails.has(target) ? TAIL_GAP : GAP_Y) / 2,
+      },
     });
   };
 
@@ -96,6 +105,8 @@ export function buildGraph(draft: Draft) {
       }),
   });
 
+  const gapOf = (box: Box) => box.gap ?? GAP_Y;
+
   const stack = (boxes: Box[]): Box => {
     const w = Math.max(0, ...boxes.map((b) => b.w));
     boxes.slice(1).forEach((box, i) => {
@@ -103,7 +114,7 @@ export function buildGraph(draft: Draft) {
     });
     return {
       w,
-      h: boxes.reduce((sum, b) => sum + b.h, 0) + GAP_Y * (boxes.length - 1),
+      h: boxes.reduce((sum, b, i) => sum + b.h + (i ? gapOf(b) : 0), 0),
       entry: boxes[0]?.entry ?? "",
       // once one box ends the run, the ones below it lead nowhere either
       exits: boxes.some((b) => b.exits.length === 0)
@@ -111,10 +122,11 @@ export function buildGraph(draft: Draft) {
         : (boxes.at(-1)?.exits ?? []),
       place: (x, y) => {
         let top = y;
-        for (const box of boxes) {
+        boxes.forEach((box, i) => {
+          if (i) top += gapOf(box);
           box.place(x + (w - box.w) / 2, top);
-          top += box.h + GAP_Y;
-        }
+          top += box.h;
+        });
       },
     };
   };
@@ -152,7 +164,13 @@ export function buildGraph(draft: Draft) {
   // the whole branch or repeat, so without this a list could not grow at its end.
   const listOf = (list: Step[], ref: ListRef): Box => {
     const at = { ref, index: list.length };
-    const tail = () => leaf(tailId(ref), "tail", { at }, { w: TAIL, h: TAIL });
+    const tail = (): Box => {
+      tails.add(tailId(ref));
+      return {
+        ...leaf(tailId(ref), "tail", { at }, { w: TAIL, h: TAIL }),
+        gap: TAIL_GAP,
+      };
+    };
     // an empty list is invalid, and this is the way out of it
     if (list.length === 0) return tail();
     const body = seq(list, ref);

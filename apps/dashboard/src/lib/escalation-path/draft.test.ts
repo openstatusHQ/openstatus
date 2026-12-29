@@ -241,4 +241,18 @@ describe("the end of a nested list", () => {
     expect(loop()).toBeUndefined();
     expect(buildGraph(draft).nodes.some((n) => n.type === "tail")).toBe(false);
   });
+
+  it("draws no way on from a round with an end in the middle", () => {
+    const repeat = newStep("repeat", base());
+    let draft = insertStep(base(), ROOT, 1, repeat);
+    draft = insertStep(
+      draft,
+      { parent: repeat.id, slot: "steps" },
+      0,
+      newStep("end", draft),
+    );
+    const graph = buildGraph(draft);
+    expect(graph.edges.some((e) => e.id === `${repeat.id}>loop`)).toBe(false);
+    expect(graph.nodes.some((n) => n.type === "tail")).toBe(false);
+  });
 });
