@@ -25,7 +25,10 @@ export default function Page() {
             Connect third-party services to your workspace.
           </SectionDescription>
         </SectionHeader>
-        <NoteDismissible cookieKey="note_integrations_api_keys">
+        <NoteDismissible
+          cookieKey="note_integrations_api_keys"
+          until={new Date("2027-03-01")}
+        >
           <ApiKey />
           Looking for your API keys? They live under Developers.
           <NoteButton variant="outline" asChild>

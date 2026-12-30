@@ -63,13 +63,21 @@ function dismissKeepingFocus(button: HTMLElement, dismiss: () => void) {
   (next ?? page)?.focus({ preventScroll: true });
 }
 
+/** Whether a note's `until` has passed. A note without one never expires. */
+function isExpired(until: unknown) {
+  return until instanceof Date && until.getTime() <= Date.now();
+}
+
 export function NoteDismissible({
   cookieKey,
+  until,
   children,
   ...props
 }: React.ComponentProps<typeof Note> & {
   // the layout seeds dismissed state only for cookies matching this prefix
   cookieKey: `note_${string}`;
+  /** The note stops showing from this moment on, dismissed or not. */
+  until?: Date;
 }) {
   const notes = useContext(DismissedNotesContext);
   // no config: the hook's number `expires` builds an invalid cookie (session-only); the bare setter uses a valid 1y expiry
@@ -78,7 +86,7 @@ export function NoteDismissible({
   const hidden = notes
     ? notes.dismissed.includes(cookieKey)
     : cookie === "false";
-  if (hidden) return null;
+  if (hidden || isExpired(until)) return null;
 
   return (
     <Note {...props}>
@@ -96,8 +104,8 @@ export function NoteDismissible({
 }
 
 /**
- * Shows one banner at a time: the first child `NoteDismissible` not yet
- * dismissed. Order the children by priority; dismissing one shows the next.
+ * Shows one banner at a time: the first child `NoteDismissible` neither
+ * dismissed nor past its `until`. Order the children by priority; dismissing one shows the next.
  * Needs a `DismissedNotesProvider` above it to know what was dismissed.
  */
 export function NoteDismissibleGroup({
@@ -108,9 +116,10 @@ export function NoteDismissibleGroup({
   const dismissed = useContext(DismissedNotesContext)?.dismissed ?? [];
   const first = Children.toArray(children).find(
     (child) =>
-      isValidElement<{ cookieKey?: unknown }>(child) &&
+      isValidElement<{ cookieKey?: unknown; until?: unknown }>(child) &&
       typeof child.props.cookieKey === "string" &&
-      !dismissed.includes(child.props.cookieKey),
+      !dismissed.includes(child.props.cookieKey) &&
+      !isExpired(child.props.until),
   );
   return first ?? null;
 }
