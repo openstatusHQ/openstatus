@@ -3,6 +3,7 @@ import {
   invitation,
   monitor,
   notification,
+  outbox,
   page,
   selectWorkspaceSchema,
   user,
@@ -21,6 +22,7 @@ import {
   DOWNGRADE_GRACE_DAYS,
   getDowngradeGrace,
   listExpiredDowngradeGraces,
+  reconnectCustomDomain,
   restoreDowngradedWorkspace,
   startDowngradeGrace,
   trimExpiredDowngrade,
@@ -251,6 +253,126 @@ describe("startDowngradeGrace with a stale context", () => {
   });
 });
 
+async function reconnects(tx: DrizzleTx, workspaceId: number) {
+  const rows = await tx
+    .select({ payload: outbox.payload })
+    .from(outbox)
+    .where(
+      and(
+        eq(outbox.workspaceId, workspaceId),
+        eq(outbox.kind, "workspace.domain_reconnect"),
+      ),
+    )
+    .orderBy(outbox.id);
+  return rows.map((r) => r.payload);
+}
+
+describe("reconnectCustomDomain", () => {
+  async function restored(tx: DrizzleTx) {
+    const s = await seed(tx);
+    await startDowngradeGrace({ ctx: s.ctx });
+    await resubscribe(s.ctx);
+    await restoreDowngradedWorkspace({ ctx: s.ctx });
+    const [first] = s.pages;
+    const input = {
+      workspaceId: s.ws.id,
+      pageId: first.id,
+      domain: "private.grace.test",
+    };
+    const domainOf = async () =>
+      (await tx.select().from(page).where(eq(page.id, first.id)).get())
+        ?.customDomain;
+    return { ...s, input, domainOf };
+  }
+
+  test("attaches the domain, then writes it to the page", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await restored(tx);
+      const attached: string[] = [];
+
+      const result = await reconnectCustomDomain({
+        input: s.input,
+        attach: async (domain) => void attached.push(domain),
+        db: tx,
+      });
+
+      expect(result).toEqual({ status: "reconnected" });
+      expect(attached).toEqual(["private.grace.test"]);
+      expect(await s.domainOf()).toBe("private.grace.test");
+    });
+  });
+
+  test("a failed attach leaves the page for the retry", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await restored(tx);
+
+      await expect(
+        reconnectCustomDomain({
+          input: s.input,
+          attach: () => Promise.reject(new Error("vercel is down")),
+          db: tx,
+        }),
+      ).rejects.toThrow("vercel is down");
+      expect(await s.domainOf()).toBe("");
+
+      expect(
+        await reconnectCustomDomain({
+          input: s.input,
+          attach: async () => {},
+          db: tx,
+        }),
+      ).toEqual({ status: "reconnected" });
+    });
+  });
+
+  test("skips what changed since the restore, without attaching", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await restored(tx);
+      const attach = () => Promise.reject(new Error("must not attach"));
+      const run = (input = s.input) =>
+        reconnectCustomDomain({ input, attach, db: tx });
+
+      expect(await run({ ...s.input, pageId: 999_999_999 })).toEqual({
+        status: "skipped",
+        reason: "page_gone",
+      });
+      expect(await run({ ...s.input, workspaceId: 999_999_999 })).toEqual({
+        status: "skipped",
+        reason: "workspace_gone",
+      });
+
+      // another page took the domain while it was released
+      await tx
+        .update(page)
+        .set({ customDomain: "private.grace.test" })
+        .where(eq(page.id, s.pages[1].id));
+      expect(await run()).toEqual({
+        status: "skipped",
+        reason: "domain_taken",
+      });
+
+      // the owner set one by hand
+      await tx
+        .update(page)
+        .set({ customDomain: "other.grace.test" })
+        .where(eq(page.id, s.pages[0].id));
+      expect(await run()).toEqual({
+        status: "skipped",
+        reason: "page_has_domain",
+      });
+
+      await resubscribe(s.ctx, {
+        ...getLimits("team"),
+        "custom-domain": false,
+      });
+      expect(await run()).toEqual({
+        status: "skipped",
+        reason: "plan_without_custom_domains",
+      });
+    });
+  });
+});
+
 describe("restoreDowngradedWorkspace", () => {
   test("undoes the downgrade once, and leaves what was already off", async () => {
     await withTestTransaction(async (tx) => {
@@ -276,6 +398,13 @@ describe("restoreDowngradedWorkspace", () => {
       expect(after.ws?.ssoEnabled).toBe(true);
       expect(after.grace).toBeUndefined();
       expect(await restoreDowngradedWorkspace({ ctx: s.ctx })).toBeNull();
+
+      // queued with the restore: the pages keep no domain until it is attached
+      expect(after.pages.map((p) => p.customDomain)).toEqual(["", ""]);
+      expect(await reconnects(tx, s.ws.id)).toEqual([
+        { pageId: s.pages[0].id, domain: "private.grace.test" },
+        { pageId: s.pages[1].id, domain: "second.grace.test" },
+      ]);
     });
   });
 
@@ -340,6 +469,7 @@ describe("restoreDowngradedWorkspace", () => {
       expect((await state(tx, s.ws.id)).active).toEqual(
         s.monitorIds.slice(0, 2),
       );
+      expect(await reconnects(tx, s.ws.id)).toEqual([]);
     });
   });
 

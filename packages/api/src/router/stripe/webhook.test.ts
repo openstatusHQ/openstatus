@@ -1,5 +1,6 @@
-import { db, eq } from "@openstatus/db";
+import { and, db, eq } from "@openstatus/db";
 import {
+  outbox,
   page,
   user,
   usersToWorkspaces,
@@ -641,17 +642,33 @@ describe("stripe webhook emails", () => {
         created: now(),
       });
       live = [sub];
-      return { ...s, domain, domainOf, sub };
+      const queued = async () =>
+        (
+          await db
+            .select({ payload: outbox.payload })
+            .from(outbox)
+            .where(
+              and(
+                eq(outbox.workspaceId, s.workspace.id),
+                eq(outbox.kind, "workspace.domain_reconnect"),
+              ),
+            )
+        ).map((r) => r.payload);
+      return { ...s, domain, domainOf, pageId, queued, sub };
     }
 
-    test("reconnects the domain and mails once, also when redelivered", async () => {
+    test("queues the reconnect and mails once, also when redelivered", async () => {
       const s = await downgraded();
       const evt = event("customer.subscription.updated", s.sub);
 
       await caller().customerSubscriptionUpdated(evt);
       await caller().customerSubscriptionUpdated(evt);
 
-      expect(await s.domainOf()).toBe(s.domain);
+      // workflows attaches the domain and writes it to the page
+      expect(await s.domainOf()).toBe("");
+      expect(await s.queued()).toEqual([
+        { pageId: s.pageId, domain: s.domain },
+      ]);
       expect(send).toHaveBeenCalledTimes(1);
       const [payload, options] = send.mock.calls[0];
       expect(payload.react.props).toMatchObject({
@@ -682,45 +699,27 @@ describe("stripe webhook emails", () => {
         },
       });
 
-      expect(await s.domainOf()).toBe(s.domain);
+      expect(await s.queued()).toEqual([
+        { pageId: s.pageId, domain: s.domain },
+      ]);
       expect(send).toHaveBeenCalledTimes(1);
     });
 
-    test("reconnects a domain whose release had failed", async () => {
-      const s = await downgraded();
-      const base = vercel.getMockImplementation() as typeof fetch;
-      vercel.mockImplementation((input: any, init: any) =>
-        new URL(String(input)).origin === "https://api.vercel.com" &&
-        init?.method === "POST"
-          ? Promise.resolve(
-              Response.json(
-                { error: { code: "domain_already_in_use" } },
-                { status: 409 },
-              ),
-            )
-          : base(input, init),
-      );
-
-      await caller().customerSubscriptionUpdated(
-        event("customer.subscription.updated", s.sub),
-      );
-
-      expect(await s.domainOf()).toBe(s.domain);
-      expect(send.mock.calls[0][0].react.props.leftToDo).toEqual([]);
-    });
-
-    test("a domain Vercel refuses stays off and is named in the mail", async () => {
+    test("a restore asks nothing of Vercel, so its outage cannot lose the domain", async () => {
       const s = await downgraded();
       vercelOk = false;
+      vercel.mockClear();
 
       await caller().customerSubscriptionUpdated(
         event("customer.subscription.updated", s.sub),
       );
 
-      expect(await s.domainOf()).toBe("");
-      const { customDomains, leftToDo } = send.mock.calls[0][0].react.props;
-      expect(customDomains).toEqual([]);
-      expect(leftToDo.join()).toContain(s.domain);
+      expect(
+        vercel.mock.calls.filter(([, init]) => init?.method === "POST"),
+      ).toEqual([]);
+      expect(await s.queued()).toEqual([
+        { pageId: s.pageId, domain: s.domain },
+      ]);
     });
   });
 

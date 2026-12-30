@@ -9,6 +9,7 @@ import {
 
 import {
   attachAlertEventHandler,
+  attachDomainReconnectHandler,
   attachEscalationHandlers,
   attachMonitorNotificationHandler,
   attachPageUpdateHandlers,
@@ -33,7 +34,8 @@ export type Lane =
   | "webhooks"
   | "ingest"
   | "escalations"
-  | "escalation_deliveries";
+  | "escalation_deliveries"
+  | "domains";
 export type WorkflowsOutbox = Outbox<Lane>;
 
 /**
@@ -45,7 +47,8 @@ export type WorkflowsOutbox = Outbox<Lane>;
  * for the rows it writes. `webhooks` carries both the webhook-event fan-out and
  * the deliveries it writes, and POSTs to customer URLs like `hooks`.
  * `escalations` polls for step transitions and wakes `escalation_deliveries`
- * for immediate fan-out.
+ * for immediate fan-out. `domains` polls slowly: its rows are written by the
+ * Stripe webhook when a workspace resubscribes, and each is a call to Vercel.
  */
 export const LANES = {
   alerts: { batch: 20, concurrency: 5, pollMs: 5_000 },
@@ -56,6 +59,7 @@ export const LANES = {
   ingest: { batch: 20, concurrency: 5, pollMs: 5_000 },
   escalations: { batch: 20, concurrency: 5, pollMs: 5_000 },
   escalation_deliveries: { batch: 50, concurrency: 10, pollMs: 5_000 },
+  domains: { batch: 5, concurrency: 2, pollMs: 30_000 },
 } satisfies Record<Lane, LaneConfig>;
 
 /**
@@ -79,6 +83,7 @@ export function initOutbox(db: OutboxDb): WorkflowsOutbox {
   attachWebhookHandlers(instance);
   attachAlertEventHandler(instance);
   attachEscalationHandlers(instance);
+  attachDomainReconnectHandler(instance);
   return instance;
 }
 

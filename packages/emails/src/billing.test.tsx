@@ -414,7 +414,7 @@ describe("after the grace period", () => {
     };
     const html = await render(<PlanRestoredEmail {...props} />);
     expect(html).toContain("11 monitors");
-    expect(html).toContain("Custom domain reconnected");
+    expect(html).toContain("Custom domain reconnecting");
     expect(html).not.toContain("SAML SSO");
     expect(html).not.toContain("Left for you to do");
     expect(planRestoredSubject(props)).not.toContain("left to do");

@@ -28,6 +28,11 @@ const envSchema = z.object({
   STALE_CHECK_MS: z.coerce.number().prefault(600_000),
   OUTBOX_DEADLINE_MS: z.coerce.number().prefault(300_000),
   NOTIFICATION_TIMEOUT_MS: z.coerce.number().prefault(10_000),
+  // The status-page project's domains, for the custom-domain reconnect. Empty
+  // values make each reconnect fail and retry, then dead-letter.
+  VERCEL_AUTH_BEARER_TOKEN: z.string().prefault(""),
+  PROJECT_ID_VERCEL: z.string().prefault(""),
+  TEAM_ID_VERCEL: z.string().prefault(""),
 });
 
 export type WorkflowsEnv = z.infer<typeof envSchema>;

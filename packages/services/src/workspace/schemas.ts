@@ -105,6 +105,15 @@ export type RestoreDowngradedWorkspaceInput = z.infer<
   typeof RestoreDowngradedWorkspaceInput
 >;
 
+export const ReconnectCustomDomainInput = z.object({
+  workspaceId: z.number().int(),
+  pageId: z.number().int(),
+  domain: z.string().min(1),
+});
+export type ReconnectCustomDomainInput = z.infer<
+  typeof ReconnectCustomDomainInput
+>;
+
 export const TrimExpiredDowngradeInput = z.object({
   workspaceId: z.number().int(),
   now: z.date().optional(),
