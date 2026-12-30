@@ -7,6 +7,11 @@ import type { Workspace } from "../types";
 import { getAuditLogTool, listAuditLogsTool } from "./audit";
 import { getContentPageTool, searchContentTool } from "./content";
 import { getDocPageTool, searchDocsTool } from "./docs";
+import {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
 import { getEventTool, listEventsTool, listEventTypesTool } from "./event";
 import {
   addIncidentNoteTool,
@@ -86,6 +91,11 @@ import { getWorkspaceTool } from "./workspace";
 export { getAuditLogTool, listAuditLogsTool } from "./audit";
 export { getContentPageTool, searchContentTool } from "./content";
 export { getDocPageTool, searchDocsTool } from "./docs";
+export {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
 export { getEventTool, listEventsTool, listEventTypesTool } from "./event";
 export {
   addIncidentNoteTool,
@@ -234,6 +244,9 @@ export const agentTools = {
   get_monitor_summary: getMonitorSummaryTool,
   list_response_logs: listResponseLogsTool,
   get_response_log: getResponseLogTool,
+  list_environment_variables: listEnvironmentVariablesTool,
+  create_environment_variable: createEnvironmentVariableTool,
+  update_environment_variable: updateEnvironmentVariableTool,
   list_notifications: listNotificationsTool,
   list_event_types: listEventTypesTool,
   list_events: listEventsTool,

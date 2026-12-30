@@ -114,6 +114,14 @@ export type ToolRendererRegistry = {
   [N in AgentToolName]: ToolRenderer<N>;
 };
 
+// The value stays off the card: it is a secret the user already typed.
+function environmentVariableChanges(key: string): ChangeRow[] {
+  return [
+    { field: "key", after: key },
+    { field: "value", after: "(hidden)" },
+  ];
+}
+
 export const toolRenderers: ToolRendererRegistry = {
   // ── Read tools ───────────────────────────────────────────────
   list_status_pages: {
@@ -403,6 +411,23 @@ export const toolRenderers: ToolRendererRegistry = {
       <ResultTable {...listNotificationsTable(output)} />
     ),
     summary: (o) => itemsCountSummary(o.items),
+  },
+  list_environment_variables: {
+    summary: (o) => itemsCountSummary(o.items),
+  },
+  create_environment_variable: {
+    renderDraft: (input) => environmentVariableChanges(input.key),
+    renderResult: ({ input }) => (
+      <ChangesTable changes={environmentVariableChanges(input.key)} />
+    ),
+    summary: (o) => `created ${o.key}`,
+  },
+  update_environment_variable: {
+    renderDraft: (input) => environmentVariableChanges(input.key),
+    renderResult: ({ input }) => (
+      <ChangesTable changes={environmentVariableChanges(input.key)} />
+    ),
+    summary: (o) => `updated ${o.key}`,
   },
   list_private_locations: {
     renderResult: ({ output }) => (

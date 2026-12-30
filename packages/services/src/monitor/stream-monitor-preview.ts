@@ -5,8 +5,10 @@ import { z } from "zod";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { InternalServiceError } from "../errors";
+import { isFeatureEnabled } from "../features";
 import { getMonitorInWorkspace } from "./internal";
 import { type CheckResult, parseStoredHeaders, probeRegion } from "./probe";
+import { resolveProbeTarget } from "./probe-variables";
 
 export type {
   CheckResult,
@@ -43,27 +45,37 @@ export async function* streamMonitorPreview(args: {
     workspaceId: ctx.workspace.id,
   });
 
-  const headers = parseStoredHeaders(monitor.headers);
-
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
     throw new InternalServiceError("CRON_SECRET is not set");
   }
 
+  const target = await resolveProbeTarget({
+    db: tx,
+    workspaceId: ctx.workspace.id,
+    jobType: monitor.jobType,
+    target: {
+      url: monitor.url,
+      headers: parseStoredHeaders(monitor.headers),
+      body: monitor.body ?? undefined,
+    },
+  });
+
   // Skip deprecated regions — fly (and other providers) no longer run
   // machines there, so probes time out and produce noise rows. Mirrors
   // the existing `pickDefaultRegions` filter in `internal.ts`.
+  const gcpEnabled = isFeatureEnabled(ctx.workspace, "gcp-regions");
   const activeRegions = ALL_REGIONS.filter(
-    (region) => !regionDict[region].deprecated,
+    (region) =>
+      !regionDict[region].deprecated &&
+      (gcpEnabled || regionDict[region].provider !== "gcp"),
   );
 
   const promises: Promise<CheckResult>[] = activeRegions.map((region) =>
     probeRegion({
       region: region as Region,
-      url: monitor.url,
       method: monitor.method ?? "GET",
-      headers,
-      body: monitor.body ?? undefined,
+      ...target,
       cronSecret,
     }),
   );

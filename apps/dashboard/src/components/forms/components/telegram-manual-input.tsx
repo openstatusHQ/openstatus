@@ -32,7 +32,7 @@ export function TelegramManualInput({
       name="data.chatId"
       render={({ field }) => (
         <FormItem>
-          <FormLabel>Telegram Chat ID</FormLabel>
+          <FormLabel>Telegram chat ID</FormLabel>
           <FormControl>
             <Input placeholder="1234567890" {...field} />
           </FormControl>

@@ -27,7 +27,7 @@ Use the default `openstatus` client and pass headers on each call.
 import { openstatus } from "@openstatus/sdk-node";
 
 const headers = {
-  "x-openstatus-key": process.env.OPENSTATUS_API_KEY,
+  "x-openstatus-key": `${process.env.OPENSTATUS_API_KEY}`,
 };
 
 await openstatus.monitor.v1.MonitorService.listMonitors({}, { headers });

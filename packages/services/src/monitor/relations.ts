@@ -53,7 +53,7 @@ export async function updateMonitorSchedulingRegions(args: {
     }
     const regions = dropStoredRetiredRegions(input.regions, existing.regions);
     assertSchedulingWithinPlan(
-      ctx.workspace.limits,
+      ctx.workspace,
       { periodicity: input.periodicity, regions },
       existing.regions,
     );

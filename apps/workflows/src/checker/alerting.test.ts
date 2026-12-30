@@ -305,4 +305,38 @@ describe("triggerNotifications with multiple providers", () => {
     const providers = result.map((r) => r.provider).sort();
     expect(providers).toEqual(["discord", "slack"]);
   });
+
+  test("sends to every channel before writing the audit log", async () => {
+    const { id: monitorId } = await createMonitor(workspaceId);
+    for (const provider of ["slack", "discord"] as const) {
+      const { id } = await createNotification(workspaceId, {
+        provider,
+        data: JSON.stringify({ [provider]: "https://example.com/hook" }),
+      });
+      await linkNotificationToMonitor(id, monitorId);
+    }
+    const calls: string[] = [];
+    mockSlackSendAlert.mockImplementation(async () => {
+      calls.push("slack");
+    });
+    mockDiscordSendAlert.mockImplementation(async () => {
+      calls.push("discord");
+    });
+    stubs.push(
+      stubPublishAuditLog(() => {
+        calls.push("audit");
+        return Promise.reject(new Error("tinybird down"));
+      }),
+    );
+
+    const result = await triggerNotifications({
+      monitorId: String(monitorId),
+      notifType: "alert",
+      cronTimestamp: 9100003,
+    });
+
+    expect(result).toHaveLength(2);
+    expect(calls.slice(0, 2).sort()).toEqual(["discord", "slack"]);
+    expect(calls.slice(2)).toEqual(["audit", "audit"]);
+  });
 });

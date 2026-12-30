@@ -31,6 +31,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
+import { isFeatureEnabled } from "../features";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { toBase64Url } from "../oauth/crypto";
 import type { Workspace } from "../types";
@@ -280,10 +281,11 @@ export function pickDefaultRegions(workspace: Workspace): {
   const selectable =
     workspace.plan === "free" ? freeFlyRegions : monitorRegions;
   const count = workspace.plan === "free" ? 4 : 6;
+  const gcpEnabled = isFeatureEnabled(workspace, "gcp-regions");
   const regions = [...selectable]
     .filter((r) => {
-      const deprecated = regionDict[r].deprecated;
-      return !deprecated;
+      const info = regionDict[r];
+      return !info.deprecated && (gcpEnabled || info.provider !== "gcp");
     })
     .sort(() => 0.5 - Math.random())
     .slice(0, count);
@@ -314,6 +316,25 @@ export function dropStoredRetiredRegions(
   );
 }
 
+/** The `timeout` column's default: what a monitor created without one gets. */
+const DEFAULT_TIMEOUT_MS = 45_000;
+
+/**
+ * A check slower than `timeout` fails, so a higher degraded threshold is never
+ * reached. `timeout` left `undefined` means the column default.
+ */
+export function assertDegradedWithinTimeout(args: {
+  timeout?: number;
+  degradedAfter?: number | null;
+}) {
+  const timeout = args.timeout ?? DEFAULT_TIMEOUT_MS;
+  if (args.degradedAfter != null && args.degradedAfter > timeout) {
+    throw new ValidationError(
+      `Degraded threshold (${args.degradedAfter}ms) cannot be higher than the timeout (${timeout}ms)`,
+    );
+  }
+}
+
 /**
  * Enforce the plan's periodicity, region-count and region-access limits on
  * a monitor's scheduling. Shared by every path that writes them so a clone
@@ -328,10 +349,11 @@ export function dropStoredRetiredRegions(
  * against `max-regions`.
  */
 export function assertSchedulingWithinPlan(
-  limits: Workspace["limits"],
+  workspace: Pick<Workspace, "id" | "limits">,
   scheduling: { periodicity?: string; regions?: ReadonlyArray<string> },
   storedRegions = "",
 ): void {
+  const { limits } = workspace;
   const { periodicity, regions } = scheduling;
   if (
     periodicity !== undefined &&
@@ -346,6 +368,16 @@ export function assertSchedulingWithinPlan(
     throw new LimitExceededError("max-regions", limits["max-regions"]);
   }
   const stored = new Set<string>(uniqueRegions(storedRegions));
+  if (
+    !isFeatureEnabled(workspace, "gcp-regions") &&
+    regions.some(
+      (r) =>
+        !stored.has(r) &&
+        regionDict[r as keyof typeof regionDict]?.provider === "gcp",
+    )
+  ) {
+    throw new ForbiddenError("Feature not enabled: gcp-regions");
+  }
   if (
     !regions.every(
       (r) =>

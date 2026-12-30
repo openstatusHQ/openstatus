@@ -104,7 +104,7 @@ export function FormNotifiers({
                 name="notifiers"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabelLarge>List of Notifications</FormLabelLarge>
+                    <FormLabelLarge>List of notifications</FormLabelLarge>
                     <FormControl>
                       <OptionList
                         noun="notifications"
@@ -135,7 +135,7 @@ export function FormNotifiers({
             )}
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

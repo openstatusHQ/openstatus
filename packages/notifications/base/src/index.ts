@@ -1,6 +1,7 @@
 // Types
 export type {
   NotificationContext,
+  EscalationNotificationContext,
   FormattedMessageData,
   NotificationType,
 } from "./types";

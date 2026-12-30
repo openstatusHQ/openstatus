@@ -26,14 +26,28 @@ import {
 } from "@/components/content/form/card";
 import { FormRoot } from "@/components/content/form/layout";
 import { FormItemPlaced } from "@/components/content/form/monitor";
+import { errorMessage } from "@/lib/trpc/error";
 
 const DEGRADED = 30_000;
 const TIMEOUT = 45_000;
 
-const schema = z.object({
-  degradedAfter: z.coerce.number<number>().optional(),
-  timeout: z.coerce.number<number>(),
-});
+// A check that takes longer than the timeout fails, so a degraded threshold
+// above it would never be reached. The service rejects it too.
+export const responseTimeSchema = z
+  .object({
+    degradedAfter: z.coerce.number<number>().optional(),
+    timeout: z.coerce.number<number>(),
+  })
+  .refine(
+    (values) =>
+      values.degradedAfter === undefined ||
+      values.degradedAfter <= values.timeout,
+    {
+      path: ["degradedAfter"],
+      message: "Degraded cannot be higher than the timeout.",
+    },
+  );
+const schema = responseTimeSchema;
 
 type FormValues = z.input<typeof schema>;
 
@@ -63,7 +77,8 @@ export function FormResponseTime({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",
-          error: "Failed to save",
+          // the service says why, e.g. a threshold above the timeout
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -81,7 +96,7 @@ export function FormResponseTime({
       >
         <FormCard id="response-time">
           <FormCardHeader>
-            <FormCardTitle>Response Time Thresholds</FormCardTitle>
+            <FormCardTitle>Response time thresholds</FormCardTitle>
             <FormCardDescription>
               Configure your degraded and timeout thresholds.
             </FormCardDescription>
@@ -121,7 +136,7 @@ export function FormResponseTime({
             />
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

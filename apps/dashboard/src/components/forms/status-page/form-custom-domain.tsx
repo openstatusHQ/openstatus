@@ -104,7 +104,7 @@ export function FormCustomDomain({
         <FormCard id="custom-domain">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
-            <FormCardTitle>Custom Domain</FormCardTitle>
+            <FormCardTitle>Custom domain</FormCardTitle>
             <FormCardDescription>
               Use your own domain for your status page.
             </FormCardDescription>
@@ -147,12 +147,13 @@ export function FormCustomDomain({
                 rel="noreferrer"
                 target="_blank"
               >
-                Custom Domain
+                custom domain
               </Link>
               .
             </FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="custom-domain"
                 type="button"
@@ -168,12 +169,13 @@ export function FormCustomDomain({
                 <ButtonDesktopOnly
                   type="button"
                   variant="ghost"
+                  size="sm"
                   disabled={isPending || isLoading}
                   onClick={refresh}
                 >
-                  {isLoading ? "Refreshing..." : "Refresh Configuration"}
+                  {isLoading ? "Refreshing..." : "Refresh configuration"}
                 </ButtonDesktopOnly>
-                <Button type="submit" disabled={isPending}>
+                <Button size="sm" type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>
               </Stack>

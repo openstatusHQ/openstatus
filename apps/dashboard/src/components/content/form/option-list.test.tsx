@@ -98,11 +98,11 @@ describe("OptionList", () => {
   });
 
   it("offers a search only for a long list", () => {
-    expect(render()).not.toContain('type="search"');
+    expect(render()).not.toContain('data-slot="search-field"');
     const many = Array.from({ length: 9 }, (_, i) => ({
       id: i,
       label: `Monitor ${i}`,
     }));
-    expect(render({ items: many })).toContain('type="search"');
+    expect(render({ items: many })).toContain('data-slot="search-field"');
   });
 });

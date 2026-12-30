@@ -145,6 +145,20 @@ describe("StatuspageClient", () => {
     expect(incidents[0].incident_updates?.[0].status).toBe("unknown");
   });
 
+  test("getSubscribers reads every page, starting at page 0", async () => {
+    const all = Array.from({ length: 150 }, (_, i) => ({
+      ...MOCK_SUBSCRIBERS[0],
+      id: `sp_sub_${i}`,
+    }));
+    globalThis.fetch = vi.fn((url: string) => {
+      const page = Number(new URL(url).searchParams.get("page"));
+      const rows = all.slice(page * 100, (page + 1) * 100);
+      return Promise.resolve(new Response(JSON.stringify(rows)));
+    }) as unknown as typeof globalThis.fetch;
+    const subscribers = await client.getSubscribers("sp_page_001");
+    expect(subscribers).toEqual(all);
+  });
+
   test("getSubscribers accepts teams subscribers", async () => {
     mockFetchPaginated([{ ...MOCK_SUBSCRIBERS[2], mode: "teams" }]);
     const subscribers = await client.getSubscribers("sp_page_001");

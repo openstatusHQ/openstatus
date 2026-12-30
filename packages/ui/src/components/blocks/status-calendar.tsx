@@ -74,12 +74,11 @@ export interface StatusCalendarProps {
   /** 0 = Sunday, 1 = Monday. Mockup shows Monday. */
   weekStartsOn?: 0 | 1;
   /**
-   * Treat the calendar as status history: render days after the latest event
-   * (or today, whichever is later) as disabled. Days up to and including that
-   * boundary — including scheduled future events — stay interactive. Forward
-   * navigation is still capped at the latest event's month. Defaults to false.
+   * The days covered, both ends inclusive; the rest are dimmed and navigation
+   * stops at each end. `from` omitted: no lower bound. `to` omitted: today, or
+   * the latest marker when that is later.
    */
-  disableFuture?: boolean;
+  range?: { from?: Date; to?: Date };
   className?: string;
   /** Calendar header label on the left side of the chrome. */
   title?: ReactNode;
@@ -153,7 +152,7 @@ export function StatusCalendar({
   defaultMonth,
   onMonthChange,
   weekStartsOn = 1,
-  disableFuture = false,
+  range,
   className,
   title,
   locale,
@@ -202,29 +201,21 @@ export function StatusCalendar({
     return map;
   }, [visibleMarkers]);
 
-  // Cap forward navigation at the latest month that has a marker (or the
-  // current month, whichever is later). Prevents browsing into empty future
-  // months when no maintenance/event is scheduled.
-  const maxMonth = useMemo(() => {
-    const today = startOfMonth(new Date());
-    return visibleMarkers.reduce((acc, m) => {
-      const mm = startOfMonth(m.date);
-      return mm.getTime() > acc.getTime() ? mm : acc;
-    }, today);
-  }, [visibleMarkers]);
-  const canGoNext = currentMonth.getTime() < maxMonth.getTime();
-
-  // Status-history cutoff: disable days strictly after the latest event (or
-  // today, whichever is later) so the empty trailing future is blocked while
-  // scheduled future events stay reachable. Null = no blocking.
+  // Timestamps, so a `range` object built on every render does not rebuild
+  // the day cells.
+  const rangeFrom = range?.from ? startOfDay(range.from).getTime() : null;
+  const rangeTo = range?.to ? startOfDay(range.to).getTime() : null;
+  const minDay = rangeFrom;
   const maxDay = useMemo(() => {
-    if (!disableFuture) return null;
-    const today = startOfDay(new Date());
-    return visibleMarkers.reduce((acc, m) => {
-      const d = startOfDay(m.date);
-      return d.getTime() > acc.getTime() ? d : acc;
-    }, today);
-  }, [visibleMarkers, disableFuture]);
+    if (rangeTo !== null) return rangeTo;
+    return visibleMarkers.reduce(
+      (acc, m) => Math.max(acc, startOfDay(m.date).getTime()),
+      startOfDay(new Date()).getTime(),
+    );
+  }, [visibleMarkers, rangeTo]);
+  const canGoNext = currentMonth.getTime() < startOfMonth(maxDay).getTime();
+  const canGoPrevious =
+    minDay === null || currentMonth.getTime() > startOfMonth(minDay).getTime();
 
   // Open state lives at the parent so the popover survives DayPicker remounts.
   // Interaction model mirrors `status-bar.tsx` (hover on non-touch, tap pins).
@@ -337,6 +328,7 @@ export function StatusCalendar({
         onClose={close}
         renderMarkerRowRef={renderMarkerRowRef}
         renderDayCardRef={renderDayCardRef}
+        minDay={minDay}
         maxDay={maxDay}
       />
     ),
@@ -350,6 +342,7 @@ export function StatusCalendar({
       close,
       handleFocus,
       handleBlur,
+      minDay,
       maxDay,
     ],
   );
@@ -373,6 +366,7 @@ export function StatusCalendar({
             size="icon"
             className="size-7"
             aria-label="Previous month"
+            disabled={!canGoPrevious}
             onClick={() => setMonth(subMonths(currentMonth, 1))}
           >
             <ChevronLeft className="size-4" />
@@ -444,8 +438,10 @@ interface CalendarDayProps extends DayProps {
     ((marker: StatusCalendarMarker) => ReactNode) | undefined
   >;
   renderDayCardRef: RefObject<((date: Date) => ReactNode) | undefined>;
-  /** Days strictly after this are disabled; null disables blocking entirely. */
-  maxDay: Date | null;
+  /** Days before this are disabled; null, there is no lower bound. */
+  minDay: number | null;
+  /** Days after this are disabled. */
+  maxDay: number;
 }
 
 const CalendarDay = forwardRef<HTMLElement, CalendarDayProps>(
@@ -465,6 +461,7 @@ const CalendarDay = forwardRef<HTMLElement, CalendarDayProps>(
       onClose,
       renderMarkerRowRef,
       renderDayCardRef,
+      minDay,
       maxDay,
     },
     forwardedRef,
@@ -487,9 +484,9 @@ const CalendarDay = forwardRef<HTMLElement, CalendarDayProps>(
       );
     }
 
-    // Past the status-history cutoff: render a dimmed, non-interactive cell.
-    const isBlocked =
-      maxDay !== null && startOfDay(date).getTime() > maxDay.getTime();
+    // Outside the covered range: render a dimmed, non-interactive cell.
+    const day = startOfDay(date).getTime();
+    const isBlocked = day > maxDay || (minDay !== null && day < minDay);
     if (isBlocked) {
       return (
         <div

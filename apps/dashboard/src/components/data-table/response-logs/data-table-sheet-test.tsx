@@ -39,7 +39,7 @@ export function DataTableSheetTest({
       {/* NOTE: we are using onCloseAutoFocus to reset with a delay to avoid abrupt closing of the sheet */}
       <DataTableSheetContent width="lg" onCloseAutoFocus={onClose}>
         <DataTableSheetHeader inset="table">
-          <DataTableSheetTitle>Test Result</DataTableSheetTitle>
+          <DataTableSheetTitle>Test result</DataTableSheetTitle>
         </DataTableSheetHeader>
         <DataTableBasics data={_data} />
       </DataTableSheetContent>

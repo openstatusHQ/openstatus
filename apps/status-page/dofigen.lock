@@ -28,7 +28,6 @@ effective: |
         org.opencontainers.image.base.digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
       workdir: /app
       env:
-        OPENPANEL_CLIENT_SECRET: test
         DATABASE_URL: http://libsql:8080
         CRON_SECRET: test
         UPSTASH_REDIS_REST_URL: https://test.upstash.io
@@ -36,7 +35,6 @@ effective: |
         NEXT_PUBLIC_URL: http://localhost:3002
         PNPM_HOME: /pnpm
         DATABASE_AUTH_TOKEN: test
-        NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
         TEAM_ID_VERCEL: test
         UNKEY_API_ID: test
         PROJECT_ID_VERCEL: test
@@ -102,7 +100,7 @@ effective: |
     chmod: '555'
   - fromBuilder: builder
     paths:
-    - /app/node_modules/
+    - /app/apps/status-page/.next/standalone/node_modules/
     target: /app/node_modules/
   - fromBuilder: builder
     paths:
@@ -136,7 +134,7 @@ images:
           digest: sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 resources:
   dofigen.yml:
-    hash: b437fe8dee3c2f2316613dddbd208efea26ed2981038fa3f94a92b5b11b7e63a
+    hash: 6e3746d89805814fc400f54d08d59b7e43272e27b911d99a5ca7729a7efdcd7a
     content: |
       builders:
         # Stage 1: collect every workspace manifest (package.json) into a tree that only
@@ -190,12 +188,10 @@ resources:
             # Build-time environment variables (placeholder values, overwritten by .env.docker at runtime)
             DATABASE_URL: http://libsql:8080
             DATABASE_AUTH_TOKEN: test
-            NEXT_PUBLIC_OPENPANEL_CLIENT_ID: test
             NEXT_PUBLIC_URL: http://localhost:3002
             TEAM_ID_VERCEL: test
             PROJECT_ID_VERCEL: test
             VERCEL_AUTH_BEARER_TOKEN: test
-            OPENPANEL_CLIENT_SECRET: test
             RESEND_API_KEY: test
             UPSTASH_REDIS_REST_URL: https://test.upstash.io
             UPSTASH_REDIS_REST_TOKEN: test
@@ -221,9 +217,9 @@ resources:
           source: /app/apps/status-page/.next/standalone/apps/status-page/
           target: ./
           chmod: "555"
-        # Copy root node_modules (required for pnpm symlinks)
+        # Copy the node_modules that Next.js traced (target of the pnpm symlinks)
         - fromBuilder: builder
-          source: /app/node_modules/
+          source: /app/apps/status-page/.next/standalone/node_modules/
           target: /app/node_modules/
         # Copy static assets
         - fromBuilder: builder

@@ -16,6 +16,9 @@ import { type VariantProps, cva } from "class-variance-authority";
 import { format, startOfDay } from "date-fns";
 import { useId } from "react";
 
+import { useHydrated } from "@/hooks/use-hydrated";
+import { formatDateTimeWithYear } from "@/lib/formatter";
+
 const triggerVariants = cva("justify-start font-normal", {
   variants: {
     width: {
@@ -31,6 +34,8 @@ type DateTimePickerProps = {
   /** Bounds, inclusive; a picked time is clamped into them. */
   min?: Date;
   max?: Date;
+  /** Where the popover opens; left of the trigger by default, below on phones. */
+  side?: "bottom" | "left";
 } & VariantProps<typeof triggerVariants> &
   Omit<React.ComponentProps<typeof Button>, "value" | "onChange">;
 
@@ -48,10 +53,14 @@ export function DateTimePicker({
   className,
   width,
   size = "sm",
+  side = "left",
   ...props
 }: DateTimePickerProps) {
   const mobile = useIsMobile();
   const id = useId();
+  // The server has another timezone, and a `value` of now can cross a minute
+  // before the page hydrates: hold the space until the browser can format it.
+  const hydrated = useHydrated();
 
   /** Clamps into the bounds and reports a change; returns what was applied. */
   function commit(next: Date) {
@@ -71,14 +80,19 @@ export function DateTimePicker({
           className={cn(triggerVariants({ width }), className)}
           {...props}
         >
-          {format(value, "PP, h:mm a")}
+          {hydrated ? (
+            formatDateTimeWithYear(value)
+          ) : (
+            <span className="invisible">Dec 00, 0000 00:00</span>
+          )}
           <CalendarIcon className="text-muted-foreground ml-auto" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         className="pointer-events-auto w-auto p-0"
         align="start"
-        side={mobile ? "bottom" : "left"}
+        side={mobile ? "bottom" : side}
+        collisionPadding={8}
       >
         <Calendar
           mode="single"

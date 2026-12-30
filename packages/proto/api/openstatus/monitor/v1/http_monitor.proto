@@ -64,7 +64,6 @@ message HTTPMonitor {
     (buf.validate.field).string = {
       min_len: 1
       max_len: 2048
-      uri: true
     },
     (gnostic.openapi.v3.property) = {example: {yaml: "https://api.example.com/health"}}
   ];
@@ -129,7 +128,7 @@ message HTTPMonitor {
 
   // Geographic regions to run checks from.
   repeated Region regions = 18 [(buf.validate.field).repeated = {
-    max_items: 28
+    max_items: 43
     items: {
       enum: {
         not_in: [0]

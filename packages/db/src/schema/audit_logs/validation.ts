@@ -276,6 +276,31 @@ const playbookActions = [
   action("playbook.delete", "playbook", intId),
 ] as const;
 
+const alertSourceActions = [
+  action("alert_source.create", "alert_source", intId),
+  action("alert_source.update", "alert_source", intId),
+  action("alert_source.delete", "alert_source", intId),
+] as const;
+
+// `update` covers a resolve, by the sender or by expiry; nothing deletes one.
+const alertRecordActions = [
+  action("alert.create", "alert", intId),
+  action("alert.update", "alert", intId),
+] as const;
+
+// Only replays: a received event is the source's own log and carries no actor.
+const alertEventActions = [
+  action("alert_event.create", "alert_event", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
+const environmentVariableActions = [
+  action("environment_variable.create", "environment_variable", intId),
+  action("environment_variable.update", "environment_variable", intId),
+  action("environment_variable.delete", "environment_variable", intId),
+] as const;
+
 const privateLocationActions = [
   action("private_location.create", "private_location", intId, {
     optionalMetadata: true,
@@ -296,6 +321,21 @@ const ssoActions = [
     optionalMetadata: true,
   }),
   action("workspace_sso.delete", "workspace_sso", intId, {
+    optionalMetadata: true,
+  }),
+] as const;
+
+const escalationPathActions = [
+  action("escalation_path.create", "escalation_path", intId),
+  action("escalation_path.update", "escalation_path", intId),
+  action("escalation_path.delete", "escalation_path", intId),
+] as const;
+
+const escalationRunActions = [
+  action("escalation_run.create", "escalation_run", intId, {
+    optionalMetadata: true,
+  }),
+  action("escalation_run.update", "escalation_run", intId, {
     optionalMetadata: true,
   }),
 ] as const;
@@ -329,7 +369,13 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...privateLocationActions,
   ...monitorMaintenanceWindowActions,
   ...playbookActions,
+  ...alertSourceActions,
+  ...alertRecordActions,
+  ...alertEventActions,
+  ...environmentVariableActions,
   ...ssoActions,
+  ...escalationPathActions,
+  ...escalationRunActions,
 ]);
 
 /**

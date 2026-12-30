@@ -145,7 +145,7 @@ export function FormMsTeams({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -159,7 +159,7 @@ export function FormMsTeams({
             name="data.webhookUrl"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Microsoft Teams Workflow URL</FormLabel>
+                <FormLabel>Microsoft Teams workflow URL</FormLabel>
                 <FormControl>
                   <Input
                     placeholder="https://prod-00.westeurope.logic.azure.com:443/workflows/..."
@@ -181,7 +181,7 @@ export function FormMsTeams({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

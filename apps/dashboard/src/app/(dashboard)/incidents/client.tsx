@@ -6,6 +6,7 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { CreateButton } from "@/components/common/button/create";
 import {
   Activity,
   ActivityEmpty,
@@ -114,9 +115,7 @@ export function Client() {
           </SectionHeader>
           <SectionHeaderActions>
             <DeclareIncidentButton>
-              <Button data-section="action" size="sm">
-                Declare incident
-              </Button>
+              <CreateButton>Create incident</CreateButton>
             </DeclareIncidentButton>
           </SectionHeaderActions>
         </SectionHeaderRow>
@@ -184,15 +183,14 @@ export function Client() {
             <EmptyStateMedia>
               <Incident />
             </EmptyStateMedia>
-            <EmptyStateTitle>No incidents declared</EmptyStateTitle>
+            <EmptyStateTitle>No incidents yet</EmptyStateTitle>
             <EmptyStateDescription>
-              A declared incident keeps the timeline your team builds while
-              responding. Nothing here is public: a status report is what tells
-              your users.
+              An incident keeps the timeline your team builds while responding.
+              Nothing here is public: a status report is what tells your users.
             </EmptyStateDescription>
             <EmptyStateActions>
               <DeclareIncidentButton>
-                <Button size="sm">Declare incident</Button>
+                <Button size="sm">Create incident</Button>
               </DeclareIncidentButton>
               <Button size="sm" variant="outline" asChild>
                 <Link href="/status-pages">Pick a status page</Link>

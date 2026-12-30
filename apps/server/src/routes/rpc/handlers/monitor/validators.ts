@@ -3,6 +3,7 @@ import { monitorPeriodicity } from "@openstatus/db/src/schema/constants";
 import { monitorMethods } from "@openstatus/db/src/schema/monitors/constants";
 import type { Periodicity, Region } from "@openstatus/proto/monitor/v1";
 import type { UpdateMonitorConfigInput } from "@openstatus/services/monitor";
+import { hasVariable } from "@openstatus/utils";
 
 import {
   MONITOR_DEFAULTS,
@@ -81,7 +82,7 @@ const MONITOR_BOUNDS = {
   timeoutMaxMs: 300_000,
   degradedAtMaxMs: 300_000,
   retryMax: 10,
-  regionsMaxItems: 28,
+  regionsMaxItems: 43,
   serviceMaxLen: 512,
   // gRPC dials a host:port; a portless target or one carrying a scheme cannot
   // be dialled and would surface as a bare UNAVAILABLE.
@@ -143,7 +144,9 @@ export function validateMonitorPatchBounds(
   if (opts.jobType === "grpc" && target !== undefined && target !== "") {
     if (!MONITOR_BOUNDS.hostPortPattern.test(target)) {
       invalidArgument(
-        "monitor.uri: must match the host:port format [string.pattern]",
+        hasVariable(target.slice(target.lastIndexOf(":") + 1))
+          ? "monitor.uri: the port must be a number; a {{KEY}} placeholder is allowed in the host only [string.pattern]"
+          : "monitor.uri: must match the host:port format [string.pattern]",
       );
     }
   }

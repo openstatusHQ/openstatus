@@ -8,35 +8,15 @@ import {
   createMonitor,
   createTestWorkspace,
 } from "@openstatus/db/src/test/factories";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  test,
-  type MockInstance,
-  vi,
-} from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { stubPublishAuditLog } from "../test/stub-audit-log";
-import { checkerAudit } from "../utils/audit-log";
 import { openIncident, resolveIncident } from "./incident-utils";
 
 let workspaceId: number;
-let publish: MockInstance;
 
 beforeAll(async () => {
   const { workspace } = await createTestWorkspace();
   workspaceId = workspace.id;
-});
-
-beforeEach(() => {
-  publish = stubPublishAuditLog();
-});
-
-afterEach(() => {
-  publish.mockRestore();
 });
 
 afterAll(async () => {
@@ -95,14 +75,13 @@ test("openIncident throws when the monitor's workspace is unknown", async () => 
   ).rejects.toThrow("workspace null not found");
 });
 
-test("resolveIncident auto-resolves, audits, and publishes one event per incident", async () => {
+test("resolveIncident auto-resolves the open incident and audits it", async () => {
   const { id: monitorId } = await createMonitor(workspaceId);
   const { incident } = await openIncident({
     monitorId,
     workspaceId,
     cronTimestamp: 1_800_000_000_000,
   });
-  const publishFn = vi.mocked(checkerAudit.publishAuditLog);
 
   const resolved = await resolveIncident({
     monitorId: String(monitorId),
@@ -117,16 +96,6 @@ test("resolveIncident auto-resolves, audits, and publishes one event per inciden
     ["monitor_incident.create", "checker"],
     ["monitor_incident.update", "checker"],
   ]);
-  expect(publishFn).toHaveBeenCalledTimes(1);
-  expect(publishFn).toHaveBeenCalledWith(
-    expect.objectContaining({
-      action: "incident.resolved",
-      metadata: {
-        cronTimestamp: 1_800_000_120_000,
-        incidentId: incident?.id,
-      },
-    }),
-  );
 });
 
 test("resolveIncident returns nothing when no incident is open", async () => {

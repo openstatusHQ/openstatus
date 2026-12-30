@@ -29,6 +29,10 @@ tags:
     description: |
       Create, update, delete, and query monitors. Supports HTTP, TCP, and DNS monitor types
       with configurable check intervals, regions, assertions, and alerting thresholds.
+  - name: EnvironmentVariableService
+    description: |
+      Store values once per workspace and reference them as {{KEY}} in a monitor's URL,
+      header values and body. The value is filled in when the check runs. One variable per key.
   - name: StatusPageService
     description: |
       Manage public status pages with components, component groups, and email subscribers.

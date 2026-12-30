@@ -9,6 +9,8 @@ import {
   MessageContent,
   MessageMarkdown,
 } from "@/components/content/chat/message";
+import { scrollAppPageToEnd } from "@/hooks/use-app-page-scroller";
+import { formatTimestamp } from "@/lib/formatter";
 
 import { ChatToolPart } from "./chat-tool-part";
 
@@ -18,10 +20,9 @@ type Props = {
 };
 
 export function ChatConversation({ messages, status }: Props) {
-  // No inner overflow container — pin the window itself.
+  // No overflow container of its own: pin the page's scroller.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.scrollTo({ top: document.body.scrollHeight });
+    scrollAppPageToEnd();
   }, [messages, status]);
 
   const last = messages[messages.length - 1];
@@ -41,7 +42,7 @@ export function ChatConversation({ messages, status }: Props) {
       {visibleMessages.map((m, mIdx) => {
         const createdAt = (m as { createdAt?: number }).createdAt;
         const tooltip =
-          createdAt != null ? new Date(createdAt).toLocaleString() : undefined;
+          createdAt != null ? formatTimestamp(new Date(createdAt)) : undefined;
         return (
           // Older persisted rows can have `id: ""` (pre-`generateMessageId`).
           <Message key={m.id || `msg-${mIdx}`} from={m.role} title={tooltip}>

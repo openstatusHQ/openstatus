@@ -2,9 +2,10 @@ export function XIcon(props: React.ComponentProps<"svg">) {
   return (
     <svg
       role="img"
-      viewBox="0 0 24 24"
+      // Simple Icons draw to the edge of the box; the line icons keep a
+      // margin. Padding the box sizes this mark like the icons beside it.
+      viewBox="-2 -2 28 28"
       xmlns="http://www.w3.org/2000/svg"
-      stroke="currentColor"
       fill="currentColor"
       {...props}
     >

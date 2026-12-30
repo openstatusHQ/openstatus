@@ -7,7 +7,6 @@ import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@openstatus/ui/components/ui/command";
@@ -16,6 +15,7 @@ import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { Link } from "@/components/common/link/link";
 import {
   ColorSwatch,
@@ -79,7 +79,7 @@ export function ThemePickerPopover({
       </PopoverTrigger>
       <FormComboboxContent width="default" align="start">
         <Command>
-          <CommandInput placeholder="Search themes..." />
+          <SearchField variant="list" placeholder="Search themes..." />
           <CommandList>
             <CommandEmpty>
               No themes found. Browse{" "}

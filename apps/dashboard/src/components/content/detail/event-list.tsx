@@ -132,7 +132,7 @@ export function EventRowDate({
   );
 }
 
-/** Indicator plus a short label: `● SCHEDULED`, `▮▮▮ MAJOR OUTAGE`. */
+/** Indicator plus a short label: `● Scheduled`, `▮▮▮ Major outage`. */
 export function EventRowStatus({
   className,
   children,
@@ -142,9 +142,10 @@ export function EventRowStatus({
     <div
       data-slot="event-row-status"
       className={cn(
-        "text-muted-foreground flex min-w-0 items-center gap-1.5 font-mono text-xs uppercase",
-        // one line; a long label like "degraded performance" truncates
-        "[&>span:last-child]:truncate",
+        "text-muted-foreground flex min-w-0 items-center gap-1.5 font-mono text-xs",
+        // one line; a long label like "degraded performance" truncates.
+        // Sentence case, whatever case the status arrives in
+        "[&>span:last-child]:truncate [&>span:last-child]:first-letter:uppercase",
         "[grid-area:status]",
         className,
       )}
@@ -282,6 +283,20 @@ export function EventRowMeta({
   );
 }
 
+/** Leads the first meta item while the row is folded, where its actions are hidden. */
+export function EventRowMetaFolded({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="event-row-meta-folded"
+      className={cn("after:mx-1.5 after:content-['·'] @3xl:hidden", className)}
+      {...props}
+    />
+  );
+}
+
 /** Quick actions, wide lists only; the menu carries the same when folded. */
 export function EventRowActions({
   className,
@@ -317,10 +332,7 @@ export function EventRowTag({
   return (
     <Badge
       variant="outline"
-      className={cn(
-        "text-muted-foreground font-mono text-[10px] uppercase",
-        className,
-      )}
+      className={cn("text-muted-foreground font-mono", className)}
       {...props}
     />
   );

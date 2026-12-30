@@ -17,10 +17,15 @@ export const columns: ColumnDef<StatusPage>[] = [
     accessorKey: "title",
     header: "Title",
     cell: ({ row }) => {
+      const icon = row.original.icon;
       return (
         <TableCellLink
           href={`/status-pages/${row.original.id}/status-reports`}
           value={row.getValue("title")}
+          leading={
+            // decorative: the title beside it names the page
+            <TableCellFavicon src={icon ? icon : undefined} alt="" />
+          }
         />
       );
     },
@@ -29,23 +34,6 @@ export const columns: ColumnDef<StatusPage>[] = [
     meta: {
       cellClassName: "max-w-[150px] min-w-max",
     },
-  },
-  {
-    accessorKey: "icon",
-    header: "Favicon",
-    cell: ({ row }) => {
-      const value = row.getValue("icon");
-      if (!value || typeof value !== "string")
-        return <TableCellEmpty>No favicon</TableCellEmpty>;
-      return (
-        <TableCellFavicon
-          src={`${value}`}
-          alt={`Favicon for ${row.getValue("title")}`}
-        />
-      );
-    },
-    enableSorting: false,
-    enableHiding: false,
   },
   {
     accessorKey: "slug",
@@ -72,8 +60,8 @@ export const columns: ColumnDef<StatusPage>[] = [
     header: "Domain",
     cell: ({ row }) => {
       const value = row.getValue("domain");
-      if (typeof value !== "string")
-        return <TableCellEmpty>No domain</TableCellEmpty>;
+      if (!value || typeof value !== "string")
+        return <TableCellEmpty label="No domain" />;
       return <TableCellText value={value} mono />;
     },
     enableSorting: false,

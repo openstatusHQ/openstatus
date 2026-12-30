@@ -1,20 +1,12 @@
 import { sendPlanRestored } from "@openstatus/emails";
 import type { ServiceContext } from "@openstatus/services";
 import {
-  assertCustomDomainAvailable,
-  updatePageCustomDomain,
-} from "@openstatus/services/page";
-import {
   type DowngradeRestore,
   restoreDowngradedWorkspace,
   updateWorkspacePlan,
 } from "@openstatus/services/workspace";
 import type Stripe from "stripe";
 
-import {
-  addDomainToVercel,
-  removeDomainFromVercelIfUnused,
-} from "../../lib/vercel";
 import {
   customerIdOf,
   getBillingRecipients,
@@ -26,8 +18,8 @@ import type { buildLimitsFromSubscription } from "./utils";
 
 /**
  * Write a live subscription to the workspace and undo a downgrade still in its
- * grace period. Throws when a write failed, so that Stripe redelivers; domains
- * and the email run after commit, best-effort.
+ * grace period, custom domains included. Throws when a write failed, so that
+ * Stripe redelivers; the email runs after commit, best-effort.
  */
 export async function applySubscription(args: {
   ctx: ServiceContext;
@@ -59,13 +51,6 @@ export async function applySubscription(args: {
   if (!restored) return;
 
   const ctx: ServiceContext = { ...args.ctx, workspace: restored.workspace };
-  const reconnected: string[] = [];
-  const failed: string[] = [];
-  for (const { pageId, domain } of restored.customDomains) {
-    const ok = await reconnectDomain({ ctx, pageId, domain });
-    (ok ? reconnected : failed).push(domain);
-  }
-
   try {
     await sendPlanRestored({
       to: await getBillingRecipients(
@@ -76,50 +61,16 @@ export async function applySubscription(args: {
       workspaceSlug: ctx.workspace.slug,
       plan: built.plan,
       monitorsResumed: restored.monitorsResumed,
-      customDomains: reconnected,
+      customDomains: restored.customDomains.map((d) => d.domain),
       sso: restored.ssoRestored,
-      leftToDo: leftToDo(restored, failed),
+      leftToDo: leftToDo(restored),
     });
   } catch (err) {
     console.error("Failed to send plan-restored email:", err);
   }
 }
 
-async function reconnectDomain(args: {
-  ctx: ServiceContext;
-  pageId: number;
-  domain: string;
-}): Promise<boolean> {
-  const { ctx, pageId, domain } = args;
-  let added = false;
-  try {
-    // Someone else may have taken it while it was released.
-    await assertCustomDomainAvailable({
-      customDomain: domain,
-      excludePageId: pageId,
-    });
-    await addDomainToVercel(domain);
-    added = true;
-    await updatePageCustomDomain({
-      ctx,
-      input: { id: pageId, customDomain: domain },
-    });
-    return true;
-  } catch (err) {
-    console.error("Failed to reconnect custom domain:", { domain, error: err });
-    if (added) {
-      await removeDomainFromVercelIfUnused(domain).catch((error) =>
-        console.error("Failed to release domain from Vercel:", {
-          domain,
-          error,
-        }),
-      );
-    }
-    return false;
-  }
-}
-
-function leftToDo(restored: DowngradeRestore, failedDomains: string[]) {
+function leftToDo(restored: DowngradeRestore) {
   const lines: string[] = [];
   const paused = restored.monitorsLeftPaused;
   if (paused > 0) {
@@ -127,9 +78,14 @@ function leftToDo(restored: DowngradeRestore, failedDomains: string[]) {
       `${paused} monitor${paused === 1 ? " stays" : "s stay"} paused, as the new plan does not hold more.`,
     );
   }
-  if (failedDomains.length > 0) {
+  if (restored.customDomainsTaken.length > 0) {
     lines.push(
-      `We could not reconnect ${failedDomains.join(", ")}: add it again in the status page settings.`,
+      `We could not reconnect ${restored.customDomainsTaken.join(", ")}: another status page uses it now.`,
+    );
+  }
+  if (restored.customDomainsInvalid.length > 0) {
+    lines.push(
+      `We could not reconnect ${restored.customDomainsInvalid.join(", ")}: set the custom domain again in the status page settings.`,
     );
   }
   if (restored.customDomainsSkipped.length > 0) {

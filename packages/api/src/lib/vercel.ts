@@ -1,4 +1,4 @@
-import { findCustomDomainHolder } from "@openstatus/services/page";
+import { findCustomDomainClaim } from "@openstatus/services/workspace";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -155,20 +155,25 @@ function toDomainError(domain: string, code?: string): TRPCError {
 
 // customDomain has no unique constraint, so another workspace's page may
 // hold the same domain — detaching it from Vercel would take their status
-// page down. Only remove once no page row (minus excludePageId) references it.
+// page down. Only remove once no page row (minus excludePageId) references it,
+// and no workspace in its downgrade grace period is owed it back: a restore
+// writes the domain to the page again without re-adding it here.
 export async function removeDomainFromVercelIfUnused(
   domain: string,
   opts?: { excludePageId?: number },
 ) {
-  const holderPageId = await findCustomDomainHolder({
+  const claim = await findCustomDomainClaim({
     domain,
     excludePageId: opts?.excludePageId,
   });
 
-  if (holderPageId) {
+  if (claim) {
     console.warn("Skipping Vercel domain removal, still in use:", {
       domain,
-      pageId: holderPageId,
+      ...(claim.pageId !== null && { pageId: claim.pageId }),
+      ...(claim.graceWorkspaceId !== null && {
+        graceWorkspaceId: claim.graceWorkspaceId,
+      }),
     });
     return null;
   }

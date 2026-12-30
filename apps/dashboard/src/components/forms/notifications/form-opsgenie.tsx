@@ -155,7 +155,7 @@ export function FormOpsGenie({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -169,7 +169,7 @@ export function FormOpsGenie({
             name="data.apiKey"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>API Key</FormLabel>
+                <FormLabel>API key</FormLabel>
                 <FormControl>
                   <Input placeholder="your-api-key" {...field} />
                 </FormControl>
@@ -210,7 +210,7 @@ export function FormOpsGenie({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

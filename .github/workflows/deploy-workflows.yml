@@ -12,6 +12,7 @@ on:
       - "packages/notifications/**"
       - "packages/outbox/**"
       - "packages/webhook/**"
+      - "packages/alert-adapter/**"
       - "packages/services/**"
       - "packages/subscriptions/**"
       - "package.json"

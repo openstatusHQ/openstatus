@@ -232,7 +232,7 @@ export function mapReportToStatusReport(
   );
 
   const resourceStatuses = new Map<string, StatusReportStatus>();
-  const mappedUpdates = sortedUpdates.map((u) => {
+  const mappedUpdates = sortedUpdates.map((u, index) => {
     for (const resource of u.attributes.affected_resources) {
       resourceStatuses.set(
         resource.status_page_resource_id,
@@ -246,8 +246,12 @@ export function mapReportToStatusReport(
       "monitoring",
       "resolved",
     ];
+    // Without any resource to go by, the report's own state is that of its last update.
     const aggregateStatus =
-      priority.find((status) => statuses.includes(status)) ?? "investigating";
+      priority.find((status) => statuses.includes(status)) ??
+      (index === sortedUpdates.length - 1
+        ? mapReportAggregateState(report.attributes.aggregate_state)
+        : "investigating");
     return {
       status: aggregateStatus,
       message: u.attributes.message ?? "",

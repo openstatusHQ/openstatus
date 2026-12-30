@@ -12,7 +12,9 @@ import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
+import { searchFieldClassName } from "@/components/common/list/search";
 import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
+import { confirmLeave } from "@/hooks/use-unsaved-guard";
 import { cn } from "@/lib/utils";
 
 type NavPeekState = {
@@ -181,9 +183,7 @@ export function NavPeekContent({
       container={container ?? undefined}
       side={isMobile ? "bottom" : "right"}
       align="start"
-      // py-1.5 + 1px border: the search lands on the trigger's row
-      alignOffset={isMobile ? 0 : -7}
-      sideOffset={isMobile ? 4 : 8}
+      sideOffset={4}
       // px-1 + the rows' px-2 puts text 12px in, like the sidebar;
       // 514px is the search plus 13 rows, then the list scrolls
       className={cn(
@@ -231,7 +231,9 @@ export function NavPeekSearch({
       ref={inputRef}
       data-slot="nav-peek-search"
       className={cn(
-        "bg-muted/50 placeholder:text-muted-foreground focus-visible:bg-muted font-commit-mono h-8 shrink-0 rounded-md px-2 text-sm tracking-tight outline-none",
+        searchFieldClassName,
+        "focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:ring-inset",
+        "font-commit-mono h-8 shrink-0 tracking-tight",
         className,
       )}
       {...props}
@@ -276,6 +278,8 @@ export function NavPeekItem({
     <CommandPrimitive.Item
       data-slot="nav-peek-item"
       onSelect={(value) => {
+        // not a link, so the unsaved-changes guard cannot see the click
+        if (!confirmLeave()) return;
         close();
         setOpenMobile(false);
         router.push(href);
@@ -318,6 +322,7 @@ export function NavPeekCreate({
       value={CREATE_VALUE}
       forceMount
       onSelect={(value) => {
+        if (!onPaywall && !confirmLeave()) return;
         close();
         if (onPaywall) {
           // the sidebar sheet stays open on mobile: the dialog renders inside it

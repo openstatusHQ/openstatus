@@ -2,13 +2,9 @@
 
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectItem,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 import {
   parseAsNumberLiteral,
   parseAsStringLiteral,
@@ -16,7 +12,11 @@ import {
 } from "nuqs";
 import { useEffect } from "react";
 
-import { InlineControlButton } from "@/components/common/inline/control";
+import {
+  InlineSelectContent,
+  InlineSelectItem,
+  InlineSelectTrigger,
+} from "@/components/common/inline/control";
 import {
   INTERVALS,
   PERIODS,
@@ -61,21 +61,18 @@ export function DropdownInterval() {
         setInterval(Number(value) as (typeof INTERVALS)[number])
       }
     >
-      <SelectTrigger asChild>
-        <InlineControlButton>
-          <SelectValue />
-        </InlineControlButton>
-      </SelectTrigger>
-      <SelectContent position="item-aligned">
+      <InlineSelectTrigger label="Resolution">
+        <SelectValue />
+      </InlineSelectTrigger>
+      <InlineSelectContent>
         <SelectGroup>
-          <SelectLabel>Resolution</SelectLabel>
           {options.map((item) => (
-            <SelectItem key={item} value={String(item)}>
+            <InlineSelectItem key={item} value={String(item)}>
               {MAPPING[item]}
-            </SelectItem>
+            </InlineSelectItem>
           ))}
         </SelectGroup>
-      </SelectContent>
+      </InlineSelectContent>
     </Select>
   );
 }

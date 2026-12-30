@@ -1,5 +1,6 @@
 "use client";
 
+import { Trend } from "@openstatus/icons";
 import {
   type ChartConfig,
   ChartContainer,
@@ -21,6 +22,11 @@ import {
 } from "recharts";
 
 import {
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
   type INTERVALS,
   type PERCENTILES,
   type PERIODS,
@@ -30,6 +36,7 @@ import { periodToFromDate } from "@/data/metrics.client";
 import { formatAxisTick, formatDateTime } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
+import { ChartEmpty, ChartSkeleton } from "./empty";
 import { computeLatencyYAxisDomain } from "./latency-domain";
 import { ChartTooltipNumber } from "./tooltip-number";
 
@@ -63,7 +70,7 @@ export function ChartAreaLatency({
   const fromDate = periodToFromDate(period);
   const toDate = endOfDay(new Date());
 
-  const { data: latency } = useQuery(
+  const { data: latency, isError } = useQuery(
     trpc.tinybird.metricsLatency.queryOptions({
       monitorId,
       period,
@@ -75,7 +82,23 @@ export function ChartAreaLatency({
     }),
   );
 
-  const refinedLatency = latency ? mapLatency(latency, percentile) : [];
+  if (!latency) {
+    return isError ? (
+      <ChartEmpty>
+        <EmptyStateMedia>
+          <Trend />
+        </EmptyStateMedia>
+        <EmptyStateTitle>Couldn&apos;t load latency</EmptyStateTitle>
+        <EmptyStateDescription>
+          Try again in a moment or pick another period.
+        </EmptyStateDescription>
+      </ChartEmpty>
+    ) : (
+      <ChartSkeleton />
+    );
+  }
+
+  const refinedLatency = mapLatency(latency, percentile);
 
   return (
     <ChartContainer config={chartConfig} className="h-[250px] w-full">

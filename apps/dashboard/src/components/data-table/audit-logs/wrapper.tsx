@@ -51,6 +51,8 @@ export function AuditLogsWrapper({
     <DataTable
       columns={columns}
       data={rows}
+      // an event's `id` names its monitor, so every row has the same one
+      getRowId={(_, index) => String(index)}
       paginationComponent={DataTablePaginationSimple}
       emptyState={
         <DataTableEmpty>

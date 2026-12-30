@@ -15,8 +15,9 @@ export function Section({
       data-slot="section"
       inert={inert}
       className={cn(
-        "scroll-mt-28 space-y-4",
-        scrollOffset === "header" && "scroll-mt-20",
+        // below md, clear of the sticky header and tabs; above, of the card's edge
+        "scroll-mt-24 space-y-4 md:scroll-mt-6",
+        scrollOffset === "header" && "scroll-mt-16",
         inert && "pointer-events-none select-none",
         className,
       )}
@@ -107,7 +108,12 @@ export function SectionGroup({
   return (
     <div
       data-slot="section-group"
-      className={cn("mx-auto w-full max-w-6xl space-y-8 px-4 py-8", className)}
+      className={cn(
+        // a detail page reads as one column: title, actions and content end
+        // on the same edge
+        "mx-auto w-full max-w-6xl space-y-8 px-4 py-8 has-data-[slot=detail-main]:max-w-4xl",
+        className,
+      )}
       {...props}
     >
       {children}

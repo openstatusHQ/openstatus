@@ -1,15 +1,17 @@
 "use client";
 
-import { Code } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
 import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { DEVELOPER_TABS } from "./constants";
 
 export function Breadcrumb() {
+  // the page below loads this after the layout streamed: client only
+  const hydrated = useHydrated();
   const pathname = usePathname();
   const [, , segment = "", child] = pathname.split("/");
   const currentTab = DEVELOPER_TABS.find((tab) => tab.value === segment);
@@ -24,27 +26,28 @@ export function Breadcrumb() {
     enabled: endpointId !== undefined,
   });
 
-  const endpoint = endpoints?.find((e) => e.id === endpointId);
+  const endpoint = hydrated
+    ? endpoints?.find((e) => e.id === endpointId)
+    : undefined;
 
   return (
     <NavBreadcrumb
-      items={[
-        {
-          type: "link",
-          label: "Developers",
-          href: "/developers/api-keys",
-          icon: Code,
-        },
-        ...(currentTab && endpointId !== undefined
+      // on a tab the trail is the section alone: the tabs below name the view
+      items={
+        currentTab && endpointId !== undefined
           ? [
               {
-                type: "link" as const,
-                label: currentTab.label,
-                href: "/developers/webhooks",
-                icon: currentTab.icon,
+                type: "link",
+                label: "Developers",
+                href: "/developers/api-keys",
               },
               {
-                type: "page" as const,
+                type: "link",
+                label: currentTab.label,
+                href: "/developers/webhooks",
+              },
+              {
+                type: "page",
                 // the description is the endpoint's name; the URL stands in
                 label: endpoint
                   ? endpoint.description ||
@@ -52,16 +55,8 @@ export function Breadcrumb() {
                   : `Endpoint ${child}`,
               },
             ]
-          : currentTab
-            ? [
-                {
-                  type: "page" as const,
-                  label: currentTab.label,
-                  icon: currentTab.icon,
-                },
-              ]
-            : []),
-      ]}
+          : [{ type: "page", label: "Developers" }]
+      }
     />
   );
 }

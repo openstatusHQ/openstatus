@@ -32,7 +32,7 @@ export const listStatusPagesTool: AgentTool<
 > = {
   name: "list_status_pages",
   description:
-    "List status pages in this workspace with their slug and ids. Use to discover the pageId required by create_status_report and create_maintenance.",
+    "List status pages in this workspace with their slug and ids. Use to discover the `pageId` required by `create_status_report`, `create_maintenance`, `update_status_page`, `add_page_component`, `list_page_components` and `create_component_group`.",
   scope: "pages:read",
   destructive: false,
   inputSchema: ListStatusPagesInput,
@@ -86,7 +86,7 @@ export const createStatusPageTool: AgentTool<
 > = {
   name: "create_status_page",
   description:
-    "Create a public status page at https://<slug>.openstatus.dev with no components yet. AUDIT-LOGGED and counts against the plan's status page limit. Fails when the slug is taken. Add monitors to it with add_page_component. Custom domain, password/access control and theme are configured in the dashboard, not here.",
+    "Create a public status page at `https://<slug>.openstatus.dev` with no components yet. Use `update_status_page` to change an existing page; call `list_status_pages` first. AUDIT-LOGGED and counts against the plan's status page limit. Fails when the slug is taken. Add monitors with `add_page_component`. Custom domain, password/access control and theme are configured in the dashboard, not here.",
   scope: "pages:write",
   destructive: true,
   inputSchema: CreateStatusPageInputShape,
@@ -164,7 +164,7 @@ export const updateStatusPageTool: AgentTool<
 > = {
   name: "update_status_page",
   description:
-    "Change a status page's basics: title, slug, description, icon, homepage and contact links. AUDIT-LOGGED. Call list_status_pages first and send only the fields that change; omitted fields stay as they are. Custom domain, password/access control, theme and locales are configured in the dashboard, not here.",
+    "Change a status page's basics: title, slug, description, icon, homepage and contact links. Use `create_status_page` for a new page. AUDIT-LOGGED. Call `list_status_pages` first and send only the fields that change; omitted fields stay as they are. Custom domain, password/access control, theme and locales are configured in the dashboard, not here.",
   scope: "pages:write",
   destructive: true,
   inputSchema: UpdateStatusPageInputShape,

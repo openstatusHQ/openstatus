@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 
-import { ChatLayout } from "@/components/content/chat/chat";
+import { ChatBody, ChatLayout } from "@/components/content/chat/chat";
 
 import { ChatConversation } from "./chat-conversation";
 import { ChatErrorBanner } from "./chat-error-banner";
@@ -49,9 +49,11 @@ export function ChatSessionClient({ sessionId }: { sessionId: number }) {
   return (
     <ChatToolProvider value={tool}>
       <ChatLayout>
-        <ChatErrorBoundary>
-          <ChatConversation messages={messages} status={status} />
-        </ChatErrorBoundary>
+        <ChatBody>
+          <ChatErrorBoundary>
+            <ChatConversation messages={messages} status={status} />
+          </ChatErrorBoundary>
+        </ChatBody>
         {error ? <ChatErrorBanner error={error} /> : null}
         <ChatPromptInput onSubmit={onSubmit} status={status} onStop={stop} />
       </ChatLayout>

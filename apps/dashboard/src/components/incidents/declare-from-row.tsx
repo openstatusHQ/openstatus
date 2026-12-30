@@ -10,7 +10,7 @@ import {
   type DeclareSource,
 } from "./declare-incident-button";
 
-/** "Declare" quick action on a downtime or status-report row, prefilled from it. */
+/** "Create incident" quick action on a downtime or status-report row, prefilled from it. */
 export function DeclareFromRow({
   title,
   startedAt,
@@ -42,7 +42,7 @@ export function DeclareFromRow({
       }}
     >
       <EventRowButton variant="outline" onClick={(e) => e.stopPropagation()}>
-        Declare
+        Create incident
       </EventRowButton>
     </DeclareIncidentButton>
   );

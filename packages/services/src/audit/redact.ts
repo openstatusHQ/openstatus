@@ -11,6 +11,9 @@ const SECRET_FIELDS: Partial<Record<AuditEntityType, readonly string[]>> = {
   page_subscriber: ["token", "webhookUrl"],
   // A receiver URL can carry a token, as a subscriber's webhook URL can.
   webhook_endpoint: ["url", "secret", "previousSecret"],
+  // Values are often tokens, even before a secret flag exists.
+  environment_variable: ["value"],
+  alert_source: ["token", "previousToken", "signingSecret"],
 };
 
 export const REDACTED = "[redacted]";

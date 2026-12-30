@@ -18,10 +18,10 @@ export async function migrate(
   // The provider's name also shows as its icon's title; take the label.
   await click(card.locator("label").getByText(provider, { exact: true }));
   step("Paste an API key from your account");
-  await type(card.getByLabel("API Key"), "tutorial-example-api-key");
+  await type(card.getByLabel("API key"), "tutorial-example-api-key");
   await type(card.getByLabel(idLabel), id);
   step("Preview what comes over, then import");
-  await moveTo(card.getByRole("button", { name: "Preview Import" }));
+  await moveTo(card.getByRole("button", { name: "Preview import" }));
   await settle();
   await thumbnail(card);
 }

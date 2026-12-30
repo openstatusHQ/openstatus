@@ -736,6 +736,27 @@
       "when": 1797410849562,
       "tag": "0104_far_lady_bullseye",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 1797849852961,
+      "tag": "0105_whole_colonel_america",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "6",
+      "when": 1797965555226,
+      "tag": "0106_brainy_kronos",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "6",
+      "when": 1798031855156,
+      "tag": "0107_loud_firestar",
+      "breakpoints": true
     }
   ]
 }

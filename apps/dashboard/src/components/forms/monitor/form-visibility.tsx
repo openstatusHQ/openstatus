@@ -45,7 +45,7 @@ export function FormVisibility({ monitorId }: { monitorId: number }) {
               choose on each page whether its stats are public. Use the
               visibility toggle next to the component under{" "}
               <Link href="/status-pages/_/components">
-                Status Pages &gt; Components
+                Status pages &gt; Components
               </Link>
               .
             </Text>
@@ -74,7 +74,7 @@ export function FormVisibility({ monitorId }: { monitorId: number }) {
           </Link>
           .
         </FormCardFooterInfo>
-        <Button variant="outline" asChild>
+        <Button size="sm" variant="outline" asChild>
           <NextLink href="/status-pages">Go to status pages</NextLink>
         </Button>
       </FormCardFooter>

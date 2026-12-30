@@ -41,7 +41,7 @@ export function MessageContent({
     <div
       className={cn(
         "flex max-w-full flex-col gap-2 overflow-hidden text-sm",
-        "group-data-[from=user]:bg-secondary group-data-[from=user]:rounded-xl group-data-[from=user]:px-4 group-data-[from=user]:py-3",
+        "group-data-[from=user]:bg-secondary group-data-[from=user]:rounded-lg group-data-[from=user]:px-4 group-data-[from=user]:py-3",
         "group-data-[from=assistant]:w-full",
         className,
       )}

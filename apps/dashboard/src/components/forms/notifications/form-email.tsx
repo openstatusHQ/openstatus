@@ -138,7 +138,7 @@ export function FormEmail({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -175,7 +175,7 @@ export function FormEmail({
               onClick={testAction}
               disabled={isPending}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

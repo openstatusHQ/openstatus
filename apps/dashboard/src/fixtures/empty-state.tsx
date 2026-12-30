@@ -44,7 +44,7 @@ export function EmptyStateFixture() {
         <EmptyStateTitle>No subscribers</EmptyStateTitle>
         <EmptyStateActions>
           <Button size="sm" variant="outline">
-            Add subscriber
+            Create subscriber
           </Button>
         </EmptyStateActions>
       </EmptyStateContainer>

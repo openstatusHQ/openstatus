@@ -16,6 +16,7 @@ on:
       - "packages/notifications/**"
       - "packages/outbox/**"
       - "packages/webhook/**"
+      - "packages/alert-adapter/**"
       - "packages/proto/**"
       - "packages/regions/**"
       - "packages/services/**"

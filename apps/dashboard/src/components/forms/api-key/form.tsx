@@ -165,7 +165,7 @@ export function ApiKeyForm({
             name="expiresAt"
             render={({ field }) => (
               <FormCardItem layout="column">
-                <FormLabel>Expiration Date</FormLabel>
+                <FormLabel>Expiration date</FormLabel>
                 <Popover modal>
                   <FormControl>
                     <PopoverTrigger asChild>

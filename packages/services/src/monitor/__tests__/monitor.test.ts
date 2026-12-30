@@ -38,6 +38,7 @@ import {
 import { cloneMonitor } from "../clone";
 import { createMonitor } from "../create";
 import { deleteMonitor, deleteMonitors } from "../delete";
+import { pickDefaultRegions } from "../internal";
 import { getMonitor, listMonitors } from "../list";
 import {
   updateMonitorNotifiers,
@@ -673,6 +674,46 @@ describe("list / get", () => {
         input: { limit: 1000, offset: 0, order: "desc" },
       });
       expect(teamItems.find((m) => m.id === row.id)).toBeUndefined();
+    });
+  });
+
+  test("returns each monitor's open and latest outages, newest first", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const createHttpMonitor = (name: string) =>
+        createMonitor({
+          ctx,
+          input: {
+            name: `${TEST_PREFIX}-${name}`,
+            jobType: "http",
+            url: "https://example.com",
+            method: "GET",
+            headers: [],
+            assertions: [],
+            active: true,
+          },
+        });
+      const busy = await createHttpMonitor("outages-busy");
+      const quiet = await createHttpMonitor("outages-quiet");
+      const jan = new Date("2026-01-01T00:00:00Z");
+      const feb = new Date("2026-02-01T00:00:00Z");
+      const mar = new Date("2026-03-01T00:00:00Z");
+      const workspaceId = teamWorkspaceId;
+      await tx.insert(monitorIncidentTable).values([
+        { workspaceId, monitorId: busy.id, startedAt: jan, resolvedAt: jan },
+        { workspaceId, monitorId: busy.id, startedAt: feb },
+        { workspaceId, monitorId: busy.id, startedAt: mar, resolvedAt: mar },
+        { workspaceId, monitorId: quiet.id, startedAt: jan, resolvedAt: jan },
+      ]);
+
+      const { items } = await listMonitors({
+        ctx,
+        input: { limit: 1000, offset: 0, order: "desc" },
+      });
+      const startedAt = (id: number) =>
+        items.find((m) => m.id === id)?.incidents.map((i) => i.startedAt);
+      expect(startedAt(busy.id)).toEqual([mar, feb]);
+      expect(startedAt(quiet.id)).toEqual([jan]);
     });
   });
 });
@@ -1852,6 +1893,69 @@ describe("duplicate regions", () => {
         }),
       ).rejects.toThrow(LimitExceededError);
     });
+  });
+
+  test("gcp regions are gated behind the gcp-regions feature flag", async () => {
+    const processEnv: Record<string, string | undefined> = process.env;
+    const saved = processEnv.OPENSTATUS_FEATURES;
+    try {
+      processEnv.OPENSTATUS_FEATURES = "alerts";
+      await withTestTransaction(async (tx) => {
+        const ctx = { ...teamCtx, db: tx };
+        await expect(create(ctx, ["gcp_me-central1"])).rejects.toThrow(
+          ForbiddenError,
+        );
+
+        const row = await create(ctx, ["ams"]);
+        await expect(
+          updateMonitorSchedulingRegions({
+            ctx,
+            input: {
+              id: row.id,
+              regions: ["ams", "gcp_me-central1"],
+              periodicity: "10m",
+              privateLocations: [],
+            },
+          }),
+        ).rejects.toThrow(ForbiddenError);
+
+        for (let i = 0; i < 20; i++) {
+          const { regions } = pickDefaultRegions(ctx.workspace);
+          expect(regions.some((r) => r.startsWith("gcp_"))).toBe(false);
+        }
+
+        // Enabled via env override
+        processEnv.OPENSTATUS_FEATURES = "alerts,gcp-regions";
+        const gcpRow = await create(ctx, ["gcp_me-central1"]);
+        expect(await storedRegions(tx, gcpRow.id)).toBe("gcp_me-central1");
+      });
+
+      // Enabled for workspace 1 without env override
+      processEnv.OPENSTATUS_FEATURES = "alerts";
+      await withTestTransaction(async (tx) => {
+        const ws1 = await tx
+          .select()
+          .from(workspace)
+          .where(eq(workspace.id, 1))
+          .get();
+        if (!ws1) {
+          throw new Error("Expected seeded workspace 1");
+        }
+        const ctx: ServiceContext = {
+          ...teamCtx,
+          db: tx,
+          workspace: {
+            ...teamCtx.workspace,
+            id: 1,
+          },
+        };
+        const gcpRow = await create(ctx, ["gcp_me-central1"]);
+        expect(await storedRegions(tx, gcpRow.id)).toBe("gcp_me-central1");
+      });
+    } finally {
+      if (saved === undefined) delete processEnv.OPENSTATUS_FEATURES;
+      else processEnv.OPENSTATUS_FEATURES = saved;
+    }
   });
 });
 

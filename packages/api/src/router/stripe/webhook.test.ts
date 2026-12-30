@@ -597,10 +597,9 @@ describe("stripe webhook emails", () => {
 
   describe("resubscribing within the grace period", () => {
     let vercel: AnyStub;
-    let vercelOk: boolean;
 
+    // Nothing here may reach Vercel: the stub records any call that tries.
     beforeEach(() => {
-      vercelOk = true;
       const realFetch = globalThis.fetch;
       vercel = vi
         .spyOn(globalThis, "fetch")
@@ -609,11 +608,7 @@ describe("stripe webhook emails", () => {
           if (new URL(url).origin !== "https://api.vercel.com") {
             return realFetch(input, init);
           }
-          return Promise.resolve(
-            Response.json(vercelOk ? {} : { error: { code: "domain_taken" } }, {
-              status: vercelOk || init?.method === "DELETE" ? 200 : 403,
-            }),
-          );
+          return Promise.resolve(Response.json({}));
         });
       stubs.push(vercel);
     });
@@ -686,32 +681,30 @@ describe("stripe webhook emails", () => {
       expect(send).toHaveBeenCalledTimes(1);
     });
 
-    test("reconnects a domain whose release had failed", async () => {
+    test("the domain stays on Vercel through the grace period and the restore", async () => {
+      vercel.mockClear();
       const s = await downgraded();
-      const base = vercel.getMockImplementation() as typeof fetch;
-      vercel.mockImplementation((input: any, init: any) =>
-        new URL(String(input)).origin === "https://api.vercel.com" &&
-        init?.method === "POST"
-          ? Promise.resolve(
-              Response.json(
-                { error: { code: "domain_already_in_use" } },
-                { status: 409 },
-              ),
-            )
-          : base(input, init),
-      );
 
       await caller().customerSubscriptionUpdated(
         event("customer.subscription.updated", s.sub),
       );
 
       expect(await s.domainOf()).toBe(s.domain);
-      expect(send.mock.calls[0][0].react.props.leftToDo).toEqual([]);
+      const calls = vercel.mock.calls
+        .map(([input]) =>
+          input instanceof Request ? input.url : String(input),
+        )
+        .filter((url) => new URL(url).origin === "https://api.vercel.com");
+      expect(calls).toEqual([]);
     });
 
-    test("a domain Vercel refuses stays off and is named in the mail", async () => {
+    test("a domain another page took stays off and is named in the mail", async () => {
       const s = await downgraded();
-      vercelOk = false;
+      const other = await seed();
+      await createPage(other.workspace.id, {
+        title: "Taker",
+        customDomain: s.domain,
+      });
 
       await caller().customerSubscriptionUpdated(
         event("customer.subscription.updated", s.sub),

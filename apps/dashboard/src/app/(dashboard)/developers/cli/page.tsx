@@ -10,14 +10,18 @@ import {
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
 import { CodeList } from "@/components/common/code-list";
 import { InlineCode } from "@/components/common/inline/code";
 import { Link } from "@/components/common/link/link";
-import { TabsStack, TabsStackContent } from "@/components/common/tabs-stack";
+import {
+  TabsStack,
+  TabsStackContent,
+  TabsStackList,
+} from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
@@ -54,12 +58,12 @@ const installs = [
     command: "openstatus login",
   },
   {
-    title: "Add API Key",
+    title: "Add API key",
     icon: KeyIcon,
     description: (
       <>
         Or set it as an environment variable. Create an API key in the{" "}
-        <Link href="/developers/api-keys">API Keys</Link> tab.
+        <Link href="/developers/api-keys">API keys</Link> tab.
       </>
     ),
     command: {
@@ -69,25 +73,25 @@ const installs = [
     },
   },
   {
-    title: "List Status Pages",
+    title: "List status pages",
     icon: StatusPage,
     description: "List all status pages in your workspace.",
     command: "openstatus status-page list",
   },
   {
-    title: "List Status Reports",
+    title: "List status reports",
     icon: Report,
     description: "List all status reports in your workspace.",
     command: "openstatus status-report list",
   },
   {
-    title: "Import Monitors",
+    title: "Import monitors",
     icon: Download,
     description: "Import monitors from your workspace to a YAML file.",
     command: "openstatus monitors import",
   },
   {
-    title: "Manage Monitors",
+    title: "Manage monitors",
     icon: FileJson,
     description:
       "Add, remove, or update monitors from a YAML file and apply your changes.",
@@ -229,13 +233,13 @@ export default function Page() {
           </SectionDescription>
         </SectionHeader>
         <TabsStack defaultValue={OS[0]}>
-          <TabsList>
+          <TabsStackList>
             {OS.map((os) => (
               <TabsTrigger key={os} value={os}>
                 {os}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabsStackList>
           {OS.map((os) => (
             <TabsStackContent key={os} value={os} gap="6">
               {installs.map((step, i) => {

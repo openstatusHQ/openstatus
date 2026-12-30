@@ -22,7 +22,6 @@ import { TRPCError } from "@trpc/server";
 import type Stripe from "stripe";
 import { z } from "zod";
 
-import { removeDomainFromVercelIfUnused } from "../../lib/vercel";
 import { createTRPCRouter, publicProcedure } from "../../trpc";
 import { applySubscription } from "./apply-subscription";
 import {
@@ -678,19 +677,8 @@ export const webhookRouter = createTRPCRouter({
       console.error("Failed to send member-access-ending emails:", err);
     }
 
-    // Free plan has no custom-domain feature — release each domain on Vercel
-    // unless another workspace's page still holds it. Best-effort after
-    // commit: a Vercel error must not fail the webhook into Stripe retries.
-    for (const domain of preview.customDomains) {
-      try {
-        await removeDomainFromVercelIfUnused(domain);
-      } catch (err) {
-        console.error("Failed to release domain from Vercel:", {
-          domain,
-          error: err,
-        });
-      }
-    }
+    // The custom domains stay on Vercel through the grace period: a restore
+    // then only writes them back to their pages.
 
     await trackForWorkspaceOwner({
       ws: { ...ws, plan: "free" },

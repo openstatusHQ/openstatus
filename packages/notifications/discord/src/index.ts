@@ -1,6 +1,7 @@
 import { discordDataSchema } from "@openstatus/db/src/schema";
 import {
   COLOR_DECIMALS,
+  type EscalationNotificationContext,
   type NotificationContext,
   buildCommonMessageData,
 } from "@openstatus/notification-base";
@@ -159,4 +160,30 @@ export const sendTestDiscordMessage = async (webhookUrl: string) => {
     url: "https://www.openstatus.dev/app/",
   };
   await postToWebhook([testEmbed], webhookUrl);
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { discord: webhookUrl } = discordDataSchema.parse(
+    JSON.parse(ctx.notification.data),
+  );
+  const embed: DiscordEmbed = {
+    title: ctx.title,
+    description: ctx.message,
+    color: ctx.urgency === "high" ? COLOR_DECIMALS.red : COLOR_DECIMALS.yellow,
+    fields: [
+      { name: "Path", value: ctx.pathName, inline: true },
+      { name: "Severity", value: ctx.severity, inline: true },
+      { name: "Urgency", value: ctx.urgency, inline: true },
+      ...(ctx.stepLabel
+        ? [{ name: "Step", value: ctx.stepLabel, inline: true }]
+        : []),
+      { name: "Run ID", value: `#${ctx.runId}`, inline: true },
+    ],
+    timestamp: ctx.triggeredAt,
+    footer: { text: "openstatus" },
+    url: "https://www.openstatus.dev/app/",
+  };
+  await postToWebhook([embed], webhookUrl);
 };

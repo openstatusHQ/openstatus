@@ -37,7 +37,7 @@ export function FormSheetMonitorTag({
       </FormSheetTrigger>
       <FormSheetContent>
         <FormSheetHeader>
-          <FormSheetTitle>Monitor Tag</FormSheetTitle>
+          <FormSheetTitle>Monitor tag</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the monitor tag.
           </FormSheetDescription>

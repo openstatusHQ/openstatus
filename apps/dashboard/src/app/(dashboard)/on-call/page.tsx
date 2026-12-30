@@ -1,17 +1,14 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { ComingSoon } from "@/components/common/coming-soon";
-import { NAV } from "@/config/nav";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
-export default function Page() {
-  return (
-    <ComingSoon
-      id="on-call"
-      title={NAV.onCall.label}
-      icon={NAV.onCall.icon}
-      description="Who gets paged, and when."
-      pitch="Rotations, escalation policies and overrides, so the right person is woken up when a monitor fails."
-      message="I'm interested in on-call. What I need: "
-    />
+import { OnCallComingSoon } from "./coming-soon";
+
+export default async function Page() {
+  const workspace = await getQueryClient().fetchQuery(
+    trpc.workspace.get.queryOptions(),
   );
+  if (workspace.features.includes("alerts")) redirect("/on-call/sources");
+
+  return <OnCallComingSoon />;
 }

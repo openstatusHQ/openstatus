@@ -141,7 +141,7 @@ export function FormGoogleChat({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -155,13 +155,13 @@ export function FormGoogleChat({
             name="data"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Google Chat Webhook</FormLabel>
+                <FormLabel>Google Chat webhook</FormLabel>
                 <FormControl>
                   <Input placeholder="https://..." {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
-                  Enter the phone number to send notifications to.
+                  Enter the Google Chat webhook URL to send notifications to.
                 </FormDescription>
               </FormItem>
             )}
@@ -173,7 +173,7 @@ export function FormGoogleChat({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

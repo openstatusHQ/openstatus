@@ -4,16 +4,19 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, Add, Close } from "@openstatus/icons";
 import { Grid } from "@openstatus/ui/components/custom/grid";
 import { Stack } from "@openstatus/ui/components/custom/stack";
+import { VariableInput } from "@openstatus/ui/components/custom/variable-suggestions";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { headerPairSchema } from "@openstatus/utils";
+import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -32,6 +35,12 @@ import {
   FormCardUpgrade,
 } from "@/components/content/form/card";
 import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { variableSuggestions } from "@/lib/environment-variable-suggestions";
+import { headerVariableWarnings } from "@/lib/environment-variable-warnings";
+import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
+
+import { VariableWarning } from "./variable-warning";
 
 // TODO: add headers
 
@@ -63,6 +72,23 @@ export function FormOtel({
     remove: removeHeader,
   } = useFieldArray({ control: form.control, name: "headers" });
   const [isPending, startTransition] = useTransition();
+  const trpc = useTRPC();
+  const { data: variables, isLoading: variablesLoading } = useQuery(
+    trpc.environmentVariable.list.queryOptions(),
+  );
+  const variableProps = {
+    suggestions: variableSuggestions(variables),
+    loading: variablesLoading,
+    emptyFooter: (
+      <Link href="/environment-variables" target="_blank" rel="noreferrer">
+        Create an environment variable
+      </Link>
+    ),
+  };
+  const variableWarnings = headerVariableWarnings(
+    form.watch("headers")?.map((header) => header.value) ?? [],
+    variables,
+  );
 
   function submitAction(values: FormValues) {
     if (isPending) return;
@@ -73,7 +99,7 @@ export function FormOtel({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -94,7 +120,7 @@ export function FormOtel({
           <FormCardHeader>
             <FormCardTitle>OpenTelemetry</FormCardTitle>
             <FormCardDescription>
-              Configure your OpenTelemetry Exporter.
+              Configure your OpenTelemetry exporter.
             </FormCardDescription>
           </FormCardHeader>
           <FormCardContent grid="3">
@@ -116,7 +142,7 @@ export function FormOtel({
               )}
             />
             <FormCardItem span="full">
-              <FormLabel>Request Headers</FormLabel>
+              <FormLabel>Request headers</FormLabel>
               {headerFields.map((row, index) => (
                 <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                   <FormField
@@ -141,8 +167,9 @@ export function FormOtel({
                     render={({ field }) => (
                       <FormCardItem span="2">
                         <FormControl>
-                          <Input
+                          <VariableInput
                             placeholder="Value"
+                            {...variableProps}
                             {...field}
                             disabled={locked}
                           />
@@ -171,11 +198,23 @@ export function FormOtel({
                   onClick={() => appendHeader({ key: "", value: "" })}
                 >
                   <Add />
-                  Add Header
+                  Add header
                 </Button>
               </Stack>
+              <FormDescription>
+                Use {"{{KEY}}"} in a value to insert an{" "}
+                <Link
+                  href="/environment-variables"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  environment variable
+                </Link>
+                .
+              </FormDescription>
             </FormCardItem>
           </FormCardContent>
+          <VariableWarning warnings={variableWarnings} idPrefix="otel" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}
@@ -189,14 +228,19 @@ export function FormOtel({
               .
             </FormCardFooterInfo>
             {locked ? (
-              <Button data-track="paywall_viewed" data-limit="otel" asChild>
+              <Button
+                size="sm"
+                data-track="paywall_viewed"
+                data-limit="otel"
+                asChild
+              >
                 <NextLink href="/settings/billing?highlight=otel#plans">
                   <Lock />
                   Upgrade
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

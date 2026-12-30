@@ -159,7 +159,7 @@ export function FormPageAccess({
       >
         <FormCard id="page-access">
           <FormCardHeader>
-            <FormCardTitle>Page Access</FormCardTitle>
+            <FormCardTitle>Page access</FormCardTitle>
             <FormCardDescription>
               Enable protection for your status page. Choose between simple
               password, email domain authentication via magic link, or IP
@@ -172,7 +172,7 @@ export function FormPageAccess({
               name="accessType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Protection Type</FormLabel>
+                  <FormLabel>Protection type</FormLabel>
                   <FormControl>
                     <FormRadioCards
                       onValueChange={field.onChange}
@@ -185,12 +185,12 @@ export function FormPageAccess({
                         {
                           value: "email-domain",
                           icon: ShieldUser,
-                          label: "Magic Link (Auth)",
+                          label: "Magic link (auth)",
                         },
                         {
                           value: "ip-restriction",
                           icon: Restricted,
-                          label: "IP Restriction",
+                          label: "IP restriction",
                         },
                       ].map((type) => {
                         return (
@@ -247,7 +247,7 @@ export function FormPageAccess({
                 disabled={locked}
                 render={({ field }) => (
                   <FormCardItem span="sm:2">
-                    <FormLabel>Email Domains</FormLabel>
+                    <FormLabel>Email domains</FormLabel>
                     <FormControl>
                       <Input {...field} />
                     </FormControl>
@@ -271,7 +271,7 @@ export function FormPageAccess({
                 disabled={locked}
                 render={({ field }) => (
                   <FormCardItem span="sm:2">
-                    <FormLabel>Allowed IP Ranges</FormLabel>
+                    <FormLabel>Allowed IP ranges</FormLabel>
                     <FormControl>
                       <Input
                         placeholder="192.168.1.0/24, 10.0.0.1"
@@ -331,6 +331,7 @@ export function FormPageAccess({
             </FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit={ACCESS_TYPE_LIMIT[watchAccessType]}
                 type="button"
@@ -344,7 +345,7 @@ export function FormPageAccess({
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}

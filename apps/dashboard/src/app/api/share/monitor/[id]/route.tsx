@@ -102,14 +102,25 @@ export async function GET(
     // a tick per bucket for a day of hours or a run of days; in between, one per
     // day, on the first bucket of that day in the viewer's time zone
     const hour = (date: Date) =>
-      date.toLocaleTimeString("en-US", { timeZone, hour: "numeric" });
+      date.toLocaleTimeString("en-US", {
+        timeZone,
+        hour: "2-digit",
+        hourCycle: "h23",
+      });
+    const clock = (date: Date) =>
+      date.toLocaleTimeString("en-US", {
+        timeZone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
     const ticks = (dates: Date[], interval: number) =>
       dates.map((date, i) => {
         if (interval >= 1440) return day(date);
         if (period === "1d") {
           // finer than an hour: only the first bucket of each hour is named
           return interval >= 60 || i === 0 || hour(date) !== hour(dates[i - 1])
-            ? hour(date)
+            ? clock(date)
             : "";
         }
         return i > 0 && day(date) !== day(dates[i - 1]) ? day(date) : "";

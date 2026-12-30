@@ -17,6 +17,6 @@ export const meta = {
 export default (rec) =>
   migrate(rec, {
     provider: "Better Stack",
-    idLabel: "Status Page ID (optional)",
+    idLabel: "Status page ID (optional)",
     id: "123456789",
   });

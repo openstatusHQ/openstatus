@@ -35,6 +35,9 @@ function detectFlavorBadge(url: string | null) {
 export const columns: ColumnDef<Subscriber>[] = [
   {
     id: "destination",
+    // what the toolbar search matches: the name and the address behind it
+    accessorFn: (row) =>
+      [row.name, row.email, row.webhookUrl].filter(Boolean).join(" "),
     header: "Destination",
     enableSorting: false,
     enableHiding: false,
@@ -62,6 +65,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     accessorFn: (row) => row.source,
     header: "Source",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
@@ -95,10 +99,20 @@ export const columns: ColumnDef<Subscriber>[] = [
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Text size="xs">{components.length} components</Text>
+            <Text size="xs">
+              {components.length}{" "}
+              {components.length === 1 ? "component" : "components"}
+            </Text>
           </TooltipTrigger>
           <TooltipContent>
-            {components.map((c) => c.name).join(", ")}
+            <Stack>
+              {components.slice(0, 10).map((c) => (
+                <Text key={c.id}>{c.name}</Text>
+              ))}
+              {components.length > 10 ? (
+                <Text>+{components.length - 10} more</Text>
+              ) : null}
+            </Stack>
           </TooltipContent>
         </Tooltip>
       );
@@ -113,6 +127,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     },
     header: "Status",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
@@ -131,7 +146,7 @@ export const columns: ColumnDef<Subscriber>[] = [
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {

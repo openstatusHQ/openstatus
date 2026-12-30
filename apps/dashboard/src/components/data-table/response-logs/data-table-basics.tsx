@@ -104,7 +104,7 @@ export function DataTableBasicsHTTP({
         <KeyValueTableRow label="ID">{data.id}</KeyValueTableRow>
       ) : null}
       <KeyValueTableRow label="Timestamp">
-        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
+        <TableCellDate value={new Date(data.timestamp)} tone="foreground" />
       </KeyValueTableRow>
       <KeyValueTableRow label="URL">{data.url}</KeyValueTableRow>
       {/* TODO: store method in TB 🤦 */}
@@ -123,7 +123,7 @@ export function DataTableBasicsHTTP({
           {regionConfig?.location} {regionConfig?.flag}
         </Text>
       </KeyValueTableRow>
-      <KeyValueTableRow label="Cloud Provider" inline>
+      <KeyValueTableRow label="Cloud provider" inline>
         <IconCloudProvider provider={regionConfig?.provider} nudge />
         <Text tone="muted">{regionConfig?.provider}</Text>
       </KeyValueTableRow>
@@ -187,7 +187,8 @@ type BasicsRequestFields = {
   requestStatus?: string | null;
   /** Shown instead of the status when the two differ, e.g. a ping's "failed". */
   resultLabel?: string;
-  cronTimestamp: number;
+  /** when the check ran: the time its row in the table shows */
+  timestamp: number;
 };
 
 type BasicsLocationFields = {
@@ -323,7 +324,7 @@ function BasicsRequestRows({ data }: { data: BasicsRequestFields }) {
       </BasicsRow>
       {data.id ? <BasicsRow label="ID">{data.id}</BasicsRow> : null}
       <BasicsRow label="Timestamp">
-        <TableCellDate value={new Date(data.cronTimestamp)} tone="foreground" />
+        <TableCellDate value={new Date(data.timestamp)} tone="foreground" />
       </BasicsRow>
     </>
   );
@@ -349,7 +350,7 @@ function BasicsLocationRows({
         {regionConfig?.flag} {regionConfig?.code}{" "}
         <Text tone="muted">{regionConfig?.location}</Text>
       </BasicsRow>
-      <BasicsRow label="Cloud Provider" inline>
+      <BasicsRow label="Cloud provider" inline>
         <IconCloudProvider provider={regionConfig?.provider} nudge />
         <Text tone="muted">{regionConfig?.provider}</Text>
       </BasicsRow>
@@ -370,7 +371,7 @@ function BasicsErrorMessageRows({
 }) {
   if (!errorMessage) return null;
 
-  return <BasicsPreRows title="Error Message">{errorMessage}</BasicsPreRows>;
+  return <BasicsPreRows title="Error message">{errorMessage}</BasicsPreRows>;
 }
 
 export function DataTableBasicsTCP({
@@ -405,7 +406,7 @@ export function DataTableBasicsHeartbeat({ data }: { data: HeartbeatPing }) {
           id: data.id,
           requestStatus: data.kind === "fail" ? "error" : "success",
           resultLabel: data.kind === "fail" ? "failed" : "success",
-          cronTimestamp: data.timestamp,
+          timestamp: data.timestamp,
         }}
       />
       <BasicsRow label="Method">{data.method}</BasicsRow>
@@ -464,7 +465,7 @@ export function DataTableBasicsICMP({
       <BasicsRow label="Packets">
         {data.packetsReceived} / {data.packetsSent} received
       </BasicsRow>
-      <BasicsRow label="Packet Loss">{formatPercentage(packetLoss)}</BasicsRow>
+      <BasicsRow label="Packet loss">{formatPercentage(packetLoss)}</BasicsRow>
       <BasicsLocationRows data={data} privateLocations={privateLocations} />
       <BasicsErrorMessageRows errorMessage={data?.errorMessage} />
     </BasicsTable>
@@ -491,7 +492,7 @@ export function DataTableBasicsGRPC({
           <Text tone="muted">overall server health</Text>
         )}
       </BasicsRow>
-      <BasicsRow label="Serving Status">
+      <BasicsRow label="Serving status">
         {data.servingStatus ?? <Text tone="muted">no answer</Text>}
       </BasicsRow>
       <BasicsRow label="gRPC Code">

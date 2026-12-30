@@ -54,16 +54,21 @@ export function Note({
   );
 }
 
+/** Outline: a note never holds the view's one primary button. */
 export function NoteButton({
   children,
   className,
+  variant = "outline",
   ...props
 }: React.ComponentProps<typeof Button>) {
   return (
     <Button
       size="sm"
+      variant={variant}
       className={cn(
-        "-mr-1 ml-auto shrink-0 max-sm:col-start-2 max-sm:row-start-2 max-sm:mx-0 max-sm:justify-self-start",
+        // 28px, the height of a tab or a chip: a note is an aside, and its
+        // buttons stay under the page's own
+        "-mr-1 ml-auto h-7 shrink-0 px-2.5 max-sm:col-start-2 max-sm:row-start-2 max-sm:mx-0 max-sm:justify-self-start pointer-coarse:h-11",
         className,
       )}
       {...props}
@@ -85,7 +90,10 @@ export function NoteButtonClose({
       variant="ghost"
       size="icon-sm"
       aria-label="Close"
-      className={cn("text-muted-foreground -mr-1 shrink-0", className)}
+      className={cn(
+        "text-muted-foreground -mr-1 size-7 shrink-0 pointer-coarse:size-11",
+        className,
+      )}
       {...props}
       data-slot="note-button-close"
     >

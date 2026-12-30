@@ -32,6 +32,23 @@ export {
   type CheckerMonitor,
   type CheckerPayload,
 } from "./checker-payload";
+export {
+  ENVIRONMENT_VARIABLE_KEY,
+  ENVIRONMENT_VARIABLE_KEY_PATTERN,
+  type EnvironmentVariables,
+  hasVariable,
+  isHeaderSafeValue,
+  isRefusedCheckUrl,
+  isSelfRequestUrl,
+  monitorHasVariable,
+  resolveCheckerMonitor,
+  resolveCheckerMonitorForDispatch,
+  resolveVariables,
+  unknownVariables,
+  unsafeHeaderVariables,
+  type VariableContext,
+  variableNames,
+} from "./variables";
 export { personName } from "./person-name";
 export { uniqueRegions } from "./regions";
 export { iteratorToStream, yieldMany } from "./stream";

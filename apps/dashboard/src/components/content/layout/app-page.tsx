@@ -1,5 +1,8 @@
 import { Button } from "@openstatus/ui/components/ui/button";
-import { SidebarProvider } from "@openstatus/ui/components/ui/sidebar";
+import {
+  SidebarInset,
+  SidebarProvider,
+} from "@openstatus/ui/components/ui/sidebar";
 import {
   Tooltip,
   TooltipContent,
@@ -8,6 +11,51 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { cn } from "@openstatus/ui/lib/utils";
 
+export { AppPageMain } from "./app-page-main";
+
+/** Below md the document scrolls; from md up `AppPageMain` scrolls inside the card. */
+export function AppShell({
+  className,
+  style,
+  ...props
+}: React.ComponentProps<typeof SidebarProvider>) {
+  return (
+    <SidebarProvider
+      className={cn(
+        "bg-(--shell) md:h-dvh md:min-h-0 md:overflow-clip",
+        className,
+      )}
+      style={
+        {
+          "--sidebar-width": "15rem",
+          "--sidebar-width-icon": "3rem",
+          ...style,
+        } as React.CSSProperties
+      }
+      {...props}
+    />
+  );
+}
+
+/**
+ * `AppPanel` docks against this box: nothing between them may be positioned.
+ * `overflow-clip`, not `hidden`: a hidden box stays scrollable by script.
+ */
+export function AppShellCard({
+  className,
+  ...props
+}: React.ComponentProps<typeof SidebarInset>) {
+  return (
+    <SidebarInset
+      className={cn(
+        "md:my-2 md:mr-2 md:min-h-0 md:overflow-clip md:rounded-xl md:shadow-(--shell-card-shadow)",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 /** The root of a route layout: header, tabs and `AppPageMain`. */
 export function AppPage({
   children,
@@ -15,25 +63,13 @@ export function AppPage({
   ...props
 }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="app-page" className={className} {...props}>
-      {children}
-    </div>
-  );
-}
-
-export function AppPageMain({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"main">) {
-  return (
-    <main
-      data-slot="app-page-main"
-      className={cn("w-full flex-1", className)}
+    <div
+      data-slot="app-page"
+      className={cn("flex min-h-0 flex-1 flex-col", className)}
       {...props}
     >
       {children}
-    </main>
+    </div>
   );
 }
 
@@ -128,57 +164,6 @@ export function AppPageAction({
   );
 }
 
-/** Page content beside a collapsible right sidebar. */
-export function AppPageSplit({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<typeof SidebarProvider>) {
-  return (
-    <SidebarProvider
-      className={cn(
-        "min-h-0 flex-1 [--sidebar-width:18rem] 2xl:[--sidebar-width:24rem]",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </SidebarProvider>
-  );
-}
-
-export function AppPageSplitContent({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="app-page-split-content"
-      className={cn("w-full flex-1", className)}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function AppPageSplitAside({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="app-page-split-aside"
-      className={cn("hidden lg:block", className)}
-      {...props}
-    >
-      {children}
-    </div>
-  );
-}
-
 /** A page pinned to the space below the header and tabs; its children own their scroll. */
 export function AppPageFixed({
   children,
@@ -189,7 +174,7 @@ export function AppPageFixed({
     <div
       data-slot="app-page-fixed"
       className={cn(
-        "relative flex h-[calc(100svh-var(--spacing-app-header)-var(--spacing-app-tabs))] w-full flex-col overflow-hidden",
+        "relative flex h-[calc(100svh-var(--spacing-app-header)-var(--spacing-app-tabs))] w-full flex-col overflow-hidden md:h-full",
         className,
       )}
       {...props}

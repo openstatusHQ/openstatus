@@ -2,7 +2,9 @@ export function OpenAIIcon(props: React.ComponentProps<"svg">) {
   return (
     <svg
       role="img"
-      viewBox="0 0 16 16"
+      // drawn to the edge of the box; the line icons keep a margin. Padding
+      // the box sizes this mark like the icons, and the padded logos, beside it.
+      viewBox="-1.5 -1.5 19 19"
       xmlns="http://www.w3.org/2000/svg"
       fill="currentColor"
       {...props}

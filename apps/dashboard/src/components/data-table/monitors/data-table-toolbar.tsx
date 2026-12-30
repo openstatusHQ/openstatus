@@ -1,13 +1,12 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Tag } from "@openstatus/icons";
 import type { Table } from "@tanstack/react-table";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import { DataTableFacetedFilter } from "@/components/ui/data-table/data-table-faceted-filter";
 import {
   DataTableFilterBar,
-  DataTableFilterInput,
   DataTableFilterReset,
 } from "@/components/ui/data-table/data-table-filter-bar";
 
@@ -23,14 +22,17 @@ export function MonitorDataTableToolbar({
   table,
   tags,
 }: MonitorDataTableToolbarProps) {
-  const isFiltered = table.getState().columnFilters.length > 0;
+  // the search counts as a filter: Reset shows for it and clears it
+  const isFiltered =
+    table.getState().columnFilters.length > 0 ||
+    Boolean(table.getState().globalFilter);
 
   return (
     <DataTableFilterBar>
-      <DataTableFilterInput
+      <SearchField
         placeholder="Filter by name, url, type..."
         value={(table.getState().globalFilter as string) ?? ""}
-        onChange={(event) => table.setGlobalFilter(event.target.value)}
+        onValueChange={(value) => table.setGlobalFilter(value)}
       />
       {table.getColumn("tags") && (
         <DataTableFacetedFilter
@@ -39,12 +41,17 @@ export function MonitorDataTableToolbar({
           options={tags.map((tag) => ({
             label: tag.name,
             value: tag.id,
+            color: tag.color,
           }))}
-          icon={Tag}
         />
       )}
       {isFiltered && (
-        <DataTableFilterReset onClick={() => table.resetColumnFilters()} />
+        <DataTableFilterReset
+          onClick={() => {
+            table.resetColumnFilters();
+            table.setGlobalFilter("");
+          }}
+        />
       )}
     </DataTableFilterBar>
   );

@@ -20,6 +20,9 @@ Look for these by hand:
 - An assertion change on one side of the Go / TypeScript boundary only.
 - A join, transaction or integrity assumption across Turso and Tinybird.
 - A primitive from `@openstatus/ui` forked into an app.
+- A layout part (breadcrumb, nav actions, panel) that renders a query only a
+  child page loads, without `useHydrated`: the server has the data and the
+  first client render may not. `node scripts/check-hydration.mjs` looks for it.
 - A test that loads a shared seeded workspace, or cleans a table without
   scoping to its own workspace id.
 - A new resource whose names differ between layers (service verb, tRPC

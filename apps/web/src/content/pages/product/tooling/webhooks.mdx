@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 - Link support tickets to a status report when it opens; on `status_report_update.created`, fetch the report and annotate the tickets, or close them once its status is `resolved`.
 - Tell your platform team when a monitor, status page, or notification channel is edited or deleted.
 - Hand an event to an agent, which reads the resource through the [MCP server](/tooling/mcp-server) and drafts the next update; the [event types](/docs/reference/webhooks#event-types) reference lists every type.
-- Subscribe each endpoint to only the event types it needs, up to 10 endpoints per workspace.
+- Subscribe each endpoint to only the event types it needs, up to the plan limit (10 endpoints per workspace by default).
 - Read every delivery attempt with its response status and body, and replay a delivery once it has succeeded or failed.
 - Manage endpoints and read past events from the dashboard, the [API](/tooling/api), or the [MCP server](/tooling/mcp-server).
 
