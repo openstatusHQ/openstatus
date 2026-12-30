@@ -51,7 +51,7 @@ function createMockFetch(options?: { failAuth?: boolean }) {
     if (url.match(/\/pages\/[^/]+\/subscribers(\?|$)/)) {
       const pageParam = new URL(url).searchParams.get("page");
       return Promise.resolve(
-        Response.json(pageParam === "1" || !pageParam ? MOCK_SUBSCRIBERS : []),
+        Response.json(pageParam === "0" || !pageParam ? MOCK_SUBSCRIBERS : []),
       );
     }
 
