@@ -20,6 +20,7 @@ export {
   type DowngradeGrace,
   type DowngradeRestore,
   downgradeTrimAt,
+  findCustomDomainClaim,
   getDowngradeGrace,
   listExpiredDowngradeGraces,
   restoreDowngradedWorkspace,
