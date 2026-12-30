@@ -97,9 +97,16 @@ export function StepLabel({ step }: { step: Step }) {
               .map(([key, glyph]) => ({ key, ...glyph }))}
           />{" "}
           <FlowValue mono>{ids.length}</FlowValue>
-          <Text srOnly>{ids.length === 1 ? " channel" : " channels"}</Text>{" "}
-          <FlowMark variant={urgencyVariant(step.urgency)} />
-          <Text srOnly>{step.urgency} urgency</Text>
+          <Text srOnly>{ids.length === 1 ? " channel" : " channels"}</Text>
+          {/* high is what a page is: only the exception is marked */}
+          {step.urgency === "low" ? (
+            <>
+              {" "}
+              <FlowMark variant={urgencyVariant("low")} />
+              <Text size="xs">low</Text>
+              <Text srOnly> urgency</Text>
+            </>
+          ) : null}
         </>
       );
     }

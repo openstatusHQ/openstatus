@@ -218,7 +218,7 @@ export function PanelChecklist<T extends string | number>({
             key={item.id}
             htmlFor={id}
             // bleeds 8px like the property controls, so the checkbox sits on the labels' edge
-            className="hover:bg-accent -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-sm"
+            className="hover:bg-accent -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-sm pointer-coarse:min-h-11"
           >
             <Checkbox
               id={id}

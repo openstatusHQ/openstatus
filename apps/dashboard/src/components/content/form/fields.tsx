@@ -129,7 +129,8 @@ export function ToggleSolid({
       variant="outline"
       size="sm"
       className={cn(
-        "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+        // seven of them fit a phone sheet at 36px wide; the height is a full touch target
+        "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground pointer-coarse:h-11 pointer-coarse:min-w-9",
         className,
       )}
       {...props}

@@ -322,6 +322,7 @@ export function NavPeekCreate({
       value={CREATE_VALUE}
       forceMount
       onSelect={(value) => {
+        if (!onPaywall && !confirmLeave()) return;
         close();
         if (onPaywall) {
           // the sidebar sheet stays open on mobile: the dialog renders inside it

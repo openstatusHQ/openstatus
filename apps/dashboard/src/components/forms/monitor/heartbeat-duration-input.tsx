@@ -23,9 +23,14 @@ const UNITS = [
   { value: "86400", label: "days" },
 ] as const;
 
-type Unit = (typeof UNITS)[number]["value"];
+// A step can wait less than a minute ("30s"): the row offers seconds, so such
+// a duration shows, and is typed, as a whole number.
+const ROW_UNITS = [{ value: "1", label: "seconds" }, ...UNITS] as const;
 
-function largestUnit(seconds: number): Unit {
+type Unit = (typeof ROW_UNITS)[number]["value"];
+
+function largestUnit(seconds: number, withSeconds: boolean): Unit {
+  if (withSeconds && seconds % 60 !== 0) return "1";
   if (seconds > 0 && seconds % 86_400 === 0) return "86400";
   if (seconds > 0 && seconds % 3_600 === 0) return "3600";
   return "60";
@@ -46,11 +51,13 @@ export function HeartbeatDurationInput({
   /** "row": borderless, for the value column of a panel row. */
   layout?: "form" | "row";
 }) {
-  const [unit, setUnit] = useState<Unit>(largestUnit(value ?? 0));
+  const [unit, setUnit] = useState<Unit>(
+    largestUnit(value ?? 0, layout === "row"),
+  );
   const amount = value === undefined ? "" : String(value / Number(unit));
 
   const setNextUnit = (next: string) => {
-    const nextUnit = UNITS.find((u) => u.value === next)?.value ?? "60";
+    const nextUnit = ROW_UNITS.find((u) => u.value === next)?.value ?? "60";
     setUnit(nextUnit);
     if (value !== undefined) {
       onChange((value / Number(unit)) * Number(nextUnit));
@@ -78,7 +85,7 @@ export function HeartbeatDurationInput({
               <SelectValue />
             </PanelUnitTrigger>
             <SelectContent>
-              {UNITS.map((u) => (
+              {ROW_UNITS.map((u) => (
                 <PropertySelectItem key={u.value} value={u.value}>
                   {u.label}
                 </PropertySelectItem>

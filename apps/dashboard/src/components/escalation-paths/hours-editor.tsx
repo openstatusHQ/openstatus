@@ -98,9 +98,9 @@ export function HoursEditor({
       {/* one set of hours needs no picking; a name the path dropped stays listed */}
       {names.length > 1 || !hours ? (
         <PanelRows>
-          <PanelRow label="Hours" htmlFor={id}>
+          <PanelRow label="Hours" htmlFor={id ?? `${fieldId}-name`}>
             <Select value={value} onValueChange={onChange}>
-              <PropertySelectTrigger id={id}>
+              <PropertySelectTrigger id={id ?? `${fieldId}-name`}>
                 <SelectValue />
               </PropertySelectTrigger>
               <SelectContent>

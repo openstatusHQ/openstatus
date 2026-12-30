@@ -1,6 +1,7 @@
 "use client";
 
 import type { Condition } from "@openstatus/escalation";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { EdgeProps, NodeProps, ReactFlowInstance } from "@xyflow/react";
 import { Fragment, useMemo, useRef } from "react";
 
@@ -77,16 +78,26 @@ export const armLabel = (arm: ArmData) =>
 function ArmCondition({ when }: { when: Condition }) {
   const severities = severitiesOf(when);
   if (!severities || severities.length === 0) return conditionText(when);
+  // the arm is narrow: the squares say "severity", and past three the rest
+  // is a count. A screen reader still gets the words
+  const shown = severities.length > 3 ? severities.slice(0, 2) : severities;
+  const more = severities.length - shown.length;
   return (
     <>
-      severity is{" "}
-      {severities.map((severity, i) => (
+      <Text srOnly>severity is </Text>
+      {shown.map((severity, i) => (
         <Fragment key={severity}>
-          {i > 0 ? (i === severities.length - 1 ? " or " : ", ") : null}
+          {i > 0 ? " " : null}
           <FlowMark variant={severityVariant(severity)} />
           {severity}
         </Fragment>
       ))}
+      {more > 0 ? (
+        <>
+          {` +${more}`}
+          <Text srOnly>: {severities.slice(shown.length).join(", ")}</Text>
+        </>
+      ) : null}
     </>
   );
 }

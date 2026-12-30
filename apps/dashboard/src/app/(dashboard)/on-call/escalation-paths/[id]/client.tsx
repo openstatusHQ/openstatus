@@ -7,7 +7,7 @@ import { Switch } from "@openstatus/ui/components/ui/switch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 import {
@@ -69,6 +69,8 @@ function Editor({ path }: { path: Path }) {
     saved,
     baseVersion,
     rebase,
+    restored,
+    acknowledgeRestored,
     selected,
     advanced,
     setAdvanced,
@@ -77,6 +79,16 @@ function Editor({ path }: { path: Path }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   useUnsavedGuard(dirty);
+  // said once: the page did not open on what is saved
+  useEffect(() => {
+    if (!restored) return;
+    acknowledgeRestored();
+    toast("Unsaved changes restored", {
+      // one toast, however often the effect runs before the flag clears
+      id: "escalation-path-draft-restored",
+      description: "From your last visit to this path in this tab.",
+    });
+  }, [restored, acknowledgeRestored]);
   const rename = useUpdateEscalationPath(path.id);
   const save = useUpdateEscalationPath(path.id);
   const status = useToggleEscalationPath(path);
@@ -251,6 +263,10 @@ export function Client({ id }: { id: number }) {
 
   return (
     <EscalationEditorProvider
+      // one editor per path: a draft must never carry over to, or be kept
+      // under, another path
+      key={path.id}
+      storageKey={`escalation-path-draft:${path.id}`}
       initial={initial}
       version={path.version}
       channels={channels}

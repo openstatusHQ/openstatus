@@ -4,6 +4,7 @@ import type { Condition } from "@openstatus/escalation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import { useAppPanel } from "@/components/content/layout/app-panel";
+import { useHydrated } from "@/hooks/use-hydrated";
 import {
   type HoursWindow,
   type Draft,
@@ -34,7 +35,24 @@ import {
 export type Channel = { id: number; name: string; provider: string };
 export type Source = { id: number; name: string };
 
+type Kept = { version: number; draft: Draft };
+
+/** A draft kept for this tab, so Back, a reload or a link do not lose it. */
+function readKept(key: string): Kept | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as Kept;
+    return kept &&
+      typeof kept.version === "number" &&
+      Array.isArray(kept.draft?.steps)
+      ? kept
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function useEditorState(
+  storageKey: string,
   initial: Draft,
   version: number,
   channels: Channel[],
@@ -59,8 +77,42 @@ function useEditorState(
   // a dirty one keeps its own, so a refetch cannot pass for having seen it
   const [base, setBase] = useState(version);
   if (draft === baseline && base !== version) setBase(version);
+  // unsaved edits are kept per tab and put back when the page is opened
+  // again (Back, a reload). They keep the version they were made from, so a
+  // path that changed meanwhile is still caught as a conflict on save
+  const [restored, setRestored] = useState(false);
+  // read once, after hydration: the server has no storage to render from
+  const hydrated = useHydrated();
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    // not before the read above: it would wipe what is about to be restored
+    if (!read) return;
+    try {
+      if (draft === baseline) sessionStorage.removeItem(storageKey);
+      else {
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify({ version: base, draft } satisfies Kept),
+        );
+      }
+    } catch {
+      // storage is full or off: the draft is then only as safe as the tab
+    }
+  }, [storageKey, read, draft, baseline, base]);
   // on from the start for a path that already uses what it shows
   const [advanced, setAdvanced] = useState(() => usesAdvanced(initial));
+  if (hydrated && !read) {
+    setRead(true);
+    const kept = readKept(storageKey);
+    if (kept) {
+      setDraft(kept.draft);
+      setBase(kept.version);
+      setResets((n) => n + 1);
+      setRestored(true);
+      // its controls must show for what the draft already uses
+      if (usesAdvanced(kept.draft)) setAdvanced(true);
+    }
+  }
   const [picked, setSelected] = useState<string | null>(null);
   const panel = useAppPanel();
   // closing the panel drops the selection, so reopening it shows the path
@@ -78,6 +130,14 @@ function useEditorState(
     if (!selected) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // a field outside the panel (the path's name) uses Escape itself
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.matches("input, textarea, [contenteditable]") &&
+        !target.closest('[data-slot="app-panel-content"]')
+      ) {
+        return;
+      }
       if (
         document.querySelector('[role="menu"],[role="listbox"],[role="dialog"]')
       ) {
@@ -112,6 +172,9 @@ function useEditorState(
     dirty: draft !== baseline,
     /** Bumped when the draft is replaced, for fields that hold their own text. */
     resets,
+    /** The draft was put back from an earlier visit in this tab; cleared once told. */
+    restored,
+    acknowledgeRestored: () => setRestored(false),
     /** What a save sends as the version it replaces. */
     baseVersion: base,
     /** After a save: edits made since `snapshot` was sent stay unsaved. */
@@ -190,12 +253,15 @@ const EditorContext = createContext<EscalationEditor | null>(null);
 
 /** One draft of a path's definition, measured against the saved one. */
 export function EscalationEditorProvider({
+  storageKey,
   initial,
   version,
   channels,
   sources,
   children,
 }: {
+  /** Where this tab keeps unsaved edits: one key per path. */
+  storageKey: string;
   initial: Draft;
   /** The saved version `initial` is. */
   version: number;
@@ -203,7 +269,13 @@ export function EscalationEditorProvider({
   sources: Source[];
   children: React.ReactNode;
 }) {
-  const editor = useEditorState(initial, version, channels, sources);
+  const editor = useEditorState(
+    storageKey,
+    initial,
+    version,
+    channels,
+    sources,
+  );
   return (
     <EditorContext.Provider value={editor}>{children}</EditorContext.Provider>
   );
