@@ -99,11 +99,16 @@ export async function sendTestPush(
     );
   }
   const token = existing.expoPushToken;
-  const priorNonce = existing.testNonce;
 
   // Persist the nonce before sending so an acknowledgement arriving
-  // while delivery is still pending finds it. No transaction is held
-  // open across the network request; failures restore the prior nonce.
+  // while delivery is still pending finds it. The stored value carries
+  // a `pending:` marker while in flight (stripped on success), which
+  // serializes sends per device: a second send cannot start until the
+  // first settles, so failure rollback always restores the nonce that
+  // immediately preceded this send. No transaction is held open across
+  // the network request.
+  const pendingNonce = `pending:${testNonce}`;
+  let rollbackNonce: string | null | undefined;
   await withTransaction(ctx, async (tx) => {
     const current = await getOwnDevice(tx, ctx, parsed.installationId);
     if (current.id !== existing.id || current.expoPushToken !== token) {
@@ -111,9 +116,13 @@ export async function sendTestPush(
         "Device binding changed while sending the test push; retry",
       );
     }
+    if (current.testNonce?.startsWith("pending:")) {
+      throw new ConflictError("A test push is already in progress; retry");
+    }
+    rollbackNonce = current.testNonce;
     await tx
       .update(oncallDevice)
-      .set({ testNonce, updatedAt: new Date() })
+      .set({ testNonce: pendingNonce, updatedAt: new Date() })
       .where(eq(oncallDevice.id, current.id))
       .run();
   });
@@ -123,12 +132,15 @@ export async function sendTestPush(
     await withTransaction(ctx, async (tx) => {
       const current = await getOwnDevice(tx, ctx, parsed.installationId);
       // A newer send owns the nonce now; never clobber it.
-      if (current.testNonce !== testNonce) return;
+      if (current.testNonce !== pendingNonce) return;
       const patch: Partial<typeof oncallDevice.$inferInsert> = {
-        testNonce: priorNonce,
+        testNonce: rollbackNonce ?? null,
         updatedAt: now,
       };
-      if (invalidateToken) patch.tokenInvalidatedAt = now;
+      // Only invalidate the exact token Expo rejected; never a rotated one.
+      if (invalidateToken && current.expoPushToken === token) {
+        patch.tokenInvalidatedAt = now;
+      }
       const updated = await tx
         .update(oncallDevice)
         .set(patch)
@@ -170,13 +182,15 @@ export async function sendTestPush(
         "Device binding changed while sending the test push; retry",
       );
     }
-    if (current.testNonce !== testNonce) {
+    if (current.testNonce !== pendingNonce) {
       throw new ConflictError("A newer test push superseded this one; retry");
     }
 
     const updated = await tx
       .update(oncallDevice)
       .set({
+        // Strip the in-flight marker: the plain nonce is now the sent one.
+        testNonce,
         testSentAt: now,
         tokenInvalidatedAt: current.tokenInvalidatedAt,
         updatedAt: now,

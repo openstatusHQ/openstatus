@@ -32,7 +32,13 @@ export async function acknowledgeTestPush(args: {
   return withTransaction(ctx, async (tx) => {
     await assertActorInWorkspace(tx, ctx);
     const existing = await getOwnDevice(tx, ctx, parsed.installationId);
-    if (!existing.testNonce || existing.testNonce !== parsed.testNonce) {
+    // Accept the plain nonce or its in-flight `pending:` stored form:
+    // an ack can land while the send HTTP call has not returned yet.
+    if (
+      !existing.testNonce ||
+      (existing.testNonce !== parsed.testNonce &&
+        existing.testNonce !== `pending:${parsed.testNonce}`)
+    ) {
       throw new ValidationError("Test push nonce does not match");
     }
 

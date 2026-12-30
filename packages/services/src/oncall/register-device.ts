@@ -43,13 +43,17 @@ export async function registerDevice(args: {
 
     // An installation id alone is not proof of possession: only the
     // current owner (same user + workspace, possibly a fresh grant) may
-    // rebind the row. Exception: the same user moving workspaces after
-    // re-consent, once the prior grant is revoked, may transfer it.
-    // Any other transfer goes through owner-only unregister.
-    if (existing && existing.userId !== userId) {
-      throw new ForbiddenError("Installation is registered to another user");
-    }
-    if (existing && existing.workspaceId !== ctx.workspace.id) {
+    // rebind the row. Exception: once the prior grant is revoked, the
+    // dead binding is released (deleted with audit) and the caller
+    // registers fresh — this covers same-user workspace moves after
+    // re-consent and a different user taking over a signed-out device.
+    // A live prior grant keeps the row protected.
+    let releasedExisting = existing;
+    const ownsBinding =
+      existing &&
+      existing.userId === userId &&
+      existing.workspaceId === ctx.workspace.id;
+    if (existing && !ownsBinding) {
       const priorGrant = await tx
         .select({ revokedAt: oauthGrant.revokedAt })
         .from(oauthGrant)
@@ -57,10 +61,22 @@ export async function registerDevice(args: {
         .get();
       if (!priorGrant?.revokedAt) {
         throw new ForbiddenError(
-          "Installation is still bound to another workspace; revoke the previous grant or unregister the device first",
+          "Installation is registered to another user or workspace; revoke the previous grant or unregister the device first",
         );
       }
+      await tx
+        .delete(oncallDevice)
+        .where(eq(oncallDevice.id, existing.id))
+        .run();
+      await emitAudit(tx, ctx, {
+        action: "oncall_device.delete",
+        entityType: "oncall_device",
+        entityId: existing.id,
+        before: existing,
+      });
+      releasedExisting = undefined;
     }
+    const existingRow = releasedExisting;
 
     // A push token already held by another row cannot move here; fail
     // with a conflict instead of the unique-index 500.
@@ -70,7 +86,7 @@ export async function registerDevice(args: {
         .from(oncallDevice)
         .where(eq(oncallDevice.expoPushToken, parsed.expoPushToken))
         .get();
-      if (tokenHolder && tokenHolder.id !== existing?.id) {
+      if (tokenHolder && tokenHolder.id !== existingRow?.id) {
         throw new ConflictError(
           "Expo push token is already registered to another device",
         );
@@ -84,20 +100,20 @@ export async function registerDevice(args: {
       expoPushToken:
         parsed.expoPushToken !== undefined
           ? parsed.expoPushToken
-          : (existing?.expoPushToken ?? null),
+          : (existingRow?.expoPushToken ?? null),
       // Resubmitting the same token is not a revalidation: keep the
       // invalidation until a different token arrives.
       tokenInvalidatedAt:
         parsed.expoPushToken === undefined ||
-        parsed.expoPushToken === existing?.expoPushToken
-          ? (existing?.tokenInvalidatedAt ?? null)
+        parsed.expoPushToken === existingRow?.expoPushToken
+          ? (existingRow?.tokenInvalidatedAt ?? null)
           : null,
       deviceConfiguration: parsed.configuration,
       lastReportedAt: now,
       updatedAt: now,
     };
 
-    if (!existing) {
+    if (!existingRow) {
       const created = await tx
         .insert(oncallDevice)
         .values({ installationId: parsed.installationId, ...values })
@@ -116,7 +132,7 @@ export async function registerDevice(args: {
     const updated = await tx
       .update(oncallDevice)
       .set(values)
-      .where(eq(oncallDevice.id, existing.id))
+      .where(eq(oncallDevice.id, existingRow.id))
       .returning()
       .get();
     if (!updated) throw new Error("Failed to update oncall device");
@@ -124,7 +140,7 @@ export async function registerDevice(args: {
       action: "oncall_device.update",
       entityType: "oncall_device",
       entityId: updated.id,
-      before: existing,
+      before: existingRow,
       after: updated,
     });
     return toPublicOnCallDevice(updated);

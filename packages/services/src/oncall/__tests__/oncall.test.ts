@@ -369,6 +369,40 @@ describe("oncall device verbs", () => {
     });
   });
 
+  test("different user may register a device whose prior grant is revoked; old token is cleared", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const oldToken = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: oldToken,
+        configuration: iosReady,
+      },
+    });
+
+    // Prior grant revoked (signed out): the dead binding releases.
+    await db
+      .update(oauthGrant)
+      .set({ revokedAt: new Date() })
+      .where(eq(oauthGrant.id, grantId));
+    try {
+      const claimed = await registerDevice({
+        ctx: otherGrantCtx,
+        input: { installationId, configuration: iosReady },
+      });
+      expect(claimed.installationId).toBe(installationId);
+      // No token carried over: device reports incomplete setup.
+      expect(claimed.readiness).toBe("setup_incomplete");
+    } finally {
+      // Other tests share this grant; un-revoke it.
+      await db
+        .update(oauthGrant)
+        .set({ revokedAt: null })
+        .where(eq(oauthGrant.id, grantId));
+    }
+  });
+
   test("another user cannot rebind an installation by id alone", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     await registerDevice({
@@ -594,8 +628,53 @@ describe("oncall device verbs", () => {
     const device = (await listMyDevices({ ctx })).find(
       (d) => d.installationId === installationId,
     );
-    expect(device?.testAckedAt).not.toBeNull();
-    expect(device?.testSentAt).not.toBeNull();
+    expect(device).toBeDefined();
+    expect(device?.testAckedAt).toEqual(expect.any(String));
+    expect(device?.testSentAt).toEqual(expect.any(String));
+  });
+
+  test("overlapping test push is rejected while one is in flight; failure restores the old nonce", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = sendTestPush(
+      { ctx, input: { installationId } },
+      {
+        sender: async () => {
+          await gate;
+          throw new Error("Expo push request failed: 503");
+        },
+      },
+    );
+    // Let the first send persist its pending nonce before racing it.
+    await new Promise((r) => setTimeout(r, 50));
+
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        { sender: async () => ({ deviceNotRegistered: false }) },
+      ),
+    ).rejects.toThrow(ConflictError);
+
+    release();
+    await expect(first).rejects.toThrow("503");
+
+    const device = (await listMyDevices({ ctx })).find(
+      (d) => d.installationId === installationId,
+    );
+    expect(device).toBeDefined();
+    expect(device?.testSentAt).toBeNull();
   });
 
   test("mobile session returns grant identity and version gate", async () => {
