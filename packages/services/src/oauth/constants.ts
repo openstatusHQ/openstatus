@@ -21,7 +21,7 @@ export const TOKEN_ENDPOINT_AUTH_METHODS = ["none"] as const;
 
 /**
  * The only redirect URI that identifies an On-Call mobile OAuth client.
- * Keep this exact: mobile grants are confined to the hidden mobile service.
+ * Keep this exact: mobile grants are confined to the hidden mobile tRPC router.
  */
 export const MOBILE_REDIRECT_URI =
   "https://app.openstatus.dev/oauth/mobile/callback";

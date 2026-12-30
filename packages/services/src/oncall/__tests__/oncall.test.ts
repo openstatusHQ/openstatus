@@ -1,0 +1,419 @@
+import { db, eq } from "@openstatus/db";
+import {
+  oauthClient,
+  oauthGrant,
+  usersToWorkspaces,
+} from "@openstatus/db/src/schema";
+import type { DeviceConfiguration } from "@openstatus/db/src/schema/oncall/validation";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+import {
+  clearAuditLog,
+  createWorkspaceFixture,
+  expectAuditRow,
+  makeApiKeyCtx,
+} from "../../../test/helpers";
+import type { ServiceContext } from "../../context";
+import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  acknowledgeTestPush,
+  getOnCallMobileSession,
+  listMyDevices,
+  registerDevice,
+  reportDeviceState,
+  sendTestPush,
+  unregisterDevice,
+} from "../index";
+import { deriveDeviceReadiness } from "../readiness";
+
+const iosReady: DeviceConfiguration = {
+  platform: "ios",
+  deviceName: "iPhone",
+  appVersion: "1.2.0",
+  osVersion: "18.0",
+  notificationPermission: "granted",
+  criticalAlerts: "granted",
+  timeSensitive: true,
+};
+
+let ctx: ServiceContext;
+let workspaceId: number;
+let userId: number;
+let otherUserId: number;
+let grantId: number;
+let otherGrantCtx: ServiceContext;
+let clientId: string;
+
+function mobileCtx(
+  overrides: { grantId?: number; userId?: number; scopes?: string[] } = {},
+): ServiceContext {
+  const gid = overrides.grantId ?? grantId;
+  return {
+    ...makeApiKeyCtx(ctx.workspace, {
+      keyId: `oat_${gid}`,
+      userId: overrides.userId ?? userId,
+      // biome-ignore lint: test scopes cast through the fixture helper type
+      scopes: (overrides.scopes ?? [
+        "incidents:read",
+        "incidents:write",
+      ]) as never,
+    }),
+    grantId: gid,
+  };
+}
+
+async function insertGrant(args: {
+  userId: number;
+  workspaceId: number;
+}): Promise<number> {
+  const suffix = crypto.randomUUID();
+  const [row] = await db
+    .insert(oauthGrant)
+    .values({
+      clientId,
+      userId: args.userId,
+      workspaceId: args.workspaceId,
+      scope: ["incidents:read", "incidents:write"] as never,
+      accessTokenHash: `access-${suffix}`,
+      accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+      refreshTokenHash: `refresh-${suffix}`,
+      refreshTokenExpiresAt: new Date(Date.now() + 90 * 24 * 3_600_000),
+    })
+    .returning();
+  if (!row) throw new Error("grant insert failed");
+  return row.id;
+}
+
+beforeAll(async () => {
+  const team = await createWorkspaceFixture("team");
+  workspaceId = team.workspace.id;
+  userId = team.userId;
+  ctx = makeApiKeyCtx(team.workspace, {
+    keyId: "oat_pending",
+    userId,
+    scopes: ["incidents:read", "incidents:write"],
+  });
+
+  const other = await createWorkspaceFixture("team");
+  otherUserId = other.userId;
+  // Other user is a member of the team workspace too, under its own grant.
+  await db.insert(usersToWorkspaces).values({
+    userId: otherUserId,
+    workspaceId,
+    role: "member",
+  });
+
+  clientId = `oncall-test-${crypto.randomUUID()}`;
+  await db.insert(oauthClient).values({
+    clientId,
+    name: "Oncall test client",
+    redirectUris: ["https://app.openstatus.dev/oauth/mobile/callback"],
+  });
+
+  grantId = await insertGrant({ userId, workspaceId });
+  ctx = mobileCtx();
+
+  const otherGrantId = await insertGrant({
+    userId: otherUserId,
+    workspaceId,
+  });
+  otherGrantCtx = {
+    ...makeApiKeyCtx(ctx.workspace, {
+      keyId: `oat_${otherGrantId}`,
+      userId: otherUserId,
+      scopes: ["incidents:read", "incidents:write"],
+    }),
+    grantId: otherGrantId,
+  };
+});
+
+afterAll(async () => {
+  await db.delete(oauthClient).where(eq(oauthClient.clientId, clientId));
+  await db
+    .delete(usersToWorkspaces)
+    .where(eq(usersToWorkspaces.userId, otherUserId));
+  await clearAuditLog(workspaceId);
+});
+
+describe("oncall device verbs", () => {
+  test("register binds the grant and never returns the push token", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const device = await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: "ExponentPushToken[secret]",
+        configuration: iosReady,
+      },
+    });
+
+    expect(device.installationId).toBe(installationId);
+    expect(device.readiness).toBe("ready");
+    expect(device).not.toHaveProperty("expoPushToken");
+    expect(JSON.stringify(device)).not.toContain("ExponentPushToken");
+
+    await expectAuditRow({
+      workspaceId,
+      action: "oncall_device.create",
+      entityType: "oncall_device",
+      entityId: device.id,
+      actorType: "apiKey",
+    });
+  });
+
+  test("session actor without a grant cannot register a device", async () => {
+    const noGrant: ServiceContext = {
+      ...ctx,
+      actor: { type: "user", userId },
+      grantId: undefined,
+    };
+    await expect(
+      registerDevice({
+        ctx: noGrant,
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  test("non-member actor is rejected even with a grant", async () => {
+    const outsider = await createWorkspaceFixture("team");
+    const outsiderCtx: ServiceContext = {
+      ...makeApiKeyCtx(ctx.workspace, {
+        keyId: "oat_outsider",
+        userId: outsider.userId,
+        scopes: ["incidents:read", "incidents:write"],
+      }),
+      grantId,
+    };
+    await expect(
+      registerDevice({
+        ctx: outsiderCtx,
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  test("read-only scope cannot register a device", async () => {
+    await expect(
+      registerDevice({
+        ctx: mobileCtx({ scopes: ["incidents:read"] }),
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  test("report/unregister cannot touch another user's device", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: "ExponentPushToken[abc]",
+        configuration: iosReady,
+      },
+    });
+
+    await expect(
+      reportDeviceState({
+        ctx: otherGrantCtx,
+        input: { installationId, configuration: iosReady },
+      }),
+    ).rejects.toThrow(NotFoundError);
+    await expect(
+      unregisterDevice({ ctx: otherGrantCtx, input: { installationId } }),
+    ).rejects.toThrow(NotFoundError);
+
+    const reported = await reportDeviceState({
+      ctx,
+      input: {
+        installationId,
+        configuration: { ...iosReady, deviceName: "Renamed" },
+      },
+    });
+    expect(reported.configuration?.deviceName).toBe("Renamed");
+
+    await unregisterDevice({ ctx, input: { installationId } });
+    const mine = await listMyDevices({ ctx });
+    expect(mine.map((d) => d.installationId)).not.toContain(installationId);
+  });
+
+  test("re-register rebinds the installation to the new grant", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    const newGrantId = await insertGrant({ userId, workspaceId });
+    const newCtx = mobileCtx({ grantId: newGrantId });
+    await registerDevice({
+      ctx: newCtx,
+      input: {
+        installationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    expect(
+      (await listMyDevices({ ctx })).map((d) => d.installationId),
+    ).not.toContain(installationId);
+    expect(
+      (await listMyDevices({ ctx: newCtx })).map((d) => d.installationId),
+    ).toContain(installationId);
+  });
+
+  test("test push lifecycle: send, wrong nonce rejected, ack stamps", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    const sent: { token?: string; nonce?: string } = {};
+    const { testNonce } = await sendTestPush(
+      { ctx, input: { installationId } },
+      {
+        sender: async ({ token, nonce }) => {
+          sent.token = token;
+          sent.nonce = nonce;
+          return { deviceNotRegistered: false };
+        },
+      },
+    );
+    expect(sent.token).toBe(token);
+    expect(sent.nonce).toBe(testNonce);
+
+    await expect(
+      acknowledgeTestPush({
+        ctx,
+        input: { installationId, testNonce: "wrong" },
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    const acked = await acknowledgeTestPush({
+      ctx,
+      input: { installationId, testNonce },
+    });
+    expect(acked.testAckedAt).not.toBeNull();
+  });
+
+  test("device-not-registered sender marks the token invalidated", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: "ExponentPushToken[dead]",
+        configuration: iosReady,
+      },
+    });
+
+    await sendTestPush(
+      { ctx, input: { installationId } },
+      { sender: async () => ({ deviceNotRegistered: true }) },
+    );
+
+    const mine = await listMyDevices({ ctx });
+    const device = mine.find((d) => d.installationId === installationId);
+    expect(device?.tokenInvalidatedAt).not.toBeNull();
+    expect(device?.readiness).toBe("unreachable");
+  });
+
+  test("mobile session returns grant identity and version gate", async () => {
+    const current = await getOnCallMobileSession({
+      ctx,
+      input: { appVersion: "1.2.0" },
+    });
+    expect(current.workspace.id).toBe(String(workspaceId));
+    expect(current.user.id).toBe(String(userId));
+    expect(current.scopes).toContain("incidents:write");
+    expect(current.appUpdateRequired).toBe(false);
+
+    const old = await getOnCallMobileSession({
+      ctx,
+      input: { appVersion: "0.9.0" },
+    });
+    expect(old.appUpdateRequired).toBe(true);
+    expect(old.minimumSupportedAppVersion).toBe("1.0.0");
+  });
+});
+
+describe("deriveDeviceReadiness", () => {
+  const base = {
+    expoPushToken: "ExponentPushToken[x]",
+    tokenInvalidatedAt: null,
+    deviceConfiguration: iosReady,
+  };
+
+  test("ready when token + granted permissions are present", () => {
+    expect(deriveDeviceReadiness(base)).toBe("ready");
+  });
+
+  test("unreachable when the token was invalidated", () => {
+    expect(
+      deriveDeviceReadiness({ ...base, tokenInvalidatedAt: new Date() }),
+    ).toBe("unreachable");
+  });
+
+  test("setup_incomplete without a token or with denied permission", () => {
+    expect(deriveDeviceReadiness({ ...base, expoPushToken: null })).toBe(
+      "setup_incomplete",
+    );
+    expect(
+      deriveDeviceReadiness({
+        ...base,
+        deviceConfiguration: {
+          ...iosReady,
+          notificationPermission: "denied",
+        },
+      }),
+    ).toBe("setup_incomplete");
+  });
+
+  test("limited for provisional permission or missing critical alerts", () => {
+    expect(
+      deriveDeviceReadiness({
+        ...base,
+        deviceConfiguration: {
+          ...iosReady,
+          notificationPermission: "provisional",
+        },
+      }),
+    ).toBe("limited");
+    expect(
+      deriveDeviceReadiness({
+        ...base,
+        deviceConfiguration: { ...iosReady, criticalAlerts: "denied" },
+      }),
+    ).toBe("limited");
+  });
+
+  test("unknown when the stored configuration does not parse", () => {
+    expect(deriveDeviceReadiness({ ...base, deviceConfiguration: null })).toBe(
+      "unknown",
+    );
+    expect(
+      deriveDeviceReadiness({ ...base, deviceConfiguration: { bogus: true } }),
+    ).toBe("unknown");
+  });
+});

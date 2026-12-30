@@ -35,6 +35,8 @@ export type Actor =
 export type ServiceContext = {
   workspace: Workspace;
   actor: Actor;
+  /** OAuth grant behind this call (mobile). Set only on the mobile transport. */
+  grantId?: number;
   requestId?: string;
   span?: unknown;
   db?: DB;

@@ -7,6 +7,11 @@ import {
 } from "@openstatus/analytics";
 import type { User, Workspace } from "@openstatus/db/src/schema";
 import { LimitExceededError } from "@openstatus/services";
+import {
+  type VerifiedAccessToken,
+  isAccessToken,
+  verifyAccessToken,
+} from "@openstatus/services/oauth";
 import { TRPCError, initTRPC } from "@trpc/server";
 import { type NextRequest, after } from "next/server.js";
 import superjson from "superjson";
@@ -44,6 +49,13 @@ type CreateContextOptions = {
   workspace?: Workspace | null;
   workspaces?: Workspace[] | null;
   user?: User | null;
+  /** Verified mobile OAuth grant, once `mobileProcedure` has run. */
+  mobileGrant?: VerifiedAccessToken | null;
+  /**
+   * Memoized-per-request resolution of the `Authorization: Bearer` access
+   * token. The mobile surface never reads cookies or sessions.
+   */
+  resolveMobileGrant?: () => Promise<VerifiedAccessToken | null>;
   req?: NextRequest;
   metadata?: {
     userAgent?: string;
@@ -112,12 +124,26 @@ export const createTRPCContext = async (opts: {
       workspaceSlug: opts.req.cookies.get("workspace-slug")?.value,
     }));
 
+  // Same memoization for the mobile grant: a batched request verifies the
+  // bearer token (and bumps its last-used stamp) once, not per procedure.
+  let mobileResolution: Promise<VerifiedAccessToken | null> | undefined;
+  const resolveMobileGrant = () =>
+    (mobileResolution ??= (async () => {
+      const token = opts.req.headers
+        .get("authorization")
+        ?.match(/^Bearer\s+(.+)$/i)?.[1]
+        ?.trim();
+      if (!token || !isAccessToken(token)) return null;
+      return verifyAccessToken(token);
+    })());
+
   return createInnerTRPCContext({
     session,
     viewer,
     workspace,
     workspaces,
     user,
+    resolveMobileGrant,
     resolveWorkspace,
     req: opts.req,
     metadata: {
@@ -144,12 +170,18 @@ export const t = initTRPC
   .create({
     transformer: superjson,
     errorFormatter({ shape, error }) {
+      const cause = error.cause as { currentPage?: unknown } | undefined;
+      const currentPage =
+        cause && typeof cause === "object" && "currentPage" in cause
+          ? cause.currentPage
+          : undefined;
       return {
         ...shape,
         data: {
           ...shape.data,
           zodError:
             error.cause instanceof ZodError ? treeifyError(error.cause) : null,
+          ...(currentPage !== undefined ? { currentPage } : {}),
         },
       };
     },
@@ -372,3 +404,70 @@ export const userProcedure = t.procedure
 export const protectedProcedure = t.procedure
   .use(timingMiddleware)
   .use(enforceUserIsAuthed);
+
+/**
+ * Mobile (on-call app) procedure: authenticated ONLY by an OAuth access
+ * token whose grant is classified mobile. No session cookie, no API key,
+ * no `workspace-slug` cookie — the workspace is pinned by the grant at
+ * consent time. Deliberately separate from `protectedProcedure`: a
+ * dashboard session must not satisfy it, and a mobile grant must not
+ * satisfy dashboard procedures (the mobile router is never merged into
+ * `appRouter`).
+ */
+const enforceMobileGrant = t.middleware(async (opts) => {
+  const { ctx } = opts;
+
+  // Test injection: caller already resolved grant + user + workspace.
+  if (ctx.mobileGrant && ctx.user && ctx.workspace) {
+    return opts.next({
+      ctx: {
+        ...ctx,
+        mobileGrant: ctx.mobileGrant,
+        user: ctx.user,
+        workspace: ctx.workspace,
+        workspaces: ctx.workspaces ?? [ctx.workspace],
+      },
+    });
+  }
+
+  const grant =
+    ctx.mobileGrant ??
+    (ctx.resolveMobileGrant ? await ctx.resolveMobileGrant() : null);
+  if (!grant) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Missing or invalid access token",
+    });
+  }
+  if (!grant.mobile) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only mobile grants may call the on-call mobile router",
+    });
+  }
+
+  const resolved = await resolveUserWorkspaces({ userId: grant.userId });
+  const workspace = resolved?.workspaces.find(
+    (w) => w.id === grant.workspaceId,
+  );
+  if (!resolved || !workspace) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Workspace Not Found",
+    });
+  }
+
+  return opts.next({
+    ctx: {
+      ...ctx,
+      mobileGrant: grant,
+      user: resolved.user,
+      workspace,
+      workspaces: resolved.workspaces,
+    },
+  });
+});
+
+export const mobileProcedure = t.procedure
+  .use(timingMiddleware)
+  .use(enforceMobileGrant);

@@ -71,7 +71,7 @@ export async function authMiddleware(
   if (result.mobile) {
     throw new OpenStatusApiError({
       code: "FORBIDDEN",
-      message: "Mobile grants are only allowed on the on-call mobile service",
+      message: "Mobile grants are only allowed on the on-call mobile tRPC router",
     });
   }
 

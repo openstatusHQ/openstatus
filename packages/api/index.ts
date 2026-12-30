@@ -9,6 +9,8 @@ export { t } from "./src/trpc";
 
 export type { AppRouter } from "./src/root";
 export { appRouter } from "./src/root";
+export type { OnCallMobileAppRouter } from "./src/oncall-mobile";
+export { onCallMobileAppRouter } from "./src/oncall-mobile";
 
 /**
  * Inference helpers for input types

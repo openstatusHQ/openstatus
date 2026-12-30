@@ -40,7 +40,7 @@ export function authInterceptor(): Interceptor {
 
     if (result.mobile) {
       throw new ConnectError(
-        "Mobile grants are only allowed on the on-call mobile service",
+        "Mobile grants are only allowed on the on-call mobile tRPC router",
         Code.PermissionDenied,
       );
     }

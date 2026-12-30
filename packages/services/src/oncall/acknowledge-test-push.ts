@@ -1,0 +1,54 @@
+import { eq } from "@openstatus/db";
+import { oncallDevice } from "@openstatus/db/src/schema";
+
+import { emitAudit } from "../audit";
+import { requireScope } from "../auth";
+import { type ServiceContext, withTransaction } from "../context";
+import { ValidationError } from "../errors";
+import {
+  assertActorInWorkspace,
+  getOwnDevice,
+  requireGrantId,
+} from "./internal";
+import { type PublicOnCallDevice, toPublicOnCallDevice } from "./public-device";
+import {
+  type AcknowledgeTestPushInput,
+  acknowledgeTestPushInputSchema,
+} from "./schemas";
+
+export async function acknowledgeTestPush(args: {
+  ctx: ServiceContext;
+  input: AcknowledgeTestPushInput;
+}): Promise<PublicOnCallDevice> {
+  const { ctx } = args;
+  requireScope(ctx, "incidents:write");
+  requireGrantId(ctx);
+
+  const parsed = acknowledgeTestPushInputSchema.parse(args.input);
+  const now = new Date();
+
+  return withTransaction(ctx, async (tx) => {
+    await assertActorInWorkspace(tx, ctx);
+    const existing = await getOwnDevice(tx, ctx, parsed.installationId);
+    if (!existing.testNonce || existing.testNonce !== parsed.testNonce) {
+      throw new ValidationError("Test push nonce does not match");
+    }
+
+    const updated = await tx
+      .update(oncallDevice)
+      .set({ testAckedAt: now, updatedAt: now })
+      .where(eq(oncallDevice.id, existing.id))
+      .returning()
+      .get();
+    if (!updated) throw new Error("Failed to update oncall device");
+
+    await emitAudit(tx, ctx, {
+      action: "oncall_device.update",
+      entityType: "oncall_device",
+      entityId: updated.id,
+      before: existing,
+      after: updated,
+    });
+    return toPublicOnCallDevice(updated);
+  });
+}
