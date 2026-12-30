@@ -34,6 +34,8 @@ import {
   updatePageCustomTheme,
   updatePageGeneral,
   updatePageLocales,
+  updatePagePasswordProtection,
+  updatePageSubscriptionChannels,
   updatePageTimezone,
 } from "../update";
 
@@ -1350,4 +1352,112 @@ describe("group scopes", () => {
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
   });
+});
+
+describe("updatePageSubscriptionChannels", () => {
+  test("stores the channels + audit", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const p = await newPage({
+        ctx,
+        input: { title: "Channels", slug: uniqueSlug("channels") },
+      });
+      await updatePageSubscriptionChannels({
+        ctx,
+        input: { id: p.id, subscriptionChannels: ["slack-feed", "rss"] },
+      });
+      const row = await tx
+        .select()
+        .from(pageTable)
+        .where(eq(pageTable.id, p.id))
+        .get();
+      expect(row?.subscriptionChannels).toEqual(["slack-feed", "rss"]);
+      await expectAuditRow({
+        workspaceId: teamCtx.workspace.id,
+        action: "page.update",
+        entityType: "page",
+        entityId: p.id,
+        db: tx,
+      });
+    });
+  });
+
+  test("cross-workspace → NotFoundError", async () => {
+    await withTestTransaction(async (tx) => {
+      const p = await newPage({
+        ctx: { ...teamCtx, db: tx },
+        input: { title: "Channels", slug: uniqueSlug("channels-iso") },
+      });
+      await expect(
+        updatePageSubscriptionChannels({
+          ctx: { ...otherTeamCtx, db: tx },
+          input: { id: p.id, subscriptionChannels: [] },
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+});
+
+describe("page access on a plan without protection", () => {
+  const protections = [
+    { accessType: "password", stored: { password: "old" } },
+    { accessType: "email-domain", stored: { authEmailDomains: "old.dev" } },
+    {
+      accessType: "ip-restriction",
+      stored: { allowedIpRanges: "10.0.0.0/24" },
+    },
+  ] as const;
+
+  test.each(protections)(
+    "a kept $accessType page can only turn public",
+    async ({ accessType, stored }) => {
+      await withTestTransaction(async (tx) => {
+        const ctx = { ...freeCtx, db: tx };
+        const kept = await tx
+          .insert(pageTable)
+          .values({
+            workspaceId: freeCtx.workspace.id,
+            title: "Kept",
+            description: "",
+            slug: `${TEST_PREFIX}-kept`,
+            customDomain: "",
+            allowIndex: false,
+            accessType,
+            ...stored,
+          })
+          .returning()
+          .get();
+        const current = () =>
+          tx.select().from(pageTable).where(eq(pageTable.id, kept.id)).get();
+
+        for (const target of protections) {
+          await expect(
+            updatePagePasswordProtection({
+              ctx,
+              input: {
+                id: kept.id,
+                accessType: target.accessType,
+                password: "new",
+                authEmailDomains: ["new.dev"],
+                allowedIpRanges: ["10.0.1.0/24"],
+              },
+            }),
+          ).rejects.toBeInstanceOf(LimitExceededError);
+        }
+        expect(await current()).toMatchObject({ accessType, ...stored });
+
+        await updatePagePasswordProtection({
+          ctx,
+          input: { id: kept.id, accessType: "public", allowIndex: false },
+        });
+        expect(await current()).toMatchObject({
+          accessType: "public",
+          password: null,
+          authEmailDomains: null,
+          allowedIpRanges: null,
+          allowIndex: true,
+        });
+      });
+    },
+  );
 });

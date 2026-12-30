@@ -1,4 +1,5 @@
-import { getDocsPage } from "../docs";
+import { getDocsPage } from "@/content/docs";
+
 import type { MDXData } from "./index";
 import {
   getBlogPosts,

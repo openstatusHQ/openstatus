@@ -1,14 +1,10 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
+import { Text } from "@openstatus/ui/components/custom/text";
 
-import { StatusBars } from "@/components/common/status-bars";
-import type { StatusVariant } from "@/components/common/status-dot";
+import { StatusBars } from "@/components/common/status/bars";
+import type { StatusVariant } from "@/components/common/status/dot";
 import {
   EventRow,
   EventRowActions,
@@ -19,8 +15,9 @@ import {
   EventRowMenu,
   EventRowMeta,
   EventRowStatus,
+  EventRowStatusTerm,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { IncidentRowActions } from "@/components/data-table/incidents/data-table-row-actions";
 import { IncidentActionCell } from "@/components/data-table/overview-events/incident-action-cell";
 import { DeclareFromRow } from "@/components/incidents/declare-from-row";
@@ -106,7 +103,7 @@ export function MonitorIncidentRow({
         {excused ? (
           <ExcusedLabel incident={incident} />
         ) : (
-          <span>{kind ? "Outage" : incidentStatusConfig[status].label}</span>
+          <Text>{kind ? "Outage" : incidentStatusConfig[status].label}</Text>
         )}
       </EventRowStatus>
       <EventRowContent>
@@ -120,10 +117,10 @@ export function MonitorIncidentRow({
           {meta
             .filter((item) => item !== null)
             .map((item, i) => (
-              <span key={i}>{item}</span>
+              <Text key={i}>{item}</Text>
             ))}
           {incident.excusedReason ? (
-            <span title={incident.excusedReason}>{incident.excusedReason}</span>
+            <Text title={incident.excusedReason}>{incident.excusedReason}</Text>
           ) : null}
         </EventRowMeta>
       </EventRowContent>
@@ -152,21 +149,11 @@ export function MonitorIncidentRow({
 function ExcusedLabel({ incident }: { incident: MonitorIncident }) {
   const by = incident.excusedByUser?.name;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          tabIndex={0}
-          className="decoration-muted-foreground/50 focus-visible:ring-ring/50 relative z-10 underline decoration-dashed underline-offset-2 outline-none focus-visible:ring-[3px]"
-        >
-          Excused
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="max-w-xs">
-        <p className="font-medium">{by ? `Excused by ${by}` : "Excused"}</p>
-        <p className="break-words whitespace-pre-wrap">
-          {incident.excusedReason}
-        </p>
-      </TooltipContent>
-    </Tooltip>
+    <EventRowStatusTerm
+      title={by ? `Excused by ${by}` : "Excused"}
+      note={incident.excusedReason}
+    >
+      Excused
+    </EventRowStatusTerm>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  insertPageSchema,
   pageConfigurationSchema,
   selectPageSchema,
   timeZoneSchema,
@@ -26,6 +27,32 @@ describe("selectPageSchema defaultTimezone", () => {
   it("falls back to UTC when the stored zone cannot be resolved", () => {
     expect(defaultTimezone.parse("Asia/Tokyo")).toBe("Asia/Tokyo");
     expect(defaultTimezone.parse("Mars/Olympus")).toBe("UTC");
+  });
+});
+
+describe("selectPageSchema subscriptionChannels", () => {
+  const channels = selectPageSchema.shape.subscriptionChannels;
+
+  it("drops channels this release does not know", () => {
+    expect(channels.parse(["email", "webhook", "rss"])).toEqual([
+      "email",
+      "rss",
+    ]);
+  });
+});
+
+describe("insertPageSchema subscriptionChannels", () => {
+  const channels = insertPageSchema.shape.subscriptionChannels;
+
+  it("accepts known channels and leaves the default to the column", () => {
+    expect(channels.parse(["email", "rss"])).toEqual(["email", "rss"]);
+    expect(channels.parse(undefined)).toBeUndefined();
+  });
+
+  it("rejects unknown channels and values that are not a list", () => {
+    for (const value of [["email", "webhook"], {}, "email", null]) {
+      expect(channels.safeParse(value).success).toBe(false);
+    }
   });
 });
 

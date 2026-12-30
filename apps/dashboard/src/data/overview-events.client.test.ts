@@ -72,15 +72,13 @@ describe("buildOverviewData", () => {
         managedIncidents: [
           { status: "open", startedAt: daysAgo(1) },
           { status: "mitigated", startedAt: daysAgo(2) },
-        ] as unknown as Input["managedIncidents"],
-        endedIncidents: [
           {
             status: "resolved",
             startedAt: daysAgo(2),
             resolvedAt: daysAgo(1),
             closedAt: daysAgo(1),
           },
-        ] as unknown as Input["endedIncidents"],
+        ] as unknown as Input["managedIncidents"],
       },
       now,
     );

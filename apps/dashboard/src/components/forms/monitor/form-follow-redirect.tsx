@@ -1,13 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
 } from "@openstatus/ui/components/ui/form";
 import { Switch } from "@openstatus/ui/components/ui/switch";
@@ -16,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -25,7 +25,9 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 export const FOLLOW_REDIRECTS_DEFAULT = true;
 
@@ -60,7 +62,7 @@ export function FormFollowRedirect({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -71,21 +73,25 @@ export function FormFollowRedirect({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="follow-redirects">
           <FormCardHeader>
-            <FormCardTitle>Follow Redirects</FormCardTitle>
+            <FormCardTitle>Follow redirects</FormCardTitle>
             <FormCardDescription>
               Configure whether to follow redirects.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4">
+          <FormCardContent grid="1">
             <FormField
               control={form.control}
               name="followRedirects"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between">
-                  <div className="space-y-0.5">
+                <FormCardItem layout="row">
+                  <Stack gap="0.5">
                     <FormLabel>Follow redirects</FormLabel>
                     <FormDescription>
                       When enabled, the monitor will automatically follow HTTP
@@ -93,14 +99,14 @@ export function FormFollowRedirect({
                       This is useful when monitoring URLs that may redirect to
                       other locations.
                     </FormDescription>
-                  </div>
+                  </Stack>
                   <FormControl>
                     <Switch
                       checked={field.value}
                       onCheckedChange={field.onChange}
                     />
                   </FormControl>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -116,12 +122,12 @@ export function FormFollowRedirect({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

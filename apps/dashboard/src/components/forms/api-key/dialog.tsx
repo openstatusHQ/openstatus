@@ -2,6 +2,8 @@
 
 import type { SettableScope } from "@openstatus/db/src/schema/api-keys/constants";
 import { Check, Copy } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,7 +15,6 @@ import {
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -23,6 +24,9 @@ import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { InlineCode } from "@/components/common/inline/code";
+import { FormDialogContent } from "@/components/content/form/fields";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { ApiKeyForm } from "./form";
@@ -30,10 +34,16 @@ import { ApiKeyForm } from "./form";
 export function CreateApiKeyDialog({
   children,
   defaultScopes,
+  open: controlledOpen,
+  onOpenChange,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   defaultScopes?: SettableScope[];
-}) {
+} & (
+  | { open?: undefined; onOpenChange?: (open: boolean) => void }
+  /** Keep it mounted once closed: the new key shows in a second dialog. */
+  | { open: boolean; onOpenChange: (open: boolean) => void }
+)) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { copy, isCopied } = useCopyToClipboard();
@@ -41,7 +51,10 @@ export function CreateApiKeyDialog({
     token: string;
     key: string;
   } | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const createApiKeyMutation = useMutation(
@@ -51,16 +64,15 @@ export function CreateApiKeyDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>{children}</DialogTrigger>
-        <DialogContent
-          className="max-h-[80vh] overflow-y-auto"
+        {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
+        <FormDialogContent
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             document.body.style.pointerEvents = "";
           }}
         >
           <DialogHeader>
-            <DialogTitle>Create API Key</DialogTitle>
+            <DialogTitle>Create API key</DialogTitle>
             <DialogDescription>
               Create a new API key to access your workspace data.
             </DialogDescription>
@@ -88,7 +100,7 @@ export function CreateApiKeyDialog({
               setOpen(false);
             }}
           />
-        </DialogContent>
+        </FormDialogContent>
       </Dialog>
       <AlertDialog open={!!result} onOpenChange={() => setResult(null)}>
         <AlertDialogContent
@@ -98,13 +110,13 @@ export function CreateApiKeyDialog({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>API Key Created</AlertDialogTitle>
+            <AlertDialogTitle>API key created</AlertDialogTitle>
             <AlertDialogDescription>
               Ensure you copy your API key before closing this dialog. You will
               not see it again.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
@@ -114,14 +126,14 @@ export function CreateApiKeyDialog({
                 });
               }}
             >
-              <code>{result?.token}</code>
+              <InlineCode>{result?.token}</InlineCode>
               {isCopied ? (
-                <Check size={16} className="text-muted-foreground" />
+                <Icon icon={Check} tone="muted" />
               ) : (
-                <Copy size={16} className="text-muted-foreground" />
+                <Icon icon={Copy} tone="muted" />
               )}
             </Button>
-          </div>
+          </Stack>
           <AlertDialogFooter>
             <Button onClick={() => setResult(null)}>Done</Button>
           </AlertDialogFooter>

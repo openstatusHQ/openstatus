@@ -168,3 +168,36 @@ func TestTCPJob_RecordsOTelOnFailure(t *testing.T) {
 	assert.Equal(t, 1, data.Error)
 	otlp.requireMetric(t, "openstatus.error")
 }
+
+func TestDNSJob_RecordsOTelMetrics(t *testing.T) {
+	otlp := newOTLP(t)
+
+	monitor := &v1.DNSMonitor{
+		Uri:        "openstatus.dev",
+		Timeout:    5000,
+		Retry:      1,
+		OtelConfig: &v1.OtelConfig{Endpoint: otlp.server.URL},
+	}
+
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
+	require.NoError(t, err)
+	assert.Equal(t, "success", data.RequestStatus)
+	otlp.requireMetric(t, "openstatus.status")
+	otlp.requireMetric(t, "openstatus.dns.request.duration")
+}
+
+func TestDNSJob_RecordsOTelOnFailure(t *testing.T) {
+	otlp := newOTLP(t)
+
+	monitor := &v1.DNSMonitor{
+		Uri:        "openstatus-does-not-resolve.invalid",
+		Timeout:    5000,
+		Retry:      1,
+		OtelConfig: &v1.OtelConfig{Endpoint: otlp.server.URL},
+	}
+
+	data, err := job.NewJobRunner().DNSJob(context.Background(), monitor, "test-region")
+	require.NoError(t, err)
+	assert.Equal(t, uint8(1), data.Error)
+	otlp.requireMetric(t, "openstatus.error")
+}

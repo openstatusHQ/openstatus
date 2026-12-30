@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Read the MCP server version at build time from apps/server/package.json so the
@@ -34,6 +34,7 @@ const homepageLinkHeader = [
   '</.well-known/api-catalog>; rel="api-catalog"; type="application/linkset+json"',
   '</.well-known/agent-skills/index.json>; rel="agent-skills"; type="application/json"',
   '</.well-known/mcp.json>; rel="mcp-server"; type="application/json"',
+  '</.well-known/search>; rel="search"; type="text/markdown"',
   '<https://www.openstatus.dev/docs>; rel="service-doc"; type="text/html"',
   '<https://www.openstatus.dev/openapi.json>; rel="service-desc"; type="application/json"',
   '<https://www.openstatus.dev/llms.txt>; rel="describedby"; type="text/plain"',
@@ -66,6 +67,8 @@ const NOT_A_PAGE =
 /** @type {import('next').NextConfig} */
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Exposes the original client source, which is already public in this repo.
+  productionBrowserSourceMaps: true,
   transpilePackages: ["@openstatus/ui", "@openstatus/api", "next-mdx-remote"],
   turbopack: useNucleoIcons
     ? { resolveAlias: { "@openstatus/icons": "@openstatus/icons/nucleo" } }
@@ -80,10 +83,6 @@ const nextConfig: NextConfig = {
     OPENSTATUS_MCP_SERVER_VERSION: readMcpServerVersion(),
   },
   outputFileTracingIncludes: {
-    "/": [
-      "./node_modules/.pnpm/@google-cloud/tasks/build/esm/src/**/*.json",
-      "./node_modules/@google-cloud/tasks/build/esm/src/**/*.js",
-    ],
     "/.well-known/agent-skills/index.json": [
       "./public/.well-known/agent-skills/**/*.md",
     ],
@@ -94,7 +93,6 @@ const nextConfig: NextConfig = {
     // barrel-optimize only when unaliased — the rewrite would bypass the nucleo alias
     optimizePackageImports: useNucleoIcons ? [] : ["@openstatus/icons"],
   },
-  serverExternalPackages: ["@google-cloud/tasks"],
   expireTime: 180, // 3 minutes
   logging: {
     fetches: {
@@ -102,6 +100,10 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    // Content images live in the max-w-5xl column, so 3840w is never needed;
+    // fewer widths means fewer billed transformations per source image.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
+    minimumCacheTTL: 604800, // 7 days; public/ images keep their URL on edit
     remotePatterns: [
       {
         protocol: "https",
@@ -233,13 +235,8 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/compare/atlassian-statuspage",
-        destination: "/guides/top-five-atlassian-statuspage-alternatives",
-        permanent: true,
-      },
-      {
-        source: "/compare/instatus",
-        destination: "/guides/top-five-instatus-alternatives",
-        permanent: true,
+        destination: "/compare/statuspage",
+        permanent: false,
       },
       {
         source: "/compare/pingdom",
@@ -256,20 +253,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        // `app/sitemap.ts` owns `/sitemap.xml` even with `generateSitemaps`,
-        // so the index that lists its files is served from an API route.
-        // Host-scoped so status-page hosts proxied below keep their own.
-        {
-          source: "/sitemap.xml",
-          has: [
-            {
-              type: "host",
-              value:
-                "(?:(?:www\\.)?openstatus\\.dev|localhost|.+\\.vercel\\.app)",
-            },
-          ],
-          destination: "/api/sitemap-index",
-        },
         // `/openapi.json` is the path agents probe for an API description, and
         // they probe it on the site they were pointed at. The spec is generated
         // in apps/server, so proxy rather than keep a second copy in sync.
@@ -471,14 +454,12 @@ const sentryConfig = {
   // Upload a larger set of source maps for improved stack trace accuracy (increases build time)
   widenClientFileUpload: true,
 
-  // If set to true, transpiles Sentry SDK to be compatible with IE11 (increases bundle size)
-  transpileClientSDK: false,
+  // Keep the maps `productionBrowserSourceMaps` emits instead of deleting them after upload.
+  sourcemaps: { deleteSourcemapsAfterUpload: false },
 
-  // Tree-shake Sentry logger statements to reduce bundle size
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
+  // `webpack.treeshake` is ignored by Turbopack builds; this applies to both.
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
   },
 };
 

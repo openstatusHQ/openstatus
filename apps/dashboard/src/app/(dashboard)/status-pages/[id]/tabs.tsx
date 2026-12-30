@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 
 import { STATUS_PAGE_TABS } from "./constants";
 
@@ -11,9 +11,10 @@ export function Tabs() {
 
   return (
     <NavTabs
-      items={STATUS_PAGE_TABS.map((tab) => ({
-        ...tab,
-        href: `/status-pages/${id}/${tab.value}`,
+      items={STATUS_PAGE_TABS.map(({ value, label }) => ({
+        value,
+        label,
+        href: `/status-pages/${id}/${value}`,
       }))}
     />
   );

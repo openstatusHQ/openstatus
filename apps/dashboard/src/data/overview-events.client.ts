@@ -6,7 +6,7 @@ import {
   Maintenance as MaintenanceIcon,
 } from "@openstatus/icons";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import { incidentEndedAt } from "@/data/managed-incidents.client";
 import {
   reportResolvedAt,
@@ -27,30 +27,30 @@ export type OverviewEvent =
 export const eventTypeConfig = {
   incident: { label: "Outage", icon: CloudOff },
   managedIncident: { label: "Incident", icon: IncidentIcon },
-  report: { label: "Status Report", icon: Report },
+  report: { label: "Status report", icon: Report },
   maintenance: { label: "Maintenance", icon: MaintenanceIcon },
 } as const;
 
 export type OverviewEventType = keyof typeof eventTypeConfig;
 
 export const incidentStatusConfig = {
-  ongoing: { label: "Ongoing", color: "text-destructive/80" },
-  acknowledged: { label: "Acknowledged", color: "text-warning/80" },
-  resolved: { label: "Resolved", color: "text-success/80" },
+  ongoing: { label: "Ongoing", color: "text-destructive" },
+  acknowledged: { label: "Acknowledged", color: "text-warning" },
+  resolved: { label: "Resolved", color: "text-success" },
 } as const;
 
 export type IncidentStatus = keyof typeof incidentStatusConfig;
 
 export const maintenanceStatusConfig = {
-  scheduled: { label: "Scheduled", color: "text-info/80", variant: "info" },
+  scheduled: { label: "Scheduled", color: "text-info", variant: "info" },
   "in-progress": {
     label: "In progress",
-    color: "text-info/80",
+    color: "text-info",
     variant: "warning",
   },
   completed: {
     label: "Completed",
-    color: "text-info/80",
+    color: "text-info",
     variant: "success",
   },
 } as const satisfies Record<
@@ -125,13 +125,10 @@ export function buildOverviewData(
     statusReports,
     maintenances,
     managedIncidents,
-    endedIncidents,
   }: {
     monitorIncidents: MonitorIncident[];
-    // open/mitigated; undefined while loading or on a failed query
+    // undefined while loading or on a failed query
     managedIncidents?: RouterOutputs["incident"]["list"];
-    // resolved/canceled managed incidents — feed Recent Activity
-    endedIncidents?: RouterOutputs["incident"]["list"];
     statusReports: StatusReport[];
     maintenances: Maintenance[];
   },
@@ -141,9 +138,10 @@ export function buildOverviewData(
 
   // this order lists a calendar day's links: incidents and reports before downtime
   const events: OverviewEvent[] = [
-    ...[...(managedIncidents ?? []), ...(endedIncidents ?? [])].map(
-      (incident) => ({ type: "managedIncident" as const, incident }),
-    ),
+    ...(managedIncidents ?? []).map((incident) => ({
+      type: "managedIncident" as const,
+      incident,
+    })),
     ...statusReports.map((report) => ({ type: "report" as const, report })),
     ...maintenances.map((maintenance) => ({
       type: "maintenance" as const,

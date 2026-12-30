@@ -4,7 +4,7 @@ title: Location Reference
 description: Complete technical specification for Location monitoring
 ---
 
-openstatus monitors your endpoints from multiple global locations to ensure accurate uptime and latency reporting. Locations span several infrastructure providers (Fly.io, Railway, and Koyeb), so IP availability varies: Fly.io regions expose both IPv4 and IPv6 addresses, Railway regions are IPv4-only, and Koyeb does not provide static IPs.
+openstatus monitors your endpoints from multiple global locations to ensure accurate uptime and latency reporting. Locations span several infrastructure providers (Fly.io, Railway, Koyeb, and Google Cloud), so IP availability varies: Fly.io regions expose both IPv4 and IPv6 addresses, Railway regions are IPv4-only, and Koyeb and Google Cloud do not provide static allowlist IPs.
 
 You can use these locations to:
 
@@ -18,9 +18,9 @@ The same probe is addressed by a different spelling depending on the surface you
 
 | Surface | Form | Example |
 |---|---|---|
-| Dashboard, CLI, deprecated v1 REST API | **bare** code | `iad`, `fra`, `koyeb_fra`, `railway_us-east4-eqdc4a` |
-| Terraform provider | **prefixed, hyphenated** | `fly-iad`, `fly-fra`, `koyeb-fra`, `railway-us-east4` |
-| ConnectRPC API and the SDKs | the **protobuf enum** value | `REGION_FLY_IAD`, `REGION_FLY_FRA`, `REGION_KOYEB_FRA`, `REGION_RAILWAY_US_EAST4` |
+| Dashboard, CLI, deprecated v1 REST API | **bare** code | `iad`, `fra`, `koyeb_fra`, `railway_us-east4-eqdc4a`, `gcp_europe-west4` |
+| Terraform provider | **prefixed, hyphenated** | `fly-iad`, `fly-fra`, `koyeb-fra`, `railway-us-east4`, `gcp-europe-west4` |
+| ConnectRPC API and the SDKs | the **protobuf enum** value | `REGION_FLY_IAD`, `REGION_FLY_FRA`, `REGION_KOYEB_FRA`, `REGION_RAILWAY_US_EAST4`, `REGION_GCP_EUROPE_WEST4` |
 
 The SDKs expose the enum as a generated constant rather than a raw string — `Region.FLY_IAD` in
 the Node.js SDK, `Region::REGION_FLY_IAD` in PHP — so you rarely type the value out.
@@ -78,9 +78,32 @@ Koyeb does not provide static IP addresses for their regions, so IPs are not ava
 | koyeb_tyo    | `koyeb-tyo`   | Tokyo, Japan            |
 | koyeb_was    | `koyeb-was`   | Washington, USA         |
 
+## Google Cloud regions
+
+Static IP addresses are not currently listed for Google Cloud regions. If you need fixed IPs to allowlist in a firewall, use Fly.io or Railway regions, or deploy a [private location](/docs/concept/private-locations).
+
+| Region code                 | Prefixed code                | Location name                  |
+|-----------------------------|------------------------------|--------------------------------|
+| gcp_africa-south1           | `gcp-africa-south1`          | Johannesburg, South Africa     |
+| gcp_asia-east2              | `gcp-asia-east2`             | Hong Kong                      |
+| gcp_asia-northeast3         | `gcp-asia-northeast3`        | Seoul, South Korea             |
+| gcp_asia-south1             | `gcp-asia-south1`            | Mumbai, India                  |
+| gcp_australia-southeast1    | `gcp-australia-southeast1`   | Sydney, Australia              |
+| gcp_europe-north2           | `gcp-europe-north2`          | Stockholm, Sweden              |
+| gcp_europe-west4            | `gcp-europe-west4`           | Eemshaven, Netherlands         |
+| gcp_europe-west6            | `gcp-europe-west6`           | Zurich, Switzerland            |
+| gcp_europe-west9            | `gcp-europe-west9`           | Paris, France                  |
+| gcp_me-central1             | `gcp-me-central1`            | Doha, Qatar                    |
+| gcp_me-west1                | `gcp-me-west1`               | Tel Aviv, Israel               |
+| gcp_northamerica-northeast2 | `gcp-northamerica-northeast2`| Toronto, Canada                |
+| gcp_southamerica-east1      | `gcp-southamerica-east1`     | São Paulo, Brazil              |
+| gcp_us-central1             | `gcp-us-central1`            | Council Bluffs, Iowa, USA      |
+| gcp_us-south1               | `gcp-us-south1`              | Dallas, Texas, USA             |
+| gcp_us-west2                | `gcp-us-west2`               | Los Angeles, California, USA   |
+
 ---
 
 **Note:**  
 
-- Where available, IPv4 and IPv6 addresses are provided for allowlisting and diagnostics (Fly.io regions only; Railway is IPv4-only and Koyeb has no static IPs).
+- Where available, IPv4 and IPv6 addresses are provided for allowlisting and diagnostics (Fly.io regions only; Railway is IPv4-only, and Koyeb and Google Cloud do not provide static allowlist IPs).
 - Location names are for reference and may be used in the dashboard UI.

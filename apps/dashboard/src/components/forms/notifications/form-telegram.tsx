@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import {
   FormControl,
   FormDescription,
@@ -11,7 +12,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -21,13 +21,14 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
-
-import { TelegramConnectionFlow } from "../components/telegram-connection-flow";
-import { TelegramFormActions } from "../components/telegram-form-actions";
-import { TelegramManualInput } from "../components/telegram-manual-input";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { TelegramConnectionFlow } from "@/components/forms/components/telegram-connection-flow";
+import { TelegramFormActions } from "@/components/forms/components/telegram-form-actions";
+import { TelegramManualInput } from "@/components/forms/components/telegram-manual-input";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -44,12 +45,11 @@ export function FormTelegram({
   monitors,
   defaultValues,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -108,13 +108,12 @@ export function FormTelegram({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
         id="notifier-form-telegram"
-        className={cn("grid gap-4", className)}
         onSubmit={form.handleSubmit(submitAction)}
         {...props}
       >
-        <FormCardContent className="grid gap-4">
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -122,7 +121,7 @@ export function FormTelegram({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -131,7 +130,7 @@ export function FormTelegram({
               </FormItem>
             )}
           />
-          <div className="flex flex-col gap-4">
+          <Stack gap="4">
             {isEditMode ? (
               // Edit mode: Show editable chatID input only
               <TelegramManualInput form={form} />
@@ -143,7 +142,7 @@ export function FormTelegram({
                 onModeChange={setMode}
               />
             )}
-          </div>
+          </Stack>
           <TelegramFormActions form={form} isPending={isPending} />
         </FormCardContent>
         <FormCardSeparator />
@@ -158,17 +157,10 @@ export function FormTelegram({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />
@@ -178,7 +170,7 @@ export function FormTelegram({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

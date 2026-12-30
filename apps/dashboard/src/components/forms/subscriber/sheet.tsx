@@ -1,10 +1,10 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,18 +12,18 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormSubscriber,
   type SubmitPayload,
   type SubscriberFormValues,
 } from "@/components/forms/subscriber/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 type FormSheetSubscriberProps = {
   children?: React.ReactNode;
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   editMode?: boolean;
   title?: string;
@@ -42,15 +42,16 @@ export function FormSheetSubscriber({
   onSubmit,
   items,
   editMode = false,
-  title = "Add subscriber",
-  description = "Add an email or webhook subscriber. Partner starts receiving notifications immediately - no verification required.",
+  title = "Create subscriber",
+  description = "Create an email or webhook subscriber. Partner starts receiving notifications immediately - no verification required.",
   open: controlledOpen,
   onOpenChange,
   triggerProps,
 }: FormSheetSubscriberProps) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -59,29 +60,26 @@ export function FormSheetSubscriber({
           {children}
         </FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>{title}</FormSheetTitle>
           <FormSheetDescription>{description}</FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormSubscriber
-              items={items}
-              editMode={editMode}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              id="subscriber-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormSubscriber
+            items={items}
+            editMode={editMode}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            id="subscriber-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="subscriber-form">
-            Submit
+            {editMode ? "Submit" : "Create subscriber"}
           </Button>
         </FormSheetFooter>
       </FormSheetContent>

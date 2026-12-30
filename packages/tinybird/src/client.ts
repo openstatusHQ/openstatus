@@ -4,6 +4,7 @@ import { z } from "zod";
 import { monitorRegions } from "../../db/src/schema/constants";
 import { frozenMonitorUptimeMonthSchema } from "../../db/src/schema/frozen_uptime/month";
 import { env } from "./env";
+import { withStatusErrors } from "./fetch";
 import {
   headersSchema,
   timingPhasesSchema,
@@ -12,8 +13,6 @@ import {
 } from "./schema";
 
 const PUBLIC_CACHE = 300; // 5 * 60 = 300s = 5m
-const DEV_CACHE = 10 * 60; // 10m
-const REVALIDATE = env.NODE_ENV === "development" ? DEV_CACHE : 0;
 
 // Cheaper than a Tinybird 400 round trip for a zone ClickHouse won't know.
 const timeZoneValidity = new Map<string, boolean>();
@@ -479,10 +478,12 @@ export class OSTinybird {
       }
       this.tb = new NoopTinybird();
     } else {
-      this.tb = new Client({
-        token: config.token,
-        baseUrl: config.baseUrl || TINYBIRD_DEFAULT_URL,
-      });
+      this.tb = withStatusErrors(
+        new Client({
+          token: config.token,
+          baseUrl: config.baseUrl || TINYBIRD_DEFAULT_URL,
+        }),
+      );
     }
   }
 
@@ -519,7 +520,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -532,7 +533,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -554,7 +555,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -567,7 +568,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -589,7 +590,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -604,7 +605,7 @@ export class OSTinybird {
         offset: z.int().optional(),
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -616,7 +617,7 @@ export class OSTinybird {
         ...httpResponseLogFilterShape,
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -628,7 +629,7 @@ export class OSTinybird {
         ...httpResponseLogFilterShape,
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -640,7 +641,7 @@ export class OSTinybird {
         ...httpResponseLogFilterShape,
       }),
       data: z.object(httpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -652,7 +653,7 @@ export class OSTinybird {
         ...httpResponseLogFilterShape,
       }),
       data: z.object(facetRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -674,7 +675,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -698,7 +699,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -720,7 +721,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -744,7 +745,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -766,7 +767,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -790,7 +791,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -810,7 +811,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -830,7 +831,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -850,7 +851,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -871,7 +872,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -892,7 +893,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -913,7 +914,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -931,7 +932,7 @@ export class OSTinybird {
         count: z.number().prefault(0),
         ok: z.number().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -964,7 +965,7 @@ export class OSTinybird {
       pipe: "endpoint__http_status_15m__v0",
       parameters: status15mParameters,
       data: status15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -973,7 +974,7 @@ export class OSTinybird {
       pipe: "endpoint__http_status_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -991,7 +992,7 @@ export class OSTinybird {
       pipe: "endpoint__http_runs_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1000,7 +1001,7 @@ export class OSTinybird {
       pipe: "endpoint__http_runs_45d__v0",
       parameters: runs45dParameters,
       data: runs45dShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1019,7 +1020,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1132,7 +1133,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1145,7 +1146,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1166,7 +1167,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1179,7 +1180,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1200,7 +1201,7 @@ export class OSTinybird {
         timestamp: z.number(),
         workspaceId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1213,7 +1214,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1225,7 +1226,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1237,7 +1238,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1249,7 +1250,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(tcpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1261,7 +1262,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(facetRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1283,7 +1284,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1307,7 +1308,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1329,7 +1330,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1353,7 +1354,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1375,7 +1376,7 @@ export class OSTinybird {
         ok: z.int(),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1399,7 +1400,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1420,7 +1421,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1441,7 +1442,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1462,7 +1463,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1483,7 +1484,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1504,7 +1505,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1525,7 +1526,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1543,7 +1544,7 @@ export class OSTinybird {
         count: z.number().prefault(0),
         ok: z.number().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1576,7 +1577,7 @@ export class OSTinybird {
       pipe: "endpoint__tcp_status_15m__v0",
       parameters: status15mParameters,
       data: status15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1585,7 +1586,7 @@ export class OSTinybird {
       pipe: "endpoint__tcp_status_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1594,7 +1595,7 @@ export class OSTinybird {
       pipe: "endpoint__tcp_runs_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1603,7 +1604,7 @@ export class OSTinybird {
       pipe: "endpoint__tcp_runs_45d__v0",
       parameters: runs45dParameters,
       data: runs45dShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1622,7 +1623,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1640,7 +1641,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1650,7 +1651,7 @@ export class OSTinybird {
       pipe: "endpoint__heartbeat_status_tz__v0",
       parameters: status15mParameters,
       data: status15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1667,7 +1668,7 @@ export class OSTinybird {
         limit: z.int().min(1).max(100),
       }),
       data: heartbeatPingShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1690,7 +1691,7 @@ export class OSTinybird {
           .transform((val) => new Date(`${val} GMT`).toISOString()),
         count: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1706,7 +1707,7 @@ export class OSTinybird {
           .transform((val) => new Date(`${val} GMT`).toISOString()),
         count: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1733,7 +1734,7 @@ export class OSTinybird {
         errorMessage: z.string().nullable(),
       }),
       // REMINDER: cache the result for accessing the data for a check as it won't change
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1757,7 +1758,7 @@ export class OSTinybird {
         workspaceId: z.string(),
       }),
       // REMINDER: cache the result for accessing the data for a check as it won't change
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1770,7 +1771,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1783,7 +1784,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1796,7 +1797,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1808,7 +1809,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1820,7 +1821,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1832,7 +1833,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(icmpListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1844,7 +1845,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(facetRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1874,7 +1875,7 @@ export class OSTinybird {
         requestStatus: z.enum(["error", "success", "degraded"]).nullable(),
         errorMessage: z.string().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1887,7 +1888,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: icmpMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1900,7 +1901,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: icmpMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1913,7 +1914,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: icmpMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1926,7 +1927,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: icmpMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1939,7 +1940,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: icmpMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1948,7 +1949,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_interval_1d__v0",
       parameters: icmpMetricsByIntervalParameters,
       data: icmpMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1957,7 +1958,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_interval_7d__v0",
       parameters: icmpMetricsByIntervalParameters,
       data: icmpMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1966,7 +1967,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_interval_14d__v0",
       parameters: icmpMetricsByIntervalParameters,
       data: icmpMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1975,7 +1976,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_interval_30d__v0",
       parameters: icmpMetricsByIntervalParameters,
       data: icmpMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -1984,7 +1985,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_interval_90d__v0",
       parameters: icmpMetricsByIntervalParameters,
       data: icmpMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2061,7 +2062,7 @@ export class OSTinybird {
         p95Latency: z.int(),
         p99Latency: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2071,7 +2072,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_status_15m__v0",
       parameters: status15mParameters,
       data: status15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2080,7 +2081,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_status_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2089,7 +2090,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_runs_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2098,7 +2099,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_runs_45d__v0",
       parameters: runs45dParameters,
       data: runs45dShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2117,7 +2118,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2163,7 +2164,7 @@ export class OSTinybird {
         count: z.int(),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2179,7 +2180,7 @@ export class OSTinybird {
           .transform((val) => new Date(`${val} GMT`).toISOString()),
         count: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2211,7 +2212,7 @@ export class OSTinybird {
         workspaceId: z.coerce.string(),
       }),
       // REMINDER: cache the result for accessing the data for a check as it won't change
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2229,7 +2230,7 @@ export class OSTinybird {
         count: z.number().prefault(0),
         ok: z.number().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2238,7 +2239,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_region_1d__v0",
       parameters: icmpMetricsByRegionParameters,
       data: icmpMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2247,7 +2248,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_region_7d__v0",
       parameters: icmpMetricsByRegionParameters,
       data: icmpMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2256,7 +2257,7 @@ export class OSTinybird {
       pipe: "endpoint__icmp_metrics_by_region_14d__v0",
       parameters: icmpMetricsByRegionParameters,
       data: icmpMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2282,7 +2283,7 @@ export class OSTinybird {
         trigger: z.enum(triggers).nullable().prefault("cron"),
         timestamp: z.number(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2308,7 +2309,7 @@ export class OSTinybird {
         trigger: z.enum(triggers).nullable().prefault("cron"),
         timestamp: z.number(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2334,7 +2335,7 @@ export class OSTinybird {
         trigger: z.enum(triggers).nullable().prefault("cron"),
         timestamp: z.number(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2363,7 +2364,7 @@ export class OSTinybird {
         requestStatus: z.enum(["error", "success", "degraded"]).nullable(),
         errorMessage: z.string().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2375,7 +2376,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(grpcListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2387,7 +2388,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(facetRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2400,7 +2401,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: grpcMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2413,7 +2414,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: grpcMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2426,7 +2427,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: grpcMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2439,7 +2440,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: grpcMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2452,7 +2453,7 @@ export class OSTinybird {
         monitorId: z.string(),
       }),
       data: grpcMetricsShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2461,7 +2462,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_interval_1d__v0",
       parameters: grpcMetricsByIntervalParameters,
       data: grpcMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2470,7 +2471,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_interval_7d__v0",
       parameters: grpcMetricsByIntervalParameters,
       data: grpcMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2479,7 +2480,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_interval_14d__v0",
       parameters: grpcMetricsByIntervalParameters,
       data: grpcMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2488,7 +2489,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_interval_30d__v0",
       parameters: grpcMetricsByIntervalParameters,
       data: grpcMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2497,7 +2498,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_interval_90d__v0",
       parameters: grpcMetricsByIntervalParameters,
       data: grpcMetricsByIntervalShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2574,7 +2575,7 @@ export class OSTinybird {
         p95Latency: z.int(),
         p99Latency: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2584,7 +2585,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_status_15m__v0",
       parameters: status15mParameters,
       data: status15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2593,7 +2594,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_status_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2602,7 +2603,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_runs_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2611,7 +2612,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_runs_45d__v0",
       parameters: runs45dParameters,
       data: runs45dShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2630,7 +2631,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2676,7 +2677,7 @@ export class OSTinybird {
         count: z.int(),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2692,7 +2693,7 @@ export class OSTinybird {
           .transform((val) => new Date(`${val} GMT`).toISOString()),
         count: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2723,7 +2724,7 @@ export class OSTinybird {
         workspaceId: z.coerce.string(),
       }),
       // REMINDER: cache the result for accessing the data for a check as it won't change
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2741,7 +2742,7 @@ export class OSTinybird {
         count: z.number().prefault(0),
         ok: z.number().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2750,7 +2751,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_region_1d__v0",
       parameters: grpcMetricsByRegionParameters,
       data: grpcMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2759,7 +2760,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_region_7d__v0",
       parameters: grpcMetricsByRegionParameters,
       data: grpcMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2768,7 +2769,7 @@ export class OSTinybird {
       pipe: "endpoint__grpc_metrics_by_region_14d__v0",
       parameters: grpcMetricsByRegionParameters,
       data: grpcMetricsByRegionShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2794,7 +2795,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2815,7 +2816,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2836,7 +2837,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2936,7 +2937,7 @@ export class OSTinybird {
         }),
         timestamp: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2958,7 +2959,7 @@ export class OSTinybird {
         count: z.int(),
         monitorId: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -2980,7 +2981,7 @@ export class OSTinybird {
         count: z.int(),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3002,7 +3003,7 @@ export class OSTinybird {
         count: z.int(),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3104,7 +3105,7 @@ export class OSTinybird {
         p95Latency: z.int(),
         p99Latency: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3167,7 +3168,7 @@ export class OSTinybird {
         p95Latency: z.int(),
         p99Latency: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3206,7 +3207,7 @@ export class OSTinybird {
           .pipe(z.record(z.string(), z.array(z.string()))),
       }),
       // REMINDER: cache the result for accessing the data for a check as it won't change
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3219,7 +3220,7 @@ export class OSTinybird {
         toDate: z.int().optional(),
       }),
       data: z.object(dnsListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3231,7 +3232,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(dnsListRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3243,7 +3244,7 @@ export class OSTinybird {
         ...responseLogFilterShape,
       }),
       data: z.object(facetRowShape),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3267,7 +3268,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3291,7 +3292,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3315,7 +3316,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3379,7 +3380,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3403,7 +3404,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3427,7 +3428,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3451,7 +3452,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3475,7 +3476,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3499,7 +3500,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3523,7 +3524,7 @@ export class OSTinybird {
         error: z.int().prefault(0),
         lastTimestamp: z.int().nullable(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3601,7 +3602,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3622,7 +3623,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3643,7 +3644,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3664,7 +3665,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3687,7 +3688,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3710,7 +3711,7 @@ export class OSTinybird {
         p95Latency: z.number().nullable().prefault(0),
         p99Latency: z.number().nullable().prefault(0),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3924,7 +3925,7 @@ export class OSTinybird {
       pipe: "endpoint__dns_status_15m__v0",
       parameters: status15mParameters,
       data: status15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3933,7 +3934,7 @@ export class OSTinybird {
       pipe: "endpoint__dns_status_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.coerce.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3942,7 +3943,7 @@ export class OSTinybird {
       pipe: "endpoint__dns_runs_bad_15m__v0",
       parameters: bad15mParameters,
       data: bad15mShape(z.string()),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3951,7 +3952,7 @@ export class OSTinybird {
       pipe: "endpoint__dns_runs_45d__v0",
       parameters: runs45dParameters,
       data: runs45dShape,
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3970,7 +3971,7 @@ export class OSTinybird {
         error: z.number().prefault(0),
         monitorId: z.coerce.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -3991,7 +3992,7 @@ export class OSTinybird {
         p95Latency: z.int(),
         p99Latency: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -4025,7 +4026,7 @@ export class OSTinybird {
         updated_at: z.int(),
         last_fetched_at: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -4040,7 +4041,7 @@ export class OSTinybird {
         ...externalStatusHistoryDailyShape,
         id: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -4068,7 +4069,7 @@ export class OSTinybird {
         ...externalStatusHistoryDailyShape,
         component_id: z.string(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 
@@ -4084,7 +4085,7 @@ export class OSTinybird {
         status: z.string(),
         last_fetched_at: z.int(),
       }),
-      opts: { next: { revalidate: REVALIDATE } },
+      opts: { cache: "no-store" },
     });
   }
 }

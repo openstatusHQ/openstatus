@@ -9,7 +9,7 @@
 
 import type { Page } from "@openstatus/db/src/schema";
 
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
 
 export type ActionType = "rewrite" | "redirect" | "passthrough";
 

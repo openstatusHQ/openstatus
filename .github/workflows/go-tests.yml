@@ -11,6 +11,7 @@ on:
       - '**'
     paths:
       - "apps/checker/**"
+      - "apps/gcp-proxy/**"
       - "apps/private-location/**"
       - ".github/workflows/go-tests.yml"
 
@@ -23,11 +24,13 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
-          # Avoid the libsql bitcode regression until https://go.dev/issue/83136 ships.
-          go-version: '1.26.10'
+          go-version: '1.27.5'
       - name: Run test Checker
         run: go test -timeout 30s -race -count=1 ./...
         working-directory: apps/checker
+      - name: Run test GCP Proxy
+        run: go test -timeout 30s -race -count=1 ./...
+        working-directory: apps/gcp-proxy
       - name: Run test Private Location
         run: go test -timeout 30s -race -count=1 ./...
         working-directory: apps/private-location

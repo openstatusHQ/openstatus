@@ -7,7 +7,7 @@ import {
   FormCardFooter,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
 
 /** Stands where a card used to be and sends people to its new page. */
 export function FormCardPointer({

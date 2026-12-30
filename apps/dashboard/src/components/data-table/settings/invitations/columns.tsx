@@ -1,11 +1,12 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Invitation = RouterOutputs["invitation"]["list"][number];
@@ -15,7 +16,7 @@ export const columns: ColumnDef<Invitation>[] = [
   { accessorKey: "role", header: "Role" },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     cell: ({ row }) =>
       row.original.createdAt ? (
         formatDate(row.original.createdAt)
@@ -25,12 +26,12 @@ export const columns: ColumnDef<Invitation>[] = [
   },
   {
     accessorKey: "expiresAt",
-    header: "Expires At",
+    header: "Expires at",
     cell: ({ row }) => formatDate(row.original.expiresAt),
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <Text srOnly>Actions</Text>,
     meta: { ghost: false },
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },

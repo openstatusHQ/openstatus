@@ -1,9 +1,13 @@
 "use client";
 
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   CommandGroup,
   CommandItem,
 } from "@openstatus/ui/components/ui/command";
+
+import { CommandPaletteItemText } from "@/components/content/nav/command-palette";
 
 import type { CommandAction, CommandMenuGroup } from "./types";
 
@@ -30,16 +34,14 @@ export function GroupView({
           keywords={item.keywords}
           onSelect={() => onAction(item.action)}
         >
-          {item.icon ? <item.icon /> : null}
+          {item.icon ? <Icon icon={item.icon} /> : null}
           {item.description ? (
-            <div className="grid min-w-0">
-              <span className="truncate">{item.label}</span>
-              <span className="text-muted-foreground font-commit-mono truncate text-xs">
-                {item.description}
-              </span>
-            </div>
+            <CommandPaletteItemText
+              label={item.label}
+              description={item.description}
+            />
           ) : (
-            <span>{item.label}</span>
+            <Text>{item.label}</Text>
           )}
         </CommandItem>
       ))}

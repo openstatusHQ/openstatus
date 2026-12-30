@@ -27,10 +27,8 @@ import {
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 import { personName } from "@openstatus/utils";
-import { format } from "date-fns";
-import Link from "next/link";
 
-import { ProcessMessage } from "@/components/content/process-message";
+import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
   type ActorSource,
   TimelineActor,
@@ -40,8 +38,10 @@ import {
   TimelineHighlight,
   TimelineIndicator,
   TimelineItem,
+  TimelineLink,
   TimelineTime,
-} from "@/components/content/timeline";
+} from "@/components/content/detail/timeline";
+import { formatDateTimeShort } from "@/lib/formatter";
 
 import { IncidentSeverityBadge, IncidentStatusBadge } from "./incident-badge";
 
@@ -171,9 +171,7 @@ function parseEvent(event: Event): Parsed {
           date && !Number.isNaN(date.getTime()) ? (
             <>
               changed the start time to{" "}
-              <TimelineHighlight>
-                {format(date, "LLL dd, HH:mm")}
-              </TimelineHighlight>
+              <TimelineHighlight>{formatDateTimeShort(date)}</TimelineHighlight>
             </>
           ) : (
             "changed the start time"
@@ -292,9 +290,7 @@ export function IncidentTimelineItem({
   const sentence = (
     <>
       {agent ? (
-        <TimelineHighlight className="in-data-[slot=timeline-card]:font-medium">
-          Agent
-        </TimelineHighlight>
+        <TimelineHighlight actor>Agent</TimelineHighlight>
       ) : (
         <TimelineActor
           actor={actor}
@@ -306,27 +302,19 @@ export function IncidentTimelineItem({
       {phrase ?? "posted"}
       {report ? (
         <TimelineHighlight>
-          <Link
+          <TimelineLink
             href={`/status-pages/${report.pageId}/status-reports/${report.id}`}
             title={report.title}
-            className="decoration-muted-foreground/50 hover:text-foreground underline decoration-dashed underline-offset-2"
           >
             #{report.id}
-          </Link>
+          </TimelineLink>
         </TimelineHighlight>
       ) : reportId !== undefined ? (
         <TimelineHighlight>#{reportId}</TimelineHighlight>
       ) : null}
       {channelUrl === undefined ? null : channelUrl ? (
         <TimelineHighlight>
-          <a
-            href={channelUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="decoration-muted-foreground/50 hover:text-foreground underline decoration-dashed underline-offset-2"
-          >
-            Slack channel
-          </a>
+          <TimelineLink href={channelUrl}>Slack channel</TimelineLink>
         </TimelineHighlight>
       ) : (
         <TimelineHighlight>Slack channel</TimelineHighlight>

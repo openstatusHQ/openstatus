@@ -11,6 +11,7 @@ on:
       - "apps/private-location/**"
       - "apps/status-page/**"
       - "apps/checker/**"
+      - "apps/gcp-proxy/**"
       - "packages/**"
       - "docker-compose.yaml"
   workflow_dispatch:
@@ -18,7 +19,7 @@ on:
       services:
         description: 'Services to build (comma-separated)'
         required: false
-        default: 'server,dashboard,workflows,private-location,status-page,checker,db-migrate'
+        default: 'server,dashboard,workflows,private-location,status-page,checker,gcp-proxy,db-migrate'
         type: string
 
 concurrency:
@@ -56,7 +57,7 @@ jobs:
             if echo "$CHANGED" | grep -q '^packages/'; then
               SERVICES_LIST=("server" "dashboard" "workflows" "private-location" "status-page" "checker" "db-migrate")
             else
-              for svc in server dashboard workflows private-location status-page checker; do
+              for svc in server dashboard workflows private-location status-page checker gcp-proxy; do
                 if echo "$CHANGED" | grep -q "^apps/$svc/"; then
                   SERVICES_LIST+=("$svc")
                 fi
@@ -87,6 +88,7 @@ jobs:
               "private-location": {context: "apps/private-location", dockerfile: "apps/private-location/Dockerfile"},
               "status-page":      {context: ".",                     dockerfile: "apps/status-page/Dockerfile"},
               "checker":          {context: "apps/checker",          dockerfile: "apps/checker/Dockerfile"},
+              "gcp-proxy":        {context: "apps/gcp-proxy",        dockerfile: "apps/gcp-proxy/Dockerfile"},
               "db-migrate":       {context: ".",                     dockerfile: "packages/db/Dockerfile"}
             } as $defs
             | [

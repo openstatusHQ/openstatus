@@ -1,12 +1,11 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
-import { TableCellBoolean } from "@/components/data-table/table-cell-boolean";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellBoolean } from "@/components/common/table-cell/boolean";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import { entityKinds } from "@/data/entity-refs.client";
-
-import type { ResultTableData } from "./result-table";
 
 type Output = AgentToolOutput<"list_monitors">;
 
@@ -33,21 +32,14 @@ export function listMonitorsTable(
           <TableCellLink href={entityKinds.monitor.href(m)} value={m.name} />
         ),
         jobType: (
-          <TableCellText
-            value={m.jobType.toUpperCase()}
-            className="text-muted-foreground font-mono"
-          />
+          <TableCellText value={m.jobType.toUpperCase()} mono tone="muted" />
         ),
-        periodicity: (
-          <TableCellText
-            value={m.periodicity}
-            className="text-muted-foreground font-mono"
-          />
-        ),
+        periodicity: <TableCellText value={m.periodicity} mono tone="muted" />,
         regions: (
           <TableCellText
             value={m.regions.join(", ") || "—"}
-            className="text-muted-foreground font-mono"
+            mono
+            tone="muted"
           />
         ),
         active: <TableCellBoolean value={m.active} />,

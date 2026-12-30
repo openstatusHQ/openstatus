@@ -1,4 +1,5 @@
 import {
+  type DehydratedState,
   HydrationBoundary,
   type QueryClient,
   dehydrate,
@@ -14,12 +15,17 @@ import {
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { NextRequest } from "next/server";
-import { type ReactNode, cache, createElement } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  cache,
+  createElement,
+} from "react";
 
 import { type AppRouter, appRouter } from "./root";
 import { createTRPCContext } from "./trpc";
 
-type AuthFn = NonNullable<Parameters<typeof createTRPCContext>[0]["auth"]>;
+type ContextOptions = Parameters<typeof createTRPCContext>[0];
 
 /**
  * Builds the per-app RSC tRPC helpers around a direct, in-process router proxy
@@ -28,8 +34,13 @@ type AuthFn = NonNullable<Parameters<typeof createTRPCContext>[0]["auth"]>;
  */
 export function createServerHelpers(opts: {
   makeQueryClient: () => QueryClient;
-  auth?: AuthFn;
+  auth?: ContextOptions["auth"];
+  viewerAuth?: ContextOptions["viewerAuth"];
+  /** Replaces React Query's own boundary. */
+  Boundary?: ComponentType<{ state: DehydratedState; children?: ReactNode }>;
 }) {
+  const Boundary = opts.Boundary ?? HydrationBoundary;
+
   // Stable per-request getter so the same client is reused across a request.
   const getQueryClient = cache(opts.makeQueryClient);
 
@@ -44,6 +55,7 @@ export function createServerHelpers(opts: {
         headers: new Headers(incoming),
       }),
       auth: opts.auth,
+      viewerAuth: opts.viewerAuth,
     });
   });
 
@@ -59,7 +71,7 @@ export function createServerHelpers(opts: {
   function HydrateClient(props: { children: ReactNode }) {
     const queryClient = getQueryClient();
     return createElement(
-      HydrationBoundary,
+      Boundary,
       { state: dehydrate(queryClient) },
       props.children,
     );

@@ -4,7 +4,11 @@ import { z } from "zod";
 
 import { WEBHOOK_PAYLOAD_VERSION } from "../payload";
 import type { PageUpdate, Subscription } from "../types";
-import { postWebhookWithRetry } from "./retry";
+import {
+  WebhookSendError,
+  postWebhookOnce,
+  postWebhookWithRetry,
+} from "./retry";
 
 export type WebhookFlavor = "slack" | "discord" | "teams" | "generic";
 
@@ -486,6 +490,46 @@ function buildNotificationPayload(
   }
 }
 
+/**
+ * The POST a webhook subscriber gets for an update: URL, headers (the
+ * subscriber's own from `channelConfig` included) and JSON body.
+ */
+export function buildWebhookRequest(
+  subscription: Subscription & { webhookUrl: string },
+  pageUpdate: PageUpdate,
+): { url: string; headers: Record<string, string>; body: string } {
+  let config: Record<string, unknown> = {};
+  try {
+    config = subscription.channelConfig
+      ? JSON.parse(subscription.channelConfig)
+      : {};
+  } catch {
+    console.error(
+      `Invalid channelConfig JSON for subscription ${subscription.id}`,
+    );
+  }
+
+  const payload = buildNotificationPayload(pageUpdate, subscription);
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "User-Agent": "OpenStatus-Webhooks/1.0",
+  };
+
+  const parsedConfig = webhookConfigSchema.safeParse(config);
+  if (parsedConfig.success) {
+    for (const header of parsedConfig.data.headers ?? []) {
+      headers[header.key] = header.value;
+    }
+  }
+
+  return {
+    url: subscription.webhookUrl,
+    headers,
+    body: JSON.stringify(payload),
+  };
+}
+
 export async function sendWebhookNotifications(
   subscriptions: Subscription[],
   pageUpdate: PageUpdate,
@@ -495,39 +539,11 @@ export async function sendWebhookNotifications(
 
   await Promise.allSettled(
     validSubscriptions.map(async (subscription) => {
-      let config: Record<string, unknown> = {};
-      try {
-        config = subscription.channelConfig
-          ? JSON.parse(subscription.channelConfig)
-          : {};
-      } catch {
-        console.error(
-          `Invalid channelConfig JSON for subscription ${subscription.id}`,
-        );
-      }
-
-      const payload = buildNotificationPayload(pageUpdate, subscription);
-
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        "User-Agent": "OpenStatus-Webhooks/1.0",
-      };
-
-      const parsedConfig = webhookConfigSchema.safeParse(config);
-      if (parsedConfig.success) {
-        for (const header of parsedConfig.data.headers ?? []) {
-          headers[header.key] = header.value;
-        }
-      }
+      const request = buildWebhookRequest(subscription, pageUpdate);
 
       try {
         await assertSafeUrl(subscription.webhookUrl);
-        await postWebhookWithRetry({
-          url: subscription.webhookUrl,
-          headers,
-          body: JSON.stringify(payload),
-          timeoutMs: TIMEOUT_MS,
-        });
+        await postWebhookWithRetry({ ...request, timeoutMs: TIMEOUT_MS });
       } catch (error) {
         console.error(
           `Failed to send webhook notification to ${redactWebhookUrl(subscription.webhookUrl)}:`,
@@ -537,6 +553,40 @@ export async function sendWebhookNotifications(
       }
     }),
   );
+}
+
+/**
+ * One delivery attempt to one webhook subscriber, for the outbox: no retry,
+ * and an `Idempotency-Key` header the receiver can dedupe retries on. Rejects
+ * with `WebhookSendError`; see `isRetryableWebhookError`.
+ */
+export async function sendWebhookDelivery(args: {
+  subscription: Subscription;
+  pageUpdate: PageUpdate;
+  idempotencyKey: string;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const { subscription, pageUpdate, idempotencyKey, signal } = args;
+  if (!hasWebhookUrl(subscription)) {
+    throw new WebhookSendError("Subscription has no webhook URL", {
+      permanent: true,
+    });
+  }
+  try {
+    await assertSafeUrl(subscription.webhookUrl);
+  } catch (cause) {
+    throw new WebhookSendError("Webhook URL is not allowed", {
+      cause,
+      permanent: true,
+    });
+  }
+  const request = buildWebhookRequest(subscription, pageUpdate);
+  await postWebhookOnce({
+    ...request,
+    headers: { ...request.headers, "Idempotency-Key": idempotencyKey },
+    timeoutMs: TIMEOUT_MS,
+    signal,
+  });
 }
 
 /**

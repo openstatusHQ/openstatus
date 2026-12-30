@@ -1,32 +1,33 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
-  Loading,
-  Search as SearchIcon,
-  Close as XIcon,
-} from "@openstatus/icons";
-import {
-  Command,
   CommandEmpty,
   CommandGroup,
   CommandItem,
-  CommandList,
   CommandLoading,
   CommandSeparator,
   CommandShortcut,
 } from "@openstatus/ui/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@openstatus/ui/components/ui/dialog";
+import { Dialog } from "@openstatus/ui/components/ui/dialog";
 import { useDebounce } from "@openstatus/ui/hooks/use-debounce";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { Command as CommandPrimitive } from "cmdk";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+
+import { Kbd } from "@/components/common/kbd";
+import {
+  SearchCommand,
+  SearchDialogContent,
+  SearchHit,
+  SearchHitLine,
+  SearchInput,
+  SearchInputRow,
+  SearchList,
+  SearchScope,
+  SearchTrigger,
+} from "@/components/content/site/search-palette";
 
 import { CORPUS_LABELS, type Corpus, type SearchResult } from "./search-meta";
 import { buildHighlightRegex } from "./utils/search-match";
@@ -199,8 +200,11 @@ const CONFIG: ConfigSection[] = [
 
 export function CmdK({
   defaultPage,
-  className,
-}: { defaultPage?: string; className?: string } = {}) {
+  placement,
+}: {
+  defaultPage?: string;
+  placement?: React.ComponentProps<typeof SearchTrigger>["placement"];
+} = {}) {
   const [open, setOpen] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const listRef = React.useRef<HTMLDivElement | null>(null);
@@ -304,32 +308,27 @@ export function CmdK({
 
   return (
     <>
-      <button
-        type="button"
-        className={cn(
-          "hover:bg-muted flex w-full items-center text-left",
-          open && "bg-muted!",
-          className,
-        )}
+      <SearchTrigger
+        active={open}
+        placement={placement}
         onClick={() => setOpen(true)}
       >
-        <span className="text-muted-foreground truncate">
-          Search<span className="text-xs">...</span>
-        </span>
-        <kbd className="bg-muted text-muted-foreground pointer-events-none ml-auto inline-flex h-5 items-center gap-1 border px-1.5 font-mono text-[10px] font-medium opacity-100 select-none">
-          <span className="text-xs">⌘</span>K
-        </kbd>
-      </button>
+        <Text tone="muted" truncate>
+          Search<Text size="xs">...</Text>
+        </Text>
+        <Kbd push>
+          <Text size="xs">⌘</Text>K
+        </Kbd>
+      </SearchTrigger>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
+        <SearchDialogContent
+          title="Search"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="top-[15%] translate-y-0 overflow-hidden rounded-none p-0 font-mono shadow-2xl lg:max-w-2xl xl:max-w-3xl"
         >
-          <DialogTitle className="sr-only">Search</DialogTitle>
-          <Command
+          <SearchCommand
             onKeyDown={(e) => {
               // e.key === "Escape" ||
               if (e.key === "Backspace" && !search) {
@@ -338,37 +337,17 @@ export function CmdK({
               }
             }}
             shouldFilter={false}
-            className="rounded-none"
           >
-            <div
-              className="flex items-center gap-2 border-b px-3"
-              cmdk-input-wrapper=""
-            >
-              {loading || fetching ? (
-                <Loading className="h-4 w-4 shrink-0 animate-spin opacity-50" />
-              ) : (
-                <SearchIcon className="h-4 w-4 shrink-0 opacity-50" />
-              )}
+            <SearchInputRow loading={loading || fetching}>
               {page ? (
-                <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-xs">
+                <SearchScope onClear={() => setPages([])}>
                   {CORPUS_LABELS[page as Corpus] ?? page}
-                  <button
-                    type="button"
-                    aria-label="Clear scope"
-                    className="opacity-60 hover:opacity-100"
-                    onClick={() => setPages([])}
-                  >
-                    <XIcon className="h-3 w-3" />
-                  </button>
-                </span>
+                </SearchScope>
               ) : scope === "all" ? (
-                <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center border px-1.5 py-0.5 text-xs">
-                  all
-                </span>
+                <SearchScope>all</SearchScope>
               ) : null}
-              <CommandPrimitive.Input
+              <SearchInput
                 ref={inputRef}
-                className="placeholder:text-foreground-muted flex h-11 w-full rounded-none bg-transparent py-3 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
                 placeholder={
                   page
                     ? `Search in ${CORPUS_LABELS[page as Corpus] ?? page}…`
@@ -377,11 +356,8 @@ export function CmdK({
                 value={search}
                 onValueChange={setSearch}
               />
-            </div>
-            <CommandList
-              ref={listRef}
-              className="max-h-[50vh] lg:max-h-[60vh] [&_[cmdk-item]]:rounded-none"
-            >
+            </SearchInputRow>
+            <SearchList ref={listRef}>
               {(loading || fetching) && scope && !items.length ? (
                 <CommandLoading>Searching...</CommandLoading>
               ) : null}
@@ -404,9 +380,9 @@ export function CmdK({
                   scope={scope}
                 />
               ) : null}
-            </CommandList>
-          </Command>
-        </DialogContent>
+            </SearchList>
+          </SearchCommand>
+        </SearchDialogContent>
       </Dialog>
     </>
   );
@@ -454,7 +430,7 @@ function Home({
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
                 }
               >
-                <span>{themeLabel}</span>
+                <Text>{themeLabel}</Text>
               </CommandItem>
             ) : (
               section.items.map((item) => {
@@ -468,7 +444,7 @@ function Home({
                         setOpen(false);
                       }}
                     >
-                      <span>{item.label}</span>
+                      <Text>{item.label}</Text>
                       {item.shortcut && (
                         <CommandShortcut>{item.shortcut}</CommandShortcut>
                       )}
@@ -484,7 +460,7 @@ function Home({
                       resetSearch();
                     }}
                   >
-                    <span>{item.label}</span>
+                    <Text>{item.label}</Text>
                   </CommandItem>
                 );
               })
@@ -495,6 +471,8 @@ function Home({
     </>
   );
 }
+
+const TOP_RESULTS = 5;
 
 // Bucket, preserving the server's rank order — first key seen is the best-scoring one.
 function bucket<K>(list: SearchResult[], keyOf: (item: SearchResult) => K) {
@@ -544,20 +522,12 @@ function SearchResults({
         setOpen(false);
       }}
     >
-      <div className="grid min-w-0">
-        <span
-          className="block truncate"
-          // oxlint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: highlight(item.metadata.title) }}
-        />
+      <SearchHit>
+        <SearchHitLine html={highlight(item.metadata.title)} />
         {item.content && search ? (
-          <span
-            className="text-muted-foreground block truncate text-xs"
-            // oxlint-disable-next-line react/no-danger
-            dangerouslySetInnerHTML={{ __html: highlight(item.content) }}
-          />
+          <SearchHitLine html={highlight(item.content)} tone="muted" />
         ) : null}
-      </div>
+      </SearchHit>
     </CommandItem>
   );
 
@@ -568,12 +538,20 @@ function SearchResults({
       ? (item) => CORPUS_LABELS[item.type]
       : (item) => item.metadata.category || CORPUS_LABELS[item.type];
 
+  // Grouping reorders by corpus, so the best-ranked hits get a flat group of
+  // their own first. Each row renders once: cmdk selects by `value`.
+  const fullItems = items.filter((i) => i.tier !== "partial");
+  const top = search.trim()
+    ? (fullItems.length > 0 ? fullItems : items).slice(0, TOP_RESULTS)
+    : [];
+  const rest = items.filter((i) => !top.includes(i));
+
   const full = bucket(
-    items.filter((i) => i.tier !== "partial"),
+    rest.filter((i) => i.tier !== "partial"),
     keyOf,
   );
   const partial = bucket(
-    items.filter((i) => i.tier === "partial"),
+    rest.filter((i) => i.tier === "partial"),
     keyOf,
   );
 
@@ -592,6 +570,14 @@ function SearchResults({
 
   return (
     <>
+      {top.length > 0 ? (
+        <>
+          <CommandGroup heading="Top results">
+            {top.map(renderRow)}
+          </CommandGroup>
+          {rest.length > 0 ? <CommandSeparator /> : null}
+        </>
+      ) : null}
       {renderGroups(full, "full")}
       {partial.length > 0 ? renderGroups(partial, "partial") : null}
     </>

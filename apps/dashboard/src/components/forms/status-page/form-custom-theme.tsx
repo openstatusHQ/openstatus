@@ -8,6 +8,7 @@ import {
   THEMES,
   type ThemeMode,
 } from "@openstatus/theme-store";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -23,8 +24,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { useState, useTransition } from "react";
@@ -32,7 +31,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -43,7 +43,9 @@ import {
   FormCardSeparator,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { CodeTextarea } from "@/components/content/form/controls";
+import { FormRoot } from "@/components/content/form/layout";
 
 const MODES = ["light", "dark"] as const;
 
@@ -110,7 +112,8 @@ export function FormCustomTheme({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
+        layout="none"
         onSubmit={form.handleSubmit(submitAction, (errors) => {
           // jump to the first tab with a validation error
           const errored = MODES.find((m) => errors[m]);
@@ -120,7 +123,7 @@ export function FormCustomTheme({
         <FormCard id="custom-theme">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
-            <FormCardTitle>Custom Theme</FormCardTitle>
+            <FormCardTitle>Custom theme</FormCardTitle>
             <FormCardDescription>
               Override the selected theme&apos;s CSS variables with your own
               values for light and dark mode.
@@ -129,7 +132,7 @@ export function FormCustomTheme({
           <FormCardSeparator />
           <FormCardContent>
             <Tabs value={mode} onValueChange={(v) => setMode(v as ThemeMode)}>
-              <div className="flex items-center justify-between">
+              <Stack direction="row" align="center" justify="between">
                 <TabsList>
                   <TabsTrigger value="light">Light</TabsTrigger>
                   <TabsTrigger value="dark">Dark</TabsTrigger>
@@ -140,14 +143,10 @@ export function FormCustomTheme({
                   size="sm"
                   onClick={() => setExtended((v) => !v)}
                 >
-                  {extended ? (
-                    <Collapse className="size-4" />
-                  ) : (
-                    <Expand className="size-4" />
-                  )}
+                  {extended ? <Collapse /> : <Expand />}
                   {extended ? "Collapse" : "Extend"}
                 </Button>
-              </div>
+              </Stack>
               {MODES.map((m) => (
                 <TabsContent key={m} value={m}>
                   <FormField
@@ -156,25 +155,17 @@ export function FormCustomTheme({
                     render={({ field }) => (
                       <FormItem>
                         <FormControl>
-                          <Textarea
+                          <CodeTextarea
                             placeholder={generateThemeVarsTemplate(theme, m)}
-                            className={cn(
-                              // no ligatures — Geist Mono merges "--" into a
-                              // single long-dash glyph
-                              "min-h-60 font-mono text-sm [font-variant-ligatures:none]",
-                              // fixed sizing while collapsed — sizing the empty
-                              // textarea from the placeholder (field-sizing:
-                              // content) misplaces the caret
-                              !extended && "field-sizing-fixed h-60",
-                            )}
+                            expanded={extended}
                             {...field}
                           />
                         </FormControl>
                         <FormDescription>
                           One declaration per line, e.g.{" "}
-                          <code className="[font-variant-ligatures:none]">
+                          <InlineCode variant="literal">
                             --primary: oklch(0.6 0.1 250);
-                          </code>
+                          </InlineCode>
                           . Leave empty to fall back to the theme.
                         </FormDescription>
                         <FormMessage />
@@ -193,30 +184,31 @@ export function FormCustomTheme({
                 rel="noreferrer"
                 target="_blank"
               >
-                Status Page Reference
+                status page reference
               </Link>
               .
             </FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="custom-theme"
                 type="button"
                 asChild
               >
                 <NextLink href="/settings/billing?highlight=custom-theme#plans">
-                  <Lock className="size-4" />
+                  <Lock />
                   Upgrade
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

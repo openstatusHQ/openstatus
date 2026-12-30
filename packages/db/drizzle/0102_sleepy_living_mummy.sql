@@ -1,0 +1,2 @@
+CREATE INDEX `monitor_dispatch_periodicity_idx` ON `monitor` (`periodicity`) WHERE "monitor"."active" = 1 AND "monitor"."deleted_at" IS NULL;--> statement-breakpoint
+CREATE INDEX `maintenance_to_idx` ON `maintenance` (`to`);

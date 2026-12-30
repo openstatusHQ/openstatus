@@ -5,25 +5,26 @@ import { AuditLog, Lock } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   BillingOverlay,
   BillingOverlayButton,
   BillingOverlayContainer,
+  BillingOverlayContent,
   BillingOverlayDescription,
-} from "@/components/content/billing-overlay";
+} from "@/components/content/billing/overlay";
 import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/audit-logs-workspace/columns";
 import { DataTableRowDetails } from "@/components/data-table/audit-logs-workspace/data-table-row-details";
 import { AuditLogsDataTableToolbar } from "@/components/data-table/audit-logs-workspace/data-table-toolbar";
@@ -31,6 +32,7 @@ import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
+import { repeatRows } from "@/components/ui/data-table/row-id";
 import { useTRPC } from "@/lib/trpc/client";
 
 type AuditLog = RouterOutputs["auditLog"]["list"]["items"][number];
@@ -95,6 +97,7 @@ const EXAMPLES = [
     user: null,
   },
 ] satisfies AuditLog[];
+const LOCKED_ROWS = repeatRows(EXAMPLES, 3);
 
 export function Client() {
   const trpc = useTRPC();
@@ -116,7 +119,7 @@ export function Client() {
   return (
     <SectionGroup>
       <SectionHeader>
-        <SectionTitle>Audit Logs</SectionTitle>
+        <SectionTitle>Audit logs</SectionTitle>
         <SectionDescription>
           Track mutating actions taken against your workspace from the last 14
           days.
@@ -125,19 +128,21 @@ export function Client() {
       <Section id="audit-logs-table">
         {isLimited ? (
           <BillingOverlayContainer>
-            <DataTable
-              paginationComponent={DataTablePaginationSimple}
-              columns={columns}
-              data={[...EXAMPLES, ...EXAMPLES, ...EXAMPLES]}
-              defaultColumnVisibility={{
-                actorType: false,
-                entityType: false,
-              }}
-              toolbarComponent={AuditLogsDataTableToolbar}
-              rowComponent={({ row }) => (
-                <DataTableRowDetails row={row.original} />
-              )}
-            />
+            <BillingOverlayContent>
+              <DataTable
+                paginationComponent={DataTablePaginationSimple}
+                columns={columns}
+                data={LOCKED_ROWS}
+                defaultColumnVisibility={{
+                  actorType: false,
+                  entityType: false,
+                }}
+                toolbarComponent={AuditLogsDataTableToolbar}
+                rowComponent={({ row }) => (
+                  <DataTableRowDetails row={row.original} />
+                )}
+              />
+            </BillingOverlayContent>
             <BillingOverlay>
               <BillingOverlayButton
                 data-track="paywall_viewed"

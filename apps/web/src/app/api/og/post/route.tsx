@@ -1,8 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 import { ImageResponse } from "next/og";
 
-import { TITLE } from "../../../../lib/metadata/shared-metadata";
-import { BasicLayout } from "../_components/basic-layout";
+import { BasicLayout } from "@/app/api/og/_components/basic-layout";
 import {
   DEFAULT_URL,
   SIZE,
@@ -11,7 +9,8 @@ import {
   commitMonoRegular,
   interLight,
   interRegular,
-} from "../utils";
+} from "@/app/api/og/utils";
+import { TITLE } from "@/lib/metadata/shared-metadata";
 
 export const runtime = "edge";
 

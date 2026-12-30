@@ -1,20 +1,21 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Badge } from "@openstatus/ui/components/ui/badge";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellIndicator } from "@/components/common/table-cell/indicator";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellSkeleton } from "@/components/common/table-cell/skeleton";
+import { TagList } from "@/components/common/tag/tag";
 import { DataTableColumnHeader } from "@/components/ui/data-table/data-table-column-header";
 import { getMonitorHealth } from "@/data/monitors.client";
 import { formatDistanceToNowShort } from "@/lib/formatter";
 
-import { TableCellSkeleton } from "../dable-cell-skeleton";
-import { TableCellDate } from "../table-cell-date";
-import { TableCellEmpty } from "../table-cell-empty";
-import { TableCellIndicator } from "../table-cell-indicator";
-import { TableCellNumber } from "../table-cell-number";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Monitor = RouterOutputs["monitor"]["list"][number] & {
@@ -51,7 +52,7 @@ export const columns: ColumnDef<Monitor>[] = [
   {
     id: "status",
     accessorFn: (row) => getMonitorHealth(row),
-    header: () => <span className="sr-only">Status</span>,
+    header: () => <Text srOnly>Status</Text>,
     cell: ({ row }) => {
       const value = String(row.getValue("status"));
 
@@ -134,25 +135,9 @@ export const columns: ColumnDef<Monitor>[] = [
       const value = row.getValue("tags");
       if (!Array.isArray(value)) return null;
       if (value.length === 0) {
-        return <TableCellEmpty>No tags</TableCellEmpty>;
+        return <TableCellEmpty label="No tags" />;
       }
-      return (
-        <div className="group/badges flex flex-wrap -space-x-2">
-          {value.map((tag) => (
-            <Badge
-              key={tag.id}
-              variant="outline"
-              className="bg-background relative flex translate-x-0 items-center gap-1.5 rounded-full transition-transform hover:z-10 hover:translate-x-1"
-            >
-              <div
-                className="size-2.5 rounded-full"
-                style={{ backgroundColor: tag.color }}
-              />
-              <span>{tag.name}</span>
-            </Badge>
-          ))}
-        </div>
-      );
+      return <TagList tags={value} />;
     },
     filterFn: (row, _, value) => {
       const tagIds = row.original.tags.map((tag) => tag.id);
@@ -168,7 +153,7 @@ export const columns: ColumnDef<Monitor>[] = [
   },
   {
     id: "lastIncident",
-    header: "Last Outage",
+    header: "Last outage",
     accessorFn: (row) => row.incidents?.[0]?.createdAt,
     cell: ({ row }) => {
       const value = row.getValue("lastIncident");
@@ -196,14 +181,14 @@ export const columns: ColumnDef<Monitor>[] = [
   // },
   {
     id: "lastTimestamp",
-    header: "Last Checked",
+    header: "Last checked",
     accessorFn: (row) =>
       typeof row.globalMetrics === "object"
         ? row.globalMetrics.lastTimestamp
         : row.globalMetrics,
     cell: ({ row }) => {
       const value = row.getValue("lastTimestamp");
-      if (value === undefined) return <TableCellSkeleton className="w-full" />;
+      if (value === undefined) return <TableCellSkeleton width="full" />;
       return (
         <TableCellDate
           value={

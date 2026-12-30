@@ -11,6 +11,7 @@ import {
   workspace,
 } from "@openstatus/db/src/schema";
 
+import { requireScope } from "../auth";
 import { type DB, type ServiceContext, batchReads } from "../context";
 import { NotFoundError } from "../errors";
 import type { Workspace } from "../types";
@@ -41,6 +42,7 @@ export type WorkspaceUsage = {
 export async function getWorkspace(args: {
   ctx: ServiceContext;
 }): Promise<Workspace> {
+  requireScope(args.ctx, "any");
   const { ctx } = args;
   const db = ctx.db ?? defaultDb;
 
@@ -111,6 +113,7 @@ export async function getWorkspaceUsage(args: {
   ctx: ServiceContext;
   input?: GetWorkspaceUsageInput;
 }): Promise<WorkspaceUsage> {
+  requireScope(args.ctx, "any");
   const { ctx } = args;
   const db = ctx.db ?? defaultDb;
 
@@ -140,6 +143,18 @@ export async function getWorkspaceByStripeId(args: {
 }
 
 /**
+ * Unparsed workspace row by id, for callers that resolve the workspace before
+ * a `ServiceContext` exists and map a miss or a bad row to their own errors.
+ */
+export async function getWorkspaceRowById(
+  id: number,
+  opts: { db?: DB } = {},
+): Promise<typeof workspace.$inferSelect | undefined> {
+  const db = opts.db ?? defaultDb;
+  return db.select().from(workspace).where(eq(workspace.id, id)).get();
+}
+
+/**
  * Workspaces the given user belongs to. Called before `ctx.workspace` is
  * meaningful (list runs across every workspace the user has access to), so
  * the user id is passed explicitly in the input rather than read from ctx.
@@ -148,6 +163,7 @@ export async function listWorkspaces(args: {
   ctx: ServiceContext;
   input: ListWorkspacesInput;
 }): Promise<Workspace[]> {
+  requireScope(args.ctx, "any");
   const input = ListWorkspacesInput.parse(args.input);
   const db = args.ctx.db ?? defaultDb;
 

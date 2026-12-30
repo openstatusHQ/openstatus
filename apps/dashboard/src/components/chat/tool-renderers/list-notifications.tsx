@@ -1,12 +1,11 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
 import { EntityRefList } from "@/components/common/entity-ref/entity-ref";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import { entityKinds } from "@/data/entity-refs.client";
-
-import type { ResultTableData } from "./result-table";
 
 type Output = AgentToolOutput<"list_notifications">;
 
@@ -31,12 +30,7 @@ export function listNotificationsTable(
             value={n.name}
           />
         ),
-        provider: (
-          <TableCellText
-            value={n.provider}
-            className="text-muted-foreground font-mono"
-          />
-        ),
+        provider: <TableCellText value={n.provider} mono tone="muted" />,
         monitors:
           n.monitorIds.length === 0 ? (
             <TableCellText value={null} empty="None" />

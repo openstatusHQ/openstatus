@@ -6,7 +6,8 @@ import {
   FormCardContent,
   FormCardHeader,
   FormCardTitle,
-} from "./form-card";
+} from "@/components/content/form/card";
+
 import { FormEmail } from "./form-email";
 import { FormPassword } from "./form-password";
 import { FormSubscribeEmail } from "./form-subscribe-email";

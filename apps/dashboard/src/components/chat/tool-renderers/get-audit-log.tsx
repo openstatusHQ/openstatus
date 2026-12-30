@@ -3,7 +3,7 @@ import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 import {
   type ChangeRow,
   buildAuditLogChangeRows,
-} from "@/components/common/changes-table";
+} from "@/components/common/table/changes-table";
 
 type Output = AgentToolOutput<"get_audit_log">;
 

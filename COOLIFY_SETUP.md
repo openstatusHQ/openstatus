@@ -41,7 +41,7 @@ Create each service individually using the configurations below.
 ### 1. Database Services
 
 #### LibSQL Database
-- **Image**: `ghcr.io/tursodatabase/libsql-server:latest`
+- **Image**: `ghcr.io/tursodatabase/libsql-server:d6c75af`
 - **Name**: `openstatus-libsql`
 - **Port**: `8080`
 - **Environment Variables**:

@@ -1,10 +1,11 @@
 "use client";
 
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -13,12 +14,13 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormMaintenance,
   type FormValues,
 } from "@/components/forms/maintenance/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
+import { formatDateTimeWithYear } from "@/lib/formatter";
 
 export function FormSheetMaintenance({
   children,
@@ -30,17 +32,15 @@ export function FormSheetMaintenance({
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: FormValues) => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -49,32 +49,31 @@ export function FormSheetMaintenance({
           {children}
         </FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Maintenance</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the maintenance.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormMaintenance
-              items={items}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              id="maintenance-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormMaintenance
+            items={items}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            id="maintenance-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           {defaultValues ? (
             <FormSheetFooterInfo>
-              Last Updated {/* TODO: use updatedAt */}
-              <time>{defaultValues.startDate.toLocaleString()}</time>
+              Last updated {/* TODO: use updatedAt */}
+              <Text as="time">
+                {formatDateTimeWithYear(defaultValues.startDate)}
+              </Text>
             </FormSheetFooterInfo>
           ) : null}
           <Button type="submit" form="maintenance-form">

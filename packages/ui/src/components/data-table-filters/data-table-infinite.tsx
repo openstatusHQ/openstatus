@@ -502,7 +502,7 @@ export function DataTableInfinite<TData, TValue>({
                         {isFetching ? (
                           <Loading className="mr-2 h-4 w-4 animate-spin" />
                         ) : null}
-                        Load More
+                        Load more
                       </Button>
                     ) : (
                       <p className="text-muted-foreground text-sm">
@@ -584,7 +584,7 @@ function Row<TData>({
   columnOrder: string;
 }) {
   // REMINDER: rerender the row when live mode is toggled - used to opacity the row
-  // via the `getRowClassName` prop - but for some reasons it wil render the row on data fetch
+  // via the `getRowClassName` prop - but for some reasons it will render the row on data fetch
   useFilterState((s) => s.live);
 
   const isMultiSelect = detailRowId !== undefined;

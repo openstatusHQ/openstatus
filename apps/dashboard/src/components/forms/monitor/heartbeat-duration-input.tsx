@@ -1,14 +1,16 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Input } from "@openstatus/ui/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useState } from "react";
+
+import { SelectTriggerUnit } from "@/components/content/form/monitor";
 
 const UNITS = [
   { value: "60", label: "minutes" },
@@ -40,7 +42,7 @@ export function HeartbeatDurationInput({
   const amount = value === undefined ? "" : String(value / Number(unit));
 
   return (
-    <div className="flex gap-2">
+    <Stack direction="row" gap="2">
       <Input
         id={id}
         type="number"
@@ -64,9 +66,9 @@ export function HeartbeatDurationInput({
           }
         }}
       >
-        <SelectTrigger className="w-32">
+        <SelectTriggerUnit>
           <SelectValue />
-        </SelectTrigger>
+        </SelectTriggerUnit>
         <SelectContent>
           {UNITS.map((u) => (
             <SelectItem key={u.value} value={u.value}>
@@ -75,6 +77,6 @@ export function HeartbeatDurationInput({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Stack>
   );
 }

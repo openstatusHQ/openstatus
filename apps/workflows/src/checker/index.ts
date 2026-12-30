@@ -1,17 +1,16 @@
 import { getLogger } from "@logtape/logtape";
 import { monitorRegions } from "@openstatus/db/src/schema/constants";
 import { monitorStatusSchema } from "@openstatus/db/src/schema/monitors/validation";
+import { isMonitorInMaintenanceWindow } from "@openstatus/services/maintenance-window";
 import { Hono } from "hono";
 import { z } from "zod";
 
 import { env } from "../env";
 import type { Env } from "../index";
 import { checkerAudit } from "../utils/audit-log";
-import { triggerNotifications } from "./alerting";
-import { isInMaintenance } from "./maintenance";
-import { enqueueOutbox } from "./outbox";
 import { updateStatusPrivate } from "./private-location";
-import { EVENT_TYPE, applyStatusTransition, isStaleCheck } from "./transition";
+import { applyStatusTransition, isStaleCheck } from "./transition";
+import { wakeAlertDrainer } from "./wake";
 
 export const checkerRoute = new Hono<Env>();
 
@@ -137,7 +136,10 @@ checkerRoute.post("/updateStatus", async (c) => {
   // A recovery passes, or an outage open before the window would outlast it.
   if (
     status !== "active" &&
-    (await isInMaintenance(monitorIdNumber, new Date(cronTimestamp)))
+    (await isMonitorInMaintenanceWindow({
+      monitorId: monitorIdNumber,
+      at: new Date(cronTimestamp),
+    }))
   ) {
     statusUpdate.maintenance_skipped = true;
     return c.json({ success: true }, 200);
@@ -152,7 +154,6 @@ checkerRoute.post("/updateStatus", async (c) => {
     message,
     latency,
     deadlineSeconds: Math.floor(config.OUTBOX_DEADLINE_MS / 1000),
-    rolloutPct: config.OUTBOX_ROLLOUT_PCT,
   });
 
   if (transition.kind === "unchanged") {
@@ -188,26 +189,12 @@ checkerRoute.post("/updateStatus", async (c) => {
   let triggeredNotifications: { notificationId: number; provider: string }[] =
     [];
 
-  // Ownership is whatever the batch actually wrote, not a second copy of the
-  // rollout formula: `pending` means the drainer owns it, `settled` with an
-  // `inline` outcome means the inline sender does.
-  if (transition.outboxRows.some((row) => row.deliveryStatus === "pending")) {
-    enqueueOutbox(transition.outboxRows.map((row) => row.id));
+  if (transition.outboxRows.length > 0) {
+    wakeAlertDrainer(transition);
     triggeredNotifications = transition.outboxRows.map((row) => ({
       notificationId: row.notificationId,
       provider: row.provider,
     }));
-  } else if (transition.outboxRows.length > 0) {
-    triggeredNotifications = await triggerNotifications({
-      monitorId,
-      statusCode,
-      message,
-      notifType: EVENT_TYPE[status],
-      cronTimestamp,
-      regions: transition.affectedRegions,
-      latency,
-      incidentId: transition.incidentId ?? undefined,
-    });
   }
 
   statusUpdate.notificationTriggered = triggeredNotifications.length > 0;

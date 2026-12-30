@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package openstatus.event.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/event/v1/event.proto";
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/event/v1;eventv1";
+
+// EventService reads the events recorded in the workspace: what changed on
+// status reports, maintenances, incidents, monitors, status pages and their
+// components, notification channels and private locations. Events are kept
+// for 90 days.
+service EventService {
+  // ListEvents returns the workspace's events, newest first.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (gnostic.openapi.v3.operation) = {
+      description: "Returns the workspace's events, newest first, optionally of one type. Page through results by passing next_cursor back as cursor. An unknown type fails with invalid_argument."
+    };
+  }
+
+  // GetEvent retrieves an event by ID.
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// ListEventsRequest is the request to list events.
+message ListEventsRequest {
+  // Only return events of this type (optional), e.g. status_report.created.
+  // See Event.type for the values.
+  optional string type = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 64
+    },
+    (gnostic.openapi.v3.property) = {example: {yaml: "status_report.created"}}
+  ];
+
+  // Cursor from a previous response's next_cursor.
+  optional string cursor = 2 [(buf.validate.field).string.max_len = 64];
+
+  // Maximum number of events to return (1-100, defaults to 50).
+  optional int32 limit = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+}
+
+// ListEventsResponse is the response containing events.
+message ListEventsResponse {
+  // Events, newest first.
+  repeated Event events = 1;
+
+  // Cursor for the next page, unset on the last page.
+  optional string next_cursor = 2;
+}
+
+// GetEventRequest is the request to get an event by ID.
+message GetEventRequest {
+  // ID of the event to retrieve (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// GetEventResponse is the response containing the event.
+message GetEventResponse {
+  // The requested event.
+  Event event = 1;
+}

@@ -5,8 +5,8 @@ import {
   monitorIncidentTable,
   monitorMaintenanceWindow,
   monitorStatusTable,
-  notificationOutbox,
   notificationTrigger,
+  outbox,
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
@@ -19,6 +19,7 @@ import {
   createTestWorkspace,
   linkNotificationToMonitor,
 } from "@openstatus/db/src/test/factories";
+import { isMonitorInMaintenanceWindow } from "@openstatus/services/maintenance-window";
 import {
   afterAll,
   afterEach,
@@ -32,9 +33,9 @@ import {
 } from "vitest";
 
 import { env } from "../env";
+import { createAlertOutbox } from "../test/alert-outbox";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { checkerRoute } from "./index";
-import { isInMaintenance } from "./maintenance";
 import { providerToFunction } from "./utils";
 
 const HOUR_MS = 3_600_000;
@@ -72,6 +73,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   const monitors = await db
     .select({ id: monitor.id })
     .from(monitor)
@@ -81,10 +83,6 @@ afterAll(async () => {
     await db
       .delete(notificationTrigger)
       .where(eq(notificationTrigger.monitorId, id))
-      .run();
-    await db
-      .delete(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, id))
       .run();
     await db
       .delete(monitorIncidentTable)
@@ -164,12 +162,13 @@ function postError(monitorId: number, cronTimestamp = Date.now()) {
   return post(monitorId, "error", cronTimestamp);
 }
 
-function post(
+/** The route only writes the outbox row; no consumer runs in a test, so drain it here. */
+async function post(
   monitorId: number,
   status: "error" | "active",
   cronTimestamp = Date.now(),
 ) {
-  return checkerRoute.request("/updateStatus", {
+  const res = await checkerRoute.request("/updateStatus", {
     method: "POST",
     headers: {
       Authorization: `Basic ${cronSecret}`,
@@ -183,6 +182,8 @@ function post(
       statusCode: status === "error" ? 500 : 200,
     }),
   });
+  await createAlertOutbox(workspaceId).drain("alerts");
+  return res;
 }
 
 async function stateOf(monitorId: number) {
@@ -311,21 +312,28 @@ describe("updateStatus for a monitor that pauses during maintenance", () => {
   });
 });
 
-describe("isInMaintenance", () => {
+describe("isMonitorInMaintenanceWindow", () => {
   test("the end instant is outside the window, the instant before is inside", async () => {
     const { monitorId, endAt } = await monitorUnderMaintenance("continue");
     const to = new Date(Math.floor(Date.now() / 1000) * 1000 + HOUR_MS);
     await endAt(to);
 
-    expect(await isInMaintenance(monitorId, to)).toBe(false);
-    expect(await isInMaintenance(monitorId, new Date(to.getTime() - 1))).toBe(
-      true,
+    expect(await isMonitorInMaintenanceWindow({ monitorId, at: to })).toBe(
+      false,
     );
+    expect(
+      await isMonitorInMaintenanceWindow({
+        monitorId,
+        at: new Date(to.getTime() - 1),
+      }),
+    ).toBe(true);
   });
 
   test("a status-page maintenance does not count", async () => {
     const { monitorId } = await monitorUnderMaintenance("status_page");
-    expect(await isInMaintenance(monitorId, new Date())).toBe(false);
+    expect(
+      await isMonitorInMaintenanceWindow({ monitorId, at: new Date() }),
+    ).toBe(false);
   });
 });
 

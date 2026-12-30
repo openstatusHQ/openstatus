@@ -13,7 +13,6 @@ import {
 
 import { sendAlert, sendDegraded, sendRecovery } from "./index";
 
-// biome-ignore lint/suspicious/noExplicitAny: stub over the EmailClient method
 let sendMonitorAlertMock: MockInstance;
 
 describe("Email Notifications", () => {
@@ -173,6 +172,58 @@ describe("Email Notifications", () => {
     const callArgs = sendMonitorAlertMock.mock.calls[0][0];
     expect(callArgs.degradedAfter).toBe(250);
     expect(callArgs.firstSeen).toBe(startedAt.toISOString());
+  });
+
+  test.each([
+    ["alert", sendAlert],
+    ["recovery", sendRecovery],
+    ["degraded", sendDegraded],
+  ] as const)("Send %s for a heartbeat monitor", async (type, send) => {
+    const monitor = {
+      ...createMockMonitor(),
+      jobType: "heartbeat" as const,
+      regions: ["ams", "iad"],
+    };
+    const notification = selectNotificationSchema.parse(
+      createMockNotification(),
+    );
+
+    await send({
+      // @ts-expect-error partial monitor fixture
+      monitor,
+      notification,
+      message: "No ping received",
+      regions: ["heartbeat"],
+      cronTimestamp: Date.now(),
+    });
+
+    expect(sendMonitorAlertMock).toHaveBeenCalledTimes(1);
+    const callArgs = sendMonitorAlertMock.mock.calls[0][0];
+    expect(callArgs.type).toBe(type);
+    expect(callArgs.region).toBeUndefined();
+    expect(callArgs.affectedRegions).toBeUndefined();
+    expect(callArgs.totalRegions).toBeUndefined();
+    expect(callArgs.url).toBeUndefined();
+  });
+
+  test("Send Alert for a region missing from the region list", async () => {
+    const monitor = createMockMonitor();
+    const notification = selectNotificationSchema.parse(
+      createMockNotification(),
+    );
+
+    await sendAlert({
+      // @ts-expect-error partial monitor fixture
+      monitor,
+      notification,
+      regions: ["my-private-location"],
+      cronTimestamp: Date.now(),
+    });
+
+    expect(sendMonitorAlertMock).toHaveBeenCalledTimes(1);
+    expect(sendMonitorAlertMock.mock.calls[0][0].region).toBe(
+      "my-private-location",
+    );
   });
 
   test("Handles invalid notification data gracefully", async () => {

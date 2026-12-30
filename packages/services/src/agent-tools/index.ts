@@ -8,6 +8,12 @@ import { getAuditLogTool, listAuditLogsTool } from "./audit";
 import { getContentPageTool, searchContentTool } from "./content";
 import { getDocPageTool, searchDocsTool } from "./docs";
 import {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
+import { getEventTool, listEventsTool, listEventTypesTool } from "./event";
+import {
   addIncidentNoteTool,
   approvePostmortemTool,
   declareIncidentTool,
@@ -53,6 +59,12 @@ import {
   createComponentGroupTool,
   updateComponentGroupTool,
 } from "./page-component-group";
+import {
+  createPlaybookTool,
+  getPlaybookTool,
+  listPlaybooksTool,
+  updatePlaybookTool,
+} from "./playbook";
 import { listPrivateLocationsTool } from "./private-location";
 import {
   addStatusReportUpdateTool,
@@ -65,11 +77,26 @@ import {
   updateStatusReportUpdateTool,
 } from "./status-report";
 import type { AgentToolRegistry, AnyAgentTool, ApprovalBefore } from "./types";
+import {
+  createWebhookEndpointTool,
+  deleteWebhookEndpointTool,
+  listWebhookDeliveriesTool,
+  listWebhookEndpointsTool,
+  replayWebhookDeliveryTool,
+  sendWebhookTestEventTool,
+  updateWebhookEndpointTool,
+} from "./webhook";
 import { getWorkspaceTool } from "./workspace";
 
 export { getAuditLogTool, listAuditLogsTool } from "./audit";
 export { getContentPageTool, searchContentTool } from "./content";
 export { getDocPageTool, searchDocsTool } from "./docs";
+export {
+  createEnvironmentVariableTool,
+  listEnvironmentVariablesTool,
+  updateEnvironmentVariableTool,
+} from "./environment-variable";
+export { getEventTool, listEventsTool, listEventTypesTool } from "./event";
 export {
   addIncidentNoteTool,
   approvePostmortemTool,
@@ -116,6 +143,12 @@ export {
   createComponentGroupTool,
   updateComponentGroupTool,
 } from "./page-component-group";
+export {
+  createPlaybookTool,
+  getPlaybookTool,
+  listPlaybooksTool,
+  updatePlaybookTool,
+} from "./playbook";
 export { listPrivateLocationsTool } from "./private-location";
 export { getWorkspaceTool } from "./workspace";
 export {
@@ -128,6 +161,15 @@ export {
   updateStatusReportTool,
   updateStatusReportUpdateTool,
 } from "./status-report";
+export {
+  createWebhookEndpointTool,
+  deleteWebhookEndpointTool,
+  listWebhookDeliveriesTool,
+  listWebhookEndpointsTool,
+  replayWebhookDeliveryTool,
+  sendWebhookTestEventTool,
+  updateWebhookEndpointTool,
+} from "./webhook";
 export type {
   AgentTool,
   AgentToolRegistry,
@@ -190,6 +232,10 @@ export const agentTools = {
   add_maintenance_update: addMaintenanceUpdateTool,
   update_maintenance_update: updateMaintenanceUpdateTool,
   delete_maintenance_update: deleteMaintenanceUpdateTool,
+  list_playbooks: listPlaybooksTool,
+  get_playbook: getPlaybookTool,
+  create_playbook: createPlaybookTool,
+  update_playbook: updatePlaybookTool,
   list_monitors: listMonitorsTool,
   create_monitor: createMonitorTool,
   update_monitor: updateMonitorTool,
@@ -198,7 +244,20 @@ export const agentTools = {
   get_monitor_summary: getMonitorSummaryTool,
   list_response_logs: listResponseLogsTool,
   get_response_log: getResponseLogTool,
+  list_environment_variables: listEnvironmentVariablesTool,
+  create_environment_variable: createEnvironmentVariableTool,
+  update_environment_variable: updateEnvironmentVariableTool,
   list_notifications: listNotificationsTool,
+  list_event_types: listEventTypesTool,
+  list_events: listEventsTool,
+  get_event: getEventTool,
+  list_webhook_endpoints: listWebhookEndpointsTool,
+  create_webhook_endpoint: createWebhookEndpointTool,
+  update_webhook_endpoint: updateWebhookEndpointTool,
+  delete_webhook_endpoint: deleteWebhookEndpointTool,
+  list_webhook_deliveries: listWebhookDeliveriesTool,
+  replay_webhook_delivery: replayWebhookDeliveryTool,
+  send_webhook_test_event: sendWebhookTestEventTool,
   list_private_locations: listPrivateLocationsTool,
   get_workspace: getWorkspaceTool,
   list_audit_logs: listAuditLogsTool,
@@ -252,10 +311,20 @@ export type AgentToolOutput<N extends AgentToolName> = z.infer<
   (typeof agentTools)[N]["outputSchema"]
 >;
 
+// safe because every tool's inputSchema is a z.object; a tool without `shape` yields undefined
+function inputFieldSchema(
+  tool: AnyAgentTool,
+  field: string,
+): z.ZodType | undefined {
+  return (tool.inputSchema as { shape?: Record<string, z.ZodType> }).shape?.[
+    field
+  ];
+}
+
 export const LoadApprovalBeforeInput = z.object({
   toolName: z.string(),
-  /** The pending call's integer input fields; the tool's `idField` is one. */
-  ids: z.record(z.string(), z.number().int()),
+  /** The pending call's id input fields (integer or slug); the tool's `idField` is one. */
+  ids: z.record(z.string(), z.union([z.number().int(), z.string().max(64)])),
 });
 export type LoadApprovalBeforeInput = z.infer<typeof LoadApprovalBeforeInput>;
 
@@ -265,6 +334,7 @@ export type LoadApprovalBeforeInput = z.infer<typeof LoadApprovalBeforeInput>;
  * or the entity is gone — the card then shows the proposed values only, and
  * Apply surfaces the real error.
  */
+// oxlint-disable-next-line openstatus/services-verbs-require-scope -- dispatches to the tool's loadBefore, and each one checks its group's read scope first
 export async function loadApprovalBefore(args: {
   ctx: ServiceContext;
   input: LoadApprovalBeforeInput;
@@ -278,10 +348,13 @@ export async function loadApprovalBefore(args: {
   if (!tool || !loadBefore || !isAgentToolAvailable(tool, ctx.workspace)) {
     return null;
   }
-  const id = ids[loadBefore.idField];
-  if (id === undefined) return null;
+  // an id of the wrong type (a slug for an integer id) reads as no snapshot
+  const id = inputFieldSchema(tool, loadBefore.idField)?.safeParse(
+    ids[loadBefore.idField],
+  );
+  if (!id?.success || id.data === undefined) return null;
   try {
-    return await loadBefore.load({ ctx, id });
+    return await loadBefore.load({ ctx, id: id.data });
   } catch (err) {
     if (err instanceof NotFoundError || err instanceof ForbiddenError) {
       return null;

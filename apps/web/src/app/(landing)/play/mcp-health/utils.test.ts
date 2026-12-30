@@ -4,39 +4,39 @@ import {
   formatResponseBody,
   formatTimestamp,
   originOf,
-  statusDotClass,
+  statusDotTone,
 } from "./utils";
 
-describe("statusDotClass", () => {
+describe("statusDotTone", () => {
   test("null → muted", () => {
-    expect(statusDotClass(null)).toBe("bg-muted-foreground/30");
+    expect(statusDotTone(null)).toBe("faint");
   });
   test("true → success", () => {
-    expect(statusDotClass(true)).toBe("bg-success");
+    expect(statusDotTone(true)).toBe("success");
   });
   test("false → destructive", () => {
-    expect(statusDotClass(false)).toBe("bg-destructive");
+    expect(statusDotTone(false)).toBe("destructive");
   });
   test("StepResult ok=true → success", () => {
-    expect(statusDotClass({ ok: true, latencyMs: 10 })).toBe("bg-success");
+    expect(statusDotTone({ ok: true, latencyMs: 10 })).toBe("success");
   });
   test("StepResult ok=false UNAUTHORIZED → info", () => {
     expect(
-      statusDotClass({
+      statusDotTone({
         ok: false,
         latencyMs: 10,
         error: { code: "UNAUTHORIZED", message: "401" },
       }),
-    ).toBe("bg-info");
+    ).toBe("info");
   });
   test("StepResult ok=false other error → destructive", () => {
     expect(
-      statusDotClass({
+      statusDotTone({
         ok: false,
         latencyMs: 10,
         error: { code: "TIMEOUT", message: "timed out" },
       }),
-    ).toBe("bg-destructive");
+    ).toBe("destructive");
   });
 });
 

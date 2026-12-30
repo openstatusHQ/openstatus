@@ -7,7 +7,7 @@ import {
   TextBodyAssertion,
   serialize,
 } from "@openstatus/assertions";
-import { and, eq, inArray, isNull } from "@openstatus/db";
+import { and, eq, inArray, isNull, notInArray } from "@openstatus/db";
 import {
   monitor,
   monitorStatusTable,
@@ -21,7 +21,9 @@ import {
   monitorRegions,
 } from "@openstatus/db/src/schema/constants";
 import { regionDict } from "@openstatus/regions";
+import { statusRegions, uniqueRegions } from "@openstatus/utils";
 
+import { auditFingerprint } from "../audit/redact";
 import type { DB, ServiceContext } from "../context";
 import {
   ForbiddenError,
@@ -29,6 +31,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
+import { isFeatureEnabled } from "../features";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { toBase64Url } from "../oauth/crypto";
 import type { Workspace } from "../types";
@@ -72,6 +75,29 @@ export async function getMonitorInWorkspaceIncludingDeleted(args: {
   return row;
 }
 
+/** First of `ids` that is not a live monitor of the workspace, if any. */
+export async function findMissingMonitorId(args: {
+  tx: DB;
+  workspaceId: number;
+  ids: number[];
+}): Promise<number | undefined> {
+  const ids = [...new Set(args.ids)];
+  if (ids.length === 0) return undefined;
+  const rows = await args.tx
+    .select({ id: monitor.id })
+    .from(monitor)
+    .where(
+      and(
+        inArray(monitor.id, ids),
+        eq(monitor.workspaceId, args.workspaceId),
+        isNull(monitor.deletedAt),
+      ),
+    )
+    .all();
+  const found = new Set(rows.map((r) => r.id));
+  return ids.find((id) => !found.has(id));
+}
+
 /**
  * Run before the update that pauses the monitors: a paused monitor is not
  * failing and its open outages auto-resolve. Stale per-region failures would
@@ -105,6 +131,32 @@ export async function resetMonitorsForPause(args: {
     .where(inArray(privateLocationMonitorStatus.monitorId, monitorIds))
     .run();
   await resolveOpenMonitorIncidents({ tx, ctx, monitorIds });
+}
+
+/**
+ * Run after an update that may have changed the monitor's regions: a removed
+ * region's row would be read as its last status if the region were added back.
+ */
+export async function pruneRegionStatuses(args: {
+  tx: DB;
+  before: { regions: string };
+  after: { id: number; jobType: string; regions: string };
+}): Promise<void> {
+  const { tx, before, after } = args;
+  if (before.regions === after.regions) return;
+  const kept = statusRegions({
+    jobType: after.jobType,
+    regions: uniqueRegions(after.regions),
+  });
+  await tx
+    .delete(monitorStatusTable)
+    .where(
+      and(
+        eq(monitorStatusTable.monitorId, after.id),
+        notInArray(monitorStatusTable.region, kept),
+      ),
+    )
+    .run();
 }
 
 /** Validate that tag ids exist and belong to the workspace. */
@@ -229,10 +281,11 @@ export function pickDefaultRegions(workspace: Workspace): {
   const selectable =
     workspace.plan === "free" ? freeFlyRegions : monitorRegions;
   const count = workspace.plan === "free" ? 4 : 6;
+  const gcpEnabled = isFeatureEnabled(workspace, "gcp-regions");
   const regions = [...selectable]
     .filter((r) => {
-      const deprecated = regionDict[r].deprecated;
-      return !deprecated;
+      const info = regionDict[r];
+      return !info.deprecated && (gcpEnabled || info.provider !== "gcp");
     })
     .sort(() => 0.5 - Math.random())
     .slice(0, count);
@@ -243,16 +296,64 @@ export function pickDefaultRegions(workspace: Workspace): {
 }
 
 /**
+ * Drop the retired regions a monitor still stores from the list a client sends
+ * back. They get no checker task and no form lists them, so a client that
+ * echoes the stored regions cannot remove them, and the plan check would
+ * reject every save. A retired region the monitor does not have is kept, so
+ * adding one still fails that check.
+ */
+export function dropStoredRetiredRegions(
+  regions: ReadonlyArray<string>,
+  stored: string,
+): string[] {
+  const storedRegions = new Set<string>(uniqueRegions(stored));
+  return regions.filter(
+    (r) =>
+      !(
+        storedRegions.has(r) &&
+        regionDict[r as keyof typeof regionDict]?.deprecated
+      ),
+  );
+}
+
+/** The `timeout` column's default: what a monitor created without one gets. */
+const DEFAULT_TIMEOUT_MS = 45_000;
+
+/**
+ * A check slower than `timeout` fails, so a higher degraded threshold is never
+ * reached. `timeout` left `undefined` means the column default.
+ */
+export function assertDegradedWithinTimeout(args: {
+  timeout?: number;
+  degradedAfter?: number | null;
+}) {
+  const timeout = args.timeout ?? DEFAULT_TIMEOUT_MS;
+  if (args.degradedAfter != null && args.degradedAfter > timeout) {
+    throw new ValidationError(
+      `Degraded threshold (${args.degradedAfter}ms) cannot be higher than the timeout (${timeout}ms)`,
+    );
+  }
+}
+
+/**
  * Enforce the plan's periodicity, region-count and region-access limits on
  * a monitor's scheduling. Shared by every path that writes them so a clone
  * (or a source that predates a downgrade) can't carry out-of-plan values.
  * A field left `undefined` isn't being written and isn't checked, so a
  * partial update of a monitor that predates a downgrade still goes through.
+ *
+ * `storedRegions` is what the monitor has now. Those pass the region-access
+ * check: a workspace's stored region list can lag behind the regions create
+ * picks by default, and rejecting them would block every save of the form,
+ * which sends the regions back with each periodicity change. They still count
+ * against `max-regions`.
  */
 export function assertSchedulingWithinPlan(
-  limits: Workspace["limits"],
+  workspace: Pick<Workspace, "id" | "limits">,
   scheduling: { periodicity?: string; regions?: ReadonlyArray<string> },
+  storedRegions = "",
 ): void {
+  const { limits } = workspace;
   const { periodicity, regions } = scheduling;
   if (
     periodicity !== undefined &&
@@ -266,10 +367,24 @@ export function assertSchedulingWithinPlan(
   if (limits["max-regions"] < regions.length) {
     throw new LimitExceededError("max-regions", limits["max-regions"]);
   }
+  const stored = new Set<string>(uniqueRegions(storedRegions));
   if (
-    regions.length > 0 &&
-    !regions.every((r) =>
-      limits.regions.includes(r as (typeof limits)["regions"][number]),
+    !isFeatureEnabled(workspace, "gcp-regions") &&
+    regions.some(
+      (r) =>
+        !stored.has(r) &&
+        regionDict[r as keyof typeof regionDict]?.provider === "gcp",
+    )
+  ) {
+    throw new ForbiddenError("Feature not enabled: gcp-regions");
+  }
+  if (
+    !regions.every(
+      (r) =>
+        stored.has(r) ||
+        // A workspace's stored list can still name a retired region.
+        (!regionDict[r as keyof typeof regionDict]?.deprecated &&
+          limits.regions.includes(r as (typeof limits)["regions"][number])),
     )
   ) {
     throw new LimitExceededError("regions", limits.regions.length);
@@ -282,13 +397,7 @@ export async function monitorAuditSnapshot<
   T extends { heartbeatToken: string | null },
 >(row: T): Promise<T> {
   if (!row.heartbeatToken) return row;
-  const data = new TextEncoder().encode(row.heartbeatToken);
-  const hash = await crypto.subtle.digest("SHA-256", data);
-  const fingerprint = Array.from(new Uint8Array(hash))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 16);
-  return { ...row, heartbeatToken: `sha256:${fingerprint}` };
+  return { ...row, heartbeatToken: await auditFingerprint(row.heartbeatToken) };
 }
 
 // Ping details are private and a heartbeat has no latency to chart, so the

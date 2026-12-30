@@ -1,6 +1,7 @@
 ---
 name: screenshot
-description: Screenshot pages of the local dev server of any Next.js app here (dashboard, marketing web, status page) on desktop and mobile, logged in where needed. Use after any visible change, when asked to "take a screenshot", "show me", or to verify a layout before reporting it done.
+description: Screenshot pages of the local dev server of any Next.js app here (dashboard, marketing web, status page) on desktop and mobile, logged in where needed. Run by the user with /screenshot, or when they ask to "take a screenshot" or "show me" a page.
+disable-model-invocation: true
 ---
 
 # Screenshots
@@ -28,11 +29,21 @@ into `-` (`feat/dashboard-activity-lists` gives
 commit). `--label before` / `--label after` nest a set one level deeper, for
 comparisons. It prints the PNG paths and writes `index.html` in that folder,
 a gallery of every shot in it. Read the PNGs with the Read tool and
-judge against `DESIGN.md`. Files are `<name>.desktop.png` and
+judge against `docs/DESIGN.md`. Files are `<name>.desktop.png` and
 `<name>.mobile.png`, where the name is the path with every run of non-word
 characters turned into `-` (`/incidents/1` gives `incidents-1`). Light only by
 default; `--theme dark` or `--theme both` adds `<name>.<device>.dark.png`.
 `--device desktop` or `--device mobile` shoots one.
+
+## Kit fixtures and diffs
+
+`node scripts/kit-shots.mjs` shoots every dashboard kit fixture
+(`apps/dashboard/src/fixtures`, served at `/kit/<name>`); it passes its flags
+on, so `--label before`, `--theme both` and `--user` work as above.
+`node scripts/screenshot-diff.mjs <before> <after>` compares two folders of
+shots, writes `<name>.diff.png` and `report.md` into `<after>/../diff`, and
+exits 1 when a shot changed or went missing. It ignores the few faint pixels
+two shots of the same page differ by.
 
 ## Cloud session (nothing installed, nothing running)
 
@@ -162,7 +173,10 @@ Seeded, workspace 1 `love-openstatus`: incident #1 (`/incidents/1`, declared
 by Thibault, commander Max, eight events covering declare, Slack bind, linked
 report #2, a Slack note, a commander change, a mitigation with a note, a
 plain note and a Slack unbind), status reports #1 (resolved) and #2 (linked), maintenances, status pages
-`/status` (page 1, with components) and `/acme` (page 2). Safe to mutate;
+`/status` (page 1, with components) and `/acme` (page 2). Environment
+variables `API_BASE_URL`, `API_TOKEN`, `TENANT_ID` and the unused
+`STAGING_BASE_URL`; the paused monitor #6 "Orders API" (`/monitors/6`) uses
+the first three in its url, `Authorization` header and body. Safe to mutate;
 re-seed to reset.
 
 ## What the script already handles

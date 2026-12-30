@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { THEME_EXPLORER_URL } from "../lib/theme-explorer-host";
+import { THEME_EXPLORER_URL } from "@/lib/theme-explorer-host";
 
 export const TITLE = "Status Page";
 export const DESCRIPTION =

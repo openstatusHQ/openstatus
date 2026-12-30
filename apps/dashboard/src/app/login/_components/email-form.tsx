@@ -1,16 +1,21 @@
 "use client";
 
 import { Email } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { Separator } from "@openstatus/ui/components/ui/separator";
 import { useActionState, useEffect, useState } from "react";
 
+import {
+  AuthPanelButton,
+  AuthPanelDivider,
+  AuthPanelForm,
+} from "@/components/content/layout/auth-panel";
 import {
   EmptyStateContainer,
   EmptyStateDescription,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 
 import { type EmailFormState, continueWithEmail } from "./actions";
 import { LoginButton, STORAGE_KEY } from "./login-button";
@@ -59,9 +64,9 @@ export function EmailForm({
   if (state.sent) {
     return (
       <EmptyStateContainer>
-        <Email className="text-muted-foreground size-5" />
+        <Icon icon={Email} size="5" tone="muted" />
         <EmptyStateTitle>Check your inbox</EmptyStateTitle>
-        <EmptyStateDescription className="text-pretty">
+        <EmptyStateDescription wrap="pretty">
           We sent you a sign-in link. It is valid for 24 hours and works once.
         </EmptyStateDescription>
       </EmptyStateContainer>
@@ -69,7 +74,7 @@ export function EmailForm({
   }
 
   const form = (
-    <form action={formAction} className="grid w-full gap-2">
+    <AuthPanelForm action={formAction}>
       <RedirectToInput redirectTo={redirectTo} />
       <Input
         name="email"
@@ -85,9 +90,9 @@ export function EmailForm({
         aria-describedby={error ? "email-error" : undefined}
       />
       {error ? (
-        <p id="email-error" role="alert" className="text-destructive text-xs">
+        <Text as="p" id="email-error" role="alert" tone="destructive" size="xs">
           {error}
-        </p>
+        </Text>
       ) : null}
       <LoginButton
         type="submit"
@@ -102,7 +107,7 @@ export function EmailForm({
             ? "Continuing…"
             : "Continue with email"}
       </LoginButton>
-    </form>
+    </AuthPanelForm>
   );
 
   return (
@@ -112,32 +117,27 @@ export function EmailForm({
         mode === "sso" ? (
           form
         ) : (
-          <Button
+          <AuthPanelButton
             type="button"
             variant="secondary"
-            className="w-full"
             onClick={() => switchMode("sso")}
           >
             Continue with SSO
-          </Button>
+          </AuthPanelButton>
         )
       ) : null}
-      <div className="flex items-center gap-3">
-        <Separator className="flex-1" />
-        <span className="text-muted-foreground text-xs">or</span>
-        <Separator className="flex-1" />
-      </div>
+      <AuthPanelDivider>or</AuthPanelDivider>
       {mode === "email" ? (
         form
       ) : (
-        <Button
+        <AuthPanelButton
           type="button"
           variant="ghost"
-          className="text-muted-foreground w-full"
+          muted
           onClick={() => switchMode("email")}
         >
           Continue with email
-        </Button>
+        </AuthPanelButton>
       )}
     </>
   );

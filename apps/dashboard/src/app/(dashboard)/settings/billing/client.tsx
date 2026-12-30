@@ -3,9 +3,13 @@
 import { TRIAL_DAYS } from "@openstatus/api/src/router/stripe/trial-config";
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
 import type { Addons, Limits } from "@openstatus/db/src/schema/plan/schema";
+import type { DowngradeGrace } from "@openstatus/services/workspace";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -14,17 +18,8 @@ import { toast } from "sonner";
 import {
   BillingAddons,
   BillingAddonUnavailable,
-} from "@/components/content/billing-addons";
-import { BillingProgress } from "@/components/content/billing-progress";
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
-import { DataTable } from "@/components/data-table/billing/data-table";
-import { UpgradeIntentDialog } from "@/components/dialogs/upgrade-intent";
+} from "@/components/content/billing/addons";
+import { BillingProgress } from "@/components/content/billing/progress";
 import {
   FormCard,
   FormCardContent,
@@ -35,7 +30,17 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { DataTable } from "@/components/data-table/billing/data-table";
+import { UpgradeIntentDialog } from "@/components/dialogs/upgrade-intent";
+import { describeDeletedLater, describeSwitchedOff } from "@/lib/downgrade";
 import { formatDate } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
@@ -83,6 +88,57 @@ function calculateTotalRequests(limits: Limits) {
   return 0;
 }
 
+const MAX_PAID_POLLS = 60;
+
+function RestoreCard({ downgrade }: { downgrade: DowngradeGrace }) {
+  const { daysLeft, trimAt } = downgrade;
+  const switchedOff = describeSwitchedOff(downgrade.switchedOff);
+  const deletedLater = describeDeletedLater(downgrade.deletedLater);
+
+  return (
+    <FormCard id="restore">
+      <FormCardHeader>
+        <FormCardTitle>Restore your workspace</FormCardTitle>
+        <FormCardDescription>
+          <Text tone="foreground" weight="medium">
+            {daysLeft}
+          </Text>{" "}
+          {daysLeft === 1 ? "day" : "days"} left. Subscribe again by{" "}
+          {formatDate(trimAt)} and everything your new plan includes comes back.
+        </FormCardDescription>
+      </FormCardHeader>
+      <FormCardContent>
+        <Stack gap="2">
+          {switchedOff ? (
+            <Text as="div" size="sm" tone="muted">
+              <Text tone="foreground" weight="medium">
+                Switched off:
+              </Text>{" "}
+              {switchedOff}
+            </Text>
+          ) : null}
+          {deletedLater ? (
+            <Text as="div" size="sm" tone="muted">
+              <Text tone="foreground" weight="medium">
+                Removed on {formatDate(trimAt)}:
+              </Text>{" "}
+              {deletedLater}
+            </Text>
+          ) : null}
+        </Stack>
+      </FormCardContent>
+      <FormCardFooter>
+        <FormCardFooterInfo>
+          The restore runs on its own once you subscribe.
+        </FormCardFooterInfo>
+        <Button size="sm" asChild>
+          <NextLink href="#plans">Choose a plan</NextLink>
+        </Button>
+      </FormCardFooter>
+    </FormCard>
+  );
+}
+
 export function Client() {
   const trpc = useTRPC();
   const router = useRouter();
@@ -90,7 +146,18 @@ export function Client() {
   const queryClient = useQueryClient();
   const [{ success, setup, trial, highlight }, setSearchParams] =
     useQueryStates(searchParamsParsers);
-  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  // Captured on mount: the toast clears the param before a slow webhook lands.
+  const [justPaid] = useState(Boolean(success));
+  const { data: workspace } = useQuery({
+    ...trpc.workspace.get.queryOptions(),
+    // The webhook can land after the redirect; until it does, someone who just
+    // paid would still be told to restore their workspace.
+    // Capped, as anyone can open `?success=true`.
+    refetchInterval: ({ state: { data, dataUpdateCount } }) =>
+      justPaid && data?.plan === "free" && dataUpdateCount < MAX_PAID_POLLS
+        ? 2_000
+        : false,
+  });
   // Captured on mount: the toasts clear the params while the dialog is open.
   const [askIntent, setAskIntent] = useState(Boolean(success || trial));
   const [startedTrial] = useState(Boolean(trial));
@@ -252,9 +319,9 @@ export function Client() {
               </FormCardHeader>
               <FormCardFooter>
                 <FormCardFooterInfo>
-                  <span className="text-foreground font-medium">
+                  <Text tone="foreground" weight="medium">
                     No credit card needed.
-                  </span>{" "}
+                  </Text>{" "}
                   The workspace returns to Hobby after {TRIAL_DAYS} days unless
                   you add a card.
                 </FormCardFooterInfo>
@@ -286,9 +353,9 @@ export function Client() {
               <FormCardHeader>
                 <FormCardTitle>Starter trial</FormCardTitle>
                 <FormCardDescription>
-                  <span className="text-foreground font-medium">
+                  <Text tone="foreground" weight="medium">
                     {trialDaysLeft}
-                  </span>{" "}
+                  </Text>{" "}
                   {trialDaysLeft === 1 ? "day" : "days"} left. Your trial ends
                   on {formatDate(workspace.trialEndsAt)}.
                 </FormCardDescription>
@@ -316,6 +383,9 @@ export function Client() {
               </FormCardFooter>
             </FormCard>
           ) : null}
+          {workspace.downgrade ? (
+            <RestoreCard downgrade={workspace.downgrade} />
+          ) : null}
           <FormCard id="usage">
             <FormCardHeader>
               <FormCardTitle>Usage</FormCardTitle>
@@ -324,19 +394,19 @@ export function Client() {
               </FormCardDescription>
             </FormCardHeader>
             <FormCardContent>
-              <div className="flex flex-col gap-2">
+              <Stack gap="2">
                 <BillingProgress
                   label="Monitors"
                   value={usage?.monitors ?? 0}
                   max={workspace.limits.monitors}
                 />
                 <BillingProgress
-                  label="Status Pages"
+                  label="Status pages"
                   value={usage?.pages ?? 0}
                   max={workspace.limits["status-pages"]}
                 />
                 <BillingProgress
-                  label="Page Components"
+                  label="Page components"
                   value={usage?.pageComponents ?? 0}
                   max={workspace.limits["page-components"]}
                 />
@@ -350,43 +420,44 @@ export function Client() {
                   value={totalRequests}
                   max={calculateTotalRequests(workspace.limits)}
                 />
-              </div>
+              </Stack>
             </FormCardContent>
             <FormCardSeparator />
-            <FormCardContent id="add-ons" className="scroll-mt-28">
-              <FormCardHeader className="col-span-full px-0 pt-0 pb-0">
-                <FormCardTitle>Add-ons</FormCardTitle>
-                <FormCardDescription>
-                  Extend your limits with additional features.
-                </FormCardDescription>
-              </FormCardHeader>
-              <div className="flex flex-col gap-2 pt-4">
-                {ADDON_ORDER.map((addon) => {
-                  const config = planAddons[addon];
-                  return config ? (
-                    <BillingAddons
-                      key={addon}
-                      label={config.title}
-                      description={config.description}
-                      addon={addon}
-                      workspace={workspace}
-                    />
-                  ) : (
-                    <BillingAddonUnavailable
-                      key={addon}
-                      addon={addon}
-                      plan={workspace.plan}
-                    />
-                  );
-                })}
-              </div>
+            <FormCardContent id="add-ons" anchor>
+              <Stack gap="4">
+                <FormCardHeader nested>
+                  <FormCardTitle>Add-ons</FormCardTitle>
+                  <FormCardDescription>
+                    Extend your limits with additional features.
+                  </FormCardDescription>
+                </FormCardHeader>
+                <Stack gap="2">
+                  {ADDON_ORDER.map((addon) => {
+                    const config = planAddons[addon];
+                    return config ? (
+                      <BillingAddons
+                        key={addon}
+                        label={config.title}
+                        description={config.description}
+                        addon={addon}
+                        workspace={workspace}
+                      />
+                    ) : (
+                      <BillingAddonUnavailable
+                        key={addon}
+                        addon={addon}
+                        plan={workspace.plan}
+                      />
+                    );
+                  })}
+                </Stack>
+              </Stack>
             </FormCardContent>
             <FormCardFooter>
               <FormCardFooterInfo>
-                Access your{" "}
-                <span className="font-medium">billing information</span>,{" "}
-                <span className="font-medium">invoices</span> and{" "}
-                <span className="font-medium">payment methods</span> via Stripe.
+                Access your <Text weight="medium">billing information</Text>,{" "}
+                <Text weight="medium">invoices</Text> and{" "}
+                <Text weight="medium">payment methods</Text> via Stripe.
               </FormCardFooterInfo>
               <Button
                 size="sm"
@@ -400,7 +471,7 @@ export function Client() {
                 }}
                 disabled={isPending}
               >
-                {isPending ? "Loading..." : "Customer Portal"}
+                {isPending ? "Loading..." : "Customer portal"}
               </Button>
             </FormCardFooter>
           </FormCard>
@@ -412,7 +483,7 @@ export function Client() {
               </FormCardDescription>
             </FormCardHeader>
             <FormCardSeparator />
-            <FormCardContent className="pb-4">
+            <FormCardContent last>
               <DataTable highlight={highlight} />
             </FormCardContent>
           </FormCard>

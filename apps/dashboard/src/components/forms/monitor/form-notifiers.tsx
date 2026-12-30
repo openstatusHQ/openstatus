@@ -2,18 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { NotificationProvider } from "@openstatus/db/src/schema";
-import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -21,17 +17,23 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
   FormCard,
   FormCardContent,
   FormCardDescription,
   FormCardFooter,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  FormLabelLarge,
+  ProviderBadge,
+} from "@/components/content/form/monitor";
+import { OptionList } from "@/components/content/form/option-list";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import { config } from "@/data/notifications.client";
 
 const schema = z.object({
@@ -56,7 +58,6 @@ export function FormNotifiers({
       notifiers: [],
     },
   });
-  const watchNotifiers = form.watch("notifiers");
   const [isPending, startTransition] = useTransition();
 
   function submitAction(values: FormValues) {
@@ -84,7 +85,11 @@ export function FormNotifiers({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="notifications">
           <FormCardHeader>
             <FormCardTitle>Notifications</FormCardTitle>
@@ -97,85 +102,28 @@ export function FormNotifiers({
               <FormField
                 control={form.control}
                 name="notifiers"
-                render={() => (
+                render={({ field }) => (
                   <FormItem>
-                    <div className="flex items-center justify-between">
-                      <FormLabel className="text-base">
-                        List of Notifications
-                      </FormLabel>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        className={cn(
-                          watchNotifiers.length === notifiers.length &&
-                            "text-muted-foreground",
-                        )}
-                        onClick={() => {
-                          const allSelected = notifiers.every((item) =>
-                            watchNotifiers.includes(item.id),
-                          );
-
-                          if (!allSelected) {
-                            form.setValue(
-                              "notifiers",
-                              notifiers.map((item) => item.id),
-                            );
-                          } else {
-                            form.setValue("notifiers", []);
-                          }
-                        }}
-                      >
-                        Select all
-                      </Button>
-                    </div>
-                    {notifiers.map((item) => (
-                      <FormField
-                        key={item.id}
-                        control={form.control}
-                        name="notifiers"
-                        render={({ field }) => {
-                          const Icon = config[item.provider].icon;
-                          const label = config[item.provider].label;
-                          return (
-                            <FormItem
-                              key={item.id}
-                              className="flex items-center"
-                            >
-                              <FormControl>
-                                <Checkbox
-                                  checked={
-                                    field.value?.includes(item.id) || false
-                                  }
-                                  onCheckedChange={(checked) => {
-                                    return checked
-                                      ? field.onChange([
-                                          ...field.value,
-                                          item.id,
-                                        ])
-                                      : field.onChange(
-                                          field.value?.filter(
-                                            (value) => value !== item.id,
-                                          ),
-                                        );
-                                  }}
-                                />
-                              </FormControl>
-                              <FormLabel className="text-sm font-normal">
-                                {item.name}{" "}
-                                <Badge
-                                  variant="secondary"
-                                  className="px-1.5 py-px font-mono text-[10px]"
-                                >
-                                  <Icon className="size-2.5" />
-                                  {label}
-                                </Badge>
-                              </FormLabel>
-                            </FormItem>
-                          );
-                        }}
+                    <FormLabelLarge>List of notifications</FormLabelLarge>
+                    <FormControl>
+                      <OptionList
+                        noun="notifications"
+                        items={notifiers.map((item) => {
+                          const provider = config[item.provider];
+                          return {
+                            id: item.id,
+                            label: item.name,
+                            badge: (
+                              <ProviderBadge icon={provider.icon}>
+                                {provider.label}
+                              </ProviderBadge>
+                            ),
+                          };
+                        })}
+                        value={field.value}
+                        onValueChange={field.onChange}
                       />
-                    ))}
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -187,12 +135,12 @@ export function FormNotifiers({
             )}
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

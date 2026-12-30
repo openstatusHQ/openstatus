@@ -16,18 +16,24 @@ import {
   getPlansForLimit,
   getPriceConfig,
 } from "@openstatus/db/src/schema/plan/utils";
-import { Check, ChevronRight } from "@openstatus/icons";
+import { Check } from "@openstatus/icons";
+import { regionDict } from "@openstatus/regions";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@openstatus/ui/components/ui/alert-dialog";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
+import { TableBody, TableRow } from "@openstatus/ui/components/ui/table";
+import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import { useCookieState } from "@openstatus/ui/hooks/use-cookie-state";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
@@ -35,9 +41,28 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import {
+  PricingTable,
+  PricingTableCaption,
+  PricingTableFeatureCell,
+  PricingTableFeatureHead,
+  PricingTableGroupRow,
+  PricingTableGroupTrigger,
+  PricingTableHeader,
+  PricingTableHeaderRow,
+  PricingTablePinnedRow,
+  PricingTablePlanHead,
+  PricingTablePlanNote,
+  PricingTablePlanSummary,
+  PricingTableRoot,
+  PricingTableTabBadge,
+  PricingTableTabs,
+  PricingTableValueCell,
+  PricingTableValueNone,
+} from "@/components/content/billing/pricing-table";
 import { config as featureGroups, planOrder, plans } from "@/data/plans";
+import { formatNumber } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
-import { cn } from "@/lib/utils";
 
 const BASE_URL =
   process.env.NODE_ENV === "production"
@@ -55,6 +80,10 @@ function getQuantitySuffix(addon: keyof Addons, interval: BillingInterval) {
 }
 
 type Plan = (typeof plans)[WorkspacePlan];
+type PlanChange = {
+  id: WorkspacePlan;
+  kind: "upgrade" | "downgrade" | "interval";
+};
 type Feature = (typeof featureGroups)[string]["features"][number];
 
 const allFeatures = Object.values(featureGroups).flatMap(
@@ -66,11 +95,13 @@ function FeatureValue({
   feature,
   currency,
   interval,
+  gcpEnabled,
 }: {
   plan: Plan;
   feature: Feature;
   currency: string | undefined;
   interval: BillingInterval;
+  gcpEnabled: boolean;
 }) {
   const limitValue = plan.limits[feature.value];
 
@@ -81,13 +112,11 @@ function FeatureValue({
 
     const isNumber = typeof limitValue === "number";
     return (
-      <div>
-        <span>
-          {isNumber ? new Intl.NumberFormat("us").format(limitValue) : null}
-        </span>
-        <span>
-          <span className="text-muted-foreground">{isNumber ? " + " : ""}</span>
-          <span>
+      <Text as="div">
+        <Text>{isNumber ? formatNumber(limitValue) : null}</Text>
+        <Text>
+          <Text tone="muted">{isNumber ? " + " : ""}</Text>
+          <Text>
             {new Intl.NumberFormat(price.locale, {
               style: "currency",
               currency: price.currency,
@@ -95,31 +124,43 @@ function FeatureValue({
             {isNumber
               ? getQuantitySuffix(addon, interval)
               : getPeriodSuffix(interval)}
-          </span>
-        </span>
-      </div>
+          </Text>
+        </Text>
+      </Text>
     );
   }
   if (typeof limitValue === "boolean") {
     return limitValue ? (
-      <Check className="text-foreground h-4 w-4" />
+      <Icon icon={Check} size="4" tone="foreground" />
     ) : (
-      <span className="text-muted-foreground/50">&#8208;</span>
+      <PricingTableValueNone />
     );
   }
   if (feature.value === "uptime-history") {
     const months = plan.limits["uptime-history"];
-    return months > 0 ? (
-      `${months} months`
-    ) : (
-      <span className="text-muted-foreground/50">&#8208;</span>
+    return months > 0 ? `${months} months` : <PricingTableValueNone />;
+  }
+  if (feature.value === "max-regions" && typeof limitValue === "number") {
+    const visibleRegionsCount = Array.isArray(plan.limits.regions)
+      ? plan.limits.regions.filter(
+          (r) =>
+            gcpEnabled ||
+            regionDict[r as keyof typeof regionDict]?.provider !== "gcp",
+        ).length
+      : limitValue;
+    return new Intl.NumberFormat("us").format(
+      Math.min(limitValue, visibleRegionsCount),
     );
   }
   if (typeof limitValue === "number") {
-    return new Intl.NumberFormat("us").format(limitValue);
+    return formatNumber(limitValue);
   }
   if (feature.value === "regions" && Array.isArray(limitValue)) {
-    return limitValue.length;
+    return limitValue.filter(
+      (r) =>
+        gcpEnabled ||
+        regionDict[r as keyof typeof regionDict]?.provider !== "gcp",
+    ).length;
   }
   if (Array.isArray(limitValue)) return limitValue[0] ?? null;
   return limitValue ?? null;
@@ -131,38 +172,105 @@ function FeatureCells({
   recommended,
   currency,
   interval,
+  gcpEnabled,
 }: {
   feature: Feature;
   plans: Plan[];
   recommended?: WorkspacePlan;
   currency: string | undefined;
   interval: BillingInterval;
+  gcpEnabled: boolean;
 }) {
   return (
     <>
-      <TableCell className="in-data-[slot=dialog-content]:pl-6">
-        <div className="flex items-center gap-2 text-wrap">
-          {feature.label}{" "}
-          {feature.badge ? (
-            <Badge variant="outline">{feature.badge}</Badge>
-          ) : null}
-        </div>
-      </TableCell>
+      <PricingTableFeatureCell>
+        {feature.label}{" "}
+        {feature.badge ? (
+          <Badge variant="outline">{feature.badge}</Badge>
+        ) : null}
+      </PricingTableFeatureCell>
       {columns.map((plan) => (
-        <TableCell
+        <PricingTableValueCell
           key={plan.id}
-          className={cn("font-mono", plan.id === recommended && "bg-muted/30")}
+          recommended={plan.id === recommended}
         >
           <FeatureValue
             plan={plan}
             feature={feature}
             currency={currency}
             interval={interval}
+            gcpEnabled={gcpEnabled}
           />
           {feature.monthly ? "/mo." : ""}
-        </TableCell>
+        </PricingTableValueCell>
       ))}
     </>
+  );
+}
+
+function ConfirmPlanChangeDialog({
+  change,
+  currentPlan,
+  interval,
+  currency,
+  isTrialing,
+  onOpenChange,
+  onConfirm,
+}: {
+  change: PlanChange | null;
+  currentPlan: WorkspacePlan;
+  interval: BillingInterval;
+  currency: string;
+  isTrialing: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (id: WorkspacePlan) => void;
+}) {
+  // Keep the last change while the dialog animates out.
+  const [last, setLast] = useState(change);
+  if (change && change !== last) setLast(change);
+  const shown = change ?? last;
+  if (!shown) return null;
+
+  const target = plans[shown.id];
+  const price = getPriceConfig(shown.id, currency, interval);
+  const formatted = `${new Intl.NumberFormat(price.locale, {
+    style: "currency",
+    currency: price.currency,
+  }).format(price.value)}${interval === "yearly" ? "/year" : "/month"}`;
+
+  const title =
+    shown.kind === "interval"
+      ? `Switch to ${interval} billing?`
+      : shown.kind === "upgrade"
+        ? `Upgrade to ${target.title}?`
+        : `Downgrade to ${target.title}?`;
+  const description = isTrialing
+    ? `Your trial ends now and your card is charged ${formatted} today.`
+    : shown.kind === "downgrade"
+      ? `You move to ${target.title} at ${formatted} right away and lose the higher limits of ${plans[currentPlan].title}. The unused time is credited to your next invoice.`
+      : `Your subscription changes to ${target.title} at ${formatted} right away. The difference is prorated on your next invoice.`;
+  const action =
+    shown.kind === "interval"
+      ? `Switch to ${interval}`
+      : shown.kind === "upgrade"
+        ? "Upgrade"
+        : "Downgrade";
+
+  return (
+    <AlertDialog open={change !== null} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => onConfirm(shown.id)}>
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -171,7 +279,7 @@ export function DataTable({
   surface = "plan_table",
   highlight,
   collapsed = false,
-  className,
+  fill,
 }: {
   restrictTo?: WorkspacePlan[];
   surface?: TrialSurface;
@@ -179,10 +287,12 @@ export function DataTable({
   highlight?: string | null;
   /** Start with only the highlighted (or first) group expanded. */
   collapsed?: boolean;
-  className?: string;
+  /** Take the remaining height of a flex column and scroll inside it. */
+  fill?: boolean;
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [interval, setInterval] = useState<BillingInterval>("monthly");
+  const [confirm, setConfirm] = useState<PlanChange | null>(null);
   const [currency] = useCookieState("x-currency", "USD");
   const trpc = useTRPC();
   const router = useRouter();
@@ -239,6 +349,7 @@ export function DataTable({
 
   if (!workspace) return null;
 
+  const gcpEnabled = workspace.features.includes("gcp-regions");
   const isTrialing = workspace.trialDaysLeft !== null;
   const filteredPlans = Object.values(plans).filter((plan) =>
     restrictTo ? restrictTo.includes(plan.id) : true,
@@ -258,239 +369,251 @@ export function DataTable({
       )?.[0]
     : Object.keys(featureGroups)[0];
 
+  // A paid workspace has its subscription re-priced in place, with no Stripe
+  // checkout in between to confirm the charge.
+  const isPaidWorkspace = workspace.plan !== "free";
+
+  function choosePlan(id: WorkspacePlan, trial = false) {
+    if (!workspace) return;
+    startTransition(async () => {
+      try {
+        if (trial) {
+          await checkoutSessionMutation.mutateAsync({
+            trial: true,
+            plan: "starter",
+            interval: "monthly",
+            surface,
+            currency: currency || "USD",
+            workspaceSlug: workspace.slug,
+            successUrl: `${BASE_URL}/settings/billing?trial=true`,
+            cancelUrl: `${BASE_URL}/settings/billing`,
+          });
+          return;
+        }
+        if (id === "free") {
+          await customerPortalMutation.mutateAsync({
+            workspaceSlug: workspace.slug,
+            returnUrl: `${BASE_URL}/settings/billing`,
+          });
+          return;
+        }
+        await checkoutSessionMutation.mutateAsync({
+          currency: currency || "USD",
+          plan: id,
+          interval,
+          workspaceSlug: workspace.slug,
+          successUrl: `${BASE_URL}/settings/billing?success=true`,
+          cancelUrl: `${BASE_URL}/settings/billing`,
+        });
+      } catch (error) {
+        toast.error(
+          isTRPCClientError(error)
+            ? error.message
+            : "Failed to update your plan",
+        );
+      }
+    });
+  }
+
   return (
-    <div className={cn("flex min-w-0 flex-col gap-4", className)}>
-      <Tabs
+    <PricingTableRoot fill={fill}>
+      <PricingTableTabs
         value={interval}
         onValueChange={(v) => setInterval(v as BillingInterval)}
-        className="in-data-[slot=dialog-content]:px-6"
       >
         <TabsList>
           <TabsTrigger value="monthly">Monthly</TabsTrigger>
           <TabsTrigger value="yearly">
-            Yearly <Badge className="ml-1.5 text-[10px]">2 months free</Badge>
+            Yearly <PricingTableTabBadge>2 months free</PricingTableTabBadge>
           </TabsTrigger>
         </TabsList>
-      </Tabs>
-      {/* Not `Table`: its own overflow wrapper would trap the sticky header. */}
-      {/* `isolate`: keeps the header's z-10 from painting over the app nav. */}
-      <div
-        data-slot="table-container"
-        className="relative isolate min-h-0 w-full flex-1 overflow-auto in-data-[slot=dialog-content]:border-t"
-      >
-        <table data-slot="table" className="w-full caption-bottom text-sm">
-          <TableCaption className="in-data-[slot=dialog-content]:pb-4">
-            {isTrialing
-              ? "Upgrading ends your trial and charges your card today."
-              : canTrial &&
-                  interval === "monthly" &&
-                  filteredPlans.some(({ id }) => id === "starter")
-                ? `Starter can be tried free for ${TRIAL_DAYS} days, no credit card needed.`
-                : "A list to compare the different features by plan."}
-          </TableCaption>
-          <TableHeader className="bg-background sticky top-0 z-10 [&_td]:shadow-[inset_0_-1px_0_var(--color-border)] [&_th]:shadow-[inset_0_-1px_0_var(--color-border)] [&_tr]:border-0">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="min-w-40 p-2 align-bottom in-data-[slot=dialog-content]:pl-6">
-                Features comparison
-              </TableHead>
-              {filteredPlans.map(({ id, ...plan }) => {
-                const isFreePlan = id === "free";
-                const isSamePlan = workspace.plan === id;
-                // Hold the paid plan's button until the interval is known, so it
-                // never flashes "Current Plan" on the wrong tab.
-                const isIntervalLoading =
-                  isSamePlan && !isFreePlan && intervalQuery.isPending;
-                // A resolved `null` (no subscription, legacy price) matches on the
-                // plan alone. A failed fetch leaves both intervals selectable:
-                // re-applying the price the customer already pays is a no-op.
-                const isCurrentPlan =
-                  isSamePlan &&
-                  (isFreePlan ||
-                    (intervalQuery.isSuccess &&
-                      (currentInterval === null ||
-                        currentInterval === interval)));
-                const isIntervalSwitch =
-                  isSamePlan &&
-                  intervalQuery.isSuccess &&
-                  currentInterval !== null &&
-                  currentInterval !== interval;
-                const price = getPriceConfig(id, currency, interval);
-                const isTrialOffer =
-                  canTrial && id === "starter" && interval === "monthly";
-                return (
-                  <TableHead
-                    key={id}
-                    className={cn(
-                      "text-foreground h-auto min-w-40 p-2 align-bottom",
-                      id === recommended ? "bg-muted/30" : "",
+      </PricingTableTabs>
+      <PricingTable>
+        <PricingTableCaption>
+          {isTrialing
+            ? "Upgrading ends your trial and charges your card today."
+            : canTrial &&
+                interval === "monthly" &&
+                filteredPlans.some(({ id }) => id === "starter")
+              ? `Starter can be tried free for ${TRIAL_DAYS} days, no credit card needed.`
+              : "A list to compare the different features by plan."}
+        </PricingTableCaption>
+        <PricingTableHeader>
+          <PricingTableHeaderRow>
+            <PricingTableFeatureHead>
+              Features comparison
+            </PricingTableFeatureHead>
+            {filteredPlans.map(({ id, ...plan }) => {
+              const isFreePlan = id === "free";
+              const isSamePlan = workspace.plan === id;
+              // Hold the paid plan's button until the interval is known, so it
+              // never flashes "Current Plan" on the wrong tab.
+              const isIntervalLoading =
+                isSamePlan && !isFreePlan && intervalQuery.isPending;
+              // A resolved `null` (no subscription, legacy price) matches on the
+              // plan alone. A failed fetch leaves both intervals selectable:
+              // re-applying the price the customer already pays is a no-op.
+              const isCurrentPlan =
+                isSamePlan &&
+                (isFreePlan ||
+                  (intervalQuery.isSuccess &&
+                    (currentInterval === null ||
+                      currentInterval === interval)));
+              const isIntervalSwitch =
+                isSamePlan &&
+                intervalQuery.isSuccess &&
+                currentInterval !== null &&
+                currentInterval !== interval;
+              const price = getPriceConfig(id, currency, interval);
+              const isTrialOffer =
+                canTrial && id === "starter" && interval === "monthly";
+              return (
+                <PricingTablePlanHead key={id} recommended={id === recommended}>
+                  <PricingTablePlanSummary>
+                    <Text as="p" font="cal" size="lg">
+                      {plan.title}
+                    </Text>
+                    <PricingTablePlanNote>
+                      {plan.description}
+                    </PricingTablePlanNote>
+                    {isTrialOffer ? (
+                      <PricingTablePlanNote variant="offer">
+                        Free for {TRIAL_DAYS} days. No credit card needed.
+                      </PricingTablePlanNote>
+                    ) : null}
+                  </PricingTablePlanSummary>
+                  <Text as="div" align="right">
+                    {isFreePlan ? (
+                      <Text as="p" font="mono" size="lg">
+                        Free
+                      </Text>
+                    ) : (
+                      <Text as="p">
+                        <Text font="mono" size="lg">
+                          {new Intl.NumberFormat(price.locale, {
+                            style: "currency",
+                            currency: price.currency,
+                          }).format(price.value)}
+                        </Text>
+                        <Text tone="muted" size="sm">
+                          {interval === "yearly" ? "/year" : "/month"}
+                        </Text>
+                      </Text>
                     )}
+                  </Text>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant={id === recommended ? "default" : "outline"}
+                    onClick={() => {
+                      if (isTrialOffer || isFreePlan || !isPaidWorkspace) {
+                        choosePlan(id, isTrialOffer);
+                        return;
+                      }
+                      setConfirm({
+                        id,
+                        kind: isSamePlan
+                          ? "interval"
+                          : planOrder.indexOf(id) >
+                              planOrder.indexOf(workspace.plan)
+                            ? "upgrade"
+                            : "downgrade",
+                      });
+                    }}
+                    disabled={isPending || isCurrentPlan || isIntervalLoading}
                   >
-                    <div className="flex h-full flex-col justify-between gap-1">
-                      <div className="flex flex-1 flex-col gap-1">
-                        <p className="font-cal text-lg">{plan.title}</p>
-                        <p className="text-muted-foreground text-xs font-normal text-wrap in-data-[slot=dialog-content]:hidden">
-                          {plan.description}
-                        </p>
-                        {isTrialOffer ? (
-                          <p className="text-xs font-normal text-wrap">
-                            Free for {TRIAL_DAYS} days. No credit card needed.
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className="text-right">
-                        {isFreePlan ? (
-                          <p className="font-mono text-lg">Free</p>
-                        ) : (
-                          <p>
-                            <span className="font-mono text-lg">
-                              {new Intl.NumberFormat(price.locale, {
-                                style: "currency",
-                                currency: price.currency,
-                              }).format(price.value)}
-                            </span>
-                            <span className="text-muted-foreground text-sm">
-                              {interval === "yearly" ? "/year" : "/month"}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                      <Button
-                        size="sm"
-                        type="button"
-                        variant={id === recommended ? "default" : "outline"}
-                        onClick={() => {
-                          startTransition(async () => {
-                            try {
-                              if (isTrialOffer) {
-                                await checkoutSessionMutation.mutateAsync({
-                                  trial: true,
-                                  plan: "starter",
-                                  interval: "monthly",
-                                  surface,
-                                  currency: currency || "USD",
-                                  workspaceSlug: workspace.slug,
-                                  successUrl: `${BASE_URL}/settings/billing?trial=true`,
-                                  cancelUrl: `${BASE_URL}/settings/billing`,
-                                });
-                                return;
-                              }
-                              if (id === "free") {
-                                await customerPortalMutation.mutateAsync({
-                                  workspaceSlug: workspace.slug,
-                                  returnUrl: `${BASE_URL}/settings/billing`,
-                                });
-                                return;
-                              }
-                              await checkoutSessionMutation.mutateAsync({
-                                currency: currency || "USD",
-                                plan: id,
-                                interval,
-                                workspaceSlug: workspace.slug,
-                                successUrl: `${BASE_URL}/settings/billing?success=true`,
-                                cancelUrl: `${BASE_URL}/settings/billing`,
-                              });
-                            } catch (error) {
-                              toast.error(
-                                isTRPCClientError(error)
-                                  ? error.message
-                                  : "Failed to update your plan",
-                              );
-                            }
-                          });
-                        }}
-                        disabled={
-                          isPending || isCurrentPlan || isIntervalLoading
-                        }
-                      >
-                        {isIntervalLoading
-                          ? "Loading..."
-                          : isCurrentPlan
-                            ? isTrialing
-                              ? "On Trial"
-                              : "Current Plan"
-                            : pendingPlan === id
-                              ? "Choosing..."
-                              : isIntervalSwitch
-                                ? `Switch to ${interval}`
-                                : isTrialOffer
-                                  ? `Start ${TRIAL_DAYS}-day trial`
-                                  : isTrialing && !isFreePlan
-                                    ? "Upgrade now"
-                                    : "Choose"}
-                      </Button>
-                    </div>
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-            {pinned ? (
-              <TableRow
-                data-slot="pinned-row"
-                className="bg-info/10 hover:bg-info/10 font-medium"
-              >
-                <FeatureCells
-                  feature={pinned}
-                  plans={filteredPlans}
-                  currency={currency}
-                  interval={interval}
-                />
-              </TableRow>
-            ) : null}
-          </TableHeader>
-          <TableBody>
-            {Object.entries(featureGroups).map(
-              ([groupKey, { label, features }]) => {
-                const rows = features.filter((feature) => feature !== pinned);
-                const isOpen =
-                  openGroups[groupKey] ??
-                  (!collapsed || groupKey === defaultOpenGroup);
-                if (rows.length === 0) return null;
-                return (
-                  <Fragment key={groupKey}>
-                    <TableRow className="bg-muted/50">
-                      <TableCell
-                        colSpan={filteredPlans.length + 1}
-                        className="p-0"
-                      >
-                        <button
-                          type="button"
-                          aria-expanded={isOpen}
-                          onClick={() =>
-                            setOpenGroups((prev) => ({
-                              ...prev,
-                              [groupKey]: !isOpen,
-                            }))
-                          }
-                          className="group flex w-full items-center gap-2 p-2 text-left font-medium in-data-[slot=dialog-content]:pl-6"
-                        >
-                          <ChevronRight className="text-muted-foreground size-3.5 transition-transform duration-150 ease-out group-aria-expanded:rotate-90 motion-reduce:transition-none" />
-                          {label}
-                          <span className="text-muted-foreground font-mono text-xs font-normal">
-                            {rows.length}
-                          </span>
-                        </button>
-                      </TableCell>
-                    </TableRow>
-                    {isOpen
-                      ? rows.map((feature) => (
-                          <TableRow key={groupKey + feature.value}>
-                            <FeatureCells
-                              feature={feature}
-                              plans={filteredPlans}
-                              recommended={recommended}
-                              currency={currency}
-                              interval={interval}
-                            />
-                          </TableRow>
-                        ))
-                      : null}
-                  </Fragment>
-                );
-              },
-            )}
-          </TableBody>
-        </table>
-      </div>
-    </div>
+                    {isIntervalLoading
+                      ? "Loading..."
+                      : isCurrentPlan
+                        ? isTrialing
+                          ? "On trial"
+                          : "Current plan"
+                        : pendingPlan === id
+                          ? "Choosing..."
+                          : isIntervalSwitch
+                            ? `Switch to ${interval}`
+                            : isTrialOffer
+                              ? `Start ${TRIAL_DAYS}-day trial`
+                              : isTrialing && !isFreePlan
+                                ? "Upgrade now"
+                                : "Choose"}
+                  </Button>
+                </PricingTablePlanHead>
+              );
+            })}
+          </PricingTableHeaderRow>
+          {pinned ? (
+            <PricingTablePinnedRow>
+              <FeatureCells
+                feature={pinned}
+                plans={filteredPlans}
+                currency={currency}
+                interval={interval}
+                gcpEnabled={gcpEnabled}
+              />
+            </PricingTablePinnedRow>
+          ) : null}
+        </PricingTableHeader>
+        <TableBody>
+          {Object.entries(featureGroups).map(
+            ([groupKey, { label, features }]) => {
+              const rows = features.filter((feature) => feature !== pinned);
+              const isOpen =
+                openGroups[groupKey] ??
+                (!collapsed || groupKey === defaultOpenGroup);
+              if (rows.length === 0) return null;
+              return (
+                <Fragment key={groupKey}>
+                  <PricingTableGroupRow colSpan={filteredPlans.length + 1}>
+                    <PricingTableGroupTrigger
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenGroups((prev) => ({
+                          ...prev,
+                          [groupKey]: !isOpen,
+                        }))
+                      }
+                    >
+                      {label}
+                      <Text tone="muted" font="mono" size="xs" weight="normal">
+                        {rows.length}
+                      </Text>
+                    </PricingTableGroupTrigger>
+                  </PricingTableGroupRow>
+                  {isOpen
+                    ? rows.map((feature) => (
+                        <TableRow key={groupKey + feature.value}>
+                          <FeatureCells
+                            feature={feature}
+                            plans={filteredPlans}
+                            recommended={recommended}
+                            currency={currency}
+                            interval={interval}
+                            gcpEnabled={gcpEnabled}
+                          />
+                        </TableRow>
+                      ))
+                    : null}
+                </Fragment>
+              );
+            },
+          )}
+        </TableBody>
+      </PricingTable>
+      <ConfirmPlanChangeDialog
+        change={confirm}
+        currentPlan={workspace.plan}
+        interval={interval}
+        currency={currency || "USD"}
+        isTrialing={isTrialing}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+        onConfirm={(id) => {
+          setConfirm(null);
+          choosePlan(id);
+        }}
+      />
+    </PricingTableRoot>
   );
 }

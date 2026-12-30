@@ -4,11 +4,10 @@ import type {
 } from "@openstatus/services/agent-tools";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-
-import type { DetailsTableData } from "./details-table";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { DetailsTableData } from "@/components/common/table/details-table";
 
 type Input = AgentToolInput<"get_monitor_summary">;
 type Output = AgentToolOutput<"get_monitor_summary">;
@@ -42,17 +41,14 @@ export function getMonitorSummaryDetails(
             value: (
               <TableCellNumber
                 value={output.totalSuccessful}
-                className="text-success"
+                variant="success"
               />
             ),
           },
           {
             label: "Degraded",
             value: (
-              <TableCellNumber
-                value={output.totalDegraded}
-                className="text-warning"
-              />
+              <TableCellNumber value={output.totalDegraded} variant="warning" />
             ),
           },
           {
@@ -60,7 +56,7 @@ export function getMonitorSummaryDetails(
             value: (
               <TableCellNumber
                 value={output.totalFailed}
-                className="text-destructive"
+                variant="destructive"
               />
             ),
           },

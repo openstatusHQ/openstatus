@@ -2,6 +2,7 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { ShieldUser } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 import { useState } from "react";
@@ -45,7 +46,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   if (!isOwner || isMe) return null;
 
   return (
-    <div className="flex justify-end">
+    <Stack direction="row" justify="end">
       <QuickActions
         actions={
           canTransfer
@@ -78,6 +79,6 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           onOpenChange={setTransferOpen}
         />
       ) : null}
-    </div>
+    </Stack>
   );
 }

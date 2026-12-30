@@ -1,20 +1,23 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { CustomMDX } from "../../../../../content/mdx";
-import { getToolsPage } from "../../../../../content/utils";
-import { getHealthReportById } from "../../../../../lib/mcp/health-check";
-import { JsonLd } from "../../../../../lib/metadata/json-ld";
 import {
-  BASE_URL,
-  getPageMetadata,
-} from "../../../../../lib/metadata/shared-metadata";
+  VERDICT_LABEL,
+  formatTimestamp,
+} from "@/app/(landing)/play/mcp-health/utils";
+import { JsonLd } from "@/components/common/json-ld";
+import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
+import { CustomMDX } from "@/content/mdx";
+import { getToolsPage } from "@/content/utils";
+import { getHealthReportById } from "@/lib/mcp/health-check";
+import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDWebPage,
-} from "../../../../../lib/metadata/structured-data";
-import { VERDICT_LABEL, formatTimestamp } from "../utils";
+} from "@/lib/metadata/structured-data";
+
 import { Table } from "./client";
 
 export async function generateMetadata({
@@ -86,12 +89,12 @@ export default async function Page({
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <ToolPage>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{data.url}</h1>
-      <p className="text-lg">{formatTimestamp(new Date(data.timestamp))}</p>
+      <Text as="h1">{data.url}</Text>
+      <ToolPageLead>{formatTimestamp(new Date(data.timestamp))}</ToolPageLead>
       <Table data={data} />
       <CustomMDX source={page.content} />
-    </section>
+    </ToolPage>
   );
 }

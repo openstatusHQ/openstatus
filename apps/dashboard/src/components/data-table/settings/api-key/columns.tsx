@@ -1,12 +1,14 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { ScopeBadge } from "@/components/common/scope-badge";
+import { ScopeBadge } from "@/components/common/badge/scope-badge";
+import { InlineCode } from "@/components/common/inline/code";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type ApiKey = RouterOutputs["apiKey"]["list"][number];
@@ -32,7 +34,7 @@ export const columns: ColumnDef<ApiKey>[] = [
     accessorKey: "prefix",
     header: "Prefix",
     cell: ({ row }) => (
-      <code className="text-xs">{row.original.prefix}...</code>
+      <InlineCode size="xs">{row.original.prefix}...</InlineCode>
     ),
   },
   {
@@ -53,7 +55,7 @@ export const columns: ColumnDef<ApiKey>[] = [
   },
   {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <Text srOnly>Actions</Text>,
     meta: { ghost: false },
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },

@@ -2,6 +2,7 @@ export {
   getWorkspace,
   getWorkspaceByStripeId,
   getWorkspaceForMember,
+  getWorkspaceRowById,
   getWorkspaceUsage,
   listOwnedWorkspaces,
   listWorkspaceOwners,
@@ -14,6 +15,17 @@ export {
   downgradeWorkspaceToFree,
   previewWorkspaceDowngrade,
 } from "./downgrade";
+export {
+  DOWNGRADE_GRACE_DAYS,
+  type DowngradeGrace,
+  type DowngradeRestore,
+  downgradeTrimAt,
+  getDowngradeGrace,
+  listExpiredDowngradeGraces,
+  restoreDowngradedWorkspace,
+  startDowngradeGrace,
+  trimExpiredDowngrade,
+} from "./downgrade-grace";
 export {
   getTrialDaysLeft,
   isTrialEligibleWorkspace,
@@ -35,8 +47,11 @@ export {
   ListWorkspaceOwnersInput,
   ListWorkspacesInput,
   OwnedWorkspacesInput,
+  RestoreDowngradedWorkspaceInput,
+  TrimExpiredDowngradeInput,
   UpdateWorkspaceLimitsInput,
   UpdateWorkspaceNameInput,
   UpdateWorkspacePlanInput,
   UpdateWorkspaceStripeIdInput,
 } from "./schemas";
+export { systemContext } from "./system-context";

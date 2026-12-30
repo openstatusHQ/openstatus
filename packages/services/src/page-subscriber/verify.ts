@@ -27,6 +27,10 @@ export type VerifyResult = {
   token: string | null;
   acceptedAt: Date | null;
   componentIds: number[];
+  /** The page's workspace, for attributing the verification. */
+  workspaceId: number;
+  /** False when the token had already been accepted (a reopened link). */
+  newlyVerified: boolean;
 } | null;
 
 /**
@@ -68,6 +72,8 @@ export async function verifySelfSignupSubscriber(args: {
       token: row.token,
       acceptedAt: row.acceptedAt,
       componentIds: components,
+      workspaceId: pageData.workspace.id,
+      newlyVerified: false,
     };
   }
 
@@ -119,6 +125,8 @@ export async function verifySelfSignupSubscriber(args: {
       token: updated.token,
       acceptedAt: updated.acceptedAt,
       componentIds: components,
+      workspaceId: pageData.workspace.id,
+      newlyVerified: true,
     };
   });
 }

@@ -1,8 +1,9 @@
 import { isEmailDomainAuthorized } from "@openstatus/services/page-access";
 import { notFound, unauthorized } from "next/navigation";
 
-import { auth } from "../../../../../../../lib/auth";
-import { getQueryClient, trpc } from "../../../../../../../lib/trpc/server";
+import { auth } from "@/lib/auth";
+import { feedCacheControl } from "@/lib/http/public-cache-control";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const revalidate = 60;
 
@@ -128,6 +129,7 @@ export async function GET(
     return new Response(JSON.stringify(res), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": feedCacheControl(_page.accessType),
       },
     });
   } catch (error) {

@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 
-import { LatencyChartTable } from "../latency-chart-table";
 import { Actions } from "./actions";
 import { Aside } from "./aside";
 import { ButtonLink } from "./button-link";
@@ -13,6 +12,7 @@ import { Details } from "./details";
 import { Eyebrow } from "./eyebrow";
 import { Grid } from "./grid";
 import { createHeading } from "./heading";
+import { LatencyChartTable } from "./latency-chart-table";
 import { LogoCloud } from "./logo-cloud";
 import { Pre } from "./pre";
 import { PricingTabs } from "./pricing-tabs";

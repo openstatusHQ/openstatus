@@ -12,7 +12,7 @@ import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import { cn } from "@/lib/utils";
 
 // pill widths cycle per cell so the ghost rows read as rows, not a grid

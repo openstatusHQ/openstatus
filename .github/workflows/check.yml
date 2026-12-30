@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A new push to a pull request replaces the run of the previous one. Pushes to
+# main each get their own group, so none is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     name: 🔍 Check
@@ -31,11 +37,55 @@ jobs:
         run: pnpm install
 
       # Blocking, unlike autofix.ci, which only commits formatting back.
-      - name: 🔬 Lint
-        run: pnpm lint
+      - name: 🔬 Format and lint
+        run: pnpm format:check
 
       - name: 🔗 Doc references
         run: pnpm check:docs
+
+      - name: 🧷 Lint rule fixtures
+        run: pnpm check:lint-rules
+
+      - name: 🔐 Scope tables
+        run: pnpm check:scopes
+
+      - name: 🧰 Agent tool lists
+        run: pnpm check:agent-tools
+
+      - name: 🧾 Audit log table
+        run: pnpm check:audit-logs
+
+      - name: 📨 Event tables
+        run: pnpm check:events
+
+      - name: 📡 RPC maps
+        run: pnpm check:rpc
+
+      - name: 📦 Blocks registry
+        run: pnpm check:registry
+
+      - name: 📌 Toolchain pins
+        run: pnpm check:pins
+
+      # The clone is shallow, so fetch the base tip under a ref of its own;
+      # `origin/main` stays absent for the image check below.
+      - name: 🗃️ One migration per pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/check/base"
+          pnpm check:migrations --base refs/check/base
+
+      - name: 🪤 Ratchet
+        run: pnpm check:ratchet
+
+      # Shallow clone: no origin/main, so this checks every image in apps/web/public.
+      - name: 🖼️ Image compression
+        run: pnpm check:images
+
+      - name: 📄 DPA template
+        run: pnpm check:dpa
 
       - name: 🔍 Check
         run: pnpm check

@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,51 +11,59 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormPrivateLocation,
   type FormValues,
 } from "@/components/forms/private-location/form";
+import type { MonitorOption } from "@/data/monitors.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetPrivateLocation({
   children,
   defaultValues,
   onSubmit,
   monitors,
+  open: controlledOpen,
+  onOpenChange,
   ...props
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  monitors: { id: number; name: string; url: string }[];
+  monitors: MonitorOption[];
   onSubmit: (values: FormValues) => Promise<void>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
-      <FormSheetTrigger {...props} asChild>
-        {children}
-      </FormSheetTrigger>
+      {children ? (
+        <FormSheetTrigger {...props} asChild>
+          {children}
+        </FormSheetTrigger>
+      ) : null}
       <FormSheetContent>
         <FormSheetHeader>
-          <FormSheetTitle>Private Location</FormSheetTitle>
+          <FormSheetTitle>Private location</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the private location.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormPrivateLocation
-              monitors={monitors}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              id="private-location-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormPrivateLocation
+            monitors={monitors}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            id="private-location-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="private-location-form">
             Submit

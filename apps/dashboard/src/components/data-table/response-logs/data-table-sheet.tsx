@@ -12,7 +12,7 @@ import {
   DataTableSheetFooter,
   DataTableSheetHeader,
   DataTableSheetTitle,
-} from "@/components/data-table/data-table-sheet";
+} from "@/components/common/table/data-table-sheet";
 
 import {
   DataTableBasics,
@@ -38,10 +38,10 @@ export function Sheet({
 
   return (
     <DataTableSheet defaultOpen onOpenChange={(open) => !open && onClose()}>
-      <DataTableSheetContent className="sm:max-w-lg">
-        <DataTableSheetHeader className="px-2">
+      <DataTableSheetContent width="lg">
+        <DataTableSheetHeader inset="table">
           <DataTableSheetTitle>
-            {isHeartbeatPing(data) ? "Ping" : "Response Logs"}
+            {isHeartbeatPing(data) ? "Ping" : "Response logs"}
           </DataTableSheetTitle>
         </DataTableSheetHeader>
         {isHeartbeatPing(data) ? (
@@ -63,7 +63,7 @@ export function Sheet({
                   }
                 }}
               >
-                Copy Request Log URL
+                Copy request log URL
                 {isCopied ? <Check /> : <Copy />}
               </Button>
             </DataTableSheetFooter>

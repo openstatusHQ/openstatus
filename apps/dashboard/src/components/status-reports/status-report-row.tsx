@@ -1,14 +1,15 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useState } from "react";
 
-import { StatusBars } from "@/components/common/status-bars";
+import { StatusBars } from "@/components/common/status/bars";
 import {
   EventRow,
   EventRowActions,
   EventRowActor,
+  EventRowButton,
   EventRowContent,
   EventRowDate,
   EventRowDuration,
@@ -16,7 +17,7 @@ import {
   EventRowMeta,
   EventRowStatus,
   EventRowTitle,
-} from "@/components/content/event-list";
+} from "@/components/content/detail/event-list";
 import { StatusReportRowActions } from "@/components/data-table/status-reports/data-table-row-actions";
 import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
 import {
@@ -89,7 +90,7 @@ export function StatusReportRow({
           level={impact ? impactLevels[impact] : 0}
           variant={display.variant}
         />
-        <span>{kind ? "Report" : ongoing ? report.status : display.short}</span>
+        <Text>{kind ? "Report" : ongoing ? report.status : display.short}</Text>
       </EventRowStatus>
       <EventRowContent>
         <EventRowTitle
@@ -101,29 +102,22 @@ export function StatusReportRow({
           {meta
             .filter((item) => item !== null)
             .map((item, i) => (
-              <span key={i}>{item}</span>
+              <Text key={i}>{item}</Text>
             ))}
         </EventRowMeta>
       </EventRowContent>
       <EventRowActions>
         {ongoing ? (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7"
-              onClick={() => setSheet("next")}
-            >
+            <EventRowButton variant="outline" onClick={() => setSheet("next")}>
               Add update
-            </Button>
-            <Button
+            </EventRowButton>
+            <EventRowButton
               variant="outline"
-              size="sm"
-              className="h-7"
               onClick={() => setSheet("resolved")}
             >
               Resolve
-            </Button>
+            </EventRowButton>
           </>
         ) : null}
       </EventRowActions>

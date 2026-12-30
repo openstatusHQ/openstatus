@@ -1,103 +1,76 @@
 # AGENTS.md
 
-Cross-cutting truth for openstatus. Package-scoped rules live in the nested
-`AGENTS.md` files listed at the bottom. Setup and how-to-run belong in READMEs —
-this file never restates them.
+What no check can tell you. Everything a tool can fail on lives in lint, the
+ratchet and the `check:*` scripts, and their messages say how to fix it.
 
 ## Verify your change
 
 ```sh
-pnpm verify        # oxfmt + oxlint + doc refs + tsc. No database, seconds.
-pnpm verify:test   # tests for packages affected by your diff. Needs a database.
+pnpm verify        # format, lint, every check:* script, the ratchet, tsc. No database, seconds.
+pnpm verify:full   # verify, then the affected tests on a throwaway database it starts and removes.
+pnpm verify:test   # the affected tests against the database you already have running.
 ```
 
-`pnpm verify` must be green before you hand work back — it is what CI's `Check`
-job runs. For `verify:test`, start the local libSQL and seed it first; the steps
-are in `apps/dashboard/README.md`.
-
-## Toolchain
-
-`devbox.json` pins exact node, bun, turso-cli and sqld versions; the CI
-workflows pin the same node. Never float one back to `@latest` or
-`v26.x` — `tsc` and test results differ by version, so a drifting pin makes
-`pnpm verify` disagree with CI for reasons unrelated to your change.
+`pnpm verify` is CI's `Check` job and must be green before you hand work back.
+Pass a filter through `node scripts/verify-test.mjs --filter=@openstatus/services`.
+Go is not covered: run `go test ./...` in `apps/checker` and
+`apps/private-location`.
 
 ## Architecture
 
-- **`packages/services`** owns every workspace-scoped mutation. tRPC routers,
-  Hono routes, MCP tools and jobs are thin adapters over it. Inline DB access in
-  a router is a defect — see `packages/services/AGENTS.md`.
-- **Turso (libSQL) holds application data**, through Drizzle in `packages/db`.
-  **Tinybird holds monitoring time-series**, through `packages/tinybird`. The two
-  are linked by id only: no cross-store transaction, no join across the boundary,
-  no referential integrity.
-- **Go is confined to the probing tier** (`apps/checker`, `apps/private-location`).
-  Product logic stays in TypeScript. Anything duplicated across that boundary —
-  assertion evaluation, region codes — must be changed on both sides in one PR.
+- **`packages/services` owns every workspace-scoped mutation.** tRPC routers,
+  Hono routes, MCP tools and jobs are thin adapters over it. A mutation writes
+  its audit row (`emitAudit`) and, where `docs/EVENTS.md` gives its entity an
+  event family, its webhook event (`emitEvent`) on the same transaction.
+- **Turso (libSQL) holds application data, Tinybird holds monitoring
+  time-series.** They are linked by id only: no cross-store transaction, no
+  join across the boundary, no referential integrity.
+- **Go is confined to the probing tier** (`apps/checker`,
+  `apps/private-location`). Assertion evaluation is duplicated across that
+  boundary; change both sides in one PR and add a case to
+  `packages/assertions/parity-cases.json`, which both suites run.
 - **Shared UI comes from `@openstatus/ui`.** Do not fork a primitive into an app.
 
-## Tests
+## Reference
 
-- CI gives every DB-touching package its own database (the matrix in
-  `.github/workflows/test.yml`). Locally there is one shared libSQL, which is
-  why `verify:test` runs the affected packages one at a time. Cross-package
-  failures that vanish on a re-run of the single package are that sharing, not
-  your change — confirm with `turbo run test --filter=@openstatus/services`.
-- Suites mint their own workspace via `createTestWorkspace`
-  (`packages/db/src/test/factories.ts`). Never load a shared seeded workspace,
-  and never wipe a table globally — scope every cleanup to your own workspace id.
-- The `external_service` suites are not workspace-scoped; an aborted run leaves
-  rows that fail the *next* local run on a foreign key. Reseed to recover.
-- The `test` turbo task is deliberately uncached — results depend on database
-  state that is not in the input hash. Do not "fix" it.
+Read the one for what you change. Where a check is named, it holds the file's
+tables to the code, so a change to one side fails until the other follows.
 
-## Comment discipline
+- `docs/SCOPES.md` — every scope and what requires it (`pnpm check:scopes`)
+- `docs/AUDIT_LOGS.md` — what a mutation records in the audit log, and what is
+  redacted (`pnpm check:audit-logs`)
+- `docs/EVENTS.md` — which mutations record a webhook event
+  (`pnpm check:events`)
+- `docs/DESIGN.md` — how UI should look and where its parts live
+- `docs/adr/README.md` — why the architecture below is what it is. Frozen.
 
-Default to no comments. Code and identifiers already say *what*. Write a comment
-only when the *why* is not visible: a non-obvious invariant, a workaround for a
-specific bug, a constraint imposed from outside the file, a `// safe because …`
-above an unavoidable cast.
+## Tests that share a database
 
-- 1 short line where possible, 3 lines max. Never multi-paragraph JSDoc.
-- Strip: restatements of the code, the name of the caller, history ("added for
-  X"), PR or task context. That belongs in the commit message.
-- JSDoc on an exported symbol is fine when the signature alone is ambiguous —
-  one sentence, not a tutorial.
+Test files in a package run in parallel against one sqld.
 
-## Type cast discipline
-
-`as unknown as X`, `as never` and `as any` are sometimes unavoidable at
-boundaries with external SDKs or at registry-style dispatch. When you need one:
-
-- **Centralize it in a named helper** whose name states the intent
-  (`asUIMessages`, `renderToolDraft`). Do not scatter the same cast.
-- **Comment the runtime guarantee** above the helper, so a future reader can
-  check whether it still holds.
-- A scattered `as never` is usually a missing helper.
+- **sqld answers `SQLITE_BUSY` instead of queueing** a statement that arrives
+  during a WAL checkpoint, or a deferred batch whose snapshot went stale.
+  `defineTestConfig(import.meta.dirname, { database: true })` installs
+  `packages/db/src/test/busy-retry.ts`, which retries `execute` and `batch` on
+  the shared client. Do not wrap individual call sites.
+- **SQLite reuses a rowid.** Most tables are not `AUTOINCREMENT`, so when the
+  row with the highest id is deleted the next insert gets that id, and that
+  insert may come from another file. Assert a row is gone, and clean up, by
+  something only your suite wrote (a prefixed name, your workspace id), not by
+  an id whose row a test already deleted.
 
 ## Package context
 
-- `DESIGN.md` — what good UI looks like: hierarchy, compound kits, tokens, motion, a11y
-- `packages/services/AGENTS.md` — service verbs, audit log, scope enforcement
+Read the one for the area you touch.
+
 - `packages/ui/AGENTS.md` — stock shadcn vs. the published blocks registry
-- `apps/dashboard/AGENTS.md` — Next.js runtimes, client boundary, UI verification
-- `apps/server/AGENTS.md` — Hono API, API-key scopes
-- `apps/status-page/AGENTS.md` — public surfaces and gated content
-- `apps/workflows/AGENTS.md` — bundling constraints, native side-car
-- `apps/external-status/AGENTS.md` — third-party status-page polling crons
+- `apps/server/AGENTS.md` — transport-level scopes, route config, MCP
+- `apps/status-page/AGENTS.md` — gated content, caching, theming
+- `apps/workflows/AGENTS.md`, `apps/external-status/AGENTS.md` — bundling, side-car, scheduler
 - `apps/checker/AGENTS.md` — Go probing tier
-- `apps/web/AGENTS.md` — marketing site, `.well-known`, search, content pages
+- `apps/web/AGENTS.md` — marketing site, content pages
 
-`docs/adr/` is frozen background on *why* some of these decisions were made. It
-is history, not current state; this file and its nested siblings are current
-state. Do not add new ADRs.
-
-<!-- polylane:start -->
-## Investigating production with Polylane
-
-[Polylane](https://polylane.com/?ref=github.onboarding-pr) is an AI production engineer: it watches deploys, telemetry, incidents, and the infrastructure this repository ships to, investigates problems as they happen, and proposes fixes as pull requests. It is connected to this repository and available to coding agents through the [Polylane MCP server](https://mcp.polylane.com/mcp).
-
-- When a question involves production behaviour (an error, a spike, a deploy, a missing signal), query Polylane through its MCP tools before reasoning from the code alone.
-- When debugging a failure, start from the incident or issue Polylane recorded: it carries the evidence an investigation already gathered.
-- Polylane reviews pull requests in this repository against the live infrastructure. Read its review comment before merging changes that touch production paths.
-<!-- polylane:end -->
+When a question is about production behaviour (an error, a spike, a deploy),
+query the [Polylane](https://mcp.polylane.com/mcp) MCP tools before reasoning
+from the code alone, and read its review comment before merging a change to a
+production path.

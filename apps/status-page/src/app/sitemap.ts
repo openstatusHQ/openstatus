@@ -1,12 +1,11 @@
-import { db, sql } from "@openstatus/db";
-import { page } from "@openstatus/db/src/schema";
+import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 
-import { getBaseUrl } from "../lib/base-url";
-import { stripHostPort } from "../lib/domain";
-import { resolveRoute } from "../lib/resolve-route";
-import { getQueryClient, trpc } from "../lib/trpc/server";
+import { getBaseUrl } from "@/lib/base-url";
+import { stripHostPort } from "@/lib/domain";
+import { resolveRoute } from "@/lib/resolve-route";
+import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 // One sitemap per host: a custom domain must never enumerate other tenants'
 // pages. trpc httpBatchLink needs Node, matching the other content routes.
@@ -21,18 +20,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const route = resolveRoute({ host, urlHost: host ?? "", pathname: "/" });
   if (!route) return [];
 
-  const row = await db
-    .select({
-      slug: page.slug,
-      customDomain: page.customDomain,
-      allowIndex: page.allowIndex,
-      accessType: page.accessType,
-    })
-    .from(page)
-    .where(
-      sql`lower(${page.slug}) = ${route.prefix} OR lower(${page.customDomain}) = ${route.prefix}`,
-    )
-    .get();
+  const row = await getPublicStatusPageIndexing({
+    input: { slug: route.prefix },
+  });
   // Only public, indexable pages belong in a sitemap — gated content must not
   // be advertised to crawlers.
   if (!row || !row.allowIndex || row.accessType !== "public") return [];

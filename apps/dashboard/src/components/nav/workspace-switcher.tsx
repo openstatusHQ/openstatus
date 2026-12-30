@@ -1,34 +1,46 @@
 "use client";
 
 import { Expand, Add } from "@openstatus/icons";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import {
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import {
+  NavMenuCheck,
+  NavMenuContent,
+  NavMenuItem,
+  NavMenuLabel,
+  NavMenuMeta,
+} from "@/components/content/nav/menu";
+import {
+  NavMono,
+  SidebarIdentity,
+  SidebarNavButton,
+  SidebarWorkspaceAvatar,
+} from "@/components/content/nav/sidebar-nav";
 import { TRIAL_BANNER_DAYS } from "@/lib/trial";
 import { useTRPC } from "@/lib/trpc/client";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
 interface WorkspaceSwitcherProps {
-  className?: string;
-  side?: React.ComponentProps<typeof DropdownMenuContent>["side"];
+  side?: React.ComponentProps<typeof NavMenuContent>["side"];
+  /** Bordered, for use outside the sidebar. */
+  framed?: boolean;
 }
 
-export function WorkspaceSwitcher({ className, side }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ side, framed }: WorkspaceSwitcherProps) {
   const { isMobile, setOpenMobile } = useSidebar();
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
@@ -43,86 +55,72 @@ export function WorkspaceSwitcher({ className, side }: WorkspaceSwitcherProps) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className={cn(
-                "data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground h-14 rounded-none px-4 ring-inset group-data-[collapsible=icon]:mx-2! group-data-[collapsible=icon]:rounded-lg! group-data-[collapsible=icon]:px-0!",
-                className,
-              )}
-            >
-              <div className="bg-sidebar-primary flex aspect-square size-8 items-center justify-center rounded-lg">
-                <div className="size-8 overflow-hidden rounded-lg">
-                  <img
-                    src={`https://api.dicebear.com/9.x/glass/svg?seed=${workspace.slug}`}
-                    alt="avatar"
-                  />
-                </div>
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <div className="truncate font-medium">
-                  {workspace.name || "Untitled Workspace"}
-                </div>
-                <div className="truncate text-xs">
-                  <span className="font-commit-mono tracking-tight">
-                    {workspace.slug}
-                  </span>{" "}
-                  {trialDaysLeft ? (
-                    <span
-                      className={cn(
-                        "tabular-nums",
-                        trialDaysLeft <= TRIAL_BANNER_DAYS
-                          ? "text-warning"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      trial · {trialDaysLeft}d
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {workspace.plan === "team" ? "pro" : workspace.plan}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <Expand className="ml-auto" />
-            </SidebarMenuButton>
+            <SidebarNavButton look="workspace" framed={framed}>
+              <SidebarWorkspaceAvatar
+                src={`https://api.dicebear.com/9.x/glass/svg?seed=${workspace.slug}`}
+              />
+              <SidebarIdentity>
+                <Text as="div" truncate weight="medium">
+                  {workspace.name || "Untitled workspace"}
+                </Text>
+                {/* the slug gives way, the plan stays readable */}
+                <Text as="div" truncate size="xs">
+                  <Stack direction="row" gap="1">
+                    <NavMono truncate>{workspace.slug}</NavMono>
+                    <Text tone="muted" shrink={false}>
+                      ·
+                    </Text>
+                    {trialDaysLeft ? (
+                      <Text
+                        tabular
+                        shrink={false}
+                        tone={
+                          trialDaysLeft <= TRIAL_BANNER_DAYS
+                            ? "warning"
+                            : "muted"
+                        }
+                      >
+                        trial · {trialDaysLeft}d
+                      </Text>
+                    ) : (
+                      <Text tone="muted" shrink={false}>
+                        {workspace.plan === "team" ? "pro" : workspace.plan}
+                      </Text>
+                    )}
+                  </Stack>
+                </Text>
+              </SidebarIdentity>
+              <Icon icon={Expand} push />
+            </SidebarNavButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+          <NavMenuContent
             align="start"
             side={side ?? (isMobile ? "bottom" : "right")}
-            sideOffset={4}
           >
-            <DropdownMenuLabel className="text-muted-foreground text-xs">
-              Workspaces
-            </DropdownMenuLabel>
-            {workspaces?.map((workspace) => (
-              <DropdownMenuItem
-                key={workspace.id}
+            <NavMenuLabel>Workspaces</NavMenuLabel>
+            {workspaces?.map((item) => (
+              <NavMenuItem
+                key={item.id}
+                mono
+                aria-current={item.id === workspace.id ? "true" : undefined}
                 onClick={() => {
-                  switchWorkspace(workspace.slug);
+                  switchWorkspace(item.slug);
                   setOpenMobile(false);
                 }}
-                className="gap-2 p-2"
               >
-                <span className="truncate">
-                  {workspace.name || "Untitled Workspace"}
-                </span>
-                <span className="text-muted-foreground truncate font-mono text-xs">
-                  {workspace.slug}
-                </span>
-              </DropdownMenuItem>
+                <NavMenuCheck checked={item.id === workspace.id} />
+                <Text truncate>{item.name || "Untitled workspace"}</Text>
+                <NavMenuMeta>{item.slug}</NavMenuMeta>
+              </NavMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="gap-2 p-2" asChild>
-              <Link href="/settings/general">
+            <NavMenuItem mono asChild>
+              <Link href="/settings/general#team-members">
                 <Add />
-                <div className="font-commit-mono text-muted-foreground tracking-tight">
-                  Add team member
-                </div>
+                Add team member
               </Link>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+            </NavMenuItem>
+          </NavMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>

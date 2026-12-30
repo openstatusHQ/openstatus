@@ -1,20 +1,22 @@
 "use client";
 
 import { impactUptimeWeight } from "@openstatus/db/src/schema/page_components/constants";
-import { Next } from "@openstatus/icons";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@openstatus/ui/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { TableBody, TableHeader } from "@openstatus/ui/components/ui/table";
+import { TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import type React from "react";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
+import {
+  UptimeMatrix,
+  UptimeMatrixCell,
+  UptimeMatrixChange,
+  UptimeMatrixHead,
+  UptimeMatrixHint,
+  UptimeMatrixRow,
+  UptimeMatrixTabs,
+} from "@/components/content/history/uptime-matrix";
 import {
   UPTIME_COLUMNS,
   UPTIME_DOCS_URL,
@@ -36,10 +38,10 @@ function cellLabel(cell: UptimeCell, section: "monitors" | "reports") {
   return section === "monitors" && cell === 1 ? "Down" : pct(cell);
 }
 
-function cellColor(cell: UptimeCell) {
-  if (cell === "up") return "text-success";
-  if (typeof cell !== "number" || cell === 0) return "text-muted-foreground";
-  return cell === 1 ? "text-destructive" : "text-warning";
+function cellTone(cell: UptimeCell) {
+  if (cell === "up") return "success";
+  if (typeof cell !== "number" || cell === 0) return "muted";
+  return cell === 1 ? "destructive" : "warning";
 }
 
 function Cell({
@@ -52,20 +54,16 @@ function Cell({
   section: "monitors" | "reports";
 }) {
   const label = (
-    <span className={cn("font-mono", cellColor(cell))}>
+    <Text font="mono" tone={cellTone(cell)}>
       {cellLabel(cell, section)}
-    </span>
+    </Text>
   );
   // a change in wording alone (Up vs Not counted) does not move the number
   if (cell === null || weightOf(cell) === weightOf(before)) return label;
   return (
-    <span className="-mr-1.5 inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5">
-      <s className="text-muted-foreground font-mono">
-        {cellLabel(before, section)}
-      </s>
-      <Next aria-label="becomes" className="text-muted-foreground size-3" />
+    <UptimeMatrixChange before={cellLabel(before, section)}>
       {label}
-    </span>
+    </UptimeMatrixChange>
   );
 }
 
@@ -81,47 +79,42 @@ function MatrixTable({
   before: UptimeRow[];
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className="text-foreground">{title}</TableHead>
-            {UPTIME_COLUMNS.map((column) => (
-              <TableHead
-                key={column}
-                className="text-foreground text-right sm:w-48"
-              >
-                {column}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, i) => (
-            <TableRow key={row.key} className="hover:bg-transparent">
-              <TableCell className="whitespace-normal">
-                {row.label}
-                {row.hint ? (
-                  <span className="text-muted-foreground hidden sm:inline">
-                    {" · "}
-                    {row.hint}
-                  </span>
-                ) : null}
-              </TableCell>
-              {row.cells.map((cell, column) => (
-                <TableCell key={UPTIME_COLUMNS[column]} className="text-right">
-                  <Cell
-                    cell={cell}
-                    before={before[i].cells[column]}
-                    section={section}
-                  />
-                </TableCell>
-              ))}
-            </TableRow>
+    <UptimeMatrix>
+      <TableHeader>
+        <UptimeMatrixRow>
+          <UptimeMatrixHead>{title}</UptimeMatrixHead>
+          {UPTIME_COLUMNS.map((column) => (
+            <UptimeMatrixHead key={column} value>
+              {column}
+            </UptimeMatrixHead>
           ))}
-        </TableBody>
-      </Table>
-    </div>
+        </UptimeMatrixRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row, i) => (
+          <UptimeMatrixRow key={row.key}>
+            <UptimeMatrixCell>
+              {row.label}
+              {row.hint ? (
+                <UptimeMatrixHint>
+                  {" · "}
+                  {row.hint}
+                </UptimeMatrixHint>
+              ) : null}
+            </UptimeMatrixCell>
+            {row.cells.map((cell, column) => (
+              <UptimeMatrixCell key={UPTIME_COLUMNS[column]} value>
+                <Cell
+                  cell={cell}
+                  before={before[i].cells[column]}
+                  section={section}
+                />
+              </UptimeMatrixCell>
+            ))}
+          </UptimeMatrixRow>
+        ))}
+      </TableBody>
+    </UptimeMatrix>
   );
 }
 
@@ -134,67 +127,66 @@ export function UptimeCalculation({
   configured,
   onModeChange,
   children,
-  className,
 }: {
   mode: UptimeMode;
   configured: UptimeMode;
   onModeChange: (mode: UptimeMode) => void;
   /** shown under the tables, e.g. what switching would do to the page's uptime */
   children?: React.ReactNode;
-  className?: string;
 }) {
   const current = UPTIME_MATRIX[mode];
   const before = UPTIME_MATRIX[configured];
   return (
-    <div className={cn("grid gap-3 text-sm", className)}>
-      <Tabs
-        value={mode}
-        onValueChange={(next) => {
-          const found = UPTIME_MODES.find((m) => m.value === next);
-          if (found) onModeChange(found.value);
-        }}
-        className="overflow-x-auto"
-      >
-        <TabsList>
-          {UPTIME_MODES.map((m) => (
-            <TabsTrigger key={m.value} value={m.value}>
-              {m.label}
-              {m.value === configured ? (
-                <span className="text-muted-foreground font-mono text-xs font-normal">
-                  In use
-                </span>
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <p className="text-muted-foreground">
-        {UPTIME_MODES.find((m) => m.value === mode)?.meaning}
-      </p>
-      <MatrixTable
-        title="Monitor data"
-        section="monitors"
-        rows={current.monitors}
-        before={before.monitors}
-      />
-      <MatrixTable
-        title="Status reports"
-        section="reports"
-        rows={current.reports}
-        before={before.reports}
-      />
-      <p className="text-muted-foreground">
-        {mode === "manual"
-          ? "Heartbeat monitors are counted by time, and only status reports count against them."
-          : "Heartbeat monitors are counted by time: outages and reports both count against them, and an outage and a report over the same time count once."}
-        {current.notes.map((note) => ` ${note}`)} Excuse a resolved outage in{" "}
-        <Link href={`${UPTIME_DOCS_URL}#excused-outages`}>
-          Monitors &gt; Outages
-        </Link>
-        .
-      </p>
-      {children}
-    </div>
+    <Text as="div" size="sm">
+      <Grid gap="3">
+        <UptimeMatrixTabs
+          value={mode}
+          onValueChange={(next) => {
+            const found = UPTIME_MODES.find((m) => m.value === next);
+            if (found) onModeChange(found.value);
+          }}
+        >
+          <TabsList>
+            {UPTIME_MODES.map((m) => (
+              <TabsTrigger key={m.value} value={m.value}>
+                {m.label}
+                {m.value === configured ? (
+                  <Text tone="muted" font="mono" size="xs" weight="normal">
+                    In use
+                  </Text>
+                ) : null}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </UptimeMatrixTabs>
+        <Text as="p" tone="muted">
+          {UPTIME_MODES.find((m) => m.value === mode)?.meaning}
+        </Text>
+        <MatrixTable
+          title="Monitor data"
+          section="monitors"
+          rows={current.monitors}
+          before={before.monitors}
+        />
+        <MatrixTable
+          title="Status reports"
+          section="reports"
+          rows={current.reports}
+          before={before.reports}
+        />
+        <Text as="p" tone="muted">
+          {mode === "manual"
+            ? "Heartbeat monitors are counted by time, and only status reports count against them."
+            : "Heartbeat monitors are counted by time: outages and reports both count against them, and an outage and a report over the same time count once."}
+          {current.notes.map((note) => ` ${note}`)} Excuse a resolved outage in{" "}
+          <Link href={`${UPTIME_DOCS_URL}#excused-outages`}>
+            Monitors &gt; Outages
+          </Link>
+          .
+        </Text>
+        {children}
+      </Grid>
+    </Text>
   );
 }
 

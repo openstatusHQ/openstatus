@@ -3,10 +3,11 @@
 import type { RouterOutputs } from "@openstatus/api";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellFavicon } from "@/components/common/table-cell/favicon";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellText } from "@/components/common/table-cell/text";
 
-import { TableCellEmpty } from "../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type StatusPage = RouterOutputs["page"]["list"][number];
@@ -16,10 +17,15 @@ export const columns: ColumnDef<StatusPage>[] = [
     accessorKey: "title",
     header: "Title",
     cell: ({ row }) => {
+      const icon = row.original.icon;
       return (
         <TableCellLink
           href={`/status-pages/${row.original.id}/status-reports`}
           value={row.getValue("title")}
+          leading={
+            // decorative: the title beside it names the page
+            <TableCellFavicon src={icon ? icon : undefined} alt="" />
+          }
         />
       );
     },
@@ -28,24 +34,6 @@ export const columns: ColumnDef<StatusPage>[] = [
     meta: {
       cellClassName: "max-w-[150px] min-w-max",
     },
-  },
-  {
-    accessorKey: "icon",
-    header: "Favicon",
-    cell: ({ row }) => {
-      const value = row.getValue("icon");
-      if (!value || typeof value !== "string")
-        return <TableCellEmpty>No favicon</TableCellEmpty>;
-      return (
-        <img
-          src={`${value}`}
-          alt={`Favicon for ${row.getValue("title")}`}
-          className="bg-muted h-4 w-4 rounded border"
-        />
-      );
-    },
-    enableSorting: false,
-    enableHiding: false,
   },
   {
     accessorKey: "slug",
@@ -72,9 +60,9 @@ export const columns: ColumnDef<StatusPage>[] = [
     header: "Domain",
     cell: ({ row }) => {
       const value = row.getValue("domain");
-      if (typeof value !== "string")
-        return <TableCellEmpty>No domain</TableCellEmpty>;
-      return <TableCellText value={value} className="font-mono" />;
+      if (!value || typeof value !== "string")
+        return <TableCellEmpty label="No domain" />;
+      return <TableCellText value={value} mono />;
     },
     enableSorting: false,
     enableHiding: false,

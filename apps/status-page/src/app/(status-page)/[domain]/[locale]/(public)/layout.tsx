@@ -1,24 +1,19 @@
-import {
-  StatusPageMain,
-  StatusPageShell,
-} from "@openstatus/ui/components/blocks/status-page-shell";
 import { Suspense } from "react";
 
-import { EmbedShell } from "../../../../../components/layout/embed-shell";
-import { Footer } from "../../../../../components/nav/footer";
-import { Header } from "../../../../../components/nav/header";
+import { EmbedShell } from "@/components/content/layout/embed-shell";
+import { PageMain, PageShell } from "@/components/content/layout/page-shell";
+import { Footer } from "@/components/nav/footer";
+import { Header } from "@/components/nav/header";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense>
       <EmbedShell>
-        <StatusPageShell className="group-data-[embed=true]/embed:min-h-0">
-          <Header className="w-full border-b" />
-          <StatusPageMain className="group-data-[embed=true]/embed:mx-0 group-data-[embed=true]/embed:max-w-none">
-            {children}
-          </StatusPageMain>
-          <Footer className="w-full border-t" />
-        </StatusPageShell>
+        <PageShell>
+          <Header />
+          <PageMain>{children}</PageMain>
+          <Footer />
+        </PageShell>
       </EmbedShell>
     </Suspense>
   );

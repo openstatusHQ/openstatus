@@ -1,10 +1,7 @@
 import { Enter, Stop, Close } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupTextarea,
-} from "@openstatus/ui/components/ui/input-group";
+import { InputGroup } from "@openstatus/ui/components/ui/input-group";
 import { Spinner } from "@openstatus/ui/components/ui/spinner";
 import {
   type FormEvent,
@@ -12,6 +9,13 @@ import {
   useCallback,
   useState,
 } from "react";
+
+import {
+  ChatComposer,
+  ChatComposerActions,
+  ChatComposerTextarea,
+} from "@/components/content/chat/chat";
+import { FormRoot } from "@/components/content/form/layout";
 
 type ChatStatus = "submitted" | "streaming" | "ready" | "error";
 
@@ -59,47 +63,40 @@ export function ChatPromptInput({ onSubmit, onStop, status }: Props) {
   }, [isGenerating, onStop]);
 
   return (
-    <div className="bg-background sticky bottom-0 z-10 border-t px-3 pt-3 pb-2">
-      <div className="mx-auto flex max-w-3xl flex-col gap-1">
-        <form onSubmit={handleSubmit}>
-          <InputGroup>
-            <InputGroupTextarea
-              placeholder="Ask openstatus…"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              // Override the workspace `min-h-16` so an empty input is one row tall.
-              className="min-h-0"
-            />
-            <InputGroupAddon
-              align="block-end"
-              className="justify-end px-2 py-2"
+    <ChatComposer>
+      <FormRoot layout="none" onSubmit={handleSubmit}>
+        <InputGroup>
+          <ChatComposerTextarea
+            placeholder="Ask openstatus…"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <ChatComposerActions>
+            <Button
+              type={isGenerating && onStop ? "button" : "submit"}
+              size="icon-sm"
+              onClick={handleClick}
+              disabled={!isGenerating && !value.trim()}
+              aria-label={isGenerating ? "Stop" : "Send"}
             >
-              <Button
-                type={isGenerating && onStop ? "button" : "submit"}
-                size="icon-sm"
-                onClick={handleClick}
-                disabled={!isGenerating && !value.trim()}
-                aria-label={isGenerating ? "Stop" : "Send"}
-              >
-                {status === "submitted" ? (
-                  <Spinner />
-                ) : status === "streaming" ? (
-                  <Stop className="size-4" />
-                ) : status === "error" ? (
-                  <Close className="size-4" />
-                ) : (
-                  <Enter className="size-4" />
-                )}
-              </Button>
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
-        <p className="text-muted-foreground text-center text-xs">
-          Powered by Claude. AI responses may contain errors, double-check
-          results.
-        </p>
-      </div>
-    </div>
+              {status === "submitted" ? (
+                <Spinner />
+              ) : status === "streaming" ? (
+                <Stop />
+              ) : status === "error" ? (
+                <Close />
+              ) : (
+                <Enter />
+              )}
+            </Button>
+          </ChatComposerActions>
+        </InputGroup>
+      </FormRoot>
+      <Text as="p" size="xs" tone="muted" align="center">
+        Powered by Claude. AI responses may contain errors, double-check
+        results.
+      </Text>
+    </ChatComposer>
   );
 }

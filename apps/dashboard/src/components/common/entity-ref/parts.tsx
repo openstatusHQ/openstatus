@@ -9,7 +9,7 @@ import {
   EntityCardHeader,
   EntityCardRow,
   EntityCardTitle,
-} from "@/components/common/entity-card";
+} from "@/components/common/entity-ref/entity-card";
 import { type EntityKind, entityKinds } from "@/data/entity-refs.client";
 import { formatDateTime, formatDistanceToNowShort } from "@/lib/formatter";
 import { isNotFound } from "@/lib/trpc/error";

@@ -13,6 +13,9 @@ import { Pill } from "../emails/_components/pill";
 import { Steps } from "../emails/_components/steps";
 import { tones } from "../emails/_components/styles";
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
+import EscalationAlertEmail, {
+  escalationAlertSubject,
+} from "../emails/escalation-alert";
 import IncidentCommanderEmail, {
   incidentCommanderSubject,
 } from "../emails/incident-commander";
@@ -35,6 +38,9 @@ import PrivateLocationAlertEmail, {
 } from "../emails/private-location-alert";
 import StatusPageMagicLinkEmail from "../emails/status-page-magic-link";
 import TeamInvitationEmail from "../emails/team-invitation";
+import WebhookEndpointDisabledEmail, {
+  webhookEndpointDisabledSubject,
+} from "../emails/webhook-endpoint-disabled";
 import WelcomeEmail from "../emails/welcome";
 
 const alert = {
@@ -394,6 +400,47 @@ describe("private location alert", () => {
   });
 });
 
+describe("webhook endpoint disabled", () => {
+  const base = {
+    endpointHost: "hooks.example.com",
+    disabledAt: "2026-12-14T10:30:00Z",
+  };
+
+  test("failing names the endpoint, the reason and the way back", async () => {
+    const html = await render(
+      <WebhookEndpointDisabledEmail
+        {...base}
+        reason="failing"
+        description="Incident bot"
+      />,
+    );
+    expect(html).toContain("DISABLED");
+    expect(html).toContain("hooks.example.com");
+    expect(html).toContain("Incident bot");
+    expect(html).toContain("Failing for 24 hours");
+    expect(html).toContain("14 Dec, 10:30 UTC");
+    expect(html).toContain("To receive events again");
+    expect(html).toContain("you are a member of this workspace");
+    expect(html).toContain(
+      'href="https://app.openstatus.dev/developers/webhooks"',
+    );
+  });
+
+  test("gone says 410; no description drops the row", async () => {
+    const html = await render(
+      <WebhookEndpointDisabledEmail {...base} reason="gone" />,
+    );
+    expect(html).toContain("Responded 410 Gone");
+    expect(html).not.toContain("Description");
+  });
+
+  test("subject", () => {
+    expect(webhookEndpointDisabledSubject(base)).toBe(
+      'Webhook endpoint disabled — "hooks.example.com" stopped accepting events',
+    );
+  });
+});
+
 describe("page update", () => {
   test("eyebrow, components, markdown, links", async () => {
     const html = await render(<PageUpdateEmail {...report} />);
@@ -703,6 +750,11 @@ describe("every transactional template", () => {
         lastSeenAt="2026-07-23T10:00:00Z"
       />
     ),
+    webhookEndpointDisabled: (
+      <WebhookEndpointDisabledEmail
+        {...WebhookEndpointDisabledEmail.PreviewProps}
+      />
+    ),
     pageUpdate: <PageUpdateEmail {...report} />,
     deactivation: (
       <MonitorDeactivationEmail deactivateAt={new Date("2026-09-25")} />
@@ -753,6 +805,32 @@ describe("IncidentCommanderEmail", () => {
     expect(html).toContain("https://app.openstatus.dev/incidents/7");
     expect(incidentCommanderSubject(props)).toBe(
       "You are commander of Checkout is failing",
+    );
+  });
+});
+
+describe("EscalationAlertEmail", () => {
+  test("renders escalation details, urgency pill, and subject without a monitor", async () => {
+    const props = {
+      runId: 42,
+      nodeId: "notify-primary",
+      pathName: "Primary On-Call",
+      stepLabel: "Page L1",
+      title: "DB latency spike",
+      summary: "p99 > 2s",
+      message: "[critical] DB latency spike",
+      severity: "critical",
+      urgency: "high" as const,
+      triggeredAt: "2026-03-02T09:00:00.000Z",
+    };
+    const html = await render(<EscalationAlertEmail {...props} />);
+    expect(html).toContain("DB latency spike");
+    expect(html).toContain("Primary On-Call");
+    expect(html).toContain("Page L1");
+    expect(html).toContain("#42");
+    expect(html).toContain("critical");
+    expect(escalationAlertSubject(props)).toBe(
+      "[URGENT] [CRITICAL] DB latency spike",
     );
   });
 });

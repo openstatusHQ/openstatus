@@ -30,7 +30,7 @@ export default async function ({
   await warm(["/monitors/create", "/monitors/1/edit"]);
 
   await start("/monitors", "Open Monitors");
-  await click(page.getByRole("button", { name: "Create Monitor" }).first());
+  await click(page.getByRole("button", { name: "Create monitor" }).first());
   await page.waitForURL("**/monitors/create");
   await settle();
 
@@ -56,7 +56,7 @@ export default async function ({
   // Defaults are random per monitor; "Select all" on one continent is stable.
   const regions = page
     .locator("form")
-    .filter({ hasText: "Scheduling & Regions" });
+    .filter({ hasText: "Scheduling & regions" });
   await click(
     regions
       .getByText(/^Europe/)

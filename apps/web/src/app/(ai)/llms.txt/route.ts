@@ -1,7 +1,7 @@
 import {
   PRODUCT_CONTEXT_MARKDOWN,
   PRODUCT_SUMMARY,
-} from "../../../content/llms-context";
+} from "@/content/llms-context";
 import {
   type MDXData,
   getBlogPosts,
@@ -15,8 +15,7 @@ import {
   getUnrelatedPages,
   getUseCasePages,
   isIndexable,
-} from "../../../content/utils";
-import { POPULAR_STATUS_SLUGS } from "../../../data/popular-status";
+} from "@/content/utils";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -50,12 +49,9 @@ function renderExternalStatus(): string {
   return [
     "## External status",
     "",
-    "Live status of 3,000+ third-party services (cloud, AI, SaaS), read from their official status pages every few minutes and combined with user reports.",
+    "Live status of 3,000+ third-party services (cloud, AI, SaaS), read from their official status pages every few minutes.",
     "",
-    `- [Is it down? All services](${BASE}/status.md): services with issues right now, popular services, then the full list`,
-    `- One service: ${BASE}/status/{slug}.md (answer, affected components, last 45 days, recent incidents)`,
-    `- One component: ${BASE}/status/{slug}/{component}.md`,
-    `- Popular: ${POPULAR_STATUS_SLUGS.map((slug) => `${BASE}/status/${slug}.md`).join(", ")}`,
+    `- MCP server, no account or key needed: ${BASE}/mcp/status (tools: get_status, search_services, list_current_outages)`,
     "",
   ].join("\n");
 }
@@ -111,6 +107,10 @@ export function GET() {
       "Changelog",
       getChangelogPosts().map((p) => toItem(p)),
     ),
+    "## Search",
+    "",
+    `- [Search this site](${BASE}/.well-known/search): \`GET ${BASE}/.well-known/search?q={query}\` returns matching pages as markdown`,
+    "",
     "## Optional",
     "",
     "- [API OpenAPI](https://api.openstatus.dev/openapi)",

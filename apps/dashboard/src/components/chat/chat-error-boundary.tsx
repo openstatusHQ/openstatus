@@ -2,6 +2,8 @@
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { ChatCrash } from "@/components/content/chat/chat";
+
 type Props = {
   children: ReactNode;
 };
@@ -24,11 +26,9 @@ export class ChatErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div className="mx-auto max-w-3xl p-6 text-sm">
-          <div className="bg-destructive/10 text-destructive rounded-md border p-4">
-            The conversation failed to render. Reload to recover.
-          </div>
-        </div>
+        <ChatCrash>
+          The conversation failed to render. Reload to recover.
+        </ChatCrash>
       );
     }
     return this.props.children;

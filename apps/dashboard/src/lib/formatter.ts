@@ -59,27 +59,31 @@ export function formatNumber(value: number) {
 
 // TODO: think of supporting custom formats
 
+/** `Dec 17, 2026` */
 export function formatDate(date: Date) {
   return date.toLocaleDateString("en-US", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
 }
 
+/** `Dec 17, 15:10` */
 export function formatDateTime(date: Date) {
-  return date.toLocaleDateString("en-US", {
-    month: "long",
+  // joined by hand: some engines put "at" between a date and a time
+  const day = date.toLocaleDateString("en-US", {
+    month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
   });
+  return `${day}, ${formatTime(date)}`;
 }
 
+/** `15:10` */
 export function formatTime(date: Date) {
   return date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   });
 }
 
@@ -95,12 +99,7 @@ export function formatAxisTick(
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
   if (period === "1d") return formatTime(date);
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    ...(date.getMinutes() ? { minute: "numeric" } : {}),
-  });
+  return formatDateTime(date);
 }
 
 export function formatDateRange(from?: Date, to?: Date) {
@@ -169,6 +168,37 @@ export function formatDurationShort(ms: number): string {
 
 export function formatClock(date: Date): string {
   return format(date, "HH:mm");
+}
+
+/*
+ * Absolute dates in panels, lines and pickers: 24h clock, short month. The
+ * full timestamp stays one hover away (`HoverCardTimestamp`).
+ */
+
+/** "Dec 10, 17:20": a read-only date and time. */
+export function formatDateTimeShort(date: Date): string {
+  return format(date, "LLL dd, HH:mm");
+}
+
+/** "Dec 10, 2026 17:20": an editable date and time, where the year matters. */
+export function formatDateTimeWithYear(date: Date): string {
+  return format(date, "LLL dd, yyyy HH:mm");
+}
+
+/** "Dec 10, 2026 17:20:42": the full timestamp, one hover away from a short date. */
+export function formatTimestamp(date: Date): string {
+  return format(date, "LLL dd, y HH:mm:ss");
+}
+
+/** "Dec 10, 2026": a date without a time. */
+export function formatDay(date: Date): string {
+  return format(date, "LLL dd, yyyy");
+}
+
+/** "Dec 10, 17:20 → 19:20", the end's day only when it differs. */
+export function formatDateTimeRange(from: Date, to: Date): string {
+  const end = isSameDay(from, to) ? formatClock(to) : formatDateTimeShort(to);
+  return `${formatDateTimeShort(from)} → ${end}`;
 }
 
 /**

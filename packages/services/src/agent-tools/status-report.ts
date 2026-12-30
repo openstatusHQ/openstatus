@@ -31,6 +31,7 @@ import {
 } from "../status-report/schemas";
 import { formatComponentImpacts } from "../status-report/utils";
 import { beforeSnapshot } from "./approval-before";
+import { playbookHint } from "./playbook-hint";
 import type { AgentTool, SummaryLine } from "./types";
 
 // Agent surfaces send only the impacts that CHANGED (see system prompt). Carry
@@ -161,7 +162,7 @@ export const listStatusReportsTool: AgentTool<
 > = {
   name: "list_status_reports",
   description:
-    "List status reports in this workspace, newest first. Filter by status (e.g. exclude 'resolved' to see active incidents). Returns each report's timeline newest-first under `updates`, capped at the 10 most recent entries (ids feed update_status_report_update / delete_status_report_update; call get_status_report for the full timeline), plus `latestUpdate` with its author. Paginated via `page` (1-indexed) and `perPage`.",
+    'List status reports in this workspace, newest first; `filter: "active"` (default) excludes resolved reports and `"all"` includes everything. Returns each report\'s timeline newest-first under `updates`, capped at the 10 most recent entries (ids feed `update_status_report_update` / `delete_status_report_update`; call `get_status_report` for the full timeline), plus `latestUpdate` with its author. Use `get_status_report` for one report and `list_incidents` for the internal incident record. Paginated via `page` (1-indexed) and `perPage`.',
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListStatusReportsInputShape,
@@ -252,7 +253,7 @@ export const getStatusReportTool: AgentTool<
 > = {
   name: "get_status_report",
   description:
-    "Get one status report with its FULL timeline newest-first under `updates` (no cap — list_status_reports stops at the 10 most recent). Use it to find the id of an older entry for update_status_report_update / delete_status_report_update.",
+    "Get one status report with its FULL timeline newest-first under `updates` (no cap — `list_status_reports` stops at the 10 most recent). Use after `list_status_reports` to inspect details or find the id of an older entry for `update_status_report_update` / `delete_status_report_update`; use `get_incident` for the internal incident record.",
   scope: "incidents:read",
   destructive: false,
   inputSchema: GetStatusReportInput,
@@ -337,7 +338,8 @@ export const createStatusReportTool: AgentTool<
 > = {
   name: "create_status_report",
   description:
-    "Create a new status report on a public status page. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report persists even if the notify dispatch fails; `notified` reports the actual outcome. pageId MUST come from list_status_pages — never guess. pageComponentIds (if supplied) MUST come from list_page_components({ pageId }) and belong to the same page.",
+    "Create a new status report on a public status page (initial update and status). Use `add_status_report_update` to post subsequent updates, `update_status_report` to change metadata without an update, `resolve_status_report` to close with a final resolution update, and `declare_incident` for the internal incident record. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report persists even if the notify dispatch fails; `notified` reports the actual outcome. `pageId` MUST come from `list_status_pages` — never guess. `pageComponentIds` (if supplied) MUST come from `list_page_components({ pageId })` and belong to the same page." +
+    playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
   inputSchema: CreateStatusReportInputShape,
@@ -401,6 +403,7 @@ export const createStatusReportTool: AgentTool<
         componentImpacts: input.componentImpacts,
         date: input.date ? new Date(input.date) : new Date(),
         incidentId: input.incidentId,
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -472,7 +475,8 @@ export const addStatusReportUpdateTool: AgentTool<
 > = {
   name: "add_status_report_update",
   description:
-    "Append a new public update to an existing status report. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Sets the report's status to the new value (use resolve_status_report instead if the new status would be 'resolved'). Subscriber notifications dispatch as part of this call only — no retroactive notify. The update persists even if the notify dispatch fails; `notified` reports the actual outcome.",
+    "Append a new public update to an existing status report and set the report's status to the update's new value. Use `update_status_report_update` to edit an existing entry, `update_status_report` for metadata without an update, and `resolve_status_report` when the new status is 'resolved' (it adds the final resolution update). PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The update persists even if the notify dispatch fails; `notified` reports the actual outcome." +
+    playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
   inputSchema: AddStatusReportUpdateInputShape,
@@ -527,6 +531,7 @@ export const addStatusReportUpdateTool: AgentTool<
           input.componentImpacts,
         ),
         date: input.date ? new Date(input.date) : undefined,
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -575,7 +580,7 @@ const UpdateStatusReportInputShape = z.object({
     .array(z.number().int())
     .optional()
     .describe(
-      "Replace the full set of associated component ids. Resolve via list_page_components — never guess. Empty array clears the association.",
+      "Replace the full set of associated component ids. Resolve via list_page_components — never guess. Empty array clears the association. All ids must belong to one page; mixed-page sets are rejected.",
     ),
 });
 
@@ -591,7 +596,7 @@ export const updateStatusReportTool: AgentTool<
 > = {
   name: "update_status_report",
   description:
-    "Edit metadata on an existing status report (title, status, affected components). Does NOT add a public update — use add_status_report_update for that. Does NOT and CANNOT notify subscribers — there is no notify path on this tool because metadata edits do not create a new update entry to dispatch. Audit-logged.",
+    "Edit metadata on an existing status report (title, non-resolved status, affected components) without adding a public update. Use `add_status_report_update` to publish an update, `resolve_status_report` to resolve with a final update, and `update_status_report_update` to edit a timeline entry. `pageComponentIds` must all belong to a single page in the workspace — mixed-page sets are rejected; a set from a single other page moves the report to that page, and ids outside the workspace are rejected. Supplying `pageComponentIds` replaces the full component set and deletes component impacts on all timeline entries for components not in the supplied ids (an empty list deletes all such impacts). Does NOT and CANNOT notify subscribers — there is no notify path on this tool because metadata edits do not create a new update entry to dispatch. Audit-logged.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdateStatusReportInputShape,
@@ -699,7 +704,8 @@ export const resolveStatusReportTool: AgentTool<
 > = {
   name: "resolve_status_report",
   description:
-    "Resolve an active status report. Appends a final public update with the supplied message and flips status to 'resolved'. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report flips to resolved even if the notify dispatch fails; `notified` reports the actual outcome.",
+    "Resolve an active status report: appends a final public update with the supplied message and flips status to 'resolved'. Use `add_status_report_update` for a non-final update and `update_status_report` for metadata; resolve a linked managed incident separately with `resolve_incident`. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report flips to resolved even if the notify dispatch fails; `notified` reports the actual outcome." +
+    playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
   inputSchema: ResolveStatusReportInputShape,
@@ -723,6 +729,7 @@ export const resolveStatusReportTool: AgentTool<
         statusReportId: input.statusReportId,
         message: input.message,
         date: input.date ? new Date(input.date) : undefined,
+        notify: input.notify,
       },
     });
     let notified = false;
@@ -786,7 +793,8 @@ export const updateStatusReportUpdateTool: AgentTool<
 > = {
   name: "update_status_report_update",
   description:
-    "Edit an existing status report timeline entry (message, date, status, component impacts). PUBLIC and AUDIT-LOGGED. Does not notify subscribers. Editing the latest entry's status re-derives the report's status, including to 'resolved'. The update id MUST come from list_status_reports (`updates[].id`; `latestUpdate.id` is the newest) or a prior create/add result.",
+    "Edit an existing status report timeline entry (message, date, status, component impacts). Use `add_status_report_update` to append a new entry, `delete_status_report_update` to remove one, and `update_status_report` for report metadata. PUBLIC and AUDIT-LOGGED. Does not notify subscribers. Editing the latest entry's status re-derives the report's status, including to 'resolved' (prefer `resolve_status_report` when publishing a resolution). The update id MUST come from `list_status_reports` (`updates[].id`; `latestUpdate.id` is the newest), `get_status_report`, or a prior create/add result." +
+    playbookHint("status-page"),
   scope: "incidents:write",
   destructive: true,
   inputSchema: UpdateStatusReportUpdateInputShape,
@@ -880,7 +888,7 @@ export const deleteStatusReportUpdateTool: AgentTool<
 > = {
   name: "delete_status_report_update",
   description:
-    "Delete a status report timeline entry. PUBLIC, AUDIT-LOGGED, AND IRREVERSIBLE. The report's status is re-derived from the remaining entries. A report must retain at least one update — to remove the only entry, delete the report from the dashboard instead. The update id MUST come from list_status_reports (`updates[].id`; `latestUpdate.id` is the newest) or a prior create/add result.",
+    "Delete a status report timeline entry. Use `update_status_report_update` to change it instead. PUBLIC, AUDIT-LOGGED, AND IRREVERSIBLE. The report's status is re-derived from the remaining entries. A report must retain at least one update — to remove the only entry, delete the report from the dashboard instead. The update id MUST come from `list_status_reports` (`updates[].id`; `latestUpdate.id` is the newest), `get_status_report`, or a prior create/add result.",
   scope: "incidents:write",
   destructive: true,
   inputSchema: DeleteStatusReportUpdateInputShape,

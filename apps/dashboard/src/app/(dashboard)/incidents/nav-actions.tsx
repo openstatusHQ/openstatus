@@ -5,6 +5,7 @@ import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 
+import { AppPageActions } from "@/components/content/layout/app-page";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { NavFeedback } from "@/components/nav/nav-feedback";
 
@@ -14,7 +15,7 @@ export function NavActions() {
   const { copy } = useCopyToClipboard();
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <AppPageActions>
       <NavFeedback />
       {id ? (
         <QuickActions
@@ -34,6 +35,6 @@ export function NavActions() {
           ]}
         />
       ) : null}
-    </div>
+    </AppPageActions>
   );
 }

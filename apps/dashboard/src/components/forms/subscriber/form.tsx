@@ -3,6 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Add, Close } from "@openstatus/icons";
 import { detectWebhookFlavor } from "@openstatus/subscriptions/client";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
@@ -16,7 +19,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@openstatus/ui/components/ui/tabs";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -24,18 +26,21 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormDescriptionLead } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import { FormCardItem } from "@/components/content/form/layout";
 import {
-  CheckboxTree,
-  type CheckboxTreeItem,
-} from "@/components/ui/checkbox-tree";
+  OptionList,
+  type OptionListItem,
+} from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 
 const headerSchema = z.object({
   key: z.string().min(1, "Key is required"),
@@ -122,13 +127,12 @@ const emptyDefaults: SubscriberFormValues = {
 export function FormSubscriber({
   defaultValues,
   onSubmit,
-  className,
   items,
   editMode = false,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: Partial<SubscriberFormValues>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   onSubmit: (values: SubmitPayload) => Promise<void>;
   /** When true, channel type is locked (editing an existing subscriber). */
   editMode?: boolean;
@@ -177,11 +181,7 @@ export function FormSubscriber({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormCardContent>
           <FormField
             control={form.control}
@@ -292,14 +292,16 @@ export function FormSubscriber({
                       />
                     </FormControl>
                     <FormDescription>
-                      <span className="mr-0.5">
+                      <FormDescriptionLead>
                         Slack, Discord, and Microsoft Teams URLs receive
                         channel-native messages; any other URL receives a
                         generic JSON payload.
-                      </span>
+                      </FormDescriptionLead>
                       {/^https?:\/\//.test(field.value) ? (
-                        <Badge variant="outline" className="capitalize">
-                          {detectWebhookFlavor(field.value)}
+                        <Badge variant="outline">
+                          <Text transform="capitalize">
+                            {detectWebhookFlavor(field.value)}
+                          </Text>
                         </Badge>
                       ) : null}
                     </FormDescription>
@@ -311,33 +313,33 @@ export function FormSubscriber({
             <FormCardSeparator />
             <FormCardContent>
               <FormItem>
-                <FormLabel>Request Headers</FormLabel>
+                <FormLabel>Request headers</FormLabel>
                 <FormDescription>
                   Custom headers to include in every webhook request.
                 </FormDescription>
                 {fields.map((f, idx) => (
-                  <div key={f.id} className="grid gap-2 sm:grid-cols-5">
+                  <Grid key={f.id} cols={{ sm: "5" }} gap="2">
                     <FormField
                       control={form.control}
                       name={`headers.${idx}.key`}
                       render={({ field }) => (
-                        <FormItem className="col-span-2">
+                        <FormCardItem span="2">
                           <FormControl>
                             <Input placeholder="Key" {...field} />
                           </FormControl>
                           <FormMessage />
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                     <FormField
                       control={form.control}
                       name={`headers.${idx}.value`}
                       render={({ field }) => (
-                        <FormItem className="col-span-2">
+                        <FormCardItem span="2">
                           <FormControl>
                             <Input placeholder="Value" {...field} />
                           </FormControl>
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                     <Button
@@ -349,9 +351,9 @@ export function FormSubscriber({
                     >
                       <Close />
                     </Button>
-                  </div>
+                  </Grid>
                 ))}
-                <div>
+                <Stack direction="row">
                   <Button
                     size="sm"
                     variant="outline"
@@ -359,9 +361,9 @@ export function FormSubscriber({
                     onClick={() => append({ key: "", value: "" })}
                   >
                     <Add />
-                    Add Header
+                    Add header
                   </Button>
-                </div>
+                </Stack>
                 <FormMessage />
               </FormItem>
             </FormCardContent>
@@ -374,14 +376,17 @@ export function FormSubscriber({
             name="componentIds"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Page Components</FormLabel>
+                <FormLabel>Page components</FormLabel>
                 <FormDescription>
                   Leave empty to notify for the entire page. Select components
                   to only notify on matching reports.
                 </FormDescription>
                 {items.length ? (
                   <FormControl>
-                    <CheckboxTree
+                    <OptionList
+                      noun="components"
+                      // empty means the whole page, which an explicit "all" would not
+                      selectAll={false}
                       items={items}
                       value={field.value ?? []}
                       onValueChange={field.onChange}
@@ -397,7 +402,7 @@ export function FormSubscriber({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

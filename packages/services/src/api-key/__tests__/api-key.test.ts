@@ -1,5 +1,6 @@
 import { eq } from "@openstatus/db";
 import { apiKey } from "@openstatus/db/src/schema";
+import { generateApiKey } from "@openstatus/db/src/utils/api-key";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -13,6 +14,7 @@ import {
 import type { ServiceContext } from "../../context";
 import { ForbiddenError, NotFoundError } from "../../errors";
 import {
+  authenticateApiKey,
   createApiKey,
   listApiKeys,
   revokeApiKey,
@@ -354,6 +356,138 @@ describe("updateApiKeyLastUsed", () => {
         .where(eq(apiKey.id, key.id))
         .get();
       expect(row?.lastUsedAt).toBeInstanceOf(Date);
+    });
+  });
+});
+
+describe("authenticateApiKey", () => {
+  test("an unknown prefix is reported as unknown", async () => {
+    await withTestTransaction(async (tx) => {
+      const result = await authenticateApiKey(`os_${"0".repeat(32)}`, {
+        db: tx,
+      });
+      expect(result.status).toBe("unknown");
+    });
+  });
+
+  test("a valid token returns the key without its hash", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const { token, key } = await createApiKey({
+        ctx,
+        input: { name: `${TEST_PREFIX}-auth-valid` },
+      });
+      const result = await authenticateApiKey(token, { db: tx });
+      expect(result.status).toBe("valid");
+      if (result.status !== "valid") return;
+      expect(result.key.id).toBe(key.id);
+      expect(result.key.workspaceId).toBe(teamCtx.workspace.id);
+      expect(result.key).not.toHaveProperty("hashedToken");
+    });
+  });
+
+  test("a matching prefix with the wrong secret is invalid", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const { token } = await createApiKey({
+        ctx,
+        input: { name: `${TEST_PREFIX}-auth-invalid` },
+      });
+      const last = token.endsWith("a") ? "b" : "a";
+      const result = await authenticateApiKey(`${token.slice(0, -1)}${last}`, {
+        db: tx,
+      });
+      expect(result.status).toBe("invalid");
+    });
+  });
+
+  test("an expired key is reported as expired", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const { token, key } = await createApiKey({
+        ctx,
+        input: { name: `${TEST_PREFIX}-auth-expired` },
+      });
+      await tx
+        .update(apiKey)
+        .set({ expiresAt: new Date(Date.now() - 60_000) })
+        .where(eq(apiKey.id, key.id));
+      const result = await authenticateApiKey(token, { db: tx });
+      expect(result.status).toBe("expired");
+    });
+  });
+
+  describe("after the token was already verified", () => {
+    async function verifiedKey(tx: NonNullable<ServiceContext["db"]>) {
+      const ctx = { ...teamCtx, db: tx };
+      const { token, key } = await createApiKey({
+        ctx,
+        input: { name: `${TEST_PREFIX}-auth-warm` },
+      });
+      const first = await authenticateApiKey(token, { db: tx });
+      expect(first.status).toBe("valid");
+      return { ctx, token, key };
+    }
+
+    test("the wrong secret behind the same prefix is invalid", async () => {
+      await withTestTransaction(async (tx) => {
+        const { token } = await verifiedKey(tx);
+        const last = token.endsWith("a") ? "b" : "a";
+        const result = await authenticateApiKey(
+          `${token.slice(0, -1)}${last}`,
+          { db: tx },
+        );
+        expect(result.status).toBe("invalid");
+      });
+    });
+
+    test("an expired key is expired", async () => {
+      await withTestTransaction(async (tx) => {
+        const { token, key } = await verifiedKey(tx);
+        await tx
+          .update(apiKey)
+          .set({ expiresAt: new Date(Date.now() - 60_000) })
+          .where(eq(apiKey.id, key.id));
+        const result = await authenticateApiKey(token, { db: tx });
+        expect(result.status).toBe("expired");
+      });
+    });
+
+    test("a revoked key is unknown", async () => {
+      await withTestTransaction(async (tx) => {
+        const { ctx, token, key } = await verifiedKey(tx);
+        await revokeApiKey({ ctx, input: { id: key.id } });
+        const result = await authenticateApiKey(token, { db: tx });
+        expect(result.status).toBe("unknown");
+      });
+    });
+
+    test("a rotated hash makes the old token invalid", async () => {
+      await withTestTransaction(async (tx) => {
+        const { token, key } = await verifiedKey(tx);
+        const { hash } = await generateApiKey();
+        await tx
+          .update(apiKey)
+          .set({ hashedToken: hash })
+          .where(eq(apiKey.id, key.id));
+        const result = await authenticateApiKey(token, { db: tx });
+        expect(result.status).toBe("invalid");
+      });
+    });
+
+    test("new scopes are returned", async () => {
+      await withTestTransaction(async (tx) => {
+        const { token, key } = await verifiedKey(tx);
+        await tx
+          .update(apiKey)
+          .set({ scopes: ["read"] })
+          .where(eq(apiKey.id, key.id));
+        const result = await authenticateApiKey(token, { db: tx });
+        expect(result).toMatchObject({
+          status: "valid",
+          key: { scopes: ["read"] },
+        });
+      });
     });
   });
 });

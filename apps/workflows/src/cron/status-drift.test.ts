@@ -1,7 +1,7 @@
 import { and, count, db, eq, isNull } from "@openstatus/db";
 import {
   maintenance,
-  notificationOutbox,
+  outbox,
   monitorIncidentTable,
   monitor,
   monitorMaintenanceWindow,
@@ -21,6 +21,7 @@ import {
 } from "@openstatus/db/src/test/factories";
 import type { ServiceContext } from "@openstatus/services";
 import { updateMonitorConfig } from "@openstatus/services/monitor";
+import { monitorSubjectKey } from "@openstatus/services/notification";
 import {
   afterAll,
   afterEach,
@@ -35,10 +36,10 @@ import {
 
 import { applyStatusTransition } from "../checker/transition";
 import { providerToFunction } from "../checker/utils";
+import { createAlertOutbox } from "../test/alert-outbox";
 import { stubPublishAuditLog } from "../test/stub-audit-log";
 import { repairStatusDrift } from "./status-drift";
 
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 let workspaceId: number;
@@ -69,6 +70,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+  await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
   await db
     .delete(monitorMaintenanceWindow)
     .where(eq(monitorMaintenanceWindow.workspaceId, workspaceId))
@@ -114,7 +116,6 @@ describe("repairStatusDrift", () => {
       status: "error",
       cronTimestamp: Date.now() + 1000,
       deadlineSeconds: 300,
-      rolloutPct: 100,
     });
     expect(replay.kind).toBe("unchanged");
 
@@ -147,12 +148,12 @@ describe("repairStatusDrift", () => {
       .all();
     expect(incidents[0]?.total).toBe(1);
 
-    const outbox = await db
+    const alerts = await db
       .select({ total: count() })
-      .from(notificationOutbox)
-      .where(eq(notificationOutbox.monitorId, monitorRow.id))
+      .from(outbox)
+      .where(eq(outbox.subjectKey, monitorSubjectKey(monitorRow.id)))
       .all();
-    expect(outbox[0]?.total).toBe(1);
+    expect(alerts[0]?.total).toBe(1);
   });
 
   test("a monitor below quorum is not a drift candidate", async () => {
@@ -169,6 +170,33 @@ describe("repairStatusDrift", () => {
         status: "error",
         cronTimestamp: Date.now(),
       })
+      .run();
+
+    await repairStatusDrift(workspaceId);
+
+    const after = await db
+      .select({ status: monitor.status })
+      .from(monitor)
+      .where(eq(monitor.id, monitorRow.id))
+      .all();
+    expect(after[0]?.status).toBe("active");
+  });
+
+  test("a monitor left down after its failing regions were removed recovers", async () => {
+    const monitorRow = await createMonitor(workspaceId, {
+      regions: "fra",
+      active: true,
+      status: "error",
+    });
+
+    await db
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: monitorRow.id, region: "fra", status: "active" },
+        // rows of regions the monitor no longer runs in
+        { monitorId: monitorRow.id, region: "ams", status: "error" },
+        { monitorId: monitorRow.id, region: "arn", status: "error" },
+      ])
       .run();
 
     await repairStatusDrift(workspaceId);
@@ -246,6 +274,8 @@ describe("drift repair delivery", () => {
       }),
     ];
 
+    // earlier tests leave alerts behind; this one drains only its own
+    await db.delete(outbox).where(eq(outbox.workspaceId, workspaceId)).run();
     const monitorRow = await createMonitor(workspaceId, {
       regions: "ams",
       active: true,
@@ -263,11 +293,13 @@ describe("drift repair delivery", () => {
       })
       .run();
 
-    // OUTBOX_ROLLOUT_PCT defaults to 0, so the repair must fall back to the
-    // inline sender rather than writing a row nobody delivers.
     const result = await repairStatusDrift(workspaceId);
     expect(result.repaired).toBeGreaterThanOrEqual(1);
-    expect(sent.length).toBeGreaterThanOrEqual(1);
+
+    // The repair writes the outbox row; no consumer runs in a test.
+    const summary = await createAlertOutbox(workspaceId).drain("alerts");
+    expect(summary.delivered).toBe(1);
+    expect(sent).toEqual(["alert"]);
   });
 });
 
@@ -411,7 +443,6 @@ describe("pausing a failing monitor", () => {
       status: "error",
       cronTimestamp: Date.now() + 60_000,
       deadlineSeconds: 60,
-      rolloutPct: 0,
     });
 
     const reopened = await openIncidents();

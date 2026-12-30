@@ -1,7 +1,7 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { Settings, Delete } from "@openstatus/icons";
 
-import type { ActivityMark } from "@/components/content/activity";
+import type { ActivityMark } from "@/components/content/detail/activity";
 import { levelFor } from "@/data/activity.client";
 
 export const actions = [

@@ -1,25 +1,24 @@
 "use client";
 
 import { SidebarLeft } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Kbd, KbdGroup } from "@openstatus/ui/components/ui/kbd";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarRail,
-  SidebarSeparator,
-  useSidebar,
-} from "@openstatus/ui/components/ui/sidebar";
+import { type Sidebar, useSidebar } from "@openstatus/ui/components/ui/sidebar";
 import {
   Tooltip,
-  TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
 import * as React from "react";
 
+import { TooltipContentShortcut } from "@/components/common/overlay/tooltip-shortcut";
+import {
+  SidebarBannerSlot,
+  SidebarBar,
+  SidebarContentFlush,
+  SidebarFrame,
+  SidebarToggleButton,
+} from "@/components/content/nav/sidebar-nav";
 import { NavGroup, NavGroupDefaultItem } from "@/components/nav/nav-group";
 import { NavMonitorsItem } from "@/components/nav/nav-monitors";
 import { NavSearch } from "@/components/nav/nav-search";
@@ -39,16 +38,18 @@ const PEEK_ITEMS = new Map<NavItem, React.ComponentType>([
   [NAV.statusPages, NavStatusPagesItem],
 ]);
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar(
+  props: Omit<React.ComponentProps<typeof Sidebar>, "collapsible" | "variant">,
+) {
+  useSidebarShortcut();
   return (
-    <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="flex h-14 justify-center gap-0 border-b p-0">
+    <SidebarFrame {...props}>
+      <SidebarBar edge="top">
+        <SidebarToggle placement="nav" />
         <WorkspaceSwitcher />
-      </SidebarHeader>
-      {/* no gap: NavGroup's py-1 alone keeps groups on the 36px row grid;
-          next to a border a group takes 8px instead, matching its px-2 */}
-      <SidebarContent className="gap-0">
-        <NavGroup className="pt-2">
+      </SidebarBar>
+      <SidebarContentFlush>
+        <NavGroup>
           <NavSearch />
           <NavGroupDefaultItem item={NAV.overview} />
           <NavGroupDefaultItem item={NAV.chat} />
@@ -69,27 +70,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             })}
           </NavGroup>
         ))}
-        <div className="mt-auto px-2 pb-1 group-data-[collapsible=icon]:pt-0! group-data-[collapsible=icon]:pb-1! has-[>*]:pt-1 has-[>*]:pb-2">
+        <SidebarBannerSlot>
           <NavBanner />
-        </div>
-        <SidebarSeparator className="mx-0" />
-        <NavGroup className="py-2">
+        </SidebarBannerSlot>
+        <NavGroup>
           <NavGroupDefaultItem item={NAV.settings} />
           <NavHelp />
         </NavGroup>
-      </SidebarContent>
-      <SidebarFooter className="flex h-14 flex-col justify-center gap-0 border-t p-0">
+      </SidebarContentFlush>
+      <SidebarBar edge="bottom">
         <NavUser />
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+      </SidebarBar>
+    </SidebarFrame>
   );
 }
 
-export function AppSidebarTrigger() {
+/** Mounted in the sidebar body, which survives the closed phone sheet. */
+function useSidebarShortcut() {
   const { toggleSidebar } = useSidebar();
-
-  // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
@@ -104,31 +102,40 @@ export function AppSidebarTrigger() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
+}
 
+function SidebarToggle({ placement }: { placement: "nav" | "header" }) {
+  const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
+  const button = (
+    <SidebarToggleButton
+      placement={placement}
+      aria-expanded={isMobile ? openMobile : open}
+      onClick={toggleSidebar}
+    >
+      <SidebarLeft />
+      <Text srOnly>Toggle sidebar</Text>
+    </SidebarToggleButton>
+  );
+  // the phone sheet focuses its first control on open; a tooltip there
+  // would cover the workspace, and a touch screen has no hover to want it
+  if (isMobile && placement === "nav") return button;
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            data-sidebar="trigger"
-            data-slot="sidebar-trigger"
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            onClick={toggleSidebar}
-          >
-            <SidebarLeft />
-            <span className="sr-only">Toggle Sidebar</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="right" className="flex items-center gap-2">
-          Toggle Sidebar
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContentShortcut side="right">
+          Toggle sidebar
           <KbdGroup>
             <Kbd>⌘</Kbd>
             <Kbd>{SIDEBAR_KEYBOARD_SHORTCUT}</Kbd>
           </KbdGroup>
-        </TooltipContent>
+        </TooltipContentShortcut>
       </Tooltip>
     </TooltipProvider>
   );
+}
+
+/** The header's copy of the nav toggle: phones only, where the nav is a sheet. */
+export function AppSidebarTrigger() {
+  return <SidebarToggle placement="header" />;
 }

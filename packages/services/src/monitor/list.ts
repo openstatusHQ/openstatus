@@ -1,12 +1,16 @@
 import {
   type SQL,
+  aliasedTable,
   and,
   asc,
   db as defaultDb,
   desc,
   eq,
+  gt,
   inArray,
   isNull,
+  notExists,
+  or,
   sql,
 } from "@openstatus/db";
 import {
@@ -31,6 +35,7 @@ import {
 
 import { requireScope } from "../auth";
 import type { DB, ServiceContext } from "../context";
+import { NotFoundError } from "../errors";
 import type {
   MonitorIncident,
   Monitor,
@@ -38,11 +43,18 @@ import type {
   Notification,
   PrivateLocation,
 } from "../types";
-import { getMonitorInWorkspace } from "./internal";
-import { GetMonitorInput, ListMonitorsInput } from "./schemas";
+import { findMissingMonitorId, getMonitorInWorkspace } from "./internal";
+import {
+  GetMonitorInput,
+  ListMonitorRowsInput,
+  ListMonitorsInput,
+} from "./schemas";
+
+const newer = aliasedTable(monitorIncidentTable, "newer");
 
 export type MonitorListItem = Monitor & {
   tags: MonitorTag[];
+  /** Only the open outage and the latest one, newest first. */
   incidents: MonitorIncident[];
   /** The maintenance window or status-page maintenance it is in right now. */
   maintenance: ActiveMaintenance | null;
@@ -50,6 +62,7 @@ export type MonitorListItem = Monitor & {
 
 export type MonitorWithRelations = Monitor & {
   tags: MonitorTag[];
+  /** Only the open outage and the latest one, newest first. */
   incidents: MonitorIncident[];
   maintenance: ActiveMaintenance | null;
   notifications: Notification[];
@@ -109,8 +122,23 @@ async function enrichMonitorsBatch(
             // incident.monitorId somehow points cross-workspace. The
             // `incident.monitorId` FK doesn't enforce workspace ownership.
             eq(monitorIncidentTable.workspaceId, workspaceId),
+            or(
+              isNull(monitorIncidentTable.resolvedAt),
+              notExists(
+                db
+                  .select({ id: newer.id })
+                  .from(newer)
+                  .where(
+                    and(
+                      eq(newer.monitorId, monitorIncidentTable.monitorId),
+                      gt(newer.startedAt, monitorIncidentTable.startedAt),
+                    ),
+                  ),
+              ),
+            ),
           ),
         )
+        .orderBy(desc(monitorIncidentTable.startedAt))
         .all(),
       include.notifications
         ? db
@@ -268,4 +296,81 @@ export async function getMonitor(args: {
   });
   // oxlint-disable-next-line typescript/no-non-null-assertion -- always defined for len === 1
   return enriched!;
+}
+
+/** One monitor in the caller's workspace, raw DB shape, without relations. */
+export async function getMonitorRow(args: {
+  ctx: ServiceContext;
+  input: GetMonitorInput;
+}): Promise<typeof monitor.$inferSelect> {
+  const { ctx } = args;
+  requireScope(ctx, "monitors:read");
+  const input = GetMonitorInput.parse(args.input);
+  return getMonitorInWorkspace({
+    tx: ctx.db ?? defaultDb,
+    id: input.id,
+    workspaceId: ctx.workspace.id,
+  });
+}
+
+/** `null` for a stored row that no longer matches the monitor schema. */
+export function parseMonitorRow(row: unknown): Monitor | null {
+  const parsed = selectMonitorSchema.safeParse(row);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * A page of monitors without relations, in id order. Rows that no longer
+ * parse are skipped but still counted in `totalSize`.
+ */
+export async function listMonitorRows(args: {
+  ctx: ServiceContext;
+  input: ListMonitorRowsInput;
+}): Promise<{ monitors: Monitor[]; totalSize: number }> {
+  const { ctx } = args;
+  requireScope(ctx, "monitors:read");
+  const input = ListMonitorRowsInput.parse(args.input);
+  const db = ctx.db ?? defaultDb;
+  const where = and(
+    eq(monitor.workspaceId, ctx.workspace.id),
+    isNull(monitor.deletedAt),
+  );
+
+  const [countRow, rows] = await Promise.all([
+    db
+      .select({ count: sql<number>`count(*)` })
+      .from(monitor)
+      .where(where)
+      .get(),
+    db
+      .select()
+      .from(monitor)
+      .where(where)
+      .orderBy(asc(monitor.id))
+      .limit(input.limit)
+      .offset(input.offset)
+      .all(),
+  ]);
+
+  const monitors: Monitor[] = [];
+  for (const row of rows) {
+    const parsed = parseMonitorRow(row);
+    if (parsed) monitors.push(parsed);
+  }
+  return { monitors, totalSize: countRow?.count ?? 0 };
+}
+
+/** Throws `NotFoundError` for the first id that is not a live monitor of the workspace. */
+export async function assertMonitorsInWorkspace(args: {
+  ctx: ServiceContext;
+  input: { ids: number[] };
+}): Promise<void> {
+  const { ctx } = args;
+  requireScope(ctx, "monitors:read");
+  const missing = await findMissingMonitorId({
+    tx: ctx.db ?? defaultDb,
+    workspaceId: ctx.workspace.id,
+    ids: args.input.ids,
+  });
+  if (missing !== undefined) throw new NotFoundError("monitor", missing);
 }

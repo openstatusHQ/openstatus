@@ -5,14 +5,7 @@ import {
   page,
   pageComponent,
 } from "@openstatus/db/src/schema";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
   expectAuditRow,
@@ -32,16 +25,6 @@ import { getMaintenance, listMaintenances } from "../list";
 import { notifyMaintenance } from "../notify";
 import { updateMaintenance } from "../update";
 import { updateMaintenanceUpdate } from "../update-update";
-
-const subscriptionSpies = (globalThis as Record<string, unknown>)
-  .__subscriptionSpies as
-  | {
-      dispatchMaintenanceUpdate: {
-        mockClear: () => void;
-        mock: { calls: unknown[][] };
-      };
-    }
-  | undefined;
 
 const TEST_PREFIX = "svc-maintenance-test";
 
@@ -122,10 +105,6 @@ afterAll(async () => {
     .delete(page)
     .where(inArray(page.id, [testPageId, otherPageId]))
     .catch(() => undefined);
-});
-
-beforeEach(() => {
-  subscriptionSpies?.dispatchMaintenanceUpdate.mockClear();
 });
 
 function futureRange(startIn = 60 * 60 * 1000) {
@@ -576,6 +555,44 @@ describe("list / get", () => {
         testPageComponentId,
       ]);
       expect(full.pageComponentIds).toEqual([testPageComponentId]);
+    });
+  });
+});
+
+describe("listMaintenances totalSize", () => {
+  test.each([
+    { name: "a short page", total: 3, limit: 10, offset: 1, length: 2 },
+    { name: "a full page", total: 3, limit: 1, offset: 1, length: 1 },
+    {
+      name: "an offset past the end",
+      total: 3,
+      limit: 10,
+      offset: 5,
+      length: 0,
+    },
+    { name: "an empty list", total: 0, limit: 10, offset: 0, length: 0 },
+  ])("$name reports the true total", async (page) => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      for (let i = 0; i < page.total; i++) {
+        await createMaintenance({
+          ctx,
+          input: {
+            title: `${TEST_PREFIX}-total-${i}`,
+            message: "m",
+            ...futureRange(),
+            pageId: testPageId,
+            pageComponentIds: [],
+          },
+        });
+      }
+
+      const { items, totalSize } = await listMaintenances({
+        ctx,
+        input: { limit: page.limit, offset: page.offset, order: "desc" },
+      });
+      expect(items).toHaveLength(page.length);
+      expect(totalSize).toBe(page.total);
     });
   });
 });

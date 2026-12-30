@@ -96,7 +96,6 @@ describe("the read_slack_channel tool", () => {
 
   test("returns the discussion oldest first", async () => {
     const { tools } = tooling();
-    // biome-ignore lint/suspicious/noExplicitAny: AI SDK tool execute shape
     const result = (await (tools.read_slack_channel as any).execute({})) as {
       messages: Array<{ text: string }>;
     };
@@ -116,7 +115,6 @@ describe("the read_slack_channel tool", () => {
     };
 
     const { tools } = tooling();
-    // biome-ignore lint/suspicious/noExplicitAny: AI SDK tool execute shape
     const result = (await (tools.read_slack_channel as any).execute({})) as {
       error: string;
     };

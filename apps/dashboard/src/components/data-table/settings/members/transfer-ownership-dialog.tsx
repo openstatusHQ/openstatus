@@ -1,3 +1,4 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -8,9 +9,10 @@ import {
   FormAlertDialogDescription,
   FormAlertDialogFooter,
   FormAlertDialogHeader,
+  FormAlertDialogList,
   FormAlertDialogRoot,
   FormAlertDialogTitle,
-} from "@/components/forms/form-alert-dialog";
+} from "@/components/content/form/alert-dialog";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function TransferOwnershipDialog({
@@ -64,23 +66,23 @@ export function TransferOwnershipDialog({
             Transfer ownership to {member.name || member.email}?
           </FormAlertDialogTitle>
           <FormAlertDialogDescription>
-            <ul className="list-disc space-y-1 pl-4">
-              <li>
+            <FormAlertDialogList>
+              <Text as="li">
                 {member.email} becomes the owner of {workspaceName}.
-              </li>
-              <li>
+              </Text>
+              <Text as="li">
                 You become a member. You lose access to SSO settings and member
                 management, and you can&apos;t undo this yourself.
-              </li>
+              </Text>
               {hasStripeCustomer ? (
-                <li>
+                <Text as="li">
                   Billing emails from openstatus go to the new owner. If the
                   billing email on your subscription is your address, it moves
                   to them too. A different address, such as a finance inbox,
                   stays as it is.
-                </li>
+                </Text>
               ) : null}
-            </ul>
+            </FormAlertDialogList>
           </FormAlertDialogDescription>
         </FormAlertDialogHeader>
         <FormAlertDialogConfirmInput />

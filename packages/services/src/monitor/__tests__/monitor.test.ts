@@ -11,6 +11,7 @@ import {
   selectWorkspaceSchema,
   workspace,
 } from "@openstatus/db/src/schema";
+import { outbox } from "@openstatus/db/src/schema";
 import { createWorkspace } from "@openstatus/db/src/test/factories";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -30,9 +31,14 @@ import {
   NotFoundError,
 } from "../../errors";
 import { getMonitorIncident } from "../../monitor-incident/list";
+import {
+  monitorNotification,
+  monitorSubjectKey,
+} from "../../notification/kinds";
 import { cloneMonitor } from "../clone";
 import { createMonitor } from "../create";
 import { deleteMonitor, deleteMonitors } from "../delete";
+import { pickDefaultRegions } from "../internal";
 import { getMonitor, listMonitors } from "../list";
 import {
   updateMonitorNotifiers,
@@ -254,6 +260,47 @@ describe("deleteMonitor", () => {
         .all();
       expect(tagAssoc).toHaveLength(0);
       expect(notifAssoc).toHaveLength(0);
+    });
+  });
+
+  test("cancels the monitor's pending alerts on the outbox", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createMonitor({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-delete-outbox`,
+          jobType: "http",
+          url: "https://example.com",
+          method: "GET",
+          headers: [],
+          assertions: [],
+          active: false,
+        },
+      });
+      const subjectKey = monitorSubjectKey(row.id);
+      const now = Math.floor(Date.now() / 1000);
+      await tx.insert(outbox).values({
+        kind: monitorNotification.kind,
+        dedupKey: `${TEST_PREFIX}:${row.id}:${now}`,
+        subjectKey,
+        workspaceId: ctx.workspace.id,
+        payload: {},
+        nextAttemptAt: now,
+        deadlineAt: now + 300,
+        createdAt: now,
+      });
+
+      await deleteMonitor({ ctx, input: { id: row.id } });
+
+      const rows = await tx
+        .select()
+        .from(outbox)
+        .where(eq(outbox.subjectKey, subjectKey))
+        .all();
+      expect(rows).toMatchObject([
+        { deliveryStatus: "settled", outcome: "canceled" },
+      ]);
     });
   });
 
@@ -627,6 +674,46 @@ describe("list / get", () => {
         input: { limit: 1000, offset: 0, order: "desc" },
       });
       expect(teamItems.find((m) => m.id === row.id)).toBeUndefined();
+    });
+  });
+
+  test("returns each monitor's open and latest outages, newest first", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const createHttpMonitor = (name: string) =>
+        createMonitor({
+          ctx,
+          input: {
+            name: `${TEST_PREFIX}-${name}`,
+            jobType: "http",
+            url: "https://example.com",
+            method: "GET",
+            headers: [],
+            assertions: [],
+            active: true,
+          },
+        });
+      const busy = await createHttpMonitor("outages-busy");
+      const quiet = await createHttpMonitor("outages-quiet");
+      const jan = new Date("2026-01-01T00:00:00Z");
+      const feb = new Date("2026-02-01T00:00:00Z");
+      const mar = new Date("2026-03-01T00:00:00Z");
+      const workspaceId = teamWorkspaceId;
+      await tx.insert(monitorIncidentTable).values([
+        { workspaceId, monitorId: busy.id, startedAt: jan, resolvedAt: jan },
+        { workspaceId, monitorId: busy.id, startedAt: feb },
+        { workspaceId, monitorId: busy.id, startedAt: mar, resolvedAt: mar },
+        { workspaceId, monitorId: quiet.id, startedAt: jan, resolvedAt: jan },
+      ]);
+
+      const { items } = await listMonitors({
+        ctx,
+        input: { limit: 1000, offset: 0, order: "desc" },
+      });
+      const startedAt = (id: number) =>
+        items.find((m) => m.id === id)?.incidents.map((i) => i.startedAt);
+      expect(startedAt(busy.id)).toEqual([mar, feb]);
+      expect(startedAt(quiet.id)).toEqual([jan]);
     });
   });
 });
@@ -1670,6 +1757,206 @@ describe("duplicate regions", () => {
       expect(await storedRegions(tx, row.id)).toBe("iad,ams");
     });
   });
+
+  // hkg is retired: no plan lists it and no form shows it.
+  async function createWithRetiredRegion(tx: DrizzleTx, ctx: ServiceContext) {
+    const row = await create(ctx, ["ams"]);
+    await tx
+      .update(monitor)
+      .set({ regions: "ams,hkg" })
+      .where(eq(monitor.id, row.id));
+    return row;
+  }
+
+  test("updateMonitorSchedulingRegions drops a stored retired region", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithRetiredRegion(tx, ctx);
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["ams", "hkg", "iad"],
+          periodicity: "10m",
+          privateLocations: [],
+        },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams,iad");
+    });
+  });
+
+  test("updateMonitorConfig drops a stored retired region", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithRetiredRegion(tx, ctx);
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["ams", "hkg"] },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams");
+    });
+  });
+
+  test("adding a retired region is still rejected", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await create(ctx, ["ams"]);
+      await expect(
+        updateMonitorSchedulingRegions({
+          ctx,
+          input: {
+            id: row.id,
+            regions: ["ams", "hkg"],
+            periodicity: "10m",
+            privateLocations: [],
+          },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
+  test("a retired region in the workspace's list cannot be newly selected", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx: ServiceContext = {
+        ...teamCtx,
+        db: tx,
+        workspace: {
+          ...teamCtx.workspace,
+          limits: {
+            ...teamCtx.workspace.limits,
+            regions: [...teamCtx.workspace.limits.regions, "hkg"],
+          },
+        },
+      };
+      await expect(create(ctx, ["ams", "hkg"])).rejects.toThrow(
+        LimitExceededError,
+      );
+
+      const row = await create(ctx, ["ams"]);
+      await expect(
+        updateMonitorConfig({
+          ctx,
+          input: { id: row.id, regions: ["ams", "hkg"] },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
+  // A workspace whose stored region list lacks a region create gave a monitor.
+  async function createOutsideRegionList(tx: DrizzleTx) {
+    const row = await create({ ...teamCtx, db: tx }, ["ams", "koyeb_fra"]);
+    const ctx: ServiceContext = {
+      ...teamCtx,
+      db: tx,
+      workspace: {
+        ...teamCtx.workspace,
+        limits: { ...teamCtx.workspace.limits, regions: ["ams", "iad"] },
+      },
+    };
+    return { row, ctx };
+  }
+
+  test("a region the monitor already has is not checked against the plan", async () => {
+    await withTestTransaction(async (tx) => {
+      const { row, ctx } = await createOutsideRegionList(tx);
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["ams", "koyeb_fra", "iad"],
+          periodicity: "5m",
+          privateLocations: [],
+        },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("ams,koyeb_fra,iad");
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["koyeb_fra"] },
+      });
+      expect(await storedRegions(tx, row.id)).toBe("koyeb_fra");
+    });
+  });
+
+  test("adding a region outside the plan is still rejected", async () => {
+    await withTestTransaction(async (tx) => {
+      const { row, ctx } = await createOutsideRegionList(tx);
+      await expect(
+        updateMonitorSchedulingRegions({
+          ctx,
+          input: {
+            id: row.id,
+            regions: ["ams", "koyeb_fra", "koyeb_par"],
+            periodicity: "10m",
+            privateLocations: [],
+          },
+        }),
+      ).rejects.toThrow(LimitExceededError);
+    });
+  });
+
+  test("gcp regions are gated behind the gcp-regions feature flag", async () => {
+    const processEnv: Record<string, string | undefined> = process.env;
+    const saved = processEnv.OPENSTATUS_FEATURES;
+    try {
+      processEnv.OPENSTATUS_FEATURES = "alerts";
+      await withTestTransaction(async (tx) => {
+        const ctx = { ...teamCtx, db: tx };
+        await expect(create(ctx, ["gcp_me-central1"])).rejects.toThrow(
+          ForbiddenError,
+        );
+
+        const row = await create(ctx, ["ams"]);
+        await expect(
+          updateMonitorSchedulingRegions({
+            ctx,
+            input: {
+              id: row.id,
+              regions: ["ams", "gcp_me-central1"],
+              periodicity: "10m",
+              privateLocations: [],
+            },
+          }),
+        ).rejects.toThrow(ForbiddenError);
+
+        for (let i = 0; i < 20; i++) {
+          const { regions } = pickDefaultRegions(ctx.workspace);
+          expect(regions.some((r) => r.startsWith("gcp_"))).toBe(false);
+        }
+
+        // Enabled via env override
+        processEnv.OPENSTATUS_FEATURES = "alerts,gcp-regions";
+        const gcpRow = await create(ctx, ["gcp_me-central1"]);
+        expect(await storedRegions(tx, gcpRow.id)).toBe("gcp_me-central1");
+      });
+
+      // Enabled for workspace 1 without env override
+      processEnv.OPENSTATUS_FEATURES = "alerts";
+      await withTestTransaction(async (tx) => {
+        const ws1 = await tx
+          .select()
+          .from(workspace)
+          .where(eq(workspace.id, 1))
+          .get();
+        if (!ws1) {
+          throw new Error("Expected seeded workspace 1");
+        }
+        const ctx: ServiceContext = {
+          ...teamCtx,
+          db: tx,
+          workspace: {
+            ...teamCtx.workspace,
+            id: 1,
+          },
+        };
+        const gcpRow = await create(ctx, ["gcp_me-central1"]);
+        expect(await storedRegions(tx, gcpRow.id)).toBe("gcp_me-central1");
+      });
+    } finally {
+      if (saved === undefined) delete processEnv.OPENSTATUS_FEATURES;
+      else processEnv.OPENSTATUS_FEATURES = saved;
+    }
+  });
 });
 
 describe("pausing or deleting a monitor resolves its open outage", () => {
@@ -1866,6 +2153,88 @@ describe("pausing or deleting a monitor resolves its open outage", () => {
       await deleteMonitors({ ctx, input: { ids: [monitorId] } });
 
       await expectAutoResolved(tx, ctx, incidentId);
+    });
+  });
+});
+
+describe("region status rows follow the monitor's regions", () => {
+  async function createWithStatuses(ctx: ServiceContext, tx: DrizzleTx) {
+    const row = await createMonitor({
+      ctx,
+      input: {
+        name: `${TEST_PREFIX}-region-status`,
+        jobType: "http",
+        url: "https://example.com",
+        method: "GET",
+        headers: [],
+        assertions: [],
+        active: true,
+        regions: ["ams", "iad"],
+      },
+    });
+    await tx
+      .insert(monitorStatusTable)
+      .values([
+        { monitorId: row.id, region: "ams", status: "error" },
+        { monitorId: row.id, region: "iad", status: "error" },
+      ])
+      .run();
+    return row;
+  }
+
+  async function statusRegionsOf(tx: DrizzleTx, id: number) {
+    const rows = await tx
+      .select({ region: monitorStatusTable.region })
+      .from(monitorStatusTable)
+      .where(eq(monitorStatusTable.monitorId, id))
+      .all();
+    return rows.map((r) => r.region).sort();
+  }
+
+  test("updateMonitorSchedulingRegions drops the rows of removed regions", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorSchedulingRegions({
+        ctx,
+        input: {
+          id: row.id,
+          regions: ["iad", "gru"],
+          periodicity: "10m",
+          privateLocations: [],
+        },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual(["iad"]);
+    });
+  });
+
+  test("updateMonitorConfig drops the rows of removed regions", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, regions: ["gru"] },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual([]);
+    });
+  });
+
+  test("an update that leaves the regions alone keeps every row", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const row = await createWithStatuses(ctx, tx);
+
+      await updateMonitorConfig({
+        ctx,
+        input: { id: row.id, timeout: 20_000 },
+      });
+
+      expect(await statusRegionsOf(tx, row.id)).toEqual(["ams", "iad"]);
     });
   });
 });

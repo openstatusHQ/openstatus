@@ -28,7 +28,6 @@ import { providerToFunction } from "./utils";
 
 // Stub the methods on the real singletons that alerting.ts reads at call time. Stubbing per-test resolves them to no-op
 // to avoid real HTTP / Tinybird calls and gives a fresh call count each test.
-// biome-ignore lint/suspicious/noExplicitAny: heterogeneous provider stubs
 type AnyStub = MockInstance;
 let stubs: AnyStub[] = [];
 
@@ -48,10 +47,8 @@ let mockEmailSendRecovery: AnyStub;
 let mockEmailSendDegraded: AnyStub;
 let mockSlackSendAlert: AnyStub;
 let mockSlackSendRecovery: AnyStub;
-let mockSlackSendDegraded: AnyStub;
 let mockDiscordSendAlert: AnyStub;
 let mockDiscordSendRecovery: AnyStub;
-let mockDiscordSendDegraded: AnyStub;
 
 // Own workspace + monitors: asserting on "how many notifications fired for this
 // monitor" only holds if no other suite can attach one.
@@ -63,17 +60,16 @@ let noNotifMonitorId: number;
 
 beforeEach(() => {
   stubs = [];
-  // biome-ignore lint/suspicious/noExplicitAny: avoid Tinybird call
   stubs.push(stubPublishAuditLog());
   mockEmailSendAlert = stubSend("email", "sendAlert");
   mockEmailSendRecovery = stubSend("email", "sendRecovery");
   mockEmailSendDegraded = stubSend("email", "sendDegraded");
   mockSlackSendAlert = stubSend("slack", "sendAlert");
   mockSlackSendRecovery = stubSend("slack", "sendRecovery");
-  mockSlackSendDegraded = stubSend("slack", "sendDegraded");
+  stubSend("slack", "sendDegraded");
   mockDiscordSendAlert = stubSend("discord", "sendAlert");
   mockDiscordSendRecovery = stubSend("discord", "sendRecovery");
-  mockDiscordSendDegraded = stubSend("discord", "sendDegraded");
+  stubSend("discord", "sendDegraded");
 });
 
 afterEach(() => {
@@ -308,5 +304,39 @@ describe("triggerNotifications with multiple providers", () => {
     expect(result).toHaveLength(2);
     const providers = result.map((r) => r.provider).sort();
     expect(providers).toEqual(["discord", "slack"]);
+  });
+
+  test("sends to every channel before writing the audit log", async () => {
+    const { id: monitorId } = await createMonitor(workspaceId);
+    for (const provider of ["slack", "discord"] as const) {
+      const { id } = await createNotification(workspaceId, {
+        provider,
+        data: JSON.stringify({ [provider]: "https://example.com/hook" }),
+      });
+      await linkNotificationToMonitor(id, monitorId);
+    }
+    const calls: string[] = [];
+    mockSlackSendAlert.mockImplementation(async () => {
+      calls.push("slack");
+    });
+    mockDiscordSendAlert.mockImplementation(async () => {
+      calls.push("discord");
+    });
+    stubs.push(
+      stubPublishAuditLog(() => {
+        calls.push("audit");
+        return Promise.reject(new Error("tinybird down"));
+      }),
+    );
+
+    const result = await triggerNotifications({
+      monitorId: String(monitorId),
+      notifType: "alert",
+      cronTimestamp: 9100003,
+    });
+
+    expect(result).toHaveLength(2);
+    expect(calls.slice(0, 2).sort()).toEqual(["discord", "slack"]);
+    expect(calls.slice(2)).toEqual(["audit", "audit"]);
   });
 });

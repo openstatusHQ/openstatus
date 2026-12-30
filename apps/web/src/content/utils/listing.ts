@@ -1,13 +1,14 @@
-import { getDocsNodeDescription } from "../docs";
-import { docsHubTitle, docsNavTree, findDocsNode } from "../docs.config";
-import { canonicalUrl, frontmatter } from "../frontmatter";
-import { playTools } from "../play-tools";
+import { getDocsNodeDescription } from "@/content/docs";
+import { docsHubTitle, docsNavTree, findDocsNode } from "@/content/docs.config";
+import { canonicalUrl, frontmatter } from "@/content/frontmatter";
+import { playTools } from "@/content/play-tools";
 import {
   type ContentSection,
   categoriesIndex,
   categorySection,
   sections,
-} from "../sections";
+} from "@/content/sections";
+
 import {
   type MDXData,
   formatDate,

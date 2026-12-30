@@ -1,19 +1,21 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { CustomMDX } from "../../../../content/mdx";
-import { CustomImage } from "../../../../content/mdx-components/custom-image";
-import { sections } from "../../../../content/sections";
-import { getCustomerPages } from "../../../../content/utils";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
-import { getPageMetadata } from "../../../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentLogo } from "@/components/content/listing/box-image";
+import { Prose } from "@/components/content/prose";
+import { CustomMDX } from "@/content/mdx";
+import { sections } from "@/content/sections";
+import { getCustomerPages } from "@/content/utils";
+import { getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDFAQPage,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
 
 export const dynamicParams = false;
 
@@ -64,18 +66,13 @@ export default async function CustomerPage({
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <Prose>
       <JsonLd graph={jsonLDGraph} />
       {page.metadata.image ? (
-        <CustomImage
-          src={page.metadata.image}
-          alt={page.metadata.title}
-          disableZoom
-          className="h-8 w-auto"
-        />
+        <ContentLogo src={page.metadata.image} alt={page.metadata.title} />
       ) : null}
-      <h1>{page.metadata.hero ?? page.metadata.title}</h1>
+      <Text as="h1">{page.metadata.hero ?? page.metadata.title}</Text>
       <CustomMDX source={page.content} />
-    </section>
+    </Prose>
   );
 }

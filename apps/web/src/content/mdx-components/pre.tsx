@@ -1,6 +1,6 @@
 import React from "react";
 
-import { CopyButton } from "../copy-button";
+import { CopyButton } from "@/components/common/copy-button";
 
 function extractTextFromReactNode(node: React.ReactNode): string {
   if (typeof node === "string") {

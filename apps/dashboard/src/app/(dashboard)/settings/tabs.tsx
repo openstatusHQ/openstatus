@@ -1,15 +1,14 @@
 "use client";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 import { SETTINGS_TABS } from "@/config/settings";
 
 export function Tabs() {
   return (
     <NavTabs
-      items={SETTINGS_TABS.map(({ value, label, icon, href }) => ({
+      items={SETTINGS_TABS.map(({ value, label, href }) => ({
         value,
         label,
-        icon,
         href,
       }))}
     />

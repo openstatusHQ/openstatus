@@ -5,7 +5,7 @@ import {
 } from "@openstatus/db/src/schema/page_components/constants";
 import { Settings, Delete } from "@openstatus/icons";
 
-import type { StatusVariant } from "@/components/common/status-dot";
+import type { StatusVariant } from "@/components/common/status/dot";
 import type { FormValues as StatusReportUpdateFormValues } from "@/components/forms/status-report-update/form";
 import { toEntityId } from "@/data/entity-refs.client";
 
@@ -122,14 +122,10 @@ export const getActions = (
 };
 
 export const colors = {
-  resolved:
-    "text-success/80 data-[state=selected]:bg-success/10 data-[state=selected]:text-success",
-  investigating:
-    "text-destructive/80 data-[state=selected]:bg-destructive/10 data-[state=selected]:text-destructive",
-  monitoring:
-    "text-info/80 data-[state=selected]:bg-info/10 data-[state=selected]:text-info",
-  identified:
-    "text-warning/80 data-[state=selected]:bg-warning/10 data-[state=selected]:text-warning",
+  resolved: "text-success data-[state=selected]:bg-success/10",
+  investigating: "text-destructive data-[state=selected]:bg-destructive/10",
+  monitoring: "text-info data-[state=selected]:bg-info/10",
+  identified: "text-warning data-[state=selected]:bg-warning/10",
 } as const satisfies Record<StatusReportStatus, string>;
 
 export const statusVariants = {

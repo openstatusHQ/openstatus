@@ -13,7 +13,7 @@ export const STATUS_PAGE_TABS: {
   label: string;
   icon: IconType;
 }[] = [
-  { value: "status-reports", label: "Status Reports", icon: Report },
+  { value: "status-reports", label: "Status reports", icon: Report },
   { value: "maintenances", label: "Maintenances", icon: Maintenance },
   { value: "subscribers", label: "Subscribers", icon: Team },
   { value: "components", label: "Components", icon: Components },

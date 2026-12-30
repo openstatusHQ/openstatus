@@ -7,7 +7,6 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
@@ -17,7 +16,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -26,7 +25,9 @@ import {
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { errorMessage } from "@/lib/trpc/error";
 
 const RETRY_MIN = 1;
 const RETRY_MAX = 10;
@@ -67,7 +68,7 @@ export function FormRetry({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -78,20 +79,24 @@ export function FormRetry({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="retry-policy">
           <FormCardHeader>
-            <FormCardTitle>Retry Policy</FormCardTitle>
+            <FormCardTitle>Retry policy</FormCardTitle>
             <FormCardDescription>
               Configure the retry policy for your monitor.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="retry"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Retry</FormLabel>
                   <FormControl>
                     <Input
@@ -106,7 +111,7 @@ export function FormRetry({
                   <FormDescription>
                     The retry policy is exponential backoff.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -122,12 +127,12 @@ export function FormRetry({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

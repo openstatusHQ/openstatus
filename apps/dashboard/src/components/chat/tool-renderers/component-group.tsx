@@ -4,7 +4,7 @@ import type {
   ApprovalBefore,
 } from "@openstatus/services/agent-tools";
 
-import type { ChangeRow } from "@/components/common/changes-table";
+import type { ChangeRow } from "@/components/common/table/changes-table";
 
 import { fieldChanges, idRow } from "./before-diff";
 

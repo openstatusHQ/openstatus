@@ -3,55 +3,57 @@
 import { Trend } from "@openstatus/icons";
 import {
   Status,
-  StatusContent,
   StatusDescription,
   StatusHeader,
   StatusTitle,
 } from "@openstatus/ui/components/blocks/status-layout";
-import { Badge } from "@openstatus/ui/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { useExtracted } from "next-intl";
 import { useParams } from "next/navigation";
 import { useQueryStates } from "nuqs";
 import { useMemo } from "react";
 
-import { ButtonBack } from "../../../../../../../components/button/button-back";
-import { ButtonCopyLink } from "../../../../../../../components/button/button-copy-link";
+import { ButtonBack } from "@/components/common/button/back";
+import { ButtonCopyLink } from "@/components/common/button/copy-link";
 import {
   ChartAreaPercentiles,
   ChartAreaPercentilesSkeleton,
-} from "../../../../../../../components/chart/chart-area-percentiles";
+} from "@/components/content/chart/area-percentiles";
 import {
   ChartBarUptime,
   ChartBarUptimeSkeleton,
-} from "../../../../../../../components/chart/chart-bar-uptime";
+} from "@/components/content/chart/bar-uptime";
 import {
   ChartLineRegions,
   ChartLineRegionsSkeleton,
-} from "../../../../../../../components/chart/chart-line-regions";
-import { useStatusPage } from "../../../../../../../components/status-page/floating-button";
-import { StatusBlankMonitors } from "../../../../../../../components/status-page/status-blank";
+} from "@/components/content/chart/line-regions";
+import { PageToolbar } from "@/components/content/layout/page-shell";
+import { StatusBlankMonitors } from "@/components/content/status/blank";
+import { StatusContentStack } from "@/components/content/status/blocks";
 import {
   StatusChartContent,
   StatusChartDescription,
   StatusChartHeader,
   StatusChartTitle,
-} from "../../../../../../../components/status-page/status-charts";
+} from "@/components/content/status/charts";
 import {
   StatusMonitorTabs,
   StatusMonitorTabsContent,
   StatusMonitorTabsList,
   StatusMonitorTabsTrigger,
+  StatusMonitorTabsTriggerBadge,
   StatusMonitorTabsTriggerLabel,
   StatusMonitorTabsTriggerValue,
   StatusMonitorTabsTriggerValueSkeleton,
-} from "../../../../../../../components/status-page/status-monitor-tabs";
+} from "@/components/content/status/monitor-tabs";
+import { useStatusPage } from "@/components/status-page/floating-button";
 import {
   formatMillisecondsRange,
   formatNumber,
   formatPercentage,
-} from "../../../../../../../lib/formatter";
-import { useTRPC } from "../../../../../../../lib/trpc/client";
+} from "@/lib/formatter";
+import { useTRPC } from "@/lib/trpc/client";
+
 import { searchParamsParsers } from "./search-params";
 
 export default function Page() {
@@ -224,18 +226,18 @@ export default function Page() {
         <StatusTitle>{tempMonitor?.name}</StatusTitle>
         <StatusDescription>{tempMonitor?.description}</StatusDescription>
       </StatusHeader>
-      <StatusContent className="flex flex-col gap-6">
-        <div className="flex w-full flex-row items-center justify-between gap-2 py-0.5">
+      <StatusContentStack gap="6">
+        <PageToolbar>
           <ButtonBack href="./" />
           <ButtonCopyLink />
-        </div>
+        </PageToolbar>
         <StatusMonitorTabs
           defaultValue={tab}
           onValueChange={(value) =>
             setSearchParams({ tab: value as "global" | "region" | "uptime" })
           }
         >
-          <StatusMonitorTabsList className="grid grid-cols-3">
+          <StatusMonitorTabsList cols="3">
             <StatusMonitorTabsTrigger value="global">
               <StatusMonitorTabsTriggerLabel>
                 {t("Global Latency")}
@@ -245,9 +247,9 @@ export default function Page() {
               ) : (
                 <StatusMonitorTabsTriggerValue>
                   {p75Range}{" "}
-                  <Badge variant="outline" className="py-px text-[10px]">
+                  <StatusMonitorTabsTriggerBadge>
                     p75
-                  </Badge>
+                  </StatusMonitorTabsTriggerBadge>
                 </StatusMonitorTabsTriggerValue>
               )}
             </StatusMonitorTabsTrigger>
@@ -262,12 +264,9 @@ export default function Page() {
                   {(tempMonitor?.regions.length ?? 0) +
                     (tempMonitor?.privateLocationCount ?? 0)}{" "}
                   {t("regions")}{" "}
-                  <Badge
-                    variant="outline"
-                    className="py-px font-mono text-[10px]"
-                  >
-                    {slowestRegion} <Trend className="size-3" />
-                  </Badge>
+                  <StatusMonitorTabsTriggerBadge mono>
+                    {slowestRegion} <Trend />
+                  </StatusMonitorTabsTriggerBadge>
                 </StatusMonitorTabsTriggerValue>
               )}
             </StatusMonitorTabsTrigger>
@@ -280,9 +279,9 @@ export default function Page() {
               ) : (
                 <StatusMonitorTabsTriggerValue>
                   {uptimePercentage}{" "}
-                  <Badge variant="outline" className="py-px text-[10px]">
+                  <StatusMonitorTabsTriggerBadge>
                     {totalChecks} {t("checks")}
-                  </Badge>
+                  </StatusMonitorTabsTriggerBadge>
                 </StatusMonitorTabsTriggerValue>
               )}
             </StatusMonitorTabsTrigger>
@@ -298,11 +297,10 @@ export default function Page() {
                 </StatusChartDescription>
               </StatusChartHeader>
               {isLoading ? (
-                <ChartAreaPercentilesSkeleton className="h-[250px]" />
+                <ChartAreaPercentilesSkeleton height="lg" />
               ) : (
                 <ChartAreaPercentiles
-                  className="h-[250px]"
-                  legendClassName="justify-start pt-1 ps-1"
+                  height="lg"
                   legendVerticalAlign="top"
                   xAxisHide={false}
                   data={globalLatencyData}
@@ -322,10 +320,10 @@ export default function Page() {
                 </StatusChartDescription>
               </StatusChartHeader>
               {isLoading ? (
-                <ChartLineRegionsSkeleton className="h-[250px]" />
+                <ChartLineRegionsSkeleton height="lg" />
               ) : (
                 <ChartLineRegions
-                  className="h-[250px]"
+                  height="lg"
                   data={regionLatencyData}
                   defaultRegions={tempMonitor?.regions}
                 />
@@ -341,14 +339,14 @@ export default function Page() {
                 </StatusChartDescription>
               </StatusChartHeader>
               {isLoading ? (
-                <ChartBarUptimeSkeleton className="h-[250px]" />
+                <ChartBarUptimeSkeleton height="lg" />
               ) : (
-                <ChartBarUptime className="h-[250px]" data={uptimeData} />
+                <ChartBarUptime height="lg" data={uptimeData} />
               )}
             </StatusChartContent>
           </StatusMonitorTabsContent>
         </StatusMonitorTabs>
-      </StatusContent>
+      </StatusContentStack>
     </Status>
   );
 }

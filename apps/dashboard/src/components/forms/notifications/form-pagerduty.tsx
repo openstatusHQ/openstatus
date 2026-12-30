@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PagerDutySchema } from "@openstatus/notification-pagerduty";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
@@ -13,7 +14,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { parseAsString, useQueryState } from "nuqs";
@@ -25,9 +25,11 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -43,12 +45,11 @@ export function FormPagerDuty({
   monitors,
   defaultValues,
   onSubmit,
-  className,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const [searchConfig] = useQueryState("config", parseAsString);
   console.log(searchConfig);
@@ -146,12 +147,8 @@ export function FormPagerDuty({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -159,7 +156,7 @@ export function FormPagerDuty({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -184,16 +181,16 @@ export function FormPagerDuty({
               </FormItem>
             )}
           />
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
-          </div>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -207,17 +204,10 @@ export function FormPagerDuty({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />
@@ -227,7 +217,7 @@ export function FormPagerDuty({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

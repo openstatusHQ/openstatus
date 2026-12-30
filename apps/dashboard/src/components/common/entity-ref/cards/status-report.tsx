@@ -4,16 +4,15 @@ import {
   EntityCard,
   EntityCardContent,
   EntityCardRow,
-} from "@/components/common/entity-card";
-import { entityKinds } from "@/data/entity-refs.client";
-import { useTRPC } from "@/lib/trpc/client";
-
+} from "@/components/common/entity-ref/entity-card";
 import {
   EntityRefFallback,
   EntityRefHeader,
   RelativeTime,
   lookupOptions,
-} from "../parts";
+} from "@/components/common/entity-ref/parts";
+import { entityKinds } from "@/data/entity-refs.client";
+import { useTRPC } from "@/lib/trpc/client";
 
 export function StatusReportCard({ id }: { id: number }) {
   const trpc = useTRPC();

@@ -26,6 +26,14 @@ import {
   Server,
   Speed,
 } from "@openstatus/icons";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import {
+  VariableInput,
+  VariableTextarea,
+} from "@openstatus/ui/components/custom/variable-suggestions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,35 +57,30 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
-import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
-import { cn } from "@openstatus/ui/lib/utils";
 import {
   HEARTBEAT_GRACE_RANGE,
   HEARTBEAT_PERIOD_RANGE,
+  hasVariable,
   headerPairSchema,
 } from "@openstatus/utils";
+import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { useEffect, useState, useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -87,9 +90,35 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import {
+  FormCardItem,
+  FormRoot,
+  SelectTriggerFull,
+} from "@/components/content/form/layout";
+import {
+  ErrorOutput,
+  FormItemPlaced,
+  LineBreak,
+  SelectTriggerCompact,
+} from "@/components/content/form/monitor";
+import {
+  FormCheckLine,
+  FormCheckLineItem,
+  FormHint,
+  FormHintList,
+  FormRadioCard,
+  FormRadioCardInput,
+  FormRadioCardLabel,
+  FormRadioCards,
+  FormRadioCardsContact,
+} from "@/components/content/form/parts";
+import { variableSuggestions } from "@/lib/environment-variable-suggestions";
+import { monitorVariableWarnings } from "@/lib/environment-variable-warnings";
+import { useTRPC } from "@/lib/trpc/client";
 
 import { HeartbeatDurationInput } from "./heartbeat-duration-input";
+import { VariableWarning, VariablesLink } from "./variable-warning";
 
 const TYPES = ["http", "tcp", "dns", "icmp", "grpc", "heartbeat"] as const;
 const GRPC_TLS_LABELS = {
@@ -144,6 +173,17 @@ const schema = z
           path: ["url"],
           message: "URL is required",
         });
+      } else if (
+        values.type === "http" &&
+        !hasVariable(values.url) &&
+        !z.url().safeParse(values.url).success
+      ) {
+        // the field is type="text", so the browser no longer checks it
+        ctx.addIssue({
+          code: "custom",
+          path: ["url"],
+          message: "Please enter a valid URL",
+        });
       }
       return;
     }
@@ -163,6 +203,22 @@ const schema = z
   });
 
 type FormValues = z.input<typeof schema>;
+
+function CreateVariableLink() {
+  return (
+    <Link href="/environment-variables" target="_blank" rel="noreferrer">
+      Create an environment variable
+    </Link>
+  );
+}
+
+function VariableHint() {
+  return (
+    <FormDescription>
+      Use {"{{KEY}}"} to insert an <VariablesLink />.
+    </FormDescription>
+  );
+}
 
 export function FormGeneral({
   defaultValues,
@@ -208,6 +264,25 @@ export function FormGeneral({
   const [isPending, startTransition] = useTransition();
   const watchType = form.watch("type");
   const watchMethod = form.watch("method");
+  const trpc = useTRPC();
+  const { data: variables, isLoading: variablesLoading } = useQuery(
+    trpc.environmentVariable.list.queryOptions(),
+  );
+  const variableProps = {
+    suggestions: variableSuggestions(variables),
+    loading: variablesLoading,
+    emptyFooter: <CreateVariableLink />,
+  };
+  const variableWarnings = monitorVariableWarnings(
+    {
+      type: watchType,
+      method: watchMethod,
+      url: form.watch("url"),
+      headers: form.watch("headers"),
+      body: form.watch("body"),
+    },
+    variables,
+  );
   // Each type has its own reference page; only http and dns support assertions.
   const referenceUrl = `https://www.openstatus.dev/docs/reference/${watchType ?? "http"}-monitor/`;
   const hasAssertions = watchType === "http" || watchType === "dns";
@@ -305,20 +380,24 @@ export function FormGeneral({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="monitor-configuration">
           <FormCardHeader>
-            <FormCardTitle>Monitor Configuration</FormCardTitle>
+            <FormCardTitle>Monitor configuration</FormCardTitle>
             <FormCardDescription>
               Configure your monitor settings and endpoints.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="name"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input placeholder="OpenStatus API" {...field} />
@@ -327,16 +406,15 @@ export function FormGeneral({
                   <FormDescription>
                     Internal name to identify the monitor in the dashboard.
                   </FormDescription>
-                </FormItem>
+                </FormCardItem>
               )}
             />
             <FormField
               control={form.control}
               name="active"
               render={({ field }) => (
-                <FormItem className="sm:pt-5.5">
-                  {/* pt = label height + gap, so the checkbox sits on the input line */}
-                  <div className="flex items-center gap-2 sm:h-9">
+                <FormCheckLineItem>
+                  <FormCheckLine>
                     <FormControl>
                       <Checkbox
                         checked={field.value}
@@ -344,9 +422,9 @@ export function FormGeneral({
                       />
                     </FormControl>
                     <FormLabel>Active</FormLabel>
-                  </div>
+                  </FormCheckLine>
                   <FormDescription>Uncheck to pause checks.</FormDescription>
-                </FormItem>
+                </FormCheckLineItem>
               )}
             />
           </FormCardContent>
@@ -357,42 +435,35 @@ export function FormGeneral({
               name="type"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Monitoring Type</FormLabel>
+                  <FormLabel>Monitoring type</FormLabel>
                   <FormControl>
-                    <RadioGroup
+                    <FormRadioCards
+                      cols="6"
                       onValueChange={field.onChange}
                       defaultValue={field.value}
-                      className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"
                       disabled={!!defaultValues?.type}
                     >
                       {typeOptions.map((type) => {
                         return (
                           <Tooltip key={type.value}>
                             <TooltipTrigger asChild>
-                              <FormItem
-                                className={cn(
-                                  "border-input has-aria-[invalid=true]:border-destructive has-data-[state=checked]:border-primary/50 has-focus-visible:border-ring has-focus-visible:ring-ring/50 relative flex cursor-pointer flex-row items-center gap-3 rounded-md border px-2 py-3 text-center shadow-xs transition-[color,box-shadow] outline-none has-focus-visible:ring-[3px]",
-                                  defaultValues &&
-                                    defaultValues.type !== type.value &&
-                                    "pointer-events-none opacity-50",
-                                )}
+                              <FormRadioCard
+                                dimmed={
+                                  !!defaultValues &&
+                                  defaultValues.type !== type.value
+                                }
                               >
                                 <FormControl>
-                                  <RadioGroupItem
+                                  <FormRadioCardInput
                                     value={type.value}
-                                    className="sr-only"
                                     disabled={!!defaultValues?.type}
                                   />
                                 </FormControl>
-                                <type.icon
-                                  className="text-muted-foreground shrink-0"
-                                  size={16}
-                                  aria-hidden="true"
-                                />
-                                <FormLabel className="text-foreground cursor-pointer text-xs leading-none font-medium after:absolute after:inset-0">
+                                <Icon icon={type.icon} tone="muted" />
+                                <FormRadioCardLabel>
                                   {type.label}
-                                </FormLabel>
-                              </FormItem>
+                                </FormRadioCardLabel>
+                              </FormRadioCard>
                             </TooltipTrigger>
                             <TooltipContent>
                               Monitor type cannot be changed after creation.
@@ -400,11 +471,10 @@ export function FormGeneral({
                           </Tooltip>
                         );
                       })}
-                      <div className="text-muted-foreground col-span-full text-xs">
-                        Missing a type?{" "}
-                        <a href="mailto:ping@openstatus.dev">Contact us</a>
-                      </div>
-                    </RadioGroup>
+                      <FormRadioCardsContact>
+                        Missing a type?
+                      </FormRadioCardsContact>
+                    </FormRadioCards>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -414,8 +484,8 @@ export function FormGeneral({
           {watchType ? <FormCardSeparator /> : null}
           {watchType === "http" && (
             <>
-              <FormCardContent className="grid grid-cols-4 gap-4">
-                <div className="col-span-1">
+              <FormCardContent grid="fixed-4">
+                <GridItem span="1">
                   <FormField
                     control={form.control}
                     name="method"
@@ -427,9 +497,9 @@ export function FormGeneral({
                           defaultValue={field.value}
                         >
                           <FormControl>
-                            <SelectTrigger className="w-full">
+                            <SelectTriggerFull>
                               <SelectValue placeholder="Select a method" />
-                            </SelectTrigger>
+                            </SelectTriggerFull>
                           </FormControl>
                           <SelectContent>
                             {monitorMethods.map((method) => (
@@ -443,8 +513,8 @@ export function FormGeneral({
                       </FormItem>
                     )}
                   />
-                </div>
-                <div className="col-span-3">
+                </GridItem>
+                <GridItem span="3">
                   <FormField
                     control={form.control}
                     name="url"
@@ -452,42 +522,49 @@ export function FormGeneral({
                       <FormItem>
                         <FormLabel>URL</FormLabel>
                         <FormControl>
-                          <Input
+                          <VariableInput
                             placeholder="https://openstatus.dev"
-                            type="url"
+                            // always text: a type that flips to "text" once a placeholder exists resets the caret mid-edit
+                            inputMode="url"
+                            {...variableProps}
                             {...field}
                           />
                         </FormControl>
                         <FormMessage />
+                        <VariableHint />
                       </FormItem>
                     )}
                   />
-                </div>
-                <FormItem className="col-span-full">
-                  <FormLabel>Request Headers</FormLabel>
+                </GridItem>
+                <FormCardItem span="full">
+                  <FormLabel>Request headers</FormLabel>
                   {headerFields.map((row, index) => (
-                    <div key={row.id} className="grid gap-2 sm:grid-cols-5">
+                    <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                       <FormField
                         control={form.control}
                         name={`headers.${index}.key`}
                         render={({ field }) => (
-                          <FormItem className="col-span-2">
+                          <FormCardItem span="2">
                             <FormControl>
                               <Input placeholder="Key" {...field} />
                             </FormControl>
                             <FormMessage />
-                          </FormItem>
+                          </FormCardItem>
                         )}
                       />
                       <FormField
                         control={form.control}
                         name={`headers.${index}.value`}
                         render={({ field }) => (
-                          <FormItem className="col-span-2">
+                          <FormCardItem span="2">
                             <FormControl>
-                              <Input placeholder="Value" {...field} />
+                              <VariableInput
+                                placeholder="Value"
+                                {...variableProps}
+                                {...field}
+                              />
                             </FormControl>
-                          </FormItem>
+                          </FormCardItem>
                         )}
                       />
                       <Button
@@ -499,9 +576,9 @@ export function FormGeneral({
                       >
                         <Close />
                       </Button>
-                    </div>
+                    </Grid>
                   ))}
-                  <div>
+                  <Stack direction="row">
                     <Button
                       size="sm"
                       variant="outline"
@@ -509,41 +586,42 @@ export function FormGeneral({
                       onClick={() => appendHeader({ key: "", value: "" })}
                     >
                       <Add />
-                      Add Header
+                      Add header
                     </Button>
-                  </div>
-                </FormItem>
+                  </Stack>
+                  <VariableHint />
+                </FormCardItem>
                 {["POST", "PUT", "PATCH", "DELETE"].includes(watchMethod) && (
                   <FormField
                     control={form.control}
                     name="body"
                     render={({ field }) => (
-                      <FormItem className="col-span-full">
+                      <FormCardItem span="full">
                         <FormLabel>Body</FormLabel>
                         <FormControl>
-                          <Textarea {...field} />
+                          <VariableTextarea {...variableProps} {...field} />
                         </FormControl>
-                        <FormDescription>Write your payload</FormDescription>
+                        <FormDescription>
+                          Write your payload. Use {"{{KEY}}"} to insert an{" "}
+                          <VariablesLink />.
+                        </FormDescription>
                         <FormMessage />
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                 )}
               </FormCardContent>
               <FormCardSeparator />
               <FormCardContent>
-                <FormItem className="col-span-full">
+                <FormCardItem span="full">
                   <FormLabel>Assertions</FormLabel>
                   <FormDescription>
                     Validate the response to ensure your service is working as
-                    expected. <br />
+                    expected. <LineBreak />
                     Add body, header, or status assertions.
                   </FormDescription>
                   {assertionFields.map((assertion, index) => (
-                    <div
-                      key={assertion.id}
-                      className="grid gap-2 sm:grid-cols-6"
-                    >
+                    <Grid key={assertion.id} cols={{ sm: "6" }} gap="2">
                       <FormField
                         control={form.control}
                         name={`assertions.${index}.type`}
@@ -554,15 +632,14 @@ export function FormGeneral({
                               onValueChange={field.onChange}
                               disabled={true}
                             >
-                              <SelectTrigger
+                              <SelectTriggerFull
                                 aria-invalid={
                                   !!form.formState.errors.assertions?.[index]
                                     ?.type
                                 }
-                                className="w-full"
                               >
                                 <SelectValue placeholder="Select type" />
-                              </SelectTrigger>
+                              </SelectTriggerFull>
                               <SelectContent>
                                 {HTTP_ASSERTION_TYPES.map((type) => (
                                   <SelectItem key={type} value={type}>
@@ -583,11 +660,9 @@ export function FormGeneral({
                               value={field.value}
                               onValueChange={field.onChange}
                             >
-                              <SelectTrigger className="w-full min-w-16">
-                                <span className="truncate">
-                                  <SelectValue placeholder="Select compare" />
-                                </span>
-                              </SelectTrigger>
+                              <SelectTriggerCompact>
+                                <SelectValue placeholder="Select compare" />
+                              </SelectTriggerCompact>
                               <SelectContent>
                                 {assertion.type === "status"
                                   ? Object.entries(numberCompareDictionary).map(
@@ -618,7 +693,6 @@ export function FormGeneral({
                             <FormItem>
                               <Input
                                 placeholder="Header key"
-                                className="w-full"
                                 {...field}
                                 value={field.value as string}
                               />
@@ -634,7 +708,6 @@ export function FormGeneral({
                           <FormItem>
                             <Input
                               placeholder="Target value"
-                              className="w-full"
                               type={
                                 assertion.type === "status" ? "number" : "text"
                               }
@@ -656,13 +729,14 @@ export function FormGeneral({
                         size="icon"
                         variant="ghost"
                         type="button"
+                        aria-label="Remove assertion"
                         onClick={() => removeAssertion(index)}
                       >
                         <Close />
                       </Button>
-                    </div>
+                    </Grid>
                   ))}
-                  <div className="flex flex-wrap gap-2">
+                  <Stack direction="row" wrap gap="2">
                     <Button
                       size="sm"
                       variant="outline"
@@ -677,7 +751,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Status Assertion
+                      Add status assertion
                     </Button>
                     <Button
                       size="sm"
@@ -694,7 +768,7 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Header Assertion
+                      Add header assertion
                     </Button>
                     <Button
                       size="sm"
@@ -710,58 +784,63 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add Body Assertion
+                      Add body assertion
                     </Button>
-                  </div>
-                </FormItem>
+                  </Stack>
+                </FormCardItem>
               </FormCardContent>
             </>
           )}
           {watchType === "tcp" && (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               <FormField
                 control={form.control}
                 name="url"
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Host:Port</FormLabel>
                     <FormControl>
-                      <Input placeholder="127.0.0.0.1:8080" {...field} />
+                      <VariableInput
+                        placeholder="127.0.0.0.1:8080"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The input supports both IPv4 addresses and IPv6 addresses.
                     </FormDescription>
-                  </FormItem>
+                    <VariableHint />
+                  </FormCardItem>
                 )}
               />
-              <div className="text-muted-foreground col-span-full text-sm">
+              <FormHint>
                 Examples:
-                <ul className="list-inside list-disc">
-                  <li>
+                <FormHintList>
+                  <Text as="li">
                     Domain:{" "}
-                    <span className="text-foreground font-mono">
+                    <Text tone="foreground" font="mono">
                       openstatus.dev:443
-                    </span>
-                  </li>
-                  <li>
+                    </Text>
+                  </Text>
+                  <Text as="li">
                     IPv4:{" "}
-                    <span className="text-foreground font-mono">
+                    <Text tone="foreground" font="mono">
                       192.168.1.1:443
-                    </span>
-                  </li>
-                  <li>
+                    </Text>
+                  </Text>
+                  <Text as="li">
                     IPv6:{" "}
-                    <span className="text-foreground font-mono">
+                    <Text tone="foreground" font="mono">
                       [2001:db8:85a3:8d3:1319:8a2e:370:7348]:443
-                    </span>
-                  </li>
-                </ul>
-              </div>
+                    </Text>
+                  </Text>
+                </FormHintList>
+              </FormHint>
             </FormCardContent>
           )}
           {watchType === "heartbeat" && (
-            <FormCardContent className="grid gap-4 sm:grid-cols-2">
+            <FormCardContent grid="2">
               <FormField
                 control={form.control}
                 name="heartbeatPeriod"
@@ -799,72 +878,84 @@ export function FormGeneral({
                 )}
               />
               {defaultValues?.type ? null : (
-                <div className="text-muted-foreground col-span-full text-sm">
+                <FormHint>
                   Your job pings a unique URL when it finishes. You get it right
                   after creating the monitor. Alerts start after the first ping.
-                </div>
+                </FormHint>
               )}
             </FormCardContent>
           )}
           {watchType === "icmp" && (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               <FormField
                 control={form.control}
                 name="url"
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Host</FormLabel>
                     <FormControl>
-                      <Input placeholder="1.1.1.1" {...field} />
+                      <VariableInput
+                        placeholder="1.1.1.1"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The host to ping. Supports a domain, IPv4, or IPv6 address
                       (no port).
                     </FormDescription>
-                  </FormItem>
+                    <VariableHint />
+                  </FormCardItem>
                 )}
               />
-              <div className="text-muted-foreground col-span-full text-sm">
+              <FormHint>
                 Examples:
-                <ul className="list-inside list-disc">
-                  <li>
+                <FormHintList>
+                  <Text as="li">
                     Domain:{" "}
-                    <span className="text-foreground font-mono">
+                    <Text tone="foreground" font="mono">
                       openstatus.dev
-                    </span>
-                  </li>
-                  <li>
+                    </Text>
+                  </Text>
+                  <Text as="li">
                     IPv4:{" "}
-                    <span className="text-foreground font-mono">1.1.1.1</span>
-                  </li>
-                  <li>
+                    <Text tone="foreground" font="mono">
+                      1.1.1.1
+                    </Text>
+                  </Text>
+                  <Text as="li">
                     IPv6:{" "}
-                    <span className="text-foreground font-mono">
+                    <Text tone="foreground" font="mono">
                       2001:4860:4860::8888
-                    </span>
-                  </li>
-                </ul>
-              </div>
+                    </Text>
+                  </Text>
+                </FormHintList>
+              </FormHint>
             </FormCardContent>
           )}
           {watchType === "grpc" && (
-            <FormCardContent className="grid gap-4 sm:grid-cols-3">
+            <FormCardContent grid="3">
               <FormField
                 control={form.control}
                 name="url"
                 render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
+                  <FormCardItem span="sm:2">
                     <FormLabel>Host:Port</FormLabel>
                     <FormControl>
-                      <Input placeholder="api.example.com:443" {...field} />
+                      <VariableInput
+                        placeholder="api.example.com:443"
+                        {...variableProps}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                     <FormDescription>
                       The gRPC target. A port is required; bracket IPv6
                       addresses.
                     </FormDescription>
-                  </FormItem>
+                    <VariableHint />
+                  </FormCardItem>
                 )}
               />
               <FormField
@@ -878,9 +969,9 @@ export function FormGeneral({
                       value={field.value ?? "tls"}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full">
+                        <SelectTriggerFull>
                           <SelectValue />
-                        </SelectTrigger>
+                        </SelectTriggerFull>
                       </FormControl>
                       <SelectContent>
                         {grpcTlsModes.map((mode) => (
@@ -898,7 +989,7 @@ export function FormGeneral({
                 control={form.control}
                 name="grpcService"
                 render={({ field }) => (
-                  <FormItem className="col-span-full">
+                  <FormCardItem span="full">
                     <FormLabel>Service</FormLabel>
                     <FormControl>
                       <Input
@@ -914,34 +1005,38 @@ export function FormGeneral({
                       service name, not a method path: entering
                       grpc.health.v1.Health itself returns SERVICE_UNKNOWN.
                     </FormDescription>
-                  </FormItem>
+                  </FormCardItem>
                 )}
               />
-              <FormItem className="col-span-full">
+              <FormCardItem span="full">
                 <FormLabel>Metadata</FormLabel>
                 {headerFields.map((row, index) => (
-                  <div key={row.id} className="grid gap-2 sm:grid-cols-5">
+                  <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                     <FormField
                       control={form.control}
                       name={`headers.${index}.key`}
                       render={({ field }) => (
-                        <FormItem className="col-span-2">
+                        <FormCardItem span="2">
                           <FormControl>
                             <Input placeholder="Key" {...field} />
                           </FormControl>
                           <FormMessage />
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                     <FormField
                       control={form.control}
                       name={`headers.${index}.value`}
                       render={({ field }) => (
-                        <FormItem className="col-span-2">
+                        <FormCardItem span="2">
                           <FormControl>
-                            <Input placeholder="Value" {...field} />
+                            <VariableInput
+                              placeholder="Value"
+                              {...variableProps}
+                              {...field}
+                            />
                           </FormControl>
-                        </FormItem>
+                        </FormCardItem>
                       )}
                     />
                     <Button
@@ -953,9 +1048,9 @@ export function FormGeneral({
                     >
                       <Close />
                     </Button>
-                  </div>
+                  </Grid>
                 ))}
-                <div>
+                <Stack direction="row">
                   <Button
                     size="sm"
                     variant="outline"
@@ -963,66 +1058,69 @@ export function FormGeneral({
                     onClick={() => appendHeader({ key: "", value: "" })}
                   >
                     <Add />
-                    Add Metadata
+                    Add metadata
                   </Button>
-                </div>
+                </Stack>
                 <FormDescription>
                   Sent with the health check request, commonly for
-                  authentication.
+                  authentication. Use {"{{KEY}}"} in a value to insert an{" "}
+                  <VariablesLink />.
                 </FormDescription>
-              </FormItem>
+              </FormCardItem>
             </FormCardContent>
           )}
           {watchType === "dns" && (
             <>
-              <FormCardContent className="grid gap-4 sm:grid-cols-3">
+              <FormCardContent grid="3">
                 <FormField
                   control={form.control}
                   name="url"
                   render={({ field }) => (
-                    <FormItem className="sm:col-span-2">
+                    <FormCardItem span="sm:2">
                       <FormLabel>URI</FormLabel>
                       <FormControl>
-                        <Input placeholder="openstatus.dev" {...field} />
+                        <VariableInput
+                          placeholder="openstatus.dev"
+                          {...variableProps}
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                       <FormDescription>
                         The input supports both domain names and URIs.
                       </FormDescription>
-                    </FormItem>
+                      <VariableHint />
+                    </FormCardItem>
                   )}
                 />
               </FormCardContent>
               <FormCardSeparator />
               <FormCardContent>
-                <FormItem className="col-span-full">
+                <FormCardItem span="full">
                   <FormLabel>Assertions</FormLabel>
                   <FormDescription>
                     Validate the response to ensure your service is working as
-                    expected. <br />
+                    expected. <LineBreak />
                     Add DNS record assertions.
                   </FormDescription>
                   {assertionFields.map((assertion, index) => (
-                    <div
-                      key={assertion.id}
-                      className="grid gap-2 sm:grid-cols-6"
-                    >
+                    <Grid key={assertion.id} cols={{ sm: "6" }} gap="2">
                       <FormField
                         control={form.control}
                         name={`assertions.${index}.type`}
                         defaultValue={"dnsRecord"}
                         render={({ field }) => (
-                          <FormItem className="hidden">
+                          <FormItemPlaced placement="hidden">
                             <Select
                               value={field.value}
                               onValueChange={field.onChange}
                               disabled
                             >
-                              <SelectTrigger className="w-full">
+                              <SelectTriggerFull>
                                 <SelectValue placeholder="Select type" />
-                              </SelectTrigger>
+                              </SelectTriggerFull>
                             </Select>
-                          </FormItem>
+                          </FormItemPlaced>
                         )}
                       />
                       <FormField
@@ -1034,15 +1132,14 @@ export function FormGeneral({
                               value={field.value as string}
                               onValueChange={field.onChange}
                             >
-                              <SelectTrigger
+                              <SelectTriggerFull
                                 aria-invalid={
                                   !!form.formState.errors.assertions?.[index]
                                     ?.type
                                 }
-                                className="w-full"
                               >
                                 <SelectValue placeholder="Select type" />
-                              </SelectTrigger>
+                              </SelectTriggerFull>
                               <SelectContent>
                                 {DNS_ASSERTION_TYPES.map((type) => (
                                   <SelectItem key={type} value={type}>
@@ -1063,11 +1160,9 @@ export function FormGeneral({
                               value={field.value}
                               onValueChange={field.onChange}
                             >
-                              <SelectTrigger className="w-full min-w-16">
-                                <span className="truncate">
-                                  <SelectValue placeholder="Select compare" />
-                                </span>
-                              </SelectTrigger>
+                              <SelectTriggerCompact>
+                                <SelectValue placeholder="Select compare" />
+                              </SelectTriggerCompact>
                               <SelectContent>
                                 {Object.entries(recordCompareDictionary).map(
                                   ([key, value]) => (
@@ -1090,7 +1185,6 @@ export function FormGeneral({
                             <FormItem>
                               <Input
                                 placeholder="Header key"
-                                className="w-full"
                                 {...field}
                                 value={field.value as string}
                               />
@@ -1106,7 +1200,6 @@ export function FormGeneral({
                           <FormItem>
                             <Input
                               placeholder="Target value"
-                              className="w-full"
                               type={
                                 assertion.type === "status" ? "number" : "text"
                               }
@@ -1128,13 +1221,14 @@ export function FormGeneral({
                         size="icon"
                         variant="ghost"
                         type="button"
+                        aria-label="Remove assertion"
                         onClick={() => removeAssertion(index)}
                       >
                         <Close />
                       </Button>
-                    </div>
+                    </Grid>
                   ))}
-                  <div className="flex flex-wrap gap-2">
+                  <Stack direction="row" wrap gap="2">
                     <Button
                       size="sm"
                       variant="outline"
@@ -1150,18 +1244,19 @@ export function FormGeneral({
                       }
                     >
                       <Add />
-                      Add DNS Record Assertion
+                      Add DNS record assertion
                     </Button>
-                  </div>
-                </FormItem>
+                  </Stack>
+                </FormCardItem>
               </FormCardContent>
             </>
           )}
+          <VariableWarning warnings={variableWarnings} idPrefix="monitor" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}
               <Link href={referenceUrl} rel="noreferrer" target="_blank">
-                Monitor Type
+                monitor type
               </Link>
               {hasAssertions && (
                 <>
@@ -1181,7 +1276,7 @@ export function FormGeneral({
                 ? " openstatus never calls your job: it waits for its pings."
                 : " We test your endpoint before saving the monitor."}
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending || disabled}>
+            <Button size="sm" type="submit" disabled={isPending || disabled}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>
@@ -1195,9 +1290,7 @@ export function FormGeneral({
                 failed. Do you want to save the monitor anyway?
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <div className="border-destructive/20 bg-destructive/10 max-h-48 overflow-auto rounded-md border p-2 whitespace-pre">
-              <p className="text-destructive font-mono text-sm">{error}</p>
-            </div>
+            <ErrorOutput>{error}</ErrorOutput>
             <AlertDialogFooter>
               <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
               <AlertDialogAction
@@ -1216,7 +1309,7 @@ export function FormGeneral({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

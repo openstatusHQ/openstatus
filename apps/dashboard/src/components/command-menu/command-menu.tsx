@@ -1,37 +1,34 @@
 "use client";
 
-import { Close, Search } from "@openstatus/icons";
 import {
   Command,
   CommandEmpty,
-  CommandList,
   CommandLoading,
 } from "@openstatus/ui/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from "@openstatus/ui/components/ui/dialog";
-import { Command as CommandPrimitive } from "cmdk";
+import { Dialog } from "@openstatus/ui/components/ui/dialog";
 import { useTheme } from "next-themes";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 
-import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
-import { FormSheetStatusReportUpdateCreate } from "@/components/forms/status-report-update/sheet-create";
-import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
-import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
-import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
+import {
+  CommandPaletteContent,
+  CommandPaletteInput,
+  CommandPaletteInputRow,
+  CommandPaletteList,
+  CommandPaletteScope,
+} from "@/components/content/nav/command-palette";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
 import { scrollToHash } from "@/hooks/use-scroll-to-hash";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
+import { CommandSheets } from "./command-sheets";
 import { GroupView } from "./group-view";
 import { currentPageGroup } from "./groups/current-page";
 import {
   incidentsGroup,
   maintenancesGroup,
   monitorsGroup,
+  playbooksGroup,
   statusPagesGroup,
   statusReportsGroup,
   workspacesGroup,
@@ -147,7 +144,7 @@ export function CommandMenu() {
 
   const groups: CommandMenuGroup[] = page
     ? page.type === "monitor"
-      ? monitorScopeGroups(page)
+      ? monitorScopeGroups({ page, monitors: data.monitors })
       : page.type === "incident"
         ? incidentScopeGroups({
             page,
@@ -170,8 +167,9 @@ export function CommandMenu() {
         statusPagesGroup(data.statusPages),
         statusReportsGroup(data.sortedStatusReports),
         maintenancesGroup(data.sortedMaintenances, data.pageTitleById),
+        playbooksGroup(data.playbooks),
         navigationGroup(),
-        createGroup(),
+        createGroup(data.features),
         settingsGroup(),
         workspacesGroup(data.otherWorkspaces, switchWorkspace),
         helpGroup(() => {
@@ -181,22 +179,16 @@ export function CommandMenu() {
         ...(mounted ? [themeGroup(resolvedTheme, setTheme)] : []),
       ].filter((g): g is CommandMenuGroup => g !== null);
 
-  const reportForUpdate =
-    activeSheet?.sheet === "status-report-update"
-      ? data.statusReports?.find((r) => r.id === activeSheet.reportId)
-      : undefined;
-
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
+        <CommandPaletteContent
+          title="Command menu"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="top-[15%] translate-y-0 overflow-hidden p-0 lg:max-w-xl"
         >
-          <DialogTitle className="sr-only">Command Menu</DialogTitle>
           <Command
             onKeyDown={(e) => {
               if (e.key === "Backspace" && !search && pages.length > 0) {
@@ -205,38 +197,22 @@ export function CommandMenu() {
               }
             }}
           >
-            <div
-              className="flex items-center gap-2 border-b px-3"
-              cmdk-input-wrapper=""
-            >
-              <Search className="size-4 shrink-0 opacity-50" />
+            <CommandPaletteInputRow>
               {page ? (
-                <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs">
+                <CommandPaletteScope onClear={pop}>
                   {pageLabel(page)}
-                  <button
-                    type="button"
-                    aria-label="Clear scope"
-                    className="opacity-60 hover:opacity-100"
-                    onClick={pop}
-                  >
-                    <Close className="size-3" />
-                  </button>
-                </span>
+                </CommandPaletteScope>
               ) : null}
-              <CommandPrimitive.Input
+              <CommandPaletteInput
                 ref={inputRef}
                 value={search}
                 onValueChange={setSearch}
                 placeholder={
                   page ? "Search actions…" : "Type a command or search…"
                 }
-                className="placeholder:text-muted-foreground flex h-10 w-full bg-transparent py-3 text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
               />
-            </div>
-            {/* inline style: twMerge drops the ui default max-h when a class
-                overrides it, and a missed JIT class would leave the list
-                unbounded — the style prop can't silently fail */}
-            <CommandList style={{ maxHeight: "min(400px, 65vh)" }}>
+            </CommandPaletteInputRow>
+            <CommandPaletteList>
               <CommandEmpty>No results found.</CommandEmpty>
               {!page && data.monitors === undefined ? (
                 <CommandLoading>Loading…</CommandLoading>
@@ -249,53 +225,15 @@ export function CommandMenu() {
                   onAction={dispatch}
                 />
               ))}
-            </CommandList>
+            </CommandPaletteList>
           </Command>
-        </DialogContent>
+        </CommandPaletteContent>
       </Dialog>
 
-      <FormSheetStatusReportCreate
-        open={activeSheet?.sheet === "status-report"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "status-report" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "status-report"
-            ? activeSheet.pageId
-            : undefined
-        }
+      <CommandSheets
+        active={activeSheet}
+        onClose={() => setActiveSheet(null)}
       />
-      <FormSheetMaintenanceCreate
-        open={activeSheet?.sheet === "maintenance"}
-        onOpenChange={(o) =>
-          setActiveSheet(o ? { sheet: "maintenance" } : null)
-        }
-        defaultPageId={
-          activeSheet?.sheet === "maintenance" ? activeSheet.pageId : undefined
-        }
-      />
-      <FormDialogSupportContact
-        open={activeSheet?.sheet === "support"}
-        onOpenChange={(o) => setActiveSheet(o ? { sheet: "support" } : null)}
-      />
-      {/* Mounted on demand: the sheet fetches integrations as soon as it renders. */}
-      {activeSheet?.sheet === "declare-incident" ? (
-        <DeclareIncidentButton
-          open
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
-        />
-      ) : null}
-      {reportForUpdate ? (
-        <FormSheetStatusReportUpdateCreate
-          report={reportForUpdate}
-          open={activeSheet?.sheet === "status-report-update"}
-          onOpenChange={(o) => {
-            if (!o) setActiveSheet(null);
-          }}
-        />
-      ) : null}
     </>
   );
 }

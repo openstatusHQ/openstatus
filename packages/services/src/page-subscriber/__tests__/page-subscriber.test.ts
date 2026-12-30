@@ -29,7 +29,11 @@ import {
   readAuditLog,
   withTestTransaction,
 } from "../../../test/helpers";
-import { ForbiddenError, UnauthorizedError } from "../../errors";
+import {
+  ForbiddenError,
+  PreconditionFailedError,
+  UnauthorizedError,
+} from "../../errors";
 import {
   createPageSubscriber,
   getSubscriberByToken,
@@ -59,6 +63,7 @@ const EMAILS = {
   upsertReactivate: "svc-upsert-reactivate-test@example.com",
   upsertPendingThenUnsub: "svc-upsert-pending-unsub-test@example.com",
   planGate: "svc-plan-gate-test@example.com",
+  emailOff: "svc-email-off-test@example.com",
   verify: "svc-verify-test@example.com",
   verifyExpired: "svc-expired-test@example.com",
   getByToken: "svc-token-test@example.com",
@@ -503,6 +508,37 @@ describe("upsertSelfSignupSubscriber", () => {
           db: tx,
         }),
       ).rejects.toThrow("Upgrade to use status subscribers");
+    });
+  });
+
+  test("rejects a visitor when the page does not offer email", async () => {
+    await withTestTransaction(async (tx) => {
+      const closedPage = await tx
+        .insert(page)
+        .values({
+          workspaceId: WORKSPACE_ID,
+          title: "no-email",
+          description: "no-email",
+          slug: `no-email-${Date.now()}`,
+          customDomain: "",
+          subscriptionChannels: ["slack-feed", "rss", "json"],
+        })
+        .returning()
+        .get();
+      await expect(
+        upsertSelfSignupSubscriber({
+          visitor: {},
+          input: { email: EMAILS.emailOff, pageId: closedPage.id },
+          db: tx,
+        }),
+      ).rejects.toThrow(PreconditionFailedError);
+
+      const rows = await tx
+        .select()
+        .from(pageSubscriber)
+        .where(eq(pageSubscriber.pageId, closedPage.id))
+        .all();
+      expect(rows).toHaveLength(0);
     });
   });
 });

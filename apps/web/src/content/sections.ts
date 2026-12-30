@@ -64,13 +64,6 @@ export const sections = {
     title: "Playground (Tools)",
     description: "Playground for tools and services related to openstatus.",
   },
-  status: {
-    label: "External Status",
-    path: "/status",
-    title: "Is it down? Live status of 3,000+ services",
-    description:
-      "Is it down or just you? Live status, outages and incident history for 3,000+ cloud, AI and SaaS services, from their official status pages and user reports.",
-  },
   "oss-friends": {
     label: "OSS Friends",
     path: "/oss-friends",

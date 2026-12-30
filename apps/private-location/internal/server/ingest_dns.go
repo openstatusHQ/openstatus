@@ -45,7 +45,7 @@ func (h *privateLocationHandler) IngestDNS(ctx context.Context, req *connect.Req
 
 	ic, err := h.getIngestContext(ctx, token, req.Msg.MonitorId)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, ingestError(err)
 	}
 
 	// Enrich wide event with business context
@@ -88,7 +88,7 @@ func (h *privateLocationHandler) IngestDNS(ctx context.Context, req *connect.Req
 		ErrorMessage:  req.Msg.Message,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceDNS, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceDNS, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

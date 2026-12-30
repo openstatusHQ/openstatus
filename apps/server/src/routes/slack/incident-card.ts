@@ -1102,8 +1102,9 @@ export async function submitStatusPage(
         tool,
         ctx: txCtx,
         draftInput: write.input,
-        // Subscriber fan-out can outlast Slack's 3s window: it runs after the ack.
-        flags: { notify: false },
+        // `notify` only writes an outbox row, so it commits with the update;
+        // the call after the ack then enqueues the same key, a no-op.
+        flags: { notify },
       });
       await backdateIncident(txCtx, meta.incidentId, write.startedAt);
       return written;

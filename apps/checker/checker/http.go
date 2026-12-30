@@ -16,6 +16,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/openstatushq/openstatus/apps/checker/request"
 	"github.com/rs/zerolog/log"
@@ -35,8 +36,9 @@ type Timing struct {
 }
 
 // clearIncompletePhases zeroes any phase whose start or done hook never
-// fired (e.g. a timeout before the first byte). Downstream computes
-// done - start, so a lone epoch timestamp would yield a huge negative duration.
+// fired (e.g. a timeout before the first byte), or whose timestamps are
+// inverted (done < start, e.g. a redial overwriting start before done).
+// Downstream computes done - start, so either case would yield a negative duration.
 func (t *Timing) clearIncompletePhases() {
 	for _, phase := range [][2]*int64{
 		{&t.DnsStart, &t.DnsDone},
@@ -45,7 +47,7 @@ func (t *Timing) clearIncompletePhases() {
 		{&t.FirstByteStart, &t.FirstByteDone},
 		{&t.TransferStart, &t.TransferDone},
 	} {
-		if *phase[0] == 0 || *phase[1] == 0 {
+		if *phase[0] == 0 || *phase[1] == 0 || *phase[1] < *phase[0] {
 			*phase[0], *phase[1] = 0, 0
 		}
 	}
@@ -84,11 +86,62 @@ type Response struct {
 	Timestamp int64             `json:"timestamp"`
 	Status    int               `json:"status,omitempty"`
 	Timing    Timing            `json:"timing"`
+	Permanent bool              `json:"-"`
 }
 
 // maxResponseBodyBytes caps the read of a probed response body so a large body
 // cannot OOM the 512 MB checker machines (exit 137 waves).
 const maxResponseBodyBytes = 10 << 20 // 10 MiB
+
+// MaxStoredBodyBytes caps the JSON-encoded size of a stored HTTP response body.
+const MaxStoredBodyBytes = 5 << 20 // 5 MiB
+
+// TruncateBody trims body so its JSON-encoded representation fits within limit
+// bytes without splitting a multi-byte UTF-8 rune.
+func TruncateBody(body string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	if len(body)*6 <= limit {
+		return body
+	}
+	used := 0
+	for i := 0; i < len(body); {
+		var width, jsonBytes int
+		if b := body[i]; b < utf8.RuneSelf {
+			width = 1
+			switch b {
+			case '"', '\\', '\n', '\r', '\t':
+				jsonBytes = 2
+			case '<', '>', '&':
+				jsonBytes = 6
+			default:
+				if b < 0x20 {
+					jsonBytes = 6
+				} else {
+					jsonBytes = 1
+				}
+			}
+		} else {
+			r, size := utf8.DecodeRuneInString(body[i:])
+			width = size
+			switch {
+			case r == utf8.RuneError && size == 1:
+				jsonBytes = 3 // encoding/json replaces invalid bytes with U+FFFD
+			case r == '\u2028' || r == '\u2029':
+				jsonBytes = 6
+			default:
+				jsonBytes = size
+			}
+		}
+		if used+jsonBytes > limit {
+			return body[:i]
+		}
+		used += jsonBytes
+		i += width
+	}
+	return body
+}
 
 // decodeBase64Body decodes a data URL base64 body if needed
 func decodeBase64Body(body string) ([]byte, error) {
@@ -116,8 +169,8 @@ func NewHTTPClient(timeout time.Duration, followRedirects bool) *http.Client {
 	// Dial and TLS get the monitor's whole timeout: http.DefaultTransport caps
 	// them at 30s and 10s, which cut a check short of what the user set.
 	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           (&net.Dialer{Timeout: timeout}).DialContext,
+		Proxy:                 guardProxy,
+		DialContext:           (&net.Dialer{Timeout: timeout, Control: guardControl}).DialContext,
 		TLSHandshakeTimeout:   timeout,
 		ExpectContinueTimeout: time.Second,
 		ForceAttemptHTTP2:     true,
@@ -155,6 +208,10 @@ func httpErrorMessage(err error, latency int64) string {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) && urlErr.Timeout() {
 		return fmt.Sprintf("Timeout after %d ms", latency)
+	}
+
+	if errors.Is(err, ErrPrivateTarget) {
+		return "Target resolves to a private or internal address"
 	}
 
 	var dnsErr *net.DNSError
@@ -196,7 +253,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	if inputData.Method == http.MethodPost {
 		contentType := ""
 		for _, header := range inputData.Headers {
-			if header.Key == "Content-Type" {
+			if strings.EqualFold(header.Key, "Content-Type") {
 				contentType = header.Value
 				break
 			}
@@ -239,6 +296,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	now := func() int64 { return time.Now().UTC().UnixMilli() }
 
 	trace := &httptrace.ClientTrace{
+		GetConn:           func(_ string) { timer.set(func(t *Timing) { *t = Timing{} }) },
 		DNSStart:          func(_ httptrace.DNSStartInfo) { timer.set(func(t *Timing) { t.DnsStart = now() }) },
 		DNSDone:           func(_ httptrace.DNSDoneInfo) { timer.set(func(t *Timing) { t.DnsDone = now() }) },
 		ConnectStart:      func(_, _ string) { timer.set(func(t *Timing) { t.ConnectStart = now() }) },
@@ -263,6 +321,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	start := time.Now()
 
 	response, err := client.Do(req)
+	// Latency stops at response headers; body transfer is tracked separately in Timing.
 	latency := time.Since(start).Milliseconds()
 
 	if err != nil {
@@ -281,6 +340,7 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 			Timestamp: start.UTC().UnixMilli(),
 			Error:     errorMsg,
 			Status:    0,
+			Permanent: errors.Is(err, ErrPrivateTarget),
 		}, nil
 	}
 
@@ -293,18 +353,21 @@ func Http(ctx context.Context, client *http.Client, inputData request.HttpChecke
 	timer.set(func(t *Timing) { t.TransferDone = now() })
 	timing := timer.snapshot()
 
-	if err != nil {
-		return Response{
-			Latency:   latency,
-			Timing:    timing,
-			Timestamp: start.UTC().UnixMilli(),
-			Error:     fmt.Sprintf("Cannot read response body: %s", err.Error()),
-		}, err
+	headers := make(map[string]string, len(response.Header))
+	for key, values := range response.Header {
+		headers[key] = strings.Join(values, ", ")
 	}
 
-	headers := make(map[string]string)
-	for key := range response.Header {
-		headers[key] = response.Header.Get(key)
+	if err != nil {
+		logger.Warn().Err(err).Msg("error while reading response body")
+		return Response{
+			Timestamp: start.UTC().UnixMilli(),
+			Status:    response.StatusCode,
+			Headers:   headers,
+			Timing:    timing,
+			Latency:   latency,
+			Error:     fmt.Sprintf("Cannot read response body: %s", err.Error()),
+		}, nil
 	}
 
 	return Response{

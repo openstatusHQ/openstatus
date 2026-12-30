@@ -1,8 +1,6 @@
 "use client";
 
-import { StatusPage } from "@openstatus/icons";
-
-import { NavBreadcrumb } from "@/components/nav/nav-breadcrumb";
+import { NavBreadcrumb } from "@/components/content/nav/breadcrumb";
 
 export function Breadcrumb() {
   return (
@@ -10,11 +8,10 @@ export function Breadcrumb() {
       items={[
         {
           type: "link",
-          label: "Status Pages",
+          label: "Status pages",
           href: "/status-pages",
-          icon: StatusPage,
         },
-        { type: "page", label: "Create Status Page" },
+        { type: "page", label: "Create status page" },
       ]}
     />
   );

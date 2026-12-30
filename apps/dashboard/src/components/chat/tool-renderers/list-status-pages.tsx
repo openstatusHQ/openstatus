@@ -1,11 +1,10 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 import { entityKinds } from "@/data/entity-refs.client";
-
-import type { ResultTableData } from "./result-table";
 
 type Output = AgentToolOutput<"list_status_pages">;
 
@@ -26,12 +25,7 @@ export function listStatusPagesTable(
         title: (
           <TableCellLink href={entityKinds.page.href(p)} value={p.title} />
         ),
-        slug: (
-          <TableCellText
-            value={p.slug}
-            className="text-muted-foreground font-mono"
-          />
-        ),
+        slug: <TableCellText value={p.slug} mono tone="muted" />,
         id: <TableCellNumber value={p.id} />,
       },
     })),

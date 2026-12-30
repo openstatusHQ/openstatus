@@ -66,7 +66,16 @@ export async function readCappedBody(
   request: Request,
   limit = MAX_BODY_BYTES,
 ): Promise<{ body: string | null; truncated: boolean }> {
-  if (!request.body) return { body: null, truncated: false };
+  const { text, truncated } = await readCappedText(request, limit);
+  return { body: text === null ? null : redactSensitiveBody(text), truncated };
+}
+
+/** `readCappedBody` without the scrubbing, for bodies a signature covers. */
+export async function readCappedText(
+  request: Request,
+  limit: number,
+): Promise<{ text: string | null; truncated: boolean }> {
+  if (!request.body) return { text: null, truncated: false };
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -86,7 +95,7 @@ export async function readCappedBody(
     chunks.push(value);
     size += value.byteLength;
   }
-  if (size === 0) return { body: null, truncated };
+  if (size === 0) return { text: null, truncated };
 
   const bytes = new Uint8Array(size);
   let offset = 0;
@@ -95,17 +104,14 @@ export async function readCappedBody(
     offset += chunk.byteLength;
   }
   // a cut may land inside a multi-byte character; drop the partial one
-  const text = new TextDecoder("utf-8", { fatal: false })
-    .decode(bytes)
-    .replace(/\uFFFD$/, "");
-  return { body: redactSensitiveBody(text), truncated };
+  const decoded = new TextDecoder("utf-8", {
+    fatal: false,
+    ignoreBOM: true,
+  }).decode(bytes);
+  const text = truncated ? decoded.replace(/\uFFFD$/, "") : decoded;
+  return { text, truncated };
 }
 
 function byteLength(text: string): number {
   return new TextEncoder().encode(text).byteLength;
-}
-
-/** Ping URLs carry the token; keep it out of request logs. */
-export function redactHeartbeatToken(pathOrUrl: string): string {
-  return pathOrUrl.replace(/\/heartbeat\/[^/?#]+/, "/heartbeat/[redacted]");
 }

@@ -1,15 +1,10 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
-  SelectContent,
   SelectGroup,
-  SelectItem,
-  SelectLabel,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { SelectTrigger } from "@radix-ui/react-select";
 import {
   parseAsNumberLiteral,
   parseAsStringLiteral,
@@ -18,8 +13,14 @@ import {
 import { useEffect } from "react";
 
 import {
+  InlineSelectContent,
+  InlineSelectItem,
+  InlineSelectTrigger,
+} from "@/components/common/inline/control";
+import {
   INTERVALS,
   PERIODS,
+  clampInterval,
   periodToMaxInterval,
   periodToMinInterval,
 } from "@/data/metrics.client";
@@ -45,10 +46,7 @@ export function DropdownInterval() {
   const min = periodToMinInterval[period];
   const max = periodToMaxInterval[period];
   const options = INTERVALS.filter((item) => item >= min && item <= max);
-  const selected = Math.min(
-    Math.max(interval, min),
-    max,
-  ) as (typeof INTERVALS)[number];
+  const selected = clampInterval(period, interval);
 
   // snap an out-of-range selection into the period's bounds so the dropdown,
   // URL, and charts agree (e.g. 5min carried into 90d, or 1d carried into 1d)
@@ -63,25 +61,18 @@ export function DropdownInterval() {
         setInterval(Number(value) as (typeof INTERVALS)[number])
       }
     >
-      <SelectTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="decoration-border hover:decoration-foreground data-[state=open]:decoration-foreground h-auto rounded-md px-1 py-0 text-[length:inherit] leading-[inherit] font-medium underline underline-offset-3 hover:bg-transparent dark:hover:bg-transparent"
-        >
-          <SelectValue />
-        </Button>
-      </SelectTrigger>
-      <SelectContent position="item-aligned">
+      <InlineSelectTrigger label="Resolution">
+        <SelectValue />
+      </InlineSelectTrigger>
+      <InlineSelectContent>
         <SelectGroup>
-          <SelectLabel>Resolution</SelectLabel>
           {options.map((item) => (
-            <SelectItem key={item} value={String(item)}>
+            <InlineSelectItem key={item} value={String(item)}>
               {MAPPING[item]}
-            </SelectItem>
+            </InlineSelectItem>
           ))}
         </SelectGroup>
-      </SelectContent>
+      </InlineSelectContent>
     </Select>
   );
 }

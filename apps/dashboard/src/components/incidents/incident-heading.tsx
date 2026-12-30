@@ -10,7 +10,7 @@ import {
   DetailInput,
   DetailTitle,
   DetailTitleRow,
-} from "@/components/content/detail";
+} from "@/components/content/detail/detail";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -44,9 +44,7 @@ export function IncidentHeading({
           {actions ? <DetailActions>{actions}</DetailActions> : null}
         </DetailTitleRow>
         {incident.summary ? (
-          <DetailDescription className="whitespace-pre-wrap">
-            {incident.summary}
-          </DetailDescription>
+          <DetailDescription multiline>{incident.summary}</DetailDescription>
         ) : null}
       </>
     );

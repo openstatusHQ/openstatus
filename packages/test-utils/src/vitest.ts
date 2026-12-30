@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 
 import type { Plugin } from "vite";
@@ -11,11 +11,20 @@ type Options = {
   /** Loaded into `process.env` for every test file, relative to the package. */
   envFile?: string;
   include?: string[];
+  /** The suites share one sqld: retry the statements it refuses as busy. */
+  database?: boolean;
 };
+
+// By path: this package does not depend on `@openstatus/db`.
+const busyRetrySetup = resolve(
+  import.meta.dirname,
+  "../../db/src/test/busy-retry.ts",
+);
 
 /**
  * Applies an import map: exact bare keys, `/`-suffixed prefix keys,
- * and relative keys matched against the importer-resolved path without
+ * and relative keys matched against the importer-resolved path (or the
+ * root-relative path an `@/` import arrives as) without
  * extension probing — so `./page-urls` is swapped but `./page-urls.ts` is not.
  */
 export function importMap(file: string): Plugin {
@@ -45,13 +54,17 @@ export function importMap(file: string): Plugin {
         exact.get(source) ??
         (importer && (source.startsWith("./") || source.startsWith("../"))
           ? paths.get(resolve(dirname(importer), source))
-          : undefined);
+          : undefined) ??
+        // On some Node versions `@/x` arrives root-relative (`/src/x.ts`).
+        (source.startsWith("/") ? paths.get(join(base, source)) : undefined);
       if (swapped) {
         return this.resolve(swapped, importer, { ...options, skipSelf: true });
       }
       for (const [prefix, target] of prefixes) {
         if (source.startsWith(prefix)) {
-          return this.resolve(target + source.slice(prefix.length), importer, {
+          const mapped = target + source.slice(prefix.length);
+          // A path-keyed swap still applies when the file is reached by prefix.
+          return this.resolve(paths.get(mapped) ?? mapped, importer, {
             ...options,
             skipSelf: true,
           });
@@ -82,6 +95,7 @@ export function defineTestConfig(root: string, options: Options = {}) {
       include: options.include ?? ["**/*.test.{ts,tsx}"],
       exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**"],
       env: env as Record<string, string>,
+      setupFiles: options.database ? [busyRetrySetup] : [],
       // Integration suites talk to a real libSQL server; vitest's 5s default
       // is too tight for the larger seeded fixtures.
       testTimeout: 30_000,

@@ -25,6 +25,7 @@ import {
 } from "../../errors";
 import { createNotification } from "../create";
 import { deleteNotification } from "../delete";
+import { getNotificationLimit } from "../limit";
 import { getNotification, listNotifications } from "../list";
 import { updateNotification } from "../update";
 
@@ -252,7 +253,7 @@ describe("createNotification", () => {
     });
   });
 
-  test("throws ForbiddenError for cross-workspace monitor", async () => {
+  test("throws NotFoundError for cross-workspace monitor", async () => {
     await withTestTransaction(async (tx) => {
       await expect(
         createNotification({
@@ -264,7 +265,7 @@ describe("createNotification", () => {
             monitors: [teamMonitorId], // team's monitor
           },
         }),
-      ).rejects.toBeInstanceOf(ForbiddenError);
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });
@@ -491,6 +492,43 @@ describe("list / get", () => {
   });
 });
 
+describe("listNotifications totalSize", () => {
+  test.each([
+    { name: "a short page", total: 3, limit: 10, offset: 1, length: 2 },
+    { name: "a full page", total: 3, limit: 1, offset: 1, length: 1 },
+    {
+      name: "an offset past the end",
+      total: 3,
+      limit: 10,
+      offset: 5,
+      length: 0,
+    },
+    { name: "an empty list", total: 0, limit: 10, offset: 0, length: 0 },
+  ])("$name reports the true total", async (page) => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      for (let i = 0; i < page.total; i++) {
+        await createNotification({
+          ctx,
+          input: {
+            name: `${TEST_PREFIX}-total-${i}`,
+            provider: "discord",
+            data: { discord: "https://discord.com/api/webhooks/1/abc" },
+            monitors: [],
+          },
+        });
+      }
+
+      const { items, totalSize } = await listNotifications({
+        ctx,
+        input: { limit: page.limit, offset: page.offset, order: "desc" },
+      });
+      expect(items).toHaveLength(page.length);
+      expect(totalSize).toBe(page.total);
+    });
+  });
+});
+
 describe("notification-channel count quota", () => {
   const input = (name: string) => ({
     name,
@@ -541,5 +579,45 @@ describe("group scopes", () => {
         }),
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
+  });
+});
+
+describe("getNotificationLimit", () => {
+  test("counts the workspace's channels against its plan cap", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...freeCtx, db: tx };
+      expect(await getNotificationLimit({ ctx })).toEqual({
+        currentCount: 0,
+        maxCount: 1,
+        limitReached: false,
+      });
+
+      await createNotification({
+        ctx,
+        input: {
+          name: `${TEST_PREFIX}-limit`,
+          provider: "discord",
+          data: { discord: "https://discord.com/api/webhooks/1/abc" },
+          monitors: [],
+        },
+      });
+
+      expect(await getNotificationLimit({ ctx })).toEqual({
+        currentCount: 1,
+        maxCount: 1,
+        limitReached: true,
+      });
+    });
+  });
+
+  test("rejects other-group key", async () => {
+    const ctx = makeApiKeyCtx(teamCtx.workspace, {
+      keyId: "k-monitors",
+      userId: 1,
+      scopes: ["monitors:read"],
+    });
+    await expect(getNotificationLimit({ ctx })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 });

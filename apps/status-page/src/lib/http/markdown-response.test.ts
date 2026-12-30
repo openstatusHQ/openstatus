@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { withPoweredBy } from "../../content/markdown";
+import { withPoweredBy } from "@/content/markdown";
+
 import { computeETag } from "./etag";
 import { resolveMarkdownResponse } from "./markdown-response";
 

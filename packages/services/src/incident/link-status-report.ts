@@ -9,6 +9,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type DB, type ServiceContext, withTransaction } from "../context";
 import { ConflictError, NotFoundError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   appendIncidentEvent,
   assertNotClosed,
@@ -70,6 +71,10 @@ async function setStatusReport(
     entityId: updated.id,
     before: existing,
     after: updated,
+  });
+  await emitEvent(tx, ctx, {
+    type: "incident.updated",
+    data: { incident: String(updated.id) },
   });
   await appendIncidentEvent(tx, ctx, {
     incidentId: updated.id,

@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,11 +11,12 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormStatusReportUpdate,
   type FormValues,
 } from "@/components/forms/status-report-update/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetStatusReportUpdate({
   children,
@@ -34,43 +34,34 @@ export function FormSheetStatusReportUpdate({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : internalOpen;
-  const setOpen = (next: boolean) => {
-    if (isControlled) {
-      onOpenChange?.(next);
-    } else {
-      setInternalOpen(next);
-    }
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report Update</FormSheetTitle>
+          <FormSheetTitle>Status report update</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-scroll">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormStatusReportUpdate
-              id="status-report-update-form"
-              className="my-4"
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              components={components}
-              allowUnsetImpacts={allowUnsetImpacts}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody scroll="always">
+          <FormStatusReportUpdate
+            id="status-report-update-form"
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            components={components}
+            allowUnsetImpacts={allowUnsetImpacts}
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="status-report-update-form">
             Submit

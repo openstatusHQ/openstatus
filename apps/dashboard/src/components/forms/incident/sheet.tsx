@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,7 +11,8 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 import {
   type DeclareIncidentValues,
@@ -37,41 +37,39 @@ export function FormSheetDeclareIncident({
   footer?: React.ReactNode;
   slack: "ready" | "reconnect" | "disconnected";
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Declare incident</FormSheetTitle>
+          <FormSheetTitle>Create incident</FormSheetTitle>
           <FormSheetDescription>
             An internal record for the team: severity, commander and a timeline.
             Nothing is published until you create a status report.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-scroll">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormDeclareIncident
-              id="declare-incident-form"
-              className="my-4"
-              defaultValues={defaultValues}
-              slack={slack}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody scroll="always">
+          <FormDeclareIncident
+            id="declare-incident-form"
+            defaultValues={defaultValues}
+            slack={slack}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+          />
+        </FormSheetBody>
         {footer}
         <FormSheetFooter>
           <Button type="submit" form="declare-incident-form">
-            Declare
+            Create
           </Button>
         </FormSheetFooter>
       </FormSheetContent>

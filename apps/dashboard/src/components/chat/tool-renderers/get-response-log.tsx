@@ -4,18 +4,19 @@ import type {
 } from "@openstatus/services/agent-tools";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellBoolean } from "@/components/data-table/table-cell-boolean";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellRegion } from "@/components/data-table/table-cell-region";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { TableCellBoolean } from "@/components/common/table-cell/boolean";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellRegion } from "@/components/common/table-cell/region";
+import { TableCellText } from "@/components/common/table-cell/text";
+import {
+  type DetailsRow,
+  type DetailsSection,
+  type DetailsTableData,
+  DetailsTablePre,
+  DetailsTableShare,
+} from "@/components/common/table/details-table";
 import { toEntityId } from "@/data/entity-refs.client";
-
-import type {
-  DetailsRow,
-  DetailsSection,
-  DetailsTableData,
-} from "./details-table";
 
 type Input = AgentToolInput<"get_response_log">;
 type Output = AgentToolOutput<"get_response_log">;
@@ -70,9 +71,9 @@ export function getResponseLogDetails(
         {
           label: "Headers",
           value: (
-            <pre className="text-foreground break-all whitespace-pre-wrap">
+            <DetailsTablePre>
               {JSON.stringify(output.headers, null, 2)}
-            </pre>
+            </DetailsTablePre>
           ),
         },
       ],
@@ -98,11 +99,7 @@ export function getResponseLogDetails(
       rows: [
         {
           label: "Body",
-          value: (
-            <pre className="text-foreground break-all whitespace-pre-wrap">
-              {output.body}
-            </pre>
-          ),
+          value: <DetailsTablePre>{output.body}</DetailsTablePre>,
         },
       ],
     });
@@ -127,24 +124,12 @@ function timingRows(timing: Timing, latency: number): DetailsRow[] {
   return Object.entries(timing).map(([key, value], index) => ({
     label: key.toUpperCase(),
     value: (
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">
-          {new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(
-            (value / denom) * 100,
-          )}
-          %
-        </span>
-        <div className="flex flex-1 items-center justify-end gap-1">
-          <span className="text-muted-foreground text-nowrap">{value} ms</span>
-          <div
-            className="h-3"
-            style={{
-              width: `${(value / denom) * 100}%`,
-              backgroundColor: `var(--chart-${index + 1})`,
-            }}
-          />
-        </div>
-      </div>
+      <DetailsTableShare
+        share={value / denom}
+        percentage={`${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format((value / denom) * 100)}%`}
+        value={`${value} ms`}
+        index={index}
+      />
     ),
   }));
 }

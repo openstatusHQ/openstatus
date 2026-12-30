@@ -36,7 +36,7 @@ import {
 } from "./dispatcher";
 import type { PageUpdate } from "./types";
 
-// RESEND_API_KEY is set in test-preload.ts (see bunfig.toml) so @openstatus/emails
+// RESEND_API_KEY is set in test-preload.ts so @openstatus/emails
 // loads successfully and EmailClient prototype methods can be spied on.
 
 let sendPageUpdateMock: MockInstance;

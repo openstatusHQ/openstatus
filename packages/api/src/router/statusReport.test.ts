@@ -20,7 +20,7 @@ let otherWorkspaceComponentId: number;
 // Track ids the service writes so afterAll can scrub the resulting
 // audit rows. SQLite recycles INTEGER PRIMARY KEY ids on delete, so a
 // later test inserting a status_report could land on an orphan's id and
-// inherit its `actor_type=user` attribution. See packages/services/AGENTS.md.
+// inherit its `actor_type=user` attribution.
 const createdReportIds: number[] = [];
 const updatedReportIds: number[] = [];
 

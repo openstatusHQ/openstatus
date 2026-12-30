@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package openstatus.environment_variable.v1;
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/environment_variable/v1;environmentvariablev1";
+
+// EnvironmentVariable is a named value monitors reference as {{KEY}}.
+message EnvironmentVariable {
+  // Identifies the variable. A workspace has at most one variable per key.
+  string key = 1;
+
+  // The value filled in for {{KEY}} when a check runs. Stored in plaintext and
+  // readable by every member of the workspace.
+  string value = 2;
+
+  // Timestamp when the variable was created (RFC 3339 format).
+  string created_at = 3;
+
+  // Timestamp when the value was last changed (RFC 3339 format).
+  string updated_at = 4;
+}

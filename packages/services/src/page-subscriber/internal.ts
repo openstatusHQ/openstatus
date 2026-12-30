@@ -5,6 +5,7 @@ import {
   pageSubscriber,
   selectWorkspaceSchema,
 } from "@openstatus/db/src/schema";
+import { assertSafeUrl } from "@openstatus/utils";
 
 import { type DB, getReadDb, dbOnlyContext } from "../context";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
@@ -119,41 +120,17 @@ export async function resolveSubscriberByToken(args: {
 }
 
 /**
- * Messages thrown by `@openstatus/subscriptions` that represent caller-
- * facing validation rather than internal failure. Surfacing the message
- * verbatim is safe (verified by review when each variant is added); any
- * other thrown message should bubble as INTERNAL so we never leak row
- * ids, raw SQL, or unvetted strings.
- *
- * Single source of truth for both the protected (dashboard) procedures —
- * which go through this file — and the public (status-page) procedures,
- * which import the set via `SAFE_SUBSCRIPTION_MESSAGES`.
+ * `assertSafeUrl` throws a plain `Error`, which the adapters map to an
+ * internal error. Rethrow it as a `ValidationError` so the caller sees why
+ * the webhook URL was rejected.
  */
-export const SAFE_SUBSCRIPTION_MESSAGES = new Set<string>([
-  "Page not found",
-  "Some components do not belong to this page",
-  "A subscriber with this email already exists for this page.",
-  "A subscriber with this webhook URL already exists for this page.",
-  "Subscriber not found",
-  "Subscriber is not a webhook channel",
-  "Self-signup subscribers manage their own subscription; use the unsubscribe action instead.",
-  "Email subscribers do not have webhook fields to edit.",
-  "Only vendor-added webhook subscribers support test dispatch.",
-  "Subscription not found",
-  "Subscription not yet verified",
-  "Subscription is unsubscribed",
-  "Verification token expired",
-]);
-
-/**
- * Rethrow a `subscriptions` error either as a `ValidationError` (for the
- * allow-listed message set) or as the original error — the outer adapter
- * maps anything non-ServiceError to `INTERNAL_SERVER_ERROR`, so unknown
- * messages don't leak to clients.
- */
-export function rethrowSubscriptionError(error: unknown): never {
-  if (error instanceof Error && SAFE_SUBSCRIPTION_MESSAGES.has(error.message)) {
-    throw new ValidationError(error.message);
+export async function assertSafeWebhookUrl(url: string): Promise<void> {
+  try {
+    await assertSafeUrl(url);
+  } catch (err) {
+    throw new ValidationError(
+      err instanceof Error ? err.message : "Invalid webhook URL",
+      err,
+    );
   }
-  throw error;
 }

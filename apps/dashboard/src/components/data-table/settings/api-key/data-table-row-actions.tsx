@@ -1,6 +1,7 @@
 "use client";
 
 import type { RouterOutputs } from "@openstatus/api";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Row } from "@tanstack/react-table";
 
@@ -26,7 +27,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   );
 
   return (
-    <div className="flex justify-end">
+    <Stack direction="row" justify="end">
       <QuickActions
         deleteAction={{
           confirmationValue: row.original.name ?? "api key",
@@ -35,6 +36,6 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           },
         }}
       />
-    </div>
+    </Stack>
   );
 }

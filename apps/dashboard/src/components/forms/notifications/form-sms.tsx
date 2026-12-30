@@ -11,7 +11,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,9 +19,12 @@ import { z } from "zod";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -36,13 +38,12 @@ type FormValues = z.infer<typeof schema>;
 export function FormSms({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -70,7 +71,7 @@ export function FormSms({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -81,12 +82,8 @@ export function FormSms({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -94,7 +91,7 @@ export function FormSms({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -108,7 +105,7 @@ export function FormSms({
             name="data"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Phone Number</FormLabel>
+                <FormLabel>Phone number</FormLabel>
                 <FormControl>
                   <Input placeholder="+1234567890" type="tel" {...field} />
                 </FormControl>
@@ -132,17 +129,10 @@ export function FormSms({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />
@@ -152,7 +142,7 @@ export function FormSms({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

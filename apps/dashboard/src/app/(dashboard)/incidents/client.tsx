@@ -1,10 +1,12 @@
 "use client";
 
 import { Incident } from "@openstatus/icons";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
+import { CreateButton } from "@/components/common/button/create";
 import {
   Activity,
   ActivityEmpty,
@@ -12,7 +14,7 @@ import {
   ActivityHeader,
   ActivityPeriod,
   ActivityTitle,
-} from "@/components/content/activity";
+} from "@/components/content/detail/activity";
 import {
   ActivityCalendar,
   ActivityCalendarCell,
@@ -20,20 +22,23 @@ import {
   ActivityCalendarLegend,
   ActivityCalendarLegendItem,
   ActivityCalendarLegendSeparator,
-} from "@/components/content/activity-calendar";
-import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/detail/activity-calendar";
 import {
   EventGroup,
   EventGroupCount,
   EventGroupHeader,
   EventGroupTitle,
-} from "@/components/content/event-group";
-import { EventList, EventListMore } from "@/components/content/event-list";
+} from "@/components/content/detail/event-group";
+import {
+  EventList,
+  EventListMore,
+} from "@/components/content/detail/event-list";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -41,7 +46,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
 import { IncidentRow } from "@/components/incidents/incident-row";
 import {
@@ -107,13 +113,11 @@ export function Client() {
               What your team is responding to.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <DeclareIncidentButton>
-              <Button data-section="action" size="sm">
-                Declare incident
-              </Button>
+              <CreateButton>Create incident</CreateButton>
             </DeclareIncidentButton>
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <ActivityFeed>
           <Activity>
@@ -142,7 +146,7 @@ export function Client() {
               </ActivityCalendarLegend>
             </ActivityCalendar>
           </Activity>
-          <div className="flex flex-col gap-6">
+          <Stack gap="6">
             <EventGroup>
               <EventGroupHeader>
                 <EventGroupTitle>
@@ -174,20 +178,19 @@ export function Client() {
                 ) : null}
               </EventList>
             </EventGroup>
-          </div>
+          </Stack>
           <ActivityEmpty>
             <EmptyStateMedia>
               <Incident />
             </EmptyStateMedia>
-            <EmptyStateTitle>No incidents declared</EmptyStateTitle>
+            <EmptyStateTitle>No incidents yet</EmptyStateTitle>
             <EmptyStateDescription>
-              A declared incident keeps the timeline your team builds while
-              responding. Nothing here is public: a status report is what tells
-              your users.
+              An incident keeps the timeline your team builds while responding.
+              Nothing here is public: a status report is what tells your users.
             </EmptyStateDescription>
             <EmptyStateActions>
               <DeclareIncidentButton>
-                <Button size="sm">Declare incident</Button>
+                <Button size="sm">Create incident</Button>
               </DeclareIncidentButton>
               <Button size="sm" variant="outline" asChild>
                 <Link href="/status-pages">Pick a status page</Link>

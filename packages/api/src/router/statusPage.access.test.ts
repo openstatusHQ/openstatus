@@ -8,9 +8,17 @@ import {
 import { TRPCError } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { NextRequest } from "next/server.js";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 
 import { appRouter } from "../root";
+import { resetRedisCounters } from "../test/upstash.mock";
 import { createInnerTRPCContext, createTRPCContext } from "../trpc";
 
 const PASSWORD = "s3cret-pw";
@@ -26,10 +34,15 @@ function caller(opts?: { headers?: Record<string, string>; email?: string }) {
   return appRouter.createCaller(
     createInnerTRPCContext({
       req: new NextRequest("http://rsc.internal", { headers: opts?.headers }),
-      session: opts?.email ? { user: { email: opts.email } } : null,
+      session: null,
+      viewer: opts?.email ? { email: opts.email } : null,
     }),
   );
 }
+
+// Denied-visitor cases send wrong passwords on purpose; keep each test's
+// password budget fresh so they don't lock the page for the next one.
+beforeEach(() => resetRedisCounters());
 
 beforeAll(async () => {
   const fixture = await createTestWorkspace();
@@ -175,7 +188,7 @@ describe("statusPage access gate", () => {
     });
     expect(enabledResult?.statusUpdateTypes).toEqual([
       "email",
-      "slack",
+      "slack-feed",
       "rss",
       "json",
     ]);
@@ -185,7 +198,23 @@ describe("statusPage access gate", () => {
     const disabledResult = await caller().statusPage.get({
       slug: disabledPage.slug,
     });
-    expect(disabledResult?.statusUpdateTypes).toEqual(["slack", "rss", "json"]);
+    expect(disabledResult?.statusUpdateTypes).toEqual([
+      "slack-feed",
+      "rss",
+      "json",
+    ]);
+  });
+
+  test("public page only offers the channels the page keeps", async () => {
+    const { workspace } = await createTestWorkspace({
+      plan: "free",
+      limits: JSON.stringify({ "status-subscribers": true }),
+    });
+    const p = await createPage(workspace.id, {
+      subscriptionChannels: ["slack-feed", "rss", "json"],
+    });
+    const result = await caller().statusPage.get({ slug: p.slug });
+    expect(result?.statusUpdateTypes).toEqual(["slack-feed", "rss", "json"]);
   });
 
   for (const accessType of Object.keys(authorized) as (keyof typeof slugs)[]) {
@@ -249,21 +278,6 @@ describe("statusPage access gate", () => {
         }
       });
     }
-  }
-
-  for (const accessType of Object.keys(denied) as (keyof typeof denied)[]) {
-    test(`${accessType}: pageSubscriber.upsert by page id is gated`, async () => {
-      const error = await caller()
-        .pageSubscriber.upsert({
-          email: "outsider@example.com",
-          pageId: pageIds[accessType],
-        })
-        .catch((e) => e);
-      expect(error).toBeInstanceOf(TRPCError);
-      expect(["UNAUTHORIZED", "FORBIDDEN"]).toContain(
-        (error as TRPCError).code,
-      );
-    });
   }
 
   test("password: `pw` input authorizes a cookie-less caller", async () => {

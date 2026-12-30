@@ -43,7 +43,7 @@ Once you run the `@openstatus/status-page` app, e.g. via the following command i
 pnpm dev:status-page
 ```
 
-You can either access [localhost:3000](http://localhost:3000) to see the theme explorer or [localhost:3000/status](http://localhost:3000/status) to have a status page with seeded entries. On the bottom right is a configration button which has access to settings, including the community theme.
+You can either access [localhost:3000](http://localhost:3000) to see the theme explorer or [localhost:3000/status](http://localhost:3000/status) to have a status page with seeded entries. On the bottom right is a configuration button which has access to settings, including the community theme.
 
 > If something is off, our you think improvements can be made, feel free to raise an issue, join Discord, or DM us!
 

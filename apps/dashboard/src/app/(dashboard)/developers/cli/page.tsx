@@ -7,23 +7,28 @@ import {
   StatusPage,
   Terminal,
 } from "@openstatus/icons";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import React from "react";
 
 import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
+import { CodeList } from "@/components/common/code-list";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
+import {
+  TabsStack,
+  TabsStackContent,
+  TabsStackList,
+} from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 
 const OS = ["macOS", "Windows", "Linux"] as const;
 
@@ -53,12 +58,12 @@ const installs = [
     command: "openstatus login",
   },
   {
-    title: "Add API Key",
+    title: "Add API key",
     icon: KeyIcon,
     description: (
       <>
         Or set it as an environment variable. Create an API key in the{" "}
-        <Link href="/developers/api-keys">API Keys</Link> tab.
+        <Link href="/developers/api-keys">API keys</Link> tab.
       </>
     ),
     command: {
@@ -68,25 +73,25 @@ const installs = [
     },
   },
   {
-    title: "List Status Pages",
+    title: "List status pages",
     icon: StatusPage,
     description: "List all status pages in your workspace.",
     command: "openstatus status-page list",
   },
   {
-    title: "List Status Reports",
+    title: "List status reports",
     icon: Report,
     description: "List all status reports in your workspace.",
     command: "openstatus status-report list",
   },
   {
-    title: "Import Monitors",
+    title: "Import monitors",
     icon: Download,
     description: "Import monitors from your workspace to a YAML file.",
     command: "openstatus monitors import",
   },
   {
-    title: "Manage Monitors",
+    title: "Manage monitors",
     icon: FileJson,
     description:
       "Add, remove, or update monitors from a YAML file and apply your changes.",
@@ -227,32 +232,34 @@ export default function Page() {
             .
           </SectionDescription>
         </SectionHeader>
-        <Tabs defaultValue={OS[0]} className="flex flex-col gap-3">
-          <TabsList>
+        <TabsStack defaultValue={OS[0]}>
+          <TabsStackList>
             {OS.map((os) => (
               <TabsTrigger key={os} value={os}>
                 {os}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabsStackList>
           {OS.map((os) => (
-            <TabsContent key={os} value={os} className="flex flex-col gap-6">
+            <TabsStackContent key={os} value={os} gap="6">
               {installs.map((step, i) => {
                 const commands =
                   typeof step.command === "string"
                     ? step.command
                     : step.command[os];
                 return (
-                  <div key={i} className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <step.icon className="size-4" />
-                        {step.title}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
+                  <Stack gap="3" key={i}>
+                    <Stack gap="1">
+                      <Text as="p" size="sm" weight="medium">
+                        <Stack as="span" direction="row" align="center" gap="2">
+                          <Icon icon={step.icon} size="4" />
+                          {step.title}
+                        </Stack>
+                      </Text>
+                      <Text as="p" tone="muted" size="sm">
                         {step.description}
-                      </p>
-                    </div>
+                      </Text>
+                    </Stack>
                     {typeof commands === "string" ? (
                       <Code>{commands}</Code>
                     ) : (
@@ -261,18 +268,18 @@ export default function Page() {
                           <React.Fragment key={command}>
                             <Code>{command}</Code>
                             {i < commands.length - 1 && (
-                              <span className="text-muted-foreground">or</span>
+                              <Text tone="muted">or</Text>
                             )}
                           </React.Fragment>
                         ))}
                       </>
                     )}
-                  </div>
+                  </Stack>
                 );
               })}
-            </TabsContent>
+            </TabsStackContent>
           ))}
-        </Tabs>
+        </TabsStack>
       </Section>
       <Section id="commands">
         <SectionHeader>
@@ -289,16 +296,12 @@ export default function Page() {
             to read more.
           </SectionDescription>
         </SectionHeader>
-        <ul className="flex flex-col gap-2">
-          {commands.map((command, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
-                {command.description}
-              </p>
-              <Code>{command.command}</Code>
-            </li>
-          ))}
-        </ul>
+        <CodeList
+          items={commands.map((command) => ({
+            label: command.description,
+            code: command.command,
+          }))}
+        />
       </Section>
       <Section id="skills">
         <SectionHeader>
@@ -334,16 +337,16 @@ export default function Page() {
             to run synthetic tests in a GitHub action.
           </SectionDescription>
         </SectionHeader>
-        <div className="flex flex-col gap-6">
+        <Stack gap="6">
           {githubActions.map((action, i) => (
-            <div key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {action.description}
-              </p>
+              </Text>
               <Code>{action.template}</Code>
-            </div>
+            </Stack>
           ))}
-        </div>
+        </Stack>
       </Section>
       <Section id="templates">
         <SectionHeader>
@@ -355,21 +358,21 @@ export default function Page() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <code>@openstatusHQ/cli-template</code>
+              <InlineCode>@openstatusHQ/cli-template</InlineCode>
             </Link>{" "}
             repository for more.
           </SectionDescription>
         </SectionHeader>
-        <div className="flex flex-col gap-6">
+        <Stack gap="6">
           {templates.map((template, i) => (
-            <div key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
+            <Stack gap="0.5" key={i}>
+              <Text as="p" tone="muted" size="xs">
                 {template.description}
-              </p>
+              </Text>
               <Code>{template.template}</Code>
-            </div>
+            </Stack>
           ))}
-        </div>
+        </Stack>
       </Section>
     </SectionGroup>
   );

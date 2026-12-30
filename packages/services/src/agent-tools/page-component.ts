@@ -34,6 +34,9 @@ const ListPageComponentsOutput = z.object({
       monitorId: z.number().int().nullable(),
       groupId: z.number().int().nullable(),
       groupName: z.string().nullable(),
+      public: z
+        .boolean()
+        .describe("Whether the monitor's stats are shown on this page."),
     }),
   ),
   groups: z.array(
@@ -52,7 +55,7 @@ export const listPageComponentsTool: AgentTool<
 > = {
   name: "list_page_components",
   description:
-    "List page components in this workspace with their id, name, type ('monitor' or 'static'), pageId, linked monitorId and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the pageComponentIds required by create_status_report, create_maintenance, and update_status_report — those tools reject ids that don't belong to the workspace/page — and the groupId for update_page_component / update_component_group.",
+    "List page components in this workspace with their id, name, type ('monitor' or 'static'), `pageId`, linked `monitorId` and group, plus the component groups of those pages (`groups`, including empty ones). Use to discover the `pageComponentIds` accepted by `create_status_report`, `create_maintenance`, `update_status_report` and `update_maintenance` — optional. Those tools reject ids outside the workspace. `create_status_report` and `create_maintenance` also reject ids from a different page than `pageId`. `update_status_report` and `update_maintenance` do not check the page, so ids from another page move the report or maintenance to that page. `update_status_report` replaces the full component set and deletes component impacts on all timeline entries for components not in the supplied ids (an empty list deletes all such impacts). Also returns the `groupId` for `update_page_component` / `update_component_group`.",
   scope: "pages:read",
   destructive: false,
   inputSchema: ListPageComponentsInputShape,
@@ -74,6 +77,7 @@ export const listPageComponentsTool: AgentTool<
         monitorId: c.monitorId ?? null,
         groupId: c.groupId ?? null,
         groupName: c.group?.name ?? null,
+        public: c.public,
       })),
       groups: groups.map((g) => ({
         id: g.id,
@@ -101,6 +105,12 @@ const AddPageComponentInputShape = z.object({
     .optional()
     .describe("Public component name. Defaults to the monitor's name."),
   description: z.string().optional(),
+  public: z
+    .boolean()
+    .optional()
+    .describe(
+      "Show the monitor's latency and uptime stats on this page. Monitor components only; heartbeat monitors cannot be public.",
+    ),
 });
 
 const AddPageComponentOutput = z.object({
@@ -109,6 +119,7 @@ const AddPageComponentOutput = z.object({
   monitorId: z.number().int(),
   name: z.string(),
   order: z.number().int(),
+  public: z.boolean(),
 });
 
 export const addPageComponentTool: AgentTool<
@@ -117,7 +128,7 @@ export const addPageComponentTool: AgentTool<
 > = {
   name: "add_page_component",
   description:
-    "Add a monitor to a status page as a component, appended after the existing ones. AUDIT-LOGGED and counts against the plan's component limit. pageId MUST come from list_status_pages and monitorId from list_monitors. A monitor can appear once per page; adding it again fails.",
+    "Add a monitor to a status page as a component, appended after the existing ones. Use `update_page_component` to change an existing component; call `list_page_components` first. AUDIT-LOGGED and counts against the plan's component limit. `pageId` MUST come from `list_status_pages` and `monitorId` from `list_monitors`. A monitor can appear once per page; adding it again fails.",
   scope: "pages:write",
   destructive: true,
   inputSchema: AddPageComponentInputShape,
@@ -133,6 +144,9 @@ export const addPageComponentTool: AgentTool<
         },
         { label: "Monitor ID", value: String(input.monitorId) },
         ...(input.name ? [{ label: "Name", value: input.name }] : []),
+        ...(input.public !== undefined
+          ? [{ label: "Public", value: input.public ? "Yes" : "No" }]
+          : []),
       ],
     }),
     verb: "added",
@@ -146,6 +160,7 @@ export const addPageComponentTool: AgentTool<
         monitorId: input.monitorId,
         name: input.name,
         description: input.description,
+        public: input.public,
       },
     });
     return {
@@ -154,6 +169,7 @@ export const addPageComponentTool: AgentTool<
       monitorId: created.monitorId ?? input.monitorId,
       name: created.name,
       order: created.order ?? 0,
+      public: created.public,
     };
   },
 };
@@ -275,6 +291,12 @@ const UpdatePageComponentInputShape = z
       .describe(
         "Group to move the component into (must be on the same page; ids from list_page_components `groups`). null removes it from its group.",
       ),
+    public: z
+      .boolean()
+      .optional()
+      .describe(
+        "Show the monitor's latency and uptime stats on this page. Monitor components only; heartbeat monitors cannot be public.",
+      ),
   })
   .refine(
     (input) => Object.values(input).filter((v) => v !== undefined).length > 1,
@@ -288,6 +310,7 @@ const UpdatePageComponentOutput = z.object({
   name: z.string(),
   order: z.number().int(),
   groupId: z.number().int().nullable(),
+  public: z.boolean(),
 });
 
 export const updatePageComponentTool: AgentTool<
@@ -296,7 +319,7 @@ export const updatePageComponentTool: AgentTool<
 > = {
   name: "update_page_component",
   description:
-    "Rename, reorder, describe or regroup a status page component. AUDIT-LOGGED. Call list_page_components first and send only the fields that change. groupId moves the component into a group on the same page (create one with create_component_group); null ungroups it. The linked monitor cannot change — add a new component instead.",
+    "Rename, reorder, describe, regroup or change the visibility (`public`) of a status page component. Use `add_page_component` to add a new component. AUDIT-LOGGED. Call `list_page_components` first and send only the fields that change. `groupId` moves the component into a group on the same page (create one with `create_component_group`); null ungroups it. The linked monitor cannot change — add a new component instead.",
   scope: "pages:write",
   destructive: true,
   inputSchema: UpdatePageComponentInputShape,
@@ -320,6 +343,7 @@ export const updatePageComponentTool: AgentTool<
           description: c.description,
           order: currentPosition(c, components),
           groupId: c.groupId,
+          public: c.public,
         });
       },
     },
@@ -349,6 +373,9 @@ export const updatePageComponentTool: AgentTool<
               },
             ]
           : []),
+        ...(input.public !== undefined
+          ? [{ label: "Public", value: input.public ? "Yes" : "No" }]
+          : []),
       ],
     }),
     verb: "updated",
@@ -356,6 +383,8 @@ export const updatePageComponentTool: AgentTool<
   // Scope and audit come from the verbs inside; the transaction only makes them atomic.
   // oxlint-disable-next-line openstatus/services-mutation-guards
   async run({ ctx, input }) {
+    // The target is read below before the verb checks the scope.
+    requireScope(ctx, "pages:write");
     const updated = await withTransaction(ctx, async (tx) => {
       const txCtx = { ...ctx, db: tx };
       const target = await getPageComponentInWorkspace({
@@ -385,6 +414,7 @@ export const updatePageComponentTool: AgentTool<
           name: input.name,
           description: input.description,
           groupId: input.groupId,
+          public: input.public,
           ...positions.get(target.id),
         },
       });
@@ -401,6 +431,7 @@ export const updatePageComponentTool: AgentTool<
       name: updated.name,
       order: updated.order ?? 0,
       groupId: updated.groupId ?? null,
+      public: updated.public,
     };
   },
 };

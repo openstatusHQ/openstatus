@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import bcrypt from "bcryptjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  MAX_VERIFIED_TOKENS,
   generateApiKey,
   hashApiKey,
   shouldUpdateLastUsed,
@@ -162,15 +164,22 @@ describe("API Key Utilities", () => {
       expect(shouldUpdateLastUsed(justNow, 5)).toBe(false);
     });
 
+    // The boundary is one millisecond wide, so both sides are measured against
+    // an injected clock: read from the wall clock, the "exactly five minutes"
+    // case tips over whenever a millisecond passes before the comparison.
     it("should handle boundary case at exact debounce time", () => {
-      const exactlyFiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const now = new Date("2026-01-01T00:05:00.000Z");
+      const exactlyFiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
       // At exactly the debounce time, it should not update (needs to be > not >=)
-      expect(shouldUpdateLastUsed(exactlyFiveMinutesAgo, 5)).toBe(false);
+      expect(shouldUpdateLastUsed(exactlyFiveMinutesAgo, 5, now)).toBe(false);
     });
 
     it("should handle boundary case just after debounce time", () => {
-      const justOverFiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000 - 1);
-      expect(shouldUpdateLastUsed(justOverFiveMinutesAgo, 5)).toBe(true);
+      const now = new Date("2026-01-01T00:05:00.000Z");
+      const justOverFiveMinutesAgo = new Date(
+        now.getTime() - 5 * 60 * 1000 - 1,
+      );
+      expect(shouldUpdateLastUsed(justOverFiveMinutesAgo, 5, now)).toBe(true);
     });
 
     it("should use default debounce of 5 minutes when not specified", () => {
@@ -198,6 +207,82 @@ describe("API Key Utilities", () => {
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       expect(shouldUpdateLastUsed(oneHourAgo, 120)).toBe(false); // 2 hours
       expect(shouldUpdateLastUsed(oneHourAgo, 30)).toBe(true); // 30 minutes
+    });
+  });
+
+  describe("verifyApiKeyHash memo", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("compares a token once, then answers from memory", async () => {
+      const { token, hash } = await generateApiKey();
+      const compare = vi.spyOn(bcrypt, "compare");
+
+      expect(await verifyApiKeyHash(token, hash)).toBe(true);
+      expect(await verifyApiKeyHash(token, hash)).toBe(true);
+
+      expect(compare).toHaveBeenCalledTimes(1);
+    });
+
+    it("compares and rejects a wrong token every time after a success", async () => {
+      const { token, prefix, hash } = await generateApiKey();
+      const wrongToken = prefix + "f".repeat(24);
+      expect(await verifyApiKeyHash(token, hash)).toBe(true);
+      const compare = vi.spyOn(bcrypt, "compare");
+
+      expect(await verifyApiKeyHash(wrongToken, hash)).toBe(false);
+      expect(await verifyApiKeyHash(wrongToken, hash)).toBe(false);
+
+      expect(compare).toHaveBeenCalledTimes(2);
+    });
+
+    it("rejects the old token once the stored hash is rotated", async () => {
+      const { token, hash } = await generateApiKey();
+      const rotated = await generateApiKey();
+      expect(await verifyApiKeyHash(token, hash)).toBe(true);
+
+      expect(await verifyApiKeyHash(token, rotated.hash)).toBe(false);
+    });
+
+    it("shares one compare between concurrent calls with the same token only", async () => {
+      const { token, prefix, hash } = await generateApiKey();
+      const wrongToken = prefix + "f".repeat(24);
+      const compare = vi.spyOn(bcrypt, "compare");
+
+      const results = await Promise.all([
+        verifyApiKeyHash(token, hash),
+        verifyApiKeyHash(wrongToken, hash),
+        verifyApiKeyHash(token, hash),
+      ]);
+
+      expect(results).toEqual([true, false, true]);
+      expect(compare).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not remember a compare that threw", async () => {
+      const { token, hash } = await generateApiKey();
+      vi.spyOn(bcrypt, "compare").mockRejectedValueOnce(new Error("boom"));
+
+      await expect(verifyApiKeyHash(token, hash)).rejects.toThrow("boom");
+
+      expect(await verifyApiKeyHash(token, hash)).toBe(true);
+    });
+
+    it("forgets the oldest entry past the bound", async () => {
+      const compare = vi.spyOn(bcrypt, "compare").mockResolvedValue(true);
+      const token = "os_bound";
+      for (let i = 0; i <= MAX_VERIFIED_TOKENS; i++) {
+        await verifyApiKeyHash(token, `$2b$bound-${i}`);
+      }
+      compare.mockClear();
+
+      await verifyApiKeyHash(token, `$2b$bound-${MAX_VERIFIED_TOKENS}`);
+      await verifyApiKeyHash(token, "$2b$bound-1");
+      expect(compare).not.toHaveBeenCalled();
+
+      await verifyApiKeyHash(token, "$2b$bound-0");
+      expect(compare).toHaveBeenCalledTimes(1);
     });
   });
 });

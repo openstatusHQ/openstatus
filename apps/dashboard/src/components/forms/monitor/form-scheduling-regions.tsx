@@ -11,6 +11,10 @@ import {
   groupByContinent,
   regionDict,
 } from "@openstatus/regions";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
@@ -21,13 +25,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import { Slider } from "@openstatus/ui/components/ui/slider";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@openstatus/ui/components/ui/tooltip";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { formatDistanceToNow } from "date-fns";
@@ -37,14 +34,13 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { IconCloudProviderTooltip } from "@/components/common/icon-cloud-provider";
-import { Link } from "@/components/common/link";
-import { Note, NoteButton } from "@/components/common/note";
+import { Link } from "@/components/common/link/link";
+import { IconCloudProviderTooltip } from "@/components/common/monitor/icon-cloud-provider";
+import { Note, NoteButton } from "@/components/common/note/note";
 import {
   TableCellMetadata,
   getMetadataEntries,
-} from "@/components/data-table/table-cell-metadata";
-import { UpgradeDialog } from "@/components/dialogs/upgrade";
+} from "@/components/common/table-cell/metadata";
 import {
   FormCard,
   FormCardContent,
@@ -54,7 +50,23 @@ import {
   FormCardHeader,
   FormCardSeparator,
   FormCardTitle,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  LocationStatusDot,
+  TickSlider,
+  TickSliderMark,
+  TickSliderRoot,
+  TickSliderScale,
+} from "@/components/content/form/monitor";
+import {
+  FormCheckboxItem,
+  FormLabelCount,
+  FormOptionDetail,
+  FormOptionLabel,
+  FormSelectAll,
+} from "@/components/content/form/parts";
+import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { useTRPC } from "@/lib/trpc/client";
 
 const DEFAULT_PERIODICITY = "10m";
@@ -97,11 +109,20 @@ export function FormSchedulingRegions({
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: defaultValues ?? {
-      regions: DEFAULT_REGIONS,
-      periodicity: DEFAULT_PERIODICITY,
-      privateLocations: DEFAULT_PRIVATE_LOCATIONS,
-    },
+    defaultValues: defaultValues
+      ? {
+          ...defaultValues,
+          // Retired regions have no checkbox below: left in, they could not be
+          // unchecked and would count against the plan's maximum.
+          regions: defaultValues.regions.filter(
+            (r) => !regionDict[r as keyof typeof regionDict]?.deprecated,
+          ),
+        }
+      : {
+          regions: DEFAULT_REGIONS,
+          periodicity: DEFAULT_PERIODICITY,
+          privateLocations: DEFAULT_PRIVATE_LOCATIONS,
+        },
   });
   const [isPending, startTransition] = useTransition();
   const watchPeriodicity = form.watch("periodicity");
@@ -134,9 +155,11 @@ export function FormSchedulingRegions({
 
   if (!workspace) return null;
 
-  const allowedRegions = workspace.limits.regions.filter(
-    (r) => !regionDict[r as keyof typeof regionDict].deprecated,
-  );
+  const gcpEnabled = workspace.features.includes("gcp-regions");
+  const allowedRegions = workspace.limits.regions.filter((r) => {
+    const info = regionDict[r as keyof typeof regionDict];
+    return !info.deprecated && (gcpEnabled || info.provider !== "gcp");
+  });
   const maxRegions = workspace.limits["max-regions"];
   const periodicity = workspace.limits.periodicity;
 
@@ -144,15 +167,19 @@ export function FormSchedulingRegions({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="scheduling-regions">
           <FormCardHeader>
-            <FormCardTitle>Scheduling & Regions</FormCardTitle>
+            <FormCardTitle>Scheduling & regions</FormCardTitle>
             <FormCardDescription>
               Configure the scheduling and regions for your monitor.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4">
+          <FormCardContent grid="1">
             <FormField
               control={form.control}
               name="periodicity"
@@ -160,36 +187,29 @@ export function FormSchedulingRegions({
                 <FormItem>
                   <FormLabel>Periodicity</FormLabel>
                   <FormControl>
-                    <div>
-                      <Slider
+                    <TickSliderRoot>
+                      <TickSlider
                         value={[monitorPeriodicity.indexOf(field.value)]}
                         max={PERIODICITY.length - 1}
                         aria-label="Slider with ticks"
                         onValueChange={(value) => {
+                          // a locked step is taken too: it brings up the
+                          // upgrade note, and the arrow keys can pass it
                           field.onChange(PERIODICITY[value[0]]);
                         }}
-                        className={cn(
-                          !periodicity.includes(watchPeriodicity) &&
-                            "[&_[data-slot=slider-range]]:bg-destructive",
-                        )}
+                        invalid={!periodicity.includes(watchPeriodicity)}
                       />
-                      <span
-                        className="text-muted-foreground mt-3 flex w-full items-center justify-between gap-1 px-2.5 text-xs font-medium"
-                        aria-hidden="true"
-                      >
+                      <TickSliderScale>
                         {PERIODICITY.map((period) => (
-                          <span
+                          <TickSliderMark
                             key={period}
-                            className="flex w-0 flex-col items-center justify-center gap-2"
+                            locked={!periodicity.includes(period)}
                           >
-                            <span
-                              className={cn("bg-muted-foreground/70 h-1 w-px")}
-                            />
                             {period}
-                          </span>
+                          </TickSliderMark>
                         ))}
-                      </span>
-                    </div>
+                      </TickSliderScale>
+                    </TickSliderRoot>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -211,7 +231,7 @@ export function FormSchedulingRegions({
             ) : null}
           </FormCardContent>
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4">
+          <FormCardContent grid="1">
             <Note color="warning">
               <Info />
               To minimize false positives, we recommend monitoring your endpoint
@@ -223,54 +243,70 @@ export function FormSchedulingRegions({
               render={() => (
                 <FormItem>
                   <FormControl>
-                    <div className="grid gap-4">
+                    <Grid gap="4">
                       {Object.entries(groupByContinent).map(
                         ([continent, r]) => {
-                          const selected = r
-                            .filter((r) => allowedRegions.includes(r.code))
-                            .reduce((prev, curr) => {
+                          const visibleRegions = r.filter(
+                            (item) =>
+                              gcpEnabled ||
+                              item.provider !== "gcp" ||
+                              watchRegions.includes(item.code),
+                          );
+                          if (visibleRegions.length === 0) return null;
+
+                          const selectableInContinent = visibleRegions.filter(
+                            (item) => allowedRegions.includes(item.code),
+                          );
+                          const selected = selectableInContinent.reduce(
+                            (prev, curr) => {
                               return (
                                 prev +
                                 (watchRegions.includes(curr.code) ? 1 : 0)
                               );
-                            }, 0);
+                            },
+                            0,
+                          );
                           const isAllSelected =
-                            selected ===
-                            r.filter((r) => allowedRegions.includes(r.code))
-                              .length;
+                            selectableInContinent.length > 0 &&
+                            selected === selectableInContinent.length;
 
                           const disabled =
-                            r.length + watchRegions.length - selected >
-                            maxRegions;
+                            selectableInContinent.length === 0 ||
+                            (!isAllSelected &&
+                              selectableInContinent.length +
+                                watchRegions.length -
+                                selected >
+                                maxRegions);
 
                           return (
-                            <div key={continent} className="space-y-2">
-                              <div className="flex items-center justify-between">
+                            <Stack key={continent} gap="2">
+                              <Stack
+                                direction="row"
+                                align="center"
+                                justify="between"
+                              >
                                 <FormLabel>
                                   {continent}{" "}
-                                  <span className="text-muted-foreground/70 align-baseline font-mono text-xs font-normal tabular-nums">
-                                    ({selected}/{r.length})
-                                  </span>
+                                  <FormLabelCount>
+                                    ({selected}/{visibleRegions.length})
+                                  </FormLabelCount>
                                 </FormLabel>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  type="button"
-                                  className={cn(
-                                    isAllSelected && "text-muted-foreground",
-                                  )}
+                                <FormSelectAll
+                                  allSelected={isAllSelected}
                                   disabled={disabled}
                                   onClick={() => {
                                     if (!isAllSelected) {
                                       // Add all regions from this continent
                                       const newRegions = [...watchRegions];
-                                      r.filter((r) =>
-                                        allowedRegions.includes(r.code),
-                                      ).forEach((region) => {
-                                        if (!newRegions.includes(region.code)) {
-                                          newRegions.push(region.code);
-                                        }
-                                      });
+                                      selectableInContinent.forEach(
+                                        (region) => {
+                                          if (
+                                            !newRegions.includes(region.code)
+                                          ) {
+                                            newRegions.push(region.code);
+                                          }
+                                        },
+                                      );
                                       form.setValue("regions", newRegions);
                                     } else {
                                       // Remove all regions from this continent
@@ -278,19 +314,17 @@ export function FormSchedulingRegions({
                                         "regions",
                                         watchRegions?.filter(
                                           (region) =>
-                                            !r
+                                            !visibleRegions
                                               .map(({ code }) => code)
                                               .includes(region as Region),
                                         ),
                                       );
                                     }
                                   }}
-                                >
-                                  Select all
-                                </Button>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                {r.map((region) => {
+                                />
+                              </Stack>
+                              <Grid cols="2" gap="2">
+                                {visibleRegions.map((region) => {
                                   return (
                                     <FormField
                                       key={region.code}
@@ -307,10 +341,7 @@ export function FormSchedulingRegions({
                                             ) || isMaxed;
                                         const deprecated = region.deprecated;
                                         return (
-                                          <FormItem
-                                            key={region.code}
-                                            className="flex items-center"
-                                          >
+                                          <FormCheckboxItem key={region.code}>
                                             <Checkbox
                                               id={region.code}
                                               checked={checked || false}
@@ -333,41 +364,47 @@ export function FormSchedulingRegions({
                                                 }
                                               }}
                                             />
-                                            <FormLabel
+                                            <FormOptionLabel
                                               htmlFor={region.code}
-                                              className="w-full truncate font-mono text-sm font-normal"
+                                              mono
+                                              locked={
+                                                !checked &&
+                                                !allowedRegions.includes(
+                                                  region.code,
+                                                )
+                                              }
                                             >
-                                              <span className="text-nowrap">
+                                              <Text wrap="nowrap">
                                                 {formatRegionCode(region.code)}{" "}
                                                 {region.flag}
-                                              </span>
-                                              <span className="text-muted-foreground truncate text-xs leading-[inherit] font-normal">
+                                              </Text>
+                                              <FormOptionDetail>
                                                 {region.location}
-                                              </span>
+                                              </FormOptionDetail>
                                               <IconCloudProviderTooltip
                                                 provider={region.provider}
-                                                className="size-3"
+                                                size="sm"
                                               />
-                                            </FormLabel>
-                                          </FormItem>
+                                            </FormOptionLabel>
+                                          </FormCheckboxItem>
                                         );
                                       }}
                                     />
                                   );
                                 })}
-                              </div>
-                            </div>
+                              </Grid>
+                            </Stack>
                           );
                         },
                       )}
-                    </div>
+                    </Grid>
                   </FormControl>
                 </FormItem>
               )}
             />
           </FormCardContent>
           <FormCardSeparator />
-          <FormCardContent className="grid gap-4">
+          <FormCardContent grid="1">
             {privateLocations.length === 0 ? (
               <Note>
                 <Globe />
@@ -382,22 +419,19 @@ export function FormSchedulingRegions({
                 name="privateLocations"
                 render={() => (
                   <FormItem>
-                    <div className="flex items-center justify-between">
+                    <Stack direction="row" align="center" justify="between">
                       <FormLabel>
-                        Private Locations{" "}
-                        <span className="text-muted-foreground/70 align-baseline font-mono text-xs font-normal tabular-nums">
+                        Private locations{" "}
+                        <FormLabelCount>
                           ({watchPrivateLocations.length}/
                           {privateLocations.length})
-                        </span>
+                        </FormLabelCount>
                       </FormLabel>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        type="button"
-                        className={cn(
+                      <FormSelectAll
+                        allSelected={
                           watchPrivateLocations.length ===
-                            privateLocations.length && "text-muted-foreground",
-                        )}
+                          privateLocations.length
+                        }
                         onClick={() => {
                           const allSelected = privateLocations.every((item) =>
                             watchPrivateLocations.includes(item.id),
@@ -412,11 +446,9 @@ export function FormSchedulingRegions({
                             form.setValue("privateLocations", []);
                           }
                         }}
-                      >
-                        Select all
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
+                      />
+                    </Stack>
+                    <Grid cols="2" gap="2">
                       {privateLocations.map((item) => (
                         <FormField
                           key={item.id}
@@ -424,10 +456,7 @@ export function FormSchedulingRegions({
                           name="privateLocations"
                           render={({ field }) => {
                             return (
-                              <FormItem
-                                key={item.id}
-                                className="flex items-center"
-                              >
+                              <FormCheckboxItem key={item.id}>
                                 <FormControl>
                                   <Checkbox
                                     id={`private-location-${item.id}`}
@@ -448,13 +477,11 @@ export function FormSchedulingRegions({
                                     }}
                                   />
                                 </FormControl>
-                                <FormLabel
+                                <FormOptionLabel
                                   htmlFor={`private-location-${item.id}`}
-                                  className="w-full truncate font-mono text-sm font-normal"
+                                  mono
                                 >
-                                  <span className="text-nowrap">
-                                    {item.name}
-                                  </span>
+                                  <Text wrap="nowrap">{item.name}</Text>
                                   <PrivateLocationStatusDot
                                     status={item.status}
                                     lastSeenAt={item.lastSeenAt}
@@ -463,14 +490,14 @@ export function FormSchedulingRegions({
                                   0 ? (
                                     <TableCellMetadata value={item.metadata} />
                                   ) : null}
-                                  <Globe className="size-3" />
-                                </FormLabel>
-                              </FormItem>
+                                  <Icon icon={Globe} size="3" />
+                                </FormOptionLabel>
+                              </FormCheckboxItem>
                             );
                           }}
                         />
                       ))}
-                    </div>
+                    </Grid>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -480,11 +507,13 @@ export function FormSchedulingRegions({
           <FormCardFooter>
             <FormCardFooterInfo>
               Your plan allows you to run{" "}
-              <span className="text-foreground font-medium">{maxRegions}</span>{" "}
+              <Text tone="foreground" weight="medium">
+                {Math.min(maxRegions, allowedRegions.length)}
+              </Text>{" "}
               out of{" "}
-              <span className="text-foreground font-medium">
+              <Text tone="foreground" weight="medium">
                 {allowedRegions.length}
-              </span>{" "}
+              </Text>{" "}
               regions. Learn more about{" "}
               <Link
                 href="https://www.openstatus.dev/docs/reference/http-monitor/#regions"
@@ -503,12 +532,12 @@ export function FormSchedulingRegions({
               </Link>
               .
             </FormCardFooterInfo>
-            <Button type="submit" disabled={isPending}>
+            <Button size="sm" type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
       <UpgradeDialog open={openDialog} onOpenChange={setOpenDialog} />
     </Form>
   );
@@ -524,30 +553,5 @@ function PrivateLocationStatusDot({
   const lastSeen = lastSeenAt
     ? `last seen ${formatDistanceToNow(lastSeenAt, { addSuffix: true })}`
     : null;
-  return (
-    <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>
-        {/* span, not button: a button inside the <label> is invalid HTML */}
-        <span
-          tabIndex={0}
-          role="img"
-          aria-label={lastSeen ? `${status} · ${lastSeen}` : status}
-          className="focus-visible:ring-ring/50 relative inline-flex shrink-0 rounded-full outline-none focus-visible:ring-[3px]"
-        >
-          <span
-            className={cn(
-              "relative inline-flex size-2 rounded-full",
-              status === "active" ? "bg-success" : "bg-destructive",
-            )}
-          />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="font-sans">
-        <span className="capitalize">{status}</span>
-        {lastSeen ? (
-          <span className="text-primary-foreground/70"> · {lastSeen}</span>
-        ) : null}
-      </TooltipContent>
-    </Tooltip>
-  );
+  return <LocationStatusDot status={status} detail={lastSeen} />;
 }

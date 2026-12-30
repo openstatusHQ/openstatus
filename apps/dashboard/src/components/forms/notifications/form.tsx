@@ -11,13 +11,15 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
+import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string(),
@@ -44,14 +46,13 @@ export type FormValues = z.infer<typeof schema>;
 
 export function NotifierForm({
   defaultValues,
-  className,
   onSubmit,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit?: (values: FormValues) => Promise<void> | void;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -74,7 +75,7 @@ export function NotifierForm({
         toast.promise(promise, {
           loading: "Saving...",
           success: () => JSON.stringify(values),
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
         onSubmit?.(values);
@@ -86,9 +87,8 @@ export function NotifierForm({
 
   return (
     <Form {...form}>
-      <form
+      <FormRoot
         id="notifier-form"
-        className={cn("grid gap-4", className)}
         onSubmit={form.handleSubmit(submitAction)}
         {...props}
       >
@@ -99,7 +99,7 @@ export function NotifierForm({
             <FormItem>
               <FormLabel>Name</FormLabel>
               <FormControl>
-                <Input placeholder="My Notifier" {...field} />
+                <Input placeholder="My notifier" {...field} />
               </FormControl>
               <FormMessage />
               <FormDescription>
@@ -131,17 +131,10 @@ export function NotifierForm({
                 Select the monitors you want to notify.
               </FormDescription>
               <FormControl>
-                <CheckboxTree
-                  items={[
-                    {
-                      id: -1,
-                      label: "Select all",
-                      children: monitors.map((m) => ({
-                        id: m.id,
-                        label: m.name,
-                      })),
-                    },
-                  ]}
+                <OptionList
+                  noun="monitors"
+                  mono
+                  items={toMonitorOptions(monitors)}
                   value={field.value ?? []}
                   onValueChange={field.onChange}
                 />
@@ -150,7 +143,7 @@ export function NotifierForm({
             </FormItem>
           )}
         />
-      </form>
+      </FormRoot>
     </Form>
   );
 }

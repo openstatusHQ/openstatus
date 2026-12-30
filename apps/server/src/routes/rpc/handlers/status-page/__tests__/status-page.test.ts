@@ -1,6 +1,8 @@
 import { and, db, eq, isNull, sql } from "@openstatus/db";
 import {
   auditLog,
+  maintenance,
+  maintenancesToPageComponents,
   monitor,
   page,
   pageComponent,
@@ -15,15 +17,7 @@ import {
   createTestWorkspace,
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test,
-  vi,
-  type Mock,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test, type Mock } from "vitest";
 
 import { app } from "../../../../../index";
 
@@ -1551,6 +1545,37 @@ describe("StatusPageService.DeleteStatusPage", () => {
 // ==========================================================================
 
 describe("StatusPageService.AddMonitorComponent", () => {
+  test("adds a public monitor component and toggles it back to private", async () => {
+    const res = await connectRequest(
+      "AddMonitorComponent",
+      {
+        pageId: String(testPageId),
+        monitorId: String(testMonitorId),
+        name: `${TEST_PREFIX}-public-monitor-component`,
+        public: true,
+      },
+      { "x-openstatus-key": "1" },
+    );
+    expect(res.status).toBe(200);
+    const { component } = await res.json();
+    try {
+      expect(component.public).toBe(true);
+
+      const updated = await connectRequest(
+        "UpdateComponent",
+        { id: component.id, public: false },
+        { "x-openstatus-key": "1" },
+      );
+      expect(updated.status).toBe(200);
+      // proto3 JSON omits a false bool
+      expect((await updated.json()).component.public ?? false).toBe(false);
+    } finally {
+      await db
+        .delete(pageComponent)
+        .where(eq(pageComponent.id, Number(component.id)));
+    }
+  });
+
   test("adds monitor component to page", async () => {
     const res = await connectRequest(
       "AddMonitorComponent",
@@ -1891,15 +1916,26 @@ describe("StatusPageService.RemoveComponent", () => {
         .get();
       expect(row).toBeDefined();
     } finally {
+      // Neither delete goes by the component id alone: once RemoveComponent
+      // has removed the row, SQLite can hand its id to another suite's insert.
       await db
         .delete(auditLog)
         .where(
           and(
+            eq(auditLog.workspaceId, 1),
             eq(auditLog.entityType, "page_component"),
             eq(auditLog.entityId, String(component.id)),
+            eq(auditLog.action, "page_component.delete"),
           ),
         );
-      await db.delete(pageComponent).where(eq(pageComponent.id, component.id));
+      await db
+        .delete(pageComponent)
+        .where(
+          and(
+            eq(pageComponent.id, component.id),
+            eq(pageComponent.name, component.name),
+          ),
+        );
     }
   });
 });
@@ -1948,6 +1984,16 @@ describe("StatusPageService.UpdateComponent", () => {
       .update(pageComponent)
       .set({ groupId: null })
       .where(eq(pageComponent.id, testComponentToUpdateId));
+  });
+
+  test("rejects public on a static component", async () => {
+    const res = await connectRequest(
+      "UpdateComponent",
+      { id: String(testComponentToUpdateId), public: true },
+      { "x-openstatus-key": "1" },
+    );
+
+    expect(res.status).toBe(400);
   });
 
   test("returns 401 when no auth key provided", async () => {
@@ -3235,6 +3281,45 @@ describe("StatusPageService.GetOverallStatus", () => {
       await db.delete(statusReport).where(eq(statusReport.id, report.id));
     }
   });
+
+  test("returns maintenance status for an ongoing maintenance", async () => {
+    const row = await db
+      .insert(maintenance)
+      .values({
+        workspaceId: 1,
+        pageId: testPageId,
+        title: `${TEST_PREFIX}-maintenance`,
+        message: "",
+        from: new Date(Date.now() - 60 * 60 * 1000),
+        to: new Date(Date.now() + 60 * 60 * 1000),
+      })
+      .returning()
+      .get();
+    await db.insert(maintenancesToPageComponents).values({
+      maintenanceId: row.id,
+      pageComponentId: testComponentId,
+    });
+
+    try {
+      const res = await connectRequest(
+        "GetOverallStatus",
+        { id: String(testPageId) },
+        { "x-openstatus-key": "1" },
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.overallStatus).toBe("OVERALL_STATUS_MAINTENANCE");
+      expect(data.componentStatuses).toContainEqual({
+        componentId: String(testComponentId),
+        status: "OVERALL_STATUS_MAINTENANCE",
+      });
+    } finally {
+      await db
+        .delete(maintenancesToPageComponents)
+        .where(eq(maintenancesToPageComponents.maintenanceId, row.id));
+      await db.delete(maintenance).where(eq(maintenance.id, row.id));
+    }
+  });
 });
 
 describe("StatusPageService.GetStatusPageOverview", () => {
@@ -4079,6 +4164,52 @@ describe("StatusPageService — new fields limit enforcement (workspace 2 / free
     await db.delete(page).where(eq(page.id, ws2Page.id));
   });
 
+  test("a protected page on free can only turn public", async () => {
+    const kept = await db
+      .insert(page)
+      .values({
+        workspaceId: OTHER_WORKSPACE_ID,
+        title: `${TEST_PREFIX}-kept-pw`,
+        slug: `${TEST_PREFIX}-kept-pw-slug`,
+        description: "Kept private by a downgrade",
+        customDomain: "",
+        accessType: "password",
+        password: "old",
+        allowIndex: false,
+      })
+      .returning()
+      .get();
+    const stored = () =>
+      db.select().from(page).where(eq(page.id, kept.id)).get();
+    const headers = { "x-openstatus-key": String(OTHER_WORKSPACE_ID) };
+
+    const edit = await connectRequest(
+      "UpdateStatusPage",
+      {
+        id: String(kept.id),
+        accessType: "PAGE_ACCESS_TYPE_PASSWORD_PROTECTED",
+        password: "new",
+      },
+      headers,
+    );
+    expect(edit.status).toBe(403);
+    expect(await stored()).toMatchObject({ password: "old" });
+
+    const open = await connectRequest(
+      "UpdateStatusPage",
+      { id: String(kept.id), accessType: "PAGE_ACCESS_TYPE_PUBLIC" },
+      headers,
+    );
+    expect(open.status).toBe(200);
+    expect(await stored()).toMatchObject({
+      accessType: "public",
+      password: null,
+      allowIndex: true,
+    });
+
+    await db.delete(page).where(eq(page.id, kept.id));
+  });
+
   test("returns 403 when updating with AUTHENTICATED on free plan", async () => {
     const ws2Page = await db
       .insert(page)
@@ -4857,5 +4988,25 @@ describe("StatusPageService - strict id parsing", () => {
       });
       expect(res.status).toBe(400);
     }
+  });
+});
+
+describe("StatusPageService.GetPageComponentDailySummary", () => {
+  test("returns the zone the days are grouped in as timezone", async () => {
+    const { workspace: ws } = await createTestWorkspace();
+    const tokyoPage = await createPage(ws.id, {
+      defaultTimezone: "Asia/Tokyo",
+    });
+
+    const res = await connectRequest(
+      "GetPageComponentDailySummary",
+      { id: String(tokyoPage.id) },
+      { "x-openstatus-key": String(ws.id) },
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.timezone).toBe("Asia/Tokyo");
+    expect(data).not.toHaveProperty("timeZone");
   });
 });

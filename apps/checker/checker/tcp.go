@@ -39,17 +39,23 @@ const tcpDefaultTimeout = 45_000
 // PingTCP dials url and reports how long the connection took. timeoutMs is in
 // milliseconds, like every monitor timeout; the dial also stops when ctx ends.
 func PingTCP(ctx context.Context, timeoutMs int64, url string) (TCPResponseTiming, error) {
+	if ctx.Err() != nil {
+		return TCPResponseTiming{}, ctx.Err()
+	}
 	if timeoutMs <= 0 {
 		timeoutMs = tcpDefaultTimeout
 	}
 
-	dialer := net.Dialer{Timeout: time.Duration(timeoutMs) * time.Millisecond}
+	dialer := net.Dialer{Timeout: time.Duration(timeoutMs) * time.Millisecond, Control: guardControl}
 
 	start := time.Now().UTC().UnixMilli()
 	conn, err := dialer.DialContext(ctx, "tcp", url)
 	stop := time.Now().UTC().UnixMilli()
 
 	if err != nil {
+		if errors.Is(err, ErrPrivateTarget) {
+			return TCPResponseTiming{}, ErrPrivateTarget
+		}
 		var netErr net.Error
 		if errors.As(err, &netErr) && netErr.Timeout() {
 			return TCPResponseTiming{}, fmt.Errorf("timeout after %d ms", timeoutMs)

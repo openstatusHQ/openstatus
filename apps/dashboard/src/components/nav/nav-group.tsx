@@ -1,21 +1,24 @@
 "use client";
 
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
-  SidebarGroup,
-  SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@openstatus/ui/components/ui/sidebar";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId } from "react";
 
-import { StatusDot, type StatusVariant } from "@/components/common/status-dot";
+import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
+import {
+  SidebarNavBadge,
+  SidebarNavGroup,
+  SidebarNavGroupLabel,
+  SidebarNavLink,
+} from "@/components/content/nav/sidebar-nav";
 import type { NavItem } from "@/config/nav";
-import { cn } from "@/lib/utils";
 
 function topSegment(url: string) {
   return url.split("/")[1] ?? "";
@@ -30,35 +33,32 @@ export function NavGroup({
   label,
   standalone = false,
   children,
-  className,
   ...props
-}: React.ComponentProps<typeof SidebarGroup> & {
+}: Omit<React.ComponentProps<typeof SidebarNavGroup>, "className"> & {
   label?: string;
   /** unlabelled, yet set apart from the group above by an empty label row */
   standalone?: boolean;
 }) {
   const labelId = useId();
   return (
-    <SidebarGroup
+    <SidebarNavGroup
       data-slot="nav-group"
       role={label ? "group" : undefined}
       aria-labelledby={label ? labelId : undefined}
-      className={cn("py-1", className)}
       {...props}
     >
       {label || standalone ? (
         // collapsed, the label is invisible and pulled up over the previous
         // group's last item; let the pointer through to that item
-        <SidebarGroupLabel
+        <SidebarNavGroupLabel
           id={label ? labelId : undefined}
           aria-hidden={label ? undefined : true}
-          className="group-data-[collapsible=icon]:pointer-events-none"
         >
           {label}
-        </SidebarGroupLabel>
+        </SidebarNavGroupLabel>
       ) : null}
       <SidebarMenu>{children}</SidebarMenu>
-    </SidebarGroup>
+    </SidebarNavGroup>
   );
 }
 
@@ -71,9 +71,11 @@ export function NavGroupItem(
 export function NavGroupButton({
   item,
   tooltip = true,
-  className,
   ...props
-}: Omit<React.ComponentProps<typeof SidebarMenuButton>, "tooltip"> & {
+}: Omit<
+  React.ComponentProps<typeof SidebarMenuButton>,
+  "tooltip" | "className"
+> & {
   item: NavItem;
   /** false when something else (a peek card) already explains the item */
   tooltip?: boolean;
@@ -87,34 +89,13 @@ export function NavGroupButton({
       isActive={current !== "" && current === topSegment(item.href)}
       asChild
       tooltip={tooltip ? item.label : undefined}
-      className={className}
       {...props}
     >
-      <Link
-        href={item.href}
-        onClick={() => setOpenMobile(false)}
-        className="font-commit-mono tracking-tight"
-      >
-        <item.icon />
-        <span>{item.label}</span>
-      </Link>
+      <SidebarNavLink href={item.href} onClick={() => setOpenMobile(false)}>
+        <Icon icon={item.icon} />
+        <Text>{item.label}</Text>
+      </SidebarNavLink>
     </SidebarMenuButton>
-  );
-}
-
-function NavGroupBadge({
-  className,
-  ...props
-}: React.ComponentProps<typeof SidebarMenuBadge>) {
-  return (
-    <SidebarMenuBadge
-      data-slot="nav-group-badge"
-      className={cn(
-        "font-commit-mono text-muted-foreground gap-1.5",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 
@@ -124,18 +105,18 @@ export function NavGroupStatus({
   count,
   label,
   ...props
-}: React.ComponentProps<typeof SidebarMenuBadge> & {
+}: Omit<React.ComponentProps<typeof SidebarNavBadge>, "className"> & {
   variant: StatusVariant;
   count?: number;
   /** screen-reader text, e.g. "14 monitors, 2 need attention" */
   label: string;
 }) {
   return (
-    <NavGroupBadge data-slot="nav-group-status" {...props}>
-      {count ? <span aria-hidden="true">{count}</span> : null}
+    <SidebarNavBadge data-slot="nav-group-status" {...props}>
+      {count ? <Text aria-hidden="true">{count}</Text> : null}
       <StatusDot variant={variant} />
-      <span className="sr-only">{label}</span>
-    </NavGroupBadge>
+      <Text srOnly>{label}</Text>
+    </SidebarNavBadge>
   );
 }
 
@@ -144,7 +125,11 @@ export function NavGroupDefaultItem({ item }: { item: NavItem }) {
   return (
     <NavGroupItem>
       <NavGroupButton item={item} />
-      {item.badge ? <NavGroupBadge>{item.badge}</NavGroupBadge> : null}
+      {item.badge ? (
+        <SidebarNavBadge data-slot="nav-group-badge">
+          {item.badge}
+        </SidebarNavBadge>
+      ) : null}
     </NavGroupItem>
   );
 }

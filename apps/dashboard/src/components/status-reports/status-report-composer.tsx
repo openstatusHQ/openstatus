@@ -8,26 +8,21 @@ import {
 } from "@openstatus/db/src/schema/page_components/constants";
 import { statusReportStatus } from "@openstatus/db/src/schema/status_reports/constants";
 import { Close, Components } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
 } from "@openstatus/ui/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import {
@@ -35,12 +30,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@openstatus/ui/components/ui/tooltip";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusDot } from "@/components/common/status/dot";
 import {
   ComponentImpact,
   ComponentList,
@@ -48,22 +41,28 @@ import {
   ComponentListItem,
   ComponentListName,
   ComponentListSelectTrigger,
-} from "@/components/content/component-list";
+  ComponentPickerContent,
+  ComponentPickerInput,
+  ComponentPickerItem,
+} from "@/components/content/detail/component-list";
 import {
   Composer,
   ComposerActions,
+  ComposerDateTimePicker,
   ComposerFooter,
   ComposerIconButton,
-  composerControlClassName,
+  ComposerMenuButton,
   ComposerNotifyToggle,
   ComposerPreview,
   ComposerPreviewToggle,
   ComposerSection,
+  ComposerSelectItem,
+  ComposerSelectTrigger,
   ComposerSubmit,
   ComposerTextarea,
   useComposerDraft,
-} from "@/components/content/composer";
-import { TimelineItem } from "@/components/content/timeline";
+} from "@/components/content/detail/composer";
+import { TimelineItem } from "@/components/content/detail/timeline";
 import {
   type OrderedComponent,
   toComponentSections,
@@ -174,7 +173,7 @@ export function StatusReportComposer({
 
   return (
     <TimelineItem>
-      <Composer className="col-span-full">
+      <Composer>
         <ComposerTextarea
           placeholder="What changed? Customers will read this on the status page."
           value={message}
@@ -197,36 +196,29 @@ export function StatusReportComposer({
                 // legacy rows stay unselected until picked, see "No change"
                 const selectValue = current ? effective : (override ?? "");
                 const value = changed ? (
-                  <ComponentImpact
-                    impact={effective}
-                    className="text-foreground"
-                  />
+                  <ComponentImpact impact={effective} tone="foreground" />
                 ) : current ? (
-                  <ComponentImpact
-                    impact={current}
-                    className="text-muted-foreground"
-                  />
+                  <ComponentImpact impact={current} tone="muted" />
                 ) : (
-                  <span className="text-muted-foreground inline-flex items-center gap-1.5">
+                  <Stack
+                    as="span"
+                    inline
+                    direction="row"
+                    align="center"
+                    gap="1.5"
+                  >
                     <StatusDot />
-                    No change
-                  </span>
+                    <Text tone="muted">No change</Text>
+                  </Stack>
                 );
                 return (
-                  <ComponentListItem
-                    key={component.id}
-                    // phones: name on one row, the picker below
-                    className="flex-wrap sm:flex-nowrap"
-                  >
+                  <ComponentListItem key={component.id} fold>
                     {/* where the component stands now; the picker on the right is where it goes */}
                     <StatusDot variant={impactDisplay(current).variant} />
-                    <ComponentListName
-                      group={groupOf.get(component.id)}
-                      className="min-w-0 flex-1 sm:flex-initial"
-                    >
+                    <ComponentListName group={groupOf.get(component.id)} fold>
                       {component.name}
                     </ComponentListName>
-                    <ComponentListActions className="basis-full sm:basis-auto">
+                    <ComponentListActions fold>
                       <Select
                         value={selectValue}
                         onValueChange={(value) => {
@@ -241,8 +233,8 @@ export function StatusReportComposer({
                       >
                         <ComponentListSelectTrigger
                           aria-label={`${component.name} impact`}
-                          // phones: -ml-3 puts the text on the name's edge
-                          className="-ml-3 w-auto min-w-0 flex-1 font-mono sm:ml-0 sm:flex-none"
+                          fold
+                          mono
                         >
                           <SelectValue placeholder={value}>{value}</SelectValue>
                         </ComponentListSelectTrigger>
@@ -272,7 +264,7 @@ export function StatusReportComposer({
           </ComposerSection>
         ) : null}
         <ComposerFooter>
-          <div className="flex flex-wrap items-center gap-2">
+          <Stack direction="row" align="center" gap="2" wrap>
             <Select
               value={status}
               onValueChange={(value) => {
@@ -282,35 +274,30 @@ export function StatusReportComposer({
                 setOverrides(new Map());
               }}
             >
-              <SelectTrigger
-                size="sm"
-                aria-label="Status"
-                className={composerControlClassName}
-              >
+              <ComposerSelectTrigger aria-label="Status">
                 <SelectValue />
-              </SelectTrigger>
+              </ComposerSelectTrigger>
               <SelectContent>
                 {statusReportStatus.map((s) => (
-                  <SelectItem key={s} value={s} className="font-mono">
+                  <ComposerSelectItem key={s} value={s}>
                     <StatusDot variant={statusVariants[s]} />
-                    <span className="capitalize">{s}</span>
-                  </SelectItem>
+                    <Text transform="capitalize">{s}</Text>
+                  </ComposerSelectItem>
                 ))}
               </SelectContent>
             </Select>
             {/* "at" wraps together with its date on phones */}
-            <span className="flex items-center gap-2">
+            <Stack as="span" direction="row" align="center" gap="2">
               at
-              <DateTimePicker
+              <ComposerDateTimePicker
                 key={now.getTime()}
                 aria-label="Date"
                 value={date ?? now}
                 max={new Date()}
                 onChange={setDate}
-                className={cn(composerControlClassName, "h-8 w-fit")}
               />
-            </span>
-          </div>
+            </Stack>
+          </Stack>
           <ComposerActions>
             <ComposerPreviewToggle />
             <ComponentsMenu
@@ -384,28 +371,25 @@ function ComponentsMenu({
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             {/* aria-disabled (not disabled) so the tooltip still explains why */}
-            <Button
-              variant="ghost"
-              size="icon-sm"
+            <ComposerMenuButton
               role="combobox"
               aria-expanded={open}
               aria-label={label}
               aria-disabled={disabled}
-              className="text-muted-foreground data-[state=open]:text-foreground aria-disabled:opacity-50"
               onClick={(e) => {
                 if (disabled) e.preventDefault();
               }}
             >
               <Components />
-            </Button>
+            </ComposerMenuButton>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="top">{label}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-64 p-0">
+      <ComponentPickerContent align="end">
         <Command>
           {addable.length ? (
-            <CommandInput placeholder="Search components..." className="h-9" />
+            <ComponentPickerInput placeholder="Search components..." />
           ) : null}
           <CommandList>
             <CommandEmpty>No components found.</CommandEmpty>
@@ -432,24 +416,23 @@ function ComponentsMenu({
                 heading={section.group?.name}
               >
                 {section.items.map((c) => (
-                  <CommandItem
+                  <ComponentPickerItem
                     key={c.id}
                     // unique per item; cmdk filters on this string
                     value={`${c.name} ${c.id}`}
-                    className="font-mono"
                     onSelect={() => {
                       onAdd(c.id);
                       setOpen(false);
                     }}
                   >
                     {c.name}
-                  </CommandItem>
+                  </ComponentPickerItem>
                 ))}
               </CommandGroup>
             ))}
           </CommandList>
         </Command>
-      </PopoverContent>
+      </ComponentPickerContent>
     </Popover>
   );
 }

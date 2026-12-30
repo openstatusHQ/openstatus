@@ -55,10 +55,10 @@ Both credentials carry a list of scopes. A scope is a resource group plus `:read
 
 | Group | Covers |
 |---|---|
-| `monitors` | monitors, tags, private locations, monitor incidents, on-demand checks, linking notification channels |
+| `monitors` | monitors, tags, private locations, monitor incidents, on-demand checks, linking notification channels, environment variables |
 | `pages` | status pages, components, component groups, provider import (which also needs `monitors:write` and `incidents:write`) |
-| `incidents` | status reports and their updates, managed incidents, postmortems, maintenance |
-| `notifications` | notification channels |
+| `incidents` | status reports and their updates, managed incidents, postmortems, maintenance, playbooks |
+| `notifications` | notification channels, webhook endpoints and their deliveries |
 | `subscribers` | `:read` lists subscribers, `:write` subscribes, imports and unsubscribes |
 
 Two legacy umbrellas stay settable: `write` covers every group, `read` covers every group's read. Workspace settings, members, billing, SSO, API keys and OAuth clients are not reachable with any key or grant.
@@ -76,18 +76,18 @@ The server only advertises tools the credential can call. Read only sees `list_*
 
 ## Tools
 
-The server exposes 51 tools (49 on plans without the `audit-log` feature), grouped by resource: 46 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
+The server exposes 68 tools (66 on plans without the `audit-log` feature), grouped by resource: 63 scoped to the workspace tied to your credential, 4 public content tools that read openstatus.dev pages on any credential and any scope (see [Content](#content)), and `submit_feedback` (see [Feedback](#feedback)). The **Scope** column is what the credential needs; `<group>:write` also covers that group's read tools. Mutations write to the audit log with `actor_type = "mcp"` (see [Audit log](#audit-log)), and a credential may create about 30 resources per hour.
 
 ### Pages
 
 | Tool                   | Scope | Purpose |
 |------------------------|------|---------|
 | `list_status_pages`    | `pages:read` | List public status pages with their slug and id. Used to discover the `pageId` required by mutation tools. |
-| `list_page_components` | `pages:read` | List components on a status page with their id, name, type (`monitor` / `static`), linked monitor, `groupId` and `groupName`, plus a top-level `groups` array with every component group on the page, empty ones included. Used to discover the `pageComponentIds` accepted by `create_status_report`, `update_status_report`, `create_maintenance` and `update_maintenance`, and the `groupId` for `update_page_component` and `update_component_group`. |
+| `list_page_components` | `pages:read` | List components on a status page with their id, name, type (`monitor` / `static`), linked monitor, `groupId`, `groupName` and `public`, plus a top-level `groups` array with every component group on the page, empty ones included. Used to discover the `pageComponentIds` accepted by `create_status_report`, `update_status_report`, `create_maintenance` and `update_maintenance`, and the `groupId` for `update_page_component` and `update_component_group`. |
 | `create_status_page`   | `pages:write` | Create a public status page from `title`, `slug` and an optional `description`. Returns `id`, `slug`, `title`, `url` (`https://<slug>.openstatus.dev`) and `dashboardUrl`. Fails when the slug is taken. Custom domain, access control and theme stay in the dashboard. |
 | `update_status_page`   | `pages:write` | Change a page's basics: `pageId` plus any of `title`, `slug`, `description`, `icon`, `homepageUrl`, `contactUrl`. Only the fields sent change; an empty string clears a field. Custom domain, access control and theme stay in the dashboard. |
-| `add_page_component`   | `pages:write` | Append a monitor to a status page as a component: `pageId`, `monitorId`, `name` (defaults to the monitor name), `description`. One component per monitor per page. |
-| `update_page_component` | `pages:write` | Rename, reorder, describe or regroup a component: `componentId` plus any of `name`, `description`, `order`, `groupId` (a group on the same page; `null` ungroups). The linked monitor cannot change. |
+| `add_page_component`   | `pages:write` | Append a monitor to a status page as a component: `pageId`, `monitorId`, `name` (defaults to the monitor name), `description`, `public` (show the monitor's stats on this page, defaults to `false`). One component per monitor per page. |
+| `update_page_component` | `pages:write` | Rename, reorder, describe, regroup or change the visibility of a component: `componentId` plus any of `name`, `description`, `order`, `groupId` (a group on the same page; `null` ungroups), `public` (monitor components only, not heartbeats). The linked monitor cannot change. |
 | `create_component_group` | `pages:write` | Create an empty component group on a page, shown as a collapsible heading: `pageId`, `name`, optional `defaultOpen`. Move components in with `update_page_component`. The description tells the model to check `groups` from `list_page_components` first and reuse a group with the same name. |
 | `update_component_group` | `pages:write` | Rename a group or change whether it starts expanded: `groupId` plus `name` or `defaultOpen`. |
 
@@ -133,6 +133,19 @@ These tools act on declared incidents, not on monitor downtime, and are internal
 | `draft_postmortem`    | `incidents:write` | Save a postmortem draft for a resolved incident. Replaces an existing draft; an approved postmortem can't be redrafted. |
 | `approve_postmortem`  | `incidents:write` | Approve the draft and, by default, close the incident. Only an owner, an admin or the incident's commander can approve. |
 
+### Playbooks
+
+The team's own rules for incidents, status page updates, maintenance and postmortems. See the [Playbooks reference](/docs/reference/playbooks).
+
+| Tool              | Scope | Purpose |
+|-------------------|----------|---------|
+| `list_playbooks`  | `incidents:read` | Which playbooks the workspace has written (the built-in `incident-response`, `status-page`, `maintenance-windows`, `postmortem` and any custom ones), each with `slug`, `title`, `description` and `updatedAt`. Never returns their text. |
+| `get_playbook`    | `incidents:read` | One playbook's text by `slug`, with its variables filled in. With `forEdit: true` it also returns `source` (the text as written, which is what an edit starts from) and, when the text uses `{{name}}` variables, `variables` (the values set). Fails with `NOT_FOUND` when the workspace has no playbook for that slug. |
+| `create_playbook` | `incidents:write` | Create a playbook the workspace has not written yet, under a built-in slug or one of your own: `slug`, `title`, `description`, the `content` in markdown and optional `variables`. Fails when the slug is taken. |
+| `update_playbook` | `incidents:write` | Rewrite an existing playbook: `slug`, the complete `content` in markdown (it replaces the whole text) and optional `variables`, `title` and `description`. `variables` replaces the stored values: one left out is unset. Fails with `NOT_FOUND` when the workspace has no playbook for that slug. |
+
+There is no delete tool: a playbook is deleted in the dashboard. The server instructions tell the model to read the relevant playbook before it drafts a status report, a maintenance notice or a postmortem, and the description of each of those tools says the same.
+
 ### Monitors
 
 | Tool                  | Scope | Purpose |
@@ -146,11 +159,40 @@ These tools act on declared incidents, not on monitor downtime, and are internal
 | `list_response_logs`  | `monitors:read` | Recent per-region HTTP check results — request status, status code, latency, attempts — over `1d` (default), `7d`, or `14d`. HTTP monitors only; `limit` ≤ 100. |
 | `get_response_log`    | `monitors:read` | Full detail of one check: URL, attempts, timing breakdown (dns/connect/tls/ttfb/transfer), redacted response headers, error message, assertion results. |
 
+### Environment variables
+
+Workspace variables a monitor references as `{{KEY}}` in its URL, header values and body; the value is filled in when the check runs. See the [Environment variables reference](/docs/reference/environment-variables). These tools never return a value: a tool result lands in the model's context and the client's transcript, and the agent only needs the key.
+
+| Tool                          | Scope | Purpose |
+|-------------------------------|------|---------|
+| `list_environment_variables`  | `monitors:read` | The workspace's variables by `key`, with `createdAt` and `updatedAt`. Values are never returned. |
+| `create_environment_variable` | `monitors:write` | Create a variable from `key` and `value`. Fails when the key is taken. Returns the key and timestamps, never the value. |
+| `update_environment_variable` | `monitors:write` | Replace the `value` of the variable under `key`; the key cannot change. Fails when there is no variable under that key. Returns the key and timestamps, never the value. |
+
+There is no get or delete tool: a variable is read and deleted in the dashboard.
+
 ### Notifications
 
 | Tool                 | Scope | Purpose |
 |----------------------|------|---------|
 | `list_notifications` | `notifications:read` | List notification channels and the monitors each one is wired to. Channel credentials are never exposed. |
+
+### Events and webhooks
+
+Events are thin (a type plus resource ids), and no tool returns an endpoint's signing secret or full URL. See the [Webhooks reference](/docs/reference/webhooks).
+
+| Tool                      | Scope | Purpose |
+|---------------------------|------|---------|
+| `list_event_types`        | any | The webhook event catalog: each type, what emits it, and whether an endpoint can subscribe to it (`webhook.test` cannot). |
+| `list_events`             | `incidents:read` | Events recorded in the workspace, newest first, kept 90 days. Optional `type` filter; paginated with `cursor` and `limit` ≤ 100. |
+| `get_event`               | `incidents:read` | One event by `eventId`: its `type`, `data` (resource ids) and `createdAt`. Read the resource with `get_status_report`, `get_maintenance`, `get_incident` or `get_monitor`; find a status page, component, notification channel or private location by id in `list_status_pages`, `list_page_components`, `list_notifications` or `list_private_locations`. |
+| `list_webhook_endpoints`  | `notifications:read` | The workspace's endpoints, oldest first: URL host, description, subscribed `eventTypes`, `status` and why it is disabled (`manual`, `failing`, `gone`). |
+| `list_webhook_deliveries` | `notifications:read` | What was sent to one endpoint, newest first: event id and type, trigger (`event`, `replay`, `test`), status, attempts, last HTTP status and last error. Paginated with `cursor` and `limit` ≤ 100. |
+| `create_webhook_endpoint` | `notifications:write` | Register an `https` `url` with optional `description` and at least one `eventTypes` value. The signing secret is revealed in the dashboard only. |
+| `update_webhook_endpoint` | `notifications:write` | Change `url`, `description`, `eventTypes` or `status` (`disabled` / `active`) of `endpointId`. Re-enabling does not resend what failed meanwhile. |
+| `delete_webhook_endpoint` | `notifications:write` | Delete an endpoint with its delivery history. Irreversible; disable it instead to pause it. |
+| `replay_webhook_delivery` | `notifications:write` | Send a finished delivery's event to its endpoint again, as a new delivery. The endpoint must be active. |
+| `send_webhook_test_event` | `notifications:write` | Send a `webhook.test` event (empty `data`) to one active endpoint, whatever it subscribes to. |
 
 ### Private locations
 
@@ -192,7 +234,7 @@ Lets the assistant tell the openstatus team when something did not work: a tool 
 |-------------------|------|---------|
 | `submit_feedback` | any | Send a `message` to the openstatus team, with an optional `type` (`bug`, `feature`, `question`, `security`, `demo`), the `tool` it is about and a `blocker` flag. Stored with the workspace and the user behind the credential, so it needs OAuth or an API key created in the dashboard. Capped at 10 submissions per credential per hour. |
 
-The MCP client gates every tool call behind your approval — the server does not gate again. Each tool also carries [MCP annotations](https://modelcontextprotocol.io/specification/server/tools#tool-annotations) (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so well-behaved clients can decide whether to confirm, cache, or surface differently.
+The MCP client gates every tool call behind your approval — the server does not gate again. Each tool also carries a display `title` (mirrored in `annotations.title`) and [MCP annotations](https://modelcontextprotocol.io/specification/server/tools#tool-annotations) (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so well-behaved clients can decide whether to confirm, cache, or surface differently.
 
 ### Resources
 
@@ -393,3 +435,25 @@ Connecting and revoking an app are audited too, as `oauth_grant.create` and `oau
 ## Rate limits
 
 MCP requests share the per-token limits of the HTTP API. A rejected request gets a plain `429` with a `Retry-After` header rather than a JSON-RPC error; see [API rate limits](/docs/reference/api-rate-limits).
+
+## Public status server
+
+A second, separate server answers "is X down?" for 3,000+ third-party services, read from their official status pages. It needs no account, no key and no OAuth, and it holds no workspace tools.
+
+```
+https://www.openstatus.dev/mcp/status
+```
+
+The transport is **Streamable HTTP** (stateless) and accepts `POST` only, one JSON-RPC call per request. Every tool is read-only and returns both markdown and structured content.
+
+- `get_status`: current status of one service by name or slug. It covers the answer, affected components, open and recent incidents and the last 45 days. Pass `component` for a single component. `found` is `false` for an unknown or ambiguous name, and `candidates` lists the matching slugs.
+- `search_services`: find tracked services by name, slug or alias, each with its current status.
+- `list_current_outages`: services having issues right now, worst first. It covers provider-reported outages, degradations and maintenance.
+
+Requests are limited to 60 per minute and 1,000 per hour per IP address; a rejected request gets a `429` with a `Retry-After` header.
+
+Add it to Claude Code:
+
+```bash
+claude mcp add --transport http openstatus-status https://www.openstatus.dev/mcp/status
+```

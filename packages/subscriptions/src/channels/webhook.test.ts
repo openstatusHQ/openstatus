@@ -10,11 +10,13 @@ import {
 
 import { webhookPayloadSchema } from "../payload";
 import type { PageUpdate, Subscription } from "../types";
+import { WebhookSendError, isRetryableWebhookError } from "./retry";
 import {
   buildGenericPayload,
   buildTestPayload,
   detectWebhookFlavor,
   sendTestWebhookRequest,
+  sendWebhookDelivery,
   sendWebhookNotifications,
   sendWebhookVerification,
   validateWebhookConfig,
@@ -774,5 +776,108 @@ describe("sendTestWebhookRequest", () => {
     const [, init] = fetchMock.mock.calls[0];
     const headers = init?.headers as Record<string, string>;
     expect(headers["X-Custom"]).toBe("abc");
+  });
+});
+
+describe("sendWebhookDelivery", () => {
+  const GENERIC_URL = "https://hooks.example.com/secret/path";
+
+  async function rejection(
+    promise: Promise<unknown>,
+  ): Promise<WebhookSendError> {
+    const error = await promise.then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(WebhookSendError);
+    return error as WebhookSendError;
+  }
+
+  test("posts once with the idempotency key and the subscriber's headers", async () => {
+    resolveFetch(new Response(null, { status: 200 }));
+    await sendWebhookDelivery({
+      subscription: makeSub({
+        webhookUrl: GENERIC_URL,
+        channelConfig: JSON.stringify({
+          headers: [{ key: "X-Token", value: "t" }],
+        }),
+      }),
+      pageUpdate: makeUpdate({ updateId: 5 }),
+      idempotencyKey: "status_report_update:5:sub:1",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(GENERIC_URL);
+    expect(init.headers).toMatchObject({
+      "Idempotency-Key": "status_report_update:5:sub:1",
+      "X-Token": "t",
+    });
+  });
+
+  test.each([
+    [500, true],
+    [429, true],
+    [404, false],
+    [400, false],
+  ])("HTTP %i fails once, retryable: %s", async (status, retryable) => {
+    resolveFetch(new Response(null, { status }));
+    const error = await rejection(
+      sendWebhookDelivery({
+        subscription: makeSub({ webhookUrl: GENERIC_URL }),
+        pageUpdate: makeUpdate({ updateId: 5 }),
+        idempotencyKey: "k",
+      }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(error.httpStatus).toBe(status);
+    expect(isRetryableWebhookError(error)).toBe(retryable);
+    expect(error.message).not.toContain("hooks.example.com");
+  });
+
+  test("a network error is retryable and its message holds no URL", async () => {
+    setFetch(() =>
+      Promise.reject(new TypeError(`fetch failed ${GENERIC_URL}`)),
+    );
+    const error = await rejection(
+      sendWebhookDelivery({
+        subscription: makeSub({ webhookUrl: GENERIC_URL }),
+        pageUpdate: makeUpdate({ updateId: 5 }),
+        idempotencyKey: "k",
+      }),
+    );
+    expect(isRetryableWebhookError(error)).toBe(true);
+    expect(error.message).toBe("Webhook request failed");
+  });
+
+  test("a private URL is never fetched and is not retryable", async () => {
+    resolveFetch(new Response(null, { status: 200 }));
+    const error = await rejection(
+      sendWebhookDelivery({
+        subscription: makeSub({ webhookUrl: "http://127.0.0.1/hook" }),
+        pageUpdate: makeUpdate({ updateId: 5 }),
+        idempotencyKey: "k",
+      }),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(isRetryableWebhookError(error)).toBe(false);
+  });
+
+  test("an aborted signal fails the request", async () => {
+    setFetch((_url, init) =>
+      init?.signal?.aborted
+        ? Promise.reject(init.signal.reason)
+        : Promise.resolve(new Response(null, { status: 200 })),
+    );
+    const controller = new AbortController();
+    controller.abort();
+    const error = await rejection(
+      sendWebhookDelivery({
+        subscription: makeSub({ webhookUrl: GENERIC_URL }),
+        pageUpdate: makeUpdate({ updateId: 5 }),
+        idempotencyKey: "k",
+        signal: controller.signal,
+      }),
+    );
+    expect(isRetryableWebhookError(error)).toBe(true);
   });
 });

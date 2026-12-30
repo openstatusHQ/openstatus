@@ -1,9 +1,10 @@
+import { AppPageActions } from "@/components/content/layout/app-page";
 import { NavFeedback } from "@/components/nav/nav-feedback";
 
 export function NavActions() {
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <AppPageActions>
       <NavFeedback />
-    </div>
+    </AppPageActions>
   );
 }

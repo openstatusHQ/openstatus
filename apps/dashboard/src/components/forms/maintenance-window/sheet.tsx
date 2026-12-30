@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,7 +11,8 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 import { FormMaintenanceWindow, type FormValues } from "./form";
 
@@ -31,12 +31,10 @@ export function FormSheetMaintenanceWindow({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -45,7 +43,7 @@ export function FormSheetMaintenanceWindow({
           {children}
         </FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Maintenance window</FormSheetTitle>
           <FormSheetDescription>
@@ -53,22 +51,19 @@ export function FormSheetMaintenanceWindow({
             without status changes or alerts.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormMaintenanceWindow
-              // remount per open so defaults follow the row being edited
-              key={open ? "open" : "closed"}
-              monitors={monitors}
-              defaultValues={defaultValues}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              id="maintenance-window-form"
-              className="my-4"
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormMaintenanceWindow
+            // remount per open so defaults follow the row being edited
+            key={open ? "open" : "closed"}
+            monitors={monitors}
+            defaultValues={defaultValues}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            id="maintenance-window-form"
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="maintenance-window-form">
             Submit

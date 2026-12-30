@@ -5,14 +5,14 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { NoteButton } from "@/components/common/note";
-import { NoteDismissible } from "@/components/common/note-dismissible";
+import { NoteDismissible } from "@/components/common/note/dismissible";
+import { NoteButton } from "@/components/common/note/note";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
@@ -20,7 +20,8 @@ import {
   SectionHeader,
   SectionHeaderRow,
   SectionTitle,
-} from "@/components/content/section";
+  SectionHeaderActions,
+} from "@/components/content/layout/section";
 import { columns } from "@/components/data-table/status-pages/columns";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
@@ -41,7 +42,7 @@ export function Client() {
       <NoteDismissible cookieKey="note_status_pages_themes">
         <Theme />
         Create your own custom themes for your status pages.
-        <NoteButton variant="default" asChild>
+        <NoteButton variant="outline" asChild>
           <Link href="https://themes.openstatus.dev" target="_blank">
             Learn more
           </Link>
@@ -50,14 +51,14 @@ export function Client() {
       <Section id="status-pages">
         <SectionHeaderRow>
           <SectionHeader>
-            <SectionTitle>Status Pages</SectionTitle>
+            <SectionTitle>Status pages</SectionTitle>
             <SectionDescription>
               Create and manage your status pages.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <CreateStatusPageButton />
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <DataTable
           columns={columns}

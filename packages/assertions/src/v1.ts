@@ -79,6 +79,11 @@ function evaluateNumber(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }
@@ -163,6 +168,11 @@ function evaluateString(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }
@@ -207,6 +217,11 @@ function evaluateRecord(
         };
       }
       break;
+    default:
+      return {
+        success: false,
+        message: `Unknown comparator: ${String(compare)}`,
+      };
   }
   return { success: true };
 }
@@ -367,7 +382,9 @@ export class JsonBodyAssertion implements Assertion {
     }
     try {
       const json = JSON.parse(req.body);
-      const value = JSONPath({ path: this.schema.path, json });
+      // jsonpath-plus returns the match array; evaluateString only uses
+      // `includes`/`===`, which arrays support, so this keeps prior behaviour.
+      const value = JSONPath({ path: this.schema.path, json }) as string;
       const { success, message } = evaluateString(
         value,
         this.schema.compare,

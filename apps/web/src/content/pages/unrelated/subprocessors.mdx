@@ -1,6 +1,6 @@
 ---
 title: "Subprocessors"
-publishedAt: "2025-11-10"
+publishedAt: "2026-12-08"
 author: "openstatus"
 description: "The list of subprocessors for openstatus"
 category: "company"
@@ -10,22 +10,22 @@ category: "company"
 
 Vercel:
 
-- Purpose: Server hosting
+- Purpose: Server hosting and content delivery
 - Location: Global
 
 Fly:
 
-- Purpose: Server hosting
+- Purpose: Server hosting and uptime checks
 - Location: Global
 
 Koyeb:
 
-- Purpose: Server hosting
+- Purpose: Uptime checks
 - Location: Global
 
 Railway:
 
-- Purpose: Server hosting
+- Purpose: Uptime checks
 - Location: Global
 
 GCP:
@@ -36,7 +36,7 @@ GCP:
 Turso:
 
 - Purpose: Relational database (SQLite)
-- Location: Global
+- Location: EU
 
 Tinybird:
 
@@ -57,5 +57,54 @@ Openpanel:
 
 - Purpose: Product analytics
 - Location: EU
+
+Sentry:
+
+- Purpose: Error monitoring and session replay
+- Location: US
+
+Axiom:
+
+- Purpose: Application logs
+- Location: EU
+
+Upstash:
+
+- Purpose: Rate limiting and caching (Redis)
+- Location: EU
+
+Plausible:
+
+- Purpose: Website analytics
+- Location: EU
+
+WorkOS:
+
+- Purpose: Single sign-on (when enabled)
+- Location: US
+
+Anthropic, through the Vercel AI Gateway:
+
+- Purpose: In-app assistant (when used)
+- Location: US
+
+Twilio:
+
+- Purpose: SMS notifications (when enabled)
+- Location: US
+
+Bird:
+
+- Purpose: WhatsApp notifications (when enabled)
+- Location: EU
+
+Unkey:
+
+- Purpose: Verification of legacy API keys (deprecated, not used for newer API keys)
+- Location: US
+
+Uptime checks run from the regions you select on Fly, Koyeb and Railway.
+
+We announce a new sub-processor before it starts processing customer data, on this page or by email. The terms are in our [Data Processing Agreement](/dpa).
 
 For how we protect data across these providers, see our [security page](/security).

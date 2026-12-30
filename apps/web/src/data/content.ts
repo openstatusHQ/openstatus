@@ -7,7 +7,7 @@ import {
   getToolingPages,
   getToolsPages,
   getUseCasePages,
-} from "../content/utils";
+} from "@/content/utils";
 
 const products = getProductPages();
 
@@ -41,10 +41,6 @@ const resourcesFooterSection = {
     {
       label: "Guides",
       href: "/guides",
-    },
-    {
-      label: "External Status",
-      href: "/status",
     },
     {
       label: "OSS Friends",
@@ -127,6 +123,10 @@ const companySection = {
       href: "/privacy",
     },
     {
+      label: "DPA",
+      href: "/dpa",
+    },
+    {
       label: "Subprocessors",
       href: "/subprocessors",
     },
@@ -159,9 +159,14 @@ const toolingSection = {
   })),
 };
 
+// Statuspage leads: it is the comparison most visitors come for.
 const compareSection = {
   label: "Compare",
   items: getComparePages()
+    .sort(
+      (a, b) =>
+        Number(b.slug === "statuspage") - Number(a.slug === "statuspage"),
+    )
     .map((page) => ({
       label: page.metadata.title,
       href: `/compare/${page.slug}`,

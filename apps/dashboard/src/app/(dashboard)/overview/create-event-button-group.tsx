@@ -1,7 +1,5 @@
 "use client";
 
-import { ChevronDown } from "@openstatus/icons";
-import { Button } from "@openstatus/ui/components/ui/button";
 import { ButtonGroup } from "@openstatus/ui/components/ui/button-group";
 import {
   DropdownMenu,
@@ -11,6 +9,9 @@ import {
 } from "@openstatus/ui/components/ui/dropdown-menu";
 import { useState } from "react";
 
+import { CreateButton } from "@/components/common/button/create";
+import { SplitButtonTrigger } from "@/components/common/button/split-button";
+import { SectionHeaderActions } from "@/components/content/layout/section";
 import { FormSheetMaintenanceCreate } from "@/components/forms/maintenance/sheet-create";
 import { FormSheetStatusReportCreate } from "@/components/forms/status-report/sheet-create";
 import { DeclareIncidentButton } from "@/components/incidents/declare-incident-button";
@@ -20,30 +21,21 @@ export function CreateEventButtonGroup() {
   const [incidentOpen, setIncidentOpen] = useState(false);
 
   return (
-    <div>
+    <SectionHeaderActions>
       <ButtonGroup>
         <FormSheetStatusReportCreate>
-          <Button data-section="action" variant="outline" size="sm">
-            Create status report
-          </Button>
+          <CreateButton>Create status report</CreateButton>
         </FormSheetStatusReportCreate>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="More create options"
-              className="pl-2!"
-            >
-              <ChevronDown />
-            </Button>
+            <SplitButtonTrigger aria-label="More create options" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setMaintenanceOpen(true)}>
-              Create Maintenance
+              Create maintenance
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setIncidentOpen(true)}>
-              Declare Incident
+              Create incident
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -56,6 +48,6 @@ export function CreateEventButtonGroup() {
       {incidentOpen ? (
         <DeclareIncidentButton open onOpenChange={setIncidentOpen} />
       ) : null}
-    </div>
+    </SectionHeaderActions>
   );
 }

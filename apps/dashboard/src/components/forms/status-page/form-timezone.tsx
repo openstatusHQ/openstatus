@@ -1,13 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Expand, Lock } from "@openstatus/icons";
+import { Lock } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Command,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
 } from "@openstatus/ui/components/ui/command";
@@ -16,16 +15,10 @@ import {
   FormControl,
   FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@openstatus/ui/components/ui/popover";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Popover, PopoverTrigger } from "@openstatus/ui/components/ui/popover";
 import { timeZoneShortName } from "@openstatus/utils";
 import { isTRPCClientError } from "@trpc/client";
 import Link from "next/link";
@@ -34,6 +27,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { SearchField } from "@/components/common/inline/search-field";
 import {
   FormCard,
   FormCardContent,
@@ -44,7 +38,13 @@ import {
   FormCardSeparator,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import {
+  FormComboboxCheck,
+  FormComboboxContent,
+  FormComboboxTrigger,
+} from "@/components/content/form/parts";
 import {
   timeZoneSearchKeywords,
   timeZoneSearchScore,
@@ -121,7 +121,7 @@ export function FormTimezone({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)}>
+      <FormRoot layout="none" onSubmit={form.handleSubmit(submitAction)}>
         <FormCard id="timezone">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
@@ -137,26 +137,27 @@ export function FormTimezone({
               control={form.control}
               name="defaultTimezone"
               render={({ field }) => (
-                <FormItem className="flex flex-col">
+                <FormCardItem layout="column">
                   <FormLabel>Time zone</FormLabel>
                   <Popover open={open} onOpenChange={setOpen}>
                     <PopoverTrigger asChild>
                       <FormControl>
-                        <Button
-                          variant="outline"
-                          role="combobox"
+                        <FormComboboxTrigger
                           aria-expanded={open}
                           disabled={locked}
-                          className="w-full justify-between font-normal sm:max-w-md"
+                          weight="normal"
+                          width="md"
                         >
                           {zoneLabel(field.value)}
-                          <Expand className="ml-2 size-4 shrink-0 opacity-50" />
-                        </Button>
+                        </FormComboboxTrigger>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
+                    <FormComboboxContent>
                       <Command filter={timeZoneSearchScore}>
-                        <CommandInput placeholder="Search time zone..." />
+                        <SearchField
+                          variant="list"
+                          placeholder="Search time zone..."
+                        />
                         <CommandList>
                           <CommandEmpty>No time zone found.</CommandEmpty>
                           <CommandGroup>
@@ -170,13 +171,9 @@ export function FormTimezone({
                                   setOpen(false);
                                 }}
                               >
-                                <Check
-                                  className={cn(
-                                    "mr-2 size-4",
-                                    zone === field.value
-                                      ? "opacity-100"
-                                      : "opacity-0",
-                                  )}
+                                <FormComboboxCheck
+                                  side="start"
+                                  selected={zone === field.value}
                                 />
                                 {label}
                               </CommandItem>
@@ -184,13 +181,13 @@ export function FormTimezone({
                           </CommandGroup>
                         </CommandList>
                       </Command>
-                    </PopoverContent>
+                    </FormComboboxContent>
                   </Popover>
                   <FormDescription>
                     Days on the status bars start at midnight in this zone.
                   </FormDescription>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
           </FormCardContent>
@@ -198,24 +195,25 @@ export function FormTimezone({
             <FormCardFooterInfo>Defaults to UTC.</FormCardFooterInfo>
             {locked ? (
               <Button
+                size="sm"
                 data-track="paywall_viewed"
                 data-limit="timezone"
                 type="button"
                 asChild
               >
                 <Link href="/settings/billing?highlight=timezone#plans">
-                  <Lock className="size-4" />
+                  <Lock />
                   Upgrade
                 </Link>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

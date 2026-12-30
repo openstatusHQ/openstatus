@@ -65,7 +65,10 @@ export function StatusBanner({
       <StatusBannerIcon className="flex-shrink-0" />
       <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
         <StatusBannerMessage className="text-xl font-semibold" />
-        <StatusTimestamp date={new Date()} className="text-xs" />
+        <StatusTimestamp
+          date={new Date()}
+          className="text-foreground/70 text-xs"
+        />
       </div>
     </StatusBannerContainer>
   );

@@ -200,6 +200,11 @@ function DatePresets({
   );
 }
 
+function findPreset(presets: DatePreset[], selected: DateRange | undefined) {
+  return presets.find((p) => p.from === selected?.from && p.to === selected?.to)
+    ?.shortcut;
+}
+
 function DatePresetsSelect({
   selected,
   onSelect,
@@ -209,17 +214,12 @@ function DatePresetsSelect({
   onSelect: (date: DateRange | undefined) => void;
   presets: DatePreset[];
 }) {
-  function findPreset(from?: Date, to?: Date) {
-    return presets.find((p) => p.from === from && p.to === to)?.shortcut;
-  }
   const [value, setValue] = React.useState<string | undefined>(
-    findPreset(selected?.from, selected?.to),
+    findPreset(presets, selected),
   );
 
   React.useEffect(() => {
-    const preset = findPreset(selected?.from, selected?.to);
-    if (preset === value) return;
-    setValue(preset);
+    setValue(findPreset(presets, selected));
   }, [selected, presets]);
 
   return (

@@ -1,0 +1,47 @@
+{
+  "jsPlugins": ["../oxlint/plugin.js"],
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "react/purity": "error",
+    "react/set-state-in-effect": "error",
+    "react/refs": "error",
+    "react/preserve-manual-memoization": "error",
+    "react/use-memo": "error",
+    "react/static-components": "error",
+    "react/immutability": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/packages/api/src/**/*.ts"],
+      "excludeFiles": ["**/*.test.ts", "**/__tests__/**"],
+      "rules": {
+        "openstatus/trpc-input-is-named-schema": "error",
+        "openstatus/trpc-procedure-verbs": "error",
+        "openstatus/trpc-mutation-is-tracked": "error"
+      }
+    },
+    {
+      "files": ["**/apps/*/src/hooks/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tanstack/react-query",
+                "importNames": [
+                  "useQuery",
+                  "useSuspenseQuery",
+                  "useInfiniteQuery"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

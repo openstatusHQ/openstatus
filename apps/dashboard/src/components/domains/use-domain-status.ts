@@ -2,7 +2,7 @@ import type { DomainVerificationStatusProps } from "@openstatus/api/src/router/d
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import type { StepCardVariant } from "@/components/forms/step-card";
+import type { StepCardVariant } from "@/components/content/form/step-card";
 import { useTRPC } from "@/lib/trpc/client";
 
 export function useDomainStatus(domain?: string) {

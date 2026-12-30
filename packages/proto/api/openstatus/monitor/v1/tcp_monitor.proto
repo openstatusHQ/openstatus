@@ -61,12 +61,13 @@ message TCPMonitor {
   // Whether the monitor is active (defaults to false).
   optional bool active = 9;
 
-  // Whether the monitor is publicly visible (defaults to false).
-  optional bool public = 10;
+  // Deprecated: visibility is set per status page component
+  // (PageComponent.public). This field is stored but no longer read.
+  optional bool public = 10 [deprecated = true];
 
   // Geographic regions to run checks from.
   repeated Region regions = 11 [(buf.validate.field).repeated = {
-    max_items: 28
+    max_items: 43
     items: {
       enum: {
         not_in: [0]

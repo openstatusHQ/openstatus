@@ -5,9 +5,14 @@ import {
   pageSubscriber,
   statusReportUpdate,
 } from "@openstatus/db/src/schema";
-import { currentImpactsFromUpdates } from "@openstatus/db/src/schema/page_components/constants";
 
 import { getChannel } from "./channels";
+import {
+  buildMaintenancePageUpdate,
+  buildStatusReportPageUpdate,
+  maintenanceUpdateWith,
+  statusReportUpdateWith,
+} from "./page-update";
 import type { PageUpdate, Subscription } from "./types";
 
 /**
@@ -16,21 +21,7 @@ import type { PageUpdate, Subscription } from "./types";
 export async function dispatchStatusReportUpdate(statusReportUpdateId: number) {
   const update = await db.query.statusReportUpdate.findFirst({
     where: eq(statusReportUpdate.id, statusReportUpdateId),
-    with: {
-      statusReport: {
-        with: {
-          // Membership: the full set of components on the report (id + name).
-          statusReportsToPageComponents: {
-            with: { pageComponent: true },
-          },
-          // All updates' impact rows — current state is reconstructed from the
-          // delta history, not from any single update's rows.
-          statusReportUpdates: {
-            with: { statusReportUpdateToPageComponents: true },
-          },
-        },
-      },
-    },
+    with: statusReportUpdateWith,
   });
 
   if (!update?.statusReport) {
@@ -38,51 +29,13 @@ export async function dispatchStatusReportUpdate(statusReportUpdateId: number) {
     return;
   }
 
-  if (!update.statusReport.pageId) {
+  const pageUpdate = buildStatusReportPageUpdate(update);
+  if (!pageUpdate) {
     console.error(`Status report ${update.statusReport.id} has no page ID`);
     return;
   }
 
-  const pageComponents = update.statusReport.statusReportsToPageComponents.map(
-    (i) => i.pageComponent,
-  );
-
-  // impacts as of this update: a late dispatch must not show later updates
-  const currentImpacts = currentImpactsFromUpdates(
-    update.statusReport.statusReportUpdates
-      .filter((u) => u.date.getTime() <= update.date.getTime())
-      .map((u) => ({
-        id: u.id,
-        date: u.date,
-        componentImpacts: u.statusReportUpdateToPageComponents,
-      })),
-  );
-  // legacy report (no impact rows): channels fall back to bare names
-  const componentsWithImpact =
-    currentImpacts.size > 0
-      ? pageComponents.map((c) => ({
-          id: c.id,
-          name: c.name,
-          impact: currentImpacts.get(c.id) ?? ("operational" as const),
-        }))
-      : undefined;
-
-  await dispatchPageUpdate({
-    id: update.statusReport.id,
-    pageId: update.statusReport.pageId,
-    title: update.statusReport.title,
-    status: update.status as PageUpdate["status"],
-    message: update.message,
-    pageComponentIds: pageComponents.map((c) => c.id),
-    pageComponents: pageComponents.map((c) => c.name),
-    date: update.date.toISOString(),
-    updateId: update.id,
-    pageComponentsWithId: pageComponents.map((c) => ({
-      id: c.id,
-      name: c.name,
-    })),
-    componentsWithImpact,
-  });
+  await dispatchPageUpdate(pageUpdate);
 }
 
 /**
@@ -91,15 +44,7 @@ export async function dispatchStatusReportUpdate(statusReportUpdateId: number) {
 export async function dispatchMaintenanceUpdate(maintenanceUpdateId: number) {
   const update = await db.query.maintenanceUpdate.findFirst({
     where: eq(maintenanceUpdate.id, maintenanceUpdateId),
-    with: {
-      maintenance: {
-        with: {
-          maintenancesToPageComponents: {
-            with: { pageComponent: true },
-          },
-        },
-      },
-    },
+    with: maintenanceUpdateWith,
   });
 
   if (!update?.maintenance) {
@@ -107,32 +52,13 @@ export async function dispatchMaintenanceUpdate(maintenanceUpdateId: number) {
     return;
   }
 
-  if (!update.maintenance.pageId) {
+  const pageUpdate = buildMaintenancePageUpdate(update);
+  if (!pageUpdate) {
     console.error(`Maintenance ${update.maintenance.id} has no page ID`);
     return;
   }
 
-  const pageComponents = update.maintenance.maintenancesToPageComponents.map(
-    (i) => i.pageComponent,
-  );
-
-  await dispatchPageUpdate({
-    id: update.maintenance.id,
-    pageId: update.maintenance.pageId,
-    title: update.maintenance.title,
-    status: "maintenance",
-    message: update.message,
-    pageComponentIds: pageComponents.map((c) => c.id),
-    pageComponents: pageComponents.map((c) => c.name),
-    date: update.date.toISOString(),
-    updateId: update.id,
-    startsAt: update.maintenance.from.toISOString(),
-    endsAt: update.maintenance.to.toISOString(),
-    pageComponentsWithId: pageComponents.map((c) => ({
-      id: c.id,
-      name: c.name,
-    })),
-  });
+  await dispatchPageUpdate(pageUpdate);
 }
 
 /**

@@ -1,19 +1,9 @@
 import {
-  getExternalServiceBySlug,
-  listExternalServices,
+  type listExternalServices,
   listExternalServicesBySlugs,
 } from "@openstatus/services/external-service";
-import {
-  getExternalComponentBySlug,
-  listExternalComponentsByRefs,
-  listExternalComponentsBySlug,
-} from "@openstatus/services/external-service-component";
-import {
-  type ExternalIncidentListItem,
-  listExternalIncidentsByComponent,
-  listExternalIncidentsByServiceId,
-  listExternalIncidentsBySlug,
-} from "@openstatus/services/external-service-incident";
+import { listExternalComponentsByRefs } from "@openstatus/services/external-service-component";
+import type { ExternalIncidentListItem } from "@openstatus/services/external-service-incident";
 import {
   getComponentReportWindows,
   getComponentReportWindowsByIds,
@@ -27,8 +17,21 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { env } from "../env";
+import {
+  cachedExternalComponentBySlug,
+  cachedExternalComponentsBySlug,
+  cachedExternalIncidentsByComponent,
+  cachedExternalIncidentsBySlug,
+  cachedExternalOverlayIncidents,
+  cachedExternalServiceBySlug,
+  cachedExternalServices,
+} from "../external-service-cache";
 import { toTRPCError } from "../service-adapter";
-import { tb } from "../tb";
+import {
+  cachedExternalStatusComponentHistory,
+  cachedExternalStatusHistory,
+  cachedExternalStatusLatest,
+} from "../tb-cache";
 import { createTRPCRouter, publicProcedure } from "../trpc";
 import {
   REPORT_THRESHOLD,
@@ -139,6 +142,8 @@ const reportsSummarySchema = z.object({
     countries: z.number(),
     total: z.number(),
   }),
+  // False when the window read failed: its zeros are then not a count.
+  windowOk: z.boolean(),
   threshold: z.number(),
   daily: z.array(
     z.object({
@@ -155,8 +160,11 @@ const detailServiceSchema = z.object({
   name: z.string(),
   url: z.string(),
   statusPageUrl: z.string(),
+  description: z.string().nullable(),
   aliases: z.array(z.string()),
   apiConfigType: z.string().optional(),
+  // False for a service removed from the directory: its page still resolves.
+  indexable: z.boolean(),
 });
 
 const latestSchema = z.object({
@@ -204,7 +212,13 @@ const componentItemSchema = z.object({
 const componentDetailSchema = z.object({
   found: z.boolean(),
   service: z
-    .object({ slug: z.string(), name: z.string(), statusPageUrl: z.string() })
+    .object({
+      slug: z.string(),
+      name: z.string(),
+      url: z.string(),
+      statusPageUrl: z.string(),
+      indexable: z.boolean(),
+    })
     .nullable(),
   component: z
     .object({
@@ -255,12 +269,6 @@ function toIncidentDTO(i: ExternalIncidentListItem) {
   };
 }
 
-// Window for overlaying incidents onto the bars: the visible `days` plus a
-// one-day pad so an incident starting just before the first bar still buckets.
-function overlaySince(days: number): Date {
-  return new Date(Date.now() - (days + 1) * 24 * 60 * 60 * 1000);
-}
-
 // An untagged incident (empty affected_component_ids) is service-wide, so it
 // applies to every component; otherwise it must name this upstream component.
 function incidentAffectsComponent(
@@ -287,7 +295,7 @@ async function summarizeServices(services: ServiceRow[], limitRead = false) {
   const ids = services.flatMap((s) => [s.slug, ...aliasesOf(s)]);
   const [latestRows, reportRows] = await Promise.all([
     safeData(
-      tb.externalStatusLatest(limitRead ? { ids } : {}),
+      cachedExternalStatusLatest(limitRead ? { ids } : {}),
       "externalStatusLatest (summaries)",
     ),
     safeRows(
@@ -347,8 +355,7 @@ const componentSummarySchema = z.object({
 
 export const externalServiceRouter = createTRPCRouter({
   grid: publicProcedure.output(z.array(gridItemSchema)).query(async () => {
-    const services = await listExternalServices({});
-    return summarizeServices(services);
+    return summarizeServices(await cachedExternalServices());
   }),
 
   // A handful of services by slug, in the order asked; unknown slugs are
@@ -433,7 +440,7 @@ export const externalServiceRouter = createTRPCRouter({
       }),
     )
     .query(async ({ input }) => {
-      const service = await getExternalServiceBySlug({ slug: input.slug });
+      const service = await cachedExternalServiceBySlug(input.slug);
       if (!service) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -449,11 +456,11 @@ export const externalServiceRouter = createTRPCRouter({
       const [latestRows, historyRows, reportRows, overlayIncidentRows] =
         await Promise.all([
           safeData(
-            tb.externalStatusLatest({ ids: slugChain }),
+            cachedExternalStatusLatest({ ids: slugChain }),
             "externalStatusLatest",
           ),
           safeData(
-            tb.externalStatusHistory({ ids: slugChain, days }),
+            cachedExternalStatusHistory({ ids: slugChain, days }),
             "externalStatusHistory",
           ),
           safeRows(
@@ -461,11 +468,11 @@ export const externalServiceRouter = createTRPCRouter({
             "getServiceReportWindows (detail)",
           ),
           safeRows(
-            listExternalIncidentsByServiceId({
+            cachedExternalOverlayIncidents({
               externalServiceId: service.id,
-              since: overlaySince(days),
+              days,
             }),
-            "listExternalIncidentsByServiceId (detail)",
+            "overlay incidents (detail)",
           ),
         ]);
 
@@ -498,8 +505,10 @@ export const externalServiceRouter = createTRPCRouter({
           name: service.name,
           url: service.url,
           statusPageUrl: service.statusPageUrl,
+          description: service.description,
           aliases: aliasSlugs,
           apiConfigType: service.apiConfig?.type,
+          indexable: service.deletedAt == null,
         },
         latest,
         history: historyRows.map(toHistoryRow),
@@ -519,7 +528,7 @@ export const externalServiceRouter = createTRPCRouter({
     )
     .query(async ({ input }) => {
       try {
-        const { supported, incidents } = await listExternalIncidentsBySlug({
+        const { supported, incidents } = await cachedExternalIncidentsBySlug({
           slug: input.slug,
           limit: INCIDENTS_LIMIT,
         });
@@ -558,7 +567,7 @@ export const externalServiceRouter = createTRPCRouter({
     .query(async ({ input }) => {
       try {
         const { supported, components, service } =
-          await listExternalComponentsBySlug({ slug: input.slug });
+          await cachedExternalComponentsBySlug(input.slug);
         if (!supported || !service || components.length === 0) {
           return { supported, components: [] };
         }
@@ -567,18 +576,18 @@ export const externalServiceRouter = createTRPCRouter({
         const componentIds = components.map((c) => String(c.id));
         const [historyRows, serviceIncidents, reportRows] = await Promise.all([
           safeData(
-            tb.externalStatusComponentHistory({
+            cachedExternalStatusComponentHistory({
               component_ids: componentIds,
               days,
             }),
             "externalStatusComponentHistory",
           ),
           safeRows(
-            listExternalIncidentsByServiceId({
+            cachedExternalOverlayIncidents({
               externalServiceId: service.id,
-              since: overlaySince(days),
+              days,
             }),
-            "listExternalIncidentsByServiceId (components)",
+            "overlay incidents (components)",
           ),
           safeRows(
             getComponentReportWindows({
@@ -653,95 +662,94 @@ export const externalServiceRouter = createTRPCRouter({
     )
     .output(componentDetailSchema)
     .query(async ({ input }) => {
-      const empty = {
-        found: false as const,
-        service: null,
-        component: null,
-        history: [],
-        incidents: [],
-        overlayIncidents: [],
-      };
-      try {
-        const { service, component } = await getExternalComponentBySlug({
-          serviceSlug: input.serviceSlug,
-          componentSlug: input.componentSlug,
-        });
-        if (!service || !component) return empty;
+      // Not caught: a failed lookup must surface as an error, not as "not
+      // found", or the page would answer a database blip with a 404.
+      const { service, component } = await cachedExternalComponentBySlug({
+        serviceSlug: input.serviceSlug,
+        componentSlug: input.componentSlug,
+      });
+      if (!service || !component) {
+        return {
+          found: false,
+          service: null,
+          component: null,
+          history: [],
+          incidents: [],
+          overlayIncidents: [],
+        };
+      }
 
-        const days = input.days ?? DEFAULT_HISTORY_DAYS;
-        const since = new Date(Date.now() - REPORT_WINDOW_MS);
-        const [historyRows, incidents, reportRows, overlayServiceIncidents] =
-          await Promise.all([
-            safeData(
-              tb.externalStatusComponentHistory({
-                component_ids: [String(component.id)],
-                days,
-              }),
-              "externalStatusComponentHistory (component)",
-            ),
-            listExternalIncidentsByComponent({
+      const days = input.days ?? DEFAULT_HISTORY_DAYS;
+      const since = new Date(Date.now() - REPORT_WINDOW_MS);
+      const [historyRows, incidents, reportRows, overlayServiceIncidents] =
+        await Promise.all([
+          safeData(
+            cachedExternalStatusComponentHistory({
+              component_ids: [String(component.id)],
+              days,
+            }),
+            "externalStatusComponentHistory (component)",
+          ),
+          safeRows(
+            cachedExternalIncidentsByComponent({
               externalServiceId: service.id,
               upstreamComponentId: component.upstreamComponentId,
               limit: INCIDENTS_LIMIT,
             }),
-            safeRows(
-              getComponentReportWindows({ serviceId: service.id, since }),
-              "getComponentReportWindows (component)",
-            ),
-            safeRows(
-              listExternalIncidentsByServiceId({
-                externalServiceId: service.id,
-                since: overlaySince(days),
-              }),
-              "listExternalIncidentsByServiceId (component)",
-            ),
-          ]);
+            "component incidents (component)",
+          ),
+          safeRows(
+            getComponentReportWindows({ serviceId: service.id, since }),
+            "getComponentReportWindows (component)",
+          ),
+          safeRows(
+            cachedExternalOverlayIncidents({
+              externalServiceId: service.id,
+              days,
+            }),
+            "overlay incidents (component)",
+          ),
+        ]);
 
-        const reporters =
-          reportRows.find((r) => r.componentId === component.id)?.reporters ??
-          0;
-        const effective = computeEffectiveStatus({
-          providerIndicator: component.indicator,
-          providerStatus: component.status,
+      const reporters =
+        reportRows.find((r) => r.componentId === component.id)?.reporters ?? 0;
+      const effective = computeEffectiveStatus({
+        providerIndicator: component.indicator,
+        providerStatus: component.status,
+        reporters,
+        threshold: REPORT_THRESHOLD,
+      });
+
+      return {
+        found: true,
+        service: {
+          slug: service.slug,
+          name: service.name,
+          url: service.url,
+          statusPageUrl: service.statusPageUrl,
+          indexable: service.deletedAt == null,
+        },
+        component: {
+          id: component.id,
+          slug: component.slug,
+          name: component.name,
+          description: component.description,
+          groupName: component.groupName,
+          indicator: effective.indicator,
+          status: effective.status,
+          lastFetchedAt: component.lastFetchedAt ?? 0,
+          stale: component.stale,
+          escalated: effective.escalated,
           reporters,
-          threshold: REPORT_THRESHOLD,
-        });
-
-        return {
-          found: true,
-          service: {
-            slug: service.slug,
-            name: service.name,
-            statusPageUrl: service.statusPageUrl,
-          },
-          component: {
-            id: component.id,
-            slug: component.slug,
-            name: component.name,
-            description: component.description,
-            groupName: component.groupName,
-            indicator: effective.indicator,
-            status: effective.status,
-            lastFetchedAt: component.lastFetchedAt ?? 0,
-            stale: component.stale,
-            escalated: effective.escalated,
-            reporters,
-          },
-          history: historyRows.map(toHistoryRow),
-          incidents: incidents.map(toIncidentDTO),
-          overlayIncidents: overlayServiceIncidents
-            .filter((inc) =>
-              incidentAffectsComponent(inc, component.upstreamComponentId),
-            )
-            .map(toIncidentDTO),
-        };
-      } catch (err) {
-        console.warn(
-          `[external-service component] read failed for ${input.serviceSlug}/${input.componentSlug}:`,
-          err,
-        );
-        return empty;
-      }
+        },
+        history: historyRows.map(toHistoryRow),
+        incidents: incidents.map(toIncidentDTO),
+        overlayIncidents: overlayServiceIncidents
+          .filter((inc) =>
+            incidentAffectsComponent(inc, component.upstreamComponentId),
+          )
+          .map(toIncidentDTO),
+      };
     }),
 
   report: publicProcedure
@@ -794,7 +802,7 @@ export const externalServiceRouter = createTRPCRouter({
     )
     .output(reportsSummarySchema)
     .query(async ({ input }) => {
-      const service = await getExternalServiceBySlug({ slug: input.slug });
+      const service = await cachedExternalServiceBySlug(input.slug);
       if (!service) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -808,9 +816,11 @@ export const externalServiceRouter = createTRPCRouter({
       const threshold = REPORT_THRESHOLD;
 
       const [windowRows, dailyRows, countryRows] = await Promise.all([
-        safeRows(
-          getServiceReportWindows({ serviceIds: [service.id], since }),
-          "getServiceReportWindows (reports)",
+        getServiceReportWindows({ serviceIds: [service.id], since }).catch(
+          (err) => {
+            console.error("[external-service] reports window failed:", err);
+            return null;
+          },
         ),
         safeRows(
           getServiceReportDaily({ serviceId: service.id, since: dailySince }),
@@ -826,13 +836,14 @@ export const externalServiceRouter = createTRPCRouter({
         ),
       ]);
 
-      const win = windowRows[0];
+      const win = windowRows?.[0];
       return {
         window: {
           reporters: win?.reporters ?? 0,
           countries: win?.countries ?? 0,
           total: win?.total ?? 0,
         },
+        windowOk: windowRows !== null,
         threshold,
         daily: dailyRows.map((r) => ({
           day: r.day,

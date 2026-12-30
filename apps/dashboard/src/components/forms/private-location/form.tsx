@@ -2,6 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Add, Check, Close, Copy } from "@openstatus/icons";
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
@@ -20,7 +22,6 @@ import {
   InputGroupInput,
 } from "@openstatus/ui/components/ui/input-group";
 import { useCopyToClipboard } from "@openstatus/ui/hooks/use-copy-to-clipboard";
-import { cn } from "@openstatus/ui/lib/utils";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -28,15 +29,17 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+} from "@/components/content/form/card";
+import { FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import {
+  EmptyStateContainer,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required"),
@@ -61,12 +64,11 @@ export type FormValues = z.infer<typeof schema>;
 export function FormPrivateLocation({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
-  monitors: { id: number; name: string; url: string }[];
+  monitors: MonitorOption[];
   onSubmit: (values: FormValues) => Promise<void>;
 }) {
   const form = useForm<FormValues>({
@@ -112,11 +114,7 @@ export function FormPrivateLocation({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormCardContent>
           <FormField
             control={form.control}
@@ -143,7 +141,7 @@ export function FormPrivateLocation({
                 <FormControl>
                   <InputGroup>
                     <InputGroupInput
-                      placeholder="Private Location Token"
+                      placeholder="Private location token"
                       readOnly
                       value={field.value}
                     />
@@ -182,17 +180,10 @@ export function FormPrivateLocation({
                 </FormDescription>
                 {monitors.length ? (
                   <FormControl>
-                    <CheckboxTree
-                      items={[
-                        {
-                          id: -1,
-                          label: "Select all",
-                          children: monitors.map((m) => ({
-                            id: m.id,
-                            label: m.name,
-                          })),
-                        },
-                      ]}
+                    <OptionList
+                      noun="monitors"
+                      mono
+                      items={toMonitorOptions(monitors)}
                       value={field.value ?? []}
                       onValueChange={field.onChange}
                     />
@@ -220,27 +211,32 @@ export function FormPrivateLocation({
                   this location.
                 </FormDescription>
                 {field.value.map((entry, index) => (
-                  <div key={index} className="grid gap-2 sm:grid-cols-5">
-                    <Input
-                      placeholder="Key"
-                      className="col-span-2"
-                      value={entry.key}
-                      onChange={(e) => {
-                        const next = [...field.value];
-                        next[index] = { ...next[index], key: e.target.value };
-                        field.onChange(next);
-                      }}
-                    />
-                    <Input
-                      placeholder="Value"
-                      className="col-span-2"
-                      value={entry.value}
-                      onChange={(e) => {
-                        const next = [...field.value];
-                        next[index] = { ...next[index], value: e.target.value };
-                        field.onChange(next);
-                      }}
-                    />
+                  <Grid key={index} cols={{ sm: "5" }} gap="2">
+                    <GridItem span="2">
+                      <Input
+                        placeholder="Key"
+                        value={entry.key}
+                        onChange={(e) => {
+                          const next = [...field.value];
+                          next[index] = { ...next[index], key: e.target.value };
+                          field.onChange(next);
+                        }}
+                      />
+                    </GridItem>
+                    <GridItem span="2">
+                      <Input
+                        placeholder="Value"
+                        value={entry.value}
+                        onChange={(e) => {
+                          const next = [...field.value];
+                          next[index] = {
+                            ...next[index],
+                            value: e.target.value,
+                          };
+                          field.onChange(next);
+                        }}
+                      />
+                    </GridItem>
                     <Button
                       size="icon"
                       variant="ghost"
@@ -254,9 +250,9 @@ export function FormPrivateLocation({
                     >
                       <Close />
                     </Button>
-                  </div>
+                  </Grid>
                 ))}
-                <div>
+                <Stack direction="row">
                   <Button
                     size="sm"
                     variant="outline"
@@ -267,15 +263,15 @@ export function FormPrivateLocation({
                     }}
                   >
                     <Add />
-                    Add Metadata
+                    Add metadata
                   </Button>
-                </div>
+                </Stack>
                 <FormMessage />
               </FormItem>
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

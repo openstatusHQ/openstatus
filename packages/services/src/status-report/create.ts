@@ -14,7 +14,9 @@ import {
 } from "../context";
 import { ConflictError, NotFoundError } from "../errors";
 import { linkIncidentStatusReport } from "../incident/link-status-report";
+import { enqueuePageUpdateOnNotify } from "../page-update/enqueue";
 import type { StatusReport, StatusReportUpdate } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   insertUpdateComponentImpacts,
   updatePageComponentAssociations,
@@ -103,6 +105,15 @@ export async function createStatusReport(args: {
       componentImpacts,
     });
 
+    await enqueuePageUpdateOnNotify({
+      tx,
+      ctx,
+      notify: input.notify,
+      type: "status_report_update",
+      update: initialUpdate,
+      pageId: newReport.pageId,
+    });
+
     // membership + impacts live in join tables — surface them in the
     // snapshots so the audit diff/UI sees them alongside the entity fields
     await emitAudit(tx, ctx, {
@@ -118,6 +129,18 @@ export async function createStatusReport(args: {
       entityId: initialUpdate.id,
       after: withComponentImpacts(initialUpdate, componentImpacts),
       metadata: { statusReportId: newReport.id },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "status_report.created",
+      data: { status_report: String(newReport.id) },
+    });
+    await emitEvent(tx, ctx, {
+      type: "status_report_update.created",
+      data: {
+        status_report_update: String(initialUpdate.id),
+        status_report: String(newReport.id),
+      },
     });
 
     if (input.incidentId !== undefined) {

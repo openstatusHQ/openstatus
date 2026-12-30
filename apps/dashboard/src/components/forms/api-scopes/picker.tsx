@@ -7,13 +7,20 @@ import {
   scopeGroups,
   scopePresets,
 } from "@openstatus/db/src/schema/api-keys/constants";
-import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@openstatus/ui/components/ui/radio-group";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { RadioGroup } from "@openstatus/ui/components/ui/radio-group";
 import { useId, useState } from "react";
+
+import {
+  PermissionGrid,
+  PermissionGridCheckbox,
+  PermissionGridHint,
+  PermissionGridLabel,
+  PermissionPreset,
+  PermissionPresetRadio,
+} from "@/components/content/form/permission-picker";
 
 import {
   coveredBy,
@@ -35,19 +42,14 @@ interface ScopePickerProps {
   presets: ScopePresetOption[];
   /** Scopes the requester holds; Custom only offers what they cover. Omitted = all. */
   allowed?: readonly SettableScope[];
-  className?: string;
   "aria-labelledby"?: string;
 }
-
-const optionClassName =
-  "hover:bg-muted/40 has-[[aria-checked=true]]:border-primary flex cursor-pointer items-start gap-3 rounded-md border p-3";
 
 export function ScopePicker({
   value,
   onChange,
   presets,
   allowed,
-  className,
   "aria-labelledby": labelledBy,
 }: ScopePickerProps) {
   const [custom, setCustom] = useState(false);
@@ -79,39 +81,48 @@ export function ScopePicker({
   }
 
   return (
-    <div className={cn("grid gap-3", className)}>
+    <Grid gap="3">
       <RadioGroup
         aria-labelledby={labelledBy}
         value={selected}
         onValueChange={select}
-        className="gap-3"
       >
         {presets.map((preset) => (
-          <label key={preset.id} className={optionClassName}>
-            <RadioGroupItem value={preset.id} className="mt-1" />
-            <div className="space-y-0.5">
-              <div className="text-sm font-medium">{preset.label}</div>
-              <div className="text-muted-foreground text-xs">
+          <PermissionPreset key={preset.id}>
+            <PermissionPresetRadio value={preset.id} />
+            <Stack gap="0.5">
+              <Text as="div" size="sm" weight="medium">
+                {preset.label}
+              </Text>
+              <Text as="div" size="xs" tone="muted">
                 {preset.description}
-              </div>
-            </div>
-          </label>
+              </Text>
+            </Stack>
+          </PermissionPreset>
         ))}
-        <label className={optionClassName}>
-          <RadioGroupItem value="custom" className="mt-1" />
-          <div className="space-y-0.5">
-            <div className="text-sm font-medium">Custom</div>
-            <div className="text-muted-foreground text-xs">
+        <PermissionPreset>
+          <PermissionPresetRadio value="custom" />
+          <Stack gap="0.5">
+            <Text as="div" size="sm" weight="medium">
+              Custom
+            </Text>
+            <Text as="div" size="xs" tone="muted">
               Pick access per resource, e.g. write only incidents.
-            </div>
-          </div>
-        </label>
+            </Text>
+          </Stack>
+        </PermissionPreset>
       </RadioGroup>
       {selected === "custom" ? (
-        <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 rounded-md border p-3">
-          <span className="text-muted-foreground text-xs">Scopes</span>
-          <span className="text-muted-foreground text-xs">Read</span>
-          <span className="text-muted-foreground text-xs">Write</span>
+        <PermissionGrid>
+          <Text size="xs" tone="muted">
+            Scopes
+          </Text>
+          <Text size="xs" tone="muted">
+            Read
+          </Text>
+          <Text size="xs" tone="muted">
+            Write
+          </Text>
           {scopeGroups.map((group) => (
             <ScopeRow
               key={group}
@@ -121,9 +132,9 @@ export function ScopePicker({
               onToggle={toggle}
             />
           ))}
-        </div>
+        </PermissionGrid>
       ) : null}
-    </div>
+    </Grid>
   );
 }
 
@@ -147,23 +158,20 @@ function ScopeRow({
   const read = write || value.includes(`${group}:read`);
   return (
     <>
-      <label htmlFor={`${id}-read`} className="text-sm font-medium">
+      <PermissionGridLabel htmlFor={`${id}-read`}>
         {groupLabels[group]}
         {groupHints[group] ? (
-          <span className="text-muted-foreground ml-2 text-xs font-normal">
-            {groupHints[group]}
-          </span>
+          <PermissionGridHint>{groupHints[group]}</PermissionGridHint>
         ) : null}
-      </label>
-      <Checkbox
+      </PermissionGridLabel>
+      <PermissionGridCheckbox
         id={`${id}-read`}
         aria-label={`${groupLabels[group]} read`}
         checked={read}
         disabled={write || !isAllowed(`${group}:read`)}
         onCheckedChange={(checked) => onToggle(group, "read", checked === true)}
-        className="justify-self-center"
       />
-      <Checkbox
+      <PermissionGridCheckbox
         id={`${id}-write`}
         aria-label={`${groupLabels[group]} write`}
         checked={write}
@@ -171,7 +179,6 @@ function ScopeRow({
         onCheckedChange={(checked) =>
           onToggle(group, "write", checked === true)
         }
-        className="justify-self-center"
       />
     </>
   );

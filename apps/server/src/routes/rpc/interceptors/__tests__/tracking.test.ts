@@ -127,6 +127,8 @@ describe("trackingInterceptor", () => {
       workspaceName: "test-ws",
       plan: "free",
       source: "api",
+      client: "other",
+      profileProperties: { kind: "api" },
       location: "1.2.3.4",
       userAgent: "test-agent",
     });
@@ -163,6 +165,42 @@ describe("trackingInterceptor", () => {
       ...Events.CreateMonitor,
       url: "https://example.com",
       jobType: "http",
+      otel: false,
+    });
+  });
+
+  test("stamps the monitor features a create or update request sets", async () => {
+    const monitor = {
+      url: "https://example.com",
+      openTelemetry: { endpoint: "https://otel.example.com/v1/metrics" },
+    };
+    const interceptor = trackingInterceptor();
+
+    await interceptor(mockNext({}))(
+      createMockRequest(
+        "openstatus.monitor.v1.MonitorService",
+        "CreateHTTPMonitor",
+        { monitor },
+      ) as never,
+    );
+    await interceptor(mockNext({}))(
+      createMockRequest(
+        "openstatus.monitor.v1.MonitorService",
+        "UpdateHTTPMonitor",
+        { id: "1", monitor },
+      ) as never,
+    );
+    await flush();
+
+    expect(mockTrack).toHaveBeenCalledWith({
+      ...Events.CreateMonitor,
+      url: "https://example.com",
+      jobType: "http",
+      otel: true,
+    });
+    expect(mockTrack).toHaveBeenCalledWith({
+      ...Events.UpdateMonitor,
+      otel: true,
     });
   });
 
@@ -182,6 +220,7 @@ describe("trackingInterceptor", () => {
       ...Events.CreateMonitor,
       url: "example.com",
       jobType: "icmp",
+      otel: false,
     });
   });
 
@@ -384,6 +423,8 @@ describe("trackingInterceptor", () => {
       workspaceName: "test-ws",
       plan: "free",
       source: "api",
+      client: "other",
+      profileProperties: { kind: "api" },
       location: "1.2.3.4",
       userAgent: "test-agent",
     });

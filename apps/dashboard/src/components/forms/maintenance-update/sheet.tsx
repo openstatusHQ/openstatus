@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@openstatus/ui/components/ui/button";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -12,11 +11,12 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
 import {
   FormMaintenanceUpdate,
   type FormValues,
 } from "@/components/forms/maintenance-update/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetMaintenanceUpdate({
   children,
@@ -31,16 +31,10 @@ export function FormSheetMaintenanceUpdate({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const isControlled = controlledOpen !== undefined;
-  const open = isControlled ? controlledOpen : internalOpen;
-  const setOpen = (next: boolean) => {
-    if (isControlled) {
-      onOpenChange?.(next);
-    } else {
-      setInternalOpen(next);
-    }
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -49,26 +43,23 @@ export function FormSheetMaintenanceUpdate({
           {children}
         </FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Maintenance Update</FormSheetTitle>
+          <FormSheetTitle>Maintenance update</FormSheetTitle>
           <FormSheetDescription>
             Edit the message or date of this update.
           </FormSheetDescription>
         </FormSheetHeader>
-        <FormCardGroup className="overflow-y-auto">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormMaintenanceUpdate
-              id="maintenance-update-form"
-              className="my-4"
-              defaultValues={defaultValues}
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody>
+          <FormMaintenanceUpdate
+            id="maintenance-update-form"
+            defaultValues={defaultValues}
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="maintenance-update-form">
             Submit

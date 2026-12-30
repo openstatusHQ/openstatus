@@ -2,7 +2,6 @@
 ignore:
   - node_modules
   - /apps/docs
-  - /apps/screenshot-service
   - /apps/web
   - /apps/external-status
   - /apps/dashboard
@@ -25,6 +24,7 @@ builders:
       - apps/server/package.json
       - packages/analytics/package.json
       - packages/db/package.json
+      - packages/escalation/package.json
       - packages/proto/package.json
       - packages/emails/package.json
       - packages/notifications/base/package.json
@@ -54,6 +54,9 @@ builders:
       - packages/theme-store/package.json
       - packages/locales/package.json
       - packages/services/package.json
+      - packages/outbox/package.json
+      - packages/webhook/package.json
+      - packages/alert-adapter/package.json
       - packages/importers/package.json
     run:
       # Node 25+ no longer bundles corepack

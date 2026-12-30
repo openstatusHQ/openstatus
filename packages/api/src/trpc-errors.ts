@@ -1,3 +1,4 @@
+import type { ServiceErrorCode } from "@openstatus/services";
 import type { TRPCError } from "@trpc/server";
 
 /**
@@ -32,6 +33,33 @@ export function isExpectedTRPCError(err: unknown): err is TRPCError {
     err.name === "TRPCError" &&
     isExpectedTRPCErrorCode((err as TRPCError).code)
   );
+}
+
+const EXPECTED_SERVICE_CODES: ReadonlySet<unknown> = new Set<ServiceErrorCode>([
+  "NOT_FOUND",
+  "FORBIDDEN",
+  "UNAUTHORIZED",
+  "CONFLICT",
+  "VALIDATION",
+  "LIMIT_EXCEEDED",
+  "PRECONDITION_FAILED",
+]);
+
+/**
+ * A `ServiceError` that reached Sentry without passing through `toTRPCError`.
+ * Matched on `code`: in production a `ForbiddenError` arrives typed `Error`.
+ */
+export function isExpectedServiceError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    "code" in err &&
+    EXPECTED_SERVICE_CODES.has(err.code)
+  );
+}
+
+/** Sentry `beforeSend` guard: drop every expected client-side failure. */
+export function isExpectedError(err: unknown): boolean {
+  return isExpectedTRPCError(err) || isExpectedServiceError(err);
 }
 
 /**

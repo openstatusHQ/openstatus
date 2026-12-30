@@ -1,25 +1,17 @@
 import { db as defaultDb, eq } from "@openstatus/db";
 import { statusReport, statusReportUpdate } from "@openstatus/db/src/schema";
-import { dispatchStatusReportUpdate } from "@openstatus/subscriptions";
 
 import { requireScope } from "../auth";
-import type { ServiceContext } from "../context";
+import { type ServiceContext, withTransaction } from "../context";
 import { ForbiddenError, NotFoundError } from "../errors";
+import { enqueuePageUpdateFanoutIfCurrent } from "../page-update/enqueue";
 import { NotifyStatusReportInput } from "./schemas";
 
 /**
- * Dispatch subscriber notifications for a specific status-report update.
- * Separate from the mutation services because the dashboard runs on the Edge
- * runtime and cannot fire-and-forget — callers invoke this as a second,
- * awaited call after the mutation (see service-layer-plan.md §Notifications).
- *
- * Enforces:
- *   - Workspace owns the target update (via join to the parent report).
- *   - Plan has `status-subscribers` enabled — otherwise no-op.
- *
- * Returns `true` when the update was dispatched, `false` when it was skipped
- * (plan without subscribers, or a report not attached to a page).
+ * Queues subscriber notifications for one update; a no-op if the mutation's
+ * `notify` already did. False when the plan or a missing page rules it out.
  */
+// oxlint-disable-next-line openstatus/services-mutation-guards -- the only write is the outbox row for an update audited when it was created
 export async function notifyStatusReport(args: {
   ctx: ServiceContext;
   input: NotifyStatusReportInput;
@@ -32,6 +24,7 @@ export async function notifyStatusReport(args: {
   const row = await db
     .select({
       updateId: statusReportUpdate.id,
+      createdAt: statusReportUpdate.createdAt,
       reportWorkspaceId: statusReport.workspaceId,
       reportPageId: statusReport.pageId,
     })
@@ -57,9 +50,17 @@ export async function notifyStatusReport(args: {
     // `emailRouter.sendStatusReport` behaviour.
     return false;
   }
-  // The dispatcher silently drops reports without a page.
-  if (!row.reportPageId) return false;
 
-  await dispatchStatusReportUpdate(input.statusReportUpdateId);
-  return true;
+  const pageId = row.reportPageId;
+  if (pageId === null) return false;
+
+  return withTransaction(ctx, (tx) =>
+    enqueuePageUpdateFanoutIfCurrent({
+      tx,
+      ctx,
+      type: "status_report_update",
+      update: { id: input.statusReportUpdateId, createdAt: row.createdAt },
+      pageId,
+    }),
+  );
 }

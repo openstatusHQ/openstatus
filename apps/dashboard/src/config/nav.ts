@@ -1,6 +1,8 @@
 import {
   Agent,
+  Api,
   ApiKey,
+  BookOpen,
   Chat,
   Code,
   Globe,
@@ -14,6 +16,7 @@ import {
   Settings,
   StatusPage,
   Terminal,
+  Webhook,
 } from "@openstatus/icons";
 import { ModelContextProtocolIcon, SlackIcon } from "@openstatus/icons/brand";
 
@@ -49,16 +52,22 @@ export const NAV = {
     keywords: ["checks", "uptime"],
   },
   maintenanceWindows: {
-    label: "Maintenance Windows",
+    label: "Maintenance windows",
     href: "/maintenance-windows",
     icon: Maintenance,
     keywords: ["maintenance", "window", "pause", "downtime"],
   },
   privateLocations: {
-    label: "Private Locations",
+    label: "Private locations",
     href: "/private-locations",
     icon: Globe,
     keywords: ["probes", "regions", "self-hosted"],
+  },
+  environmentVariables: {
+    label: "Environment variables",
+    href: "/environment-variables",
+    icon: Api,
+    keywords: ["variables", "env", "token", "base url", "placeholder"],
   },
   onCall: {
     label: "On-call",
@@ -68,7 +77,7 @@ export const NAV = {
     badge: "Soon",
   },
   statusPages: {
-    label: "Status Pages",
+    label: "Status pages",
     href: "/status-pages",
     icon: StatusPage,
     keywords: ["pages"],
@@ -92,7 +101,7 @@ export const NAV = {
     keywords: ["slack", "mcp", "ai"],
   },
   slackAgent: {
-    label: "Slack Agent",
+    label: "Slack agent",
     href: "/agents/slack",
     icon: SlackIcon,
     keywords: ["slack", "integration", "install", "bot"],
@@ -103,6 +112,12 @@ export const NAV = {
     icon: ModelContextProtocolIcon,
     keywords: ["model context protocol", "claude", "cursor"],
   },
+  playbooks: {
+    label: "Playbooks",
+    href: "/agents/playbooks",
+    icon: BookOpen,
+    keywords: ["runbook", "process", "style guide", "postmortem template"],
+  },
   developers: {
     label: "Developers",
     href: "/developers/api-keys",
@@ -110,10 +125,16 @@ export const NAV = {
     keywords: ["api", "cli", "terraform", "sdk"],
   },
   apiKeys: {
-    label: "API Keys",
+    label: "API keys",
     href: "/developers/api-keys",
     icon: ApiKey,
     keywords: ["api key", "token", "key", "terraform", "settings"],
+  },
+  webhooks: {
+    label: "Webhooks",
+    href: "/developers/webhooks",
+    icon: Webhook,
+    keywords: ["endpoint", "events", "deliveries"],
   },
   cli: {
     label: "CLI",
@@ -134,7 +155,12 @@ export const NAV = {
 export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   {
     label: "Monitor",
-    items: [NAV.monitors, NAV.maintenanceWindows, NAV.privateLocations],
+    items: [
+      NAV.monitors,
+      NAV.maintenanceWindows,
+      NAV.privateLocations,
+      NAV.environmentVariables,
+    ],
   },
   { label: "Respond", items: [NAV.incidents, NAV.notifications, NAV.onCall] },
   { label: "Communicate", items: [NAV.statusPages] },
@@ -147,9 +173,9 @@ export const NAV_MENU_ITEMS: NavItem[] = [
   NAV.chat,
   ...NAV_GROUPS.flatMap((group) => group.items).flatMap((item) =>
     item === NAV.agents
-      ? [item, NAV.slackAgent, NAV.mcp]
+      ? [item, NAV.slackAgent, NAV.mcp, NAV.playbooks]
       : item === NAV.developers
-        ? [item, NAV.apiKeys, NAV.cli]
+        ? [item, NAV.apiKeys, NAV.webhooks, NAV.cli]
         : [item],
   ),
 ];

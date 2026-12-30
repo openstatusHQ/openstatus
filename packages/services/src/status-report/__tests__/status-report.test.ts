@@ -8,14 +8,7 @@ import {
   statusReportUpdate,
   statusReportUpdateToPageComponents,
 } from "@openstatus/db/src/schema";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
@@ -36,23 +29,6 @@ import { getStatusReport, listStatusReports } from "../list";
 import { notifyStatusReport } from "../notify";
 import { resolveStatusReport } from "../resolve";
 import { updateStatusReport, updateStatusReportUpdate } from "../update";
-
-// Subscription-dispatcher spies are installed by `test/preload.ts` and
-// exposed on globalThis so we can assert notification dispatch without
-// sending real emails.
-const subscriptionSpies = (globalThis as Record<string, unknown>)
-  .__subscriptionSpies as
-  | {
-      dispatchStatusReportUpdate: {
-        mockClear: () => void;
-        mock: { calls: unknown[][] };
-      };
-      dispatchMaintenanceUpdate: {
-        mockClear: () => void;
-        mock: { calls: unknown[][] };
-      };
-    }
-  | undefined;
 
 const TEST_PREFIX = "svc-status-report-test";
 
@@ -164,10 +140,6 @@ afterAll(async () => {
       .where(eq(page.id, pageId))
       .catch(() => undefined);
   }
-});
-
-beforeEach(() => {
-  subscriptionSpies?.dispatchStatusReportUpdate.mockClear();
 });
 
 describe("createStatusReport", () => {

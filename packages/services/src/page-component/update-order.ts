@@ -5,7 +5,12 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError, ValidationError } from "../errors";
-import { assertPageInWorkspace, validateMonitorIds } from "./internal";
+import { type EmittableEvent, emitEvents } from "../webhook/emit";
+import {
+  assertNoPublicHeartbeat,
+  assertPageInWorkspace,
+  validateMonitorIds,
+} from "./internal";
 import { UpdatePageComponentOrderInput } from "./schemas";
 
 /**
@@ -44,6 +49,17 @@ export async function updatePageComponentOrder(args: {
   }
 
   await withTransaction(ctx, async (tx) => {
+    const events: EmittableEvent[] = [];
+    const componentEvent = (
+      verb: "created" | "updated" | "deleted",
+      id: number,
+    ) => {
+      events.push({
+        type: `page_component.${verb}`,
+        data: { page_component: String(id) },
+      });
+    };
+
     await assertPageInWorkspace({
       tx,
       pageId: input.pageId,
@@ -118,6 +134,15 @@ export async function updatePageComponentOrder(args: {
       tx,
       workspaceId: ctx.workspace.id,
       monitorIds: inputMonitorIds,
+    });
+
+    await assertNoPublicHeartbeat({
+      tx,
+      workspaceId: ctx.workspace.id,
+      monitorIds: [
+        ...input.components,
+        ...input.groups.flatMap((g) => g.components),
+      ].flatMap((c) => (c.public && c.monitorId ? [c.monitorId] : [])),
     });
 
     const inputStaticComponentIds = [
@@ -206,6 +231,7 @@ export async function updatePageComponentOrder(args: {
           entityId: row.id,
           before: row,
         });
+        componentEvent("deleted", row.id);
       }
     }
 
@@ -330,6 +356,7 @@ export async function updatePageComponentOrder(args: {
         description: c.description,
         type: c.type,
         monitorId: c.monitorId,
+        public: c.public,
         order: g.order,
         groupId: newGroups[i]?.id,
         groupOrder: c.order,
@@ -344,6 +371,7 @@ export async function updatePageComponentOrder(args: {
       description: c.description,
       type: c.type,
       monitorId: c.monitorId,
+      public: c.public,
       order: c.order,
       groupId: null as number | null,
       groupOrder: null as number | null,
@@ -380,8 +408,17 @@ export async function updatePageComponentOrder(args: {
       // non-conflicting INSERT SQLite would persist that timestamp as the
       // rowid. The `onConflictDoUpdate` SET clause doesn't touch `id`, so
       // existing rows keep their real ids either way.
+      // An omitted `public` keeps the stored value; new components start private.
+      const resolvePublic = (c: {
+        public?: boolean;
+        monitorId?: number | null;
+      }) => {
+        if (c.public !== undefined) return c.public;
+        if (c.monitorId == null) return false;
+        return existingByMonitorId.get(c.monitorId)?.public ?? false;
+      };
       const monitorInsertValues = monitorComponents.map(
-        ({ id: _id, ...rest }) => rest,
+        ({ id: _id, ...rest }) => ({ ...rest, public: resolvePublic(rest) }),
       );
       const upserted = await tx
         .insert(pageComponent)
@@ -394,6 +431,7 @@ export async function updatePageComponentOrder(args: {
             order: sql.raw("excluded.`order`"),
             groupId: sql.raw("excluded.`group_id`"),
             groupOrder: sql.raw("excluded.`group_order`"),
+            public: sql.raw("excluded.`public`"),
             updatedAt: sql`(strftime('%s', 'now'))`,
           },
         })
@@ -410,6 +448,7 @@ export async function updatePageComponentOrder(args: {
             before,
             after,
           });
+          componentEvent("updated", after.id);
         } else {
           await emitAudit(tx, ctx, {
             action: "page_component.create",
@@ -417,6 +456,7 @@ export async function updatePageComponentOrder(args: {
             entityId: after.id,
             after,
           });
+          componentEvent("created", after.id);
         }
       }
     }
@@ -469,6 +509,7 @@ export async function updatePageComponentOrder(args: {
           before,
           after,
         });
+        componentEvent("updated", after.id);
       } else {
         const [created] = await tx
           .insert(pageComponent)
@@ -494,7 +535,10 @@ export async function updatePageComponentOrder(args: {
           entityId: created.id,
           after: created,
         });
+        componentEvent("created", created.id);
       }
     }
+
+    await emitEvents(tx, ctx, events);
   });
 }

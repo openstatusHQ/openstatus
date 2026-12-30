@@ -19,7 +19,6 @@ import {
   StatusComponentUptime,
   StatusComponentUptimeSkeleton,
 } from "@openstatus/ui/components/blocks/status-component";
-import { cn } from "@openstatus/ui/lib/utils";
 
 type VariantType = "success" | "degraded" | "error" | "info";
 
@@ -33,7 +32,6 @@ type Data = NonNullable<
  * the canonical block primitives directly; no Link wiring (no live page).
  */
 export function StatusComponentStatic({
-  className,
   status = "success",
   showUptime = true,
   data = [],
@@ -41,7 +39,6 @@ export function StatusComponentStatic({
   uptime,
   isLoading = false,
 }: {
-  className?: string;
   status?: VariantType;
   showUptime?: boolean;
   uptime?: string;
@@ -50,7 +47,7 @@ export function StatusComponentStatic({
   isLoading?: boolean;
 }) {
   return (
-    <StatusComponent variant={status} className={cn(className)}>
+    <StatusComponent variant={status}>
       <StatusComponentHeader>
         <StatusComponentHeaderLeft>
           <StatusComponentTitle>{monitor.name}</StatusComponentTitle>

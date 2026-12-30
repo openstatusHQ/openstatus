@@ -8,23 +8,27 @@ import type {
 } from "@openstatus/db/src/schema";
 import {
   monitorTransition,
-  notificationOutbox,
   notificationOutboxEventType,
   monitorIncidentTable,
   monitor,
   monitorStatusTable,
   notification,
   notificationsToMonitors,
+  outbox,
   selectMonitorSchema,
 } from "@openstatus/db/src/schema";
 import { withBusyRetry } from "@openstatus/services";
 import { monitorIncidentAuditStatement } from "@openstatus/services/monitor-incident";
-import { statusRegions } from "@openstatus/utils";
+import {
+  monitorNotification,
+  monitorSubjectKey,
+} from "@openstatus/services/notification/kinds";
+import { HEARTBEAT_REGION, statusRegions } from "@openstatus/utils";
 
 import { checkerAudit } from "../utils/audit-log";
 
 const logger = getLogger(["workflow"]);
-import { quorumCountSql, quorumGuardSql } from "./quorum";
+import { csvRegionMemberSql, quorumCountSql, quorumGuardSql } from "./quorum";
 
 export type EventType = (typeof notificationOutboxEventType)[number];
 
@@ -45,16 +49,12 @@ export type TransitionInput = {
   message?: string;
   latency?: number;
   deadlineSeconds: number;
-  /** Monitors outside this gate are still delivered by the inline sender. */
-  rolloutPct: number;
 };
 
 export type OutboxRowRef = {
   id: number;
   notificationId: number;
   provider: NotificationProvider;
-  /** `pending` means the drainer owns delivery; `settled` means the inline sender does. */
-  deliveryStatus: "pending" | "settled";
 };
 
 export type TransitionResult =
@@ -91,7 +91,6 @@ type OutboxInsertRow = {
   notification_id: number;
   incident_id: number | null;
   provider: NotificationProvider;
-  delivery_status: "pending" | "settled";
 };
 
 function journalStatement(
@@ -192,34 +191,46 @@ function resolveAuditStatement(input: TransitionInput, guard: SQL) {
   );
 }
 
+/**
+ * One `outbox` row per channel of the monitor. `RETURNING` reads the facts back
+ * out of `payload`.
+ */
 function outboxStatement(
   input: TransitionInput,
   payload: NotificationOutboxPayload,
   guard: SQL,
 ) {
-  const dedupPrefix = `${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
-  // Outside the rollout the inline sender owns this delivery, so the row is
-  // written already consumed: it still feeds the shadow diff, but raising
-  // OUTBOX_ROLLOUT_PCT can never make the drainer re-send it.
-  const owned = sql`(${monitor.id} % 100) < ${input.rolloutPct}`;
+  const subjectKey = monitorSubjectKey(input.monitorId);
+  const dedupPrefix = `monitor:${input.cronTimestamp}:${input.monitorId}:${input.status}:`;
+  const orderingPrefix = `${subjectKey}:notification:`;
 
   return db.all<OutboxInsertRow>(sql`
-    INSERT INTO ${notificationOutbox}
-      (dedup_key, monitor_id, workspace_id, notification_id, provider, event_type,
-       from_status, to_status, cron_timestamp, incident_id, payload,
-       delivery_status, outcome, next_attempt_at, deadline_at, created_at)
+    INSERT INTO ${outbox}
+      (kind, dedup_key, ordering_key, subject_key, workspace_id, payload,
+       delivery_status, next_attempt_at, deadline_at, created_at)
     SELECT
+      ${monitorNotification.kind},
       ${dedupPrefix} || ${notification.id},
-      ${monitor.id}, ${monitor.workspaceId}, ${notification.id},
-      ${notification.provider}, ${EVENT_TYPE[input.status]},
-      ${monitor.status}, ${input.status}, ${input.cronTimestamp},
-      (SELECT id FROM ${monitorIncidentTable}
-        WHERE ${monitorIncidentTable.monitorId} = ${monitor.id}
-          AND ${monitorIncidentTable.resolvedAt} IS NULL
-        ORDER BY id DESC LIMIT 1),
-      ${JSON.stringify(payload)},
-      CASE WHEN ${owned} THEN 'pending' ELSE 'settled' END,
-      CASE WHEN ${owned} THEN NULL ELSE 'inline' END,
+      ${orderingPrefix} || ${notification.id},
+      ${subjectKey},
+      ${monitor.workspaceId},
+      json_object(
+        'monitorId', ${monitor.id},
+        'notificationId', ${notification.id},
+        'incidentId', (SELECT id FROM ${monitorIncidentTable}
+          WHERE ${monitorIncidentTable.monitorId} = ${monitor.id}
+            AND ${monitorIncidentTable.resolvedAt} IS NULL
+          ORDER BY id DESC LIMIT 1),
+        'provider', ${notification.provider},
+        'eventType', ${EVENT_TYPE[input.status]},
+        'fromStatus', ${monitor.status},
+        'toStatus', ${input.status},
+        'cronTimestamp', ${input.cronTimestamp},
+        'regions', json(${JSON.stringify(payload.regions)}),
+        'statusCode', ${payload.statusCode ?? null},
+        'message', ${payload.message ?? null},
+        'latency', ${payload.latency ?? null}),
+      'pending',
       unixepoch(), unixepoch() + ${input.deadlineSeconds}, unixepoch()
     FROM ${monitor}
     JOIN ${notificationsToMonitors}
@@ -230,7 +241,10 @@ function outboxStatement(
       AND ${monitor.status} <> ${input.status}
       AND ${guard}
     ON CONFLICT (dedup_key) DO NOTHING
-    RETURNING id, notification_id, incident_id, provider, delivery_status
+    RETURNING id,
+      json_extract(payload, '$.notificationId') AS notification_id,
+      json_extract(payload, '$.incidentId') AS incident_id,
+      json_extract(payload, '$.provider') AS provider
   `);
 }
 
@@ -264,6 +278,9 @@ export async function applyStatusTransition(
       WHERE ${monitor.id} = ${input.monitorId}
         AND ${monitor.active} = 1
         AND ${monitor.deletedAt} IS NULL
+        -- nor may one for a region the monitor has since dropped bring its row back
+        AND (${csvRegionMemberSql(sql`${input.region}`)}
+          OR (${monitor.jobType} = 'heartbeat' AND ${input.region} = ${HEARTBEAT_REGION}))
       ON CONFLICT (monitor_id, region) DO UPDATE
         SET status = excluded.status,
             cron_timestamp = excluded.cron_timestamp,
@@ -284,6 +301,10 @@ export async function applyStatusTransition(
  * point: the region write and this evaluation are separate transactions, so a
  * crash or a failed batch between them leaves `monitor.status` behind, and the
  * fast path means replaying the same check will not re-evaluate it.
+ *
+ * Writes directly in one `db.batch()` on purpose: a `packages/services` verb
+ * would load a workspace into a `ServiceContext` on every check. Other jobs go
+ * through `createMonitorIncident` / `autoResolveMonitorIncidents`.
  */
 export async function evaluateTransition(
   input: TransitionInput,
@@ -337,7 +358,7 @@ export async function evaluateTransition(
           new Date(input.observedAt ?? input.cronTimestamp),
         )})`;
   const journal = journalStatement(input, regionsJson, regionCount, guard);
-  const outbox = outboxStatement(input, payload, guard);
+  const alerts = outboxStatement(input, payload, guard);
   const cas = casStatement(input, guard);
 
   let journalRows: JournalRow[];
@@ -355,7 +376,7 @@ export async function evaluateTransition(
           journal,
           createIncidentStatement(input, guard),
           createAuditStatement(input),
-          outbox,
+          alerts,
           cas,
         ]),
     );
@@ -367,7 +388,7 @@ export async function evaluateTransition(
       () =>
         db.batch([
           journal,
-          outbox,
+          alerts,
           resolveAuditStatement(input, guard),
           resolveIncidentStatement(input, guard),
           cas,
@@ -396,7 +417,6 @@ export async function evaluateTransition(
       id: row.id,
       notificationId: row.notification_id,
       provider: row.provider,
-      deliveryStatus: row.delivery_status,
     })),
     incidentId: outboxRows[0]?.incident_id ?? null,
     incidentCreatedId,

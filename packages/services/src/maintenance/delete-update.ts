@@ -9,6 +9,8 @@ import {
   withTransaction,
 } from "../context";
 import { ConflictError } from "../errors";
+import { forgetPageUpdateDeliveries } from "../page-update/enqueue";
+import { emitEvent } from "../webhook/emit";
 import { touchMaintenance } from "./add-update";
 import { getMaintenanceUpdateInWorkspace } from "./internal";
 import { DeleteMaintenanceUpdateInput } from "./schemas";
@@ -44,6 +46,11 @@ export async function deleteMaintenanceUpdate(args: {
     await tx
       .delete(maintenanceUpdate)
       .where(eq(maintenanceUpdate.id, existing.id));
+    await forgetPageUpdateDeliveries({
+      tx,
+      type: "maintenance_update",
+      updates: [existing],
+    });
     await touchMaintenance(tx, existing.maintenanceId, actorUserId);
 
     await emitAudit(tx, ctx, {
@@ -52,6 +59,18 @@ export async function deleteMaintenanceUpdate(args: {
       entityId: existing.id,
       before: existing,
       metadata: { maintenanceId: existing.maintenanceId },
+    });
+
+    await emitEvent(tx, ctx, {
+      type: "maintenance_update.deleted",
+      data: {
+        maintenance_update: String(existing.id),
+        maintenance: String(existing.maintenanceId),
+      },
+    });
+    await emitEvent(tx, ctx, {
+      type: "maintenance.updated",
+      data: { maintenance: String(existing.maintenanceId) },
     });
   });
 }

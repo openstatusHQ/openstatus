@@ -4,12 +4,11 @@ import {
   ATTRIBUTION_COOKIE,
   ATTRIBUTION_DOMAIN,
   ATTRIBUTION_MAX_AGE,
+  ATTRIBUTION_PARAMS,
   type Attribution,
   serializeAttribution,
 } from "@openstatus/analytics/src/attribution";
 import { useEffect } from "react";
-
-const PARAMS = ["ref", "utm_source", "utm_medium", "utm_campaign"] as const;
 
 function referrerHost(): string | undefined {
   if (!document.referrer) return undefined;
@@ -34,10 +33,11 @@ export function Attribution() {
 
       const params = new URLSearchParams(window.location.search);
       const attribution: Attribution = {
+        landing_host: window.location.hostname,
         landing_path: window.location.pathname,
         landing_referrer: referrerHost(),
       };
-      for (const key of PARAMS) {
+      for (const key of ATTRIBUTION_PARAMS) {
         const value = params.get(key);
         if (value) attribution[key] = value;
       }

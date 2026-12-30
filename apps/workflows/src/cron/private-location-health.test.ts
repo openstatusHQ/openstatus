@@ -32,7 +32,6 @@ const NOW = new Date("2026-07-23T12:00:00Z");
 const FRESH = new Date(NOW.getTime() - 60 * 1000);
 const STALE = new Date(NOW.getTime() - STALE_THRESHOLD_MS - 60 * 1000);
 
-// biome-ignore lint/suspicious/noExplicitAny: email stub
 type AnyStub = MockInstance;
 
 async function seedLocation(

@@ -1,11 +1,12 @@
 "use client";
 
 import { Next } from "@openstatus/icons";
-import { AVAILABLE_REGIONS } from "@openstatus/regions";
+import { AVAILABLE_REGIONS, regionDict } from "@openstatus/regions";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMemo } from "react";
 
-import { CreateMonitorForm } from "@/components/forms/onboarding/create-monitor";
+import type { OnboardingMonitor } from "@/app/onboarding/client";
 import {
   OnboardingActions,
   OnboardingFormColumn,
@@ -21,7 +22,8 @@ import {
   OnboardingStepHeader,
   OnboardingStepTitle,
   OnboardingStepper,
-} from "@/components/layout/onboarding-layout";
+} from "@/components/content/onboarding/layout";
+import { CreateMonitorForm } from "@/components/forms/onboarding/create-monitor";
 import {
   type OnboardingChecksRow,
   OnboardingChecksTable,
@@ -29,11 +31,10 @@ import {
 import { checkResultToResponseLog } from "@/components/onboarding/checks-table-adapter";
 import type { useStreamChecks } from "@/components/onboarding/use-stream-checks";
 import { exampleChecks } from "@/data/onboarding-checks";
-import { cn } from "@/lib/utils";
 
-import type { OnboardingMonitor } from "../client";
-
-const TOTAL_REGIONS = AVAILABLE_REGIONS.length;
+const NON_GCP_REGIONS = AVAILABLE_REGIONS.filter(
+  (r) => regionDict[r].provider !== "gcp",
+).length;
 
 export function Step1({
   stepperSteps,
@@ -43,6 +44,7 @@ export function Step1({
   monitorData,
   checkResults,
   isStreaming,
+  gcpEnabled = false,
   onSubmit,
   onSkip,
   onContinue,
@@ -55,11 +57,13 @@ export function Step1({
   monitorData: OnboardingMonitor | undefined;
   checkResults: ReturnType<typeof useStreamChecks>["results"];
   isStreaming: boolean;
+  gcpEnabled?: boolean;
   onSubmit: (values: { url: string }) => Promise<void>;
   onSkip: () => void;
   onContinue: () => void;
   onRetryChecks: () => void;
 }) {
+  const totalRegions = gcpEnabled ? AVAILABLE_REGIONS.length : NON_GCP_REGIONS;
   const isLocked = monitorStatus === "completed" && !!monitorData;
   // Drop error-state probes and zero-status successes — those rows are
   // noise (timeouts, auth misses, regions our checker can't currently
@@ -89,7 +93,7 @@ export function Step1({
         <OnboardingStepper steps={stepperSteps} />
         <OnboardingStepHeader>
           <OnboardingStepTitle>
-            Check your URL from {TOTAL_REGIONS} regions
+            Check your URL from {totalRegions} regions
           </OnboardingStepTitle>
           <OnboardingStepDescription>
             Drop in your API or website. We&apos;ll run a real check from every
@@ -112,7 +116,7 @@ export function Step1({
         <OnboardingActions>
           {isLocked ? (
             <Button onClick={onContinue}>
-              Continue <Next className="size-3" />
+              Continue <Icon icon={Next} size="3" />
             </Button>
           ) : (
             <>
@@ -131,13 +135,13 @@ export function Step1({
         </OnboardingActions>
       </OnboardingFormColumn>
       <OnboardingResultColumn>
-        <OnboardingResultHeading>Global Checks</OnboardingResultHeading>
+        <OnboardingResultHeading>Global checks</OnboardingResultHeading>
         {!isLocked ? (
           <ChecksPreviewPlaceholder />
         ) : (
           <OnboardingChecksTable
             rows={checksRows}
-            totalRegions={TOTAL_REGIONS}
+            totalRegions={totalRegions}
             isStreaming={isStreaming}
             allFailed={allFailed}
             url={monitorData?.url}
@@ -149,25 +153,17 @@ export function Step1({
   );
 }
 
-function ChecksPreviewPlaceholder(
-  props: Omit<
-    React.ComponentProps<typeof OnboardingPreviewPlaceholder>,
-    "children"
-  >,
-) {
+function ChecksPreviewPlaceholder() {
   return (
-    <OnboardingPreviewPlaceholder
-      className={cn("flex flex-col", props.className)}
-      {...props}
-    >
-      <OnboardingPreviewPlaceholderContent className="flex-col md:flex-1 md:[&>div]:flex-1">
+    <OnboardingPreviewPlaceholder layout="column">
+      <OnboardingPreviewPlaceholderContent fill>
         <OnboardingChecksTable
           rows={exampleChecks}
           totalRegions={exampleChecks.length}
           isStreaming={false}
           allFailed={false}
           onRetry={() => {}}
-          className="rounded-none border-0"
+          embedded
         />
       </OnboardingPreviewPlaceholderContent>
       <OnboardingPreviewPlaceholderOverlay>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Checkbox } from "@openstatus/ui/components/ui/checkbox";
 import {
   Form,
@@ -18,21 +19,24 @@ import {
   TabsTrigger,
 } from "@openstatus/ui/components/ui/tabs";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { DateTimePicker } from "@/components/common/date-time-picker";
-import { ProcessMessage } from "@/components/content/process-message";
+import { InlineCode } from "@/components/common/inline/code";
+import { DateTimePicker } from "@/components/common/picker/date-time-picker";
+import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
+} from "@/components/content/form/card";
+import { FormMarkdownPreview } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import { FormCardItem } from "@/components/content/form/layout";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
 
 export type FormValues = {
   message: string;
@@ -44,7 +48,6 @@ export function FormMaintenanceUpdate({
   defaultValues,
   onSubmit,
   showNotifySubscribers = false,
-  className,
   id,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
@@ -79,8 +82,7 @@ export function FormMaintenanceUpdate({
       toast.promise(promise, {
         loading: "Saving...",
         success: "Saved",
-        error: (error) =>
-          isTRPCClientError(error) ? error.message : "Failed to save",
+        error: (error) => errorMessage(error, "Failed to save"),
       });
       try {
         await promise;
@@ -92,18 +94,13 @@ export function FormMaintenanceUpdate({
 
   return (
     <Form {...form}>
-      <form
-        id={id}
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
+      <FormRoot id={id} onSubmit={form.handleSubmit(submitAction)} {...props}>
         <FormCardContent>
           <FormField
             control={form.control}
             name="date"
             render={({ field }) => (
-              <FormItem className="flex flex-col">
+              <FormCardItem layout="column">
                 <FormLabel>Date</FormLabel>
                 <FormControl>
                   <DateTimePicker
@@ -111,18 +108,16 @@ export function FormMaintenanceUpdate({
                     onChange={field.onChange}
                     min={new Date("1900-01-01")}
                     max={new Date()}
-                    className="w-full sm:w-[240px]"
+                    width="field-responsive"
                   />
                 </FormControl>
                 <FormDescription>
                   Shown in your timezone (
-                  <code className="font-commit-mono text-foreground/70">
-                    {timezone}
-                  </code>
-                  ) and saved as UTC.
+                  <InlineCode variant="muted">{timezone}</InlineCode>) and saved
+                  as UTC.
                 </FormDescription>
                 <FormMessage />
-              </FormItem>
+              </FormCardItem>
             )}
           />
         </FormCardContent>
@@ -150,12 +145,9 @@ export function FormMaintenanceUpdate({
               />
             </TabsContent>
             <TabsContent value="preview">
-              <div className="grid gap-2">
-                <Label>Preview</Label>
-                <div className="prose prose-sm dark:prose-invert text-foreground rounded-md border px-3 py-2 text-sm">
-                  <ProcessMessage value={message} />
-                </div>
-              </div>
+              <FormMarkdownPreview>
+                <ProcessMessage value={message} />
+              </FormMarkdownPreview>
             </TabsContent>
           </Tabs>
         </FormCardContent>
@@ -168,9 +160,9 @@ export function FormMaintenanceUpdate({
                 name="notifySubscribers"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Notify Subscribers</FormLabel>
+                    <FormLabel>Notify subscribers</FormLabel>
                     <FormControl>
-                      <div className="flex items-center gap-2">
+                      <Stack direction="row" align="center" gap="2">
                         <Checkbox
                           id={`${id}-notify-subscribers`}
                           checked={field.value}
@@ -179,7 +171,7 @@ export function FormMaintenanceUpdate({
                         <Label htmlFor={`${id}-notify-subscribers`}>
                           Send notification to subscribers
                         </Label>
-                      </div>
+                      </Stack>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -188,7 +180,7 @@ export function FormMaintenanceUpdate({
             </FormCardContent>
           </>
         ) : null}
-      </form>
+      </FormRoot>
     </Form>
   );
 }

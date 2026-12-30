@@ -12,7 +12,7 @@ import {
   selectPageComponentSchema,
   selectStatusReportUpdateToPageComponentSchema,
 } from "./page_components";
-import { selectPageSchema } from "./pages";
+import { selectPageSchema, subscriptionChannels } from "./pages";
 import {
   selectStatusReportSchema,
   selectStatusReportUpdateSchema,
@@ -237,7 +237,7 @@ export const selectPublicPageSchemaWithRelation = selectPageSchema
       .nullable()
       .prefault("free")
       .transform((val) => val ?? "free"),
-    statusUpdateTypes: z.array(z.enum(["email", "slack", "rss", "json"])),
+    statusUpdateTypes: z.array(z.enum(subscriptionChannels)),
     whiteLabel: z.boolean().prefault(false),
   })
   .omit({ password: true });

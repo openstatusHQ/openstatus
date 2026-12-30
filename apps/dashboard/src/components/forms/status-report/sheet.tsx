@@ -2,10 +2,10 @@
 
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
-import { useState } from "react";
 
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
+import type { OptionListItem } from "@/components/content/form/option-list";
 import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -13,12 +13,13 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import { FormSheetNotice } from "@/components/content/form/sheet-parts";
 import {
   FormStatusReport,
   type FormValues,
 } from "@/components/forms/status-report/form";
-import type { CheckboxTreeItem } from "@/components/ui/checkbox-tree";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetStatusReport({
   children,
@@ -31,50 +32,45 @@ export function FormSheetStatusReport({
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  items: CheckboxTreeItem[];
+  items: OptionListItem[];
   warning?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report</FormSheetTitle>
+          <FormSheetTitle>Status report</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>
         </FormSheetHeader>
         {warning ? (
           <>
-            <p className="text-warning px-4 py-4 text-sm">{warning}</p>
+            <FormSheetNotice>{warning}</FormSheetNotice>
             <Separator />
           </>
         ) : null}
-        <FormCardGroup className="overflow-y-scroll">
-          <FormCard className="overflow-auto rounded-none border-none">
-            <FormStatusReport
-              id="status-report-form"
-              className="my-4"
-              onSubmit={async (values) => {
-                await onSubmit(values);
-                setOpen(false);
-              }}
-              defaultValues={defaultValues}
-              items={items}
-            />
-          </FormCard>
-        </FormCardGroup>
+        <FormSheetBody scroll="always">
+          <FormStatusReport
+            id="status-report-form"
+            onSubmit={async (values) => {
+              await onSubmit(values);
+              setOpen(false);
+            }}
+            defaultValues={defaultValues}
+            items={items}
+          />
+        </FormSheetBody>
         <FormSheetFooter>
           <Button type="submit" form="status-report-form">
             Submit

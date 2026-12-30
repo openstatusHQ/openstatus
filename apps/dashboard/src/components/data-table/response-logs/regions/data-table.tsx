@@ -2,20 +2,21 @@
 
 import type { PrivateLocation } from "@openstatus/db/src/schema";
 import { Globe } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMemo } from "react";
 
+import {
+  RangePlotLegend,
+  RangePlotLegendItem,
+  RangePlotTable,
+} from "@/components/content/chart/range-plot";
 import {
   EmptyStateActions,
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  RangePlotLegend,
-  RangePlotLegendItem,
-} from "@/components/content/range-plot";
+} from "@/components/content/layout/empty-state";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
@@ -26,13 +27,11 @@ import { getColumns } from "./columns";
 
 export function RegionsLegend({
   degradedAfter,
-  className,
-  ...props
-}: React.ComponentProps<typeof RangePlotLegend> & {
+}: {
   degradedAfter?: number | null;
 }) {
   return (
-    <RangePlotLegend className={className} {...props}>
+    <RangePlotLegend>
       <RangePlotLegendItem variant="dot">P50</RangePlotLegendItem>
       <RangePlotLegendItem variant="box">P75 – P95</RangePlotLegendItem>
       <RangePlotLegendItem variant="tick">P90</RangePlotLegendItem>
@@ -40,9 +39,9 @@ export function RegionsLegend({
       {degradedAfter != null ? (
         <RangePlotLegendItem variant="warning">
           Degraded
-          <span className="text-muted-foreground font-mono tabular-nums">
+          <Text tone="muted" font="mono" tabular>
             &gt;{degradedAfter}ms
-          </span>
+          </Text>
         </RangePlotLegendItem>
       ) : null}
     </RangePlotLegend>
@@ -86,14 +85,7 @@ export function RegionsDataTable({
 
   return (
     // A hovered or keyboard-focused row lifts: the others fade.
-    <div
-      className={cn(
-        // the plot hover area bleeds past the last row; clip it instead of scrolling
-        "[&_[data-slot=table-container]]:overflow-y-hidden",
-        "[&_tbody_tr]:transition-[opacity,background-color] [&_tbody_tr]:duration-150 [&_tbody_tr]:ease-out",
-        "[&_tbody:has(tr:hover,:focus-visible)_tr:not(:hover,:has(:focus-visible))]:opacity-50",
-      )}
-    >
+    <RangePlotTable>
       <DataTable
         paginationComponent={DataTablePaginationSimple}
         defaultPagination={{ pageIndex: 0, pageSize: 50 }}
@@ -143,6 +135,6 @@ export function RegionsDataTable({
           </DataTableEmpty>
         }
       />
-    </div>
+    </RangePlotTable>
   );
 }

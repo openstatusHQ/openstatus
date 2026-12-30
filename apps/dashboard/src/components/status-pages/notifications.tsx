@@ -1,19 +1,15 @@
 "use client";
 
-import { Skeleton } from "@openstatus/ui/components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 
-import { Link } from "@/components/common/link";
 import {
-  Property,
-  PropertyLabel,
-  PropertyList,
-  PropertyValue,
-} from "@/components/content/property-list";
-import { TableCellEmpty } from "@/components/data-table/table-cell-empty";
+  PropertyItem,
+  PropertySection,
+} from "@/components/content/detail/properties";
+import { formatNumber } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
-/** Who gets told when something is published on the page. */
+/** Who is told when something is published on the page. */
 export function Notifications({ pageId }: { pageId: number }) {
   const trpc = useTRPC();
   const {
@@ -27,26 +23,25 @@ export function Notifications({ pageId }: { pageId: number }) {
     ) ?? [];
 
   return (
-    <PropertyList>
-      <Property>
-        <PropertyLabel>Subscribers</PropertyLabel>
-        <PropertyValue>
-          {isPending ? (
-            <Skeleton className="h-4 w-8" />
-          ) : isError ? (
-            <TableCellEmpty>Unavailable</TableCellEmpty>
-          ) : active.length > 0 ? (
-            <Link
-              href={`/status-pages/${pageId}/subscribers`}
-              className="font-normal"
-            >
-              {active.length.toLocaleString()}
-            </Link>
-          ) : (
-            <TableCellEmpty>No subscribers</TableCellEmpty>
-          )}
-        </PropertyValue>
-      </Property>
-    </PropertyList>
+    <PropertySection label="Notifications" inline="hide">
+      {isPending ? (
+        <PropertyItem label="Subscribers" pending />
+      ) : isError ? (
+        <PropertyItem label="Subscribers" muted>
+          Unavailable
+        </PropertyItem>
+      ) : active.length > 0 ? (
+        <PropertyItem
+          label="Subscribers"
+          href={`/status-pages/${pageId}/subscribers`}
+        >
+          {formatNumber(active.length)}
+        </PropertyItem>
+      ) : (
+        <PropertyItem label="Subscribers" muted>
+          No subscribers
+        </PropertyItem>
+      )}
+    </PropertySection>
   );
 }

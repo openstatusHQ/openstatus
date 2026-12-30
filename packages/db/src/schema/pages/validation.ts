@@ -10,7 +10,11 @@ import { isKnownTimeZone } from "@openstatus/utils";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
 
-import { pageAccessTypes, pageCardValues } from "./constants";
+import {
+  pageAccessTypes,
+  pageCardValues,
+  subscriptionChannels,
+} from "./constants";
 import { page } from "./page";
 
 // Exported so `@openstatus/services` can reuse the canonical rules in
@@ -82,6 +86,8 @@ export const insertPageSchema = createInsertSchema(page, {
   accessType: z.enum(pageAccessTypes).prefault("public"),
   icon: z.string().optional(),
   slug: slugSchema,
+  // The column's zod type is any json; a stored non-array breaks every read.
+  subscriptionChannels: z.array(z.enum(subscriptionChannels)).optional(),
 })
   .extend({
     password: z.string().nullable().prefault(""),
@@ -165,6 +171,12 @@ export const selectPageSchema = createSelectSchema(page).extend({
   allowedIpRanges: stringToArray.prefault([]),
   defaultLocale: z.enum(locales).prefault("en"),
   locales: z.array(z.enum(locales)).nullable().prefault(null),
+  // A channel from a newer or rolled-back release must not take the page down.
+  subscriptionChannels: z
+    .array(z.string())
+    .transform((stored) =>
+      subscriptionChannels.filter((channel) => stored.includes(channel)),
+    ),
   // A zone the runtime cannot resolve must not take the whole page down.
   defaultTimezone: timeZoneSchema.catch("UTC"),
 });

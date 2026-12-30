@@ -10,23 +10,6 @@ import { useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 
 import {
-  EmptyStateActions,
-  EmptyStateDescription,
-  EmptyStateMedia,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import {
-  Section,
-  SectionDescription,
-  SectionGroup,
-  SectionHeader,
-  SectionHeaderRow,
-  SectionTitle,
-} from "@/components/content/section";
-import { columns } from "@/components/data-table/monitors/columns";
-import { MonitorDataTableActionBar } from "@/components/data-table/monitors/data-table-action-bar";
-import { MonitorDataTableToolbar } from "@/components/data-table/monitors/data-table-toolbar";
-import {
   MetricStrip,
   MetricStripButton,
   MetricStripLabel,
@@ -34,7 +17,25 @@ import {
   MetricStripSkeleton,
   MetricStripUnit,
   MetricStripValue,
-} from "@/components/metric/metric-strip";
+} from "@/components/content/chart/metric-strip";
+import {
+  EmptyStateActions,
+  EmptyStateDescription,
+  EmptyStateMedia,
+  EmptyStateTitle,
+} from "@/components/content/layout/empty-state";
+import {
+  Section,
+  SectionDescription,
+  SectionGroup,
+  SectionHeader,
+  SectionHeaderActions,
+  SectionHeaderRow,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { columns } from "@/components/data-table/monitors/columns";
+import { MonitorDataTableActionBar } from "@/components/data-table/monitors/data-table-action-bar";
+import { MonitorDataTableToolbar } from "@/components/data-table/monitors/data-table-toolbar";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
@@ -149,9 +150,9 @@ export function Client() {
               Create and manage your monitors.
             </SectionDescription>
           </SectionHeader>
-          <div>
+          <SectionHeaderActions>
             <CreateMonitorButton />
-          </div>
+          </SectionHeaderActions>
         </SectionHeaderRow>
         <MetricStrip>
           <MetricStripRow>

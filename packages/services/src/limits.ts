@@ -1,11 +1,13 @@
-import { and, count, eq, gte, isNull } from "@openstatus/db";
+import { and, count, db as defaultDb, eq, gte, isNull } from "@openstatus/db";
 import {
+  environmentVariable,
   monitor,
   monitorRun,
   notification,
   page,
   pageComponent,
   selectWorkspaceSchema,
+  webhookEndpoint,
   workspace as workspaceTable,
 } from "@openstatus/db/src/schema";
 import { getLimits } from "@openstatus/db/src/schema/plan/utils";
@@ -28,6 +30,8 @@ export const LIMIT_KEYS = [
   "page-components",
   "notification-channels",
   "synthetic-checks",
+  "webhook-endpoints",
+  "environment-variables",
 ] as const;
 
 export type LimitKey = (typeof LIMIT_KEYS)[number];
@@ -94,10 +98,11 @@ export async function getWorkspaceLimit(
  * without a counter a compile error rather than a runtime surprise.
  */
 export async function countWorkspaceUsage(
-  tx: DB,
   workspaceId: number,
   limit: LimitKey,
+  opts: { db?: DB } = {},
 ): Promise<number> {
+  const tx = opts.db ?? defaultDb;
   switch (limit) {
     // Soft-deleted monitors don't consume quota; `active`/`status` are
     // irrelevant to the cap.
@@ -145,6 +150,23 @@ export async function countWorkspaceUsage(
         workspaceId,
         syntheticChecksWindowStart().date,
       );
+    // Disabled endpoints count too.
+    case "webhook-endpoints": {
+      const row = await tx
+        .select({ count: count() })
+        .from(webhookEndpoint)
+        .where(eq(webhookEndpoint.workspaceId, workspaceId))
+        .get();
+      return row?.count ?? 0;
+    }
+    case "environment-variables": {
+      const row = await tx
+        .select({ count: count() })
+        .from(environmentVariable)
+        .where(eq(environmentVariable.workspaceId, workspaceId))
+        .get();
+      return row?.count ?? 0;
+    }
     default: {
       const unhandled: never = limit;
       throw new Error(
@@ -163,7 +185,7 @@ export async function assertWithinLimit(args: {
   const { tx, workspaceId, limit, delta = 1 } = args;
 
   const max = await getWorkspaceLimit(tx, workspaceId, limit);
-  const current = await countWorkspaceUsage(tx, workspaceId, limit);
+  const current = await countWorkspaceUsage(workspaceId, limit, { db: tx });
   if (current + delta > max) {
     throw new LimitExceededError(limit, max, current);
   }

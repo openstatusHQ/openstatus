@@ -57,6 +57,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           to: parseDate(req.to),
           pageId: parseId(req.pageId, "page id"),
           pageComponentIds: parsePageComponentIds(req.pageComponentIds),
+          notify: req.notify,
         },
       });
 
@@ -217,6 +218,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           maintenanceId: parseId(req.maintenanceId, "maintenance id"),
           message: req.message,
           date: req.date ? parseDate(req.date) : undefined,
+          notify: req.notify,
         },
       });
       if (req.notify) {

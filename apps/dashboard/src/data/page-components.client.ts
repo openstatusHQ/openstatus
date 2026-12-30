@@ -84,6 +84,31 @@ export function toComponentSections<C extends OrderedComponent>(
   return sections;
 }
 
+/** Sections as `OptionList` items: a group nests its members, the rest are leaves. */
+export function toComponentOptions(
+  components: OrderedComponent[],
+  groups: { id: number; name: string }[] = [],
+) {
+  return toComponentSections(components, groups).flatMap(
+    (
+      section,
+    ): {
+      id: number;
+      label: string;
+      children?: { id: number; label: string }[];
+    }[] =>
+      section.group
+        ? [
+            {
+              id: section.group.id,
+              label: section.group.name,
+              children: section.items.map((c) => ({ id: c.id, label: c.name })),
+            },
+          ]
+        : section.items.map((c) => ({ id: c.id, label: c.name })),
+  );
+}
+
 /** componentId -> group name, for components in a known group. */
 export function toGroupNameLookup(
   components: { id: number; groupId?: number | null }[],
@@ -96,4 +121,11 @@ export function toGroupNameLookup(
     if (name) lookup.set(c.id, name);
   }
   return lookup;
+}
+
+/** The line's summary of an affected-components list: the names up to two, else the count. */
+export function affectedSummary(components: { name: string }[]) {
+  if (components.length === 0) return "None";
+  if (components.length <= 2) return components.map((c) => c.name).join(", ");
+  return String(components.length);
 }

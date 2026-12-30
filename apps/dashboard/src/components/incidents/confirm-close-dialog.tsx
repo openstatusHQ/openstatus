@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@openstatus/ui/components/ui/alert-dialog";
+import { useRef } from "react";
 
 export type ConfirmCloseKind = "cancel" | "close";
 
@@ -49,13 +50,22 @@ export function ConfirmCloseDialog({
   pending?: boolean;
 }) {
   const copy = COPY[kind];
+  // controlled, no trigger: remember what had focus so Escape can return there
+  const returnFocus = useRef<HTMLElement | null>(null);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
+        onOpenAutoFocus={() => {
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
         onCloseAutoFocus={(event) => {
           // Opened from a Select; body stays unclickable without this.
           event.preventDefault();
           document.body.style.pointerEvents = "";
+          if (returnFocus.current?.isConnected) returnFocus.current.focus();
         }}
       >
         <AlertDialogHeader>

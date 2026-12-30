@@ -1,7 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import { timeZoneShortName } from "@openstatus/utils";
 
-import { isoOrNull } from "../status-vocab";
+import { isoOrNull } from "@/content/status-vocab";
 
 export type ComponentStatus = "success" | "degraded" | "error" | "info";
 

@@ -3,16 +3,16 @@
 import { Info } from "@openstatus/icons";
 import { useQuery } from "@tanstack/react-query";
 
-import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
-import { Note } from "@/components/common/note";
+import { CodeList } from "@/components/common/code-list";
+import { Link } from "@/components/common/link/link";
+import { Note } from "@/components/common/note/note";
 import {
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
-import { Section } from "@/components/content/section";
+} from "@/components/content/layout/section";
+import { Section } from "@/components/content/layout/section";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { SlackIntegrationCard } from "./slack-card";
@@ -67,7 +67,7 @@ export function Client() {
     <SectionGroup>
       <Section id="slack-agent">
         <SectionHeader>
-          <SectionTitle>Slack Agent</SectionTitle>
+          <SectionTitle>Slack agent</SectionTitle>
           <SectionDescription>
             Use our Slack agent to manage your status pages and incidents.{" "}
             <Link
@@ -108,16 +108,12 @@ export function Client() {
           Mention the @openstatus bot to trigger a response. This keeps threads
           clean without the bot spamming your team.
         </Note>
-        <ul className="flex flex-col gap-2">
-          {messages.map((message, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
-                {message.description}
-              </p>
-              <Code>{message.message}</Code>
-            </li>
-          ))}
-        </ul>
+        <CodeList
+          items={messages.map((message) => ({
+            label: message.description,
+            code: message.message,
+          }))}
+        />
       </Section>
       <Section id="commands">
         <SectionHeader>
@@ -132,16 +128,12 @@ export function Client() {
           Subscribing also joins the bot to the channel. Private channels
           require /invite @openstatus first.
         </Note>
-        <ul className="flex flex-col gap-2">
-          {commands.map((command, i) => (
-            <li key={i} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
-                {command.description}
-              </p>
-              <Code>{command.command}</Code>
-            </li>
-          ))}
-        </ul>
+        <CodeList
+          items={commands.map((command) => ({
+            label: command.description,
+            code: command.command,
+          }))}
+        />
       </Section>
     </SectionGroup>
   );

@@ -48,12 +48,17 @@ npm i @openstatus/sdk-node
 ```
 
 ```ts
-import { Openstatus } from "@openstatus/sdk-node";
+import { createOpenStatusClient } from "@openstatus/sdk-node";
 
-const client = new Openstatus({ apiKey: process.env.OPENSTATUS_API_KEY });
+const client = createOpenStatusClient({
+  apiKey: process.env.OPENSTATUS_API_KEY,
+});
 
-const monitors = await client.monitors.list();
-await client.statusReports.create({ /* ... */ });
+const { httpMonitors } =
+  await client.monitor.v1.MonitorService.listMonitors({});
+await client.statusReport.v1.StatusReportService.createStatusReport({
+  /* ... */
+});
 ```
 
 [Reach out](mailto:ping@openstatus.dev) if you want us to port it to another language.
@@ -69,6 +74,7 @@ Every mutation lands in the audit log under `actor_type = 'apiKey'` with the key
 - Want a terminal interface or YAML config? See the [CLI](/tooling/cli).
 - Managing infrastructure in HCL? Use the [Terraform provider](/tooling/terraform).
 - Want Claude or ChatGPT to call your workspace? See the [MCP server](/tooling/mcp-server).
+- Want your systems told when something in your workspace changes? See [webhook events](/tooling/webhooks).
 
 ## Reference
 

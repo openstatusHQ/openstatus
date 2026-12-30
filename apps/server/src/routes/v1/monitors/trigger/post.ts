@@ -6,13 +6,14 @@ import { monitorStatusTable } from "@openstatus/db/src/schema/monitor_status/mon
 import { selectMonitorStatusSchema } from "@openstatus/db/src/schema/monitor_status/validation";
 import { monitor } from "@openstatus/db/src/schema/monitors/monitor";
 import { selectMonitorSchema } from "@openstatus/db/src/schema/monitors/validation";
+import { regionResumeStatus } from "@openstatus/utils";
 import { HTTPException } from "hono/http-exception";
 
 import { env } from "@/env";
 import {
   getCheckerPayload,
+  getCheckerRequest,
   getCheckerTimeout,
-  getCheckerUrl,
 } from "@/libs/checker";
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 
@@ -140,15 +141,19 @@ export function registerTriggerMonitor(api: typeof monitorsApi) {
     const allResult = [];
 
     for (const region of validateMonitor.data.regions) {
-      const status =
-        monitorStatus.data.find((m) => region === m.region)?.status || "active";
+      const status = regionResumeStatus(
+        row.status,
+        monitorStatus.data.find((m) => region === m.region)?.status,
+      );
       const payload = getCheckerPayload(row, status);
-      const url = getCheckerUrl(row);
+      const { endpoint, regionHeader } = getCheckerRequest(row, region, {
+        gcpBaseUrl: env.GCP_CHECKER_URL,
+      });
 
-      const result = fetch(url, {
+      const result = fetch(endpoint, {
         headers: {
           "Content-Type": "application/json",
-          "fly-prefer-region": region, // Specify the region you want the request to be sent to
+          ...regionHeader,
           Authorization: `Basic ${env.CRON_SECRET}`,
         },
         method: "POST",

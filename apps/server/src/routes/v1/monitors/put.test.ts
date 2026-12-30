@@ -1,3 +1,6 @@
+import { db, eq } from "@openstatus/db";
+import { monitor, monitorStatusTable } from "@openstatus/db/src/schema";
+import { createMonitor } from "@openstatus/db/src/test/factories";
 import { expect, test } from "vitest";
 
 import { app } from "@/index";
@@ -44,4 +47,36 @@ test("no auth key should return 401", async () => {
   });
 
   expect(res.status).toBe(401);
+});
+
+test("changing regions drops the status rows of removed regions", async () => {
+  const row = await createMonitor(1, { regions: "ams,iad", active: true });
+  await db
+    .insert(monitorStatusTable)
+    .values([
+      { monitorId: row.id, region: "ams", status: "error" },
+      { monitorId: row.id, region: "iad", status: "error" },
+    ])
+    .run();
+
+  try {
+    const res = await app.request(`/v1/monitor/${row.id}`, {
+      method: "PUT",
+      headers: {
+        "x-openstatus-key": "1",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ regions: ["iad", "gru"] }),
+    });
+    expect(res.status).toBe(200);
+
+    const rows = await db
+      .select({ region: monitorStatusTable.region })
+      .from(monitorStatusTable)
+      .where(eq(monitorStatusTable.monitorId, row.id))
+      .all();
+    expect(rows.map((r) => r.region)).toEqual(["iad"]);
+  } finally {
+    await db.delete(monitor).where(eq(monitor.id, row.id)).run();
+  }
 });

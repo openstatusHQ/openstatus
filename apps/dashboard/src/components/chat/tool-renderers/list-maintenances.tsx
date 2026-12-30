@@ -2,11 +2,10 @@ import type { AgentToolOutput } from "@openstatus/services/agent-tools";
 import { formatDistanceStrict } from "date-fns";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
-
-import type { ResultTableData } from "./result-table";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { ResultTableData } from "@/components/common/table/result-table";
 
 type Output = AgentToolOutput<"list_maintenances">;
 

@@ -23,6 +23,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { FormRoot } from "@/components/content/form/layout";
+
 const schema = z.object({
   url: z.url(),
 });
@@ -72,7 +74,11 @@ export function CreateMonitorForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormField
           control={form.control}
           name="url"
@@ -112,7 +118,7 @@ export function CreateMonitorForm({
             </FormItem>
           )}
         />
-      </form>
+      </FormRoot>
     </Form>
   );
 }

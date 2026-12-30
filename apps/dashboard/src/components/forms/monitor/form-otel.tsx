@@ -2,24 +2,28 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, Add, Close } from "@openstatus/icons";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { VariableInput } from "@openstatus/ui/components/custom/variable-suggestions";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
-  FormItem,
   FormLabel,
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { headerPairSchema } from "@openstatus/utils";
+import { useQuery } from "@tanstack/react-query";
 import NextLink from "next/link";
 import { useTransition } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCard,
   FormCardContent,
@@ -29,7 +33,14 @@ import {
   FormCardHeader,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { variableSuggestions } from "@/lib/environment-variable-suggestions";
+import { headerVariableWarnings } from "@/lib/environment-variable-warnings";
+import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
+
+import { VariableWarning } from "./variable-warning";
 
 // TODO: add headers
 
@@ -61,6 +72,23 @@ export function FormOtel({
     remove: removeHeader,
   } = useFieldArray({ control: form.control, name: "headers" });
   const [isPending, startTransition] = useTransition();
+  const trpc = useTRPC();
+  const { data: variables, isLoading: variablesLoading } = useQuery(
+    trpc.environmentVariable.list.queryOptions(),
+  );
+  const variableProps = {
+    suggestions: variableSuggestions(variables),
+    loading: variablesLoading,
+    emptyFooter: (
+      <Link href="/environment-variables" target="_blank" rel="noreferrer">
+        Create an environment variable
+      </Link>
+    ),
+  };
+  const variableWarnings = headerVariableWarnings(
+    form.watch("headers")?.map((header) => header.value) ?? [],
+    variables,
+  );
 
   function submitAction(values: FormValues) {
     if (isPending) return;
@@ -71,7 +99,7 @@ export function FormOtel({
         toast.promise(promise, {
           loading: "Saving...",
           success: "Saved",
-          error: "Failed to save",
+          error: (error) => errorMessage(error, "Failed to save"),
         });
         await promise;
       } catch (error) {
@@ -82,21 +110,25 @@ export function FormOtel({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(submitAction)} {...props}>
+      <FormRoot
+        layout="none"
+        onSubmit={form.handleSubmit(submitAction)}
+        {...props}
+      >
         <FormCard id="opentelemetry">
           {locked ? <FormCardUpgrade /> : null}
           <FormCardHeader>
             <FormCardTitle>OpenTelemetry</FormCardTitle>
             <FormCardDescription>
-              Configure your OpenTelemetry Exporter.
+              Configure your OpenTelemetry exporter.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="grid gap-4 sm:grid-cols-3">
+          <FormCardContent grid="3">
             <FormField
               control={form.control}
               name="endpoint"
               render={({ field }) => (
-                <FormItem className="sm:col-span-2">
+                <FormCardItem span="sm:2">
                   <FormLabel>Endpoint</FormLabel>
                   <FormControl>
                     <Input
@@ -106,18 +138,18 @@ export function FormOtel({
                     />
                   </FormControl>
                   <FormMessage />
-                </FormItem>
+                </FormCardItem>
               )}
             />
-            <FormItem className="col-span-full">
-              <FormLabel>Request Headers</FormLabel>
+            <FormCardItem span="full">
+              <FormLabel>Request headers</FormLabel>
               {headerFields.map((row, index) => (
-                <div key={row.id} className="grid gap-2 sm:grid-cols-5">
+                <Grid key={row.id} cols={{ sm: "5" }} gap="2">
                   <FormField
                     control={form.control}
                     name={`headers.${index}.key`}
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
+                      <FormCardItem span="2">
                         <FormControl>
                           <Input
                             placeholder="Key"
@@ -126,22 +158,23 @@ export function FormOtel({
                           />
                         </FormControl>
                         <FormMessage />
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                   <FormField
                     control={form.control}
                     name={`headers.${index}.value`}
                     render={({ field }) => (
-                      <FormItem className="col-span-2">
+                      <FormCardItem span="2">
                         <FormControl>
-                          <Input
+                          <VariableInput
                             placeholder="Value"
+                            {...variableProps}
                             {...field}
                             disabled={locked}
                           />
                         </FormControl>
-                      </FormItem>
+                      </FormCardItem>
                     )}
                   />
                   <Button
@@ -154,9 +187,9 @@ export function FormOtel({
                   >
                     <Close />
                   </Button>
-                </div>
+                </Grid>
               ))}
-              <div>
+              <Stack direction="row">
                 <Button
                   size="sm"
                   variant="outline"
@@ -165,11 +198,23 @@ export function FormOtel({
                   onClick={() => appendHeader({ key: "", value: "" })}
                 >
                   <Add />
-                  Add Header
+                  Add header
                 </Button>
-              </div>
-            </FormItem>
+              </Stack>
+              <FormDescription>
+                Use {"{{KEY}}"} in a value to insert an{" "}
+                <Link
+                  href="/environment-variables"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  environment variable
+                </Link>
+                .
+              </FormDescription>
+            </FormCardItem>
           </FormCardContent>
+          <VariableWarning warnings={variableWarnings} idPrefix="otel" />
           <FormCardFooter>
             <FormCardFooterInfo>
               Learn more about{" "}
@@ -183,20 +228,25 @@ export function FormOtel({
               .
             </FormCardFooterInfo>
             {locked ? (
-              <Button data-track="paywall_viewed" data-limit="otel" asChild>
+              <Button
+                size="sm"
+                data-track="paywall_viewed"
+                data-limit="otel"
+                asChild
+              >
                 <NextLink href="/settings/billing?highlight=otel#plans">
-                  <Lock className="size-4" />
+                  <Lock />
                   Upgrade
                 </NextLink>
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             )}
           </FormCardFooter>
         </FormCard>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

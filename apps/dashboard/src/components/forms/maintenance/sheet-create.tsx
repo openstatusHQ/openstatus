@@ -15,11 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import {
-  EmptyStateContainer,
-  EmptyStateTitle,
-} from "@/components/content/empty-state";
-import { FormCard, FormCardGroup } from "@/components/forms/form-card";
-import {
+  FormSheetBody,
   FormSheetContent,
   FormSheetDescription,
   FormSheetFooter,
@@ -27,9 +23,15 @@ import {
   FormSheetTitle,
   FormSheetTrigger,
   FormSheetWithDirtyProtection,
-} from "@/components/forms/form-sheet";
+} from "@/components/content/form/sheet";
+import {
+  FormSheetEmpty,
+  FormSheetSection,
+} from "@/components/content/form/sheet-parts";
+import { EmptyStateTitle } from "@/components/content/layout/empty-state";
 import { FormMaintenance } from "@/components/forms/maintenance/form";
-import { toCheckboxTreeItems } from "@/components/ui/checkbox-tree";
+import { toComponentOptions } from "@/data/page-components.client";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -49,12 +51,10 @@ export function FormSheetMaintenanceCreate({
   /** Pre-scopes the sheet to a page and hides the selector. */
   defaultPageId?: number;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -99,7 +99,7 @@ export function FormSheetMaintenanceCreate({
       {children ? (
         <FormSheetTrigger asChild>{children}</FormSheetTrigger>
       ) : null}
-      <FormSheetContent className="sm:max-w-lg">
+      <FormSheetContent width="lg">
         <FormSheetHeader>
           <FormSheetTitle>Maintenance</FormSheetTitle>
           <FormSheetDescription>
@@ -108,8 +108,8 @@ export function FormSheetMaintenanceCreate({
         </FormSheetHeader>
         {defaultPageId === undefined && pages && pages.length > 1 ? (
           <>
-            <div className="grid gap-1.5 px-4 py-4">
-              <Label htmlFor="maintenance-page-select">Status Page</Label>
+            <FormSheetSection>
+              <Label htmlFor="maintenance-page-select">Status page</Label>
               <Select
                 value={pageId !== undefined ? String(pageId) : undefined}
                 onValueChange={(value) => setSelectedPageId(Number(value))}
@@ -125,44 +125,41 @@ export function FormSheetMaintenanceCreate({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormSheetSection>
             <Separator />
           </>
         ) : null}
         {pageId !== undefined ? (
-          <FormCardGroup className="overflow-y-auto">
-            <FormCard className="overflow-auto rounded-none border-none">
-              <FormMaintenance
-                key={pageId}
-                id="maintenance-form"
-                className="my-4"
-                items={toCheckboxTreeItems(
-                  page?.pageComponents ?? [],
-                  page?.pageComponentGroups ?? [],
-                )}
-                onSubmit={async (values) => {
-                  await createMaintenanceMutation.mutateAsync({
-                    pageId,
-                    title: values.title,
-                    message: values.message ?? "",
-                    startDate: values.startDate,
-                    endDate: values.endDate,
-                    pageComponents: values.pageComponents,
-                    notifySubscribers: values.notifySubscribers,
-                  });
-                  setOpen(false);
-                }}
-              />
-            </FormCard>
-          </FormCardGroup>
+          <FormSheetBody>
+            <FormMaintenance
+              key={pageId}
+              id="maintenance-form"
+              items={toComponentOptions(
+                page?.pageComponents ?? [],
+                page?.pageComponentGroups ?? [],
+              )}
+              onSubmit={async (values) => {
+                await createMaintenanceMutation.mutateAsync({
+                  pageId,
+                  title: values.title,
+                  message: values.message ?? "",
+                  startDate: values.startDate,
+                  endDate: values.endDate,
+                  pageComponents: values.pageComponents,
+                  notifySubscribers: values.notifySubscribers,
+                });
+                setOpen(false);
+              }}
+            />
+          </FormSheetBody>
         ) : (
-          <EmptyStateContainer className="m-4">
+          <FormSheetEmpty>
             <EmptyStateTitle>
               {pages?.length === 0
                 ? "No status pages found"
                 : "Select a status page"}
             </EmptyStateTitle>
-          </EmptyStateContainer>
+          </FormSheetEmpty>
         )}
         <FormSheetFooter>
           <Button

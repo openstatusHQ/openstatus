@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { NavTabs } from "@/components/nav/nav-tabs";
+import { NavTabs } from "@/components/content/nav/tabs";
 
 import { MONITOR_TABS } from "./constants";
 
@@ -11,9 +11,10 @@ export function Tabs() {
 
   return (
     <NavTabs
-      items={MONITOR_TABS.map((tab) => ({
-        ...tab,
-        href: `/monitors/${id}/${tab.value}`,
+      items={MONITOR_TABS.map(({ value, label }) => ({
+        value,
+        label,
+        href: `/monitors/${id}/${value}`,
       }))}
     />
   );

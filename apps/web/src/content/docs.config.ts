@@ -242,6 +242,7 @@ export const docsNav: DocsNavSection[] = [
     collapsed: true,
     items: [
       { slug: "reference/overview", label: "Overview" },
+      { slug: "reference/plan-limits", label: "Plan Limits Reference" },
       {
         link: "https://api.openstatus.dev/v1",
         label: "API Reference V1 - Deprecated",
@@ -255,6 +256,7 @@ export const docsNav: DocsNavSection[] = [
       { slug: "reference/api-rate-limits", label: "API Rate Limits" },
       { slug: "reference/cli-reference", label: "CLI Reference" },
       { slug: "reference/mcp-server", label: "MCP Server" },
+      { slug: "reference/webhooks", label: "Webhooks" },
       { slug: "reference/dns-monitor", label: "DNS Monitor Reference" },
       { slug: "reference/grpc-monitor", label: "gRPC Monitor Reference" },
       {
@@ -265,6 +267,10 @@ export const docsNav: DocsNavSection[] = [
       { slug: "reference/icmp-monitor", label: "ICMP Monitor Reference" },
       { slug: "reference/tcp-monitor", label: "TCP Monitor Reference" },
       {
+        slug: "reference/environment-variables",
+        label: "Environment Variables Reference",
+      },
+      {
         slug: "reference/notification",
         label: "Notification Channels Reference",
       },
@@ -273,6 +279,7 @@ export const docsNav: DocsNavSection[] = [
         slug: "reference/incident-management",
         label: "Incident Management Reference",
       },
+      { slug: "reference/playbooks", label: "Playbooks Reference" },
       { slug: "reference/location", label: "Location Reference" },
       {
         slug: "reference/private-location",

@@ -21,7 +21,6 @@
   --font-sans:
     var(--font-sans), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
     'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-cal: var(--font-calsans);
 
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
@@ -123,12 +122,34 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* The UA focus ring is `outline-style: auto`, which Safari paints in the
+     system accent and Chrome rounds; solid matches the kit's `ring-[3px]`. */
+  :focus-visible {
+    @apply outline-[3px] outline-solid;
+  }
   body {
     @apply bg-background text-foreground;
   }
 }
 
 /* Typography */
+
+/* Italics join next/font's `commitMono` family here so they load on use instead of being preloaded. */
+@font-face {
+  font-family: commitMono;
+  src: url('../public/fonts/CommitMono-400-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: commitMono;
+  src: url('../public/fonts/CommitMono-700-Italic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
 
 ::selection {
   background-color: var(--color-primary);
@@ -173,7 +194,7 @@
 }
 
 .prose code:not(:where(.not-prose, .not-prose *)) {
-  @apply px-1 py-0.5 bg-muted text-muted-foreground;
+  @apply px-1 py-0.5 bg-muted text-foreground/80;
 }
 
 .prose pre code:not(:where(.not-prose, .not-prose *)) {

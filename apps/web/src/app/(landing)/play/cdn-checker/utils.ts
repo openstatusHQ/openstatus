@@ -1,13 +1,15 @@
 import type { CacheStatus } from "@openstatus/header-analysis";
 
-export const CACHE_STATUS_COLOR: Record<CacheStatus, string> = {
-  HIT: "bg-success",
-  STALE: "bg-success/80",
-  EXPIRED: "bg-warning",
-  MISS: "bg-destructive",
-  BYPASS: "bg-muted-foreground",
-  DYNAMIC: "bg-info",
-  UNKNOWN: "bg-muted-foreground",
+import type { ToolTone } from "@/components/content/tool/status";
+
+export const CACHE_STATUS_TONE: Record<CacheStatus, ToolTone> = {
+  HIT: "success",
+  STALE: "success-soft",
+  EXPIRED: "warning",
+  MISS: "destructive",
+  BYPASS: "muted",
+  DYNAMIC: "info",
+  UNKNOWN: "muted",
 };
 
 export const CACHE_STATUS_DESCRIPTION: Record<CacheStatus, string> = {

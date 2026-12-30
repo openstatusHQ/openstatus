@@ -2,6 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Add, Close } from "@openstatus/icons";
+import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
 import {
   FormControl,
@@ -13,7 +15,6 @@ import {
 } from "@openstatus/ui/components/ui/form";
 import { Form } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { cn } from "@openstatus/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import React, { useTransition } from "react";
@@ -21,13 +22,15 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   FormCardContent,
   FormCardSeparator,
-} from "@/components/forms/form-card";
-import { useFormSheetDirty } from "@/components/forms/form-sheet";
-import { CheckboxTree } from "@/components/ui/checkbox-tree";
+} from "@/components/content/form/card";
+import { FormCardItem, FormRoot } from "@/components/content/form/layout";
+import { OptionList } from "@/components/content/form/option-list";
+import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { type MonitorOption, toMonitorOptions } from "@/data/monitors.client";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z.object({
@@ -50,13 +53,12 @@ type FormValues = z.input<typeof schema>;
 export function FormWebhook({
   defaultValues,
   onSubmit,
-  className,
   monitors,
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   onSubmit: (values: FormValues) => Promise<void>;
-  monitors: { id: number; name: string }[];
+  monitors: MonitorOption[];
 }) {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -149,12 +151,8 @@ export function FormWebhook({
 
   return (
     <Form {...form}>
-      <form
-        className={cn("grid gap-4", className)}
-        onSubmit={form.handleSubmit(submitAction)}
-        {...props}
-      >
-        <FormCardContent className="grid gap-4">
+      <FormRoot onSubmit={form.handleSubmit(submitAction)} {...props}>
+        <FormCardContent grid="1">
           <FormField
             control={form.control}
             name="name"
@@ -162,7 +160,7 @@ export function FormWebhook({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -196,33 +194,33 @@ export function FormWebhook({
             )}
           />
           <FormItem>
-            <FormLabel>Request Headers</FormLabel>
+            <FormLabel>Request headers</FormLabel>
             <FormDescription>
               Custom headers to include in every webhook request.
             </FormDescription>
             {fields.map((field, index) => (
-              <div key={field.id} className="grid gap-2 sm:grid-cols-5">
+              <Grid key={field.id} cols={{ sm: "5" }} gap="2">
                 <FormField
                   control={form.control}
                   name={`data.headers.${index}.key`}
                   render={({ field }) => (
-                    <FormItem className="col-span-2">
+                    <FormCardItem span="2">
                       <FormControl>
                         <Input placeholder="Key" {...field} />
                       </FormControl>
                       <FormMessage />
-                    </FormItem>
+                    </FormCardItem>
                   )}
                 />
                 <FormField
                   control={form.control}
                   name={`data.headers.${index}.value`}
                   render={({ field }) => (
-                    <FormItem className="col-span-2">
+                    <FormCardItem span="2">
                       <FormControl>
                         <Input placeholder="Value" {...field} />
                       </FormControl>
-                    </FormItem>
+                    </FormCardItem>
                   )}
                 />
                 <Button
@@ -234,9 +232,9 @@ export function FormWebhook({
                 >
                   <Close />
                 </Button>
-              </div>
+              </Grid>
             ))}
-            <div>
+            <Stack direction="row">
               <Button
                 size="sm"
                 variant="outline"
@@ -244,21 +242,21 @@ export function FormWebhook({
                 onClick={() => append({ key: "", value: "" })}
               >
                 <Add />
-                Add Header
+                Add header
               </Button>
-            </div>
+            </Stack>
             <FormMessage />
           </FormItem>
-          <div>
+          <Stack direction="row">
             <Button
               variant="outline"
               size="sm"
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
-          </div>
+          </Stack>
         </FormCardContent>
         <FormCardSeparator />
         <FormCardContent>
@@ -272,17 +270,10 @@ export function FormWebhook({
                   Select the monitors you want to notify.
                 </FormDescription>
                 <FormControl>
-                  <CheckboxTree
-                    items={[
-                      {
-                        id: -1,
-                        label: "Select all",
-                        children: monitors.map((m) => ({
-                          id: m.id,
-                          label: m.name,
-                        })),
-                      },
-                    ]}
+                  <OptionList
+                    noun="monitors"
+                    mono
+                    items={toMonitorOptions(monitors)}
                     value={field.value ?? []}
                     onValueChange={field.onChange}
                   />
@@ -292,7 +283,7 @@ export function FormWebhook({
             )}
           />
         </FormCardContent>
-      </form>
+      </FormRoot>
     </Form>
   );
 }

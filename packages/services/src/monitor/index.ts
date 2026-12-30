@@ -1,7 +1,13 @@
+export { countActiveMonitors, listActiveMonitorIds } from "./active";
 export { cloneMonitor } from "./clone";
 export { createMonitor } from "./create";
 export { fetchMonitorDailyStats } from "./get-daily-summary";
 export { deleteMonitor, deleteMonitors } from "./delete";
+export {
+  countPausedMonitors,
+  listMonitorRegionStatuses,
+  listMonitorsToCheck,
+} from "./dispatch";
 export {
   getMonitorStatus,
   type GetMonitorStatusResult,
@@ -19,6 +25,15 @@ export {
 } from "./get-response-log-facets";
 export { getPrivateLocationIdsByMonitor } from "./private-locations";
 export {
+  csvRegionCountSql,
+  csvRegionMemberSql,
+  type QuorumParams,
+  quorumCountSql,
+  quorumGuardSql,
+  quorumMetSql,
+} from "./quorum";
+export { pruneRegionStatuses } from "./internal";
+export {
   listResponseLogs,
   type ListResponseLogsResult,
   type ResponseLogListItem,
@@ -35,11 +50,21 @@ export {
 } from "./response-logs-cursor";
 export {
   getMonitor,
+  assertMonitorsInWorkspace,
+  getMonitorRow,
   type ListMonitorsResult,
+  listMonitorRows,
   listMonitors,
+  parseMonitorRow,
   type MonitorListItem,
   type MonitorWithRelations,
 } from "./list";
+export {
+  type HeartbeatSweepRow,
+  listHeartbeatSweepCandidates,
+  listStatusDriftCandidates,
+  type StatusDriftRow,
+} from "./sweeps";
 export {
   updateMonitorNotifiers,
   updateMonitorSchedulingRegions,
@@ -61,6 +86,7 @@ export {
   RunMonitorCheckInput,
   runMonitorCheck,
 } from "./run-check";
+export { getCheckerEndpoint, getCheckerTarget } from "./probe";
 export {
   getHeartbeatState,
   type HeartbeatState,
@@ -68,6 +94,8 @@ export {
   type HeartbeatPingLog,
   listHeartbeatPings,
   type HeartbeatPingResult,
+  type HeartbeatPingState,
+  listHeartbeatStates,
   recordHeartbeatPing,
   regenerateHeartbeatToken,
   updateMonitorHeartbeat,
@@ -81,7 +109,6 @@ export {
   updateMonitorFollowRedirects,
   updateMonitorGeneral,
   updateMonitorOtel,
-  updateMonitorPublic,
   updateMonitorResponseTime,
   updateMonitorRetry,
 } from "./update";
@@ -119,7 +146,6 @@ export {
   UpdateMonitorGeneralInput,
   UpdateMonitorNotifiersInput,
   UpdateMonitorOtelInput,
-  UpdateMonitorPublicInput,
   UpdateMonitorResponseTimeInput,
   UpdateMonitorRetryInput,
   UpdateMonitorSchedulingRegionsInput,

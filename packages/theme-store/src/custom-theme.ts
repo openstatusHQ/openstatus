@@ -10,6 +10,7 @@ const THEME_VAR_NAME_SET = new Set<string>(THEME_VAR_NAMES);
 
 // Values are rendered into an inline <style> tag as `--name: value;` —
 // ban everything that could terminate the declaration, the block or the tag.
+// oxlint-disable-next-line no-control-regex -- control characters are what this rejects
 const SAFE_VALUE_REGEX = /^[^<{};\u0000-\u001f]+$/;
 
 export function hasCustomTheme(

@@ -1,4 +1,5 @@
-import { isThemeExplorerHost } from "../theme-explorer-host";
+import { isThemeExplorerHost } from "@/lib/theme-explorer-host";
+
 import { type Action, passthrough } from "./types";
 
 /** Matches no route, so Next renders the app's own 404. */

@@ -1,0 +1,108 @@
+diff --git a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+index b3dab99..b4263f4 100644
+--- a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
++++ b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+@@ -1,23 +1,62 @@
+ "use client";
+ 
+ import type { RouterOutputs } from "@openstatus/api";
++import { Stack } from "@openstatus/ui/components/custom/stack";
+ import { Text } from "@openstatus/ui/components/custom/text";
+ import type { ColumnDef } from "@tanstack/react-table";
+ 
+ import { ScopeBadge } from "@/components/common/badge/scope-badge";
+ import { InlineCode } from "@/components/common/inline/code";
++import { HoverCardTimestamp } from "@/components/common/overlay/hover-card-timestamp";
++import { StatusBadge } from "@/components/common/status/badge";
++import { TableCellDate } from "@/components/common/table-cell/date";
+ import { TableCellEmpty } from "@/components/common/table-cell/empty";
+-import { formatDate } from "@/lib/formatter";
++import { useHydrated } from "@/hooks/use-hydrated";
++import { useNow } from "@/hooks/use-now";
++import { formatDistanceToNowShort } from "@/lib/formatter";
+ 
+ import { DataTableRowActions } from "./data-table-row-actions";
+ 
+ type ApiKey = RouterOutputs["apiKey"]["list"][number];
+ 
++const TICK_MS = 60_000;
++
++function NameCell({ apiKey }: { apiKey: ApiKey }) {
++  const now = useNow(TICK_MS);
++  // the server has no clock to share: "expired" waits for hydration
++  const hydrated = useHydrated();
++  // same comparison the server uses to reject the key
++  const expired = hydrated && apiKey.expiresAt && apiKey.expiresAt < now;
++  if (!expired) return apiKey.name;
++  return (
++    <Stack direction="row" align="center" gap="2">
++      {apiKey.name}
++      <StatusBadge variant="destructive">Expired</StatusBadge>
++    </Stack>
++  );
++}
++
++function LastUsedCell({ value }: { value: Date | null }) {
++  // re-render on the tick so the relative time keeps moving
++  useNow(TICK_MS);
++  const hydrated = useHydrated();
++  if (!value) return <TableCellDate value={null} empty="Never" mono />;
++  return (
++    <HoverCardTimestamp date={value}>
++      <TableCellDate
++        value={hydrated ? formatDistanceToNowShort(value) : ""}
++        mono
++      />
++    </HoverCardTimestamp>
++  );
++}
++
+ export const columns: ColumnDef<ApiKey>[] = [
+   {
+     accessorKey: "name",
+     header: "Name",
+     meta: { cellClassName: "font-medium" },
++    cell: ({ row }) => <NameCell apiKey={row.original} />,
+   },
+   {
+     accessorKey: "description",
+@@ -45,13 +84,20 @@ export const columns: ColumnDef<ApiKey>[] = [
+   {
+     accessorKey: "expiresAt",
+     header: "Expires",
+-    meta: { cellClassName: "text-sm" },
+-    cell: ({ row }) =>
+-      row.original.expiresAt ? (
+-        formatDate(row.original.expiresAt)
+-      ) : (
+-        <TableCellEmpty>Never</TableCellEmpty>
+-      ),
++    cell: ({ row }) => (
++      <TableCellDate
++        value={row.original.expiresAt}
++        formatStr="LLL dd, y"
++        tone="foreground"
++        empty="Never"
++        mono
++      />
++    ),
++  },
++  {
++    accessorKey: "lastUsedAt",
++    header: "Last used",
++    cell: ({ row }) => <LastUsedCell value={row.original.lastUsedAt} />,
+   },
+   {
+     id: "actions",
+diff --git a/tooling/ratchet/baseline.json b/tooling/ratchet/baseline.json
+index 19dec37..497c76b 100644
+--- a/tooling/ratchet/baseline.json
++++ b/tooling/ratchet/baseline.json
+@@ -383,7 +383,6 @@
+     "apps/dashboard/src/components/data-table/maintenance-windows/data-table-row-actions.tsx": 1
+   },
+   "inline-date-in-table-cell": {
+-    "apps/dashboard/src/components/data-table/settings/api-key/columns.tsx": 1,
+     "apps/dashboard/src/components/data-table/settings/connected-apps/columns.tsx": 2,
+     "apps/dashboard/src/components/data-table/settings/invitations/columns.tsx": 2,
+     "apps/dashboard/src/components/data-table/settings/members/columns.tsx": 1,

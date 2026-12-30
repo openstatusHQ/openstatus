@@ -1,19 +1,21 @@
-import Link from "next/link";
+import { SiteHeader, SiteHeaderLink } from "@/components/content/site/header";
+import { APP_URL } from "@/lib/metadata/shared-metadata";
 
 import { CmdK } from "./cmdk";
 import { LogoWithContextMenu } from "./logo-with-context-menu";
+import { withRef } from "./mdx-components/actions";
 
 export function DocsHeader() {
   return (
-    <header className="border-border bg-border [&>*]:bg-background [&>*]:hover:bg-muted grid grid-cols-3 gap-px border bg-clip-padding font-mono lg:grid-cols-5 [&>*]:px-3 [&>*]:py-2">
+    <SiteHeader columns="5" mono>
       <LogoWithContextMenu />
-      <CmdK className="lg:col-span-3" defaultPage="docs" />
-      <Link
-        href="https://app.openstatus.dev/login"
-        className="truncate text-blue-700 dark:text-blue-400"
+      <CmdK placement="wide" defaultPage="docs" />
+      <SiteHeaderLink
+        href={withRef(`${APP_URL}/login`, "docs-header")}
+        tone="accent"
       >
         Dashboard
-      </Link>
-    </header>
+      </SiteHeaderLink>
+    </SiteHeader>
   );
 }

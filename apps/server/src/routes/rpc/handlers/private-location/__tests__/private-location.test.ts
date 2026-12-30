@@ -1,6 +1,7 @@
 import { db, eq } from "@openstatus/db";
 import {
   monitor,
+  outbox,
   privateLocation,
   privateLocationToMonitors,
   workspace,
@@ -140,6 +141,8 @@ afterAll(async () => {
   for (const id of [entitledWorkspaceId, freeWorkspaceId]) {
     await db.delete(privateLocation).where(eq(privateLocation.workspaceId, id));
     await db.delete(monitor).where(eq(monitor.workspaceId, id));
+    // webhook fan-out rows reference the workspace without a cascade
+    await db.delete(outbox).where(eq(outbox.workspaceId, id));
     await db.delete(workspace).where(eq(workspace.id, id));
   }
 });
@@ -241,7 +244,7 @@ describe("PrivateLocationService.CreatePrivateLocation", () => {
     expect(res.status).toBe(403);
   });
 
-  test("returns 403 for a monitor in another workspace", async () => {
+  test("returns 404 for a monitor in another workspace", async () => {
     const res = await connectRequest(
       "CreatePrivateLocation",
       {
@@ -251,10 +254,11 @@ describe("PrivateLocationService.CreatePrivateLocation", () => {
       { "x-openstatus-key": authKey },
     );
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("error-reason")).toBe("MONITOR_NOT_FOUND");
   });
 
-  test("returns 403 for a soft-deleted monitor", async () => {
+  test("returns 404 for a soft-deleted monitor", async () => {
     const res = await connectRequest(
       "CreatePrivateLocation",
       {
@@ -264,7 +268,7 @@ describe("PrivateLocationService.CreatePrivateLocation", () => {
       { "x-openstatus-key": authKey },
     );
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
   });
 
   test("returns 400 when name is empty", async () => {

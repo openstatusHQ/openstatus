@@ -1,5 +1,8 @@
 import { insertPageSchema, timeZoneSchema } from "@openstatus/db/src/schema";
-import { pageAccessTypes } from "@openstatus/db/src/schema/pages/constants";
+import {
+  pageAccessTypes,
+  subscriptionChannels,
+} from "@openstatus/db/src/schema/pages/constants";
 import {
   customDomainSchema,
   customThemeWriteSchema,
@@ -182,6 +185,14 @@ export const UpdatePageTimezoneInput = z.object({
 });
 export type UpdatePageTimezoneInput = z.input<typeof UpdatePageTimezoneInput>;
 
+export const UpdatePageSubscriptionChannelsInput = z.object({
+  id: z.number().int(),
+  subscriptionChannels: z.array(z.enum(subscriptionChannels)),
+});
+export type UpdatePageSubscriptionChannelsInput = z.infer<
+  typeof UpdatePageSubscriptionChannelsInput
+>;
+
 // Match undefined before the read validators can fill in defaults.
 export const UpdatePageConfigurationInput = z.object({
   id: z.number().int(),
@@ -198,3 +209,9 @@ export const UpdatePageConfigurationInput = z.object({
 export type UpdatePageConfigurationInput = z.infer<
   typeof UpdatePageConfigurationInput
 >;
+
+/** Legacy rows may hold an invalid configuration; they read as the defaults. */
+export function parsePageConfiguration(value: unknown) {
+  const parsed = pageConfigurationSchema.safeParse(value ?? {});
+  return parsed.success ? parsed.data : pageConfigurationSchema.parse({});
+}

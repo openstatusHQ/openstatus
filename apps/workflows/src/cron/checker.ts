@@ -1,29 +1,28 @@
 import { PubSub, type Topic } from "@google-cloud/pubsub";
-import { CloudTasksClient } from "@google-cloud/tasks";
-import type { google } from "@google-cloud/tasks/build/protos";
 import { getLogger } from "@logtape/logtape";
-import { inArray } from "@openstatus/db";
+import { selectMonitorStatusSchema } from "@openstatus/db/src/schema";
+import { loadVariablesForDispatch } from "@openstatus/services/environment-variable";
 import {
-  monitorStatusTable,
-  selectMonitorSchema,
-  selectMonitorStatusSchema,
-} from "@openstatus/db/src/schema";
-import type { Region } from "@openstatus/db/src/schema/constants";
-import { regionDict } from "@openstatus/regions";
-import { Effect, Result, Schedule } from "effect";
-import { z } from "zod";
+  countPausedMonitors,
+  listMonitorRegionStatuses,
+  listMonitorsToCheck,
+} from "@openstatus/services/monitor";
+import {
+  monitorHasVariable,
+  resolveCheckerMonitorForDispatch,
+} from "@openstatus/utils";
+import type { z } from "zod";
 
 import { env } from "../env";
-import { db } from "../lib/db";
+import { db as defaultDb } from "../lib/db";
 import {
   type CheckerPublisher,
+  type DispatchMonitor,
   type Periodicity,
-  type TaskInput,
-  buildCronCheckerPayload,
   buildTaskInputs,
+  parseDispatchMonitors,
   publishCheckerTasks,
 } from "./checker-payload";
-import { countPausedMonitors, listMonitorsToCheck } from "./monitors-to-check";
 
 export const isAuthorizedDomain = (url: string) => {
   return url.includes(env().SITE_URL);
@@ -32,8 +31,14 @@ export const isAuthorizedDomain = (url: string) => {
 const logger = getLogger("workflow");
 const otelLogger = getLogger(["workflow-otel"]);
 
+const monitorStatusRowSchema = selectMonitorStatusSchema.pick({
+  monitorId: true,
+  region: true,
+  status: true,
+});
+
 /**
- * Check if GCP Cloud Tasks is properly configured.
+ * Check if GCP Pub/Sub is properly configured.
  * Returns false if credentials are missing or set to placeholder values.
  */
 function isGcpConfigured(): boolean {
@@ -54,10 +59,13 @@ function isGcpConfigured(): boolean {
   );
 }
 
-// Only initialize CloudTasksClient if GCP credentials are properly configured
-// This allows self-hosted deployments to run without GCP Cloud Tasks
-let client: CloudTasksClient | null = null;
-let publisher: CheckerPublisher | null = null;
+type ManagedPublisher = CheckerPublisher & {
+  close: () => Promise<void>;
+};
+
+// Only initialize the Pub/Sub publisher if GCP credentials are properly configured
+// This allows self-hosted deployments to run without GCP Pub/Sub
+let publisher: ManagedPublisher | null = null;
 
 if (isGcpConfigured()) {
   const options = {
@@ -67,16 +75,19 @@ if (isGcpConfigured()) {
       private_key: env().GCP_PRIVATE_KEY.replaceAll("\\n", "\n"),
     },
   };
-  client = new CloudTasksClient(options);
   publisher = createPublisher(new PubSub(options));
 }
 
-function createPublisher(pubsub: PubSub): CheckerPublisher {
+export function createPublisher(pubsub: PubSub): ManagedPublisher {
   const topics = new Map<string, Topic>();
+  let closed = false;
   return {
     publish: (name, data, attributes) => {
       let topic = topics.get(name);
       if (!topic) {
+        // No flowControlOptions: plain publishMessage ignores them (only
+        // topic.flowControlled() applies them). publishCheckerTasks bounds the
+        // in-flight publishes instead.
         topic = pubsub.topic(name, {
           batching: { maxMessages: 1000, maxMilliseconds: 10 },
         });
@@ -84,72 +95,147 @@ function createPublisher(pubsub: PubSub): CheckerPublisher {
       }
       return topic.publishMessage({ data, attributes });
     },
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      await Promise.allSettled([...topics.values()].map((t) => t.flush()));
+      await pubsub.close();
+    },
   };
 }
 
+export function isCheckerPublisherConfigured(): boolean {
+  return publisher !== null;
+}
+
+export async function closeCheckerPublisher(): Promise<void> {
+  if (!publisher) return;
+  await publisher.close();
+}
+
+export type SendCheckerTasksResult = {
+  success: number;
+  failed: number;
+  invalid: number;
+  /** Monitors with a placeholder not published because their variables could not be read; neither success nor failed. */
+  held: number;
+  skipped: boolean;
+};
+
+export type SendCheckerTasksDeps = {
+  db?: typeof defaultDb;
+  publisher?: CheckerPublisher | null;
+  publishConcurrency?: number;
+  now?: number;
+};
+
 export async function sendCheckerTasks(
   periodicity: Periodicity,
-): Promise<{ success: number; failed: number }> {
+  deps: SendCheckerTasksDeps = {},
+): Promise<SendCheckerTasksResult> {
+  const activePublisher =
+    deps.publisher !== undefined ? deps.publisher : publisher;
+
   // If GCP is not configured, skip task creation
-  if (!client || !publisher) {
-    logger.warn("GCP Cloud Tasks not configured - skipping checker tasks", {
+  if (!activePublisher) {
+    logger.warn("GCP Pub/Sub not configured - skipping checker tasks", {
       periodicity,
     });
-    return { success: 0, failed: 0 };
+    otelLogger.info("checker_dispatch", {
+      periodicity,
+      skipped: true,
+      reason: "gcp_not_configured",
+      duration_ms: 0,
+    });
+    return { success: 0, failed: 0, invalid: 0, held: 0, skipped: true };
   }
 
-  const timestamp = Date.now();
+  const db = deps.db ?? defaultDb;
+  const timestamp = deps.now ?? Date.now();
 
-  const result = await listMonitorsToCheck(db, periodicity);
+  const rawMonitors = await listMonitorsToCheck({ db, periodicity });
 
   logger.info("Starting cron job", {
     periodicity,
-    monitor_count: result.length,
+    monitor_count: rawMonitors.length,
   });
 
-  const monitors = z.array(selectMonitorSchema).safeParse(result);
-  if (!monitors.success) {
-    logger.error(`Error while fetching the monitors ${monitors.error}`);
-    throw new Error("Error while fetching the monitors");
+  const { monitors, invalidCount } = parseDispatchMonitors(rawMonitors);
+  if (rawMonitors.length > 0 && monitors.length === 0) {
+    throw new Error(
+      "Error while fetching the monitors: all monitor rows failed validation",
+    );
   }
 
   // the dispatch runs after its request returned, so this is its only line in Axiom
-  const emitDispatch = async (success: number, failed: number) =>
+  const emitDispatch = async (
+    success: number,
+    failed: number,
+    variables = { urlRefused: 0, lookupFailed: 0 },
+  ) =>
     otelLogger.info("checker_dispatch", {
       periodicity,
-      monitor_count: result.length,
+      monitor_count: rawMonitors.length,
+      invalid_count: invalidCount,
+      variable_url_refused_count: variables.urlRefused,
+      variable_lookup_failed_count: variables.lookupFailed,
       // a count that fails must not fail a dispatch that already went out
-      paused_count: await countPausedMonitors(
+      paused_count: await countPausedMonitors({
         db,
         periodicity,
-        new Date(timestamp),
-      ).catch(() => null),
+        now: new Date(timestamp),
+      }).catch(() => null),
       success_count: success,
       failed_count: failed,
       duration_ms: Date.now() - timestamp,
     });
 
-  if (monitors.data.length === 0) {
+  if (monitors.length === 0) {
     logger.info("No monitors to check", { periodicity });
     // all paused must not look like a cron that never ran
     await emitDispatch(0, 0);
-    return { success: 0, failed: 0 };
+    return {
+      success: 0,
+      failed: 0,
+      invalid: invalidCount,
+      held: 0,
+      skipped: false,
+    };
   }
 
-  // Batch fetch all monitor statuses in a single query (N+1 fix)
-  const monitorIds = monitors.data.map((m) => m.id);
-  const rawStatuses = await db
-    .select()
-    .from(monitorStatusTable)
-    .where(inArray(monitorStatusTable.monitorId, monitorIds))
-    .all();
+  // Every read happens before the first publish. The route retries a thrown
+  // dispatch from scratch, and a Pub/Sub message cannot be unsent, so nothing
+  // past this point may throw: a mid-dispatch failure would publish the
+  // monitors already sent a second time. `listMonitorRegionStatuses` chunks
+  // the ids itself to stay under SQLite's variable limit.
+  const rawStatuses = await listMonitorRegionStatuses({
+    db,
+    monitorIds: monitors.map((m) => m.id),
+  });
+  const variableWorkspaceIds = new Set<number>();
+  for (const m of monitors) {
+    if (m.workspaceId !== null && monitorHasVariable(m)) {
+      variableWorkspaceIds.add(m.workspaceId);
+    }
+  }
+  // Unlike the status read, a failed variable read only holds the monitors
+  // that need it: the rest of the tick must still go out.
+  let variablesByWorkspace: Map<number, Record<string, string>> | null = null;
+  let variableLookupError: string | null = null;
+  if (variableWorkspaceIds.size > 0) {
+    try {
+      variablesByWorkspace = await loadVariablesForDispatch({
+        db,
+        workspaceIds: [...variableWorkspaceIds],
+      });
+    } catch (err) {
+      variableLookupError = err instanceof Error ? err.message : String(err);
+    }
+  }
 
-  const statusMap = new Map<
-    number,
-    z.infer<typeof selectMonitorStatusSchema>[]
-  >();
+  const statusMap = new Map<number, z.infer<typeof monitorStatusRowSchema>[]>();
   for (const raw of rawStatuses) {
-    const parsed = selectMonitorStatusSchema.safeParse(raw);
+    const parsed = monitorStatusRowSchema.safeParse(raw);
     if (!parsed.success) {
       logger.error("Failed to parse monitor status row", {
         monitor_id: raw.monitorId,
@@ -157,28 +243,84 @@ export async function sendCheckerTasks(
       });
       continue;
     }
-    const list = statusMap.get(raw.monitorId) ?? [];
+    const list = statusMap.get(parsed.data.monitorId) ?? [];
     list.push(parsed.data);
-    statusMap.set(raw.monitorId, list);
+    statusMap.set(parsed.data.monitorId, list);
+  }
+
+  let held = 0;
+  let urlRefused = 0;
+  const dispatchMonitors: DispatchMonitor[] = [];
+  for (const m of monitors) {
+    const workspaceId = m.workspaceId;
+    if (workspaceId === null || !monitorHasVariable(m)) {
+      dispatchMonitors.push(m);
+      continue;
+    }
+    // unresolved, it would probe the literal `{{KEY}}` and page the customer
+    if (variableLookupError !== null) {
+      held++;
+      continue;
+    }
+    const { monitor, refusedUrl } = resolveCheckerMonitorForDispatch(
+      m,
+      variablesByWorkspace?.get(workspaceId),
+    );
+    if (refusedUrl) {
+      urlRefused++;
+      logger.warn(
+        "Environment variables point a monitor's url at a refused target",
+        {
+          monitor_id: m.id,
+          workspace_id: m.workspaceId,
+        },
+      );
+    }
+    dispatchMonitors.push(monitor);
+  }
+  if (variableLookupError !== null) {
+    logger.error(
+      "Failed to load environment variables, held the monitors that use them",
+      {
+        periodicity,
+        error_message: variableLookupError,
+        workspace_count: variableWorkspaceIds.size,
+        held_count: held,
+        dispatched_monitor_count: dispatchMonitors.length,
+      },
+    );
   }
 
   const taskInputs = buildTaskInputs({
-    monitors: monitors.data,
+    monitors: dispatchMonitors,
     statusesByMonitor: statusMap,
     periodicity,
     timestamp,
   });
 
-  const transport = env().CHECKER_TRANSPORT;
-  const { success, failed } =
-    transport === "pubsub"
-      ? await publishToPubSub(taskInputs, periodicity, publisher)
-      : await createCloudTasks(taskInputs, periodicity, client);
+  // One stream for the whole tick: chunking here would drain the pipeline at
+  // every chunk boundary and leave the client's batches half empty.
+  const { success, failed, failedByRegion, errors } = await publishCheckerTasks(
+    taskInputs,
+    periodicity,
+    activePublisher,
+    {
+      concurrency: deps.publishConcurrency,
+    },
+  );
 
-  await emitDispatch(success, failed);
+  if (failed > 0) {
+    logger.error("Pub/Sub publish failed", {
+      periodicity,
+      failed_by_region: failedByRegion,
+      error_message: errors[0],
+      errors,
+    });
+  }
+
+  await emitDispatch(success, failed, { urlRefused, lookupFailed: held });
   logger.info("Completed cron job", {
     periodicity,
-    transport,
     total_tasks: taskInputs.length,
     success_count: success,
     failed_count: failed,
@@ -187,145 +329,10 @@ export async function sendCheckerTasks(
   if (failed > 0) {
     logger.error("Cron job had failures", {
       periodicity,
-      transport,
       failed_count: failed,
       success_count: success,
     });
   }
 
-  return { success, failed };
-}
-
-async function publishToPubSub(
-  taskInputs: TaskInput[],
-  periodicity: Periodicity,
-  publisher: CheckerPublisher,
-) {
-  const result = await publishCheckerTasks(taskInputs, periodicity, publisher);
-  if (result.failed > 0) {
-    logger.error("Pub/Sub publish failed", {
-      periodicity,
-      failed_by_region: result.failedByRegion,
-      error_message: result.errors[0],
-    });
-  }
-  return result;
-}
-
-export async function createCloudTasks(
-  taskInputs: TaskInput[],
-  periodicity: Periodicity,
-  client: CloudTasksClient,
-) {
-  const parent = client.queuePath(
-    env().GCP_PROJECT_ID,
-    env().GCP_LOCATION,
-    periodicity,
-  );
-
-  const results = await Effect.runPromise(
-    Effect.forEach(
-      taskInputs,
-      (input) =>
-        Effect.tryPromise({
-          try: () => createCronTask(input, parent, client),
-          catch: (err) => {
-            if (err instanceof Error && "code" in err && err.code === 6) {
-              return "ALREADY_EXISTS" as const;
-            }
-            return new Error(
-              `Failed creating task for monitor ${input.row.id} in region ${input.region}`,
-            );
-          },
-        }).pipe(
-          Effect.catchIf(
-            (err): err is "ALREADY_EXISTS" => err === "ALREADY_EXISTS",
-            () => Effect.void,
-          ),
-          Effect.retry({
-            times: 3,
-            schedule: Schedule.exponential("1000 millis"),
-          }),
-          Effect.result,
-        ),
-      { concurrency: 100 },
-    ),
-  );
-
-  for (const result of results) {
-    if (Result.isFailure(result)) {
-      logger.error("Task creation failed after retries", {
-        error_message: result.failure.message,
-      });
-    }
-  }
-
-  return {
-    success: results.filter(Result.isSuccess).length,
-    failed: results.filter(Result.isFailure).length,
-  };
-}
-
-const createCronTask = async (
-  { row, timestamp, status, region }: TaskInput,
-  parent: string,
-  client: CloudTasksClient,
-) => {
-  const payload = buildCronCheckerPayload({ row, timestamp, status });
-  const regionInfo = regionDict[region];
-  let regionHeader = {};
-  if (regionInfo.provider === "fly") {
-    regionHeader = { "fly-prefer-region": region };
-  }
-  if (regionInfo.provider === "koyeb") {
-    regionHeader = { "X-KOYEB-REGION-OVERRIDE": region.replace("koyeb_", "") };
-  }
-  if (regionInfo.provider === "railway") {
-    regionHeader = { "railway-region": region.replace("railway_", "") };
-  }
-  const taskName = `${parent}/tasks/monitor-${row.id}-${region}-${timestamp}`;
-  const newTask: google.cloud.tasks.v2beta3.ITask = {
-    name: taskName,
-    httpRequest: {
-      headers: {
-        "Content-Type": "application/json", // Set content type to ensure compatibility your application's request parsing
-        ...regionHeader,
-        Authorization: `Basic ${env().CRON_SECRET}`,
-      },
-      httpMethod: "POST",
-      url: generateUrl({ row, region }),
-      body: Buffer.from(JSON.stringify(payload)).toString("base64"),
-    },
-    scheduleTime: {
-      seconds: timestamp / 1000,
-    },
-    // The checker answers only after its whole retry loop, which a 5m timeout
-    // can stretch well past Cloud Tasks' 10m default; 30m is the max allowed.
-    dispatchDeadline: { seconds: 30 * 60 },
-  };
-
-  const request = { parent: parent, task: newTask };
-  return client.createTask(request);
-};
-
-function generateUrl({
-  row,
-  region,
-}: {
-  row: z.infer<typeof selectMonitorSchema>;
-  region: Region;
-}) {
-  const regionInfo = regionDict[region];
-
-  switch (regionInfo.provider) {
-    case "fly":
-      return `https://openstatus-checker.fly.dev/checker/${row.jobType}?monitor_id=${row.id}`;
-    case "koyeb":
-      return `https://openstatus-checker.koyeb.app/checker/${row.jobType}?monitor_id=${row.id}`;
-    case "railway":
-      return `https://railway-proxy-production-9cb1.up.railway.app/checker/${row.jobType}?monitor_id=${row.id}`;
-
-    default:
-      throw new Error("Invalid jobType");
-  }
+  return { success, failed, invalid: invalidCount, held, skipped: false };
 }

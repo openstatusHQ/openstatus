@@ -2,17 +2,17 @@ import {
   ATTRIBUTION_COOKIE,
   ATTRIBUTION_DOMAIN,
   ATTRIBUTION_MAX_AGE,
+  ATTRIBUTION_PARAMS,
   type Attribution,
   parseAttribution,
   serializeAttribution,
 } from "@openstatus/analytics/src/attribution";
-import { asc, db, eq } from "@openstatus/db";
-import { user, usersToWorkspaces, workspace } from "@openstatus/db/src/schema";
 import { getCurrency } from "@openstatus/db/src/schema/plan/utils";
+import { resolveUserWorkspaces } from "@openstatus/services/user";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/lib/auth";
+import { withAuth } from "@/lib/auth";
 import {
   AUTH_REDIRECT_COOKIE,
   AUTH_REDIRECT_COOKIE_OPTIONS,
@@ -20,24 +20,14 @@ import {
 import { SSO_ORG_COOKIE } from "@/lib/sso-cookie";
 import { WORKSPACE_SLUG_COOKIE } from "@/lib/workspace-cookie";
 
-const ATTRIBUTION_PARAMS = [
-  "ref",
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-] as const;
-
 function referrerHost(req: NextRequest): string | undefined {
   const referer = req.headers.get("referer");
   if (!referer) return undefined;
   try {
+    // Only reached without a cookie, so a marketing-site referrer is kept: it
+    // marks a visitor whose first touch there was never stored.
     const host = new URL(referer).hostname;
-    const own = ATTRIBUTION_DOMAIN.slice(1);
-    const internal =
-      host === own ||
-      host.endsWith(ATTRIBUTION_DOMAIN) ||
-      host === req.nextUrl.hostname;
-    return internal ? undefined : host;
+    return host === req.nextUrl.hostname ? undefined : host;
   } catch {
     return undefined;
   }
@@ -62,6 +52,7 @@ function withAttributionRef(
   } else {
     if (req.auth) return response;
     next = {
+      landing_host: req.nextUrl.hostname,
       landing_path: req.nextUrl.pathname,
       landing_referrer: referrerHost(req),
     };
@@ -82,7 +73,7 @@ function withAttributionRef(
   return response;
 }
 
-export default auth(async (req) => {
+export default withAuth(async (req) => {
   const url = req.nextUrl.clone();
   const response = withAttributionRef(req, NextResponse.next());
 
@@ -153,26 +144,25 @@ export default auth(async (req) => {
   const ssoOrg = req.cookies.get(SSO_ORG_COOKIE)?.value;
 
   if (req.auth?.user?.id && (!hasWorkspaceSlug || ssoOrg)) {
-    const rows = await db
-      .select()
-      .from(usersToWorkspaces)
-      .innerJoin(user, eq(user.id, usersToWorkspaces.userId))
-      .innerJoin(workspace, eq(workspace.id, usersToWorkspaces.workspaceId))
-      .where(eq(user.id, Number.parseInt(req.auth.user.id)))
-      .orderBy(asc(usersToWorkspaces.createdAt))
-      .all();
+    const resolved = await resolveUserWorkspaces({
+      userId: Number.parseInt(req.auth.user.id),
+    });
+    // A soft-deleted account with a surviving session resolves to null.
+    const workspaces = resolved?.workspaces ?? [];
 
     // The cookie only *selects* among workspaces the user already belongs to —
     // it can never grant access, so a forged value is inert.
     const target = ssoOrg
-      ? rows.find((row) => row.workspace.workosOrganizationId === ssoOrg)
+      ? workspaces.find((w) => w.workosOrganizationId === ssoOrg)
       : undefined;
-    const query = target ?? rows[0];
+    const query = target ?? workspaces[0];
 
     if (!query) {
-      console.error(">> Should not happen, no workspace found for user");
+      if (resolved) {
+        console.error(">> Should not happen, no workspace found for user");
+      }
     } else if (target || !hasWorkspaceSlug) {
-      response.cookies.set(WORKSPACE_SLUG_COOKIE, query.workspace.slug);
+      response.cookies.set(WORKSPACE_SLUG_COOKIE, query.slug);
     }
   }
 

@@ -2,14 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { FormCardGroup } from "@/components/content/form/card";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
-import { FormCardGroup } from "@/components/forms/form-card";
+} from "@/components/content/layout/section";
 import { FormCardPointer } from "@/components/forms/form-card-pointer";
 import { FormMembers } from "@/components/forms/settings/form-members";
 import { FormSlug } from "@/components/forms/settings/form-slug";
@@ -81,7 +81,7 @@ export default function Page() {
           />
           <FormCardPointer
             id="api-keys"
-            title="API Keys"
+            title="API keys"
             description="API keys are created and revoked under Developers."
             href="/developers/api-keys"
             action="Go to API keys"

@@ -1,0 +1,79 @@
+diff --git a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+index b3dab99a6..8cf38b517 100644
+--- a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
++++ b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+@@ -1,18 +1,36 @@
+ "use client";
+ 
+ import type { RouterOutputs } from "@openstatus/api";
++import { Stack } from "@openstatus/ui/components/custom/stack";
+ import { Text } from "@openstatus/ui/components/custom/text";
+ import type { ColumnDef } from "@tanstack/react-table";
+ 
+ import { ScopeBadge } from "@/components/common/badge/scope-badge";
+ import { InlineCode } from "@/components/common/inline/code";
++import { StatusBadge } from "@/components/common/status/badge";
++import { TableCellDate } from "@/components/common/table-cell/date";
+ import { TableCellEmpty } from "@/components/common/table-cell/empty";
+-import { formatDate } from "@/lib/formatter";
++import { useNow } from "@/hooks/use-now";
+ 
+ import { DataTableRowActions } from "./data-table-row-actions";
+ 
+ type ApiKey = RouterOutputs["apiKey"]["list"][number];
+ 
++function ExpiresCell({ expiresAt }: { expiresAt: ApiKey["expiresAt"] }) {
++  const date = (
++    <TableCellDate value={expiresAt} formatStr="LLL dd, y" empty="Never" />
++  );
++  const now = useNow(60_000);
++  // same comparison as verifyApiKey, so the badge matches what the API rejects
++  if (!expiresAt || expiresAt >= now) return date;
++  return (
++    <Stack direction="row" align="center" gap="2">
++      {date}
++      <StatusBadge variant="destructive">Expired</StatusBadge>
++    </Stack>
++  );
++}
++
+ export const columns: ColumnDef<ApiKey>[] = [
+   {
+     accessorKey: "name",
+@@ -42,16 +60,17 @@ export const columns: ColumnDef<ApiKey>[] = [
+     header: "Access",
+     cell: ({ row }) => <ScopeBadge scopes={row.original.scopes} />,
+   },
++  {
++    accessorKey: "lastUsedAt",
++    header: "Last used",
++    cell: ({ row }) => (
++      <TableCellDate value={row.original.lastUsedAt} empty="Never" />
++    ),
++  },
+   {
+     accessorKey: "expiresAt",
+     header: "Expires",
+-    meta: { cellClassName: "text-sm" },
+-    cell: ({ row }) =>
+-      row.original.expiresAt ? (
+-        formatDate(row.original.expiresAt)
+-      ) : (
+-        <TableCellEmpty>Never</TableCellEmpty>
+-      ),
++    cell: ({ row }) => <ExpiresCell expiresAt={row.original.expiresAt} />,
+   },
+   {
+     id: "actions",
+diff --git a/tooling/ratchet/baseline.json b/tooling/ratchet/baseline.json
+index 19dec37d3..497c76bcb 100644
+--- a/tooling/ratchet/baseline.json
++++ b/tooling/ratchet/baseline.json
+@@ -383,7 +383,6 @@
+     "apps/dashboard/src/components/data-table/maintenance-windows/data-table-row-actions.tsx": 1
+   },
+   "inline-date-in-table-cell": {
+-    "apps/dashboard/src/components/data-table/settings/api-key/columns.tsx": 1,
+     "apps/dashboard/src/components/data-table/settings/connected-apps/columns.tsx": 2,
+     "apps/dashboard/src/components/data-table/settings/invitations/columns.tsx": 2,
+     "apps/dashboard/src/components/data-table/settings/members/columns.tsx": 1,

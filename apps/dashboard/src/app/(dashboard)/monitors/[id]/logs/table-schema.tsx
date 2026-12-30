@@ -3,6 +3,9 @@ import type { PrivateLocation } from "@openstatus/db/src/schema";
 import { monitorRegions } from "@openstatus/db/src/schema/constants";
 import { ApiTrigger, Clock } from "@openstatus/icons";
 import { getRegionInfo } from "@openstatus/regions";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Tooltip,
   TooltipContent,
@@ -20,12 +23,16 @@ import {
 } from "@openstatus/ui/lib/data-table-filters/table-schema/index";
 import { addDays, addHours, endOfDay, startOfDay } from "date-fns";
 
-import { HoverCardTiming } from "@/components/common/hover-card-timing";
+import { FilterOptionLabel } from "@/components/common/filter-option-label";
+import { HoverCardTiming } from "@/components/common/overlay/hover-card-timing";
+import {
+  StatusSwatch,
+  hasStatusSwatch,
+} from "@/components/common/status/swatch";
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellRegion } from "@/components/common/table-cell/region";
 import type { HeartbeatPing } from "@/components/data-table/response-logs/data-table-basics";
-import { TableCellEmpty } from "@/components/data-table/table-cell-empty";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellRegion } from "@/components/data-table/table-cell-region";
-import { cn } from "@/lib/utils";
 
 export type ResponseLog =
   RouterOutputs["tinybird"]["listInfinite"]["data"][number];
@@ -39,20 +46,6 @@ export const PING_KINDS = ["success", "fail"] as const;
 export const TRIGGERS = ["cron", "api"] as const;
 /** The checker's max tries is the monitor's retry setting, capped at 10. */
 export const ATTEMPTS = Array.from({ length: 10 }, (_, i) => i + 1);
-
-const STATUS_SWATCH: Record<string, string> = {
-  success: "bg-success",
-  degraded: "bg-warning",
-  error: "bg-destructive",
-  fail: "bg-destructive",
-};
-
-/** The same square the table cell draws, so the filter row reads as its legend. */
-function StatusSwatch({ value }: { value: string }) {
-  const swatch = STATUS_SWATCH[value];
-  if (!swatch) return null;
-  return <div className={cn(swatch, "size-2.5 shrink-0 rounded-[2px]")} />;
-}
 
 /** The leading swatch column: a check's request status, or a ping's kind. */
 function resultColumn<const T extends readonly [string, ...string[]]>(
@@ -74,20 +67,20 @@ function resultColumn<const T extends readonly [string, ...string[]]>(
       // or the filter reads as broken rather than empty.
       keepEmptyOptions: true,
       component: ({ label, value }) => (
-        <span className="flex items-center gap-2 truncate font-normal">
+        <FilterOptionLabel>
           <StatusSwatch value={String(value)} />
           {label}
-        </span>
+        </FilterOptionLabel>
       ),
     })
     .display("custom", {
       cell: (value) => {
-        const swatch = STATUS_SWATCH[String(value)];
-        if (!swatch) return <TableCellEmpty>Unknown</TableCellEmpty>;
+        if (!hasStatusSwatch(String(value)))
+          return <TableCellEmpty>Unknown</TableCellEmpty>;
         return (
-          <div className="flex justify-center">
-            <div className={cn(swatch, "size-2.5 rounded-[2px]")} />
-          </div>
+          <Stack direction="row" justify="center">
+            <StatusSwatch value={String(value)} />
+          </Stack>
         );
       },
     });
@@ -260,16 +253,16 @@ export function createLogsTableSchema(options: {
         cell: (value) => {
           if (value !== "cron" && value !== "api")
             return <TableCellEmpty>Unknown</TableCellEmpty>;
-          const Icon = value === "cron" ? Clock : ApiTrigger;
+          const Glyph = value === "cron" ? Clock : ApiTrigger;
           const label = value === "cron" ? "Scheduled" : "API";
           return (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
-                  <Icon className="text-muted-foreground size-3" />
+                  <Icon icon={Glyph} size="3" tone="muted" />
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  <p>{label}</p>
+                  <Text as="p">{label}</Text>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -290,11 +283,7 @@ export function createPingsTableSchema() {
       .notFilterable()
       .display("custom", {
         cell: (value) =>
-          value ? (
-            <span className="font-mono">{String(value)}</span>
-          ) : (
-            <TableCellEmpty />
-          ),
+          value ? <Text font="mono">{String(value)}</Text> : <TableCellEmpty />,
       });
 
   return createTableSchema({

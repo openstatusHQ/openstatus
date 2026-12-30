@@ -1,4 +1,4 @@
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
 
 /**
  * Inverse of buildExternalPath: strips the page prefix from an already-built

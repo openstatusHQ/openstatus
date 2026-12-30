@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // ICON_SET=nucleo swaps the icon set at resolution time (see packages/icons)
@@ -6,6 +6,14 @@ const useNucleoIcons = process.env.ICON_SET === "nucleo";
 
 const nextConfig: NextConfig = {
   output: process.env.SELF_HOST === "true" ? "standalone" : undefined,
+  // the share image routes read their two fonts from disk at run time; name
+  // them so the deployed functions carry exactly those files
+  outputFileTracingIncludes: {
+    "/api/share/**": [
+      "./public/fonts/Geist-Regular.ttf",
+      "./public/fonts/CommitMono-400-Regular.otf",
+    ],
+  },
   experimental: {
     // barrel-optimize only when unaliased — the rewrite would bypass the nucleo alias
     optimizePackageImports: useNucleoIcons ? [] : ["@openstatus/icons"],
@@ -102,9 +110,6 @@ const sentryConfig = {
 
   // Upload a larger set of source maps for improved stack trace accuracy (increases build time)
   widenClientFileUpload: true,
-
-  // If set to true, transpiles Sentry SDK to be compatible with IE11 (increases bundle size)
-  transpileClientSDK: false,
 
   // Tree-shake Sentry logger statements to reduce bundle size
   webpack: {

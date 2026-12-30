@@ -10,6 +10,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
 import { assertWithinLimit } from "../limits";
 import type { Notification } from "../types";
+import { emitEvent } from "../webhook/emit";
 import {
   DEPRECATED_PROVIDERS,
   assertProviderAllowed,
@@ -79,6 +80,10 @@ export async function createNotification(args: {
       entityType: "notification",
       entityId: row.id,
       after: row,
+    });
+    await emitEvent(tx, ctx, {
+      type: "notification.created",
+      data: { notification: String(row.id) },
     });
 
     return selectNotificationSchema.parse(row);

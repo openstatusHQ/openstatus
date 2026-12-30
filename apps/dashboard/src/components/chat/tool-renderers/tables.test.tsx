@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { DetailsTable } from "./details-table";
+import { DetailsTable } from "@/components/common/table/details-table";
+import { ResultTable } from "@/components/common/table/result-table";
+
 import { getMonitorStatusTable } from "./get-monitor-status";
 import { listAuditLogsTable } from "./list-audit-logs";
 import { listMaintenancesTable } from "./list-maintenances";
 import { listResponseLogsTable } from "./list-response-logs";
-import { ResultTable } from "./result-table";
 
 // safe because the mappers only read the fields each fixture sets
 function asOutput<T>(value: Record<string, unknown>): T {

@@ -7,33 +7,33 @@ import { formatMilliseconds } from "@/lib/formatter";
 export const config = {
   "incident.created": {
     icon: Incident,
-    color: "text-destructive",
-    title: "Incident Created",
+    tone: "destructive",
+    title: "Incident created",
   },
   "incident.resolved": {
     icon: Success,
-    color: "text-success",
-    title: "Incident Resolved",
+    tone: "success",
+    title: "Incident resolved",
   },
   "monitor.failed": {
     icon: Failed,
-    color: "text-destructive",
-    title: "Monitor Failed",
+    tone: "destructive",
+    title: "Monitor failed",
   },
   "notification.sent": {
     icon: Send,
-    color: "text-info",
-    title: "Notification Sent",
+    tone: "info",
+    title: "Notification sent",
   },
   "monitor.recovered": {
     icon: Success,
-    color: "text-success",
-    title: "Monitor Recovered",
+    tone: "success",
+    title: "Monitor recovered",
   },
   "monitor.degraded": {
     icon: Alert,
-    color: "text-warning",
-    title: "Monitor Degraded",
+    tone: "warning",
+    title: "Monitor degraded",
   },
 } as const;
 
@@ -61,7 +61,7 @@ export const getMetadata = (privateLocations?: PrivateLocation[]) => {
       format: (value) => String(value),
     },
     statusCode: {
-      label: "Status Code",
+      label: "Status code",
       key: "status",
       unit: undefined,
       visible: (_value) => typeof _value === "number" && _value !== -1,

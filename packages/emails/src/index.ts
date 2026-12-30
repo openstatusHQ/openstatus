@@ -8,6 +8,12 @@ export { default as TeamInvitationEmail } from "../emails/team-invitation";
 export { default as MonitorPausedEmail } from "../emails/monitor-paused";
 export { default as MonitorDeactivationEmail } from "../emails/monitor-deactivation";
 export { default as PrivateLocationAlertEmail } from "../emails/private-location-alert";
+export {
+  default as EscalationAlertEmail,
+  escalationAlertSubject,
+} from "../emails/escalation-alert";
+export type { EscalationAlertProps } from "../emails/escalation-alert";
+export { default as WebhookEndpointDisabledEmail } from "../emails/webhook-endpoint-disabled";
 export { default as StatusPageMagicLinkEmail } from "../emails/status-page-magic-link";
 export { default as DashboardMagicLinkEmail } from "../emails/dashboard-magic-link";
 
@@ -21,12 +27,14 @@ export {
 } from "./send";
 export {
   billingRecipients,
-  scheduleMemberAccessEnding,
   schedulePlanEndingSoon,
   sendCancellationScheduled,
+  sendMemberAccessEnding,
   sendMemberRemoved,
   sendOwnershipTransferred,
   sendPlanDowngraded,
+  sendPlanRestored,
+  sendPlanTrimmed,
   sendTrialEnding,
   stripeIdempotencyKey,
 } from "./billing";
@@ -34,3 +42,4 @@ export {
 export { sendIncidentCommander } from "./incident";
 
 export { EmailClient } from "./client";
+export type { PageUpdateBatchResult } from "./client";

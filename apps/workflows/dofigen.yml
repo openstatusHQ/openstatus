@@ -1,7 +1,6 @@
 ignore:
   - node_modules
   - /apps/docs
-  - /apps/screenshot-service
   - /apps/server
   - /apps/web
   - /apps/external-status
@@ -24,6 +23,7 @@ builders:
       - apps/workflows/package.json
       - packages/assertions/package.json
       - packages/db/package.json
+      - packages/escalation/package.json
       - packages/emails/package.json
       - packages/notifications/base/package.json
       - packages/notifications/discord/package.json
@@ -42,6 +42,9 @@ builders:
       - packages/importers/package.json
       - packages/regions/package.json
       - packages/services/package.json
+      - packages/outbox/package.json
+      - packages/webhook/package.json
+      - packages/alert-adapter/package.json
       - packages/subscriptions/package.json
       - packages/utils/package.json
       - packages/tsconfig/package.json

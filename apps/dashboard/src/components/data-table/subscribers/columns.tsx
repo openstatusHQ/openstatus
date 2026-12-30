@@ -2,6 +2,8 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { detectWebhookFlavor } from "@openstatus/subscriptions/client";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Badge } from "@openstatus/ui/components/ui/badge";
 import {
   Tooltip,
@@ -10,9 +12,10 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { TableCellEmpty } from "@/components/common/table-cell/empty";
+import { TableCellText } from "@/components/common/table-cell/text";
 import { formatDate } from "@/lib/formatter";
 
-import { TableCellEmpty } from "../table-cell-empty";
 import { DataTableRowActions } from "./data-table-row-actions";
 
 type Subscriber = RouterOutputs["pageSubscriber"]["list"][number];
@@ -32,6 +35,9 @@ function detectFlavorBadge(url: string | null) {
 export const columns: ColumnDef<Subscriber>[] = [
   {
     id: "destination",
+    // what the toolbar search matches: the name and the address behind it
+    accessorFn: (row) =>
+      [row.name, row.email, row.webhookUrl].filter(Boolean).join(" "),
     header: "Destination",
     enableSorting: false,
     enableHiding: false,
@@ -47,14 +53,10 @@ export const columns: ColumnDef<Subscriber>[] = [
             : null;
 
       return (
-        <div className="flex items-center gap-2">
-          <span className="max-w-[280px] truncate">{display}</span>
-          {flavor ? (
-            <Badge variant="outline" className="text-xs">
-              {flavor}
-            </Badge>
-          ) : null}
-        </div>
+        <Stack direction="row" align="center" gap="2">
+          {display ? <TableCellText value={display} clamp /> : null}
+          {flavor ? <Badge variant="outline">{flavor}</Badge> : null}
+        </Stack>
       );
     },
   },
@@ -63,6 +65,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     accessorFn: (row) => row.source,
     header: "Source",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
@@ -76,11 +79,7 @@ export const columns: ColumnDef<Subscriber>[] = [
           : source === "import"
             ? "Import"
             : "Self-signup";
-      return (
-        <Badge variant="outline" className="text-xs">
-          {label}
-        </Badge>
-      );
+      return <Badge variant="outline">{label}</Badge>;
     },
   },
   {
@@ -92,16 +91,28 @@ export const columns: ColumnDef<Subscriber>[] = [
       const { components, isEntirePage } = row.original;
       if (isEntirePage) {
         return (
-          <span className="text-muted-foreground text-xs">Entire page</span>
+          <Text tone="muted" size="xs">
+            Entire page
+          </Text>
         );
       }
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="text-xs">{components.length} components</span>
+            <Text size="xs">
+              {components.length}{" "}
+              {components.length === 1 ? "component" : "components"}
+            </Text>
           </TooltipTrigger>
           <TooltipContent>
-            {components.map((c) => c.name).join(", ")}
+            <Stack>
+              {components.slice(0, 10).map((c) => (
+                <Text key={c.id}>{c.name}</Text>
+              ))}
+              {components.length > 10 ? (
+                <Text>+{components.length - 10} more</Text>
+              ) : null}
+            </Stack>
           </TooltipContent>
         </Tooltip>
       );
@@ -116,6 +127,7 @@ export const columns: ColumnDef<Subscriber>[] = [
     },
     header: "Status",
     enableSorting: false,
+    enableGlobalFilter: false,
     enableHiding: false,
     filterFn: (row, id, filterValue: string[]) => {
       if (!filterValue?.length) return true;
@@ -134,7 +146,7 @@ export const columns: ColumnDef<Subscriber>[] = [
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {

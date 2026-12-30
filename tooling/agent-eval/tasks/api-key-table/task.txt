@@ -1,0 +1,6 @@
+In the dashboard, Settings > API keys lists the workspace's API keys in a table. Two things are missing:
+
+1. The table does not show when a key was last used. Add that.
+2. A key whose expiry date has passed looks the same as a valid one. Make an expired key obvious in the table.
+
+Work in this repository checkout. Follow the conventions of this codebase. Leave your changes uncommitted in the working tree: do not commit, push or open a pull request. You are done when the work is complete and the repository's own checks pass.

@@ -3,6 +3,7 @@ import {
   maintenance,
   maintenancesToPageComponents,
   monitor,
+  page,
   pageComponent,
 } from "@openstatus/db/src/schema";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -12,6 +13,7 @@ import { app } from "@/index";
 import { MaintenanceSchema } from "./schema";
 
 const TEST_PREFIX = "v1-maint-getall-test";
+let testPageId: number;
 let testMonitorId: number;
 let testPageComponentId: number;
 let testMaintenanceId: number;
@@ -24,6 +26,20 @@ beforeAll(async () => {
     .delete(pageComponent)
     .where(eq(pageComponent.name, `${TEST_PREFIX}-component`));
   await db.delete(monitor).where(eq(monitor.name, `${TEST_PREFIX}-monitor`));
+  await db.delete(page).where(eq(page.slug, `${TEST_PREFIX}-slug`));
+
+  const p = await db
+    .insert(page)
+    .values({
+      workspaceId: 1,
+      title: `${TEST_PREFIX}-page`,
+      slug: `${TEST_PREFIX}-slug`,
+      description: "Test page",
+      customDomain: "",
+    })
+    .returning()
+    .get();
+  testPageId = p.id;
 
   const mon = await db
     .insert(monitor)
@@ -46,7 +62,7 @@ beforeAll(async () => {
     .insert(pageComponent)
     .values({
       workspaceId: 1,
-      pageId: 1,
+      pageId: testPageId,
       monitorId: testMonitorId,
       type: "monitor",
       name: `${TEST_PREFIX}-component`,
@@ -60,7 +76,7 @@ beforeAll(async () => {
     .insert(maintenance)
     .values({
       workspaceId: 1,
-      pageId: 1,
+      pageId: testPageId,
       title: `${TEST_PREFIX}-maint`,
       message: "Test maintenance",
       from: new Date("2099-01-01T00:00:00Z"),
@@ -87,6 +103,7 @@ afterAll(async () => {
     .delete(pageComponent)
     .where(eq(pageComponent.name, `${TEST_PREFIX}-component`));
   await db.delete(monitor).where(eq(monitor.name, `${TEST_PREFIX}-monitor`));
+  await db.delete(page).where(eq(page.slug, `${TEST_PREFIX}-slug`));
 });
 
 test("return all maintenances", async () => {

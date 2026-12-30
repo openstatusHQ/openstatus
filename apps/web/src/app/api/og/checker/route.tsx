@@ -1,19 +1,19 @@
 import { ImageResponse } from "next/og";
 
-import {
-  getCheckerDataById,
-  regionFormatter,
-  timestampFormatter,
-} from "../../../../lib/checker/utils";
-import { cn } from "../../../../lib/utils";
-import { BasicLayout } from "../_components/basic-layout";
+import { BasicLayout } from "@/app/api/og/_components/basic-layout";
 import {
   SIZE,
   calSemiBold,
   interLight,
   interMedium,
   interRegular,
-} from "../utils";
+} from "@/app/api/og/utils";
+import {
+  getCheckerDataById,
+  regionFormatter,
+  timestampFormatter,
+} from "@/lib/checker/utils";
+import { cn } from "@/lib/utils";
 
 export const runtime = "edge";
 

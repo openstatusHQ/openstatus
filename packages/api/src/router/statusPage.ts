@@ -1,48 +1,51 @@
-import { Events } from "@openstatus/analytics";
-import { and, eq, inArray, isNull, sql } from "@openstatus/db";
+import { type EventProps, Events, setupAnalytics } from "@openstatus/analytics";
 import {
-  maintenance,
-  notExcused,
-  page,
   pageCardValues,
-  pageComponent,
   pageConfigurationSchema,
-  privateLocationToMonitors,
   selectMaintenancePageSchema,
   selectPageComponentWithMonitorRelation,
-  selectPageSchema,
   selectPublicMonitorSchema,
   selectPublicPageLightSchemaWithRelation,
   selectPublicPageSchemaWithRelation,
   selectStatusReportPageSchema,
   selectWorkspaceSchema,
-  statusReport,
   timeZoneSchema,
 } from "@openstatus/db/src/schema";
 import { countsRuns } from "@openstatus/services/frozen-uptime";
 import { getStatusUpdateTypes } from "@openstatus/services/page";
 import {
-  constantTimeEqual,
-  isEmailDomainAuthorized,
-} from "@openstatus/services/page-access";
-import {
   getSubscriberByToken,
   hasPendingSubscriber,
+  sendSubscriberVerification,
   unsubscribeSubscriber,
   updateSubscriberScope,
   upsertSelfSignupSubscriber,
   verifySelfSignupSubscriber,
 } from "@openstatus/services/page-subscriber";
+import {
+  checkPublicEmailDomain,
+  getPublicMaintenance,
+  getPublicStatusPage,
+  getPublicStatusPageGate,
+  getPublicStatusPageLight,
+  getPublicStatusPageMonitor,
+  getPublicStatusPageUptime,
+  getPublicStatusReport,
+  getPublicSubscriptionPage,
+  InvalidPagePasswordError,
+  isPublicStatusPagePasswordAuthorized,
+  listPublicStatusPageMonitors,
+  verifyPublicStatusPagePassword,
+} from "@openstatus/services/public-status-page";
 import { TRPCError } from "@trpc/server";
 import { endOfDay, startOfDay, subDays } from "date-fns";
+import { after } from "next/server.js";
 import { z } from "zod";
 
-import {
-  assertPageAccess,
-  resolvePageAccess,
-  visitorFromCtx,
-} from "../lib/page-access";
-import { sendSubscriberVerification } from "../lib/subscriber-verification";
+import { visitorFromCtx } from "../lib/page-access";
+import { pagePasswordRateLimit } from "../lib/page-password-rate-limit";
+import { toTRPCError } from "../service-adapter";
+import { cachedPipe } from "../tb-cache";
 import { createTRPCRouter, publicProcedure } from "../trpc";
 import {
   type StatusData,
@@ -67,6 +70,44 @@ import {
   getUptimeProcedure,
 } from "./tinybird";
 
+// Matches the status page's client staleTime; every viewer shares one read.
+const PUBLIC_STATUS_TTL = 60;
+// 7-day charts barely move within a few minutes.
+const PUBLIC_METRICS_TTL = 300;
+
+// Visibility is per page: project the component's flag onto its monitor so
+// nothing downstream reads the deprecated `monitor.public` column.
+function parsePageComponents(raw: unknown) {
+  return selectPageComponentWithMonitorRelation
+    .array()
+    .parse(raw)
+    .map((c) =>
+      c.monitor ? { ...c, monitor: { ...c.monitor, public: c.public } } : c,
+    );
+}
+
+function monitorMetricsProcedures(
+  type: "http" | "tcp" | "dns" | "icmp" | "grpc",
+) {
+  return {
+    latency: cachedPipe(
+      `latency7d:${type}`,
+      getMetricsLatencyProcedure("7d", type),
+      PUBLIC_METRICS_TTL,
+    ),
+    regions: cachedPipe(
+      `regions7d:${type}`,
+      getMetricsRegionsProcedure("7d", type),
+      PUBLIC_METRICS_TTL,
+    ),
+    uptime: cachedPipe(
+      `uptime7d:${type}`,
+      getUptimeProcedure("7d", type),
+      PUBLIC_METRICS_TTL,
+    ),
+  };
+}
+
 // NOTE: publicProcedure is used to get the status page
 // TODO: improve performance of SQL query (make a single query with joins)
 
@@ -75,26 +116,17 @@ import {
 
 // NOTE: this router is used on status pages only - do not confuse with the page router which is used in the dashboard for the config
 
-// Gate fields for getGate, reusing selectPageSchema's stringToArray transforms
-// so authEmailDomains / allowedIpRanges come back as arrays like getLight.
-const gateFieldsSchema = selectPageSchema.pick({
-  slug: true,
-  customDomain: true,
-  accessType: true,
-  authEmailDomains: true,
-  allowedIpRanges: true,
-  homepageUrl: true,
-  contactUrl: true,
-  defaultTimezone: true,
-});
-
 // Password for cookie-less server callers (feeds, `?pw=` links).
 const queryPasswordSchema = z.string().nullish();
 const cardTypeSchema = z.enum([...pageCardValues, "dominant"]);
 
-// A host reaches its page through either the slug or the custom domain.
-const bySlugOrDomain = (slug: string) =>
-  sql`lower(${page.slug}) = ${slug} OR lower(${page.customDomain}) = ${slug}`;
+async function callVisitorVerb<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    toTRPCError(err);
+  }
+}
 
 export function sortStatusReportsByLatestUpdate<
   T extends { id: number; statusReportUpdates: { date: Date }[] },
@@ -115,13 +147,23 @@ type StatusMonitors = Parameters<typeof fetchByJobType>[0];
 function readStatus(monitors: StatusMonitors, timeZone: string) {
   // UTC pages keep the 45d pipes; other zones regroup 15m buckets into their days
   if (timeZone === "UTC") {
-    return fetchByJobType(monitors, (type) => getStatusProcedure("45d", type));
+    return fetchByJobType(monitors, (type) =>
+      cachedPipe(
+        `status45d:${type}`,
+        getStatusProcedure("45d", type),
+        PUBLIC_STATUS_TTL,
+      ),
+    );
   }
   return fetchByJobType(
     monitors,
     (type) =>
       ({ monitorIds }) =>
-        getStatusInTimeZoneProcedure(type)({ monitorIds, timezone: timeZone }),
+        cachedPipe(
+          `status15m:${type}`,
+          getStatusInTimeZoneProcedure(type),
+          PUBLIC_STATUS_TTL,
+        )({ monitorIds, timezone: timeZone }),
   );
 }
 
@@ -173,6 +215,34 @@ async function fetchStatusDays(
   }
 }
 
+/**
+ * Counts a status-page visitor's action against the page's workspace.
+ * `.meta({ track })` only runs on `protectedProcedure`, so these send by hand.
+ * The visitor is our customer's user: no profile, IP or user agent is sent.
+ */
+function trackVisitorEvent(
+  event: EventProps,
+  { workspaceId, ...props }: { workspaceId?: number } & Record<string, unknown>,
+) {
+  const send = async () => {
+    try {
+      const analytics = await setupAnalytics({
+        source: "status-page",
+        workspaceId: workspaceId ? String(workspaceId) : undefined,
+      });
+      await analytics.track({ ...props, ...event });
+    } catch (error) {
+      console.error(`Failed to track ${event.name}:`, error);
+    }
+  };
+  try {
+    after(send);
+  } catch {
+    // No request scope (tests, scripts): send without holding the caller.
+    void send();
+  }
+}
+
 export const statusPageRouter = createTRPCRouter({
   get: publicProcedure
     .input(
@@ -188,64 +258,15 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        with: {
-          workspace: true,
-          statusReports: {
-            // TODO: we need to order the based on statusReportUpdates instead
-            // orderBy: (reports, { desc }) => desc(reports.createdAt),
-            with: {
-              statusReportUpdates: {
-                orderBy: (reports, { desc }) => desc(reports.date),
-                with: { statusReportUpdateToPageComponents: true },
-              },
-              statusReportsToPageComponents: { with: { pageComponent: true } },
-            },
-          },
-          maintenances: {
-            with: {
-              maintenanceUpdates: {
-                orderBy: (updates, { desc }) => [
-                  desc(updates.date),
-                  desc(updates.id),
-                ],
-              },
-              maintenancesToPageComponents: { with: { pageComponent: true } },
-            },
-            orderBy: (maintenances, { desc }) => desc(maintenances.from),
-          },
-          pageComponents: {
-            with: {
-              monitor: {
-                with: {
-                  monitorIncidents: {
-                    where: notExcused,
-                  },
-                },
-              },
-              group: true,
-            },
-            orderBy: (pageComponents, { asc }) => asc(pageComponents.order),
-          },
-          pageComponentGroups: true,
-        },
+      const result = await getPublicStatusPage({
+        input: { slug: opts.input.slug },
+        visitor: visitorFromCtx(opts.ctx, opts.input.pw),
       });
-
-      if (!_page) return null;
-
-      // Denied visitors still need the page chrome (login, layout, OG).
-      if (!resolvePageAccess(opts.ctx, _page, opts.input.pw).ok) {
-        _page.statusReports = [];
-        _page.maintenances = [];
-        _page.pageComponents = [];
-        _page.pageComponentGroups = [];
-      }
+      if (!result) return null;
+      const { page: _page, privateLocationCounts } = result;
 
       const ws = selectWorkspaceSchema.safeParse(_page.workspace);
-      const pageComponents = selectPageComponentWithMonitorRelation
-        .array()
-        .parse(_page.pageComponents);
+      const pageComponents = parsePageComponents(_page.pageComponents);
 
       const configuration = pageConfigurationSchema.safeParse(
         _page.configuration ?? {},
@@ -341,6 +362,7 @@ export const statusPageRouter = createTRPCRouter({
                 : "success"));
         return {
           ...c.monitor,
+          public: c.public,
           status,
           events,
           monitorGroupId: c.groupId,
@@ -348,31 +370,6 @@ export const statusPageRouter = createTRPCRouter({
           groupOrder: c.groupOrder,
         };
       });
-
-      // Add privateLocationCount to each monitor
-      const privateLocationCounts = new Map<number, number>();
-      if (monitors.length > 0) {
-        const monitorIds = monitors.map((m) => m.id);
-        const privateLocations =
-          await opts.ctx.db.query.privateLocationToMonitors.findMany({
-            where: and(
-              inArray(privateLocationToMonitors.monitorId, monitorIds),
-              isNull(privateLocationToMonitors.deletedAt),
-            ),
-            columns: {
-              monitorId: true,
-            },
-          });
-
-        // Count private locations per monitor
-        for (const pl of privateLocations) {
-          if (pl.monitorId === null) continue;
-          privateLocationCounts.set(
-            pl.monitorId,
-            (privateLocationCounts.get(pl.monitorId) ?? 0) + 1,
-          );
-        }
-      }
 
       // Create new array with privateLocationCount included (no mutation/cast)
       const monitorsWithPrivateLocationCount = monitors.map((m) => ({
@@ -606,6 +603,7 @@ export const statusPageRouter = createTRPCRouter({
         workspacePlan: _page.workspace.plan,
         statusUpdateTypes: getStatusUpdateTypes({
           accessType: _page.accessType ?? "public",
+          subscriptionChannels: _page.subscriptionChannels,
           emailSubscriptionsEnabled:
             ws.data?.limits["status-subscribers"] ?? false,
         }),
@@ -628,58 +626,11 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      // Single query with all relations
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        with: {
-          workspace: true,
-          statusReports: {
-            with: {
-              statusReportUpdates: {
-                orderBy: (reports, { desc }) => desc(reports.date),
-                with: { statusReportUpdateToPageComponents: true },
-              },
-              statusReportsToPageComponents: { with: { pageComponent: true } },
-            },
-          },
-          maintenances: {
-            with: {
-              maintenanceUpdates: {
-                orderBy: (updates, { desc }) => [
-                  desc(updates.date),
-                  desc(updates.id),
-                ],
-              },
-              maintenancesToPageComponents: { with: { pageComponent: true } },
-            },
-            orderBy: (maintenances, { desc }) => desc(maintenances.from),
-          },
-          pageComponents: {
-            with: {
-              monitor: {
-                with: {
-                  monitorIncidents: {
-                    where: notExcused,
-                  },
-                },
-              },
-              group: true,
-            },
-            orderBy: (pageComponents, { asc }) => asc(pageComponents.order),
-          },
-          pageComponentGroups: true,
-        },
+      const _page = await getPublicStatusPageLight({
+        input: { slug: opts.input.slug },
+        visitor: visitorFromCtx(opts.ctx, opts.input.pw),
       });
-
       if (!_page) return null;
-
-      // Denied visitors still need the page chrome (login, layout, OG).
-      if (!resolvePageAccess(opts.ctx, _page, opts.input.pw).ok) {
-        _page.statusReports = [];
-        _page.maintenances = [];
-        _page.pageComponents = [];
-        _page.pageComponentGroups = [];
-      }
 
       // Extract monitor components for backwards compatibility
       const monitorComponents = _page.pageComponents.filter(
@@ -694,6 +645,7 @@ export const statusPageRouter = createTRPCRouter({
       const monitors = monitorComponents
         .map((c) => ({
           ...c.monitor,
+          public: c.public,
           // the page component carries the public-facing name/description;
           // clear externalName so the schema transform keeps the override.
           // description: NULL means never backfilled → fall back to the
@@ -746,29 +698,7 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        columns: {
-          slug: true,
-          customDomain: true,
-          accessType: true,
-          authEmailDomains: true,
-          allowedIpRanges: true,
-          homepageUrl: true,
-          contactUrl: true,
-          defaultTimezone: true,
-        },
-        with: { workspace: true },
-      });
-
-      if (!_page) return null;
-
-      const ws = selectWorkspaceSchema.safeParse(_page.workspace);
-      const whiteLabel = ws.data?.limits["white-label"] ?? false;
-
-      const { workspace: _workspace, ...rest } = _page;
-      const gate = gateFieldsSchema.parse(rest);
-      return { ...gate, whiteLabel };
+      return getPublicStatusPageGate({ input: { slug: opts.input.slug } });
     }),
 
   getMaintenance: publicProcedure
@@ -782,34 +712,12 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db
-        .select()
-        .from(page)
-        .where(bySlugOrDomain(opts.input.slug))
-        .get();
-
-      if (!_page) return null;
-
-      assertPageAccess(opts.ctx, _page, opts.input.pw);
-
-      const _maintenance = await opts.ctx.db.query.maintenance.findFirst({
-        where: and(
-          eq(maintenance.id, opts.input.id),
-          eq(maintenance.pageId, _page.id),
-        ),
-        with: {
-          maintenanceUpdates: {
-            orderBy: (updates, { desc }) => [
-              desc(updates.date),
-              desc(updates.id),
-            ],
-          },
-          maintenancesToPageComponents: {
-            with: { pageComponent: { with: { monitor: true } } },
-          },
-        },
-      });
-
+      const _maintenance = await callVisitorVerb(() =>
+        getPublicMaintenance({
+          input: { slug: opts.input.slug, id: opts.input.id },
+          visitor: visitorFromCtx(opts.ctx, opts.input.pw),
+        }),
+      );
       if (!_maintenance) return null;
 
       const props: z.infer<typeof selectMaintenancePageSchema> = _maintenance;
@@ -835,47 +743,21 @@ export const statusPageRouter = createTRPCRouter({
       const input = opts.input;
       if (!input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(input.slug),
-        with: {
-          maintenances: {
-            with: {
-              maintenancesToPageComponents: { with: { pageComponent: true } },
-            },
+      const result = await callVisitorVerb(() =>
+        getPublicStatusPageUptime({
+          input: {
+            slug: input.slug,
+            pageComponentIds: input.pageComponentIds
+              .map(Number)
+              .filter(Number.isFinite),
           },
-          statusReports: {
-            with: {
-              statusReportsToPageComponents: { with: { pageComponent: true } },
-              statusReportUpdates: {
-                with: { statusReportUpdateToPageComponents: true },
-              },
-            },
-          },
-          pageComponents: {
-            where: inArray(
-              pageComponent.id,
-              input.pageComponentIds.map(Number),
-            ),
-            with: {
-              monitor: {
-                with: {
-                  monitorIncidents: {
-                    where: notExcused,
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
+          visitor: visitorFromCtx(opts.ctx, input.pw),
+        }),
+      );
+      if (!result) return null;
+      const { page: _page, privateLocationCounts } = result;
 
-      if (!_page) return null;
-
-      assertPageAccess(opts.ctx, _page, input.pw);
-
-      const pageComponents = selectPageComponentWithMonitorRelation
-        .array()
-        .parse(_page.pageComponents);
+      const pageComponents = parsePageComponents(_page.pageComponents);
 
       // Early return if no components to process
       if (pageComponents.length === 0) return [];
@@ -910,24 +792,15 @@ export const statusPageRouter = createTRPCRouter({
 
       // No public regions alone doesn't make a monitor private-only: it may
       // have no locations at all, so confirm an active private assignment.
-      const noRegionMonitorIds = monitors
-        .filter((c) => c.monitor.regions.length === 0)
-        .map((c) => c.monitor.id);
-      const privateOnlyMonitorIds = new Set<number>();
-      if (noRegionMonitorIds.length > 0) {
-        const rows = await opts.ctx.db.query.privateLocationToMonitors.findMany(
-          {
-            where: and(
-              inArray(privateLocationToMonitors.monitorId, noRegionMonitorIds),
-              isNull(privateLocationToMonitors.deletedAt),
-            ),
-            columns: { monitorId: true },
-          },
-        );
-        for (const row of rows) {
-          if (row.monitorId !== null) privateOnlyMonitorIds.add(row.monitorId);
-        }
-      }
+      const privateOnlyMonitorIds = new Set(
+        monitors
+          .filter(
+            (c) =>
+              c.monitor.regions.length === 0 &&
+              privateLocationCounts.has(c.monitor.id),
+          )
+          .map((c) => c.monitor.id),
+      );
 
       return pageComponents.map((c) => {
         const events = getEvents({
@@ -1003,6 +876,7 @@ export const statusPageRouter = createTRPCRouter({
           name: c.name,
           description: c.description,
           type: c.type,
+          public: c.public,
           // For monitor-type components, include monitor fields
           ...(c.monitor ? { monitor: c.monitor } : {}),
           data: processedData,
@@ -1051,119 +925,17 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db
-        .select()
-        .from(page)
-        .where(bySlugOrDomain(opts.input.slug))
-        .get();
-
-      if (!_page) return null;
-
-      assertPageAccess(opts.ctx, _page, opts.input.pw);
-
-      const _report = await opts.ctx.db.query.statusReport.findFirst({
-        where: and(
-          eq(statusReport.id, opts.input.id),
-          eq(statusReport.pageId, _page.id),
-        ),
-        with: {
-          statusReportsToPageComponents: {
-            with: { pageComponent: { with: { monitor: true } } },
-          },
-          statusReportUpdates: {
-            orderBy: (reports, { desc }) => desc(reports.date),
-            with: { statusReportUpdateToPageComponents: true },
-          },
-        },
-      });
-
+      const _report = await callVisitorVerb(() =>
+        getPublicStatusReport({
+          input: { slug: opts.input.slug, id: opts.input.id },
+          visitor: visitorFromCtx(opts.ctx, opts.input.pw),
+        }),
+      );
       if (!_report) return null;
 
       const result: z.infer<typeof selectStatusReportPageSchema> = _report;
       return selectStatusReportPageSchema.parse(result);
     }),
-
-  getNoopReport: publicProcedure.query(async () => {
-    const date = new Date(new Date().setDate(new Date().getDate() - 4));
-
-    const resolvedDate = new Date(date.setMinutes(date.getMinutes() - 81));
-    const monitoringDate = new Date(date.setMinutes(date.getMinutes() - 54));
-    const identifiedDate = new Date(date.setMinutes(date.getMinutes() - 32));
-    const investigatingDate = new Date(date.setMinutes(date.getMinutes() - 4));
-
-    const props: z.input<typeof selectStatusReportPageSchema> = {
-      id: 1,
-      pageId: 1,
-      workspaceId: 1,
-      status: "investigating" as const,
-      title: "API Latency Issues",
-      createdAt: new Date(new Date().setDate(new Date().getDate() - 2)),
-      updatedAt: new Date(new Date().setDate(new Date().getDate() - 1)),
-      statusReportsToPageComponents: [
-        {
-          pageComponentId: 1,
-          statusReportId: 1,
-          pageComponent: {
-            workspaceId: 1,
-            pageId: 1,
-            id: 1,
-            name: "API Monitor",
-            type: "monitor" as const,
-            monitorId: 1,
-            order: 1,
-            groupId: null,
-            groupOrder: null,
-            description: "Main API endpoint",
-            createdAt: new Date(new Date().setDate(new Date().getDate() - 30)),
-            updatedAt: new Date(new Date().setDate(new Date().getDate() - 30)),
-          },
-        },
-      ],
-      statusReportUpdates: [
-        {
-          id: 4,
-          statusReportId: 1,
-          status: "resolved" as const,
-          message:
-            "All systems are operating normally. The issue has been fully resolved.",
-          date: resolvedDate,
-          createdAt: resolvedDate,
-          updatedAt: resolvedDate,
-        },
-        {
-          id: 3,
-          statusReportId: 1,
-          status: "monitoring" as const,
-          message:
-            "We are continuing to monitor the situation to ensure that the issue is resolved.",
-          date: monitoringDate,
-          createdAt: monitoringDate,
-          updatedAt: monitoringDate,
-        },
-        {
-          id: 2,
-          statusReportId: 1,
-          status: "identified" as const,
-          message: "The issue has been identified and a fix is being deployed.",
-          date: identifiedDate,
-          createdAt: identifiedDate,
-          updatedAt: identifiedDate,
-        },
-        {
-          id: 1,
-          statusReportId: 1,
-          status: "investigating" as const,
-          message:
-            "We are investigating reports of increased latency on our API endpoints.",
-          date: investigatingDate,
-          createdAt: investigatingDate,
-          updatedAt: investigatingDate,
-        },
-      ],
-    };
-
-    return selectStatusReportPageSchema.parse(props);
-  }),
 
   getMonitors: publicProcedure
     .input(
@@ -1172,36 +944,30 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      // NOTE: revalidate the public monitors first
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        with: {
-          pageComponents: {
-            with: {
-              monitor: true,
-            },
-          },
-        },
-      });
+      const components = await callVisitorVerb(() =>
+        listPublicStatusPageMonitors({
+          input: { slug: opts.input.slug },
+          visitor: visitorFromCtx(opts.ctx, opts.input.pw),
+        }),
+      );
+      if (!components) return null;
 
-      if (!_page) return null;
-
-      assertPageAccess(opts.ctx, _page, opts.input.pw);
-
-      const pageComponents = selectPageComponentWithMonitorRelation
-        .array()
-        .parse(_page.pageComponents);
+      const pageComponents = parsePageComponents(components);
 
       const publicMonitors = pageComponents
         .filter(isMonitorComponent)
-        .filter((c) => c.monitor?.public);
+        .filter((c) => c.public);
 
       // Slow/erroring Tinybird → empty latency data so the page still renders.
       const metrics = await withTinybirdFallback(() =>
         fetchByJobType(publicMonitors, (type) =>
           type === "heartbeat"
             ? null
-            : getMetricsLatencyMultiProcedure("1d", type),
+            : cachedPipe(
+                `latency1dMulti:${type}`,
+                getMetricsLatencyMultiProcedure("1d", type),
+                PUBLIC_STATUS_TTL,
+              ),
         ),
       );
       const metricsDataByMonitorId = metrics.data ?? new Map<string, never[]>();
@@ -1228,62 +994,33 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        with: {
-          pageComponents: {
-            where: eq(pageComponent.monitorId, opts.input.id),
-            with: {
-              monitor: true,
-            },
-          },
-        },
-      });
+      const components = await callVisitorVerb(() =>
+        getPublicStatusPageMonitor({
+          input: { slug: opts.input.slug, id: opts.input.id },
+          visitor: visitorFromCtx(opts.ctx, opts.input.pw),
+        }),
+      );
+      if (!components) return null;
 
-      if (!_page) return null;
-
-      assertPageAccess(opts.ctx, _page, opts.input.pw);
-
-      const pageComponents = selectPageComponentWithMonitorRelation
-        .array()
-        .parse(_page.pageComponents);
+      const pageComponents = parsePageComponents(components);
 
       const monitorComponents = pageComponents.filter(isMonitorComponent);
 
-      const _monitor = monitorComponents.find(
+      const component = monitorComponents.find(
         (c) => c.monitor.id === opts.input.id,
-      )?.monitor;
+      );
+      const _monitor = component?.monitor;
 
-      if (!_monitor) return null;
-      if (!_monitor.public) return null;
+      if (!component || !_monitor) return null;
+      if (!component.public) return null;
       if (_monitor.deletedAt) return null;
 
       const proceduresByType = {
-        http: {
-          latency: getMetricsLatencyProcedure("7d", "http"),
-          regions: getMetricsRegionsProcedure("7d", "http"),
-          uptime: getUptimeProcedure("7d", "http"),
-        },
-        tcp: {
-          latency: getMetricsLatencyProcedure("7d", "tcp"),
-          regions: getMetricsRegionsProcedure("7d", "tcp"),
-          uptime: getUptimeProcedure("7d", "tcp"),
-        },
-        dns: {
-          latency: getMetricsLatencyProcedure("7d", "dns"),
-          regions: getMetricsRegionsProcedure("7d", "dns"),
-          uptime: getUptimeProcedure("7d", "dns"),
-        },
-        icmp: {
-          latency: getMetricsLatencyProcedure("7d", "icmp"),
-          regions: getMetricsRegionsProcedure("7d", "icmp"),
-          uptime: getUptimeProcedure("7d", "icmp"),
-        },
-        grpc: {
-          latency: getMetricsLatencyProcedure("7d", "grpc"),
-          regions: getMetricsRegionsProcedure("7d", "grpc"),
-          uptime: getUptimeProcedure("7d", "grpc"),
-        },
+        http: monitorMetricsProcedures("http"),
+        tcp: monitorMetricsProcedures("tcp"),
+        dns: monitorMetricsProcedures("dns"),
+        icmp: monitorMetricsProcedures("icmp"),
+        grpc: monitorMetricsProcedures("grpc"),
       };
 
       // `udp` and `ssl` are monitor job types with no Tinybird pipes. Looking the
@@ -1338,7 +1075,6 @@ export const statusPageRouter = createTRPCRouter({
     }),
 
   subscribe: publicProcedure
-    .meta({ track: Events.SubscribePage, trackProps: ["slug"] })
     .input(
       z.object({
         slug: z.string().toLowerCase(),
@@ -1350,12 +1086,12 @@ export const statusPageRouter = createTRPCRouter({
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        with: {
-          workspace: true,
-        },
-      });
+      const _page = await callVisitorVerb(() =>
+        getPublicSubscriptionPage({
+          input: { slug: opts.input.slug },
+          visitor: visitorFromCtx(opts.ctx),
+        }),
+      );
 
       if (!_page) {
         throw new TRPCError({
@@ -1364,30 +1100,14 @@ export const statusPageRouter = createTRPCRouter({
         });
       }
 
-      assertPageAccess(opts.ctx, _page);
-
-      const workspace = selectWorkspaceSchema.safeParse(_page.workspace);
-
-      if (!workspace.success) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Workspace data is invalid",
-        });
-      }
-
-      if (!workspace.data.limits["status-subscribers"]) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Upgrade to use status subscribers",
-        });
-      }
-
       // Guard against email spam: reject if a pending (unverified, unexpired) subscription exists
-      const isPending = await hasPendingSubscriber({
-        input: { email: opts.input.email, pageId: _page.id },
-        // gated by `assertPageAccess` above
-        visitor: null,
-      });
+      const isPending = await callVisitorVerb(() =>
+        hasPendingSubscriber({
+          input: { email: opts.input.email, pageId: _page.id },
+          // gated by `getPublicSubscriptionPage` above
+          visitor: null,
+        }),
+      );
       if (isPending) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -1396,16 +1116,18 @@ export const statusPageRouter = createTRPCRouter({
         });
       }
 
-      const subscription = await upsertSelfSignupSubscriber({
-        input: {
-          email: opts.input.email,
-          pageId: _page.id,
-          componentIds: opts.input.subscribeComponents
-            ? opts.input.pageComponents
-            : [],
-        },
-        visitor: visitorFromCtx(opts.ctx),
-      });
+      const subscription = await callVisitorVerb(() =>
+        upsertSelfSignupSubscriber({
+          input: {
+            email: opts.input.email,
+            pageId: _page.id,
+            componentIds: opts.input.subscribeComponents
+              ? opts.input.pageComponents
+              : [],
+          },
+          visitor: visitorFromCtx(opts.ctx),
+        }),
+      );
 
       // Already verified — no need to send another verification email
       if (subscription.acceptedAt) {
@@ -1415,7 +1137,16 @@ export const statusPageRouter = createTRPCRouter({
         });
       }
 
-      await sendSubscriberVerification(opts.ctx.db, subscription.id);
+      await callVisitorVerb(() =>
+        sendSubscriberVerification({ subscriber: subscription }),
+      );
+
+      trackVisitorEvent(Events.SubscribePage, {
+        workspaceId: _page.workspaceId,
+        slug: opts.input.slug,
+        pageId: _page.id,
+        components: opts.input.subscribeComponents,
+      });
 
       return { id: subscription.id };
     }),
@@ -1480,9 +1211,11 @@ export const statusPageRouter = createTRPCRouter({
     .query(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-      });
+      const _page = await callVisitorVerb(() =>
+        checkPublicEmailDomain({
+          input: { slug: opts.input.slug, email: opts.input.email },
+        }),
+      );
 
       if (!_page) {
         throw new TRPCError({
@@ -1491,24 +1224,6 @@ export const statusPageRouter = createTRPCRouter({
         });
       }
 
-      if (_page.accessType !== "email-domain") {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message:
-            "Page is not configured to allow email domain authentication",
-        });
-      }
-
-      const allowedDomains = _page.authEmailDomains?.split(",") ?? [];
-
-      if (!isEmailDomainAuthorized(opts.input.email, allowedDomains)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Invalid email domain",
-        });
-      }
-
-      // Public procedure: never return the raw row (password, IP allow-list).
       return {
         email: opts.input.email,
         slug: opts.input.slug,
@@ -1517,7 +1232,6 @@ export const statusPageRouter = createTRPCRouter({
     }),
 
   verifyEmail: publicProcedure
-    .meta({ track: Events.VerifySubscribePage, trackProps: ["slug"] })
     .input(z.object({ slug: z.string().toLowerCase(), token: z.uuid() }))
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
@@ -1534,7 +1248,18 @@ export const statusPageRouter = createTRPCRouter({
           });
         }
 
-        return subscription;
+        const { workspaceId, newlyVerified, ...result } = subscription;
+        // Only the first acceptance counts: reopening the link is not a
+        // second verification.
+        if (newlyVerified) {
+          trackVisitorEvent(Events.VerifySubscribePage, {
+            workspaceId,
+            slug: opts.input.slug,
+            pageId: subscription.pageId,
+          });
+        }
+
+        return result;
       } catch (error) {
         if (error instanceof TRPCError) throw error;
         if (error instanceof Error) {
@@ -1549,28 +1274,39 @@ export const statusPageRouter = createTRPCRouter({
     .mutation(async (opts) => {
       if (!opts.input.slug) return null;
 
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-      });
+      const limiter = pagePasswordRateLimit();
+      const attempt = {
+        slug: opts.input.slug,
+        ip: visitorFromCtx(opts.ctx).clientIp ?? null,
+      };
+      const tooMany = () =>
+        new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many password attempts. Try again later.",
+        });
 
-      if (!_page) {
+      const verified = await callVisitorVerb(async () => {
+        try {
+          return await verifyPublicStatusPagePassword({
+            input: { slug: opts.input.slug, password: opts.input.password },
+          });
+        } catch (err) {
+          if (err instanceof InvalidPagePasswordError) {
+            const { locked } = await limiter.recordFailure(
+              attempt,
+              opts.input.password,
+            );
+            if (locked) throw tooMany();
+          }
+          throw err;
+        }
+      });
+      if (verified && (await limiter.isLocked(attempt))) throw tooMany();
+
+      if (!verified) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: "Page not found",
-        });
-      }
-
-      if (_page.accessType !== "password") {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Page is not configured to allow password authentication",
-        });
-      }
-
-      if (!constantTimeEqual(_page.password, opts.input.password)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Invalid password",
         });
       }
 
@@ -1588,16 +1324,32 @@ export const statusPageRouter = createTRPCRouter({
       }),
     )
     .query(async (opts) => {
-      const _page = await opts.ctx.db.query.page.findFirst({
-        where: bySlugOrDomain(opts.input.slug),
-        columns: { password: true, accessType: true },
-      });
-      if (!_page || _page.accessType !== "password") return false;
-      // TODO: rate-limit — an unauthenticated caller can brute-force guesses here.
-      // Query param wins over cookie: a present-but-wrong `?pw=` must not fall
-      // through to a valid cookie. Mirrors isPasswordAuthorized on the proxy.
       const submitted = opts.input.queryPassword ?? opts.input.cookiePassword;
-      return constantTimeEqual(_page.password, submitted);
+      // Nothing (or "") submitted can never authorize, so it is not a guess:
+      // anonymous feed reads must not count. Shares the login form's budget; a
+      // stale feed cookie counts once, as one distinct value.
+      if (!submitted) {
+        return (
+          (await isPublicStatusPagePasswordAuthorized({ input: opts.input })) ??
+          false
+        );
+      }
+
+      const limiter = pagePasswordRateLimit();
+      const attempt = {
+        slug: opts.input.slug,
+        ip: visitorFromCtx(opts.ctx).clientIp ?? null,
+      };
+      const authorized = await isPublicStatusPagePasswordAuthorized({
+        input: opts.input,
+      });
+      // null: no password-gated page matched, so nothing to count.
+      if (authorized === false) {
+        await limiter.recordFailure(attempt, submitted);
+        return false;
+      }
+      if (authorized && (await limiter.isLocked(attempt))) return false;
+      return authorized ?? false;
     }),
 
   getSubscriberByToken: publicProcedure

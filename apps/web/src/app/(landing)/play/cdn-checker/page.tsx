@@ -1,9 +1,15 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { JsonLd } from "@/components/common/json-ld";
+import {
+  ToolPage,
+  ToolPageLead,
+  ToolNote,
+} from "@/components/content/tool/page";
 import { CustomMDX } from "@/content/mdx";
 import { getToolsPage } from "@/content/utils";
-import { JsonLd } from "@/lib/metadata/json-ld";
 import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
@@ -36,10 +42,10 @@ export default function Page() {
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <ToolPage>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{page.metadata.hero ?? page.metadata.title}</h1>
-      <p className="text-lg">{page.metadata.description}</p>
+      <Text as="h1">{page.metadata.hero ?? page.metadata.title}</Text>
+      <ToolPageLead>{page.metadata.description}</ToolPageLead>
       <Suspense>
         <CdnCheckerProvider>
           <CdnForm />
@@ -49,10 +55,8 @@ export default function Page() {
           <MonitorCta />
         </CdnCheckerProvider>
       </Suspense>
-      <p className="text-muted-foreground text-sm">
-        Checks run live — results are not stored.
-      </p>
+      <ToolNote>Checks run live — results are not stored.</ToolNote>
       <CustomMDX source={page.content} />
-    </section>
+    </ToolPage>
   );
 }

@@ -44,7 +44,7 @@ func (h *privateLocationHandler) IngestGRPC(ctx context.Context, req *connect.Re
 
 	ic, err := h.getIngestContext(ctx, token, req.Msg.MonitorId)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, ingestError(err)
 	}
 
 	// Enrich wide event with business context
@@ -77,7 +77,7 @@ func (h *privateLocationHandler) IngestGRPC(ctx context.Context, req *connect.Re
 		RequestStatus: req.Msg.RequestStatus,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceGRPC, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceGRPC, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

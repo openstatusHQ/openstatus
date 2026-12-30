@@ -2,9 +2,11 @@
 
 import type { StatusResponse } from "@openstatus/react";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 
-import { cn } from "../lib/utils";
+import {
+  SiteFooterStatusLink,
+  type SiteFooterStatusTone,
+} from "@/components/content/site/footer";
 
 export function FooterStatus() {
   const { data } = useQuery({
@@ -23,42 +25,42 @@ export function FooterStatus() {
   const status = data?.status ?? "unknown";
 
   return (
-    <Link
+    <SiteFooterStatusLink
       href="https://status.openstatus.dev"
-      className={cn(
-        "hover:bg-muted flex w-full items-center gap-2 px-3 py-2",
-        STATUS[status].color,
-      )}
+      tone={STATUS[status].tone}
     >
       {STATUS[status].label}
-    </Link>
+    </SiteFooterStatusLink>
   );
 }
 
 const STATUS = {
   operational: {
-    color: "text-green-700 dark:text-green-400",
+    tone: "success",
     label: "Operational",
   },
   degraded_performance: {
-    color: "text-yellow-700 dark:text-yellow-400",
+    tone: "warning",
     label: "Degraded Performance",
   },
   partial_outage: {
-    color: "text-yellow-700 dark:text-yellow-400",
+    tone: "warning",
     label: "Partial Outage",
   },
   major_outage: {
-    color: "text-red-700 dark:text-red-400",
+    tone: "destructive",
     label: "Major Outage",
   },
   under_maintenance: {
-    color: "text-blue-700 dark:text-blue-400",
+    tone: "info",
     label: "Under Maintenance",
   },
-  unknown: { color: "text-gray-700 dark:text-gray-400", label: "Unknown" },
+  unknown: { tone: "neutral", label: "Unknown" },
   incident: {
-    color: "text-yellow-700 dark:text-yellow-400",
+    tone: "warning",
     label: "Incident",
   },
-} satisfies Record<StatusResponse["status"], { color: string; label: string }>;
+} satisfies Record<
+  StatusResponse["status"],
+  { tone: SiteFooterStatusTone; label: string }
+>;

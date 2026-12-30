@@ -19,8 +19,9 @@ import type {
   WithContext,
 } from "schema-dts";
 
-import type { ContentSection } from "../../content/sections";
-import type { MDXData } from "../../content/utils";
+import type { ContentSection } from "@/content/sections";
+import type { MDXData } from "@/content/utils";
+
 import { BASE_URL } from "./shared-metadata";
 
 export const getJsonLDWebPage = (
@@ -62,6 +63,13 @@ export const getJsonLDService = (input: {
   };
 };
 
+// Heroes in public/ can be several MB; crawlers get a 1200w copy from the
+// image optimizer (1200 must stay in `images.deviceSizes`).
+export const seoThumbnail = (src: string) =>
+  src.startsWith("/")
+    ? `${BASE_URL}/_next/image?url=${encodeURIComponent(src)}&w=1200&q=75`
+    : src;
+
 export const getJsonLDBlogPosting = (
   post: MDXData,
   basePath: string,
@@ -76,8 +84,8 @@ export const getJsonLDBlogPosting = (
     ).toISOString(),
     description: post.metadata.description,
     image: post.metadata.image
-      ? `${BASE_URL}${post.metadata.image}`
-      : `/api/og?title=${encodeURIComponent(
+      ? seoThumbnail(post.metadata.image)
+      : `${BASE_URL}/api/og?title=${encodeURIComponent(
           post.metadata.title,
         )}&description=${encodeURIComponent(
           post.metadata.description,
@@ -186,7 +194,7 @@ export const getJsonLDProduct = (): WithContext<Product> => {
     "@type": "Product",
     name: "openstatus",
     description:
-      "The open-source status page, incident response and uptime monitoring platform. Run incidents from Slack or your AI agent and declare monitors in code.",
+      "The open-source status page, backed by real checks. Publish a branded status page on your own domain, with uptime monitoring from 27 regions and incident updates to subscribers.",
     image: `${BASE_URL}/assets/logos/OpenStatus-Logo.svg`,
     url: BASE_URL,
     brand: {
@@ -214,10 +222,10 @@ export const getJsonLDSoftwareApplication =
       name: "openstatus",
       url: BASE_URL,
       description:
-        "The open-source status page, incident response and uptime monitoring platform. Run incidents from Slack or your AI agent and declare monitors in code.",
+        "The open-source status page, backed by real checks. Publish a branded status page on your own domain, with uptime monitoring from 27 regions and incident updates to subscribers.",
       applicationCategory: "BusinessApplication",
       applicationSubCategory:
-        "Status Pages, Incident Response & Uptime Monitoring",
+        "Status Pages, Uptime Monitoring & Incident Communication",
       operatingSystem: "Web, Self-hosted",
       offers: Object.entries(allPlans).map(([_, value]) => ({
         "@type": "Offer",
@@ -228,7 +236,7 @@ export const getJsonLDSoftwareApplication =
       })),
       featureList: [
         "Branded status pages with custom domains",
-        "Multi-region uptime monitoring from 28 locations",
+        "Multi-region uptime monitoring from 27 locations",
         "Incident communication and subscriber notifications",
         "API monitoring (REST, GraphQL)",
         "SOC 2 compliance-ready",

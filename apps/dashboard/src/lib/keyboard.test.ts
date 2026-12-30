@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { getModifierKey, isKeyboardOwned, isResetShortcut } from "./keyboard";
+import {
+  getModifierKey,
+  isKeyboardOwned,
+  isPageShortcut,
+  isResetShortcut,
+} from "./keyboard";
 
 // No DOM under deno test: a minimal HTMLElement that answers matches/closest.
 class FakeElement {
@@ -51,6 +56,8 @@ describe("isKeyboardOwned", () => {
   it("is free on the page and for non-elements", () => {
     expect(isKeyboardOwned(el("button"))).toBe(false);
     expect(isKeyboardOwned(el("div", "row"))).toBe(false);
+    // a select or popover trigger keeps the focus after a pick
+    expect(isKeyboardOwned(el("button", "combobox"))).toBe(false);
     expect(isKeyboardOwned(null)).toBe(false);
     expect(isKeyboardOwned({} as EventTarget)).toBe(false);
   });
@@ -79,6 +86,14 @@ describe("isResetShortcut", () => {
     expect(isResetShortcut(event({ metaKey: true, repeat: true }))).toBe(false);
   });
 
+  it("fires with the focus left on a filter's trigger", () => {
+    expect(
+      isResetShortcut(
+        event({ metaKey: true, target: el("button", "combobox") }),
+      ),
+    ).toBe(true);
+  });
+
   it("leaves Esc to a focused field or open overlay", () => {
     expect(isResetShortcut(event({ metaKey: true, target: el("input") }))).toBe(
       false,
@@ -86,6 +101,46 @@ describe("isResetShortcut", () => {
     expect(
       isResetShortcut(event({ ctrlKey: true, target: el("div", "dialog") })),
     ).toBe(false);
+  });
+});
+
+describe("isPageShortcut", () => {
+  const event = (overrides: Partial<Parameters<typeof isPageShortcut>[0]>) => ({
+    key: "c",
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    isComposing: false,
+    defaultPrevented: false,
+    target: el("body"),
+    ...overrides,
+  });
+
+  it("fires on the bare letter, caps lock included", () => {
+    expect(isPageShortcut(event({}), "c")).toBe(true);
+    expect(isPageShortcut(event({ key: "C" }), "c")).toBe(true);
+    expect(isPageShortcut(event({ key: "f" }), "c")).toBe(false);
+  });
+
+  it.each([
+    "metaKey",
+    "ctrlKey",
+    "altKey",
+    "shiftKey",
+    "repeat",
+    "isComposing",
+    "defaultPrevented",
+  ] as const)("ignores the letter with %s", (flag) => {
+    expect(isPageShortcut(event({ [flag]: true }), "c")).toBe(false);
+  });
+
+  it("leaves the letter to a focused field or open overlay", () => {
+    expect(isPageShortcut(event({ target: el("input") }), "c")).toBe(false);
+    expect(isPageShortcut(event({ target: el("div", "dialog") }), "c")).toBe(
+      false,
+    );
   });
 });
 

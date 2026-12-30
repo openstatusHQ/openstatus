@@ -17,7 +17,7 @@ import {
   validateEmailConfig,
 } from "./email";
 
-// RESEND_API_KEY is set in test-preload.ts (see bunfig.toml) so @openstatus/emails
+// RESEND_API_KEY is set in test-preload.ts so @openstatus/emails
 // loads successfully and EmailClient prototype methods can be spied on.
 
 let sendPageSubscriptionMock: MockInstance;

@@ -1,0 +1,54 @@
+diff --git a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+index b3dab99..eb69b1c 100644
+--- a/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
++++ b/apps/dashboard/src/components/data-table/settings/api-key/columns.tsx
+@@ -1,7 +1,9 @@
+ "use client";
+ 
+ import type { RouterOutputs } from "@openstatus/api";
++import { Stack } from "@openstatus/ui/components/custom/stack";
+ import { Text } from "@openstatus/ui/components/custom/text";
++import { Badge } from "@openstatus/ui/components/ui/badge";
+ import type { ColumnDef } from "@tanstack/react-table";
+ 
+ import { ScopeBadge } from "@/components/common/badge/scope-badge";
+@@ -43,16 +45,35 @@ export const columns: ColumnDef<ApiKey>[] = [
+     cell: ({ row }) => <ScopeBadge scopes={row.original.scopes} />,
+   },
+   {
+-    accessorKey: "expiresAt",
+-    header: "Expires",
++    accessorKey: "lastUsedAt",
++    header: "Last used",
+     meta: { cellClassName: "text-sm" },
+     cell: ({ row }) =>
+-      row.original.expiresAt ? (
+-        formatDate(row.original.expiresAt)
++      row.original.lastUsedAt ? (
++        formatDate(row.original.lastUsedAt)
+       ) : (
+         <TableCellEmpty>Never</TableCellEmpty>
+       ),
+   },
++  {
++    accessorKey: "expiresAt",
++    header: "Expires",
++    meta: { cellClassName: "text-sm" },
++    cell: ({ row }) => {
++      const { expiresAt } = row.original;
++      if (!expiresAt) return <TableCellEmpty>Never</TableCellEmpty>;
++      // same comparison the API rejects the key on
++      if (expiresAt < new Date()) {
++        return (
++          <Stack direction="row" align="center" gap="2">
++            <Badge variant="destructive">Expired</Badge>
++            <Text tone="muted">{formatDate(expiresAt)}</Text>
++          </Stack>
++        );
++      }
++      return formatDate(expiresAt);
++    },
++  },
+   {
+     id: "actions",
+     header: () => <Text srOnly>Actions</Text>,

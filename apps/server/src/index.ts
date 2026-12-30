@@ -26,12 +26,13 @@ import { requestId } from "hono/request-id";
 
 import { env } from "./env";
 import { handleError } from "./libs/errors";
-import { redactHeartbeatToken } from "./libs/heartbeat/capture";
 import { concurrencyGuard } from "./libs/middlewares/concurrency";
 import { rateLimit } from "./libs/middlewares/rate-limit";
+import { redactPathTokens } from "./libs/redact-path";
 import { shouldSample } from "./libs/sampling";
 import { pingRoute } from "./routes/health";
 import { heartbeatRoute } from "./routes/heartbeat";
+import { ingestRoute } from "./routes/ingest";
 import { mcpRoute } from "./routes/mcp";
 import { createOAuthRoutes } from "./routes/oauth";
 import { oauthConfigFromEnv } from "./routes/oauth/config";
@@ -69,17 +70,19 @@ const loggerProvider = new LoggerProvider({
     [ATTR_SERVICE_NAME]: "openstatus-server",
     [ATTR_DEPLOYMENT_ENVIRONMENT_NAME]: env.NODE_ENV,
   }),
-  processors: [
-    new BatchLogRecordProcessor(
-      new OTLPLogExporter({
-        url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
-        headers: {
-          Authorization: `Bearer ${env.AXIOM_TOKEN}`,
-          "X-Axiom-Dataset": env.AXIOM_DATASET,
-        },
-      }),
-    ),
-  ],
+  processors: env.AXIOM_TOKEN
+    ? [
+        new BatchLogRecordProcessor({
+          exporter: new OTLPLogExporter({
+            url: "https://eu-central-1.aws.edge.axiom.co/v1/logs",
+            headers: {
+              Authorization: `Bearer ${env.AXIOM_TOKEN}`,
+              "X-Axiom-Dataset": env.AXIOM_DATASET,
+            },
+          }),
+        }),
+      ]
+    : [],
 });
 
 const defaultLogger = getOpenTelemetrySink({
@@ -114,7 +117,18 @@ await configure({
 /**
  * Middleware
  */
-app.use("*", sentry({ dsn: process.env.SENTRY_DSN }));
+app.use(
+  "*",
+  sentry({
+    dsn: process.env.SENTRY_DSN,
+    beforeSend: (event) => {
+      if (event.request?.url) {
+        event.request.url = redactPathTokens(event.request.url);
+      }
+      return event;
+    },
+  }),
+);
 app.use("*", requestId());
 app.use("*", prettyJSON());
 
@@ -126,7 +140,7 @@ app.use("*", async (c, next) => {
     {
       request_id: reqId,
       method: c.req.method,
-      url: redactHeartbeatToken(c.req.url),
+      url: redactPathTokens(c.req.url),
       user_agent: c.req.header("User-Agent"),
     },
     async () => {
@@ -136,8 +150,8 @@ app.use("*", async (c, next) => {
         request_id: reqId,
         // Request context
         method: c.req.method,
-        path: redactHeartbeatToken(c.req.path),
-        url: redactHeartbeatToken(c.req.url),
+        path: redactPathTokens(c.req.path),
+        url: redactPathTokens(c.req.url),
         // Client context
         user_agent: c.req.header("User-Agent"),
         // Request metadata
@@ -180,7 +194,7 @@ app.use("*", async (c, next) => {
         logger.info("request", {
           request_id: reqId,
           method: c.req.method,
-          path: redactHeartbeatToken(c.req.path),
+          path: redactPathTokens(c.req.path),
           status_code: c.res.status,
           duration_ms: duration,
           outcome: event.outcome,
@@ -221,6 +235,11 @@ app.route("/public", publicRoute);
  * Heartbeat pings, authenticated by the token in the path
  */
 app.route("/heartbeat", heartbeatRoute);
+
+/**
+ * Inbound alerts from alert sources, authenticated by the token in the path
+ */
+app.route("/ingest", ingestRoute);
 
 /**
  * Health check — probes the database, Tinybird, Unkey and Upstash and reports

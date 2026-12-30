@@ -1,23 +1,27 @@
 import { Info } from "@openstatus/icons";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@openstatus/ui/components/ui/tabs";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { TabsTrigger } from "@openstatus/ui/components/ui/tabs";
 import NextLink from "next/link";
 
-import { AgentPromptButton } from "@/components/common/agent-prompt-button";
+import { AgentPromptButton } from "@/components/common/button/agent-prompt-button";
 import { Code } from "@/components/common/code";
-import { Link } from "@/components/common/link";
-import { Note, NoteButton } from "@/components/common/note";
+import { CodeList } from "@/components/common/code-list";
+import { InlineCode } from "@/components/common/inline/code";
+import { Link } from "@/components/common/link/link";
+import { Note, NoteButton } from "@/components/common/note/note";
+import {
+  TabsStack,
+  TabsStackContent,
+  TabsStackList,
+} from "@/components/common/tabs-stack";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 
 const ENDPOINT = "https://api.openstatus.dev/mcp";
 
@@ -27,9 +31,10 @@ const clients = [
     label: "Claude Code",
     description: (
       <>
-        Add the server, then run <code>/mcp</code>, select{" "}
-        <strong>openstatus</strong> and choose <strong>Authenticate</strong>.
-        Your browser opens the consent screen.
+        Add the server, then run <InlineCode>/mcp</InlineCode>, select{" "}
+        <Text as="strong">openstatus</Text> and choose{" "}
+        <Text as="strong">Authenticate</Text>. Your browser opens the consent
+        screen.
       </>
     ),
     snippets: [
@@ -48,10 +53,11 @@ const clients = [
     label: "Claude.ai / Desktop",
     description: (
       <>
-        Open <strong>Settings</strong>, <strong>Connectors</strong>,{" "}
-        <strong>Add custom connector</strong>, paste the URL and click{" "}
-        <strong>Connect</strong>. Approve on the consent screen and enable the
-        connector in the chat's tool picker.
+        Open <Text as="strong">Settings</Text>,{" "}
+        <Text as="strong">Connectors</Text>,{" "}
+        <Text as="strong">Add custom connector</Text>, paste the URL and click{" "}
+        <Text as="strong">Connect</Text>. Approve on the consent screen and
+        enable the connector in the chat's tool picker.
       </>
     ),
     snippets: [
@@ -82,9 +88,9 @@ const clients = [
     label: "Cursor",
     description: (
       <>
-        Add the server to <code>.cursor/mcp.json</code> (project) or{" "}
-        <code>~/.cursor/mcp.json</code> (global). Cursor shows it as{" "}
-        <strong>Needs login</strong>; click it to run the OAuth flow.
+        Add the server to <InlineCode>.cursor/mcp.json</InlineCode> (project) or{" "}
+        <InlineCode>~/.cursor/mcp.json</InlineCode> (global). Cursor shows it as{" "}
+        <Text as="strong">Needs login</Text>; click it to run the OAuth flow.
       </>
     ),
     snippets: [
@@ -116,8 +122,9 @@ const clients = [
     label: "opencode",
     description: (
       <>
-        Add the server to <code>opencode.json</code>, then run{" "}
-        <code>opencode mcp auth openstatus</code> to complete the OAuth flow.
+        Add the server to <InlineCode>opencode.json</InlineCode>, then run{" "}
+        <InlineCode>opencode mcp auth openstatus</InlineCode> to complete the
+        OAuth flow.
       </>
     ),
     snippets: [
@@ -156,9 +163,10 @@ const clients = [
     label: "ChatGPT",
     description: (
       <>
-        Open <strong>Settings</strong>, <strong>Connectors</strong>,{" "}
-        <strong>Create</strong>, enter the URL as the MCP server URL with{" "}
-        <strong>OAuth</strong> authentication, and complete the consent screen.
+        Open <Text as="strong">Settings</Text>,{" "}
+        <Text as="strong">Connectors</Text>, <Text as="strong">Create</Text>,
+        enter the URL as the MCP server URL with <Text as="strong">OAuth</Text>{" "}
+        authentication, and complete the consent screen.
       </>
     ),
     snippets: [{ description: "Server URL", code: ENDPOINT }],
@@ -210,6 +218,8 @@ const tools = [
       "add_status_report_update",
       "update_status_report",
       "resolve_status_report",
+      "update_status_report_update",
+      "delete_status_report_update",
     ],
   },
   {
@@ -219,6 +229,33 @@ const tools = [
       "get_maintenance",
       "create_maintenance",
       "update_maintenance",
+      "add_maintenance_update",
+      "update_maintenance_update",
+      "delete_maintenance_update",
+    ],
+  },
+  {
+    group: "Incidents",
+    items: [
+      "list_incidents",
+      "get_incident",
+      "declare_incident",
+      "update_incident",
+      "set_incident_status",
+      "resolve_incident",
+      "add_incident_note",
+      "get_postmortem",
+      "draft_postmortem",
+      "approve_postmortem",
+    ],
+  },
+  {
+    group: "Playbooks",
+    items: [
+      "list_playbooks",
+      "get_playbook",
+      "create_playbook",
+      "update_playbook",
     ],
   },
   {
@@ -235,6 +272,14 @@ const tools = [
     ],
   },
   {
+    group: "Environment variables",
+    items: [
+      "list_environment_variables",
+      "create_environment_variable",
+      "update_environment_variable",
+    ],
+  },
+  {
     group: "Workspace",
     items: [
       "get_workspace",
@@ -242,6 +287,21 @@ const tools = [
       "list_private_locations",
       "list_audit_logs",
       "get_audit_log",
+    ],
+  },
+  {
+    group: "Webhooks",
+    items: [
+      "list_event_types",
+      "list_events",
+      "get_event",
+      "list_webhook_endpoints",
+      "list_webhook_deliveries",
+      "create_webhook_endpoint",
+      "update_webhook_endpoint",
+      "delete_webhook_endpoint",
+      "replay_webhook_delivery",
+      "send_webhook_test_event",
     ],
   },
   {
@@ -264,7 +324,7 @@ export default function Page() {
     <SectionGroup>
       <Section id="mcp-server">
         <SectionHeader>
-          <SectionTitle>MCP Server</SectionTitle>
+          <SectionTitle>MCP server</SectionTitle>
           <SectionDescription>
             Connect Claude, ChatGPT, Cursor or any Model Context Protocol client
             to read and manage your status pages, reports and maintenances, and
@@ -279,37 +339,30 @@ export default function Page() {
           Copy a prompt for your agent
         </AgentPromptButton>
         <Code>{ENDPOINT}</Code>
-        <Tabs defaultValue={clients[0].value} className="flex flex-col gap-3">
-          <TabsList>
+        <TabsStack defaultValue={clients[0].value}>
+          <TabsStackList>
             {clients.map((client) => (
               <TabsTrigger key={client.value} value={client.value}>
                 {client.label}
               </TabsTrigger>
             ))}
-          </TabsList>
+          </TabsStackList>
           {clients.map((client) => (
-            <TabsContent
-              key={client.value}
-              value={client.value}
-              className="flex flex-col gap-3"
-            >
-              <p className="text-muted-foreground text-sm">
+            <TabsStackContent key={client.value} value={client.value}>
+              <Text as="p" tone="muted" size="sm">
                 {client.description}
-              </p>
+              </Text>
               {client.snippets.map((snippet) => (
-                <div
-                  key={snippet.description}
-                  className="flex flex-col gap-0.5"
-                >
-                  <p className="text-muted-foreground text-xs">
+                <Stack gap="0.5" key={snippet.description}>
+                  <Text as="p" tone="muted" size="xs">
                     {snippet.description}
-                  </p>
+                  </Text>
                   <Code>{snippet.code}</Code>
-                </div>
+                </Stack>
               ))}
-            </TabsContent>
+            </TabsStackContent>
           ))}
-        </Tabs>
+        </TabsStack>
       </Section>
       <Section id="authentication">
         <SectionHeader>
@@ -322,24 +375,24 @@ export default function Page() {
         </SectionHeader>
         <Note size="sm">
           <Info />
-          <p>
+          <Text as="p">
             Every client you authorize via OAuth shows up under{" "}
-            <strong>Settings &gt; Integrations</strong> as a connected app.
-            Check which apps have access and revoke them at any time.
-          </p>
-          <NoteButton variant="default" asChild>
+            <Text as="strong">Settings &gt; Integrations</Text> as a connected
+            app. Check which apps have access and revoke them at any time.
+          </Text>
+          <NoteButton variant="outline" asChild>
             <NextLink href="/settings/integrations#connected-apps">
               View connected apps
             </NextLink>
           </NoteButton>
         </Note>
-        <p className="text-muted-foreground text-sm">
+        <Text as="p" tone="muted" size="sm">
           For CI, cron jobs or agents running on a server, send an API key in
-          the <code>x-openstatus-key</code> header instead. Create one under{" "}
-          <Link href="/developers/api-keys">Developers</Link>. The key's scopes
-          decide which tools the server exposes: read only, read &amp; write, or
-          a custom set per resource.
-        </p>
+          the <InlineCode>x-openstatus-key</InlineCode> header instead. Create
+          one under <Link href="/developers/api-keys">Developers</Link>. The
+          key's scopes decide which tools the server exposes: read only, read
+          &amp; write, or a custom set per resource.
+        </Text>
       </Section>
       <Section id="prompts">
         <SectionHeader>
@@ -354,16 +407,12 @@ export default function Page() {
           Publishing tools always ask whether to notify subscribers before they
           run. Nothing is sent without an explicit yes.
         </Note>
-        <ul className="flex flex-col gap-2">
-          {prompts.map((item) => (
-            <li key={item.prompt} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">
-                {item.description}
-              </p>
-              <Code>{item.prompt}</Code>
-            </li>
-          ))}
-        </ul>
+        <CodeList
+          items={prompts.map((item) => ({
+            label: item.description,
+            code: item.prompt,
+          }))}
+        />
       </Section>
       <Section id="tools">
         <SectionHeader>
@@ -371,20 +420,19 @@ export default function Page() {
           <SectionDescription>
             Workspace tools need the read or write scope of their resource;
             workspace and content tools work with any credential, audit log
-            tools need Read only or Read & write. Use <strong>Custom</strong> to
-            grant write access to some resources only. Audit log tools require
-            the audit-log feature on your plan. Content tools search public
-            openstatus.dev pages and carry no workspace data.
+            tools need Read only or Read & write. Use{" "}
+            <Text as="strong">Custom</Text> to grant write access to some
+            resources only. Audit log tools require the audit-log feature on
+            your plan. Content tools search public openstatus.dev pages and
+            carry no workspace data.
           </SectionDescription>
         </SectionHeader>
-        <ul className="flex flex-col gap-2">
-          {tools.map((tool) => (
-            <li key={tool.group} className="flex flex-col gap-0.5">
-              <p className="text-muted-foreground text-xs">{tool.group}</p>
-              <Code>{tool.items.join("\n")}</Code>
-            </li>
-          ))}
-        </ul>
+        <CodeList
+          items={tools.map((tool) => ({
+            label: tool.group,
+            code: tool.items.join("\n"),
+          }))}
+        />
       </Section>
     </SectionGroup>
   );

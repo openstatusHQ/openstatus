@@ -1,10 +1,26 @@
-import type { NotificationContext } from "@openstatus/notification-base";
+import {
+  type EscalationNotificationContext,
+  formatStatusCode,
+  type NotificationContext,
+} from "@openstatus/notification-base";
 
 import {
   OpsGenieCloseAlert,
   OpsGeniePayloadAlert,
   OpsGenieSchema,
 } from "./schema";
+
+/** A check that fails on its status code or an assertion carries no message. */
+function describeFailure({
+  monitor,
+  message,
+  statusCode,
+}: Pick<NotificationContext, "monitor" | "message" | "statusCode">): string {
+  if (message) return message;
+  if (monitor.jobType === "heartbeat") return "No ping received";
+  if (statusCode) return `Status code: ${formatStatusCode(statusCode)}`;
+  return "No error message available";
+}
 
 export const sendAlert = async ({
   monitor,
@@ -14,13 +30,14 @@ export const sendAlert = async ({
 }: NotificationContext) => {
   const { opsgenie } = OpsGenieSchema.parse(JSON.parse(notification.data));
   const { name } = monitor;
+  const description = describeFailure({ monitor, message, statusCode });
 
   const event = OpsGeniePayloadAlert.parse({
     alias: `${monitor.id}`,
     message: `${name} is down`,
-    description: message,
+    description,
     details: {
-      message,
+      message: description,
       status: statusCode,
       severity: "down",
     },
@@ -55,13 +72,14 @@ export const sendDegraded = async ({
 }: NotificationContext) => {
   const { opsgenie } = OpsGenieSchema.parse(JSON.parse(notification.data));
   const { name } = monitor;
+  const description = describeFailure({ monitor, message, statusCode });
 
   const event = OpsGeniePayloadAlert.parse({
     alias: `${monitor.id}`,
     message: `${name} is degraded`,
-    description: message,
+    description,
     details: {
-      message,
+      message: description,
       status: statusCode,
       severity: "degraded",
     },
@@ -148,6 +166,48 @@ export const sendTest = async (props: {
   } catch (err) {
     console.log(err);
     return false;
+  }
+};
+
+export const sendEscalation = async (
+  ctx: EscalationNotificationContext,
+): Promise<void> => {
+  const { opsgenie } = OpsGenieSchema.parse(JSON.parse(ctx.notification.data));
+
+  const event = {
+    alias: `escalation_run:${ctx.runId}:${ctx.nodeId}`,
+    message: ctx.title,
+    description: ctx.message,
+    source: "OpenStatus",
+    details: {
+      runId: String(ctx.runId),
+      nodeId: ctx.nodeId,
+      pathName: ctx.pathName,
+      ...(ctx.stepLabel ? { stepLabel: ctx.stepLabel } : {}),
+      message: ctx.message,
+      severity: ctx.severity,
+      urgency: ctx.urgency,
+      triggeredAt: ctx.triggeredAt,
+    },
+  };
+
+  const url =
+    opsgenie.region === "eu"
+      ? "https://api.eu.opsgenie.com/v2/alerts"
+      : "https://api.opsgenie.com/v2/alerts";
+
+  const res = await fetch(url, {
+    method: "POST",
+    body: JSON.stringify(event),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `GenieKey ${opsgenie.apiKey}`,
+    },
+  });
+  if (!res.ok) {
+    throw new Error(
+      `Failed to send OpsGenie escalation: ${res.status} ${res.statusText}`,
+    );
   }
 };
 

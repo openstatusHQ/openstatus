@@ -1,4 +1,4 @@
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
 
 /**
  * Builds the external-facing path for a page, accounting for routing mode.

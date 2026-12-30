@@ -9,14 +9,14 @@ import {
   EmptyStateDescription,
   EmptyStateMedia,
   EmptyStateTitle,
-} from "@/components/content/empty-state";
+} from "@/components/content/layout/empty-state";
 import {
   Section,
   SectionDescription,
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
 import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 
 /** Placeholder page for a nav item that has not shipped; visits show up as OpenPanel screen views. */

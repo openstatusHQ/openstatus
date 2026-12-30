@@ -1,4 +1,4 @@
-import type { MetricStatus } from "@/components/metric/metric-strip";
+import type { MetricStatus } from "@/components/content/chart/metric-strip";
 import { formatDurationShort } from "@/lib/formatter";
 
 export const HEARTBEAT_WINDOW_DAYS = 30;

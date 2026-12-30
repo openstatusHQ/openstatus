@@ -1,5 +1,9 @@
 import { sendTest as sendWhatsAppTest } from "@openstatus/notification-bird-whatsapp";
 import { sendTestDiscordMessage } from "@openstatus/notification-discord";
+import {
+  TestEmailRateLimitError,
+  sendTest as sendEmailTest,
+} from "@openstatus/notification-emails";
 import { sendTest as sendGoogleChatTest } from "@openstatus/notification-google-chat";
 import { sendTest as sendGrafanaTest } from "@openstatus/notification-grafana-oncall";
 import { sendTest as sendMsTeamsTest } from "@openstatus/notification-ms-teams";
@@ -19,6 +23,7 @@ import {
   invalidNotificationDataError,
   providerNotSupportedError,
   testNotificationFailedError,
+  testNotificationRateLimitedError,
 } from "./errors";
 
 /**
@@ -28,6 +33,7 @@ import {
 export async function sendTestNotification(
   provider: NotificationProvider,
   data: NotificationData | undefined,
+  workspaceId: number,
 ): Promise<{ success: boolean; errorMessage?: string }> {
   if (!data || data.data.case === undefined) {
     throw invalidNotificationDataError("No provider data specified");
@@ -165,8 +171,17 @@ export async function sendTestNotification(
         return { success: true };
       }
 
+      case NotificationProvider.EMAIL: {
+        if (data.data.case !== "email") {
+          throw invalidNotificationDataError(
+            "Expected email data for Email provider",
+          );
+        }
+        await sendEmailTest({ email: data.data.value.email, workspaceId });
+        return { success: true };
+      }
+
       // Providers that don't support test notifications yet
-      case NotificationProvider.EMAIL:
       case NotificationProvider.SMS:
         throw providerNotSupportedError(NotificationProvider[provider]);
 
@@ -174,6 +189,9 @@ export async function sendTestNotification(
         throw providerNotSupportedError("Unknown");
     }
   } catch (error) {
+    if (error instanceof TestEmailRateLimitError) {
+      throw testNotificationRateLimitedError(error.message);
+    }
     if (error instanceof Error && "code" in error) {
       // Re-throw ConnectErrors as-is
       throw error;

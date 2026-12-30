@@ -1,6 +1,7 @@
 import type { Region } from "@openstatus/db/src/schema/constants";
 
-import { wait } from "../utils";
+import { wait } from "@/lib/utils";
+
 import { type RegionChecker, cachedCheckerSchema } from "./utils";
 
 export async function mockCheckRegion(region: Region) {

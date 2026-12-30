@@ -1,6 +1,7 @@
 import path from "node:path";
 
-import { getDocs } from "../docs";
+import { getDocs } from "@/content/docs";
+
 import { type MDXData, getMDXDataFromDir, getMDXDataFromFile } from "./read";
 
 export * from "./schema";

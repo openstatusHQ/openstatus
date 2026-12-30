@@ -265,4 +265,47 @@ describe("registerScopedTool", () => {
       ),
     ).toThrow(/disagrees with annotations.readOnlyHint/);
   });
+
+  test("gives every tool a title, derived from its name when omitted", async () => {
+    const server = makeServer();
+    const ctx = ctxWithScopes(["*"]);
+    const handler = async () => ({
+      content: [{ type: "text" as const, text: "ok" }],
+    });
+    registerScopedTool(
+      server,
+      ctx,
+      "add_incident_note",
+      { scope: "incidents:write", description: "demo", inputSchema: {} },
+      handler,
+    );
+    registerScopedTool(
+      server,
+      ctx,
+      "custom_title",
+      {
+        scope: "read",
+        title: "Custom display name",
+        description: "demo",
+        annotations: { readOnlyHint: true },
+        inputSchema: {},
+      },
+      handler,
+    );
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "0.0.0" });
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+    const { tools } = await client.listTools();
+    const derived = tools.find((t) => t.name === "add_incident_note");
+    expect(derived?.title).toBe("Add incident note");
+    expect(derived?.annotations?.title).toBe("Add incident note");
+    const custom = tools.find((t) => t.name === "custom_title");
+    expect(custom?.title).toBe("Custom display name");
+    expect(custom?.annotations?.title).toBe("Custom display name");
+    await client.close();
+  });
 });

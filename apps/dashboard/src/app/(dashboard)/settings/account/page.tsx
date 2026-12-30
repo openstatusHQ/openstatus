@@ -1,32 +1,38 @@
 "use client";
 
+import { Grid, GridItem } from "@openstatus/ui/components/custom/grid";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Label } from "@openstatus/ui/components/ui/label";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
 
-import { Link } from "@/components/common/link";
-import {
-  Section,
-  SectionGroup,
-  SectionHeader,
-  SectionTitle,
-} from "@/components/content/section";
-import { FormAlertDialog } from "@/components/forms/form-alert-dialog";
+import { Link } from "@/components/common/link/link";
+import { LinkUnderline } from "@/components/common/link/underline";
+import { ThemeToggle } from "@/components/common/theme-toggle";
+import { FormAlertDialog } from "@/components/content/form/alert-dialog";
 import {
   FormCardDescription,
   FormCardFooterInfo,
   FormCardHeader,
   FormCardTitle,
   FormCardUpgrade,
-} from "@/components/forms/form-card";
+} from "@/components/content/form/card";
 import {
   FormCard,
   FormCardContent,
   FormCardFooter,
-} from "@/components/forms/form-card";
-import { ThemeToggle } from "@/components/theme-toggle";
+} from "@/components/content/form/card";
+import { FormFooterAction } from "@/components/content/form/fields";
+import { FormRoot } from "@/components/content/form/layout";
+import {
+  Section,
+  SectionGroup,
+  SectionHeader,
+  SectionTitle,
+} from "@/components/content/layout/section";
+import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { useTRPC } from "@/lib/trpc/client";
 
 export default function Page() {
@@ -54,26 +60,44 @@ export default function Page() {
         <FormCard id="personal-information">
           <FormCardUpgrade />
           <FormCardHeader>
-            <FormCardTitle>Personal Information</FormCardTitle>
+            <FormCardTitle>Personal information</FormCardTitle>
             <FormCardDescription>
               Manage your personal information.
             </FormCardDescription>
           </FormCardHeader>
           <FormCardContent>
-            <form className="grid gap-4 sm:grid-cols-3">
-              <div className="grid gap-1.5 sm:col-span-2">
-                <Label>Name</Label>
-                <Input defaultValue={user?.name ?? undefined} />
-              </div>
-              <div className="grid gap-1.5 sm:col-span-2">
-                <Label>Email</Label>
-                <Input defaultValue={user?.email ?? undefined} />
-              </div>
-            </form>
+            <FormRoot layout="grid-3">
+              <GridItem span={{ sm: "2" }}>
+                <Grid gap="1.5">
+                  <Label htmlFor="account-name">Name</Label>
+                  <Input
+                    id="account-name"
+                    defaultValue={user?.name ?? undefined}
+                  />
+                </Grid>
+              </GridItem>
+              <GridItem span={{ sm: "2" }}>
+                <Grid gap="1.5">
+                  <Label htmlFor="account-email">Email</Label>
+                  <Input
+                    id="account-email"
+                    defaultValue={user?.email ?? undefined}
+                  />
+                </Grid>
+              </GridItem>
+            </FormRoot>
           </FormCardContent>
-          <FormCardFooter className="[&>:last-child]:ml-0">
+          <FormCardFooter justify="start">
             <FormCardFooterInfo>
-              Please contact us if you want to change your email or name.
+              <FormDialogSupportContact
+                defaultValues={{
+                  type: "question",
+                  message: "I'd like to change my name or email to: ",
+                }}
+              >
+                <FormFooterAction>Contact us</FormFooterAction>
+              </FormDialogSupportContact>{" "}
+              if you want to change your email or name.
             </FormCardFooterInfo>
           </FormCardFooter>
         </FormCard>
@@ -84,13 +108,13 @@ export default function Page() {
               Choose your preferred theme.
             </FormCardDescription>
           </FormCardHeader>
-          <FormCardContent className="pb-4">
+          <FormCardContent last>
             <ThemeToggle />
           </FormCardContent>
         </FormCard>
         <FormCard id="delete-account" variant="destructive">
           <FormCardHeader>
-            <FormCardTitle>Delete Account</FormCardTitle>
+            <FormCardTitle>Delete account</FormCardTitle>
             <FormCardDescription>
               This will permanently delete your account and remove you from all
               workspaces. This action cannot be undone.
@@ -98,17 +122,14 @@ export default function Page() {
           </FormCardHeader>
           {isDeleteDisabled ? (
             <FormCardContent>
-              <p className="text-destructive text-sm">
+              <Text as="p" tone="destructive" size="sm">
                 You must cancel your subscription before deleting your account.
                 Go to{" "}
-                <a
-                  href="/settings/billing#usage"
-                  className="font-medium underline underline-offset-4"
-                >
+                <LinkUnderline href="/settings/billing#usage">
                   Billing
-                </a>{" "}
+                </LinkUnderline>{" "}
                 to manage your subscription.
-              </p>
+              </Text>
             </FormCardContent>
           ) : null}
           <FormCardFooter variant="destructive">

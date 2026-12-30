@@ -2,11 +2,11 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Maintenance as MaintenanceIcon } from "@openstatus/icons";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useMutation } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { useState } from "react";
 
-import { ProcessMessage } from "@/components/content/process-message";
+import { ProcessMessage } from "@/components/content/detail/process-message";
 import {
   TimelineActions,
   TimelineActor,
@@ -17,12 +17,13 @@ import {
   TimelineIndicator,
   TimelineItem,
   TimelineTime,
-} from "@/components/content/timeline";
+} from "@/components/content/detail/timeline";
 import { QuickActions } from "@/components/dropdowns/quick-actions";
 import { FormSheetMaintenanceUpdate } from "@/components/forms/maintenance-update/sheet";
 import { distinctEditor } from "@/data/attribution.client";
 import { getActions } from "@/data/maintenances.client";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { formatDateTimeRange } from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { useInvalidateMaintenance } from "./use-invalidate-maintenance";
@@ -70,7 +71,7 @@ export function MaintenanceUpdateTimelineItem({
             </>
           ) : null}
           <TimelineActions>
-            <span>#{index}</span>
+            <Text>#{index}</Text>
             <QuickActions
               actions={getActions({ edit: () => setEditing(true) })}
               deleteAction={
@@ -131,7 +132,7 @@ export function MaintenanceScheduledTimelineItem({
         )}
         <TimelineHighlight>
           {hydrated
-            ? `${format(maintenance.from, "LLL dd, HH:mm")} – ${format(maintenance.to, "LLL dd, HH:mm")}`
+            ? formatDateTimeRange(maintenance.from, maintenance.to)
             : null}
         </TimelineHighlight>
         {maintenance.createdAt ? (

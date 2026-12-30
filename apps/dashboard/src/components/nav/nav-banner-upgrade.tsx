@@ -2,17 +2,18 @@
 
 import { TRIAL_DAYS } from "@openstatus/api/src/router/stripe/trial-config";
 import { allPlans } from "@openstatus/db/src/schema/plan/config";
-import { Clock, Close, Globe, Notification, Team } from "@openstatus/icons";
+import { Clock, Globe, Notification, Team } from "@openstatus/icons";
 import { SlackIcon } from "@openstatus/icons/brand";
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuItem,
-} from "@openstatus/ui/components/ui/sidebar";
+import { Icon } from "@openstatus/ui/components/custom/icon";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { SidebarMenu } from "@openstatus/ui/components/ui/sidebar";
 import { useQuery } from "@tanstack/react-query";
 
+import {
+  SidebarBanner,
+  SidebarBannerHeader,
+  SidebarBannerItem,
+} from "@/components/content/nav/sidebar-nav";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { NavBannerUpgradeAction } from "./nav-banner-upgrade-action";
@@ -37,32 +38,21 @@ export function NavBannerUpgrade({ handleClose }: { handleClose: () => void }) {
   if (!workspace) return null;
 
   return (
-    <SidebarGroup className="bg-background rounded-lg border px-2 py-1.5 group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel className="flex h-7 items-center justify-between pr-0 pl-0">
-        <span>
-          {workspace.trial.eligible
-            ? `Try ${plan.title} free for ${TRIAL_DAYS} days`
-            : `Upgrade to ${plan.title}`}
-        </span>
-        <SidebarMenuAction
-          onClick={handleClose}
-          className="relative top-0 right-0"
-        >
-          <Close className="text-muted-foreground" size={16} />
-        </SidebarMenuAction>
-      </SidebarGroupLabel>
+    <SidebarBanner>
+      <SidebarBannerHeader onClose={handleClose}>
+        {workspace.trial.eligible
+          ? `Try ${plan.title} free for ${TRIAL_DAYS} days`
+          : `Upgrade to ${plan.title}`}
+      </SidebarBannerHeader>
       <SidebarMenu>
         {features.map((feature) => (
-          <SidebarMenuItem
-            key={feature.title}
-            className="flex items-center gap-2 text-sm"
-          >
-            <feature.icon className="text-muted-foreground size-3 shrink-0" />
-            <span>{feature.title}</span>
-          </SidebarMenuItem>
+          <SidebarBannerItem key={feature.title}>
+            <Icon icon={feature.icon} size="3" tone="muted" />
+            <Text>{feature.title}</Text>
+          </SidebarBannerItem>
         ))}
         <NavBannerUpgradeAction trialEligible={workspace.trial.eligible} />
       </SidebarMenu>
-    </SidebarGroup>
+    </SidebarBanner>
   );
 }

@@ -1,9 +1,14 @@
 import type { RouterOutputs } from "@openstatus/api";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@openstatus/icons";
 
-import type { RouteContext } from "../route-context";
-import type { CommandMenuGroup, CommandMenuItem, CommandPage } from "../types";
-import { pageLabel } from "../types";
+import type { RouteContext } from "@/components/command-menu/route-context";
+import type {
+  CommandMenuGroup,
+  CommandMenuItem,
+  CommandPage,
+} from "@/components/command-menu/types";
+import { pageLabel } from "@/components/command-menu/types";
+
 import { incidentScopeGroups } from "./incident-scope";
 import { monitorScopeGroups } from "./monitor-scope";
 import { statusPageScopeGroups } from "./status-page-scope";
@@ -60,8 +65,12 @@ function candidateItems(
 ): CommandMenuItem[] {
   switch (page.type) {
     case "monitor": {
-      const groups = monitorScopeGroups(page);
-      return [...itemsOf(groups, "monitor"), ...itemsOf(groups, "sections")];
+      const groups = monitorScopeGroups({ page, monitors: data.monitors });
+      return [
+        ...itemsOf(groups, "monitor"),
+        ...itemsOf(groups, "actions"),
+        ...itemsOf(groups, "sections"),
+      ];
     }
     case "incident": {
       const groups = incidentScopeGroups({

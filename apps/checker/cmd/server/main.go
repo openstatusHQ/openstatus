@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/handlers"
 
 	"github.com/openstatushq/openstatus/apps/checker/pkg/gcp"
@@ -28,12 +29,12 @@ import (
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 
 	// otelz "go.opentelemetry.io/contrib/bridges/otelzerolog"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otlploghttp "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
-	"go.opentelemetry.io/otel/log/global"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
 func shouldSample(event map[string]any) bool {
@@ -191,26 +192,22 @@ func main() {
 	}()
 
 	// environment variables.
-	var region string
 	cronSecret := env("CRON_SECRET", "")
 	tinyBirdToken := env("TINYBIRD_TOKEN", "")
 	logLevel := env("LOG_LEVEL", "info")
 	cloudProvider := env("CLOUD_PROVIDER", "fly")
 	axiomToken := env("AXIOM_TOKEN", "")
 	axiomDataset := env("AXIOM_DATASET", "dev")
-	switch cloudProvider {
-	case "fly":
-		region = env("FLY_REGION", env("REGION", "local"))
-
-	case "koyeb":
-		region = fmt.Sprintf("koyeb_%s", env("KOYEB_REGION", env("REGION", "local")))
-
-	case "railway":
-		region = fmt.Sprintf("railway_%s", env("RAILWAY_REPLICA_REGION", env("REGION", "local")))
-	default:
-		log.Fatal().Msgf("unsupported cloud provider: %s", cloudProvider)
+	region, err := resolveRegion(cloudProvider)
+	if err != nil {
+		log.Fatal().Err(err).Msg("failed to resolve region")
 	}
 	logger.Configure(logLevel)
+
+	// On unless opted out: this binary runs next to our own services.
+	allowPrivateTargets, _ := strconv.ParseBool(env("ALLOW_PRIVATE_TARGETS", "false"))
+	checker.BlockPrivateTargets(!allowPrivateTargets)
+	log.Info().Bool("allow_private_targets", allowPrivateTargets).Msg("private target guard configured")
 
 	// Define resource with service name, version, and environment
 	res := resource.NewWithAttributes(
@@ -239,9 +236,17 @@ func main() {
 		sdklog.WithResource(res),
 		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
 	)
-	defer logProvider.Shutdown(ctx)
+	defer func() {
+		// ctx is already cancelled by the time main returns; use a fresh bounded
+		// context so final Axiom logs still flush.
+		logShutdownCtx, logShutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer logShutdownCancel()
+		if err := logProvider.Shutdown(logShutdownCtx); err != nil {
+			log.Error().Err(err).Msg("failed to shutdown log provider")
+		}
+	}()
 
-	global.SetLoggerProvider(logProvider)
+	otel.SetLoggerProvider(logProvider)
 	slog.SetDefault(otelslog.NewLogger("openstatus-checker"))
 	httpClient := &http.Client{
 		Timeout: 45 * time.Second,
@@ -287,8 +292,9 @@ func main() {
 	})
 
 	httpServer := &http.Server{
-		Addr:    fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
-		Handler: router,
+		Addr:              fmt.Sprintf("0.0.0.0:%s", env("PORT", "8080")),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	go func() {
@@ -448,6 +454,21 @@ func envInt(key string, fallback int) int {
 	}
 
 	return value
+}
+
+func resolveRegion(cloudProvider string) (string, error) {
+	switch cloudProvider {
+	case "fly":
+		return env("FLY_REGION", env("REGION", "local")), nil
+	case "koyeb":
+		return fmt.Sprintf("koyeb_%s", env("KOYEB_REGION", env("REGION", "local"))), nil
+	case "railway":
+		return fmt.Sprintf("railway_%s", env("RAILWAY_REPLICA_REGION", env("REGION", "local"))), nil
+	case "gcp":
+		return fmt.Sprintf("gcp_%s", env("GCP_REGION", env("REGION", "local"))), nil
+	default:
+		return "", fmt.Errorf("unsupported cloud provider: %s", cloudProvider)
+	}
 }
 
 func env(key, fallback string) string {

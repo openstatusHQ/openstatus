@@ -10,10 +10,13 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
+import { emitEvent } from "../webhook/emit";
 import {
   assertSchedulingWithinPlan,
+  dropStoredRetiredRegions,
   getMonitorInWorkspace,
   monitorAuditSnapshot,
+  pruneRegionStatuses,
   validateNotificationIds,
   validatePrivateLocationIds,
   validateTagIds,
@@ -36,7 +39,6 @@ export async function updateMonitorSchedulingRegions(args: {
   const { ctx } = args;
   requireScope(ctx, "monitors:write");
   const input = UpdateMonitorSchedulingRegionsInput.parse(args.input);
-  assertSchedulingWithinPlan(ctx.workspace.limits, input);
 
   await withTransaction(ctx, async (tx) => {
     const existing = await getMonitorInWorkspace({
@@ -49,6 +51,12 @@ export async function updateMonitorSchedulingRegions(args: {
         "Heartbeat monitors have no regions to schedule",
       );
     }
+    const regions = dropStoredRetiredRegions(input.regions, existing.regions);
+    assertSchedulingWithinPlan(
+      ctx.workspace,
+      { periodicity: input.periodicity, regions },
+      existing.regions,
+    );
 
     const validatedLocations = await validatePrivateLocationIds({
       tx,
@@ -59,13 +67,14 @@ export async function updateMonitorSchedulingRegions(args: {
     const updated = await tx
       .update(monitor)
       .set({
-        regions: input.regions.join(","),
+        regions: regions.join(","),
         periodicity: input.periodicity,
         updatedAt: new Date(),
       })
       .where(eq(monitor.id, existing.id))
       .returning()
       .get();
+    await pruneRegionStatuses({ tx, before: existing, after: updated });
 
     await tx
       .delete(privateLocationToMonitors)
@@ -88,6 +97,10 @@ export async function updateMonitorSchedulingRegions(args: {
       entityId: existing.id,
       before: await monitorAuditSnapshot(existing),
       after: await monitorAuditSnapshot(updated),
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }
@@ -143,6 +156,10 @@ export async function updateMonitorTags(args: {
       before: { tagIds: [...existingTagIds].sort() },
       after: { tagIds: [...validatedTags].sort() },
     });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
+    });
   });
 }
 
@@ -196,6 +213,10 @@ export async function updateMonitorNotifiers(args: {
       entityId: existing.id,
       before: { notificationIds: [...existingNotifierIds].sort() },
       after: { notificationIds: [...validatedNotifiers].sort() },
+    });
+    await emitEvent(tx, ctx, {
+      type: "monitor.updated",
+      data: { monitor: String(existing.id) },
     });
   });
 }

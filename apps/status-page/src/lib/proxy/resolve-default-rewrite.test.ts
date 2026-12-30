@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import type { ResolvedRoute } from "../resolve-route";
+import type { ResolvedRoute } from "@/lib/resolve-route";
+
 import { resolveDefaultRewrite } from "./resolve-default-rewrite";
 
 const hostnameRoute: ResolvedRoute = {

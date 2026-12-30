@@ -13,9 +13,8 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: z.string().min(1),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
     FLY_REGION: z.enum(monitorRegions),
+    GCP_CHECKER_URL: z.url().optional(),
     CRON_SECRET: z.string(),
-    SCREENSHOT_SERVICE_URL: z.string(),
-    QSTASH_TOKEN: z.string(),
     NODE_ENV: z.string().prefault("development"),
     SUPER_ADMIN_TOKEN: z.string(),
     RESEND_API_KEY: z.string(),
@@ -39,6 +38,7 @@ export const env = createEnv({
     API_RATE_LIMIT_WRITES_PER_MINUTE: z.coerce.number().optional(),
     API_RATE_LIMIT_PUBLIC_PER_MINUTE: z.coerce.number().optional(),
     API_RATE_LIMIT_HEARTBEAT_PER_MINUTE: z.coerce.number().optional(),
+    API_RATE_LIMIT_INGEST_PER_MINUTE: z.coerce.number().optional(),
   },
 
   /**

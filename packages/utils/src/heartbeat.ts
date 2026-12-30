@@ -40,3 +40,14 @@ export function statusRegions<R extends string>(monitor: {
     ? [HEARTBEAT_REGION]
     : uniqueRegions(monitor.regions);
 }
+
+/**
+ * A region reports only when its result differs from the status it was sent,
+ * so one without a `monitor_status` row must start at the monitor's status.
+ */
+export function regionResumeStatus<S extends string>(
+  monitorStatus: S,
+  regionStatus: S | null | undefined,
+): S {
+  return regionStatus || monitorStatus;
+}

@@ -1,18 +1,20 @@
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { sections } from "../../../content/sections";
-import { getChangelogPosts } from "../../../content/utils";
-import { JsonLd } from "../../../lib/metadata/json-ld";
-import { getListingMetadata } from "../../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { ContentCategory } from "@/components/content/listing/category";
+import { ContentList } from "@/components/content/listing/list";
+import { Prose } from "@/components/content/prose";
+import { sections } from "@/content/sections";
+import { getChangelogPosts } from "@/content/utils";
+import { getListingMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDItemList,
   getJsonLDOrganization,
   getJsonLDSectionBreadcrumb,
-} from "../../../lib/metadata/structured-data";
-import { ContentCategory } from "../content-category";
-import { ContentList } from "../content-list";
+} from "@/lib/metadata/structured-data";
 
 export const metadata: Metadata = getListingMetadata(sections.changelog);
 
@@ -24,11 +26,11 @@ export default function ChangelogListPage() {
     getJsonLDItemList(allChangelogs, "/changelog"),
   ]);
   return (
-    <div className="prose dark:prose-invert max-w-none">
+    <Prose as="div">
       <JsonLd graph={jsonLDGraph} />
-      <h1>Changelog</h1>
+      <Text as="h1">Changelog</Text>
       <ContentCategory data={allChangelogs} prefix="/changelog" />
-      <p>
+      <Text as="p">
         Get the{" "}
         <Link
           href="https://www.openstatus.dev/changelog/feed.xml"
@@ -36,8 +38,8 @@ export default function ChangelogListPage() {
         >
           RSS feed
         </Link>
-      </p>
+      </Text>
       <ContentList data={allChangelogs} prefix="/changelog" withCategory />
-    </div>
+    </Prose>
   );
 }

@@ -51,6 +51,15 @@ describe("noopFlagSchema", () => {
   });
 });
 
+describe("fetch caching", () => {
+  test("only the two legacy 45d pipes pass Next.js fetch options", () => {
+    const source = readFileSync(join(import.meta.dirname, "client.ts"), "utf8");
+
+    expect(source.match(/\bnext: /g)).toHaveLength(2);
+    expect(source.match(/revalidate: /g)).toHaveLength(2);
+  });
+});
+
 describe("OSTinybird", () => {
   test("no-ops under NODE_ENV=test even when the call site asks for a real client", async () => {
     const tb = new OSTinybird({

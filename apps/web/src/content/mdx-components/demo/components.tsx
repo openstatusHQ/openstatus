@@ -27,8 +27,7 @@ export function ComponentsDemo() {
           {monitors} monitors · {external} external
         </CellDescription>
       </CellHeader>
-      {/* The group block pulls itself out by 12px; pad so it lands on the cell gutter. */}
-      <CellBody className="flex flex-col gap-3 px-7">
+      <CellBody className="flex flex-col gap-3">
         {getGroups().map((group) => (
           <StatusComponentGroup
             key={group.name}

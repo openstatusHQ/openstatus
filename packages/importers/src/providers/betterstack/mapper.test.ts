@@ -410,6 +410,32 @@ describe("mapReportToStatusReport", () => {
     },
   );
 
+  test("uses the report state when no update names a resource", () => {
+    const updates = MOCK_STATUS_UPDATES_REPORT_001.map((update) => ({
+      ...update,
+      attributes: { ...update.attributes, affected_resources: [] },
+    }));
+    const map = (aggregate_state: string | null) =>
+      mapReportToStatusReport(
+        {
+          ...MOCK_STATUS_REPORTS[0],
+          attributes: { ...MOCK_STATUS_REPORTS[0].attributes, aggregate_state },
+        },
+        updates,
+        42,
+      );
+
+    const resolved = map("resolved");
+    expect(resolved.report.status).toBe("resolved");
+    expect(resolved.updates.map((update) => update.status)).toEqual([
+      "investigating",
+      "investigating",
+      "resolved",
+    ]);
+    expect(map("degraded").report.status).toBe("identified");
+    expect(map(null).report.status).toBe("investigating");
+  });
+
   test("maps a resolved report with 3 updates", () => {
     const result = mapReportToStatusReport(
       MOCK_STATUS_REPORTS[0],

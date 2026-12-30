@@ -1,8 +1,9 @@
+import { AppPage, AppPageMain } from "@/components/content/layout/app-page";
 import {
   AppHeader,
   AppHeaderActions,
   AppHeaderContent,
-} from "@/components/nav/app-header";
+} from "@/components/content/nav/app-header";
 import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
@@ -20,17 +21,12 @@ export default async function Layout({
     queryClient.prefetchQuery(trpc.monitorIncident.list.queryOptions()),
     queryClient.prefetchQuery(trpc.statusReport.list.queryOptions({})),
     queryClient.prefetchQuery(trpc.maintenance.list.queryOptions()),
-    queryClient.prefetchQuery(
-      trpc.incident.list.queryOptions({ status: ["open", "mitigated"] }),
-    ),
-    queryClient.prefetchQuery(
-      trpc.incident.list.queryOptions({ status: ["resolved", "canceled"] }),
-    ),
+    queryClient.prefetchQuery(trpc.incident.list.queryOptions()),
   ]);
 
   return (
     <HydrateClient>
-      <div>
+      <AppPage>
         <AppHeader>
           <AppHeaderContent>
             <AppSidebarTrigger />
@@ -40,8 +36,8 @@ export default async function Layout({
             <NavActions />
           </AppHeaderActions>
         </AppHeader>
-        <main className="w-full flex-1">{children}</main>
-      </div>
+        <AppPageMain>{children}</AppPageMain>
+      </AppPage>
     </HydrateClient>
   );
 }

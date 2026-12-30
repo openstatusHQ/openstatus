@@ -67,7 +67,8 @@ function isBlockedIPv6(ip: string): boolean {
 }
 
 function isBlockedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  // A trailing dot is the same fully qualified name ("localhost.")
+  const lower = hostname.toLowerCase().replace(/\.$/, "");
   if (BLOCKED_HOSTNAMES.has(lower)) return true;
 
   // Check if hostname is a raw IP address
@@ -112,15 +113,6 @@ export async function assertSafeUrl(urlString: string): Promise<void> {
 }
 
 const MAX_REDIRECTS = 3;
-
-function isSameService(from: URL, to: URL): boolean {
-  return (
-    to.hostname === from.hostname &&
-    to.port === from.port &&
-    (to.protocol === from.protocol ||
-      (from.protocol === "http:" && to.protocol === "https:"))
-  );
-}
 
 function isSafeRedirect(from: URL, to: URL): boolean {
   return (

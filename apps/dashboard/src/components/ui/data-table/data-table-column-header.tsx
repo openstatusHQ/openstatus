@@ -1,7 +1,7 @@
+import { ChevronDown, ChevronUp } from "@openstatus/icons";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { cn } from "@openstatus/ui/lib/utils";
 import type { Column } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp } from "lucide-react";
 
 interface DataTableColumnHeaderProps<
   TData,
@@ -9,14 +9,17 @@ interface DataTableColumnHeaderProps<
 > extends React.ComponentProps<"button"> {
   column: Column<TData, TValue>;
   title: string;
+  align?: "end";
 }
 
 export function DataTableColumnHeader<TData, TValue>({
   column,
   title,
-  className,
+  align,
+  className: classNameProp,
   ...props
 }: DataTableColumnHeaderProps<TData, TValue>) {
+  const className = cn(align === "end" && "justify-end", classNameProp);
   if (!column.getCanSort()) {
     return <div className={cn(className)}>{title}</div>;
   }

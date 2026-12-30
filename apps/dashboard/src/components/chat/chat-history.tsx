@@ -1,10 +1,17 @@
 "use client";
 
-import { useSidebar } from "@openstatus/ui/components/ui/sidebar";
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 
-import { Link } from "@/components/common/link";
+import {
+  ChatHistoryLabel,
+  ChatHistoryLink,
+  ChatHistoryMore,
+  ChatHistoryPanel,
+} from "@/components/content/chat/chat";
+import { useAppPanel } from "@/components/content/layout/app-panel";
 import { useTRPC } from "@/lib/trpc/client";
 
 const MAX_VISIBLE = 5;
@@ -12,7 +19,7 @@ const MAX_VISIBLE = 5;
 export function ChatHistory() {
   const trpc = useTRPC();
   const { data } = useQuery(trpc.chatSession.list.queryOptions());
-  const { setOpen } = useSidebar();
+  const panel = useAppPanel();
   const sessions = data ?? [];
   const recent = sessions.slice(0, MAX_VISIBLE);
   const extra = Math.max(sessions.length - MAX_VISIBLE, 0);
@@ -20,38 +27,29 @@ export function ChatHistory() {
   if (recent.length === 0) return null;
 
   return (
-    <div className="flex w-full max-w-xl flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground font-mono text-xs tracking-wide uppercase">
-          Recent
-        </span>
-      </div>
-      <ul className="flex flex-col gap-2">
+    <ChatHistoryPanel>
+      <Stack direction="row" align="center" justify="between">
+        <ChatHistoryLabel>Recent</ChatHistoryLabel>
+      </Stack>
+      <Stack as="ul" gap="2">
         {recent.map((s) => (
-          <li key={s.id}>
-            <Link
-              href={`/chat/${s.id}`}
-              className="text-muted-foreground hover:text-foreground flex items-center justify-between gap-3 text-sm"
-            >
-              <span className="truncate">{s.title}</span>
-              <span className="font-commit-mono text-muted-foreground shrink-0 text-xs">
+          <Text as="li" key={s.id}>
+            <ChatHistoryLink href={`/chat/${s.id}`}>
+              <Text truncate>{s.title}</Text>
+              <Text font="commit-mono" tone="muted" size="xs" shrink={false}>
                 {formatDistanceToNow(new Date(s.updatedAt), {
                   addSuffix: true,
                 })}
-              </span>
-            </Link>
-          </li>
+              </Text>
+            </ChatHistoryLink>
+          </Text>
         ))}
-      </ul>
+      </Stack>
       {extra > 0 ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="text-muted-foreground hover:text-foreground self-start font-mono text-xs"
-        >
+        <ChatHistoryMore onClick={() => !panel.open && panel.toggle()}>
           {extra} more {extra === 1 ? "conversation" : "conversations"}
-        </button>
+        </ChatHistoryMore>
       ) : null}
-    </div>
+    </ChatHistoryPanel>
   );
 }

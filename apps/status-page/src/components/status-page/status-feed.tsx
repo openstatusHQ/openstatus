@@ -4,10 +4,10 @@ import { StatusBlankAction } from "@openstatus/ui/components/blocks/status-blank
 import { StatusFeed as BlockStatusFeed } from "@openstatus/ui/components/blocks/status-feed";
 import { useExtracted } from "next-intl";
 
-import { usePathnamePrefix } from "../../hooks/use-pathname-prefix";
-import { Link } from "../common/link";
-import { ProcessMessage } from "../content/process-message";
-import { StatusBlankLink } from "./status-blank";
+import { Link } from "@/components/common/link";
+import { ProcessMessage } from "@/components/content/process-message";
+import { StatusBlankLink } from "@/components/content/status/blank";
+import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 
 const renderMarkdownMessage = (message: string) => (
   <ProcessMessage value={message} />
@@ -37,9 +37,8 @@ export function StatusFeed({
       renderMaintenanceMessage={renderMarkdownMessage}
       renderEvent={(event, content) => (
         <Link
-          variant="unstyled"
+          variant="card"
           href={`${prefix ? `/${prefix}` : ""}/events/${event.type}/${event.data.id}`}
-          className="rounded-lg"
         >
           {content}
         </Link>
@@ -50,7 +49,7 @@ export function StatusFeed({
         </StatusBlankAction>
       }
       footer={
-        <StatusBlankLink className="mx-auto mt-4" href={eventsHref}>
+        <StatusBlankLink placement="footer" href={eventsHref}>
           {t("View events history")}
         </StatusBlankLink>
       }

@@ -12,14 +12,14 @@ import {
 import { useExtracted, useLocale } from "next-intl";
 import { useMemo } from "react";
 
+import { useStatusPage } from "@/components/status-page/floating-button";
 import {
   formatDate,
   formatDateRange,
   formatDateRangeParts,
   formatDateTime,
   formatTimestamp,
-} from "../../lib/formatter";
-import { useStatusPage } from "../status-page/floating-button";
+} from "@/lib/formatter";
 
 /**
  * StatusBlocksProvider
@@ -68,6 +68,11 @@ export function StatusBlocksProvider({
         monitoring: t("Monitoring"),
         identified: t("Identified"),
         investigating: t("Investigating"),
+      },
+      maintenanceStatus: {
+        scheduled: t("Scheduled"),
+        in_progress: t("In progress"),
+        completed: t("Completed"),
       },
       requestStatus: {
         success: t("Normal"),

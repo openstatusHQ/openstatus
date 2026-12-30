@@ -4,11 +4,15 @@ import {
   EntityCard,
   EntityCardContent,
   EntityCardRow,
-} from "@/components/common/entity-card";
+} from "@/components/common/entity-ref/entity-card";
+import {
+  EntityRefFallback,
+  EntityRefHeader,
+  RelativeTime,
+} from "@/components/common/entity-ref/parts";
 import { entityKinds, findById } from "@/data/entity-refs.client";
+import { getPrivateLocationState } from "@/lib/private-location-state";
 import { useTRPC } from "@/lib/trpc/client";
-
-import { EntityRefFallback, EntityRefHeader, RelativeTime } from "../parts";
 
 export function PrivateLocationCard({ id }: { id: number }) {
   const trpc = useTRPC();
@@ -25,6 +29,7 @@ export function PrivateLocationCard({ id }: { id: number }) {
     );
   }
   const { data } = location;
+  const state = getPrivateLocationState(data);
 
   return (
     <EntityCard>
@@ -35,9 +40,10 @@ export function PrivateLocationCard({ id }: { id: number }) {
         {data.name}
       </EntityRefHeader>
       <EntityCardContent>
-        <EntityCardRow label="Status">
-          {data.status === "active" ? "Online" : "Offline"}
-        </EntityCardRow>
+        <EntityCardRow label="Status">{state.label}</EntityCardRow>
+        {state.hint ? (
+          <EntityCardRow label="Next step">{state.hint}</EntityCardRow>
+        ) : null}
         <EntityCardRow label="Monitors">{data.monitors.length}</EntityCardRow>
         <EntityCardRow label="Last seen">
           {data.lastSeenAt ? <RelativeTime date={data.lastSeenAt} /> : "Never"}

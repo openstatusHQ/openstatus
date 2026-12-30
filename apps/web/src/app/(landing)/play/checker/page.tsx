@@ -1,21 +1,22 @@
+import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { Metadata } from "next";
 
-import { CustomMDX } from "../../../../content/mdx";
-import { getToolsPage } from "../../../../content/utils";
-import { mockCheckAllRegions } from "../../../../lib/checker/mock";
-import { getCheckerDataById } from "../../../../lib/checker/utils";
-import { JsonLd } from "../../../../lib/metadata/json-ld";
-import {
-  BASE_URL,
-  getPageMetadata,
-} from "../../../../lib/metadata/shared-metadata";
+import { JsonLd } from "@/components/common/json-ld";
+import { ToolPage, ToolPageLead } from "@/components/content/tool/page";
+import { CustomMDX } from "@/content/mdx";
+import { getToolsPage } from "@/content/utils";
+import { mockCheckAllRegions } from "@/lib/checker/mock";
+import { getCheckerDataById } from "@/lib/checker/utils";
+import { BASE_URL, getPageMetadata } from "@/lib/metadata/shared-metadata";
 import {
   createJsonLDGraph,
   getJsonLDBreadcrumbList,
   getJsonLDFAQPage,
   getJsonLDHowTo,
   getJsonLDWebPage,
-} from "../../../../lib/metadata/structured-data";
+} from "@/lib/metadata/structured-data";
+
 import {
   CheckerProvider,
   DetailsButtonLink,
@@ -78,10 +79,10 @@ export default async function Page(props: {
   ]);
 
   return (
-    <section className="prose dark:prose-invert max-w-none">
+    <ToolPage>
       <JsonLd graph={jsonLDGraph} />
-      <h1>{page.metadata.hero ?? page.metadata.title}</h1>
-      <p className="text-lg">{page.metadata.description}</p>
+      <Text as="h1">{page.metadata.hero ?? page.metadata.title}</Text>
+      <ToolPageLead>{page.metadata.description}</ToolPageLead>
       <CheckerProvider
         defaultValues={data?.checks.sort((a, b) => a.latency - b.latency)}
         defaultUrl={data?.url}
@@ -92,13 +93,13 @@ export default async function Page(props: {
         />
         <ResponseStatus />
         <ResultTable />
-        <div className="flex w-full gap-2">
+        <Stack direction="row" gap="2" fill>
           <ExportToCSVButton />
           <DetailsButtonLink />
-        </div>
+        </Stack>
         <MonitorCta />
       </CheckerProvider>
       <CustomMDX source={page.content} />
-    </section>
+    </ToolPage>
   );
 }

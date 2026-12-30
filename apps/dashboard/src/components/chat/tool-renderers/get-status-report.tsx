@@ -1,28 +1,14 @@
 import type { AgentToolOutput } from "@openstatus/services/agent-tools";
-import { cn } from "@openstatus/ui/lib/utils";
+import { Stack } from "@openstatus/ui/components/custom/stack";
 
 import { EntityRef } from "@/components/common/entity-ref/entity-ref";
-import { TableCellDate } from "@/components/data-table/table-cell-date";
-import { TableCellLink } from "@/components/data-table/table-cell-link";
-import { TableCellNumber } from "@/components/data-table/table-cell-number";
-import { TableCellText } from "@/components/data-table/table-cell-text";
+import { StatusReportStatus } from "@/components/common/status/report-status";
+import { TableCellDate } from "@/components/common/table-cell/date";
+import { TableCellLink } from "@/components/common/table-cell/link";
+import { TableCellNumber } from "@/components/common/table-cell/number";
+import { TableCellText } from "@/components/common/table-cell/text";
+import type { DetailsTableData } from "@/components/common/table/details-table";
 import { entityKinds } from "@/data/entity-refs.client";
-import { colors } from "@/data/status-report-updates.client";
-
-import type { DetailsTableData } from "./details-table";
-
-function Status({ value }: { value: string }) {
-  return (
-    <div
-      className={cn(
-        "font-mono capitalize",
-        colors[value as keyof typeof colors],
-      )}
-    >
-      {value}
-    </div>
-  );
-}
 
 export function getStatusReportDetails(
   output: AgentToolOutput<"get_status_report">,
@@ -47,7 +33,10 @@ export function getStatusReportDetails(
                 <TableCellText value={output.title} />
               ),
           },
-          { label: "Status", value: <Status value={output.status} /> },
+          {
+            label: "Status",
+            value: <StatusReportStatus status={output.status} />,
+          },
           {
             label: "Page",
             value:
@@ -64,13 +53,13 @@ export function getStatusReportDetails(
         rows: output.updates.map((u) => ({
           label: `#${u.id}`,
           value: (
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <Status value={u.status} />
+            <Stack gap="1">
+              <Stack direction="row" align="center" gap="2">
+                <StatusReportStatus status={u.status} />
                 {u.date ? <TableCellDate value={new Date(u.date)} /> : null}
-              </div>
+              </Stack>
               <TableCellText value={u.message} />
-            </div>
+            </Stack>
           ),
         })),
       },

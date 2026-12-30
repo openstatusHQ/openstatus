@@ -1,4 +1,4 @@
-import { Link } from "@/components/common/link";
+import { Link } from "@/components/common/link/link";
 import {
   ActionCard,
   ActionCardDescription,
@@ -12,30 +12,9 @@ import {
   SectionGroup,
   SectionHeader,
   SectionTitle,
-} from "@/components/content/section";
+} from "@/components/content/layout/section";
+import { SETTINGS_TABS } from "@/config/settings";
 
-const settings = [
-  {
-    title: "General",
-    description: "Manage your workspace settings.",
-    href: "/settings/general",
-  },
-  {
-    title: "Billing",
-    description: "Manage your billing information and payment methods.",
-    href: "/settings/billing",
-  },
-  {
-    title: "Account",
-    description: "Manage your account information.",
-    href: "/settings/account",
-  },
-  {
-    title: "Integrations",
-    description: "Connect third-party services to your workspace.",
-    href: "/settings/integrations",
-  },
-];
 export default function Page() {
   return (
     <SectionGroup>
@@ -47,11 +26,11 @@ export default function Page() {
           </SectionDescription>
         </SectionHeader>
         <ActionCardGroup>
-          {settings.map((setting) => (
+          {SETTINGS_TABS.map((setting) => (
             <Link href={setting.href} key={setting.href}>
-              <ActionCard className="h-full w-full">
+              <ActionCard fill>
                 <ActionCardHeader>
-                  <ActionCardTitle>{setting.title}</ActionCardTitle>
+                  <ActionCardTitle>{setting.label}</ActionCardTitle>
                   <ActionCardDescription>
                     {setting.description}
                   </ActionCardDescription>

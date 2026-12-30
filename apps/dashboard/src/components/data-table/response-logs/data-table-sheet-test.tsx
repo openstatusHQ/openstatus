@@ -8,7 +8,7 @@ import {
   DataTableSheetContent,
   DataTableSheetHeader,
   DataTableSheetTitle,
-} from "@/components/data-table/data-table-sheet";
+} from "@/components/common/table/data-table-sheet";
 
 import { DataTableBasics } from "./data-table-basics";
 
@@ -37,9 +37,9 @@ export function DataTableSheetTest({
   return (
     <DataTableSheet defaultOpen>
       {/* NOTE: we are using onCloseAutoFocus to reset with a delay to avoid abrupt closing of the sheet */}
-      <DataTableSheetContent className="sm:max-w-lg" onCloseAutoFocus={onClose}>
-        <DataTableSheetHeader className="px-2">
-          <DataTableSheetTitle>Test Result</DataTableSheetTitle>
+      <DataTableSheetContent width="lg" onCloseAutoFocus={onClose}>
+        <DataTableSheetHeader inset="table">
+          <DataTableSheetTitle>Test result</DataTableSheetTitle>
         </DataTableSheetHeader>
         <DataTableBasics data={_data} />
       </DataTableSheetContent>

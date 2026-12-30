@@ -12,13 +12,12 @@ function isThemeValue(value: string | undefined): value is ThemeValue {
   return value === "light" || value === "dark" || value === "system";
 }
 
-export function ThemeSwitcher({
-  className,
-  ...props
-}: Omit<
-  React.ComponentProps<typeof BlockThemeSwitcher>,
-  "value" | "onValueChange"
->) {
+export function ThemeSwitcher(
+  props: Omit<
+    React.ComponentProps<typeof BlockThemeSwitcher>,
+    "value" | "onValueChange" | "className" | "style"
+  >,
+) {
   const { setTheme, theme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -27,17 +26,12 @@ export function ThemeSwitcher({
   }, []);
 
   if (!mounted) {
-    return <StatusThemeSwitcherSkeleton className={className} />;
+    return <StatusThemeSwitcherSkeleton />;
   }
 
   const value: ThemeValue = isThemeValue(theme) ? theme : "system";
 
   return (
-    <BlockThemeSwitcher
-      value={value}
-      onValueChange={setTheme}
-      className={className}
-      {...props}
-    />
+    <BlockThemeSwitcher value={value} onValueChange={setTheme} {...props} />
   );
 }

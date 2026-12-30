@@ -81,6 +81,7 @@ export const statusReportRouter = createTRPCRouter({
               date: input.date,
               message: input.message,
               incidentId: input.incidentId,
+              notify: input.notifySubscribers ?? false,
             },
           });
         // Notification is a separate, client-driven step
@@ -111,6 +112,7 @@ export const statusReportRouter = createTRPCRouter({
             message: input.message,
             componentImpacts: input.componentImpacts ?? undefined,
             date: input.date,
+            notify: input.notifySubscribers ?? false,
           },
         });
         return {
