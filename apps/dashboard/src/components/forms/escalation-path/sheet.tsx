@@ -68,7 +68,11 @@ export function CreateEscalationPathSheet({
                 definition: templateDefinition(
                   values.template,
                   Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  Number(values.channel),
+                  // the form requires a channel for every slot it shows
+                  [
+                    Number(values.channels[0]),
+                    ...values.channels.slice(1).filter(Boolean).map(Number),
+                  ],
                 ),
               });
               await queryClient.invalidateQueries({

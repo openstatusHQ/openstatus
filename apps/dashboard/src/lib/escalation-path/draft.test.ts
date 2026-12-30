@@ -18,7 +18,9 @@ import {
   setElse,
   setHoursWindow,
   setTrigger,
+  TEMPLATES,
   TEMPLATE_IDS,
+  slotChannels,
   templateDefinition,
   usesAdvanced,
   stepOffsets,
@@ -29,11 +31,11 @@ import {
 import { buildGraph } from "./graph";
 import { conditionText, issueText } from "./text";
 
-const base = () => templateDefinition("once", "Europe/Berlin", 1);
+const base = () => templateDefinition("once", "Europe/Berlin", [1]);
 
 describe("escalation path templates", () => {
   it.each(TEMPLATE_IDS)("%s starts with no issues", (template) => {
-    const draft = templateDefinition(template, "Europe/Berlin", 1);
+    const draft = templateDefinition(template, "Europe/Berlin", [1]);
     expect(draftIssues(draft)).toEqual([]);
     expect(triggerMode(draft)).toBe("any");
     // what the create mutation parses its input with
@@ -42,8 +44,59 @@ describe("escalation path templates", () => {
 
   it("marks the templates that need the advanced steps", () => {
     const uses = (template: (typeof TEMPLATE_IDS)[number]) =>
-      usesAdvanced(templateDefinition(template, "Europe/Berlin", 1));
-    expect(TEMPLATE_IDS.filter(uses)).toEqual(["repeat", "hours"]);
+      usesAdvanced(templateDefinition(template, "Europe/Berlin", [1]));
+    expect(TEMPLATE_IDS.filter(uses)).toEqual(["hours", "severity", "repeat"]);
+  });
+
+  it("gives each slot of a template its own channel, and the first to a slot left out", () => {
+    const targets = (draft: ReturnType<typeof base>) => {
+      const ids: number[] = [];
+      const visit = (steps: typeof draft.steps) => {
+        for (const s of steps) {
+          if (s.type === "notify") {
+            for (const t of s.targets) {
+              if (t.type === "channel") ids.push(t.notificationId);
+            }
+          }
+          if (s.type === "repeat") visit(s.steps);
+          if (s.type === "branch") {
+            for (const c of s.cases) visit(c.then);
+            visit(s.else ?? []);
+          }
+        }
+      };
+      visit(draft.steps);
+      return ids;
+    };
+    for (const template of TEMPLATE_IDS) {
+      const slots = TEMPLATES[template].slots.length;
+      expect(targets(templateDefinition(template, "UTC", [1, 2]))).toEqual(
+        slots === 2 ? [1, 2] : [1],
+      );
+      expect(targets(templateDefinition(template, "UTC", [1]))).toEqual(
+        slots === 2 ? [1, 1] : [1],
+      );
+    }
+  });
+
+  it("starts each slot on a channel of its kind, else on one not taken yet", () => {
+    const slack = { id: 1, provider: "slack" as const };
+    const email = { id: 2, provider: "email" as const };
+    const sms = { id: 3, provider: "sms" as const };
+    const ids = (
+      template: (typeof TEMPLATE_IDS)[number],
+      channels: (typeof slack | typeof email | typeof sms)[],
+    ) => slotChannels(template, channels).map((c) => c?.id);
+    expect(ids("escalate", [email, sms, slack])).toEqual([2, 3]);
+    expect(ids("severity", [email, sms, slack])).toEqual([3, 2]);
+    // no loud channel: the second slot still differs from the first
+    expect(ids("hours", [slack, email])).toEqual([1, 2]);
+    expect(ids("hours", [sms])).toEqual([3, 3]);
+    // two of one kind: a slot that fell back does not take the other's pick
+    expect(ids("severity", [slack, email])).toEqual([1, 2]);
+    expect(ids("escalate", [sms, { ...sms, id: 4 }])).toEqual([3, 4]);
+    expect(ids("once", [sms, slack])).toEqual([3]);
+    expect(ids("escalate", [])).toEqual([undefined, undefined]);
   });
 
   it("starts a new notify step on the channels the path already notifies", () => {
@@ -305,9 +358,9 @@ describe("the end of a nested list", () => {
 });
 
 describe("escalation path working hours", () => {
-  it("only the template that waits for hours starts with them", () => {
+  it("only the template that routes by hours starts with them", () => {
     const withHours = TEMPLATE_IDS.filter(
-      (t) => templateDefinition(t, "Europe/Berlin", 1).workingHours,
+      (t) => templateDefinition(t, "Europe/Berlin", [1]).workingHours,
     );
     expect(withHours).toEqual(["hours"]);
   });
@@ -345,7 +398,7 @@ describe("escalation path working hours", () => {
   });
 
   it("adds a window on the days that have none, and never removes the last", () => {
-    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    const draft = templateDefinition("hours", "Europe/Berlin", [1]);
     const added = addHoursWindow(draft, "business");
     expect(added.workingHours?.business?.windows).toEqual([
       {
@@ -364,7 +417,7 @@ describe("escalation path working hours", () => {
   });
 
   it("sets the zone on the hours that have their own, else on the path", () => {
-    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    const draft = templateDefinition("hours", "Europe/Berlin", [1]);
     const path = setHoursTimezone(draft, "business", "Asia/Tokyo");
     expect(path.timezone).toBe("Asia/Tokyo");
     expect(path.workingHours?.business?.timezone).toBeUndefined();
@@ -386,7 +439,7 @@ describe("escalation path working hours", () => {
 
   it("changes one window and keeps the rest", () => {
     const draft = {
-      ...templateDefinition("hours", "Europe/Berlin", 1),
+      ...templateDefinition("hours", "Europe/Berlin", [1]),
       workingHours: {
         business: {
           timezone: "America/New_York",
@@ -412,7 +465,7 @@ describe("escalation path working hours", () => {
   });
 
   it("drops a change that leaves no day or no time", () => {
-    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    const draft = templateDefinition("hours", "Europe/Berlin", [1]);
     expect(setHoursWindow(draft, "business", 0, { days: [] })).toBe(draft);
     expect(setHoursWindow(draft, "business", 0, { start: "" })).toBe(draft);
     expect(setHoursWindow(draft, "nope", 0, { start: "08:00" })).toBe(draft);
@@ -420,7 +473,7 @@ describe("escalation path working hours", () => {
 
   it("reports hours that start and end at the same time", () => {
     const draft = setHoursWindow(
-      templateDefinition("hours", "Europe/Berlin", 1),
+      templateDefinition("hours", "Europe/Berlin", [1]),
       "business",
       0,
       { end: "09:00" },

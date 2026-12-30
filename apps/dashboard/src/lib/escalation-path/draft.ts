@@ -1,3 +1,4 @@
+import type { NotificationProvider } from "@openstatus/db/src/schema";
 import {
   type Condition,
   type NormalizedBranchCase,
@@ -295,52 +296,148 @@ export function newCase(draft: Draft, earlier: Case[] = []): Case {
   };
 }
 
-export const TEMPLATE_IDS = ["escalate", "repeat", "hours", "once"] as const;
+export const TEMPLATE_IDS = [
+  "escalate",
+  "hours",
+  "severity",
+  "repeat",
+  "once",
+] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
+/**
+ * How hard a channel is to miss. A template asks for a kind, never a
+ * provider, so it works with whatever channels a workspace has.
+ */
+export type ChannelKind = "quiet" | "loud";
+
+/** Chat and mail are read when someone looks; the rest ring a phone. */
+export const CHANNEL_KIND: Record<NotificationProvider, ChannelKind> = {
+  discord: "quiet",
+  email: "quiet",
+  "google-chat": "quiet",
+  "ms-teams": "quiet",
+  slack: "quiet",
+  telegram: "quiet",
+  webhook: "quiet",
+  "grafana-oncall": "loud",
+  ntfy: "loud",
+  opsgenie: "loud",
+  pagerduty: "loud",
+  sms: "loud",
+  whatsapp: "loud",
+};
+
+/** A channel a template asks for: what it is for, and the kind that suits it. */
+export type TemplateSlot = { label: string; kind?: ChannelKind };
+
 /** What a new path can start as. The first is the default. */
-export const TEMPLATES: Record<TemplateId, { label: string; hint: string }> = {
+export const TEMPLATES: Record<
+  TemplateId,
+  { label: string; hint: string; slots: TemplateSlot[] }
+> = {
   escalate: {
-    label: "Notify, then escalate",
-    hint: "Notify, wait 5 minutes for an acknowledgement, then notify again.",
+    label: "Escalate if unacknowledged",
+    hint: "Notify one channel, wait 5 minutes for an acknowledgement, then notify another.",
+    slots: [
+      { label: "Notify first", kind: "quiet" },
+      { label: "If nobody acknowledges", kind: "loud" },
+    ],
+  },
+  hours: {
+    label: "Route by working hours",
+    hint: "One channel during working hours, another outside them.",
+    slots: [
+      { label: "During working hours", kind: "quiet" },
+      { label: "Outside working hours", kind: "loud" },
+    ],
+  },
+  severity: {
+    label: "Route by severity",
+    hint: "Critical alerts go to one channel, the rest to another.",
+    slots: [
+      { label: "Critical alerts", kind: "loud" },
+      { label: "Everything else", kind: "quiet" },
+    ],
   },
   repeat: {
     label: "Notify until acknowledged",
     hint: "Notify every 5 minutes, up to 3 times.",
-  },
-  hours: {
-    label: "Hold for working hours",
-    hint: "Critical alerts notify at once. The rest wait until working hours begin.",
+    slots: [{ label: "Channel" }],
   },
   once: {
     label: "Notify once",
     hint: "Send the alert and stop.",
+    slots: [{ label: "Channel" }],
   },
 };
 
 /**
- * A new path from a template. Every notify step starts on `channelId`, since
- * the engine rejects a step that notifies nobody; working hours are defined
- * so every step type is on offer.
+ * The channel each slot of a template starts on: one of its kind, else one
+ * no earlier slot took, else the first. A workspace without the kind
+ * still gets a path that notifies, and can change the channel.
+ */
+export function slotChannels<
+  T extends { id: number; provider: NotificationProvider },
+>(template: TemplateId, channels: T[]): (T | undefined)[] {
+  const taken: T[] = [];
+  return TEMPLATES[template].slots.map((slot) => {
+    const fits = (c: T) => slot.kind && CHANNEL_KIND[c.provider] === slot.kind;
+    const free = (c: T) => !taken.includes(c);
+    const channel =
+      channels.find((c) => fits(c) && free(c)) ??
+      channels.find(fits) ??
+      channels.find(free) ??
+      channels[0];
+    if (channel) taken.push(channel);
+    return channel;
+  });
+}
+
+/**
+ * A new path from a template, with one channel per slot of the template; a
+ * slot left out takes the first. Every notify step has a channel, since the
+ * engine rejects a step that notifies nobody.
  */
 export function templateDefinition(
   template: TemplateId,
   timezone: string,
-  channelId: number,
+  channelIds: [number, ...number[]],
 ): Draft {
-  const notify = {
+  const notify = (slot: number) => ({
     type: "notify" as const,
     urgency: "high" as const,
-    targets: [{ type: "channel" as const, notificationId: channelId }],
-  };
+    targets: [
+      {
+        type: "channel" as const,
+        notificationId: channelIds[slot] ?? channelIds[0],
+      },
+    ],
+  });
   const wait = { type: "wait" as const, duration: "5m" };
   const steps = {
-    once: [notify],
-    escalate: [notify, wait, notify],
+    once: [notify(0)],
+    escalate: [notify(0), wait, notify(1)],
     repeat: [
-      { type: "repeat" as const, maxIterations: 3, steps: [notify, wait] },
+      { type: "repeat" as const, maxIterations: 3, steps: [notify(0), wait] },
     ],
     hours: [
+      {
+        type: "branch" as const,
+        cases: [
+          {
+            when: {
+              type: "working_hours" as const,
+              workingHours: HOURS_NAME,
+            },
+            // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
+            then: [notify(0)],
+          },
+        ],
+        else: [notify(1)],
+      },
+    ],
+    severity: [
       {
         type: "branch" as const,
         cases: [
@@ -352,17 +449,10 @@ export function templateDefinition(
               value: ["critical"],
             },
             // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
-            then: [notify],
+            then: [notify(0)],
           },
         ],
-        else: [
-          {
-            type: "wait_until" as const,
-            workingHours: HOURS_NAME,
-            maxWait: "12h",
-          },
-          notify,
-        ],
+        else: [notify(1)],
       },
     ],
   }[template];
