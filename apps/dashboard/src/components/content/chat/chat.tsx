@@ -8,12 +8,18 @@ import { cn } from "@openstatus/ui/lib/utils";
 
 import { Link } from "@/components/common/link/link";
 import { Note } from "@/components/common/note/note";
+import { AppPageMain } from "@/components/content/layout/app-page";
 import {
   Section,
   SectionGroup,
   SectionHeader,
 } from "@/components/content/layout/section";
 
+/**
+ * `ChatBody`, then what stays put below it (`ChatBanner`, `ChatComposer`).
+ * From md up only the body scrolls, so its scrollbar ends at the composer;
+ * below, the document scrolls and the composer sticks to the bottom.
+ */
 export function ChatLayout({
   className,
   ...props
@@ -21,7 +27,24 @@ export function ChatLayout({
   return (
     <div
       data-slot="chat-layout"
-      className={cn("flex min-h-[calc(100svh-3.5rem)] flex-col", className)}
+      data-app-panel-moves
+      // takes the panel's offset for the body and the composer together
+      className={cn(
+        "min-h-app-below-header flex min-w-0 flex-1 flex-col md:min-h-0 xl:mr-(--app-panel-offset)",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ChatBody({
+  className,
+  ...props
+}: React.ComponentProps<typeof AppPageMain>) {
+  return (
+    <AppPageMain
+      className={cn("flex flex-col xl:mr-0", className)}
       {...props}
     />
   );
@@ -35,7 +58,8 @@ export function ChatEmpty({
     <div
       data-slot="chat-empty"
       className={cn(
-        "flex flex-1 flex-col items-center justify-center gap-10 p-6",
+        // no side padding: the intro's own px-4 sets the edge, as in the thread
+        "flex flex-1 flex-col items-center justify-center gap-10 py-6",
         className,
       )}
       {...props}
@@ -81,7 +105,7 @@ export function ChatCrash({
   return (
     <div
       data-slot="chat-crash"
-      className={cn("mx-auto max-w-3xl p-6 text-sm", className)}
+      className={cn("mx-auto max-w-3xl px-4 py-6 text-sm", className)}
       {...props}
     >
       <div className="bg-destructive/10 text-destructive rounded-md border p-4">
@@ -100,12 +124,17 @@ export function ChatComposer({
     <div
       data-slot="chat-composer"
       className={cn(
-        "bg-background sticky bottom-0 z-10 border-t px-3 pt-3 pb-2",
+        "bg-background sticky bottom-0 z-10 border-t pt-3 pb-2 md:static",
+        // the same gutter as the body, so both center on one axis
+        "md:[scrollbar-gutter:stable] md:overflow-hidden",
         className,
       )}
       {...props}
     >
-      <div className="mx-auto flex max-w-3xl flex-col gap-1">{children}</div>
+      {/* px-4 inside the max width, like the thread and the intro: one edge */}
+      <div className="mx-auto flex max-w-3xl flex-col gap-1 px-4">
+        {children}
+      </div>
     </div>
   );
 }
@@ -143,7 +172,7 @@ export function ChatHistoryPanel({
   return (
     <div
       data-slot="chat-history"
-      className={cn("flex w-full max-w-xl flex-col gap-2", className)}
+      className={cn("flex w-full max-w-xl flex-col gap-2 px-4", className)}
       {...props}
     />
   );

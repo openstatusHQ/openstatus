@@ -18,6 +18,14 @@ describe("isFeatureEnabled", () => {
       isFeatureEnabled({ id: 987654321 }, feature, new Set([feature])),
     ).toBe(true);
   });
+
+  test("gcp-regions is enabled for workspace 1 only by default", () => {
+    expect(isFeatureEnabled({ id: 1 }, "gcp-regions", none)).toBe(true);
+    expect(isFeatureEnabled({ id: 2 }, "gcp-regions", none)).toBe(false);
+    expect(
+      isFeatureEnabled({ id: 2 }, "gcp-regions", new Set(["gcp-regions"])),
+    ).toBe(true);
+  });
 });
 
 describe("requireFeature", () => {

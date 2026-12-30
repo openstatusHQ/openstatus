@@ -67,7 +67,7 @@ export function Client() {
     <SectionGroup>
       <Section id="slack-agent">
         <SectionHeader>
-          <SectionTitle>Slack Agent</SectionTitle>
+          <SectionTitle>Slack agent</SectionTitle>
           <SectionDescription>
             Use our Slack agent to manage your status pages and incidents.{" "}
             <Link

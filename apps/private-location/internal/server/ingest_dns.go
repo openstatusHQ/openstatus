@@ -88,7 +88,7 @@ func (h *privateLocationHandler) IngestDNS(ctx context.Context, req *connect.Req
 		ErrorMessage:  req.Msg.Message,
 	}
 
-	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceDNS, ic.Region.ID)
+	h.sendEventAndUpdateLastSeen(ctx, data, tinybird.DatasourceDNS, ic.Region)
 
 	h.forwardStatusUpdate(ctx, ic, statusUpdateInput{
 		RequestStatus: data.RequestStatus,

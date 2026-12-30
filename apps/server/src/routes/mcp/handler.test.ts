@@ -167,6 +167,7 @@ describe("MCP transport", () => {
       "add_status_report_update",
       "approve_postmortem",
       "create_component_group",
+      "create_environment_variable",
       "create_maintenance",
       "create_monitor",
       "create_playbook",
@@ -193,6 +194,7 @@ describe("MCP transport", () => {
       "get_status_report",
       "get_workspace",
       "list_audit_logs",
+      "list_environment_variables",
       "list_event_types",
       "list_events",
       "list_incidents",
@@ -216,6 +218,7 @@ describe("MCP transport", () => {
       "set_incident_status",
       "submit_feedback",
       "update_component_group",
+      "update_environment_variable",
       "update_incident",
       "update_maintenance",
       "update_maintenance_update",
@@ -304,9 +307,15 @@ describe("MCP transport", () => {
       body.result as {
         tools: {
           name: string;
+          title?: string;
           description?: string;
           inputSchema?: object;
           outputSchema?: object;
+          annotations?: {
+            title?: string;
+            readOnlyHint?: boolean;
+            destructiveHint?: boolean;
+          };
         }[];
       }
     ).tools;
@@ -315,6 +324,15 @@ describe("MCP transport", () => {
       expect(tool.description?.length ?? 0).toBeGreaterThan(40);
       expect(tool.inputSchema).toBeDefined();
       expect(tool.outputSchema).toBeDefined();
+      // Claude Connectors Directory requirement: every tool carries a
+      // title and a readOnlyHint or destructiveHint.
+      expect(tool.title?.length ?? 0, tool.name).toBeGreaterThan(0);
+      expect(tool.annotations?.title, tool.name).toBe(tool.title);
+      expect(
+        tool.annotations?.readOnlyHint !== undefined ||
+          tool.annotations?.destructiveHint !== undefined,
+        tool.name,
+      ).toBe(true);
     }
   });
 });
@@ -569,6 +587,9 @@ const ANY_TOOLS = [
 const AUDIT_TOOLS = ["get_audit_log", "list_audit_logs"];
 
 const OTHER_GROUP_TOOLS = [
+  "create_environment_variable",
+  "list_environment_variables",
+  "update_environment_variable",
   "get_monitor",
   "get_monitor_status",
   "get_monitor_summary",
@@ -629,6 +650,9 @@ describe("MCP transport — group scopes", () => {
       for (const name of ["list_monitors", "get_monitor", "get_monitor_status"])
         expect(names).toContain(name);
       expect(names).not.toContain("create_monitor");
+      expect(names).toContain("list_environment_variables");
+      expect(names).not.toContain("create_environment_variable");
+      expect(names).not.toContain("update_environment_variable");
       for (const name of INCIDENT_GROUP_TOOLS)
         expect(names).not.toContain(name);
       for (const tool of tools) {

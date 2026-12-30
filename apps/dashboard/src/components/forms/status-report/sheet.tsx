@@ -2,7 +2,6 @@
 
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Separator } from "@openstatus/ui/components/ui/separator";
-import { useState } from "react";
 
 import type { OptionListItem } from "@/components/content/form/option-list";
 import {
@@ -20,6 +19,7 @@ import {
   FormStatusReport,
   type FormValues,
 } from "@/components/forms/status-report/form";
+import { useControllableOpen } from "@/hooks/use-controllable-open";
 
 export function FormSheetStatusReport({
   children,
@@ -37,12 +37,10 @@ export function FormSheetStatusReport({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
+  const [open, setOpen] = useControllableOpen({
+    open: controlledOpen,
+    onOpenChange,
+  });
 
   return (
     <FormSheetWithDirtyProtection open={open} onOpenChange={setOpen}>
@@ -51,7 +49,7 @@ export function FormSheetStatusReport({
       ) : null}
       <FormSheetContent width="lg">
         <FormSheetHeader>
-          <FormSheetTitle>Status Report</FormSheetTitle>
+          <FormSheetTitle>Status report</FormSheetTitle>
           <FormSheetDescription>
             Configure and update the status of your report.
           </FormSheetDescription>

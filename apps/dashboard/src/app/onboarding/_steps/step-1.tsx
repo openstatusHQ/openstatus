@@ -1,7 +1,7 @@
 "use client";
 
 import { Next } from "@openstatus/icons";
-import { AVAILABLE_REGIONS } from "@openstatus/regions";
+import { AVAILABLE_REGIONS, regionDict } from "@openstatus/regions";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMemo } from "react";
@@ -32,7 +32,9 @@ import { checkResultToResponseLog } from "@/components/onboarding/checks-table-a
 import type { useStreamChecks } from "@/components/onboarding/use-stream-checks";
 import { exampleChecks } from "@/data/onboarding-checks";
 
-const TOTAL_REGIONS = AVAILABLE_REGIONS.length;
+const NON_GCP_REGIONS = AVAILABLE_REGIONS.filter(
+  (r) => regionDict[r].provider !== "gcp",
+).length;
 
 export function Step1({
   stepperSteps,
@@ -42,6 +44,7 @@ export function Step1({
   monitorData,
   checkResults,
   isStreaming,
+  gcpEnabled = false,
   onSubmit,
   onSkip,
   onContinue,
@@ -54,11 +57,13 @@ export function Step1({
   monitorData: OnboardingMonitor | undefined;
   checkResults: ReturnType<typeof useStreamChecks>["results"];
   isStreaming: boolean;
+  gcpEnabled?: boolean;
   onSubmit: (values: { url: string }) => Promise<void>;
   onSkip: () => void;
   onContinue: () => void;
   onRetryChecks: () => void;
 }) {
+  const totalRegions = gcpEnabled ? AVAILABLE_REGIONS.length : NON_GCP_REGIONS;
   const isLocked = monitorStatus === "completed" && !!monitorData;
   // Drop error-state probes and zero-status successes — those rows are
   // noise (timeouts, auth misses, regions our checker can't currently
@@ -88,7 +93,7 @@ export function Step1({
         <OnboardingStepper steps={stepperSteps} />
         <OnboardingStepHeader>
           <OnboardingStepTitle>
-            Check your URL from {TOTAL_REGIONS} regions
+            Check your URL from {totalRegions} regions
           </OnboardingStepTitle>
           <OnboardingStepDescription>
             Drop in your API or website. We&apos;ll run a real check from every
@@ -130,13 +135,13 @@ export function Step1({
         </OnboardingActions>
       </OnboardingFormColumn>
       <OnboardingResultColumn>
-        <OnboardingResultHeading>Global Checks</OnboardingResultHeading>
+        <OnboardingResultHeading>Global checks</OnboardingResultHeading>
         {!isLocked ? (
           <ChecksPreviewPlaceholder />
         ) : (
           <OnboardingChecksTable
             rows={checksRows}
-            totalRegions={TOTAL_REGIONS}
+            totalRegions={totalRegions}
             isStreaming={isStreaming}
             allFailed={allFailed}
             url={monitorData?.url}

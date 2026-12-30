@@ -1,4 +1,5 @@
 import { ChatBanner } from "@/components/content/chat/chat";
+import { formatTime } from "@/lib/formatter";
 
 type Props = {
   error: Error;
@@ -23,9 +24,6 @@ function formatResetSuffix(message: string): string {
   if (!match) return "";
   const resetAt = new Date(match[1]);
   if (Number.isNaN(resetAt.getTime())) return "";
-  const time = resetAt.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatTime(resetAt);
   return ` — try again at ${time}`;
 }

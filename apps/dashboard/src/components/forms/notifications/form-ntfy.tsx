@@ -145,7 +145,7 @@ export function FormNtfy({
               <FormItem>
                 <FormLabel>Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="My Notifier" {...field} />
+                  <Input placeholder="My notifier" {...field} />
                 </FormControl>
                 <FormMessage />
                 <FormDescription>
@@ -191,7 +191,7 @@ export function FormNtfy({
             name="data.token"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Bearer Token</FormLabel>
+                <FormLabel>Bearer token</FormLabel>
                 <FormControl>
                   <Input placeholder="tk_iloveopenstatus" {...field} />
                 </FormControl>
@@ -209,7 +209,7 @@ export function FormNtfy({
               type="button"
               onClick={testAction}
             >
-              Send Test
+              Send test
             </Button>
           </Stack>
         </FormCardContent>

@@ -185,7 +185,7 @@ export function FormGeneral({
                 <FormCardItem span="sm:2">
                   <FormLabel>Title</FormLabel>
                   <FormControl>
-                    <Input placeholder="My Status Page" {...field} />
+                    <Input placeholder="My status page" {...field} />
                   </FormControl>
                   <FormMessage />
                   <FormDescription>
@@ -287,7 +287,7 @@ export function FormGeneral({
             />
           </FormCardContent>
           <FormCardFooter>
-            <Button type="submit" disabled={isPending || disabled}>
+            <Button size="sm" type="submit" disabled={isPending || disabled}>
               {isPending ? "Submitting..." : "Submit"}
             </Button>
           </FormCardFooter>

@@ -16,6 +16,7 @@ RUN \
     --mount=type=bind,target=apps/server/package.json,source=apps/server/package.json \
     --mount=type=bind,target=packages/analytics/package.json,source=packages/analytics/package.json \
     --mount=type=bind,target=packages/db/package.json,source=packages/db/package.json \
+    --mount=type=bind,target=packages/escalation/package.json,source=packages/escalation/package.json \
     --mount=type=bind,target=packages/proto/package.json,source=packages/proto/package.json \
     --mount=type=bind,target=packages/emails/package.json,source=packages/emails/package.json \
     --mount=type=bind,target=packages/notifications/base/package.json,source=packages/notifications/base/package.json \
@@ -47,6 +48,7 @@ RUN \
     --mount=type=bind,target=packages/services/package.json,source=packages/services/package.json \
     --mount=type=bind,target=packages/outbox/package.json,source=packages/outbox/package.json \
     --mount=type=bind,target=packages/webhook/package.json,source=packages/webhook/package.json \
+    --mount=type=bind,target=packages/alert-adapter/package.json,source=packages/alert-adapter/package.json \
     --mount=type=bind,target=packages/importers/package.json,source=packages/importers/package.json \
     --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     <<EOF

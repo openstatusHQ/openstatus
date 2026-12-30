@@ -69,6 +69,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...FREE_FLY_REGIONS],
       "private-locations": false,
       "slack-agent": false,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   starter: {
@@ -81,7 +83,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
     },
     addons: {
       "email-domain-protection": {
-        title: "Magic Link (Auth)",
+        title: "Magic link (auth)",
         description:
           "Only allow user with a given email domain to access the status page.",
         price: {
@@ -90,7 +92,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "ip-restriction": {
-        title: "IP Restriction",
+        title: "IP restriction",
         description:
           "Restrict status page access to specific IPv4 CIDR ranges.",
         price: {
@@ -99,7 +101,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "white-label": {
-        title: "White Label",
+        title: "White label",
         description:
           "Remove the 'powered by openstatus.dev' footer from your status pages.",
         price: {
@@ -108,7 +110,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "custom-theme": {
-        title: "Custom Theme",
+        title: "Custom theme",
         description: "Customize your status page colors and appearance.",
         price: {
           USD: 20,
@@ -116,7 +118,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "status-pages": {
-        title: "Status Pages",
+        title: "Status pages",
         description: "Create and manage status pages for your workspace.",
         price: {
           USD: 20,
@@ -124,7 +126,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       monitors: {
-        title: "Monitor Pack",
+        title: "Monitor pack",
         description: "Add 10 monitors to your workspace.",
         price: {
           USD: 15,
@@ -132,7 +134,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       sso: {
-        title: "SAML Single Sign-On",
+        title: "SAML single sign-on",
         description:
           "Let your team sign in through your identity provider with SAML SSO.",
         price: {
@@ -181,6 +183,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": false,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   team: {
@@ -193,7 +197,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
     },
     addons: {
       "email-domain-protection": {
-        title: "Magic Link (Auth)",
+        title: "Magic link (auth)",
         description:
           "Only allow user with a given email domain to access the status page.",
         price: {
@@ -202,7 +206,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "ip-restriction": {
-        title: "IP Restriction",
+        title: "IP restriction",
         description:
           "Restrict status page access to specific IPv4 CIDR ranges.",
         price: {
@@ -211,7 +215,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "white-label": {
-        title: "White Label",
+        title: "White label",
         description:
           "Remove the 'powered by openstatus.dev' footer from your status pages.",
         price: {
@@ -220,7 +224,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       "status-pages": {
-        title: "Status Pages",
+        title: "Status pages",
         description: "Create and manage status pages for your workspace.",
         price: {
           USD: 20,
@@ -228,7 +232,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       monitors: {
-        title: "Monitor Pack",
+        title: "Monitor pack",
         description: "Add 10 monitors to your workspace.",
         price: {
           USD: 15,
@@ -236,7 +240,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       sso: {
-        title: "SAML Single Sign-On",
+        title: "SAML single sign-on",
         description:
           "Let your team sign in through your identity provider with SAML SSO.",
         price: {
@@ -285,6 +289,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": true,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
   scale: {
@@ -297,7 +303,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
     },
     addons: {
       "status-pages": {
-        title: "Status Pages",
+        title: "Status pages",
         description: "Create and manage status pages for your workspace.",
         price: {
           USD: 20,
@@ -305,7 +311,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       monitors: {
-        title: "Monitor Pack",
+        title: "Monitor pack",
         description: "Add 10 monitors to your workspace.",
         price: {
           USD: 15,
@@ -313,7 +319,7 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
         },
       },
       sso: {
-        title: "SAML Single Sign-On",
+        title: "SAML single sign-on",
         description:
           "Let your team sign in through your identity provider with SAML SSO.",
         price: {
@@ -362,6 +368,8 @@ export const allPlans: Record<WorkspacePlan, PlanConfig> = {
       regions: [...AVAILABLE_REGIONS],
       "private-locations": true,
       "slack-agent": true,
+      "webhook-endpoints": 10,
+      "environment-variables": 100,
     },
   },
 };

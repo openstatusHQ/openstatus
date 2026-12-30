@@ -27,7 +27,7 @@ export function NavActions() {
     edit: () => router.push(`/status-pages/${id}/edit`),
     "copy-id": async () => {
       await navigator.clipboard.writeText(id);
-      toast.success("Status Page ID copied to clipboard");
+      toast.success("Status page ID copied to clipboard");
     },
   });
 
@@ -37,12 +37,12 @@ export function NavActions() {
     <AppPageActions>
       <NavFeedback />
       <AppPageAction
-        label="View Page"
+        label="View page"
         icon={Globe}
         href={getPageUrl(statusPage)}
       />
       {/* no delete up here: on a nested page the bar belongs to the parent */}
-      <QuickActions actions={actions} />
+      <QuickActions actions={actions} aria-label="Status page actions" />
     </AppPageActions>
   );
 }

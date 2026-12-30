@@ -49,7 +49,7 @@ import {
 } from "@openstatus/ui/components/ui/tooltip";
 import { isTRPCClientError } from "@trpc/client";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { type UseFormReturn, useForm } from "react-hook-form";
+import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -536,7 +536,7 @@ export function FormComponents({
                   type="button"
                   onClick={handleAddGroup}
                 >
-                  Add Component Group
+                  Add component group
                 </Button>
                 <FormField
                   control={form.control}
@@ -547,7 +547,7 @@ export function FormComponents({
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <ComponentEditorAddButton>
-                            Add Component
+                            Add component
                           </ComponentEditorAddButton>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
@@ -570,12 +570,12 @@ export function FormComponents({
                               }}
                             >
                               <Icon icon={Unlinked} tone="muted" />
-                              Add Static Component
+                              Add static component
                             </DropdownMenuItem>
                             <DropdownMenuSub>
                               <ComponentEditorSubTrigger>
                                 <Icon icon={Linked} tone="muted" />
-                                Add Monitor Component
+                                Add monitor component
                               </ComponentEditorSubTrigger>
                               <ComponentEditorSubContent>
                                 <Command>
@@ -644,7 +644,7 @@ export function FormComponents({
                             </DropdownMenuSub>
                             <DropdownMenuItem disabled>
                               <Icon icon={Plug} tone="muted" />
-                              Add Third-Party Component
+                              Add third-party component
                             </DropdownMenuItem>
                           </DropdownMenuGroup>
                         </DropdownMenuContent>
@@ -728,7 +728,7 @@ export function FormComponents({
                 </Link>
                 .
               </FormCardFooterInfo>
-              <Button type="submit" disabled={isPending}>
+              <Button size="sm" type="submit" disabled={isPending}>
                 {isPending ? "Submitting..." : "Submit"}
               </Button>
             </FormCardFooter>
@@ -751,6 +751,29 @@ interface ComponentRowProps {
   onDelete: (componentId: number) => void;
   /** The form field name prefix, e.g. "components.0" or "groups.0.components.1" */
   fieldNamePrefix?: string;
+}
+
+/** Asks by the name as typed, which the row's own data does not follow. */
+function DeleteDialogTitle({
+  kind,
+  name,
+  form,
+  fieldNamePrefix,
+}: Pick<ComponentRowProps, "form" | "fieldNamePrefix"> & {
+  kind: "component" | "group";
+  name: string;
+}) {
+  const typed = useWatch({
+    control: form.control,
+    name: `${fieldNamePrefix}.name` as "components.0.name",
+    disabled: !fieldNamePrefix,
+  });
+  const label = (typed ?? name).trim();
+  return (
+    <AlertDialogTitle>
+      {label ? `Delete ${kind} “${label}”?` : `Delete this ${kind}?`}
+    </AlertDialogTitle>
+  );
 }
 
 function ComponentVisibility({
@@ -869,7 +892,7 @@ function ComponentRow({
             {component.monitor.name}
           </ComponentEditorSource>
         ) : (
-          <ComponentEditorSource>Static Component</ComponentEditorSource>
+          <ComponentEditorSource>Static component</ComponentEditorSource>
         )}
       </ComponentEditorCell>
       <ComponentEditorCell kind="actions">
@@ -892,11 +915,16 @@ function ComponentRow({
         </ComponentEditorCellStart>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <ComponentEditorDeleteButton />
+            <ComponentEditorDeleteButton aria-label="Delete component" />
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+              <DeleteDialogTitle
+                kind="component"
+                name={component.name}
+                form={form}
+                fieldNamePrefix={fieldNamePrefix}
+              />
               <AlertDialogDescription>
                 Once saved, this will unlink the component from attached status
                 reports and maintenances.
@@ -1031,7 +1059,7 @@ function ComponentGroupRow({
               <ComponentEditorField>
                 <FormLabelHidden>Group name</FormLabelHidden>
                 <FormControl>
-                  <ComponentEditorInput placeholder="Group Name" {...field} />
+                  <ComponentEditorInput placeholder="Group name" {...field} />
                 </FormControl>
                 <FormMessage />
               </ComponentEditorField>
@@ -1048,7 +1076,7 @@ function ComponentGroupRow({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <ComponentEditorAddButton>
-                    Add Component
+                    Add component
                   </ComponentEditorAddButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
@@ -1074,12 +1102,12 @@ function ComponentGroupRow({
                       }}
                     >
                       <Icon icon={Unlinked} tone="muted" />
-                      Add Static Component
+                      Add static component
                     </DropdownMenuItem>
                     <DropdownMenuSub>
                       <ComponentEditorSubTrigger>
                         <Icon icon={Linked} tone="muted" />
-                        Add Monitor Component
+                        Add monitor component
                       </ComponentEditorSubTrigger>
                       <ComponentEditorSubContent>
                         <Command>
@@ -1142,7 +1170,7 @@ function ComponentGroupRow({
                     </DropdownMenuSub>
                     <DropdownMenuItem disabled>
                       <Icon icon={Plug} tone="muted" />
-                      Add Third-Party Component
+                      Add third-party component
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
@@ -1173,6 +1201,7 @@ function ComponentGroupRow({
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <ComponentEditorDeleteButton
+                aria-label="Delete group"
                 // NOTE: delete directly if no components are in the group
                 {...(data.length === 0
                   ? { onClick: () => onDeleteGroup(group.id) }
@@ -1181,7 +1210,12 @@ function ComponentGroupRow({
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <DeleteDialogTitle
+                  kind="group"
+                  name={group.name}
+                  form={form}
+                  fieldNamePrefix={`groups.${groupIndex}`}
+                />
                 <AlertDialogDescription>
                   Once saved, this will delete all components in the group and
                   unlink them from attached status reports and maintenances.

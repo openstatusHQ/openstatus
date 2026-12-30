@@ -31,15 +31,15 @@ export function DataTableRowDetails({ row }: { row: AuditLog }) {
           <RowDetailsSection>
             <RowDetailsTitle>Entry</RowDetailsTitle>
             <RowDetailsList>
-              <CopyRow label="Entity Type" value={row.entityType} />
+              <CopyRow label="Entity type" value={row.entityType} />
               <CopyRow label="Entity ID" value={row.entityId} />
-              <CopyRow label="Actor Type" value={row.actorType} />
+              <CopyRow label="Actor type" value={row.actorType} />
               <CopyRow label="Actor ID" value={row.actorId} />
               {row.user?.name ? (
-                <CopyRow label="User Name" value={row.user.name} />
+                <CopyRow label="User name" value={row.user.name} />
               ) : null}
               {row.user?.email ? (
-                <CopyRow label="User Email" value={row.user.email} />
+                <CopyRow label="User email" value={row.user.email} />
               ) : null}
             </RowDetailsList>
           </RowDetailsSection>

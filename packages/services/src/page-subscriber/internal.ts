@@ -7,6 +7,7 @@ import {
   selectPageSubscriberSchema,
   selectWorkspaceSchema,
 } from "@openstatus/db/src/schema";
+import { assertSafeUrl } from "@openstatus/utils";
 
 import { emitAudit } from "../audit";
 import {
@@ -222,4 +223,20 @@ export async function unsubscribeSubscribersScopedOnlyToComponents(args: {
     }
   }
   return existing.length;
+}
+
+/**
+ * `assertSafeUrl` throws a plain `Error`, which the adapters map to an
+ * internal error. Rethrow it as a `ValidationError` so the caller sees why
+ * the webhook URL was rejected.
+ */
+export async function assertSafeWebhookUrl(url: string): Promise<void> {
+  try {
+    await assertSafeUrl(url);
+  } catch (err) {
+    throw new ValidationError(
+      err instanceof Error ? err.message : "Invalid webhook URL",
+      err,
+    );
+  }
 }

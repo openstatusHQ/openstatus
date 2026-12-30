@@ -191,6 +191,27 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.status_page.v1.StatusPageService/CreatePageSubscription": {
     event: Events.SubscribePage,
   },
+  "openstatus.status_page.v1.StatusPageService/AddMonitorComponent": {
+    event: Events.CreatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/AddStaticComponent": {
+    event: Events.CreatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/UpdateComponent": {
+    event: Events.UpdatePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/RemoveComponent": {
+    event: Events.DeletePageComponent,
+  },
+  "openstatus.status_page.v1.StatusPageService/CreateComponentGroup": {
+    event: Events.CreatePageComponentGroup,
+  },
+  "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup": {
+    event: Events.UpdatePageComponentGroup,
+  },
+  "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup": {
+    event: Events.DeletePageComponentGroup,
+  },
 
   // MaintenanceService
   "openstatus.maintenance.v1.MaintenanceService/CreateMaintenance": {
@@ -211,6 +232,14 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.maintenance.v1.MaintenanceService/DeleteMaintenanceUpdate": {
     event: Events.DeleteMaintenanceUpdate,
   },
+
+  // EnvironmentVariableService
+  "openstatus.environment_variable.v1.EnvironmentVariableService/CreateEnvironmentVariable":
+    { event: Events.CreateEnvironmentVariable },
+  "openstatus.environment_variable.v1.EnvironmentVariableService/UpdateEnvironmentVariable":
+    { event: Events.UpdateEnvironmentVariable },
+  "openstatus.environment_variable.v1.EnvironmentVariableService/DeleteEnvironmentVariable":
+    { event: Events.DeleteEnvironmentVariable },
 
   // PlaybookService
   "openstatus.playbook.v1.PlaybookService/CreatePlaybook": {
@@ -318,13 +347,6 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
 export const RPC_UNTRACKED_METHODS = new Set([
   "openstatus.incident.v1.IncidentService/UnlinkStatusReport",
   "openstatus.monitor.v1.MonitorService/TriggerMonitor",
-  "openstatus.status_page.v1.StatusPageService/AddMonitorComponent",
-  "openstatus.status_page.v1.StatusPageService/AddStaticComponent",
-  "openstatus.status_page.v1.StatusPageService/UpdateComponent",
-  "openstatus.status_page.v1.StatusPageService/RemoveComponent",
-  "openstatus.status_page.v1.StatusPageService/CreateComponentGroup",
-  "openstatus.status_page.v1.StatusPageService/UpdateComponentGroup",
-  "openstatus.status_page.v1.StatusPageService/DeleteComponentGroup",
   "openstatus.status_page.v1.StatusPageService/UnsubscribeFromPage",
 ]);
 

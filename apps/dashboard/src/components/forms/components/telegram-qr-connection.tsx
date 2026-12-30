@@ -52,7 +52,7 @@ export function TelegramQRConnection({
           showDescription={false}
         />
         <Button type="button" variant="outline" size="sm" onClick={onReset}>
-          {isGroup ? "Reset Group ID" : "Add Group"}
+          {isGroup ? "Reset group ID" : "Add group"}
         </Button>
       </Stack>
     );
@@ -64,7 +64,7 @@ export function TelegramQRConnection({
       <Stack gap="2">
         {/* Show read-only private chat info */}
         <Stack gap="2">
-          <Label>Private Chat ID</Label>
+          <Label>Private chat ID</Label>
           <ReadOnlyInput value={privateChatId} />
           {userName && (
             <FormSuccessMessage>

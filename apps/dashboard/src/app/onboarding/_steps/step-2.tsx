@@ -117,7 +117,7 @@ export function Step2({
         </OnboardingActions>
       </OnboardingFormColumn>
       <OnboardingResultColumn>
-        <OnboardingResultHeading>Status Page Preview</OnboardingResultHeading>
+        <OnboardingResultHeading>Status page preview</OnboardingResultHeading>
         <OnboardingPreviewFrame>
           <OnboardingStatusPagePreview
             slug={

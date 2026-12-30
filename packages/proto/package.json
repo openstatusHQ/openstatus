@@ -45,6 +45,10 @@
       "import": "./gen/ts/openstatus/playbook/v1/index.ts",
       "types": "./gen/ts/openstatus/playbook/v1/index.ts"
     },
+    "./environment_variable/v1": {
+      "import": "./gen/ts/openstatus/environment_variable/v1/index.ts",
+      "types": "./gen/ts/openstatus/environment_variable/v1/index.ts"
+    },
     "./event/v1": {
       "import": "./gen/ts/openstatus/event/v1/index.ts",
       "types": "./gen/ts/openstatus/event/v1/index.ts"

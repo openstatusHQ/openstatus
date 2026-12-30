@@ -91,7 +91,7 @@ export function UpgradeDialog(
             {title ??
               (canTrial
                 ? `Try Starter free for ${TRIAL_DAYS} days`
-                : "Upgrade Workspace")}
+                : "Upgrade workspace")}
           </DialogTitle>
           <DialogDescription>
             {canTrial

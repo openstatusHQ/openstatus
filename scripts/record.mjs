@@ -40,9 +40,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { loadPlaywright } from "./playwright.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tutorialsDir = join(repo, "scripts", "tutorials");
@@ -129,18 +130,6 @@ const scale = positive("scale", remotion ? 2 : 1);
 const showCursor = !remotion && !flags["no-cursor"];
 const fps = 30;
 const out = resolve(flags.out ?? ".recordings");
-
-// The repo pins playwright in apps/screenshot-service; a global install also works.
-async function loadPlaywright() {
-  try {
-    return await import("playwright");
-  } catch {
-    const req = createRequire(
-      join(repo, "apps/screenshot-service/package.json"),
-    );
-    return req("playwright");
-  }
-}
 
 async function sql(statements) {
   const res = await fetch(db, {

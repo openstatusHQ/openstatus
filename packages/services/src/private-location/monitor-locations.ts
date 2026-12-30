@@ -1,6 +1,7 @@
 import { and, db as defaultDb, eq, inArray, isNull } from "@openstatus/db";
 import type { MonitorStatus } from "@openstatus/db/src/schema";
 import {
+  monitor,
   privateLocation,
   privateLocationMonitorStatus,
   privateLocationToMonitors,
@@ -10,26 +11,36 @@ import type { DB } from "../context";
 
 // No workspace filter: the private-location ingest holds only the ids it was sent.
 
-/** The location's name when it is attached to the monitor, else undefined. */
-export async function findPrivateLocationAttachment(args: {
+/** The monitor; `locationName` is null when the location is not attached to it. */
+export async function findMonitorAtLocation(args: {
   monitorId: number;
   privateLocationId: number;
   db?: DB;
-}): Promise<{ name: string } | undefined> {
+}) {
   return (args.db ?? defaultDb)
-    .select({ name: privateLocation.name })
-    .from(privateLocationToMonitors)
-    .innerJoin(
-      privateLocation,
-      eq(privateLocation.id, privateLocationToMonitors.privateLocationId),
-    )
-    .where(
+    .select({
+      id: monitor.id,
+      workspaceId: monitor.workspaceId,
+      status: monitor.status,
+      active: monitor.active,
+      regions: monitor.regions,
+      deletedAt: monitor.deletedAt,
+      locationName: privateLocation.name,
+    })
+    .from(monitor)
+    .leftJoin(
+      privateLocationToMonitors,
       and(
-        eq(privateLocationToMonitors.monitorId, args.monitorId),
+        eq(privateLocationToMonitors.monitorId, monitor.id),
         eq(privateLocationToMonitors.privateLocationId, args.privateLocationId),
         isNull(privateLocationToMonitors.deletedAt),
       ),
     )
+    .leftJoin(
+      privateLocation,
+      eq(privateLocation.id, privateLocationToMonitors.privateLocationId),
+    )
+    .where(eq(monitor.id, args.monitorId))
     .get();
 }
 

@@ -43,7 +43,7 @@ export function Client() {
     <SectionGroup>
       <Section id="create-status-page">
         <SectionHeader>
-          <SectionTitle>Create Status Page</SectionTitle>
+          <SectionTitle>Create status page</SectionTitle>
         </SectionHeader>
         <FormGeneral
           disabled={isPending}

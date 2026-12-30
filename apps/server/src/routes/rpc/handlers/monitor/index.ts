@@ -24,11 +24,13 @@ import {
   NotFoundError,
   ValidationError,
 } from "@openstatus/services";
+import { loadVariablesForDispatch } from "@openstatus/services/environment-variable";
 import {
   type MonitorTimeRange,
   type UpdateMonitorConfigInput,
   createMonitor,
   deleteMonitor,
+  getCheckerTarget,
   getHeartbeatState,
   getMonitorRow,
   getMonitorStatus,
@@ -44,13 +46,17 @@ import {
   triggerMonitorRun,
   updateMonitorConfig,
 } from "@openstatus/services/monitor";
-import { regionResumeStatus } from "@openstatus/utils";
+import {
+  monitorHasVariable,
+  regionResumeStatus,
+  resolveCheckerMonitorForDispatch,
+} from "@openstatus/utils";
 
 import { env } from "../../../../env";
 import {
+  getCheckerPath,
   getCheckerPayload,
   getCheckerTimeout,
-  getCheckerUrl,
 } from "../../../../libs/checker";
 import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
 import { type RpcContext, getRpcContext } from "../../interceptors";
@@ -805,31 +811,58 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
       toConnectError(err);
     }
 
-    const row = run.monitor;
-    const url = getCheckerUrl(row);
+    let row = run.monitor;
+    if (monitorHasVariable(run.monitor)) {
+      const resolved = resolveCheckerMonitorForDispatch(
+        run.monitor,
+        (
+          await loadVariablesForDispatch({
+            workspaceIds: [rpcCtx.workspace.id],
+          })
+        ).get(rpcCtx.workspace.id),
+      );
+      if (resolved.refusedUrl) {
+        logger.warn(
+          "Environment variables point a monitor's url at a refused target",
+          { monitorId: run.monitor.id, workspaceId: rpcCtx.workspace.id },
+        );
+      }
+      row = resolved.monitor;
+    }
+    const checkerPath = getCheckerPath(row);
     const timeout = getCheckerTimeout(row);
 
     // Trigger checks for each region in parallel. The run is already recorded
     // (and the quota spent), so one unreachable region must not fail the call
     // and invite a retry that spends it again.
     const results = await Promise.allSettled(
-      row.regions.map((region) => {
+      row.regions.map(async (region) => {
         const status = regionResumeStatus(
           row.status,
           run.regionStatus.get(region),
         );
         const payload = getCheckerPayload(row, status);
+        const { endpoint, regionHeader } = getCheckerTarget(
+          region,
+          checkerPath,
+          { gcpBaseUrl: env.GCP_CHECKER_URL },
+        );
 
-        return fetch(url, {
+        const res = await fetch(endpoint, {
           headers: {
             "Content-Type": "application/json",
-            "fly-prefer-region": region,
+            ...regionHeader,
             Authorization: `Basic ${env.CRON_SECRET}`,
           },
           method: "POST",
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(timeout),
         });
+        await res.body?.cancel();
+        if (!res.ok) {
+          throw new Error(`Checker returned HTTP ${res.status}`);
+        }
+        return res;
       }),
     );
 

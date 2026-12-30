@@ -12,7 +12,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 
-import { redactHeartbeatToken } from "@/libs/heartbeat/capture";
+import { redactPathTokens } from "@/libs/redact-path";
 
 const logger = getLogger("api-server");
 export class OpenStatusApiError extends HTTPException {
@@ -91,7 +91,7 @@ export function handleError(err: Error, c: Context): Response {
       stack: err.stack,
     },
     method: c.req.method,
-    url: redactHeartbeatToken(c.req.url),
+    url: redactPathTokens(c.req.url),
   });
   c.get("sentry").captureException(err);
 

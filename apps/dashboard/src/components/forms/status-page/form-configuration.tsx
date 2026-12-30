@@ -31,6 +31,7 @@ import {
   SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { Switch } from "@openstatus/ui/components/ui/switch";
 import { isTRPCClientError } from "@trpc/client";
 import NextLink from "next/link";
 import { parseAsStringLiteral, useQueryStates } from "nuqs";
@@ -117,9 +118,7 @@ export function FormConfiguration({
   const watchConfigurationValue = form.watch(
     "configuration.value",
   ) as (typeof pageCheckCardValues)[number];
-  const watchConfigurationUptime = form.watch("configuration.uptime") as
-    | "true"
-    | "false";
+  const watchConfigurationUptime = form.watch("configuration.uptime");
   const mode = uptimeModeOf(watchConfigurationType, watchConfigurationValue);
   const savedMode = uptimeModeOf(
     String(defaultValues?.configuration.type),
@@ -138,7 +137,8 @@ export function FormConfiguration({
         form.setValue("configuration.value", "requests");
       }
       form.setValue("configuration.type", "absolute");
-      if (!watchConfigurationUptime) {
+      // the saved value is a boolean, and `false` is a choice
+      if (watchConfigurationUptime == null) {
         form.setValue("configuration.uptime", "true");
       }
     }
@@ -177,7 +177,7 @@ export function FormConfiguration({
         >
           <FormCard id="components-configuration">
             <FormCardHeader>
-              <FormCardTitle>Components Configuration</FormCardTitle>
+              <FormCardTitle>Components configuration</FormCardTitle>
               <FormCardDescription>
                 Configure which data should be shown for your components.
               </FormCardDescription>
@@ -296,23 +296,15 @@ export function FormConfiguration({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Show uptime percentage</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={String(field.value ?? true)}
-                    >
-                      <FormControl>
-                        <SelectTriggerFull>
-                          <SelectValue placeholder="Select a type" />
-                        </SelectTriggerFull>
-                      </FormControl>
-                      <SelectContent>
-                        {["true", "false"].map((type) => (
-                          <SelectItem key={type} value={type}>
-                            <Text transform="capitalize">{type}</Text>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      {/* the field is the string the page config stores */}
+                      <Switch
+                        checked={String(field.value ?? true) === "true"}
+                        onCheckedChange={(checked) =>
+                          field.onChange(String(checked))
+                        }
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -325,7 +317,7 @@ export function FormConfiguration({
                     <FormLabel>History</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={String(field.value ?? 45)}
+                      value={String(field.value ?? 45)}
                     >
                       <FormControl>
                         <SelectTriggerFull>
@@ -358,12 +350,12 @@ export function FormConfiguration({
                 .
               </FormCardFooterInfo>
               <Stack direction="row" align="center" gap="2">
-                <Button type="button" variant="ghost" asChild>
+                <Button size="sm" type="button" variant="ghost" asChild>
                   <NextLink href={configLink} rel="noreferrer" target="_blank">
                     View and configure status page <ArrowUpRight />
                   </NextLink>
                 </Button>
-                <Button type="submit" disabled={isPending}>
+                <Button size="sm" type="submit" disabled={isPending}>
                   {isPending ? "Submitting..." : "Submit"}
                 </Button>
               </Stack>
@@ -456,7 +448,7 @@ function FormConfigurationDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContentScroll>
         <DialogHeader>
-          <DialogTitle>Status Page Configuration</DialogTitle>
+          <DialogTitle>Status page configuration</DialogTitle>
           <DialogDescription>
             Do you want to update the status page based on the configured
             settings? You can always change the settings later.

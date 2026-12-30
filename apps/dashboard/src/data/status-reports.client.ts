@@ -45,7 +45,7 @@ export const actions = [
   },
   {
     id: "view-report",
-    label: "View Report",
+    label: "View report",
     icon: Show,
     variant: "default" as const,
   },

@@ -24,7 +24,7 @@ import {
 import type { DropdownMenuContentProps } from "@radix-ui/react-dropdown-menu";
 import { isTRPCClientError } from "@trpc/client";
 import type * as React from "react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import {
@@ -72,6 +72,7 @@ export function QuickActions({
   const [value, setValue] = useState("");
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const handleDelete = async () => {
     startTransition(async () => {
@@ -114,7 +115,7 @@ export function QuickActions({
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild ref={triggerRef}>
           {children ?? <QuickActionsTrigger {...props} />}
         </DropdownMenuTrigger>
         <QuickActionsContent align={align} side={side}>
@@ -148,9 +149,12 @@ export function QuickActions({
       </DropdownMenu>
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
-          // NOTE: bug where the body is not clickable after closing the alert dialog
+          // The dialog's own trigger is a menu item that is gone by now, and the
+          // menu leaves pointer-events: none on the body; return focus to the
+          // menu trigger by hand instead.
           event.preventDefault();
           document.body.style.pointerEvents = "";
+          triggerRef.current?.focus();
         }}
       >
         <AlertDialogHeader>

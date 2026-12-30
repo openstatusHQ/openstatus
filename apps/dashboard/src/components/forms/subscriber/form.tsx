@@ -313,7 +313,7 @@ export function FormSubscriber({
             <FormCardSeparator />
             <FormCardContent>
               <FormItem>
-                <FormLabel>Request Headers</FormLabel>
+                <FormLabel>Request headers</FormLabel>
                 <FormDescription>
                   Custom headers to include in every webhook request.
                 </FormDescription>
@@ -361,7 +361,7 @@ export function FormSubscriber({
                     onClick={() => append({ key: "", value: "" })}
                   >
                     <Add />
-                    Add Header
+                    Add header
                   </Button>
                 </Stack>
                 <FormMessage />
@@ -376,7 +376,7 @@ export function FormSubscriber({
             name="componentIds"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Page Components</FormLabel>
+                <FormLabel>Page components</FormLabel>
                 <FormDescription>
                   Leave empty to notify for the entire page. Select components
                   to only notify on matching reports.

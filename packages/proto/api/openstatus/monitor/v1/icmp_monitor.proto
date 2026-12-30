@@ -67,7 +67,7 @@ message ICMPMonitor {
 
   // Geographic regions to run checks from.
   repeated Region regions = 11 [(buf.validate.field).repeated = {
-    max_items: 28
+    max_items: 43
     items: {
       enum: {
         not_in: [0]

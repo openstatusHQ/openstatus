@@ -559,6 +559,44 @@ describe("list / get", () => {
   });
 });
 
+describe("listMaintenances totalSize", () => {
+  test.each([
+    { name: "a short page", total: 3, limit: 10, offset: 1, length: 2 },
+    { name: "a full page", total: 3, limit: 1, offset: 1, length: 1 },
+    {
+      name: "an offset past the end",
+      total: 3,
+      limit: 10,
+      offset: 5,
+      length: 0,
+    },
+    { name: "an empty list", total: 0, limit: 10, offset: 0, length: 0 },
+  ])("$name reports the true total", async (page) => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      for (let i = 0; i < page.total; i++) {
+        await createMaintenance({
+          ctx,
+          input: {
+            title: `${TEST_PREFIX}-total-${i}`,
+            message: "m",
+            ...futureRange(),
+            pageId: testPageId,
+            pageComponentIds: [],
+          },
+        });
+      }
+
+      const { items, totalSize } = await listMaintenances({
+        ctx,
+        input: { limit: page.limit, offset: page.offset, order: "desc" },
+      });
+      expect(items).toHaveLength(page.length);
+      expect(totalSize).toBe(page.total);
+    });
+  });
+});
+
 describe("notifyMaintenance", () => {
   test("throws when the announcement belongs to another workspace", async () => {
     await withTestTransaction(async (tx) => {

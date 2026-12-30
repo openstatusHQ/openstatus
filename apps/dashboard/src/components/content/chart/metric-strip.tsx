@@ -26,7 +26,9 @@ export function MetricStrip({
     <div
       data-slot="metric-strip"
       className={cn(
-        "bg-border text-card-foreground @container grid gap-px overflow-hidden rounded-lg border",
+        // `bg-clip-padding`: the fill draws the gaps between cells, not a second
+        // layer under the border, which a translucent `--border` would double
+        "bg-border text-card-foreground @container grid gap-px overflow-hidden rounded-lg border bg-clip-padding",
         className,
       )}
       {...props}

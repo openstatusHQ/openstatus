@@ -16,6 +16,7 @@ RUN \
     --mount=type=bind,target=apps/workflows/package.json,source=apps/workflows/package.json \
     --mount=type=bind,target=packages/assertions/package.json,source=packages/assertions/package.json \
     --mount=type=bind,target=packages/db/package.json,source=packages/db/package.json \
+    --mount=type=bind,target=packages/escalation/package.json,source=packages/escalation/package.json \
     --mount=type=bind,target=packages/emails/package.json,source=packages/emails/package.json \
     --mount=type=bind,target=packages/notifications/base/package.json,source=packages/notifications/base/package.json \
     --mount=type=bind,target=packages/notifications/discord/package.json,source=packages/notifications/discord/package.json \
@@ -36,6 +37,7 @@ RUN \
     --mount=type=bind,target=packages/services/package.json,source=packages/services/package.json \
     --mount=type=bind,target=packages/outbox/package.json,source=packages/outbox/package.json \
     --mount=type=bind,target=packages/webhook/package.json,source=packages/webhook/package.json \
+    --mount=type=bind,target=packages/alert-adapter/package.json,source=packages/alert-adapter/package.json \
     --mount=type=bind,target=packages/subscriptions/package.json,source=packages/subscriptions/package.json \
     --mount=type=bind,target=packages/utils/package.json,source=packages/utils/package.json \
     --mount=type=bind,target=packages/tsconfig/package.json,source=packages/tsconfig/package.json \

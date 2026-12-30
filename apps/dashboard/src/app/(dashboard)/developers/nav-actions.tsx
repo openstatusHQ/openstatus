@@ -20,7 +20,7 @@ export function NavActions() {
   return (
     <AppPageActions>
       <NavFeedback />
-      <AppPageAction label="View Documentation" icon={Docs} href={docs} />
+      <AppPageAction label="View documentation" icon={Docs} href={docs} />
     </AppPageActions>
   );
 }

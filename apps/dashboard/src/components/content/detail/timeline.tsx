@@ -111,6 +111,9 @@ export function TimelineHeader({
       data-slot="timeline-header"
       className={cn(
         "text-muted-foreground flex min-h-5 min-w-0 flex-wrap items-center gap-y-1 text-sm",
+        // a 22px status chip lays out at the row's 20px, so a card is as
+        // tall with one as without
+        "*:data-[slot=badge]:-my-px",
         // compact rows read as one sentence, so the gap is a word space;
         // cards space avatar, badge and time more generously
         "gap-x-1.5 in-data-[slot=timeline-card]:gap-x-2",

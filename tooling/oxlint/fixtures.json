@@ -9,6 +9,7 @@
     "openstatus/services-verbs-require-scope": "error",
     "openstatus/no-db-barrel-in-client": "error",
     "openstatus/no-text-link-as-child": "error",
+    "openstatus/no-query-seed": "error",
     "openstatus/services-scope-matches-folder": "error",
     "openstatus/services-audit-on-tx": "error",
     "openstatus/trpc-input-is-named-schema": "error",

@@ -36,7 +36,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export const metadata: Metadata = {
-  title: "Sign In",
+  title: "Sign in",
   description:
     "Sign in to openstatus. Monitor your services and keep your users informed.",
   robots: {
@@ -57,7 +57,7 @@ export default async function Page(props: {
   return (
     <AuthPanel>
       <AuthPanelHeader>
-        <AuthPanelTitle>Sign In</AuthPanelTitle>
+        <AuthPanelTitle>Sign in</AuthPanelTitle>
         <AuthPanelDescription>
           Get started now. No credit card required.
         </AuthPanelDescription>
@@ -118,11 +118,11 @@ export default async function Page(props: {
       <AuthPanelNote>
         By clicking continue, you agree to our{" "}
         <AuthPanelNoteLink href="https://openstatus.dev/legal/terms">
-          Terms of Service
+          Terms of service
         </AuthPanelNoteLink>{" "}
         and{" "}
         <AuthPanelNoteLink href="https://openstatus.dev/legal/privacy">
-          Privacy Policy
+          Privacy policy
         </AuthPanelNoteLink>
         .
       </AuthPanelNote>

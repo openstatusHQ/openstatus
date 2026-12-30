@@ -99,10 +99,20 @@ export const columns: ColumnDef<Subscriber>[] = [
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Text size="xs">{components.length} components</Text>
+            <Text size="xs">
+              {components.length}{" "}
+              {components.length === 1 ? "component" : "components"}
+            </Text>
           </TooltipTrigger>
           <TooltipContent>
-            {components.map((c) => c.name).join(", ")}
+            <Stack>
+              {components.slice(0, 10).map((c) => (
+                <Text key={c.id}>{c.name}</Text>
+              ))}
+              {components.length > 10 ? (
+                <Text>+{components.length - 10} more</Text>
+              ) : null}
+            </Stack>
           </TooltipContent>
         </Tooltip>
       );
@@ -136,7 +146,7 @@ export const columns: ColumnDef<Subscriber>[] = [
   },
   {
     accessorKey: "createdAt",
-    header: "Created At",
+    header: "Created at",
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {

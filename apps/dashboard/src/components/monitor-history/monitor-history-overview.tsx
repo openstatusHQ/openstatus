@@ -241,6 +241,8 @@ export function MonitorHistoryOverview({
 }) {
   const selected = months.find((m) => m.key === month) ?? months[0];
   const index = months.indexOf(selected);
+  // the table reads left to right in time: oldest first, the latest by Total
+  const columns = months.toReversed();
   // the month in progress drops out of the URL
   const setSelected = (key: string) =>
     onMonthChange(key === months[0]?.key ? null : key);
@@ -290,7 +292,6 @@ export function MonitorHistoryOverview({
   const emptyChecks = selected?.[emptySource];
   const today = now.toISOString().slice(0, 10);
   const oldest = months.at(-1);
-  const periodStart = oldest ? `${oldest.key}-01` : today;
   const durations =
     source === "outages" && selected
       ? outageDurations(selected.incidents)
@@ -359,10 +360,10 @@ export function MonitorHistoryOverview({
         <TableHeader>
           <MonthTableRow>
             <MonthTableHead name>Measure</MonthTableHead>
-            {months.map((m, i) => {
+            {columns.map((m, i) => {
               const year = m.key.slice(0, 4);
-              // only where the months cross into an older year
-              const showYear = i > 0 && months[i - 1].key.slice(0, 4) !== year;
+              // only where the months cross into a new year
+              const showYear = i > 0 && columns[i - 1].key.slice(0, 4) !== year;
               return (
                 <MonthTableHead key={m.key} selected={m === selected}>
                   <MonthTableMonth
@@ -385,7 +386,7 @@ export function MonitorHistoryOverview({
               <MonthTableCell name>
                 {historySourceLabel[row.source]}
               </MonthTableCell>
-              {months.map((m) => {
+              {columns.map((m) => {
                 const value = row.value(m);
                 return (
                   <MonthTableCell
@@ -441,7 +442,8 @@ export function MonitorHistoryOverview({
                 const key = format(m, "yyyy-MM");
                 if (months.some((x) => x.key === key)) setSelected(key);
               }}
-              disableFuture
+              // from the period's first day: nothing older is loaded
+              range={{ from: oldest ? monthKeyToDate(oldest.key) : undefined }}
               title={`${title} · ${historySourceLabel[source]}`}
               // check markers only tint the day; the day card carries their numbers
               renderMarkerRow={(marker) =>
@@ -457,7 +459,7 @@ export function MonitorHistoryOverview({
               }
               renderDayCard={(date) => {
                 const key = dayKey(date);
-                if (key > today || key < periodStart) return null;
+                if (key > today) return null;
                 return (
                   <DayCard
                     day={dayOf(key)}

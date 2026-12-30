@@ -2,34 +2,56 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { deserialize } from "@openstatus/assertions";
+import { monitorPeriodicity } from "@openstatus/db/src/schema/constants";
 import { Logs } from "@openstatus/icons";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { heartbeatExpectation } from "@openstatus/utils";
-import { useQuery } from "@tanstack/react-query";
-import { useParams, useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { MonitorTypeLabel } from "@/components/common/monitor/type-label";
-import { TableCellLink } from "@/components/common/table-cell/link";
-import { TagBadge, TagStack } from "@/components/content/form/monitor";
+import { StatusDot } from "@/components/common/status/dot";
+import { TagList } from "@/components/common/tag/tag";
+import {
+  PropertiesPanel,
+  PropertyItem,
+  PropertySection,
+} from "@/components/content/detail/properties";
+import { PropertyCopy } from "@/components/content/detail/property-list";
+import { AppPanel } from "@/components/content/layout/app-panel";
+import { SidebarPanelFooterButton } from "@/components/content/nav/sidebar-panel";
 import { useMaintenanceTick } from "@/components/maintenances/use-maintenance-status";
-import { SidebarRight } from "@/components/nav/sidebar-right";
+import { assertionCondition, assertionLabel } from "@/data/assertions";
 import {
   getHeartbeatHealth,
   heartbeatHealthConfig,
 } from "@/data/heartbeat.client";
-import { getMonitorHealth } from "@/data/monitors.client";
+import { getMonitorHealth, monitorHealthConfig } from "@/data/monitors.client";
+import { config as notifierConfig } from "@/data/notifications.client";
 import { useHydrated } from "@/hooks/use-hydrated";
 import {
   formatMonitorVisibility,
   useMonitorVisibility,
 } from "@/hooks/use-monitor-visibility";
 import { useNow } from "@/hooks/use-now";
-import { formatClockOrDay, formatMilliseconds } from "@/lib/formatter";
+import {
+  formatClockOrDay,
+  formatDurationShort,
+  formatMilliseconds,
+} from "@/lib/formatter";
 import { useTRPC } from "@/lib/trpc/client";
+import { errorMessage } from "@/lib/trpc/error";
+
+const PERIODICITY = monitorPeriodicity.filter((p) => p !== "other");
+const YES_NO = [
+  { value: "true", label: "Yes" },
+  { value: "false", label: "No" },
+];
 
 type Monitor = NonNullable<RouterOutputs["monitor"]["get"]>;
 
-// own component: the clock re-renders this word, not the sidebar
+// own component: the clock re-renders this row, not the sidebar
 function HeartbeatStatus({ monitor }: { monitor: Monitor }) {
   const trpc = useTRPC();
   const { data: heartbeat } = useQuery(
@@ -38,24 +60,43 @@ function HeartbeatStatus({ monitor }: { monitor: Monitor }) {
   const now = useNow(10_000);
   // the server has no clock to share: "late" only shows once hydrated
   const hydrated = useHydrated();
-  if (!heartbeat) return "—";
+  if (!heartbeat) return <PropertyItem label="Status" />;
   const health = getHeartbeatHealth(
     monitor,
     heartbeat,
     hydrated ? now : new Date(0),
   );
   const { label, status } = heartbeatHealthConfig[health];
-  return <Text tone={status}>{label}</Text>;
+  return (
+    <PropertyItem label="Status" icon={<StatusDot variant={status} />}>
+      {label}
+    </PropertyItem>
+  );
 }
 
 export function Sidebar() {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
+  // The settings tab edits the same fields in forms that keep their own
+  // copy: read-only there, or a later Submit would undo a change made here.
+  const readOnly = usePathname().endsWith("/edit");
   const trpc = useTRPC();
   const { data: monitor } = useQuery(
     trpc.monitor.get.queryOptions({ id: Number.parseInt(id) }),
   );
   const visibility = useMonitorVisibility(Number.parseInt(id));
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const queryClient = useQueryClient();
+  // one setting per call; the service leaves the rest of the monitor alone
+  const update = useMutation(
+    trpc.monitor.updateConfig.mutationOptions({
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: trpc.monitor.pathKey() }),
+      onError: (error) => {
+        toast.error(errorMessage(error, "Failed to save"));
+      },
+    }),
+  );
 
   const until = monitor?.maintenance?.until;
   useMaintenanceTick(until ? [{ from: until, to: until }] : []);
@@ -64,234 +105,182 @@ export function Sidebar() {
 
   const assertions = monitor.assertions ? deserialize(monitor.assertions) : [];
   const isHeartbeat = monitor.jobType === "heartbeat";
+  // the lists' wording, and a paused monitor reads as inactive here too
+  const health = monitorHealthConfig[getMonitorHealth(monitor)];
   const inMaintenance = getMonitorHealth(monitor) === "maintenance";
 
+  const regions = [
+    ...monitor.regions.toSorted((a, b) => a.localeCompare(b)),
+    ...(monitor.privateLocations ?? [])
+      .map((location) => location.name)
+      .toSorted((a, b) => a.localeCompare(b)),
+  ];
+
   return (
-    <SidebarRight
-      header="Monitor"
-      metadata={[
-        {
-          label: "Overview",
-          items: [
-            {
-              label: "External Name",
-              value: monitor.externalName || monitor.name,
-            },
-            {
-              label: "Status",
-              value:
-                inMaintenance && monitor.maintenance ? (
-                  <Text tone="info">
-                    Maintenance until{" "}
-                    {formatClockOrDay(monitor.maintenance.until)}
-                  </Text>
-                ) : isHeartbeat ? (
-                  <HeartbeatStatus monitor={monitor} />
-                ) : (
-                  <Text
-                    tone={
-                      monitor.status === "error"
-                        ? "destructive"
-                        : monitor.status === "degraded"
-                          ? "warning"
-                          : "success"
-                    }
-                  >
-                    {monitor.status.charAt(0).toUpperCase() +
-                      monitor.status.slice(1)}
-                  </Text>
-                ),
-            },
-            {
-              label: "Type",
-              value: <MonitorTypeLabel jobType={monitor.jobType} />,
-            },
-            {
-              label: isHeartbeat ? "Schedule" : "Endpoint",
-              value: isHeartbeat
+    <AppPanel
+      view="monitor"
+      title="Monitor"
+      footer={
+        <SidebarPanelFooterButton
+          onClick={() => router.push(`/monitors/${id}/logs`)}
+        >
+          <Logs />
+          <Text>View all logs</Text>
+        </SidebarPanelFooterButton>
+      }
+    >
+      <PropertiesPanel>
+        <PropertySection label="Overview">
+          {inMaintenance && monitor.maintenance ? (
+            <PropertyItem label="Status" icon={<StatusDot variant="info" />}>
+              {`Maintenance until ${formatClockOrDay(monitor.maintenance.until)}`}
+            </PropertyItem>
+          ) : isHeartbeat ? (
+            <HeartbeatStatus monitor={monitor} />
+          ) : (
+            <PropertyItem
+              label="Status"
+              icon={<StatusDot variant={health.variant} />}
+            >
+              {health.label}
+            </PropertyItem>
+          )}
+          <PropertyItem label="Type">
+            <MonitorTypeLabel jobType={monitor.jobType} />
+          </PropertyItem>
+          <PropertyItem label={isHeartbeat ? "Schedule" : "Endpoint"}>
+            <PropertyCopy>
+              {isHeartbeat
                 ? heartbeatExpectation(monitor)
-                : monitor.url.replace(/^https?:\/\//, ""),
-            },
-            ...(isHeartbeat
-              ? []
-              : [
-                  {
-                    label: "Regions",
-                    value: (() => {
-                      const allRegions = [
-                        ...monitor.regions,
-                        ...(monitor.privateLocations?.map((location) =>
-                          location.id.toString(),
-                        ) ?? []),
-                      ];
-                      // Sort regions: numeric sort for private location IDs, alphabetic for region codes
-                      const sortedRegions = allRegions.sort((a, b) => {
-                        const aNum = Number(a);
-                        const bNum = Number(b);
-                        // If both are numeric, sort numerically
-                        if (!isNaN(aNum) && !isNaN(bNum)) {
-                          return aNum - bNum;
-                        }
-                        // Otherwise, sort alphabetically
-                        return a.localeCompare(b);
-                      });
-                      return sortedRegions.length > 6
-                        ? `${sortedRegions.length} regions`
-                        : sortedRegions.join(", ");
-                    })(),
-                  },
-                ]),
-            {
-              label: "Tags",
-              value: (
-                <TagStack>
-                  {monitor.tags.map((tag) => (
-                    <TagBadge key={tag.id} color={tag.color}>
-                      {tag.name}
-                    </TagBadge>
-                  ))}
-                </TagStack>
-              ),
-            },
-          ],
-        },
-        {
-          label: "Configuration",
-          items: isHeartbeat
-            ? [
-                {
-                  label: "Visibility",
-                  value: formatMonitorVisibility(visibility),
-                },
-                { label: "Active", value: String(monitor.active) },
-              ]
-            : [
-                { label: "Periodicity", value: monitor.periodicity },
-                {
-                  label: "Timeout",
-                  value: formatMilliseconds(monitor.timeout),
-                },
-                {
-                  label: "Visibility",
-                  value: formatMonitorVisibility(visibility),
-                },
-                { label: "Active", value: String(monitor.active) },
-                {
-                  label: "Follow redirects",
-                  value: String(monitor.followRedirects),
-                },
-              ],
-        },
-        {
-          label: "Notifications",
-          emptyMessage: "No notifications attached",
-          items: monitor.notifications.flatMap((notification) => {
-            const arr = [];
-            arr.push({
-              label: "Name",
-              value: (
-                <TableCellLink
-                  // TODO: add the ?id= to the href and open the sheet
-                  href={"/notifications"}
-                  value={notification.name}
-                />
-              ),
-            });
-            arr.push({
-              label: "Type",
-              value: notification.provider,
-              isNested: true,
-            });
-            // `notification.data` holds the notifier's secrets (webhook URLs,
-            // API keys): never render it here, where one tap copies it.
-            return arr;
-          }),
-        },
-        {
-          label: "Assertions",
-          emptyMessage: "No assertions configured",
-          items: assertions.flatMap((assertion) => {
-            const arr = [];
-
-            arr.push({
-              label: "Type",
-              value: assertion.schema.type,
-            });
-
-            arr.push({
-              label: "Compare",
-              value: assertion.schema.compare,
-              isNested: true,
-            });
-
-            if (
-              (assertion.schema.type === "header" ||
-                assertion.schema.type === "dnsRecord") &&
-              assertion.schema.key
-            ) {
-              arr.push({
-                label: "Key",
-                value: assertion.schema.key,
-                isNested: true,
-              });
+                : monitor.url.replace(/^https?:\/\//, "")}
+            </PropertyCopy>
+          </PropertyItem>
+          {isHeartbeat ? null : (
+            <PropertyItem label="Regions">
+              <PropertyCopy>
+                {regions.length > 6
+                  ? `${regions.length} regions`
+                  : regions.join(", ")}
+              </PropertyCopy>
+            </PropertyItem>
+          )}
+          <PropertyItem label="Tags">
+            {monitor.tags.length > 0 ? <TagList tags={monitor.tags} /> : null}
+          </PropertyItem>
+        </PropertySection>
+        <PropertySection label="Configuration">
+          <PropertyItem
+            label="Checks"
+            disabled={readOnly}
+            saving={update.isPending}
+            options={[
+              { value: "true", label: "Running" },
+              { value: "false", label: "Paused" },
+            ]}
+            value={String(monitor.active)}
+            onValueChange={(value) =>
+              update.mutate({ id: monitor.id, active: value === "true" })
             }
-
-            arr.push({
-              label: "Value",
-              value: assertion.schema.target,
-              isNested: true,
-            });
-
-            return arr;
-          }),
-        },
-        // {
-        //   label: "Last Logs",
-        //   items: [
-        //     ...Array.from({ length: 20 }).map((_, index) => {
-        //       const date = new Date(new Date().getTime() - index * 500000);
-        //       return {
-        //         label: [
-        //           "Amsterdam",
-        //           "Frankfurt",
-        //           "New York",
-        //           "Singapore",
-        //           "Johannesburg",
-        //         ][index % 5],
-        //         value: (
-        //           <div className="flex items-center justify-between gap-2">
-        //             <CircleCheck className="h-4 w-4 text-success" />
-        //             <TooltipProvider>
-        //               <Tooltip>
-        //                 <TooltipTrigger>
-        //                   <span className="underline decoration-muted-foreground/50 decoration-dashed underline-offset-2">
-        //                     {date.toLocaleTimeString("en-US", {
-        //                       hour: "2-digit",
-        //                       minute: "2-digit",
-        //                     })}
-        //                   </span>
-        //                 </TooltipTrigger>
-        //                 <TooltipContent align="center" side="left">
-        //                   {date.toLocaleString("en-US")}
-        //                 </TooltipContent>
-        //               </Tooltip>
-        //             </TooltipProvider>
-        //           </div>
-        //         ),
-        //       };
-        //     }),
-        //   ],
-        // },
-      ]}
-      footerButton={{
-        onClick: () => router.push(`/monitors/${id}/logs`),
-        children: (
-          <>
-            <Logs />
-            <Text>View all logs</Text>
-          </>
-        ),
-      }}
-    />
+          />
+          {isHeartbeat ? null : (
+            <>
+              <PropertyItem
+                label="Periodicity"
+                disabled={readOnly}
+                saving={update.isPending}
+                // the plan decides how often: what it leaves out is locked.
+                // The stored value stays pickable; nothing is until the
+                // workspace has loaded.
+                options={PERIODICITY.map((periodicity) => ({
+                  value: periodicity,
+                  label: periodicity,
+                  disabled: !workspace,
+                  locked:
+                    !!workspace &&
+                    periodicity !== monitor.periodicity &&
+                    !workspace.limits.periodicity.includes(periodicity),
+                }))}
+                value={monitor.periodicity}
+                onValueChange={(value) =>
+                  update.mutate({
+                    id: monitor.id,
+                    periodicity: value as (typeof PERIODICITY)[number],
+                  })
+                }
+              />
+              <PropertyItem label="Timeout">
+                <PropertyCopy>
+                  {/* durations read "45s" everywhere; keep sub-second precision */}
+                  {monitor.timeout % 1000 === 0
+                    ? formatDurationShort(monitor.timeout)
+                    : formatMilliseconds(monitor.timeout)}
+                </PropertyCopy>
+              </PropertyItem>
+              <PropertyItem
+                label="Redirects"
+                disabled={readOnly}
+                saving={update.isPending}
+                options={YES_NO}
+                value={String(monitor.followRedirects)}
+                onValueChange={(value) =>
+                  update.mutate({
+                    id: monitor.id,
+                    followRedirects: value === "true",
+                  })
+                }
+              />
+            </>
+          )}
+          <PropertyItem label="Visibility">
+            <PropertyCopy>{formatMonitorVisibility(visibility)}</PropertyCopy>
+          </PropertyItem>
+        </PropertySection>
+        {monitor.notifications.length > 0 ? (
+          <PropertySection
+            label="Notifications"
+            count={monitor.notifications.length}
+          >
+            {/* `notification.data` holds the notifier's secrets (webhook URLs,
+                API keys): never render it here. */}
+            {monitor.notifications.map((notification) => (
+              // TODO: add the ?id= to the href and open the sheet
+              <PropertyItem
+                key={notification.id}
+                label={notifierConfig[notification.provider].label}
+                href="/notifications"
+              >
+                {notification.name}
+              </PropertyItem>
+            ))}
+          </PropertySection>
+        ) : (
+          <PropertySection label="Notifications">
+            <PropertyItem label="Notifiers" muted>
+              No notifiers
+            </PropertyItem>
+          </PropertySection>
+        )}
+        {assertions.length > 0 ? (
+          <PropertySection label="Assertions" count={assertions.length}>
+            {assertions.map((assertion, index) => (
+              <PropertyItem
+                key={index}
+                label={assertionLabel(assertion.schema)}
+              >
+                <PropertyCopy>
+                  {assertionCondition(assertion.schema)}
+                </PropertyCopy>
+              </PropertyItem>
+            ))}
+          </PropertySection>
+        ) : (
+          <PropertySection label="Assertions">
+            <PropertyItem label="Assertions" muted>
+              No assertions
+            </PropertyItem>
+          </PropertySection>
+        )}
+      </PropertiesPanel>
+    </AppPanel>
   );
 }

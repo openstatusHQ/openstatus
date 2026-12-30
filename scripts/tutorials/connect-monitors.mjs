@@ -34,7 +34,7 @@ export default async function ({
   await settle();
 
   step("Add your monitors as components");
-  await multiSelect("Add Component", "Add Monitor Component", [
+  await multiSelect("Add component", "Add monitor component", [
     monitors.api,
     monitors.website,
     monitors.search,

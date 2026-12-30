@@ -1,10 +1,9 @@
 "use client";
 
-import { Button } from "@openstatus/ui/components/ui/button";
-import { MAX_ENDPOINTS_PER_WORKSPACE } from "@openstatus/webhook";
 import { useQuery } from "@tanstack/react-query";
 
 import { WEBHOOKS_DOCS } from "@/app/(dashboard)/developers/constants";
+import { CreateButton } from "@/components/common/button/create";
 import { Link } from "@/components/common/link/link";
 import {
   FormCard,
@@ -24,7 +23,9 @@ export function FormWebhookEndpoints() {
   const { data: endpoints = [] } = useQuery(
     trpc.webhookEndpoint.list.queryOptions(),
   );
-  const limitReached = endpoints.length >= MAX_ENDPOINTS_PER_WORKSPACE;
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const max = workspace?.limits["webhook-endpoints"];
+  const limitReached = max !== undefined && endpoints.length >= max;
 
   return (
     <FormCard id="webhook-endpoints">
@@ -39,19 +40,19 @@ export function FormWebhookEndpoints() {
       </FormCardContent>
       <FormCardFooter>
         <FormCardFooterInfo>
-          {limitReached
-            ? `You have reached the limit of ${MAX_ENDPOINTS_PER_WORKSPACE} endpoints. `
-            : `${endpoints.length} of ${MAX_ENDPOINTS_PER_WORKSPACE} endpoints. `}
+          {max === undefined
+            ? null
+            : limitReached
+              ? `You have reached the limit of ${max} endpoints. `
+              : `${endpoints.length} of ${max} endpoints. `}
           Read how to{" "}
           <Link href={WEBHOOKS_DOCS} rel="noreferrer" target="_blank">
             verify signatures
           </Link>
           .
         </FormCardFooterInfo>
-        <CreateWebhookEndpointSheet disabled={limitReached}>
-          <Button size="sm" disabled={limitReached}>
-            Add endpoint
-          </Button>
+        <CreateWebhookEndpointSheet>
+          <CreateButton disabled={limitReached}>Create endpoint</CreateButton>
         </CreateWebhookEndpointSheet>
       </FormCardFooter>
     </FormCard>

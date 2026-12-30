@@ -14,12 +14,15 @@ export function TableCellLink({
   value,
   empty,
   description,
+  leading,
   className,
   ...props
 }: React.ComponentProps<typeof Link> & {
   value: unknown;
   empty?: string;
   description?: string | null;
+  /** A small mark before the text, e.g. a favicon. */
+  leading?: React.ReactNode;
 }) {
   if (typeof value !== "string")
     return <TableCellEmpty>{empty}</TableCellEmpty>;
@@ -27,6 +30,9 @@ export function TableCellLink({
   const blank = value.trim() === "";
   const label = (
     <span className="flex min-w-0 items-center gap-1">
+      {leading ? (
+        <span className="mr-1 flex shrink-0 items-center">{leading}</span>
+      ) : null}
       <span className="truncate">{blank ? (empty ?? "No text") : value}</span>
       {isExternal ? (
         <ArrowUpRight className="text-muted-foreground size-4 shrink-0" />

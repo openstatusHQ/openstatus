@@ -20,6 +20,7 @@ import {
   ActionCardTitle,
   ActionCardButton,
   ActionCardIcon,
+  ActionCardLock,
 } from "@/components/content/action-card";
 import {
   EmptyStateActions,
@@ -73,9 +74,12 @@ function isPlanGated(
 // Spreads its props: `FormSheetTrigger asChild` hands the click handler to it.
 function NotifierCard({
   provider,
+  locked = false,
   ...props
 }: Omit<React.ComponentProps<typeof ActionCard>, "className"> & {
   provider: NotifierProvider;
+  /** The plan does not include this channel. */
+  locked?: boolean;
 }) {
   const { icon, label } = config[provider];
   return (
@@ -86,6 +90,7 @@ function NotifierCard({
             <Icon icon={icon} size="3" />
           </ActionCardIcon>
           <ActionCardTitle>{label}</ActionCardTitle>
+          {locked ? <ActionCardLock /> : null}
         </Stack>
         <ActionCardDescription>
           Send notifications to {label}
@@ -189,7 +194,7 @@ export function Client() {
                     setPaywall(locked ? key : "notification-channels")
                   }
                 >
-                  <NotifierCard provider={key} />
+                  <NotifierCard provider={key} locked={locked} />
                 </ActionCardButton>
               );
             }
@@ -227,7 +232,7 @@ export function Client() {
               <Stack direction="row" align="center" gap="2">
                 <ActionCardIcon />
                 <ActionCardTitle>
-                  <Text tone="muted">Your Notifier</Text>
+                  <Text tone="muted">Your notifier</Text>
                 </ActionCardTitle>
               </Stack>
               <ActionCardDescription>
