@@ -1,0 +1,267 @@
+---
+title: "Escalation Policy"
+seo:
+  title: "What Is an Escalation Policy? Levels, Timeouts, Template"
+  description: "An escalation policy says who is notified about an alert, in what order, and how long each person has to acknowledge it before the next one is paged. The parts, four common patterns, a template for a small team, and the mistakes that leave an alert unanswered."
+description: "What an escalation policy is, the parts every policy has, four patterns that cover most teams, a template you can copy, and the mistakes that leave an alert ringing with nobody on it."
+author: "openstatus"
+publishedAt: "2026-12-30"
+category: "fundamentals"
+faq:
+  - question: "What is an escalation policy?"
+    answer: "An escalation policy is a written rule for what happens to an alert that nobody has acknowledged. It names who is notified first, how long they have to acknowledge, who is notified next, and what happens when the last person on the list does not answer either. Its job is to make sure an alert always ends up with a person."
+  - question: "How long should the acknowledgement timeout be?"
+    answer: "Five minutes is a common starting point for an alert that pages a phone, and ten for the second level. The right number depends on what an unanswered minute costs you and how long it takes someone to wake up, find the phone and read the alert. A timeout shorter than that only pages the second person for nothing."
+  - question: "What is the difference between an escalation policy and an on-call schedule?"
+    answer: "The schedule answers who is on call right now. The policy answers what happens to an alert, step by step. A policy usually points at a schedule for its first level, so the same policy keeps working when the rotation changes hands on Monday."
+  - question: "How many escalation levels does a small team need?"
+    answer: "Two, plus a rule for the end. One person first, a second person if the first does not acknowledge, and a repeat or a loud shared channel if neither does. A third level is worth adding once there is someone whose job is to be the third level."
+  - question: "Is escalating an alert the same as raising the severity?"
+    answer: "No. Escalating an alert moves it to the next person because nobody acknowledged it. Raising the severity changes how serious the team judges the incident to be. They often happen together, but an unanswered minor alert is still minor, and a critical incident can be acknowledged in ten seconds."
+---
+
+An alert that nobody answers is worse than no alert. The monitor did its job, the
+message was sent, and the checkout API stayed down for forty minutes because the
+message went to a channel everyone had muted in March.
+
+An escalation policy is the fix for that. It is a short written rule that says who
+is notified about an alert, in what order, and how long each of them has before the
+alert moves on to the next person.
+
+## What an escalation policy is
+
+Three questions, answered in advance:
+
+1. **Who is notified first?**
+2. **How long do they have to acknowledge?**
+3. **Who is next, and what happens when the list runs out?**
+
+That is all of it. The policy does not say how to fix the problem and it does not
+say how serious the problem is. It only makes sure the alert ends up with a person
+who has said "I've got it".
+
+The word doing the work is *acknowledge*. Acknowledging an alert means one person
+has seen it and taken it. It does not mean the problem is fixed. Once an alert is
+acknowledged the policy stops, because its job is done.
+
+## The parts of a policy
+
+**Levels.** An ordered list of who is notified. Level one is usually whoever is on
+call. Level two is a second engineer. Level three, where it exists, is whoever can
+make a decision the first two cannot, often an engineering manager.
+
+**Targets.** Who or what a level notifies: a named person, whoever a schedule says
+is on call, or a channel. Pointing at a schedule is better than pointing at a name,
+because the policy then survives holidays and people leaving.
+
+**Acknowledgement timeout.** How long a level has before the alert moves to the
+next one. Five minutes for the first level and ten for the second is a common
+place to start.
+
+**Urgency.** How hard the notification is to miss. A Slack message is read when
+someone looks at Slack. A phone call wakes someone up. A policy for minor alerts starts quiet and gets
+louder. A policy for critical alerts starts on a phone.
+
+**Conditions.** Rules that pick a different route: by severity, by time of day, by
+which service the alert came from.
+
+**The end of the list.** What happens when the last level does not acknowledge.
+Repeat from the top, notify everyone, or stop. "Stop" is the default in a policy
+that never decided, and it is the wrong one.
+
+## Four patterns that cover most teams
+
+### Escalate if unacknowledged
+
+The standard policy. Notify the first person. Wait five minutes. If nobody has
+acknowledged, notify the second person, louder.
+
+Use it for anything that should wake someone up.
+
+### Route by working hours
+
+During working hours the alert goes to the team channel, where someone is looking.
+Outside them it goes to a phone. The policy checks the clock, in a timezone you
+picked, before it decides.
+
+Use it when the team sits in one or two timezones and the service is not worth a
+3 a.m. page for every blip.
+
+### Route by severity
+
+Critical alerts page a phone. Everything else goes to a channel and waits for the
+morning. This needs severities that mean something. A [severity
+matrix](/guides/incident-severity-matrix) is where those come from.
+
+Use it when the same policy covers the payment API and the marketing site.
+
+### Repeat until acknowledged
+
+Notify, wait five minutes, notify again, up to three times. There is no second
+person. It is one person and a phone that keeps ringing.
+
+Use it when there is nobody else to escalate to, which is every solo founder and
+most teams of two.
+
+The patterns combine. A common policy for a small team is route by severity first,
+then escalate if unacknowledged on the critical branch.
+
+## A template for a small team
+
+Three engineers, one product, customers in Europe and the US. Copy it and change
+the names.
+
+| Step | When | Who is notified | How |
+| ---- | ---- | --------------- | --- |
+| 1 | Alert fires | On-call engineer | Push and SMS |
+| 2 | 5 minutes, not acknowledged | On-call engineer again | Phone call |
+| 3 | 10 minutes, not acknowledged | Second engineer | Phone call |
+| 4 | 20 minutes, not acknowledged | Everyone, including the founder | Phone call and the team channel |
+| 5 | 30 minutes, not acknowledged | Start again at step 1 | |
+
+Two rules sit next to the table:
+
+- **Minor alerts skip it.** They go to the team channel and are picked up in
+  working hours.
+- **Anyone can acknowledge.** If the second engineer sees the alert at minute two,
+  they take it. The order is a fallback, not a permission system.
+
+Write it down where the team will find it at 3 a.m., and write the date next to it.
+
+## Choosing the timeouts
+
+A timeout is a bet on how long it takes a person to wake up, find the phone, read
+the alert and tap acknowledge. At night that takes a few minutes, not a few seconds.
+
+**Too short**, and the second person is paged while the first is still putting
+their glasses on. Now two people are awake for one alert, and the second one learns
+that pages can be ignored.
+
+**Too long**, and the customer waits. A fifteen-minute timeout on the first level
+means fifteen minutes are added to every incident where the first person was in the
+shower.
+
+Start from what an unanswered minute costs. If the alert is the checkout API, five
+minutes is already a long time. If it is a nightly export, an hour is fine and a
+phone call is not needed at all.
+
+Then look at what happened. If the second level was reached ten times last quarter
+and the first person acknowledged a minute later in nine of them, the timeout is too
+short. The time between the alert and the acknowledgement is the first slice of
+[MTTR](/guides/what-is-mttr), and the only slice the policy controls.
+
+## Mistakes that leave an alert unanswered
+
+**A list that ends.** The policy notifies two people and stops. Both were on a
+plane. Decide what the end of the list does.
+
+**A first level nobody watches.** The alert goes to a channel first "so the team
+has visibility", and the page comes ten minutes later. Those ten minutes are added
+to every outage. Send critical alerts to a phone first and to the channel at the
+same time.
+
+**Names instead of roles.** The policy pages Dana. Dana left in the spring. Point
+levels at a schedule or a role, and review the policy when someone joins or leaves.
+
+**Everything escalates.** Every alert, including the flaky one, walks up the list
+to the manager. After a month the manager has a filter for it. Only escalate what
+is worth waking the second person for, and fix or delete the alerts that are not.
+
+**Escalating to someone who cannot act.** The third level is a director with no
+access to production. All they can do is call the first two people, who are already
+not answering. The last level needs either access or the authority to call a vendor.
+
+**A policy nobody has tested.** The second engineer's number changed. Nobody knew
+until the night it mattered. Fire a test alert through the whole policy every
+quarter and let it run to the end.
+
+## Escalation is not severity
+
+The two get mixed up because both use the word "escalate".
+
+Escalating an **alert** means moving it to the next person because nobody
+acknowledged it. It is automatic and it is about time.
+
+Escalating an **incident** means deciding it is more serious than first thought: a
+major becomes a critical, more people join, the status page update changes. A
+person makes that call, usually the [incident
+commander](/guides/incident-commander), and it is about impact.
+
+An unanswered minor alert is still minor. A critical incident can be acknowledged
+in ten seconds. Keep the two rules in two places.
+
+## Where the policy runs with openstatus
+
+When a monitor fails, openstatus sends the alert to the [notification
+channels](/docs/reference/notification) attached to that monitor. That covers the
+quiet half of a policy on its own: Slack, Discord, email and the rest.
+
+For the levels and the timeouts, attach a PagerDuty, Opsgenie or Grafana OnCall
+channel to the monitor and keep the escalation policy there. Those three channels
+are on the paid plans. The alert from
+openstatus becomes the trigger, and the on-call tool walks the list.
+
+Once someone has acknowledged, the rest happens in openstatus. [Declare the
+incident](/incident-management) from the monitor's downtime row and the start time
+is already filled in.
+
+## Frequently asked questions
+
+<Details summary="What is an escalation policy?">
+
+An escalation policy is a written rule for what happens to an alert that nobody has
+acknowledged. It names who is notified first, how long they have to acknowledge, who
+is notified next, and what happens when the last person on the list does not answer
+either. Its job is to make sure an alert always ends up with a person.
+
+</Details>
+
+<Details summary="How long should the acknowledgement timeout be?">
+
+Five minutes is a common starting point for an alert that pages a phone, and ten
+for the second level. The right number depends on what an unanswered minute costs you
+and how long it takes someone to wake up, find the phone and read the alert. A
+timeout shorter than that only pages the second person for nothing.
+
+</Details>
+
+<Details summary="What is the difference between an escalation policy and an on-call schedule?">
+
+The schedule answers who is on call right now. The policy answers what happens to an
+alert, step by step. A policy usually points at a schedule for its first level, so
+the same policy keeps working when the rotation changes hands on Monday.
+
+</Details>
+
+<Details summary="How many escalation levels does a small team need?">
+
+Two, plus a rule for the end. One person first, a second person if the first does not
+acknowledge, and a repeat or a loud shared channel if neither does. A third level is
+worth adding once there is someone whose job is to be the third level.
+
+</Details>
+
+<Details summary="Is escalating an alert the same as raising the severity?">
+
+No. Escalating an alert moves it to the next person because nobody acknowledged it.
+Raising the severity changes how serious the team judges the incident to be. They
+often happen together, but an unanswered minor alert is still minor, and a critical
+incident can be acknowledged in ten seconds.
+
+</Details>
+
+---
+
+**Openstatus catches the failure and sends the alert that starts the policy.** Open
+source. [See how uptime monitoring works](/uptime-monitoring) or read [what incident
+management is](/guides/what-is-incident-management).
+
+<Actions source="escalation-policy-bottom">
+  <ButtonLink href="https://app.openstatus.dev">Create your first monitor</ButtonLink>
+</Actions>
+
+---
+
+Start free. No credit card required.
+
+---
