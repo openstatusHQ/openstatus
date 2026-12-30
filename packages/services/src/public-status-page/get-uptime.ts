@@ -12,10 +12,9 @@ import {
   bySlugOrDomain,
   componentMonitorIds,
   countActivePrivateLocations,
+  EVENT_HISTORY_MS,
 } from "./internal";
 import { PublicPageUptimeInput } from "./schemas";
-
-const UPTIME_HISTORY_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
 
 /** The DB side of the uptime bars; the caller adds the Tinybird series. */
 export async function getPublicStatusPageUptime(args: {
@@ -25,7 +24,7 @@ export async function getPublicStatusPageUptime(args: {
 }) {
   const input = PublicPageUptimeInput.parse(args.input);
   const db = getReadDb(dbOnlyContext(args.db));
-  const cutoff = new Date(Date.now() - UPTIME_HISTORY_WINDOW_MS);
+  const cutoff = new Date(Date.now() - EVENT_HISTORY_MS);
 
   const page = await db.query.page.findFirst({
     where: bySlugOrDomain(input.slug),

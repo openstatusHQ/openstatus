@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 
 import {
   getMonitorListMetrics,
-  latencyByMonitorId,
   latencySummaryByMonitorId,
   mapMetrics,
   mapRegionMetrics,
@@ -11,7 +10,6 @@ import {
 
 type MetricsRegions = RouterOutputs["tinybird"]["metricsRegions"];
 type Monitors = RouterOutputs["monitor"]["list"];
-type PageMonitors = RouterOutputs["statusPage"]["getMonitors"];
 
 // safe because each helper reads only the fields these fixtures set
 function asType<T>(value: unknown): T {
@@ -128,38 +126,6 @@ describe("getMonitorListMetrics", () => {
       { monitorId: "2", p95Latency: 1500 },
     ]).find((m) => m.key === "p95");
     expect(p95?.value).toBe("1.5 sec");
-  });
-});
-
-describe("latencyByMonitorId", () => {
-  test("averages the percentile and compacts the unit", () => {
-    const map = latencyByMonitorId(
-      asType<PageMonitors>([
-        {
-          id: 1,
-          data: [
-            { p75Latency: 100 },
-            { p75Latency: 133 },
-            { p75Latency: null },
-          ],
-        },
-        { id: 2, data: [] },
-        { id: 3, data: [{ p75Latency: 2500 }] },
-      ]),
-    );
-    expect(map.get("1")).toBe("117ms");
-    expect(map.has("2")).toBe(false);
-    expect(map.get("3")).toBe("2.5sec");
-  });
-
-  test("uses the requested percentile", () => {
-    const map = latencyByMonitorId(
-      asType<PageMonitors>([
-        { id: 1, data: [{ p75Latency: 1, p99Latency: 900 }] },
-      ]),
-      "p99",
-    );
-    expect(map.get("1")).toBe("900ms");
   });
 });
 

@@ -5,8 +5,9 @@ import {
   type PublicStatusPageProxyRow,
 } from "@openstatus/services/public-status-page";
 
-// safe because every read behind the proxy checks page access again: a stale row
-// delays a redirect or a new domain, it never exposes gated content.
+// A stale row delays a redirect or a new domain. Page content is safe: every read
+// behind the proxy checks access again. Only the badge trusts the cached access
+// type, so a newly gated page can keep showing its status until the caches expire.
 const DEFAULT_TTL_MS = 30_000;
 const DEFAULT_MAX_ENTRIES = 2_000;
 
