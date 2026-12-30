@@ -560,10 +560,7 @@ export function validateEscalationPath(
             });
           } else {
             for (const [tIndex, target] of step.targets.entries()) {
-              if (
-                target.type === "schedule" ||
-                (target.type === "user" && (target.method ?? "push") !== "push")
-              ) {
+              if (target.type === "schedule" || target.type === "user") {
                 warnings.push({
                   code: "deferred_target_type",
                   message: `${loc}.targets[${tIndex}] uses "${target.type}" target, which is deferred until v2 and skipped in v1`,

@@ -111,7 +111,7 @@ describe("describeEscalationPath", () => {
     expect(md).toContain("user #42 (push)");
   });
 
-  it("renders user labels and methods, marking only unsupported methods deferred", () => {
+  it("renders user labels and methods, marking user targets deferred in v1", () => {
     const md = describeEscalationPath(
       {
         schemaVersion: 1,
@@ -131,7 +131,7 @@ describe("describeEscalationPath", () => {
       { users: { 42: { name: "Alex" }, 43: { name: "Sam" } } },
     );
 
-    expect(md).toContain("**Alex** (#42) (push)");
+    expect(md).toContain("**Alex** (#42) (push) *(deferred in v1)*");
     expect(md).toContain("**Sam** (#43) (email) *(deferred in v1)*");
   });
 

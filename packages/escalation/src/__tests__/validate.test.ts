@@ -418,7 +418,7 @@ describe("validateEscalationPath", () => {
     ).toBe(true);
   });
 
-  it("warns for unreachable steps and deferred targets, but not push targets", () => {
+  it("warns for unreachable steps and deferred targets, including push user targets", () => {
     const result = validateEscalationPath(
       validBase({
         steps: [
@@ -461,7 +461,7 @@ describe("validateEscalationPath", () => {
     const deferredWarnings = result.warnings.filter(
       (warning) => warning.code === "deferred_target_type",
     );
-    expect(deferredWarnings).toHaveLength(4);
+    expect(deferredWarnings).toHaveLength(6);
     expect(
       deferredWarnings.some((warning) =>
         warning.message.includes('"schedule"'),
@@ -469,7 +469,7 @@ describe("validateEscalationPath", () => {
     ).toBe(true);
     expect(
       deferredWarnings.filter((warning) => warning.message.includes('"user"')),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
     expect(
       result.warnings.some((w) => w.code === "deferred_condition_type"),
     ).toBe(true);

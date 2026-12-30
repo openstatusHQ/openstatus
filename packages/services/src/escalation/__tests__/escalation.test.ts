@@ -704,6 +704,67 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         second.run.id,
       ]);
 
+      // An older open run and a newer closed run: id order and open-first
+      // order disagree, so the assertions below only hold if open runs really
+      // come first.
+      const olderOpen = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          title: "Open before closed",
+          severity: "minor",
+        },
+      });
+      const newerClosed = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          title: "Closed after open",
+          severity: "minor",
+        },
+      });
+      const closed = await cancelEscalationRun({
+        ctx: c,
+        input: { runId: newerClosed.run.id },
+      });
+      expect(closed.status).toBe("canceled");
+
+      const ordered = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id },
+      });
+      expect(ordered.data.map((run) => run.id)).toEqual([
+        olderOpen.run.id,
+        third.run.id,
+        newerClosed.run.id,
+        second.run.id,
+      ]);
+
+      // A page limit that splits the open runs from the closed ones must
+      // still hand back the older open run first.
+      const openPage = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2 },
+      });
+      expect(openPage.data.map((run) => run.id)).toEqual([
+        olderOpen.run.id,
+        third.run.id,
+      ]);
+      const openCursor = openPage.nextCursor;
+      if (openCursor === null) {
+        throw new Error("Expected another page of escalation runs");
+      }
+      expect(openCursor).toEqual({ open: true, id: third.run.id });
+
+      const closedPage = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2, cursor: openCursor },
+      });
+      expect(closedPage.data.map((run) => run.id)).toEqual([
+        newerClosed.run.id,
+        second.run.id,
+      ]);
+
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
         action: "escalation_run.update",

@@ -144,8 +144,7 @@ function formatTarget(
         ? `**${info.name}** (#${target.userId})`
         : `user #${target.userId}`;
       const method = target.method ?? "push";
-      const deferred = method === "push" ? "" : " *(deferred in v1)*";
-      return `${name} (${method})${deferred}`;
+      return `${name} (${method}) *(deferred in v1)*`;
     }
     case "schedule": {
       const info = labels.schedules?.[target.scheduleId];
