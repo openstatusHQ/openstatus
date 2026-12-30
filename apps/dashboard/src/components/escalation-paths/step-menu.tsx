@@ -4,7 +4,6 @@ import { More } from "@openstatus/icons";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
-import { Button } from "@openstatus/ui/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +14,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
+import { useRef } from "react";
 
+import { PanelIconButton } from "@/components/content/detail/panel-form";
 import type { Position, Step, StepType } from "@/lib/escalation-path/draft";
 
 import { useEscalationEditor } from "./editor";
@@ -57,11 +58,30 @@ export function AddStepMenu({
   children: React.ReactNode;
 }) {
   const { insert } = useEscalationEditor();
+  const added = useRef<string | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="center">
-        <StepTypeItems onPick={(type) => insert(at.ref, at.index, type)} />
+      <DropdownMenuContent
+        align="center"
+        // focus follows the new step, not the "+" it came from
+        onCloseAutoFocus={(event) => {
+          const id = added.current;
+          added.current = null;
+          if (!id) return;
+          event.preventDefault();
+          document
+            .querySelector<HTMLElement>(
+              `.react-flow__node[data-id="${CSS.escape(id)}"] button`,
+            )
+            ?.focus();
+        }}
+      >
+        <StepTypeItems
+          onPick={(type) => {
+            added.current = insert(at.ref, at.index, type);
+          }}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -73,9 +93,7 @@ export function StepMenu({ step, at }: { step: Step; at: Position }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="Step actions">
-          <Icon icon={More} tone="muted" />
-        </Button>
+        <PanelIconButton label="Step actions" icon={More} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuSub>

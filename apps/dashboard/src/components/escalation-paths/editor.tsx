@@ -13,13 +13,16 @@ import {
   type StepType,
   type TriggerMode,
   addCase,
+  addHoursWindow,
   draftIssues,
   insertStep,
   moveStep,
   newStep,
   removeCase,
+  removeHoursWindow,
   removeStep,
   setElse,
+  setHoursTimezone,
   setHoursWindow,
   setTrigger,
   stepOffsets,
@@ -106,14 +109,25 @@ function useEditorState(
       setDraft(baseline);
       setResets((n) => n + 1);
     },
+    /** Puts back a draft that was discarded. */
+    restore: (discarded: Draft) => {
+      setDraft(discarded);
+      setResets((n) => n + 1);
+    },
     update: (id: string, patch: (step: Step) => Step) =>
       setDraft((d) => updateStep(d, id, patch)),
     remove: (id: string) => {
       setSelected((current) => (current === id ? null : current));
       setDraft((d) => removeStep(d, id));
     },
-    insert: (ref: ListRef, index: number, type: StepType) =>
-      setDraft((d) => insertStep(d, ref, index, newStep(type, d))),
+    insert: (ref: ListRef, index: number, type: StepType) => {
+      const step = newStep(type, draft);
+      setDraft((d) => insertStep(d, ref, index, step));
+      // a new step is the one to fill in next
+      setSelected(step.id);
+      if (!panel.open) panel.toggle();
+      return step.id;
+    },
     move: (id: string, by: -1 | 1) => setDraft((d) => moveStep(d, id, by)),
     updateCase: (branchId: string, caseId: string, when: Condition) =>
       setDraft((d) => updateCase(d, branchId, caseId, when)),
@@ -125,6 +139,11 @@ function useEditorState(
       index: number,
       patch: Partial<HoursWindow>,
     ) => setDraft((d) => setHoursWindow(d, name, index, patch)),
+    setHoursTimezone: (name: string, timezone: string) =>
+      setDraft((d) => setHoursTimezone(d, name, timezone)),
+    addHoursWindow: (name: string) => setDraft((d) => addHoursWindow(d, name)),
+    removeHoursWindow: (name: string, index: number) =>
+      setDraft((d) => removeHoursWindow(d, name, index)),
     setElse: (branchId: string, on: boolean) =>
       setDraft((d) => setElse(d, branchId, on)),
   };

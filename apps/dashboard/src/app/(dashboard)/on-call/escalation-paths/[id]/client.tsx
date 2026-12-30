@@ -4,7 +4,8 @@ import { normalizeEscalationPath } from "@openstatus/escalation";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Switch } from "@openstatus/ui/components/ui/switch";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -48,6 +49,7 @@ import {
   TriggerPanel,
 } from "@/components/escalation-paths/panel";
 import { SaveBar } from "@/components/escalation-paths/save-bar";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -60,12 +62,16 @@ function Editor({ path }: { path: Path }) {
     dirty,
     issues,
     reset,
+    restore,
     saved,
     selected,
     advanced,
     setAdvanced,
   } = useEscalationEditor();
   const { graph, step, arm, onReady, jump } = useEscalationGraph();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  useUnsavedGuard(dirty);
   const rename = useUpdateEscalationPath(path.id);
   const save = useUpdateEscalationPath(path.id);
   const status = useToggleEscalationPath(path);
@@ -116,7 +122,7 @@ function Editor({ path }: { path: Path }) {
             <DetailSectionHeader>
               <DetailSectionTitle variant="heading">
                 Steps
-                <DetailSectionCount>{draft.steps.length}</DetailSectionCount>
+                <DetailSectionCount>{graph.steps.size}</DetailSectionCount>
               </DetailSectionTitle>
               <Stack direction="row" gap="2" align="center">
                 <Text
@@ -139,11 +145,37 @@ function Editor({ path }: { path: Path }) {
                 <SaveBar
                   errors={errors}
                   saving={save.isPending}
-                  onDiscard={reset}
+                  onDiscard={() => {
+                    const discarded = draft;
+                    reset();
+                    toast("Changes discarded", {
+                      action: {
+                        label: "Undo",
+                        onClick: () => restore(discarded),
+                      },
+                    });
+                  }}
                   onSave={() => {
                     const promise = save
-                      .mutateAsync({ id: path.id, definition: draft })
+                      .mutateAsync({
+                        id: path.id,
+                        definition: draft,
+                        version: path.version,
+                      })
                       .then(() => saved(draft));
+                    promise.catch((error: unknown) => {
+                      // someone else saved first: load theirs, keep this draft
+                      if (
+                        isTRPCClientError(error) &&
+                        error.data?.code === "CONFLICT"
+                      ) {
+                        void queryClient.invalidateQueries({
+                          queryKey: trpc.escalationPath.get.queryKey({
+                            id: path.id,
+                          }),
+                        });
+                      }
+                    });
                     toast.promise(promise, {
                       loading: "Saving...",
                       success: "Saved",

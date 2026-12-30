@@ -4,6 +4,7 @@ import {
   type NormalizedEscalationPathDefinition,
   type NormalizedEscalationStep,
   type ValidationIssue,
+  WEEKDAYS,
   normalizeEscalationPath,
   tryParseDurationSeconds,
   validateEscalationPath,
@@ -131,6 +132,59 @@ export function setHoursWindow(
       },
     },
   };
+}
+
+const withWindows = (draft: Draft, name: string, windows: HoursWindow[]) => {
+  const hours = draft.workingHours?.[name];
+  if (!hours) return draft;
+  return {
+    ...draft,
+    workingHours: { ...draft.workingHours, [name]: { ...hours, windows } },
+  };
+};
+
+/** The zone named hours are read in: their own where they have one, else the path's. */
+export function setHoursTimezone(
+  draft: Draft,
+  name: string,
+  timezone: string,
+): Draft {
+  const hours = draft.workingHours?.[name];
+  if (!hours?.timezone) return { ...draft, timezone };
+  return {
+    ...draft,
+    workingHours: { ...draft.workingHours, [name]: { ...hours, timezone } },
+  };
+}
+
+/** One more window on named hours: the days no window has yet, or the weekend. */
+export function addHoursWindow(draft: Draft, name: string): Draft {
+  const windows = draft.workingHours?.[name]?.windows;
+  if (!windows) return draft;
+  const free = WEEKDAYS.filter((d) => !windows.some((w) => w.days.includes(d)));
+  return withWindows(draft, name, [
+    ...windows,
+    {
+      days: free.length > 0 ? free : ["sat", "sun"],
+      start: "09:00",
+      end: "17:00",
+    },
+  ]);
+}
+
+/** A window taken off named hours. The last one stays: hours need a window. */
+export function removeHoursWindow(
+  draft: Draft,
+  name: string,
+  index: number,
+): Draft {
+  const windows = draft.workingHours?.[name]?.windows;
+  if (!windows || windows.length < 2) return draft;
+  return withWindows(
+    draft,
+    name,
+    windows.filter((_, i) => i !== index),
+  );
 }
 
 /** The channel targets of the first notify step, in reading order. */

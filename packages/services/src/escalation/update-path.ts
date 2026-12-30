@@ -14,7 +14,7 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
-import { NotFoundError, ValidationError } from "../errors";
+import { ConcurrentUpdateError, ValidationError } from "../errors";
 import { requireFeature } from "../features";
 import type { EscalationPath } from "../types";
 import {
@@ -60,6 +60,16 @@ export async function updateEscalationPath(args: {
       parsed.id,
     );
 
+    if (
+      normalizedDef !== undefined &&
+      parsed.version !== undefined &&
+      parsed.version !== existing.version
+    ) {
+      throw new ConcurrentUpdateError(
+        "This path was changed since you opened it. Save again to replace those changes, or discard yours.",
+      );
+    }
+
     if (normalizedDef !== undefined) {
       const channelIds = extractChannelNotificationIds(normalizedDef);
       await assertNotificationsInWorkspace(tx, ctx.workspace.id, channelIds);
@@ -91,6 +101,8 @@ export async function updateEscalationPath(args: {
         and(
           eq(escalationPath.id, existing.id),
           eq(escalationPath.workspaceId, ctx.workspace.id),
+          // the row read above: a write in between must not be replaced
+          eq(escalationPath.version, existing.version),
           isNull(escalationPath.deletedAt),
         ),
       )
@@ -98,7 +110,9 @@ export async function updateEscalationPath(args: {
       .get();
 
     if (!updated) {
-      throw new NotFoundError("escalation_path", parsed.id);
+      throw new ConcurrentUpdateError(
+        `Escalation path #${existing.id} changed concurrently`,
+      );
     }
 
     await emitAudit(tx, ctx, {

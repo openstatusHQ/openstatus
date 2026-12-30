@@ -1,11 +1,7 @@
 "use client";
 
-import { Close } from "@openstatus/icons";
-import { Icon } from "@openstatus/ui/components/custom/icon";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Label } from "@openstatus/ui/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -15,6 +11,14 @@ import {
 import { useId } from "react";
 
 import { StatusDot } from "@/components/common/status/dot";
+import {
+  PanelActions,
+  PanelField,
+  PanelForm,
+  PanelFormHeader,
+  PanelHint,
+  PanelIssues,
+} from "@/components/content/detail/panel-form";
 import {
   PropertyItem,
   PropertySection,
@@ -31,6 +35,7 @@ import {
 import type { ArmData, Graph } from "@/lib/escalation-path/graph";
 import {
   conditionText,
+  issueItems,
   issueText,
   triggerText,
 } from "@/lib/escalation-path/text";
@@ -51,20 +56,13 @@ function PanelHeader({
 }) {
   const { select } = useEscalationEditor();
   return (
-    <Stack direction="row" gap="1" align="center">
-      <Text size="sm" weight="medium" truncate grow>
-        {title}
-      </Text>
+    <PanelFormHeader
+      title={title}
+      closeLabel="Back to the path"
+      onClose={() => select(null)}
+    >
       {children}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Close"
-        onClick={() => select(null)}
-      >
-        <Icon icon={Close} tone="muted" />
-      </Button>
-    </Stack>
+    </PanelFormHeader>
   );
 }
 
@@ -72,12 +70,12 @@ function PanelHeader({
 export function StepPanel({ step, at }: { step: Step; at: Position }) {
   const { resets } = useEscalationEditor();
   return (
-    <Stack direction="column" gap="4">
+    <PanelForm>
       <PanelHeader title={STEP_META[step.type].label}>
         <StepMenu step={step} at={at} />
       </PanelHeader>
       <StepForm key={`${step.id}:${resets}`} step={step} />
-    </Stack>
+    </PanelForm>
   );
 }
 
@@ -86,7 +84,7 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
   const { updateCase, removeCase, setElse, select, byNode } =
     useEscalationEditor();
   return (
-    <Stack direction="column" gap="4">
+    <PanelForm>
       <PanelHeader title={armLabel(arm)} />
       {arm.kind === "case" ? (
         <>
@@ -94,17 +92,9 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
             value={arm.when}
             onChange={(when) => updateCase(arm.branchId, arm.caseId, when)}
           />
-          {(byNode.get(arm.caseId) ?? []).map((issue) => (
-            <Text
-              key={issue.code + issue.message}
-              size="xs"
-              tone={issue.severity === "error" ? "destructive" : "warning"}
-            >
-              {issueText(issue)}
-            </Text>
-          ))}
+          <PanelIssues issues={issueItems(byNode.get(arm.caseId))} />
           {arm.only ? null : (
-            <Stack direction="row">
+            <PanelActions>
               <Button
                 variant="outline"
                 size="sm"
@@ -115,17 +105,17 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
               >
                 Remove condition
               </Button>
-            </Stack>
+            </PanelActions>
           )}
         </>
       ) : (
         <>
-          <Text tone="muted" size="sm">
+          <PanelHint>
             {arm.empty
               ? "When nothing matches, the path carries on with the next step."
               : "Runs when no condition matches."}
-          </Text>
-          <Stack direction="row">
+          </PanelHint>
+          <PanelActions>
             <Button
               variant="outline"
               size="sm"
@@ -133,10 +123,10 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
             >
               {arm.empty ? "Add steps for this case" : "Remove these steps"}
             </Button>
-          </Stack>
+          </PanelActions>
         </>
       )}
-    </Stack>
+    </PanelForm>
   );
 }
 
@@ -157,10 +147,17 @@ export function TriggerPanel() {
   const deleted = sourceIds.filter((s) => !sources.some((x) => x.id === s));
 
   return (
-    <Stack direction="column" gap="4">
+    <PanelForm>
       <PanelHeader title="Trigger" />
-      <Stack direction="column" gap="1.5">
-        <Label htmlFor={`${id}-mode`}>Starts on</Label>
+      <PanelField
+        label="Starts on"
+        htmlFor={`${id}-mode`}
+        hint={
+          mode === "none"
+            ? "The path runs only when it is started through the API."
+            : undefined
+        }
+      >
         <Select
           value={mode}
           onValueChange={(next) => {
@@ -185,12 +182,7 @@ export function TriggerPanel() {
             ) : null}
           </SelectContent>
         </Select>
-        {mode === "none" ? (
-          <Text tone="muted" size="xs">
-            The path runs only when it is started through the API.
-          </Text>
-        ) : null}
-      </Stack>
+      </PanelField>
       {mode === "sources" ? (
         <OptionList
           noun="sources"
@@ -204,24 +196,27 @@ export function TriggerPanel() {
           }}
         />
       ) : null}
+      {mode === "sources" && sourceIds.length === 1 ? (
+        <PanelHint>
+          One source stays ticked. Pick "{MODES.any}" to start on all of them.
+        </PanelHint>
+      ) : null}
       {trigger?.sourceKinds ? (
-        <Text tone="muted" size="xs">
+        <PanelHint>
           Only alerts of kind {trigger.sourceKinds.join(", ")}.
-        </Text>
+        </PanelHint>
       ) : null}
       {trigger?.where ? (
-        <Text tone="muted" size="xs">
-          Only when {conditionText(trigger.where)}.
-        </Text>
+        <PanelHint>Only when {conditionText(trigger.where)}.</PanelHint>
       ) : null}
       {others.length > 0 ? (
-        <Text tone="muted" size="xs">
+        <PanelHint>
           {others.length === 1
             ? "This path has 1 more trigger, set through the API. It is kept as it is."
             : `This path has ${others.length} more triggers, set through the API. They are kept as they are.`}
-        </Text>
+        </PanelHint>
       ) : null}
-    </Stack>
+    </PanelForm>
   );
 }
 
@@ -308,7 +303,7 @@ export function PathProperties({
                 {at ? (
                   <FlowIssue
                     issue={issue.severity}
-                    title={issueText(issue)}
+                    detail={issueText(issue)}
                     onClick={() => onJump(at.id)}
                   >
                     {at.label}
@@ -347,7 +342,7 @@ export function PathProperties({
         <PropertyItem label="Version" tabular inline="hide">
           {version}
         </PropertyItem>
-        <PropertyItem label="Timezone" muted={!draft.timezone}>
+        <PropertyItem label="Timezone" muted={!draft.timezone} inline="hide">
           {draft.timezone ?? "Not set"}
         </PropertyItem>
       </PropertySection>

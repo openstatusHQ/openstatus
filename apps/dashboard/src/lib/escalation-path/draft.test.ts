@@ -6,6 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   ROOT,
+  addHoursWindow,
+  removeHoursWindow,
+  setHoursTimezone,
   draftIssues,
   insertStep,
   moveStep,
@@ -338,6 +341,46 @@ describe("escalation path working hours", () => {
     });
     // the hours someone set are not put back to the default
     expect(outside.workingHours?.business?.windows[0]?.start).toBe("08:00");
+  });
+
+  it("adds a window on the days that have none, and never removes the last", () => {
+    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    const added = addHoursWindow(draft, "business");
+    expect(added.workingHours?.business?.windows).toEqual([
+      {
+        days: ["mon", "tue", "wed", "thu", "fri"],
+        start: "09:00",
+        end: "17:00",
+      },
+      { days: ["sat", "sun"], start: "09:00", end: "17:00" },
+    ]);
+    expect(draftIssues(added)).toEqual([]);
+    const removed = removeHoursWindow(added, "business", 0);
+    expect(removed.workingHours?.business?.windows).toEqual([
+      { days: ["sat", "sun"], start: "09:00", end: "17:00" },
+    ]);
+    expect(removeHoursWindow(removed, "business", 0)).toBe(removed);
+  });
+
+  it("sets the zone on the hours that have their own, else on the path", () => {
+    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    const path = setHoursTimezone(draft, "business", "Asia/Tokyo");
+    expect(path.timezone).toBe("Asia/Tokyo");
+    expect(path.workingHours?.business?.timezone).toBeUndefined();
+    const own = {
+      ...draft,
+      workingHours: {
+        business: {
+          ...draft.workingHours?.business,
+          timezone: "UTC",
+          windows: draft.workingHours?.business?.windows ?? [],
+        },
+      },
+    };
+    const next = setHoursTimezone(own, "business", "Asia/Tokyo");
+    expect(next.timezone).toBe("Europe/Berlin");
+    expect(next.workingHours?.business?.timezone).toBe("Asia/Tokyo");
+    expect(draftIssues(next)).toEqual([]);
   });
 
   it("changes one window and keeps the rest", () => {

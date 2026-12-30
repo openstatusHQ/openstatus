@@ -73,9 +73,27 @@ function useRemainingHeight(ref: React.RefObject<HTMLElement | null>) {
   return height;
 }
 
+// room around the graph, and where its top sits when the canvas opens
+const PAD = 24;
+
+function useSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = React.useState<{ w: number; h: number }>();
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
 /**
  * A read-only graph the page lays out itself: nothing is dragged, connected
- * or selected, and the wheel scrolls the page. Opens on `head` at full size.
+ * or selected. The wheel scrolls the page, or the graph once it is larger
+ * than the canvas. Opens on `head` at full size.
  */
 export function FlowCanvas({
   nodes,
@@ -99,6 +117,21 @@ export function FlowCanvas({
   const frame = React.useRef<HTMLDivElement>(null);
   const flow = React.useRef<ReactFlowInstance | null>(null);
   const height = useRemainingHeight(frame);
+  const size = useSize(frame);
+  const xs = nodes.flatMap((n) => [
+    n.position.x,
+    n.position.x + (n.width ?? 0),
+  ]);
+  const bottom = Math.max(
+    0,
+    ...nodes.map((n) => n.position.y + (n.height ?? 0)),
+  );
+  const left = Math.min(0, ...xs) - PAD;
+  const right = Math.max(0, ...xs) + PAD;
+  const w = size?.w ?? 0;
+  const h = size?.h ?? 0;
+  // a graph that fits leaves the wheel to the page
+  const overflows = size ? bottom + PAD * 2 > h || right - left > w : false;
 
   return (
     <div
@@ -111,6 +144,21 @@ export function FlowCanvas({
       // a node reached with Tab can sit outside the view: pan to it, and undo
       // the scroll the browser applied to a frame that must not scroll
       style={height ? { height } : undefined}
+      // at the graph's top or bottom the wheel goes on to the page: stopped
+      // here, the canvas never sees it and so cannot swallow it
+      onWheelCapture={(event) => {
+        const view = flow.current?.getViewport();
+        if (!view || !overflows || event.ctrlKey) return;
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        const top = PAD * view.zoom;
+        const end = h - Math.max(bottom + PAD, h - PAD) * view.zoom;
+        if (
+          (event.deltaY < 0 && view.y >= top - 1) ||
+          (event.deltaY > 0 && view.y <= end + 1)
+        ) {
+          event.stopPropagation();
+        }
+      }}
       onFocusCapture={(event) => {
         const target = event.target as HTMLElement;
         if (!target.matches(":focus-visible")) return;
@@ -162,7 +210,7 @@ export function FlowCanvas({
           flow.current = instance;
           instance.setViewport({
             x: (frame.current?.clientWidth ?? 0) / 2 - head,
-            y: 24,
+            y: PAD,
             zoom: 1,
           });
           onReady?.(instance);
@@ -175,7 +223,13 @@ export function FlowCanvas({
         edgesFocusable={false}
         elementsSelectable={false}
         zoomOnScroll={false}
+        panOnScroll={overflows}
         preventScrolling={false}
+        // panning stops at the graph's edges, and where it opens is inside them
+        translateExtent={[
+          [Math.min(left, head - w / 2), -PAD],
+          [Math.max(right, head + w / 2), Math.max(bottom + PAD, h - PAD)],
+        ]}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={16} size={1} />
@@ -475,8 +529,9 @@ export function FlowInsert({
       data-slot="flow-insert"
       className={cn(
         pressable,
-        // the hit area stops short of the next control, 26px away at the closest
-        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75",
+        // the hit area stops short of the next control, 26px away at the
+        // closest. A finger gets 44px across and the 32px between two steps.
+        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75 pointer-coarse:before:-inset-x-3 pointer-coarse:before:-inset-y-1.5",
         className,
       )}
       {...props}
@@ -606,32 +661,43 @@ export function FlowGutterEdge({
   );
 }
 
-/** A problem as a property value: its mark and the step it is about, which it leads to. */
+/** A problem as a property value: its mark, the step it is about, which it leads to, and what is wrong. */
 export function FlowIssue({
   issue,
+  detail,
   className,
   children,
   ...props
-}: React.ComponentProps<"button"> & { issue: "error" | "warning" }) {
+}: React.ComponentProps<"button"> & {
+  issue: "error" | "warning";
+  detail?: string;
+}) {
   const Mark = issue === "error" ? ErrorIcon : Warning;
   return (
     <button
       type="button"
       data-slot="flow-issue"
       className={cn(
-        "hover:text-foreground focus-visible:ring-ring/50 relative flex min-w-0 items-center gap-1.5 rounded-sm text-left transition-colors duration-150 ease-out outline-none before:absolute before:-inset-x-1 before:-inset-y-2 focus-visible:ring-3",
+        "hover:text-foreground focus-visible:ring-ring/50 relative flex min-w-0 flex-col gap-0.5 rounded-sm text-left transition-colors duration-150 ease-out outline-none before:absolute before:-inset-x-1 before:-inset-y-2 focus-visible:ring-3",
         className,
       )}
       {...props}
     >
-      <Mark
-        aria-hidden
-        className={cn(
-          "size-3.5 shrink-0",
-          issue === "error" ? "text-destructive" : "text-warning",
-        )}
-      />
-      <span className="truncate">{children}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Mark
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0",
+            issue === "error" ? "text-destructive" : "text-warning",
+          )}
+        />
+        <span className="truncate">{children}</span>
+      </span>
+      {detail ? (
+        <span className="text-muted-foreground pl-5 text-xs text-pretty">
+          {detail}
+        </span>
+      ) : null}
     </button>
   );
 }

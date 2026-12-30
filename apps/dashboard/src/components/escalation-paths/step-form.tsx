@@ -7,7 +7,6 @@ import {
 import { Add } from "@openstatus/icons";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { Input } from "@openstatus/ui/components/ui/input";
 import { Label } from "@openstatus/ui/components/ui/label";
@@ -20,41 +19,23 @@ import {
 import { Switch } from "@openstatus/ui/components/ui/switch";
 import { useId, useState } from "react";
 
+import {
+  PanelActions,
+  PanelField,
+  PanelHint,
+  PanelIssues,
+} from "@/components/content/detail/panel-form";
 import { SelectTriggerFull } from "@/components/content/form/layout";
 import { ProviderBadge } from "@/components/content/form/monitor";
 import { OptionList } from "@/components/content/form/option-list";
 import { HeartbeatDurationInput } from "@/components/forms/monitor/heartbeat-duration-input";
 import { config } from "@/data/notifications.client";
 import type { Step } from "@/lib/escalation-path/draft";
-import { channelIds, issueText } from "@/lib/escalation-path/text";
+import { channelIds, issueItems } from "@/lib/escalation-path/text";
 
 import { ConditionEditor } from "./condition-editor";
 import { useEscalationEditor } from "./editor";
 import { HoursEditor } from "./hours-editor";
-
-function Field({
-  label,
-  htmlFor,
-  hint,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Stack direction="column" gap="1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
-      {hint ? (
-        <Text tone="muted" size="xs">
-          {hint}
-        </Text>
-      ) : null}
-    </Stack>
-  );
-}
 
 /** A duration as the engine spells it ("90m" comes back as "1h30m"); "" while empty. */
 function DurationField({
@@ -99,7 +80,7 @@ function NotifyFields({
 
   return (
     <>
-      <Field
+      <PanelField
         label="Channels"
         hint={
           kept.length > 0
@@ -145,11 +126,11 @@ function NotifyFields({
             })
           }
         />
-      </Field>
+      </PanelField>
       {issues}
       {/* high is what a page is; a step someone set to low still shows it */}
       {advanced || step.urgency !== "high" ? (
-        <Field
+        <PanelField
           label="Urgency"
           htmlFor={`${id}-urgency`}
           hint="Low urgency is delivered with a lower priority where the channel has one."
@@ -168,7 +149,7 @@ function NotifyFields({
               <SelectItem value="low">Low urgency</SelectItem>
             </SelectContent>
           </Select>
-        </Field>
+        </PanelField>
       ) : null}
     </>
   );
@@ -180,13 +161,13 @@ function BranchFields({ step }: { step: StepOf<"branch"> }) {
   return (
     <>
       {step.cases.map((c, i) => (
-        <Field key={c.id} label={i === 0 ? "If" : "Else if"}>
+        <PanelField key={c.id} label={i === 0 ? "If" : "Else if"}>
           <ConditionEditor
             value={c.when}
             onChange={(when) => updateCase(step.id, c.id, when)}
           />
           {step.cases.length > 1 ? (
-            <Stack direction="row">
+            <PanelActions>
               <Button
                 variant="outline"
                 size="sm"
@@ -194,16 +175,16 @@ function BranchFields({ step }: { step: StepOf<"branch"> }) {
               >
                 Remove condition
               </Button>
-            </Stack>
+            </PanelActions>
           ) : null}
-        </Field>
+        </PanelField>
       ))}
-      <Stack direction="row">
+      <PanelActions>
         <Button variant="outline" size="sm" onClick={() => addCase(step.id)}>
           <Icon icon={Add} />
           Add condition
         </Button>
-      </Stack>
+      </PanelActions>
       <Stack direction="row" gap="2" align="center">
         <Switch
           id={`${id}-else`}
@@ -224,7 +205,7 @@ function RepeatFields({ step }: { step: StepOf<"repeat"> }) {
   // the text as typed, so the field can be empty on the way to a new number
   const [text, setText] = useState(String(step.maxIterations));
   return (
-    <Field
+    <PanelField
       label="Rounds"
       htmlFor={`${id}-rounds`}
       hint="Between 1 and 20. Every round needs a wait."
@@ -246,7 +227,7 @@ function RepeatFields({ step }: { step: StepOf<"repeat"> }) {
         }}
         onBlur={() => setText(String(step.maxIterations))}
       />
-    </Field>
+    </PanelField>
   );
 }
 
@@ -254,30 +235,15 @@ function RepeatFields({ step }: { step: StepOf<"repeat"> }) {
 export function StepForm({ step }: { step: Step }) {
   const { update, byNode } = useEscalationEditor();
   const id = useId();
-  const found = byNode.get(step.id) ?? [];
-  const issues =
-    found.length > 0 ? (
-      <Stack as="ul" direction="column" gap="1">
-        {found.map((issue) => (
-          <Text
-            as="li"
-            key={issue.code + issue.message}
-            size="xs"
-            tone={issue.severity === "error" ? "destructive" : "warning"}
-          >
-            {issueText(issue)}
-          </Text>
-        ))}
-      </Stack>
-    ) : null;
+  const issues = <PanelIssues issues={issueItems(byNode.get(step.id))} />;
 
   return (
-    <Stack direction="column" gap="4">
+    <>
       {step.type === "notify" ? (
         <NotifyFields step={step} issues={issues} />
       ) : null}
       {step.type === "wait" ? (
-        <Field
+        <PanelField
           label="Wait for"
           htmlFor={`${id}-duration`}
           hint="The path stops as soon as someone acknowledges."
@@ -291,11 +257,11 @@ export function StepForm({ step }: { step: Step }) {
               )
             }
           />
-        </Field>
+        </PanelField>
       ) : null}
       {step.type === "wait_until" ? (
         <>
-          <Field label="Working hours" htmlFor={`${id}-hours`}>
+          <PanelField label="Working hours" htmlFor={`${id}-hours`}>
             {typeof step.workingHours === "string" ? (
               <HoursEditor
                 id={`${id}-hours`}
@@ -307,12 +273,10 @@ export function StepForm({ step }: { step: Step }) {
                 }
               />
             ) : (
-              <Text tone="muted" size="sm">
-                Hours defined on this step
-              </Text>
+              <PanelHint>Hours defined on this step</PanelHint>
             )}
-          </Field>
-          <Field
+          </PanelField>
+          <PanelField
             label="At most"
             htmlFor={`${id}-max`}
             hint="Carries on after this long, even if the hours have not started."
@@ -326,13 +290,13 @@ export function StepForm({ step }: { step: Step }) {
                 )
               }
             />
-          </Field>
+          </PanelField>
         </>
       ) : null}
       {step.type === "branch" ? <BranchFields step={step} /> : null}
       {step.type === "repeat" ? <RepeatFields step={step} /> : null}
       {step.type === "end" ? (
-        <Field label="Reason" htmlFor={`${id}-reason`} hint="Optional.">
+        <PanelField label="Reason" htmlFor={`${id}-reason`} hint="Optional.">
           <Input
             id={`${id}-reason`}
             value={step.reason ?? ""}
@@ -341,9 +305,9 @@ export function StepForm({ step }: { step: Step }) {
               update(step.id, (s) => (s.type === "end" ? { ...s, reason } : s));
             }}
           />
-        </Field>
+        </PanelField>
       ) : null}
       {step.type === "notify" ? null : issues}
-    </Stack>
+    </>
   );
 }

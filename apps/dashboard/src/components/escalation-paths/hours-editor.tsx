@@ -1,21 +1,28 @@
 "use client";
 
 import { WEEKDAYS, type Weekday } from "@openstatus/escalation";
+import { Add } from "@openstatus/icons";
 import { Grid } from "@openstatus/ui/components/custom/grid";
+import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Text } from "@openstatus/ui/components/custom/text";
+import { Button } from "@openstatus/ui/components/ui/button";
 import { Input } from "@openstatus/ui/components/ui/input";
-import { Label } from "@openstatus/ui/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
-import { Toggle } from "@openstatus/ui/components/ui/toggle";
-import { useId } from "react";
+import { useId, useState } from "react";
 
+import {
+  PanelActions,
+  PanelField,
+  PanelHint,
+} from "@/components/content/detail/panel-form";
+import { ToggleSolid } from "@/components/content/form/fields";
 import { SelectTriggerFull } from "@/components/content/form/layout";
+import { TimezoneCombobox } from "@/components/forms/components/timezone-combobox";
 
 import { useEscalationEditor } from "./editor";
 
@@ -28,6 +35,31 @@ const DAY: Record<Weekday, { short: string; long: string }> = {
   sat: { short: "Sa", long: "Saturday" },
   sun: { short: "Su", long: "Sunday" },
 };
+
+/** A time that can be cleared on the way to a new one; the last full time is put back on blur. */
+function TimeInput({
+  value,
+  onChange,
+  ...props
+}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [text, setText] = useState({ base: value, text: value });
+  return (
+    <Input
+      type="time"
+      // a new value from outside (a discard) replaces what was typed
+      value={text.base === value ? text.text : value}
+      onChange={(event) => {
+        setText({ base: value, text: event.target.value });
+        if (event.target.value) onChange(event.target.value);
+      }}
+      onBlur={() => setText({ base: value, text: value })}
+      {...props}
+    />
+  );
+}
 
 /**
  * The working hours a step or condition points at: which ones, when the path
@@ -44,7 +76,13 @@ export function HoursEditor({
   onChange: (name: string) => void;
   id?: string;
 }) {
-  const { draft, setHoursWindow } = useEscalationEditor();
+  const {
+    draft,
+    setHoursWindow,
+    setHoursTimezone,
+    addHoursWindow,
+    removeHoursWindow,
+  } = useEscalationEditor();
   const fieldId = useId();
   const names = Object.keys(draft.workingHours ?? {});
   const hours = draft.workingHours?.[value];
@@ -74,11 +112,10 @@ export function HoursEditor({
           <Stack key={key} direction="column" gap="3">
             <Stack direction="row" gap="1" role="group" aria-label="Days">
               {WEEKDAYS.map((day) => (
-                <Toggle
+                <ToggleSolid
                   key={day}
-                  variant="outline"
-                  size="sm"
                   aria-label={DAY[day].long}
+
                   pressed={window.days.includes(day)}
                   onPressedChange={(on) =>
                     setHoursWindow(value, index, {
@@ -89,51 +126,72 @@ export function HoursEditor({
                   }
                 >
                   {DAY[day].short}
-                </Toggle>
+                </ToggleSolid>
               ))}
             </Stack>
             <Grid cols="2" gap="2">
-              <Stack direction="column" gap="1.5">
-                <Label htmlFor={`${key}-start`}>From</Label>
-                <Input
+              <PanelField label="From" htmlFor={`${key}-start`}>
+                <TimeInput
                   id={`${key}-start`}
-                  type="time"
                   value={window.start}
-                  onChange={(e) =>
-                    setHoursWindow(value, index, { start: e.target.value })
-                  }
+                  onChange={(start) => setHoursWindow(value, index, { start })}
                 />
-              </Stack>
-              <Stack direction="column" gap="1.5">
-                <Label htmlFor={`${key}-end`}>To</Label>
-                <Input
+              </PanelField>
+              <PanelField label="To" htmlFor={`${key}-end`}>
+                <TimeInput
                   id={`${key}-end`}
-                  type="time"
                   value={window.end}
                   aria-invalid={window.start === window.end}
-                  onChange={(e) =>
-                    setHoursWindow(value, index, { end: e.target.value })
-                  }
+                  onChange={(end) => setHoursWindow(value, index, { end })}
                 />
-              </Stack>
+              </PanelField>
             </Grid>
             {window.start === window.end ? (
-              <Text size="xs" tone="destructive">
+              <PanelHint tone="destructive">
                 Pick an end time that differs from the start.
-              </Text>
+              </PanelHint>
             ) : window.start > window.end ? (
-              <Text size="xs" tone="muted">
-                Ends the next day.
-              </Text>
+              <PanelHint>Ends the next day.</PanelHint>
+            ) : null}
+            {hours.windows.length > 1 ? (
+              <PanelActions>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => removeHoursWindow(value, index)}
+                >
+                  Remove hours
+                </Button>
+              </PanelActions>
             ) : null}
           </Stack>
         );
       })}
       {hours ? (
-        <Text size="xs" tone="muted">
-          {timezone ? `${timezone} time. ` : ""}
+        <PanelActions>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => addHoursWindow(value)}
+          >
+            <Icon icon={Add} />
+            Add hours
+          </Button>
+        </PanelActions>
+      ) : null}
+      {hours && timezone ? (
+        <PanelField label="Time zone" htmlFor={`${fieldId}-zone`}>
+          <TimezoneCombobox
+            id={`${fieldId}-zone`}
+            value={timezone}
+            onValueChange={(zone) => setHoursTimezone(value, zone)}
+          />
+        </PanelField>
+      ) : null}
+      {hours ? (
+        <PanelHint>
           Applies to every step of this path that uses working hours.
-        </Text>
+        </PanelHint>
       ) : null}
     </Stack>
   );

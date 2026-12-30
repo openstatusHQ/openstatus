@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
+import { PanelHint } from "@/components/content/detail/panel-form";
 import { SelectTriggerFull } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import { HOURS_NAME, defaultHours } from "@/lib/escalation-path/draft";
@@ -134,6 +135,11 @@ export function ConditionEditor({
             });
           }}
         />
+      ) : null}
+      {kind === "severity" && severities.length === 1 ? (
+        <PanelHint>
+          One severity stays ticked: a condition on none would never match.
+        </PanelHint>
       ) : null}
       {kind === "custom" ? (
         <Text font="mono" size="xs" wrap="break">

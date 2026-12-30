@@ -155,3 +155,11 @@ export function triggerText(draft: Draft, sourceName: (id: number) => string) {
         : `${trigger.sourceIds?.length} sources`;
   return trigger.where ? `${from}, ${conditionText(trigger.where)}` : from;
 }
+
+/** Findings as a list shows them: a key, the severity and the sentence. */
+export const issueItems = (issues: Issue[] | undefined) =>
+  (issues ?? []).map((issue) => ({
+    key: issue.code + issue.message,
+    severity: issue.severity,
+    text: issueText(issue),
+  }));
