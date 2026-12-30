@@ -19,6 +19,7 @@ import {
 } from "@/components/content/nav/command-palette";
 import { useCopyAgentPrompt } from "@/hooks/use-copy-agent-prompt";
 import { scrollToHash } from "@/hooks/use-scroll-to-hash";
+import { confirmLeave } from "@/hooks/use-unsaved-guard";
 import { switchWorkspace } from "@/lib/workspace-cookie";
 
 import { CommandSheets } from "./command-sheets";
@@ -108,6 +109,11 @@ export function CommandMenu() {
   };
 
   const navigate = (href: string) => {
+    // not a link, so the unsaved-changes guard cannot see it; a jump within
+    // the page leaves nothing behind
+    const leaves =
+      new URL(href, window.location.href).pathname !== window.location.pathname;
+    if (leaves && !confirmLeave()) return;
     router.push(href);
     setOpen(false);
     if (href.includes("#")) scrollToHash(href);

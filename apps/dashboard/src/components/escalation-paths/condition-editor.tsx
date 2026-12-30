@@ -1,21 +1,31 @@
 "use client";
 
 import { type Condition, KNOWN_SEVERITIES } from "@openstatus/escalation";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Select,
   SelectContent,
-  SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { useId } from "react";
 
-import { OptionList } from "@/components/content/form/option-list";
-import { defaultHours } from "@/lib/escalation-path/draft";
+import { StatusDot } from "@/components/common/status/dot";
+import {
+  PanelChecklist,
+  PanelHint,
+  PanelRow,
+  PanelRows,
+} from "@/components/content/detail/panel-form";
+import {
+  PropertySelectItem,
+  PropertySelectTrigger,
+} from "@/components/content/detail/property-list";
+import { HOURS_NAME, defaultHours } from "@/lib/escalation-path/draft";
+import { severityVariant } from "@/lib/escalation-path/marks";
 import { conditionText } from "@/lib/escalation-path/text";
 
 import { useEscalationEditor } from "./editor";
+import { HoursEditor } from "./hours-editor";
 
 const SEVERITIES: string[] = [...KNOWN_SEVERITIES];
 
@@ -44,35 +54,6 @@ function kindOf(c: Condition): Kind {
   return "custom";
 }
 
-/** A select of the path's named working hours. */
-export function WorkingHoursSelect({
-  value,
-  onChange,
-  id,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  id?: string;
-}) {
-  const { draft } = useEscalationEditor();
-  const names = Object.keys(draft.workingHours ?? {});
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} aria-label="Working hours">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {/* a name the path dropped stays listed, so the select is not blank */}
-        {(names.includes(value) ? names : [value, ...names]).map((name) => (
-          <SelectItem key={name} value={name}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 /**
  * The conditions people reach for. Anything else the engine allows (groups,
  * other fields) shows as text and is saved back untouched.
@@ -85,12 +66,14 @@ export function ConditionEditor({
   onChange: (value: Condition) => void;
 }) {
   const { draft } = useEscalationEditor();
+  const id = useId();
   const kind = kindOf(value);
-  const fallback = defaultHours(draft);
+  // hours the path does not have yet are added when a condition names them
   const hours =
     hoursOf(value) ??
     (value.type === "not" ? hoursOf(value.condition) : undefined) ??
-    fallback;
+    defaultHours(draft) ??
+    HOURS_NAME;
   const severities =
     value.type === "field" && Array.isArray(value.value)
       ? value.value.map(String)
@@ -103,54 +86,63 @@ export function ConditionEditor({
           condition: { type: "working_hours", workingHours: name },
         };
 
+  const onHours = kind === "during" || kind === "outside";
+
   return (
-    <Stack direction="column" gap="2">
-      <Stack direction="row" gap="2" wrap>
-        <Select
-          value={kind}
-          onValueChange={(next) => {
-            if ((next === "during" || next === "outside") && hours) {
-              onChange(withHours(next, hours));
-            }
-            if (next === "severity") {
-              onChange({
-                type: "field",
-                path: "severity",
-                op: "in",
-                value: ["critical"],
-              });
-            }
-          }}
-        >
-          <SelectTrigger aria-label="Condition">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {hours ? (
-              <>
-                <SelectItem value="during">During</SelectItem>
-                <SelectItem value="outside">Outside</SelectItem>
-              </>
-            ) : null}
-            <SelectItem value="severity">Severity is</SelectItem>
-            {kind === "custom" ? (
-              <SelectItem value="custom">Custom</SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
-        {(kind === "during" || kind === "outside") && hours ? (
-          <WorkingHoursSelect
-            value={hours}
-            onChange={(name) => onChange(withHours(kind, name))}
-          />
-        ) : null}
-      </Stack>
+    <>
+      <PanelRows>
+        <PanelRow label="When" htmlFor={id}>
+          <Select
+            value={kind}
+            onValueChange={(next) => {
+              if (next === "during" || next === "outside") {
+                onChange(withHours(next, hours));
+              }
+              if (next === "severity") {
+                onChange({
+                  type: "field",
+                  path: "severity",
+                  op: "in",
+                  value: ["critical"],
+                });
+              }
+            }}
+          >
+            <PropertySelectTrigger id={id} aria-label="Condition">
+              <SelectValue />
+            </PropertySelectTrigger>
+            <SelectContent>
+              <PropertySelectItem value="during">
+                In working hours
+              </PropertySelectItem>
+              <PropertySelectItem value="outside">
+                Outside hours
+              </PropertySelectItem>
+              <PropertySelectItem value="severity">
+                Severity is
+              </PropertySelectItem>
+              {kind === "custom" ? (
+                <PropertySelectItem value="custom">Custom</PropertySelectItem>
+              ) : null}
+            </SelectContent>
+          </Select>
+        </PanelRow>
+      </PanelRows>
+      {onHours ? (
+        <HoursEditor
+          value={hours}
+          onChange={(name) => onChange(withHours(kind, name))}
+        />
+      ) : null}
       {kind === "severity" ? (
-        <OptionList
+        <PanelChecklist
           noun="severities"
           items={SEVERITIES.map((severity) => ({
             id: severity,
             label: severity,
+            mark: (
+              <StatusDot variant={severityVariant(severity)} shape="square" />
+            ),
           }))}
           value={severities}
           onValueChange={(next) => {
@@ -165,11 +157,16 @@ export function ConditionEditor({
           }}
         />
       ) : null}
+      {kind === "severity" && severities.length === 1 ? (
+        <PanelHint>
+          One severity stays ticked: a condition on none would never match.
+        </PanelHint>
+      ) : null}
       {kind === "custom" ? (
         <Text font="mono" size="xs" wrap="break">
           {conditionText(value)}
         </Text>
       ) : null}
-    </Stack>
+    </>
   );
 }

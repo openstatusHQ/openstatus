@@ -1,5 +1,5 @@
 import { db, eq } from "@openstatus/db";
-import { escalationPath } from "@openstatus/db/src/schema";
+import { escalationPath, escalationRun } from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import { afterAll, expect, test } from "vitest";
 
@@ -10,6 +10,7 @@ const workspaceIds: number[] = [];
 
 afterAll(async () => {
   for (const id of workspaceIds) {
+    await db.delete(escalationRun).where(eq(escalationRun.workspaceId, id));
     await db.delete(escalationPath).where(eq(escalationPath.workspaceId, id));
   }
 });
@@ -81,4 +82,39 @@ test("a definition the engine rejects is not saved", async () => {
       },
     }),
   ).rejects.toThrow();
+});
+
+test("runs are listed without the engine's state, for their own workspace only", async () => {
+  const a = await setup();
+  const b = await setup();
+  const path = await a.api.escalationPath.create({
+    name: "Primary",
+    definition,
+  });
+  if (!path) throw new Error("no path");
+  await db.insert(escalationRun).values({
+    workspaceId: a.workspace.id,
+    pathId: path.id,
+    pathVersion: path.version,
+    definitionSnapshot: path.definition,
+    title: "Database down",
+    severity: "major",
+    triggerPayload: { secret: "payload" },
+    liveAttributes: {},
+    status: "acknowledged",
+    state: { frames: [{ kind: "root", nextIndex: 0 }], totalStepsExecuted: 0 },
+  });
+  const [run] = (await a.api.escalationPath.listRuns()) ?? [];
+  expect(run).toMatchObject({
+    title: "Database down",
+    status: "acknowledged",
+    pathId: path.id,
+  });
+  expect(run).not.toHaveProperty("definitionSnapshot");
+  expect(run).not.toHaveProperty("triggerPayload");
+  expect(run).not.toHaveProperty("state");
+  expect(await a.api.escalationPath.listRuns({ pathId: path.id })).toHaveLength(
+    1,
+  );
+  expect(await b.api.escalationPath.listRuns()).toEqual([]);
 });

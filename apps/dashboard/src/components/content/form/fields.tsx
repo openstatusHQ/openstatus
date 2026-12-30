@@ -4,6 +4,7 @@ import { Input } from "@openstatus/ui/components/ui/input";
 import { Label } from "@openstatus/ui/components/ui/label";
 import { SelectTrigger } from "@openstatus/ui/components/ui/select";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
+import { Toggle } from "@openstatus/ui/components/ui/toggle";
 import { cn } from "@openstatus/ui/lib/utils";
 
 /** The rendered side of a Writing / Preview tab pair. */
@@ -117,3 +118,22 @@ export function DialogContentScroll({
 
 // the same part under the name form dialogs use
 export { DialogContentScroll as FormDialogContent };
+
+/** A toggle whose pressed state is filled: for a row of them read as a set (weekdays). */
+export function ToggleSolid({
+  className,
+  ...props
+}: React.ComponentProps<typeof Toggle>) {
+  return (
+    <Toggle
+      variant="outline"
+      size="sm"
+      className={cn(
+        // seven of them fit a phone sheet at 36px wide; the height is a full touch target
+        "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground pointer-coarse:h-11 pointer-coarse:min-w-9",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
