@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ValidationError } from "../errors";
+import { requireFeature } from "../features";
 import {
   assertActorInWorkspace,
   getOwnDevice,
@@ -22,6 +23,7 @@ export async function acknowledgeTestPush(args: {
 }): Promise<PublicOnCallDevice> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
+  requireFeature(ctx, "alerts");
   requireGrantId(ctx);
 
   const parsed = acknowledgeTestPushInputSchema.parse(args.input);

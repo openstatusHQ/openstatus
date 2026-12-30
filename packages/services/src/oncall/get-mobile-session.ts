@@ -4,6 +4,7 @@ import { user } from "@openstatus/db/src/schema";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import { NotFoundError } from "../errors";
+import { requireFeature } from "../features";
 import { MINIMUM_SUPPORTED_APP_VERSION, isAppVersionTooOld } from "./constants";
 import { assertActorInWorkspace, requireActorUserId } from "./internal";
 import {
@@ -30,6 +31,7 @@ export async function getOnCallMobileSession(args: {
 }): Promise<OnCallMobileSession> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
+  requireFeature(ctx, "alerts");
 
   const parsed = getOnCallMobileSessionInputSchema.parse(args.input);
   const userId = requireActorUserId(ctx);

@@ -32,6 +32,8 @@ import { useTRPC } from "@/lib/trpc/client";
 export function ConnectedAppsCard() {
   const trpc = useTRPC();
   const query = useQuery(trpc.oauth.listGrants.queryOptions());
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const onCallLive = workspace?.features.includes("alerts") ?? false;
   const grants = query.data ?? [];
 
   return (
@@ -39,8 +41,9 @@ export function ConnectedAppsCard() {
       <FormCardHeader>
         <FormCardTitle>Connected apps</FormCardTitle>
         <FormCardDescription>
-          Apps and OpenStatus On-Call devices authorized by members with OAuth.
-          Revoking a connection signs it out immediately.
+          {onCallLive
+            ? "Apps and OpenStatus On-Call devices authorized by members with OAuth. Revoking a connection signs it out immediately."
+            : "Apps authorized by members with OAuth. Revoking a connection signs it out immediately."}
         </FormCardDescription>
       </FormCardHeader>
       <FormCardContent>
@@ -64,8 +67,9 @@ export function ConnectedAppsCard() {
                 </EmptyStateMedia>
                 <EmptyStateTitle>No connected apps yet</EmptyStateTitle>
                 <EmptyStateDescription>
-                  MCP clients and OpenStatus On-Call devices appear here after
-                  OAuth authorization.
+                  {onCallLive
+                    ? "MCP clients and OpenStatus On-Call devices appear here after OAuth authorization."
+                    : "MCP clients appear here after OAuth authorization."}
                 </EmptyStateDescription>
                 <EmptyStateActions>
                   <Button size="sm" variant="outline" asChild>

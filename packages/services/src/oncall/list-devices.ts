@@ -3,6 +3,7 @@ import { oncallDevice } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
+import { requireFeature } from "../features";
 import {
   assertActorInWorkspace,
   requireActorUserId,
@@ -16,6 +17,7 @@ export async function listMyDevices(args: {
 }): Promise<PublicOnCallDevice[]> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
+  requireFeature(ctx, "alerts");
   const grantId = requireGrantId(ctx);
   const userId = requireActorUserId(ctx);
 

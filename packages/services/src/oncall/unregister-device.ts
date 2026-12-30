@@ -4,6 +4,7 @@ import { oncallDevice } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { requireFeature } from "../features";
 import {
   assertActorInWorkspace,
   getOwnDevice,
@@ -20,6 +21,7 @@ export async function unregisterDevice(args: {
 }): Promise<void> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
+  requireFeature(ctx, "alerts");
   requireGrantId(ctx);
 
   const parsed = unregisterDeviceInputSchema.parse(args.input);

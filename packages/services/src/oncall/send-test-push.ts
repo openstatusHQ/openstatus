@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb, withTransaction } from "../context";
 import { ConflictError, PreconditionFailedError } from "../errors";
+import { requireFeature } from "../features";
 import {
   assertActorInWorkspace,
   getOwnDevice,
@@ -81,6 +82,7 @@ export async function sendTestPush(
 ): Promise<{ testNonce: string; sentAt: string }> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
+  requireFeature(ctx, "alerts");
   requireGrantId(ctx);
 
   const parsed = sendTestPushInputSchema.parse(args.input);
@@ -97,8 +99,68 @@ export async function sendTestPush(
     );
   }
   const token = existing.expoPushToken;
+  const priorNonce = existing.testNonce;
 
-  const result = await sender({ token, nonce: testNonce });
+  // Persist the nonce before sending so an acknowledgement arriving
+  // while delivery is still pending finds it. No transaction is held
+  // open across the network request; failures restore the prior nonce.
+  await withTransaction(ctx, async (tx) => {
+    const current = await getOwnDevice(tx, ctx, parsed.installationId);
+    if (current.id !== existing.id || current.expoPushToken !== token) {
+      throw new ConflictError(
+        "Device binding changed while sending the test push; retry",
+      );
+    }
+    await tx
+      .update(oncallDevice)
+      .set({ testNonce, updatedAt: new Date() })
+      .where(eq(oncallDevice.id, current.id))
+      .run();
+  });
+
+  const restoreNonce = async (invalidateToken: boolean) => {
+    const now = new Date();
+    await withTransaction(ctx, async (tx) => {
+      const current = await getOwnDevice(tx, ctx, parsed.installationId);
+      // A newer send owns the nonce now; never clobber it.
+      if (current.testNonce !== testNonce) return;
+      const patch: Partial<typeof oncallDevice.$inferInsert> = {
+        testNonce: priorNonce,
+        updatedAt: now,
+      };
+      if (invalidateToken) patch.tokenInvalidatedAt = now;
+      const updated = await tx
+        .update(oncallDevice)
+        .set(patch)
+        .where(eq(oncallDevice.id, current.id))
+        .returning()
+        .get();
+      if (updated) {
+        await emitAudit(tx, ctx, {
+          action: "oncall_device.update",
+          entityType: "oncall_device",
+          entityId: updated.id,
+          before: current,
+          after: updated,
+        });
+      }
+    });
+  };
+
+  let result: TestPushSenderResult;
+  try {
+    result = await sender({ token, nonce: testNonce });
+  } catch (err) {
+    await restoreNonce(false);
+    throw err;
+  }
+
+  if (result.deviceNotRegistered) {
+    await restoreNonce(true);
+    throw new PreconditionFailedError(
+      "Expo reported the device is not registered for push notifications; re-register the device",
+    );
+  }
 
   const now = new Date();
   return withTransaction(ctx, async (tx) => {
@@ -108,15 +170,15 @@ export async function sendTestPush(
         "Device binding changed while sending the test push; retry",
       );
     }
+    if (current.testNonce !== testNonce) {
+      throw new ConflictError("A newer test push superseded this one; retry");
+    }
 
     const updated = await tx
       .update(oncallDevice)
       .set({
-        testNonce,
         testSentAt: now,
-        tokenInvalidatedAt: result.deviceNotRegistered
-          ? now
-          : current.tokenInvalidatedAt,
+        tokenInvalidatedAt: current.tokenInvalidatedAt,
         updatedAt: now,
       })
       .where(eq(oncallDevice.id, current.id))

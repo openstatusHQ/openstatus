@@ -1,10 +1,11 @@
 import { eq } from "@openstatus/db";
-import { oncallDevice } from "@openstatus/db/src/schema";
+import { oauthGrant, oncallDevice } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { ConflictError, ForbiddenError } from "../errors";
+import { requireFeature } from "../features";
 import {
   assertActorInWorkspace,
   requireActorUserId,
@@ -24,6 +25,7 @@ export async function registerDevice(args: {
 }): Promise<PublicOnCallDevice> {
   const { ctx } = args;
   requireScope(ctx, "incidents:write");
+  requireFeature(ctx, "alerts");
   const grantId = requireGrantId(ctx);
   const userId = requireActorUserId(ctx);
 
@@ -41,12 +43,23 @@ export async function registerDevice(args: {
 
     // An installation id alone is not proof of possession: only the
     // current owner (same user + workspace, possibly a fresh grant) may
-    // rebind the row. A transfer goes through owner-only unregister.
-    if (
-      existing &&
-      (existing.userId !== userId || existing.workspaceId !== ctx.workspace.id)
-    ) {
+    // rebind the row. Exception: the same user moving workspaces after
+    // re-consent, once the prior grant is revoked, may transfer it.
+    // Any other transfer goes through owner-only unregister.
+    if (existing && existing.userId !== userId) {
       throw new ForbiddenError("Installation is registered to another user");
+    }
+    if (existing && existing.workspaceId !== ctx.workspace.id) {
+      const priorGrant = await tx
+        .select({ revokedAt: oauthGrant.revokedAt })
+        .from(oauthGrant)
+        .where(eq(oauthGrant.id, existing.grantId))
+        .get();
+      if (!priorGrant?.revokedAt) {
+        throw new ForbiddenError(
+          "Installation is still bound to another workspace; revoke the previous grant or unregister the device first",
+        );
+      }
     }
 
     // A push token already held by another row cannot move here; fail

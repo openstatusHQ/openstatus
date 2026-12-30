@@ -181,6 +181,27 @@ describe("oncall device verbs", () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
+  test("feature gate rejects every verb when alerts is not enabled", async () => {
+    const processEnv: Record<string, string | undefined> = process.env;
+    const saved = processEnv.OPENSTATUS_FEATURES;
+    delete processEnv.OPENSTATUS_FEATURES;
+    try {
+      const installationId = `inst-${crypto.randomUUID()}`;
+      await expect(
+        registerDevice({
+          ctx,
+          input: { installationId, configuration: iosReady },
+        }),
+      ).rejects.toThrow(ForbiddenError);
+      await expect(listMyDevices({ ctx })).rejects.toThrow(ForbiddenError);
+      await expect(
+        getOnCallMobileSession({ ctx, input: { appVersion: "1.2.0" } }),
+      ).rejects.toThrow(ForbiddenError);
+    } finally {
+      if (saved !== undefined) processEnv.OPENSTATUS_FEATURES = saved;
+    }
+  });
+
   test("non-member actor is rejected even with a grant", async () => {
     const outsider = await createWorkspaceFixture("team");
     const outsiderCtx: ServiceContext = {
@@ -280,6 +301,74 @@ describe("oncall device verbs", () => {
     ).toContain(installationId);
   });
 
+  test("same-user workspace transfer requires the prior grant to be revoked", async () => {
+    const other = await createWorkspaceFixture("team");
+    await db.insert(usersToWorkspaces).values({
+      userId,
+      workspaceId: other.workspace.id,
+      role: "member",
+    });
+    const otherGrantId = await insertGrant({
+      userId,
+      workspaceId: other.workspace.id,
+    });
+    const otherCtx: ServiceContext = {
+      ...makeApiKeyCtx(other.workspace, {
+        keyId: `oat_${otherGrantId}`,
+        userId,
+        scopes: ["incidents:read", "incidents:write"],
+      }),
+      grantId: otherGrantId,
+    };
+
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: { installationId, expoPushToken: token, configuration: iosReady },
+    });
+
+    // Prior grant still live: transfer is refused.
+    await expect(
+      registerDevice({
+        ctx: otherCtx,
+        input: {
+          installationId,
+          expoPushToken: token,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+
+    // Re-consent flow revokes the prior grant first; then it transfers.
+    await db
+      .update(oauthGrant)
+      .set({ revokedAt: new Date() })
+      .where(eq(oauthGrant.id, grantId));
+    const moved = await registerDevice({
+      ctx: otherCtx,
+      input: {
+        installationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+    expect(moved.installationId).toBe(installationId);
+    expect(
+      (await listMyDevices({ ctx: otherCtx })).map((d) => d.installationId),
+    ).toContain(installationId);
+
+    await db
+      .delete(usersToWorkspaces)
+      .where(eq(usersToWorkspaces.userId, userId));
+    // Restore this suite's primary membership row.
+    await db.insert(usersToWorkspaces).values({
+      userId,
+      workspaceId,
+      role: "member",
+    });
+  });
+
   test("another user cannot rebind an installation by id alone", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     await registerDevice({
@@ -336,10 +425,12 @@ describe("oncall device verbs", () => {
       ctx,
       input: { installationId, expoPushToken: token, configuration: iosReady },
     });
-    await sendTestPush(
-      { ctx, input: { installationId } },
-      { sender: async () => ({ deviceNotRegistered: true }) },
-    );
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        { sender: async () => ({ deviceNotRegistered: true }) },
+      ),
+    ).rejects.toThrow(PreconditionFailedError);
 
     const resubmitted = await registerDevice({
       ctx,
@@ -449,7 +540,7 @@ describe("oncall device verbs", () => {
     expect(acked.testAckedAt).not.toBeNull();
   });
 
-  test("device-not-registered sender marks the token invalidated", async () => {
+  test("device-not-registered sender reports not-sent and only invalidates the token", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     await registerDevice({
       ctx,
@@ -460,15 +551,51 @@ describe("oncall device verbs", () => {
       },
     });
 
-    await sendTestPush(
-      { ctx, input: { installationId } },
-      { sender: async () => ({ deviceNotRegistered: true }) },
-    );
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        { sender: async () => ({ deviceNotRegistered: true }) },
+      ),
+    ).rejects.toThrow(PreconditionFailedError);
 
     const mine = await listMyDevices({ ctx });
     const device = mine.find((d) => d.installationId === installationId);
     expect(device?.tokenInvalidatedAt).not.toBeNull();
     expect(device?.readiness).toBe("unreachable");
+    expect(device?.testSentAt).toBeNull();
+  });
+
+  test("acknowledgement arriving while delivery is pending is accepted", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+
+    const { testNonce } = await sendTestPush(
+      { ctx, input: { installationId } },
+      {
+        sender: async ({ nonce }) => {
+          // Simulates the device acking before the send HTTP call returns.
+          await acknowledgeTestPush({
+            ctx,
+            input: { installationId, testNonce: nonce },
+          });
+          return { deviceNotRegistered: false };
+        },
+      },
+    );
+    expect(testNonce).toBeTruthy();
+
+    const device = (await listMyDevices({ ctx })).find(
+      (d) => d.installationId === installationId,
+    );
+    expect(device?.testAckedAt).not.toBeNull();
+    expect(device?.testSentAt).not.toBeNull();
   });
 
   test("mobile session returns grant identity and version gate", async () => {
