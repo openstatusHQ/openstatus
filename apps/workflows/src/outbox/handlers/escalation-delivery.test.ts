@@ -352,6 +352,7 @@ describe("createEscalationDeliveryHandler", () => {
         metadata: {
           reason: "target-type-not-supported-in-v1",
           targetType,
+          ...(target.type === "user" ? { userId: target.userId } : {}),
         },
       });
     },

@@ -155,7 +155,9 @@ export const notificationTargetSchema = z.discriminatedUnion("type", [
       userId: z.number().int().positive(),
       method: z.enum(["push", "email", "sms", "slack_dm"]).optional(),
     })
-    .describe("Notifies a specific workspace user."),
+    .describe(
+      "Deferred v2 target: notifies a specific workspace user (accepted, emits a non-blocking warning, and is skipped in v1).",
+    ),
   z
     .object({
       type: z.literal("schedule"),

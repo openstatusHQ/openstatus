@@ -53,7 +53,16 @@ export async function listEscalationRuns(args: {
             "delivery_failed",
             "delivery_skipped",
           ]),
-          sql`json_extract(${escalationRunEvent.metadata}, '$.userId') = ${parsed.pagedUserId}`,
+          // Match either recorded shape: delivery events carry a scalar
+          // `userId`; `notify_queued` covers every target of a step, so
+          // the interpreter records a `userIds` array there.
+          sql`(
+            json_extract(${escalationRunEvent.metadata}, '$.userId') = ${parsed.pagedUserId}
+            OR EXISTS (
+              SELECT 1 FROM json_each(${escalationRunEvent.metadata}, '$.userIds')
+              WHERE value = ${parsed.pagedUserId}
+            )
+          )`,
         ),
       );
     conditions.push(inArray(escalationRun.id, runsPagedToUser));

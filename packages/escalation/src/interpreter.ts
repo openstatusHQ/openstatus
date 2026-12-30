@@ -319,6 +319,11 @@ export async function advanceRun(
           metadata: {
             urgency: step.urgency,
             targetCount: step.targets.length,
+            // Per-user link for the `pagedUserId` run filter; one event
+            // covers every target of the step, so users ride along as ids.
+            userIds: step.targets.flatMap((t) =>
+              t.type === "user" ? [t.userId] : [],
+            ),
             renderedTitle,
           },
         });

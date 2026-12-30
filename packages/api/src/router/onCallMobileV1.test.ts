@@ -11,8 +11,11 @@ import {
   selectWorkspaceSchema,
 } from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
+import { advanceRun } from "@openstatus/escalation";
 import {
+  commitEscalationStepTransition,
   createEscalationPath,
+  loadEscalationRunForStep,
   triggerEscalation,
 } from "@openstatus/services/escalation";
 import { TRPCError } from "@trpc/server";
@@ -291,6 +294,7 @@ describe("onCallMobileV1 procedures (real bearer token)", () => {
               targets: [{ type: "user", userId }],
               urgency: "high",
             },
+            { type: "wait", duration: "5m" },
             { type: "end" },
           ],
         },
@@ -304,6 +308,42 @@ describe("onCallMobileV1 procedures (real bearer token)", () => {
         severity: "critical",
       },
     });
+
+    // Drive the first step through the real writer chain so the
+    // `notify_queued` event carries whatever the interpreter records.
+    const loaded = await loadEscalationRunForStep({ runId: run.id });
+    if (!loaded) throw new Error("run missing");
+    const stepResult = await advanceRun(
+      loaded.definitionSnapshot,
+      loaded.state,
+      {
+        trigger: {
+          title: loaded.title,
+          summary: loaded.summary,
+          severity: loaded.severity,
+          attributes: {},
+          triggeredAt: loaded.createdAt.toISOString(),
+        },
+        liveState: {
+          severity: loaded.severity,
+          liveAttributes: loaded.liveAttributes,
+        },
+        runStartedAt: loaded.createdAt.toISOString(),
+        now: new Date(),
+      },
+    );
+    const committed = await commitEscalationStepTransition({
+      runId: loaded.id,
+      workspaceId,
+      pathName: path.name,
+      expectedStepSeq: loaded.stepSeq,
+      runTitle: loaded.title,
+      runSummary: loaded.summary,
+      runSeverity: loaded.severity,
+      triggeredAt: loaded.createdAt.toISOString(),
+      result: stepResult,
+    });
+    expect(committed.applied).toBe(true);
 
     const caller = await bearerCaller(mobileToken);
     const acked = await caller.acknowledgePage({ runId: run.id });
@@ -319,14 +359,8 @@ describe("onCallMobileV1 procedures (real bearer token)", () => {
     };
     expect(cause.currentPage?.status).toBe("acknowledged");
 
-    // pagedMe: only runs with a notify/delivery event for the grant user.
-    await db.insert(escalationRunEvent).values({
-      runId: run.id,
-      workspaceId,
-      type: "notify_queued",
-      summary: "Seeded notify for pagedMe test",
-      metadata: { userId },
-    });
+    // pagedMe: only runs with a notify/delivery event for the grant user
+    // (recorded above by the real interpreter via the step commit).
     const paged = await caller.listPages({ pagedMe: true });
     expect(paged.data.map((r) => r.id)).toContain(run.id);
 

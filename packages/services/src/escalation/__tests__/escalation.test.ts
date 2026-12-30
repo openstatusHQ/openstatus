@@ -1,11 +1,14 @@
 import { and, eq, inArray } from "@openstatus/db";
 import {
   escalationRun,
-  escalationRunEvent,
   notification,
   outbox,
+  usersToWorkspaces,
 } from "@openstatus/db/src/schema";
-import type { EscalationPathDefinition } from "@openstatus/escalation";
+import {
+  type EscalationPathDefinition,
+  advanceRun,
+} from "@openstatus/escalation";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -653,36 +656,125 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
           severity: "minor",
         },
       });
-      await tx.insert(escalationRunEvent).values([
-        {
-          runId: first.run.id,
+      // Paged runs are produced through the real writer chain
+      // (advanceRun -> commitEscalationStepTransition), never by seeding
+      // event metadata directly: the filter must match what the
+      // interpreter actually records on `notify_queued` events.
+      await tx.insert(usersToWorkspaces).values({
+        userId: otherUserId,
+        workspaceId: c.workspace.id,
+        role: "member",
+      });
+      const userNotifyDef = (
+        targetUserId: number,
+      ): EscalationPathDefinition => ({
+        schemaVersion: 1,
+        timezone: "UTC",
+        steps: [
+          {
+            type: "notify",
+            targets: [{ type: "user", userId: targetUserId }],
+            urgency: "high",
+          },
+          { type: "wait", duration: "5m" },
+          { type: "end" },
+        ],
+      });
+      const driveNotify = async (runId: number, pathName: string) => {
+        const loaded = await loadEscalationRunForStep({ runId, db: tx });
+        if (!loaded) throw new Error("run missing");
+        const result = await advanceRun(
+          loaded.definitionSnapshot,
+          loaded.state,
+          {
+            trigger: {
+              title: loaded.title,
+              summary: loaded.summary,
+              severity: loaded.severity,
+              attributes: {},
+              triggeredAt: loaded.createdAt.toISOString(),
+            },
+            liveState: {
+              severity: loaded.severity,
+              liveAttributes: loaded.liveAttributes,
+            },
+            runStartedAt: loaded.createdAt.toISOString(),
+            now: new Date(),
+          },
+        );
+        const committed = await commitEscalationStepTransition({
+          runId: loaded.id,
           workspaceId: c.workspace.id,
-          type: "notify_queued",
-          summary: "Push queued",
-          metadata: { userId },
+          pathName,
+          expectedStepSeq: loaded.stepSeq,
+          runTitle: loaded.title,
+          runSummary: loaded.summary,
+          runSeverity: loaded.severity,
+          triggeredAt: loaded.createdAt.toISOString(),
+          result,
+          db: tx,
+        });
+        expect(committed.applied).toBe(true);
+      };
+
+      const pagedOpenPath = await createEscalationPath({
+        ctx: c,
+        input: { name: "Paged open", definition: userNotifyDef(userId) },
+      });
+      const pagedOpen = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: pagedOpenPath.id,
+          title: "Paged open",
+          severity: "critical",
         },
-        {
-          runId: second.run.id,
-          workspaceId: c.workspace.id,
-          type: "notify_queued",
-          summary: "Push queued for another user",
-          metadata: { userId: userId + 1 },
+      });
+      await driveNotify(pagedOpen.run.id, pagedOpenPath.name);
+
+      const pagedClosedPath = await createEscalationPath({
+        ctx: c,
+        input: { name: "Paged closed", definition: userNotifyDef(userId) },
+      });
+      const pagedClosed = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: pagedClosedPath.id,
+          title: "Paged closed",
+          severity: "critical",
         },
-        {
-          runId: third.run.id,
-          workspaceId: c.workspace.id,
-          type: "notify_queued",
-          summary: "Push queued",
-          metadata: { userId },
+      });
+      await driveNotify(pagedClosed.run.id, pagedClosedPath.name);
+      await cancelEscalationRun({
+        ctx: c,
+        input: { runId: pagedClosed.run.id },
+      });
+
+      const otherPagedPath = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "Paged other user",
+          definition: userNotifyDef(otherUserId),
         },
-      ]);
+      });
+      const otherPaged = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: otherPagedPath.id,
+          title: "Paged other user",
+          severity: "critical",
+        },
+      });
+      await driveNotify(otherPaged.run.id, otherPagedPath.name);
 
       const firstPage = await listEscalationRuns({
         ctx: c,
         input: { pagedUserId: userId, limit: 1 },
       });
-      expect(firstPage.data.map((run) => run.id)).toEqual([third.run.id]);
-      expect(firstPage.nextCursor).toEqual({ open: true, id: third.run.id });
+      expect(firstPage.data.map((run) => run.id)).toEqual([pagedOpen.run.id]);
+      expect(firstPage.nextCursor).toEqual({
+        open: true,
+        id: pagedOpen.run.id,
+      });
       const cursor = firstPage.nextCursor;
       if (cursor === null) {
         throw new Error("Expected another page of escalation runs");
@@ -692,7 +784,9 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: { pagedUserId: userId, limit: 1, cursor },
       });
-      expect(secondPage.data.map((run) => run.id)).toEqual([first.run.id]);
+      expect(secondPage.data.map((run) => run.id)).toEqual([
+        pagedClosed.run.id,
+      ]);
       expect(secondPage.nextCursor).toBeNull();
 
       const openFirst = await listEscalationRuns({

@@ -12,7 +12,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function MobileOAuthCallbackPage() {
+// Accepts (and deliberately ignores) the OAuth redirect's `code`/`state`
+// params: they belong to the app via its deep link, never to this page.
+export default function MobileOAuthCallbackPage({
+  searchParams: _searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   return (
     <AuthPanel align="center">
       <AuthPanelHeader>
