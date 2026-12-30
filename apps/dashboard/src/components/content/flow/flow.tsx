@@ -428,7 +428,8 @@ export function FlowGlyphs({
       aria-hidden
       data-slot="flow-glyphs"
       className={cn(
-        "text-foreground mx-0.5 inline-flex items-center gap-1 align-middle",
+        // muted like the step's own icon: a logo must not outweigh the label
+        "mx-0.5 inline-flex items-center gap-1 align-middle",
         className,
       )}
       {...props}

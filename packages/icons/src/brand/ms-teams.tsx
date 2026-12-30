@@ -2,7 +2,8 @@ export function MicrosoftTeamsIcon(props: React.ComponentProps<"svg">) {
   return (
     <svg
       role="img"
-      viewBox="0 0 16 16"
+      // drawn to the edge of the box; the line icons keep a margin
+      viewBox="-1.5 -1.5 19 19"
       xmlns="http://www.w3.org/2000/svg"
       fill="currentColor"
       {...props}
