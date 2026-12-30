@@ -211,7 +211,10 @@ export function Client() {
           </Text>
         ) : null}
         {!isLimited ? (
-          <NoteDismissible cookieKey="note_reports_global_monitors">
+          <NoteDismissible
+            cookieKey="note_reports_global_monitors"
+            until={new Date("2027-03-01")}
+          >
             <Info />
             Need one report across all your monitors? Let us know.
             <FormDialogSupportContact
