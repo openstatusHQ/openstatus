@@ -16,7 +16,6 @@ import {
   workspaceDowngradeGrace,
 } from "@openstatus/db/src/schema";
 import { getLimits } from "@openstatus/db/src/schema/plan/utils";
-import { enqueue } from "@openstatus/outbox";
 
 import { deepEqual } from "../audit/emit";
 import { requireScope } from "../auth";
@@ -26,13 +25,9 @@ import {
   dbOnlyContext,
   withTransaction,
 } from "../context";
-import { ConflictError, NotFoundError } from "../errors";
+import { ConflictError } from "../errors";
 import { bulkUpdateMonitors, countActiveMonitors } from "../monitor";
-import {
-  assertCustomDomainAvailable,
-  getPageCustomDomain,
-  updatePageCustomDomain,
-} from "../page";
+import { updatePageCustomDomain } from "../page";
 import { setSsoEnabled } from "../sso/internal";
 import type { Workspace } from "../types";
 import {
@@ -43,15 +38,9 @@ import {
   switchToFreePlan,
   trimToFreePlan,
 } from "./downgrade";
-import {
-  domainReconnect,
-  domainReconnectDedupKey,
-  pageDomainSubjectKey,
-} from "./kinds";
 import { getWorkspace } from "./list";
 import {
   DowngradeWorkspaceInput,
-  ReconnectCustomDomainInput,
   RestoreDowngradedWorkspaceInput,
   TrimExpiredDowngradeInput,
 } from "./schemas";
@@ -77,8 +66,9 @@ export function downgradeTrimAt(endsAt: Date): Date {
 /**
  * Moves to free and switches paid features off, but deletes nothing until
  * `trimAt`. Access rules stay: a private page must not turn public because a
- * card failed. Release `preview.customDomains` after commit; null when `ctx` is
- * stale because another run or a new subscription came first.
+ * card failed. A custom domain is cleared on its page but stays attached at
+ * the hosting provider, so that a restore is one write here. Null when `ctx`
+ * is stale because another run or a new subscription came first.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- every change goes through an audited verb; the grace row is bookkeeping
 export async function startDowngradeGrace(args: {
@@ -118,8 +108,8 @@ export async function startDowngradeGrace(args: {
         and(eq(page.workspaceId, ctx.workspace.id), ne(page.customDomain, "")),
       )
       .all();
-    // Cleared, not just released on Vercel: links to the page are built from
-    // this column, and its slug URL is the one that still works.
+    // Cleared here and kept on Vercel: links to the page are built from this
+    // column, and its slug URL is the one that still works.
     for (const { pageId } of pagesWithDomain) {
       await updatePageCustomDomain({
         ctx: txCtx,
@@ -153,8 +143,10 @@ export type DowngradeRestore = {
   monitorsResumed: number;
   /** Paused by the downgrade, but more than the new plan holds. */
   monitorsLeftPaused: number;
-  /** Queued as `domainReconnect` rows, which `reconnectCustomDomain` delivers. */
+  /** Written back to their pages; they never left Vercel. */
   customDomains: { pageId: number; domain: string }[];
+  /** Another status page took the domain during the grace period. */
+  customDomainsTaken: string[];
   /** The new plan has no custom domains. */
   customDomainsSkipped: string[];
   ssoRestored: boolean;
@@ -239,25 +231,29 @@ export async function restoreDowngradedWorkspace(args: {
       });
     }
 
-    // Vercel is not part of this transaction, so the reconnect is a row that
-    // commits with the consumed grace record and is retried until it works.
-    const reconnect = limits["custom-domain"] ? domains : [];
-    await enqueue(
-      tx,
-      domainReconnect,
-      reconnect.map(({ pageId, domain }) => ({
-        dedupKey: domainReconnectDedupKey(pageId, grace.trimAt),
-        subjectKey: pageDomainSubjectKey(pageId),
-        workspaceId,
-        payload: { pageId, domain },
-      })),
-    );
+    // On this transaction, so a domain comes back with the monitors or the
+    // whole restore fails and Stripe redelivers it.
+    const reconnected: typeof domains = [];
+    const taken: string[] = [];
+    for (const entry of limits["custom-domain"] ? domains : []) {
+      try {
+        await updatePageCustomDomain({
+          ctx: txCtx,
+          input: { id: entry.pageId, customDomain: entry.domain },
+        });
+        reconnected.push(entry);
+      } catch (error) {
+        if (!(error instanceof ConflictError)) throw error;
+        taken.push(entry.domain);
+      }
+    }
 
     return {
       workspace: current,
       monitorsResumed: resume.length,
       monitorsLeftPaused: paused.length - resume.length,
-      customDomains: reconnect,
+      customDomains: reconnected,
+      customDomainsTaken: taken,
       customDomainsSkipped: limits["custom-domain"]
         ? []
         : domains.map((d) => d.domain),
@@ -265,75 +261,6 @@ export async function restoreDowngradedWorkspace(args: {
       ssoSkipped: recorded.ssoEnabled && !limits.sso,
     };
   });
-}
-
-export type DomainReconnectResult =
-  | { status: "reconnected" }
-  | {
-      status: "skipped";
-      reason:
-        | "workspace_gone"
-        | "page_gone"
-        | "plan_without_custom_domains"
-        | "page_has_domain"
-        | "domain_taken";
-    };
-
-/**
- * Delivers one `domainReconnect` row: gives a page the custom domain a
- * downgrade cleared. `attach` adds the domain at the hosting provider and
- * throws when it could not, which leaves the page untouched for the retry.
- * Skips what changed since the restore: the owner set a domain, the plan went
- * again, or another page took the domain while it was released.
- */
-export async function reconnectCustomDomain(args: {
-  input: ReconnectCustomDomainInput;
-  attach: (domain: string) => Promise<void>;
-  db?: DB;
-}): Promise<DomainReconnectResult> {
-  const { workspaceId, pageId, domain } = ReconnectCustomDomainInput.parse(
-    args.input,
-  );
-  const skipped = (
-    reason: Extract<DomainReconnectResult, { status: "skipped" }>["reason"],
-  ) => ({ status: "skipped" as const, reason });
-
-  let ctx: ServiceContext;
-  try {
-    ctx = {
-      ...(await systemContext(workspaceId, "domain-reconnect", {
-        db: args.db,
-      })),
-      db: args.db,
-    };
-  } catch (error) {
-    if (error instanceof NotFoundError) return skipped("workspace_gone");
-    throw error;
-  }
-  if (!ctx.workspace.limits["custom-domain"]) {
-    return skipped("plan_without_custom_domains");
-  }
-
-  try {
-    const current = await getPageCustomDomain({ ctx, input: { id: pageId } });
-    if (current !== "") return skipped("page_has_domain");
-    await assertCustomDomainAvailable({
-      tx: args.db,
-      customDomain: domain,
-      excludePageId: pageId,
-    });
-  } catch (error) {
-    if (error instanceof NotFoundError) return skipped("page_gone");
-    if (error instanceof ConflictError) return skipped("domain_taken");
-    throw error;
-  }
-
-  await args.attach(domain);
-  await updatePageCustomDomain({
-    ctx,
-    input: { id: pageId, customDomain: domain },
-  });
-  return { status: "reconnected" };
 }
 
 /** What of the record still stands: the owner may have changed it since. */

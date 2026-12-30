@@ -1,6 +1,5 @@
-import { and, db, eq } from "@openstatus/db";
+import { db, eq } from "@openstatus/db";
 import {
-  outbox,
   page,
   user,
   usersToWorkspaces,
@@ -598,10 +597,9 @@ describe("stripe webhook emails", () => {
 
   describe("resubscribing within the grace period", () => {
     let vercel: AnyStub;
-    let vercelOk: boolean;
 
+    // Nothing here may reach Vercel: the stub records any call that tries.
     beforeEach(() => {
-      vercelOk = true;
       const realFetch = globalThis.fetch;
       vercel = vi
         .spyOn(globalThis, "fetch")
@@ -610,11 +608,7 @@ describe("stripe webhook emails", () => {
           if (new URL(url).origin !== "https://api.vercel.com") {
             return realFetch(input, init);
           }
-          return Promise.resolve(
-            Response.json(vercelOk ? {} : { error: { code: "domain_taken" } }, {
-              status: vercelOk || init?.method === "DELETE" ? 200 : 403,
-            }),
-          );
+          return Promise.resolve(Response.json({}));
         });
       stubs.push(vercel);
     });
@@ -642,33 +636,17 @@ describe("stripe webhook emails", () => {
         created: now(),
       });
       live = [sub];
-      const queued = async () =>
-        (
-          await db
-            .select({ payload: outbox.payload })
-            .from(outbox)
-            .where(
-              and(
-                eq(outbox.workspaceId, s.workspace.id),
-                eq(outbox.kind, "workspace.domain_reconnect"),
-              ),
-            )
-        ).map((r) => r.payload);
-      return { ...s, domain, domainOf, pageId, queued, sub };
+      return { ...s, domain, domainOf, sub };
     }
 
-    test("queues the reconnect and mails once, also when redelivered", async () => {
+    test("reconnects the domain and mails once, also when redelivered", async () => {
       const s = await downgraded();
       const evt = event("customer.subscription.updated", s.sub);
 
       await caller().customerSubscriptionUpdated(evt);
       await caller().customerSubscriptionUpdated(evt);
 
-      // workflows attaches the domain and writes it to the page
-      expect(await s.domainOf()).toBe("");
-      expect(await s.queued()).toEqual([
-        { pageId: s.pageId, domain: s.domain },
-      ]);
+      expect(await s.domainOf()).toBe(s.domain);
       expect(send).toHaveBeenCalledTimes(1);
       const [payload, options] = send.mock.calls[0];
       expect(payload.react.props).toMatchObject({
@@ -699,27 +677,43 @@ describe("stripe webhook emails", () => {
         },
       });
 
-      expect(await s.queued()).toEqual([
-        { pageId: s.pageId, domain: s.domain },
-      ]);
+      expect(await s.domainOf()).toBe(s.domain);
       expect(send).toHaveBeenCalledTimes(1);
     });
 
-    test("a restore asks nothing of Vercel, so its outage cannot lose the domain", async () => {
-      const s = await downgraded();
-      vercelOk = false;
+    test("the domain stays on Vercel through the grace period and the restore", async () => {
       vercel.mockClear();
+      const s = await downgraded();
 
       await caller().customerSubscriptionUpdated(
         event("customer.subscription.updated", s.sub),
       );
 
-      expect(
-        vercel.mock.calls.filter(([, init]) => init?.method === "POST"),
-      ).toEqual([]);
-      expect(await s.queued()).toEqual([
-        { pageId: s.pageId, domain: s.domain },
-      ]);
+      expect(await s.domainOf()).toBe(s.domain);
+      const calls = vercel.mock.calls
+        .map(([input]) =>
+          input instanceof Request ? input.url : String(input),
+        )
+        .filter((url) => new URL(url).origin === "https://api.vercel.com");
+      expect(calls).toEqual([]);
+    });
+
+    test("a domain another page took stays off and is named in the mail", async () => {
+      const s = await downgraded();
+      const other = await seed();
+      await createPage(other.workspace.id, {
+        title: "Taker",
+        customDomain: s.domain,
+      });
+
+      await caller().customerSubscriptionUpdated(
+        event("customer.subscription.updated", s.sub),
+      );
+
+      expect(await s.domainOf()).toBe("");
+      const { customDomains, leftToDo } = send.mock.calls[0][0].react.props;
+      expect(customDomains).toEqual([]);
+      expect(leftToDo.join()).toContain(s.domain);
     });
   });
 

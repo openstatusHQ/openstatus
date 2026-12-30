@@ -36,7 +36,7 @@ const PlanRestoredEmail = (props: PlanRestoredProps) => {
   }
   if (props.customDomains.length > 0) {
     rows.push({
-      label: `Custom domain${props.customDomains.length === 1 ? "" : "s"} reconnecting`,
+      label: `Custom domain${props.customDomains.length === 1 ? "" : "s"} reconnected`,
       value: props.customDomains.join(", "),
       mono: true,
     });

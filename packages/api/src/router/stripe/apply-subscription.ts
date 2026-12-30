@@ -18,9 +18,8 @@ import type { buildLimitsFromSubscription } from "./utils";
 
 /**
  * Write a live subscription to the workspace and undo a downgrade still in its
- * grace period. Throws when a write failed, so that Stripe redelivers; the
- * custom domains are queued with the restore and the email runs after commit,
- * best-effort.
+ * grace period, custom domains included. Throws when a write failed, so that
+ * Stripe redelivers; the email runs after commit, best-effort.
  */
 export async function applySubscription(args: {
   ctx: ServiceContext;
@@ -51,8 +50,6 @@ export async function applySubscription(args: {
   });
   if (!restored) return;
 
-  // The domains are queued, not connected yet: workflows attaches each on
-  // Vercel and retries until it holds, so the mail names them as on their way.
   const ctx: ServiceContext = { ...args.ctx, workspace: restored.workspace };
   try {
     await sendPlanRestored({
@@ -79,6 +76,11 @@ function leftToDo(restored: DowngradeRestore) {
   if (paused > 0) {
     lines.push(
       `${paused} monitor${paused === 1 ? " stays" : "s stay"} paused, as the new plan does not hold more.`,
+    );
+  }
+  if (restored.customDomainsTaken.length > 0) {
+    lines.push(
+      `We could not reconnect ${restored.customDomainsTaken.join(", ")}: another status page uses it now.`,
     );
   }
   if (restored.customDomainsSkipped.length > 0) {

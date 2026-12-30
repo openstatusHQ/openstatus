@@ -4,11 +4,6 @@ export {
   createAlertEventHandler,
 } from "./alert-event";
 export {
-  type DomainReconnectHandlerDeps,
-  attachDomainReconnectHandler,
-  createDomainReconnectHandler,
-} from "./domain-reconnect";
-export {
   type PageUpdateHandlerDeps,
   type PageUpdateOutbox,
   attachPageUpdateHandlers,

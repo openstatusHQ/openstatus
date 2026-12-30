@@ -19,21 +19,13 @@ export {
   DOWNGRADE_GRACE_DAYS,
   type DowngradeGrace,
   type DowngradeRestore,
-  type DomainReconnectResult,
   downgradeTrimAt,
   getDowngradeGrace,
   listExpiredDowngradeGraces,
-  reconnectCustomDomain,
   restoreDowngradedWorkspace,
   startDowngradeGrace,
   trimExpiredDowngrade,
 } from "./downgrade-grace";
-export {
-  type DomainReconnectPayload,
-  domainReconnect,
-  domainReconnectDedupKey,
-  pageDomainSubjectKey,
-} from "./kinds";
 export {
   getTrialDaysLeft,
   isTrialEligibleWorkspace,
@@ -55,7 +47,6 @@ export {
   ListWorkspaceOwnersInput,
   ListWorkspacesInput,
   OwnedWorkspacesInput,
-  ReconnectCustomDomainInput,
   RestoreDowngradedWorkspaceInput,
   TrimExpiredDowngradeInput,
   UpdateWorkspaceLimitsInput,
