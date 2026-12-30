@@ -36,6 +36,7 @@ export type Source = { id: number; name: string };
 
 function useEditorState(
   initial: Draft,
+  version: number,
   channels: Channel[],
   sources: Source[],
 ) {
@@ -54,6 +55,10 @@ function useEditorState(
       setResets((n) => n + 1);
     }
   }
+  // the version the draft was edited from. A clean draft follows the server;
+  // a dirty one keeps its own, so a refetch cannot pass for having seen it
+  const [base, setBase] = useState(version);
+  if (draft === baseline && base !== version) setBase(version);
   // on from the start for a path that already uses what it shows
   const [advanced, setAdvanced] = useState(() => usesAdvanced(initial));
   const [picked, setSelected] = useState<string | null>(null);
@@ -86,8 +91,15 @@ function useEditorState(
     dirty: draft !== baseline,
     /** Bumped when the draft is replaced, for fields that hold their own text. */
     resets,
+    /** What a save sends as the version it replaces. */
+    baseVersion: base,
     /** After a save: edits made since `snapshot` was sent stay unsaved. */
-    saved: (snapshot: Draft) => setBaseline(snapshot),
+    saved: (snapshot: Draft, saved: number) => {
+      setBaseline(snapshot);
+      setBase(saved);
+    },
+    /** After a conflict: the next save knowingly replaces `latest`. */
+    rebase: (latest: number) => setBase(latest),
     ...derived,
     channels,
     sources,
@@ -105,13 +117,15 @@ function useEditorState(
       // below xl the panel is a sheet: selecting a step opens it
       if (id && !panel.open) panel.toggle();
     },
+    /** Discards the draft; returns what it went back to, for `restore`. */
     reset: () => {
       setDraft(baseline);
       setResets((n) => n + 1);
+      return baseline;
     },
-    /** Puts back a draft that was discarded. */
-    restore: (discarded: Draft) => {
-      setDraft(discarded);
+    /** Puts back a discarded draft, unless it was edited since: `from` is what the discard left. */
+    restore: (discarded: Draft, from: Draft) => {
+      setDraft((d) => (d === from ? discarded : d));
       setResets((n) => n + 1);
     },
     update: (id: string, patch: (step: Step) => Step) =>
@@ -156,16 +170,19 @@ const EditorContext = createContext<EscalationEditor | null>(null);
 /** One draft of a path's definition, measured against the saved one. */
 export function EscalationEditorProvider({
   initial,
+  version,
   channels,
   sources,
   children,
 }: {
   initial: Draft;
+  /** The saved version `initial` is. */
+  version: number;
   channels: Channel[];
   sources: Source[];
   children: React.ReactNode;
 }) {
-  const editor = useEditorState(initial, channels, sources);
+  const editor = useEditorState(initial, version, channels, sources);
   return (
     <EditorContext.Provider value={editor}>{children}</EditorContext.Provider>
   );

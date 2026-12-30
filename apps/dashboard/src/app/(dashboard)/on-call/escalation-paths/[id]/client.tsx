@@ -64,6 +64,8 @@ function Editor({ path }: { path: Path }) {
     reset,
     restore,
     saved,
+    baseVersion,
+    rebase,
     selected,
     advanced,
     setAdvanced,
@@ -147,11 +149,11 @@ function Editor({ path }: { path: Path }) {
                   saving={save.isPending}
                   onDiscard={() => {
                     const discarded = draft;
-                    reset();
+                    const from = reset();
                     toast("Changes discarded", {
                       action: {
                         label: "Undo",
-                        onClick: () => restore(discarded),
+                        onClick: () => restore(discarded, from),
                       },
                     });
                   }}
@@ -160,21 +162,27 @@ function Editor({ path }: { path: Path }) {
                       .mutateAsync({
                         id: path.id,
                         definition: draft,
-                        version: path.version,
+                        version: baseVersion,
                       })
-                      .then(() => saved(draft));
-                    promise.catch((error: unknown) => {
-                      // someone else saved first: load theirs, keep this draft
+                      .then((updated) => saved(draft, updated.version));
+                    promise.catch(async (error: unknown) => {
                       if (
-                        isTRPCClientError(error) &&
-                        error.data?.code === "CONFLICT"
+                        !isTRPCClientError(error) ||
+                        error.data?.code !== "CONFLICT"
                       ) {
-                        void queryClient.invalidateQueries({
-                          queryKey: trpc.escalationPath.get.queryKey({
+                        return;
+                      }
+                      // someone else saved first: load theirs and keep this
+                      // draft, which the next save replaces theirs with
+                      const latest = await queryClient
+                        .fetchQuery({
+                          ...trpc.escalationPath.get.queryOptions({
                             id: path.id,
                           }),
-                        });
-                      }
+                          staleTime: 0,
+                        })
+                        .catch(() => undefined);
+                      if (latest) rebase(latest.version);
                     });
                     toast.promise(promise, {
                       loading: "Saving...",
@@ -233,6 +241,7 @@ export function Client({ id }: { id: number }) {
   return (
     <EscalationEditorProvider
       initial={initial}
+      version={path.version}
       channels={channels}
       sources={sources}
     >
