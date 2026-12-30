@@ -192,6 +192,31 @@ describe("emitAudit — row persistence", () => {
   // point is to verify that a real outer transaction rolls back when an
   // emit-bearing block throws — wrapping it in another tx would assert
   // against the wrapping tx instead of the committed db.
+  test("a list writes one row per entry that records a change", async () => {
+    await withTestTransaction(async (tx) => {
+      const unchanged = { name: "same" };
+      const entries = [
+        { action: "monitor.create", entityId: 9_101, after: { name: "a" } },
+        {
+          action: "monitor.update",
+          entityId: 9_102,
+          before: unchanged,
+          after: unchanged,
+        },
+        { action: "monitor.create", entityId: 9_103, after: { name: "c" } },
+      ].map((entry) => ({ entityType: "monitor", ...entry }));
+      await emitAudit(tx, teamCtx, entries as AuditEntry[]);
+      await emitAudit(tx, teamCtx, []);
+
+      const rows = await tx
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.workspaceId, teamCtx.workspace.id))
+        .all();
+      expect(rows.map((row) => row.entityId)).toEqual(["9101", "9103"]);
+    });
+  });
+
   test("fail-closed: insert error rolls the enclosing tx back", async () => {
     let threw = false;
     try {
