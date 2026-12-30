@@ -1,19 +1,27 @@
 "use client";
 
 import { type Condition, KNOWN_SEVERITIES } from "@openstatus/escalation";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
+import { useId } from "react";
 
-import { PanelHint } from "@/components/content/detail/panel-form";
-import { SelectTriggerFull } from "@/components/content/form/layout";
-import { OptionList } from "@/components/content/form/option-list";
+import { StatusDot } from "@/components/common/status/dot";
+import {
+  PanelChecklist,
+  PanelHint,
+  PanelRow,
+  PanelRows,
+} from "@/components/content/detail/panel-form";
+import {
+  PropertySelectItem,
+  PropertySelectTrigger,
+} from "@/components/content/detail/property-list";
 import { HOURS_NAME, defaultHours } from "@/lib/escalation-path/draft";
+import { severityVariant } from "@/lib/escalation-path/marks";
 import { conditionText } from "@/lib/escalation-path/text";
 
 import { useEscalationEditor } from "./editor";
@@ -58,6 +66,7 @@ export function ConditionEditor({
   onChange: (value: Condition) => void;
 }) {
   const { draft } = useEscalationEditor();
+  const id = useId();
   const kind = kindOf(value);
   // hours the path does not have yet are added when a condition names them
   const hours =
@@ -80,35 +89,45 @@ export function ConditionEditor({
   const onHours = kind === "during" || kind === "outside";
 
   return (
-    <Stack direction="column" gap="3">
-      <Select
-        value={kind}
-        onValueChange={(next) => {
-          if (next === "during" || next === "outside") {
-            onChange(withHours(next, hours));
-          }
-          if (next === "severity") {
-            onChange({
-              type: "field",
-              path: "severity",
-              op: "in",
-              value: ["critical"],
-            });
-          }
-        }}
-      >
-        <SelectTriggerFull aria-label="Condition">
-          <SelectValue />
-        </SelectTriggerFull>
-        <SelectContent>
-          <SelectItem value="during">During working hours</SelectItem>
-          <SelectItem value="outside">Outside working hours</SelectItem>
-          <SelectItem value="severity">Severity is</SelectItem>
-          {kind === "custom" ? (
-            <SelectItem value="custom">Custom</SelectItem>
-          ) : null}
-        </SelectContent>
-      </Select>
+    <>
+      <PanelRows>
+        <PanelRow label="When" htmlFor={id}>
+          <Select
+            value={kind}
+            onValueChange={(next) => {
+              if (next === "during" || next === "outside") {
+                onChange(withHours(next, hours));
+              }
+              if (next === "severity") {
+                onChange({
+                  type: "field",
+                  path: "severity",
+                  op: "in",
+                  value: ["critical"],
+                });
+              }
+            }}
+          >
+            <PropertySelectTrigger id={id} aria-label="Condition">
+              <SelectValue />
+            </PropertySelectTrigger>
+            <SelectContent>
+              <PropertySelectItem value="during">
+                In working hours
+              </PropertySelectItem>
+              <PropertySelectItem value="outside">
+                Outside hours
+              </PropertySelectItem>
+              <PropertySelectItem value="severity">
+                Severity is
+              </PropertySelectItem>
+              {kind === "custom" ? (
+                <PropertySelectItem value="custom">Custom</PropertySelectItem>
+              ) : null}
+            </SelectContent>
+          </Select>
+        </PanelRow>
+      </PanelRows>
       {onHours ? (
         <HoursEditor
           value={hours}
@@ -116,12 +135,14 @@ export function ConditionEditor({
         />
       ) : null}
       {kind === "severity" ? (
-        <OptionList
+        <PanelChecklist
           noun="severities"
-          selectAll={false}
           items={SEVERITIES.map((severity) => ({
             id: severity,
             label: severity,
+            mark: (
+              <StatusDot variant={severityVariant(severity)} shape="square" />
+            ),
           }))}
           value={severities}
           onValueChange={(next) => {
@@ -146,6 +167,6 @@ export function ConditionEditor({
           {conditionText(value)}
         </Text>
       ) : null}
-    </Stack>
+    </>
   );
 }

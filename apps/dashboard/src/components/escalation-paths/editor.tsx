@@ -1,7 +1,7 @@
 "use client";
 
 import type { Condition } from "@openstatus/escalation";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import { useAppPanel } from "@/components/content/layout/app-panel";
 import {
@@ -70,6 +70,27 @@ function useEditorState(
     if (!panel.open) setSelected(null);
   }
   const selected = panel.open ? picked : null;
+  // Escape drops the selection unless a menu, a list or a dialog is open to
+  // take the key (the sheet below xl closes itself), and hands focus back to
+  // what was selected: its form is about to unmount. Asked before the key
+  // reaches them, because a tooltip takes Escape too and must not hold it
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (
+        document.querySelector('[role="menu"],[role="listbox"],[role="dialog"]')
+      ) {
+        return;
+      }
+      setSelected(null);
+      document
+        .querySelector<HTMLElement>('[data-slot^="flow-"][aria-pressed="true"]')
+        ?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [selected]);
 
   const derived = useMemo(() => {
     const issues = draftIssues(draft);

@@ -1,7 +1,8 @@
 "use client";
 
-import "@xyflow/react/dist/style.css";
 import { Add, Alert, Error as ErrorIcon, Warning } from "@openstatus/icons";
+
+import "@xyflow/react/dist/style.css";
 import { cn } from "@openstatus/ui/lib/utils";
 import {
   Background,
@@ -19,6 +20,8 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import * as React from "react";
+
+import { StatusDot } from "@/components/common/status/dot";
 
 import { type Point, gutterRoute, insertRoute } from "./route";
 
@@ -102,6 +105,7 @@ export function FlowCanvas({
   edgeTypes,
   head,
   onReady,
+  onPaneClick,
   className,
   children,
   ...props
@@ -113,9 +117,12 @@ export function FlowCanvas({
   /** The x of the node the canvas centres on when it opens. */
   head: number;
   onReady?: (flow: ReactFlowInstance) => void;
+  /** A click on the background, not a drag: where a selection is dropped. */
+  onPaneClick?: () => void;
 }) {
   const frame = React.useRef<HTMLDivElement>(null);
   const flow = React.useRef<ReactFlowInstance | null>(null);
+  const down = React.useRef<{ x: number; y: number } | null>(null);
   const height = useRemainingHeight(frame);
   const size = useSize(frame);
   const xs = nodes.flatMap((n) => [
@@ -146,6 +153,9 @@ export function FlowCanvas({
       style={height ? { height } : undefined}
       // at the graph's top or bottom the wheel goes on to the page: stopped
       // here, the canvas never sees it and so cannot swallow it
+      onPointerDownCapture={(event) => {
+        down.current = { x: event.clientX, y: event.clientY };
+      }}
       onWheelCapture={(event) => {
         const view = flow.current?.getViewport();
         if (!view || !overflows || event.ctrlKey) return;
@@ -214,6 +224,17 @@ export function FlowCanvas({
             zoom: 1,
           });
           onReady?.(instance);
+        }}
+        // the end of a drag on the background is not a click on it
+        onPaneClick={(event) => {
+          const from = down.current;
+          if (
+            from &&
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4
+          ) {
+            return;
+          }
+          onPaneClick?.();
         }}
         minZoom={0.25}
         maxZoom={1.25}
@@ -377,6 +398,23 @@ export function FlowValue({
   );
 }
 
+/** A small square inline in a label, before the word it colours: a severity, an urgency. */
+export function FlowMark({
+  variant,
+}: {
+  variant: React.ComponentProps<typeof StatusDot>["variant"];
+}) {
+  return (
+    <StatusDot
+      data-slot="flow-mark"
+      variant={variant}
+      shape="square"
+      size="sm"
+      className="mr-1 ml-0.5 align-middle"
+    />
+  );
+}
+
 /** A few small glyphs inline in a label: where a step sends, not what each target is called. */
 export function FlowGlyphs({
   glyphs,
@@ -452,7 +490,9 @@ export function FlowArm({
       )}
       {...props}
     >
-      <span className="text-foreground font-medium">{label}</span>
+      <span className="text-foreground shrink-0 font-medium whitespace-nowrap">
+        {label}
+      </span>
       {children ? <span className="truncate">{children}</span> : null}
       {issue ? (
         <Mark

@@ -13,6 +13,10 @@ import { useMemo, useState } from "react";
 
 import { SearchField } from "@/components/common/inline/search-field";
 import {
+  PropertyMenuTrigger,
+  PropertyText,
+} from "@/components/content/detail/property-list";
+import {
   FormComboboxCheck,
   FormComboboxContent,
   FormComboboxTrigger,
@@ -32,6 +36,7 @@ function zoneLabel(timeZone: string) {
 export function TimezoneCombobox({
   value,
   onValueChange,
+  layout = "form",
   ...props
 }: Omit<
   React.ComponentProps<typeof FormComboboxTrigger>,
@@ -39,6 +44,8 @@ export function TimezoneCombobox({
 > & {
   value: string;
   onValueChange: (zone: string) => void;
+  /** "row": borderless, for the value column of a panel row. */
+  layout?: "form" | "row";
 }) {
   const [open, setOpen] = useState(false);
   // Built on first open, not on mount: the search keywords take ~100 ms.
@@ -62,9 +69,21 @@ export function TimezoneCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <FormComboboxTrigger aria-expanded={open} weight="normal" {...props}>
-          {zoneLabel(value)}
-        </FormComboboxTrigger>
+        {layout === "row" ? (
+          <PropertyMenuTrigger
+            id={props.id}
+            role="combobox"
+            aria-expanded={open}
+            disabled={props.disabled}
+          >
+            {/* the column is narrow: the zone alone, as the properties show it */}
+            <PropertyText>{value}</PropertyText>
+          </PropertyMenuTrigger>
+        ) : (
+          <FormComboboxTrigger aria-expanded={open} weight="normal" {...props}>
+            {zoneLabel(value)}
+          </FormComboboxTrigger>
+        )}
       </PopoverTrigger>
       <FormComboboxContent>
         <Command filter={timeZoneSearchScore}>

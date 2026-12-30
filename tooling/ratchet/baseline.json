@@ -546,7 +546,7 @@
     "apps/dashboard/src/components/content/detail/detail.tsx": 13,
     "apps/dashboard/src/components/content/detail/event-group.tsx": 6,
     "apps/dashboard/src/components/content/detail/event-list.tsx": 5,
-    "apps/dashboard/src/components/content/detail/property-list.tsx": 9,
+    "apps/dashboard/src/components/content/detail/property-list.tsx": 7,
     "apps/dashboard/src/components/content/detail/timeline.tsx": 12,
     "apps/dashboard/src/components/content/dialog-shell.tsx": 6,
     "apps/dashboard/src/components/content/form/alert-dialog.tsx": 12,

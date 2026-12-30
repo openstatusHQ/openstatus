@@ -10,6 +10,11 @@ import {
 } from "@openstatus/ui/components/ui/select";
 import { useState } from "react";
 
+import {
+  PanelAmount,
+  PanelUnitTrigger,
+} from "@/components/content/detail/panel-form";
+import { PropertySelectItem } from "@/components/content/detail/property-list";
 import { SelectTriggerUnit } from "@/components/content/form/monitor";
 
 const UNITS = [
@@ -32,14 +37,58 @@ export function HeartbeatDurationInput({
   onChange,
   disabled,
   id,
+  layout = "form",
 }: {
   value: number | undefined;
   onChange: (seconds: number | undefined) => void;
   disabled?: boolean;
   id?: string;
+  /** "row": borderless, for the value column of a panel row. */
+  layout?: "form" | "row";
 }) {
   const [unit, setUnit] = useState<Unit>(largestUnit(value ?? 0));
   const amount = value === undefined ? "" : String(value / Number(unit));
+
+  const setNextUnit = (next: string) => {
+    const nextUnit = UNITS.find((u) => u.value === next)?.value ?? "60";
+    setUnit(nextUnit);
+    if (value !== undefined) {
+      onChange((value / Number(unit)) * Number(nextUnit));
+    }
+  };
+
+  if (layout === "row") {
+    return (
+      <PanelAmount
+        id={id}
+        disabled={disabled}
+        value={amount}
+        onChange={(event) => {
+          const text = event.target.value.trim();
+          const next = Number(text);
+          onChange(
+            text === "" || !Number.isInteger(next)
+              ? undefined
+              : next * Number(unit),
+          );
+        }}
+        unit={
+          <Select value={unit} disabled={disabled} onValueChange={setNextUnit}>
+            <PanelUnitTrigger aria-label="Unit">
+              <SelectValue />
+            </PanelUnitTrigger>
+            <SelectContent>
+              {UNITS.map((u) => (
+                <PropertySelectItem key={u.value} value={u.value}>
+                  {u.label}
+                </PropertySelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+    );
+  }
 
   return (
     <Stack direction="row" gap="2">
@@ -55,17 +104,7 @@ export function HeartbeatDurationInput({
           onChange(Number.isNaN(next) ? undefined : next * Number(unit));
         }}
       />
-      <Select
-        value={unit}
-        disabled={disabled}
-        onValueChange={(next) => {
-          const nextUnit = UNITS.find((u) => u.value === next)?.value ?? "60";
-          setUnit(nextUnit);
-          if (value !== undefined) {
-            onChange((value / Number(unit)) * Number(nextUnit));
-          }
-        }}
-      >
+      <Select value={unit} disabled={disabled} onValueChange={setNextUnit}>
         <SelectTriggerUnit>
           <SelectValue />
         </SelectTriggerUnit>

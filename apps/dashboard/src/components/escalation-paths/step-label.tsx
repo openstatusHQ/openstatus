@@ -13,11 +13,13 @@ import { Text } from "@openstatus/ui/components/custom/text";
 
 import {
   FlowGlyphs,
+  FlowMark,
   FlowTime,
   FlowValue,
 } from "@/components/content/flow/flow";
 import { config } from "@/data/notifications.client";
 import type { Step, StepType } from "@/lib/escalation-path/draft";
+import { urgencyVariant } from "@/lib/escalation-path/marks";
 import {
   channelIds,
   durationText,
@@ -95,7 +97,9 @@ export function StepLabel({ step }: { step: Step }) {
               .map(([key, glyph]) => ({ key, ...glyph }))}
           />{" "}
           <FlowValue mono>{ids.length}</FlowValue>
-          <Text srOnly>{ids.length === 1 ? " channel" : " channels"}</Text>
+          <Text srOnly>{ids.length === 1 ? " channel" : " channels"}</Text>{" "}
+          <FlowMark variant={urgencyVariant(step.urgency)} />
+          <Text srOnly>{step.urgency} urgency</Text>
         </>
       );
     }

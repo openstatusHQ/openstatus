@@ -5,7 +5,6 @@ import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useId } from "react";
@@ -13,19 +12,23 @@ import { useId } from "react";
 import { StatusDot } from "@/components/common/status/dot";
 import {
   PanelActions,
-  PanelField,
+  PanelChecklist,
   PanelForm,
-  PanelFormHeader,
   PanelHint,
   PanelIssues,
+  PanelRow,
+  PanelRows,
+  PanelSection,
 } from "@/components/content/detail/panel-form";
 import {
   PropertyItem,
   PropertySection,
 } from "@/components/content/detail/properties";
+import {
+  PropertySelectItem,
+  PropertySelectTrigger,
+} from "@/components/content/detail/property-list";
 import { FlowIssue } from "@/components/content/flow/flow";
-import { SelectTriggerFull } from "@/components/content/form/layout";
-import { OptionList } from "@/components/content/form/option-list";
 import {
   type Position,
   type Step,
@@ -43,38 +46,24 @@ import {
 import { TRIGGER, armLabel } from "./canvas";
 import { ConditionEditor } from "./condition-editor";
 import { useEscalationEditor } from "./editor";
-import { StepForm } from "./step-form";
+import { StepRows, StepSections } from "./step-form";
 import { STEP_META, StepLabel } from "./step-label";
 import { StepMenu } from "./step-menu";
-
-function PanelHeader({
-  title,
-  children,
-}: {
-  title: string;
-  children?: React.ReactNode;
-}) {
-  const { select } = useEscalationEditor();
-  return (
-    <PanelFormHeader
-      title={title}
-      closeLabel="Back to the path"
-      onClose={() => select(null)}
-    >
-      {children}
-    </PanelFormHeader>
-  );
-}
 
 /** The selected step: its menu and its fields. */
 export function StepPanel({ step, at }: { step: Step; at: Position }) {
   const { resets } = useEscalationEditor();
   return (
-    <PanelForm>
-      <PanelHeader title={STEP_META[step.type].label}>
-        <StepMenu step={step} at={at} />
-      </PanelHeader>
-      <StepForm key={`${step.id}:${resets}`} step={step} />
+    <PanelForm key={`${step.id}:${resets}`}>
+      <PanelSection
+        lead
+        label={STEP_META[step.type].label}
+        actions={<StepMenu step={step} at={at} />}
+      >
+        <PanelHint>{STEP_META[step.type].hint}.</PanelHint>
+        <StepRows step={step} />
+      </PanelSection>
+      <StepSections step={step} />
     </PanelForm>
   );
 }
@@ -85,55 +74,57 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
     useEscalationEditor();
   return (
     <PanelForm>
-      <PanelHeader title={armLabel(arm)} />
-      {arm.kind === "case" ? (
-        <>
-          <ConditionEditor
-            value={arm.when}
-            onChange={(when) => updateCase(arm.branchId, arm.caseId, when)}
-          />
-          <PanelIssues issues={issueItems(byNode.get(arm.caseId))} />
-          {arm.only ? null : (
+      <PanelSection lead label={armLabel(arm)}>
+        {arm.kind === "case" ? (
+          <>
+            <PanelHint>The steps under it run when this matches.</PanelHint>
+            <ConditionEditor
+              value={arm.when}
+              onChange={(when) => updateCase(arm.branchId, arm.caseId, when)}
+            />
+            <PanelIssues issues={issueItems(byNode.get(arm.caseId))} />
+            {arm.only ? null : (
+              <PanelActions>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    removeCase(arm.branchId, arm.caseId);
+                    select(null);
+                  }}
+                >
+                  Remove condition
+                </Button>
+              </PanelActions>
+            )}
+          </>
+        ) : (
+          <>
+            <PanelHint>
+              {arm.empty
+                ? "When nothing matches, the path carries on with the next step."
+                : "Runs when no condition matches."}
+            </PanelHint>
             <PanelActions>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  removeCase(arm.branchId, arm.caseId);
-                  select(null);
-                }}
+                onClick={() => setElse(arm.branchId, arm.empty)}
               >
-                Remove condition
+                {arm.empty ? "Add steps for this case" : "Remove these steps"}
               </Button>
             </PanelActions>
-          )}
-        </>
-      ) : (
-        <>
-          <PanelHint>
-            {arm.empty
-              ? "When nothing matches, the path carries on with the next step."
-              : "Runs when no condition matches."}
-          </PanelHint>
-          <PanelActions>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setElse(arm.branchId, arm.empty)}
-            >
-              {arm.empty ? "Add steps for this case" : "Remove these steps"}
-            </Button>
-          </PanelActions>
-        </>
-      )}
+          </>
+        )}
+      </PanelSection>
     </PanelForm>
   );
 }
 
 const MODES: Record<TriggerMode, string> = {
-  none: "Not started by alerts",
-  any: "Alerts from any source",
-  sources: "Alerts from chosen sources",
+  none: "API only",
+  any: "Any source",
+  sources: "Chosen sources",
 };
 
 /** What starts the path: no alert, any alert source, or the chosen ones. */
@@ -148,53 +139,65 @@ export function TriggerPanel() {
 
   return (
     <PanelForm>
-      <PanelHeader title="Trigger" />
-      <PanelField
-        label="Starts on"
-        htmlFor={`${id}-mode`}
-        hint={
-          mode === "none"
-            ? "The path runs only when it is started through the API."
-            : undefined
-        }
-      >
-        <Select
-          value={mode}
-          onValueChange={(next) => {
-            if (next === "none" || next === "any") setTrigger(next, []);
-            // the engine rejects an empty list: start from every source there is
-            if (next === "sources" && sources.length > 0) {
-              setTrigger(
-                next,
-                sourceIds.length > 0 ? sourceIds : sources.map((s) => s.id),
-              );
-            }
-          }}
-        >
-          <SelectTriggerFull id={`${id}-mode`}>
-            <SelectValue />
-          </SelectTriggerFull>
-          <SelectContent>
-            <SelectItem value="none">{MODES.none}</SelectItem>
-            <SelectItem value="any">{MODES.any}</SelectItem>
-            {sources.length > 0 || mode === "sources" ? (
-              <SelectItem value="sources">{MODES.sources}</SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
-      </PanelField>
+      <PanelSection lead label="Trigger">
+        <PanelHint>What starts this path.</PanelHint>
+        <PanelRows>
+          <PanelRow label="Starts on" htmlFor={`${id}-mode`}>
+            <Select
+              value={mode}
+              onValueChange={(next) => {
+                if (next === "none" || next === "any") setTrigger(next, []);
+                // the engine rejects an empty list: start from every source there is
+                if (next === "sources" && sources.length > 0) {
+                  setTrigger(
+                    next,
+                    sourceIds.length > 0 ? sourceIds : sources.map((s) => s.id),
+                  );
+                }
+              }}
+            >
+              <PropertySelectTrigger id={`${id}-mode`}>
+                <SelectValue />
+              </PropertySelectTrigger>
+              <SelectContent>
+                <PropertySelectItem value="none">
+                  <StatusDot variant="default" />
+                  {MODES.none}
+                </PropertySelectItem>
+                <PropertySelectItem value="any">
+                  <StatusDot variant="success" />
+                  {MODES.any}
+                </PropertySelectItem>
+                {sources.length > 0 || mode === "sources" ? (
+                  <PropertySelectItem value="sources">
+                    <StatusDot variant="success" />
+                    {MODES.sources}
+                  </PropertySelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+          </PanelRow>
+        </PanelRows>
+        {mode === "none" ? (
+          <PanelHint>
+            The path runs only when it is started through the API.
+          </PanelHint>
+        ) : null}
+      </PanelSection>
       {mode === "sources" ? (
-        <OptionList
-          noun="sources"
-          items={[
-            ...deleted.map((s) => ({ id: s, label: `Deleted source #${s}` })),
-            ...sources.map((s) => ({ id: s.id, label: s.name })),
-          ]}
-          value={sourceIds}
-          onValueChange={(next) => {
-            if (next.length > 0) setTrigger("sources", next);
-          }}
-        />
+        <PanelSection label="Sources" count={sourceIds.length}>
+          <PanelChecklist
+            noun="sources"
+            items={[
+              ...deleted.map((s) => ({ id: s, label: `Deleted source #${s}` })),
+              ...sources.map((s) => ({ id: s.id, label: s.name })),
+            ]}
+            value={sourceIds}
+            onValueChange={(next) => {
+              if (next.length > 0) setTrigger("sources", next);
+            }}
+          />
+        </PanelSection>
       ) : null}
       {mode === "sources" && sourceIds.length === 1 ? (
         <PanelHint>

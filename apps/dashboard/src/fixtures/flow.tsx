@@ -13,6 +13,7 @@ import {
   FlowBarText,
   FlowCanvas,
   FlowGlyphs,
+  FlowMark,
   FlowGutterEdge,
   FlowHandles,
   FlowInsert,
@@ -105,7 +106,7 @@ function NotifyNode({ id }: NodeProps) {
             { key: "discord", icon: config.discord.icon },
           ]}
         />{" "}
-        <FlowValue mono>4</FlowValue>
+        <FlowValue mono>4</FlowValue> <FlowMark variant="destructive" />
       </FlowStep>
     </>
   );

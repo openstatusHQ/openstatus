@@ -34,6 +34,7 @@ import {
   useUpdateEscalationPath,
 } from "@/components/dropdowns/escalation-path-actions";
 import {
+  armLabel,
   EscalationCanvas,
   TRIGGER,
   useEscalationGraph,
@@ -49,6 +50,8 @@ import {
   TriggerPanel,
 } from "@/components/escalation-paths/panel";
 import { SaveBar } from "@/components/escalation-paths/save-bar";
+import { STEP_META } from "@/components/escalation-paths/step-label";
+import { StepMenu } from "@/components/escalation-paths/step-menu";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
@@ -207,6 +210,14 @@ function Editor({ path }: { path: Path }) {
                 ? "Trigger"
                 : "Properties"
         }
+        heading={
+          step
+            ? STEP_META[step.step.type].label
+            : arm
+              ? armLabel(arm)
+              : undefined
+        }
+        actions={step ? <StepMenu step={step.step} at={step.at} /> : undefined}
       >
         {step ? (
           <StepPanel step={step.step} at={step.at} />

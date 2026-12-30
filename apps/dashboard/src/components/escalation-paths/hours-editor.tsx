@@ -2,26 +2,28 @@
 
 import { WEEKDAYS, type Weekday } from "@openstatus/escalation";
 import { Add } from "@openstatus/icons";
-import { Grid } from "@openstatus/ui/components/custom/grid";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Input } from "@openstatus/ui/components/ui/input";
 import {
   Select,
   SelectContent,
-  SelectItem,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useId, useState } from "react";
 
 import {
   PanelActions,
-  PanelField,
   PanelHint,
+  PanelRow,
+  PanelRows,
 } from "@/components/content/detail/panel-form";
+import {
+  PropertyInput,
+  PropertySelectItem,
+  PropertySelectTrigger,
+} from "@/components/content/detail/property-list";
 import { ToggleSolid } from "@/components/content/form/fields";
-import { SelectTriggerFull } from "@/components/content/form/layout";
 import { TimezoneCombobox } from "@/components/forms/components/timezone-combobox";
 
 import { useEscalationEditor } from "./editor";
@@ -41,13 +43,16 @@ function TimeInput({
   value,
   onChange,
   ...props
-}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
+}: Omit<
+  React.ComponentProps<typeof PropertyInput>,
+  "value" | "onChange" | "type"
+> & {
   value: string;
   onChange: (value: string) => void;
 }) {
   const [text, setText] = useState({ base: value, text: value });
   return (
-    <Input
+    <PropertyInput
       type="time"
       // a new value from outside (a discard) replaces what was typed
       value={text.base === value ? text.text : value}
@@ -89,33 +94,38 @@ export function HoursEditor({
   const timezone = hours?.timezone ?? draft.timezone;
 
   return (
-    <Stack direction="column" gap="3">
+    <>
       {/* one set of hours needs no picking; a name the path dropped stays listed */}
       {names.length > 1 || !hours ? (
-        <Select value={value} onValueChange={onChange}>
-          <SelectTriggerFull id={id} aria-label="Working hours">
-            <SelectValue />
-          </SelectTriggerFull>
-          <SelectContent>
-            {(names.includes(value) ? names : [value, ...names]).map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <PanelRows>
+          <PanelRow label="Hours" htmlFor={id}>
+            <Select value={value} onValueChange={onChange}>
+              <PropertySelectTrigger id={id}>
+                <SelectValue />
+              </PropertySelectTrigger>
+              <SelectContent>
+                {(names.includes(value) ? names : [value, ...names]).map(
+                  (name) => (
+                    <PropertySelectItem key={name} value={name}>
+                      {name}
+                    </PropertySelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+          </PanelRow>
+        </PanelRows>
       ) : null}
       {hours?.windows.map((window, index) => {
         const key = `${fieldId}-${index}`;
         return (
           // windows have no id and keep their order
-          <Stack key={key} direction="column" gap="3">
+          <Stack key={key} direction="column" gap="1">
             <Stack direction="row" gap="1" role="group" aria-label="Days">
               {WEEKDAYS.map((day) => (
                 <ToggleSolid
                   key={day}
                   aria-label={DAY[day].long}
-
                   pressed={window.days.includes(day)}
                   onPressedChange={(on) =>
                     setHoursWindow(value, index, {
@@ -129,23 +139,28 @@ export function HoursEditor({
                 </ToggleSolid>
               ))}
             </Stack>
-            <Grid cols="2" gap="2">
-              <PanelField label="From" htmlFor={`${key}-start`}>
+            {window.days.length === 1 ? (
+              <PanelHint>
+                One day stays selected: hours with no day would never start.
+              </PanelHint>
+            ) : null}
+            <PanelRows>
+              <PanelRow label="From" htmlFor={`${key}-start`}>
                 <TimeInput
                   id={`${key}-start`}
                   value={window.start}
                   onChange={(start) => setHoursWindow(value, index, { start })}
                 />
-              </PanelField>
-              <PanelField label="To" htmlFor={`${key}-end`}>
+              </PanelRow>
+              <PanelRow label="To" htmlFor={`${key}-end`}>
                 <TimeInput
                   id={`${key}-end`}
                   value={window.end}
                   aria-invalid={window.start === window.end}
                   onChange={(end) => setHoursWindow(value, index, { end })}
                 />
-              </PanelField>
-            </Grid>
+              </PanelRow>
+            </PanelRows>
             {window.start === window.end ? (
               <PanelHint tone="destructive">
                 Pick an end time that differs from the start.
@@ -180,19 +195,22 @@ export function HoursEditor({
         </PanelActions>
       ) : null}
       {hours && timezone ? (
-        <PanelField label="Time zone" htmlFor={`${fieldId}-zone`}>
-          <TimezoneCombobox
-            id={`${fieldId}-zone`}
-            value={timezone}
-            onValueChange={(zone) => setHoursTimezone(value, zone)}
-          />
-        </PanelField>
+        <PanelRows>
+          <PanelRow label="Time zone" htmlFor={`${fieldId}-zone`}>
+            <TimezoneCombobox
+              layout="row"
+              id={`${fieldId}-zone`}
+              value={timezone}
+              onValueChange={(zone) => setHoursTimezone(value, zone)}
+            />
+          </PanelRow>
+        </PanelRows>
       ) : null}
       {hours ? (
         <PanelHint>
           Applies to every step of this path that uses working hours.
         </PanelHint>
       ) : null}
-    </Stack>
+    </>
   );
 }

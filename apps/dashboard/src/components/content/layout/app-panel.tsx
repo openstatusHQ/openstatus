@@ -173,12 +173,18 @@ export function useAppPanel() {
 export function AppPanel({
   view,
   title,
+  heading = title,
+  actions,
   footer,
   children,
 }: {
   /** Which screen this is; each view remembers whether its panel is open. */
   view: AppPanelView;
   title: string;
+  /** What the sheet's header reads, where it is more specific than `title`. */
+  heading?: string;
+  /** Actions in the sheet's header, before its toggle. The docked panel has no header: show them in the content there. */
+  actions?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -231,11 +237,12 @@ export function AppPanel({
           >
             <div className="hairline-b h-app-header flex shrink-0 items-center gap-2 pr-2 pl-4">
               <SheetTitle className="min-w-0 flex-1 truncate text-sm font-medium">
-                {title}
+                {heading}
               </SheetTitle>
               <SheetDescription className="sr-only">
                 {title} of this page
               </SheetDescription>
+              {actions}
               <AppPanelToggle
                 expanded
                 label={toggleLabel({ title })}
