@@ -1,5 +1,3 @@
-import type { Condition } from "@openstatus/escalation";
-
 import type { StatusVariant } from "@/components/common/status/dot";
 
 /**
@@ -19,16 +17,4 @@ export const severityVariant = (severity: string): StatusVariant =>
 export const urgencyVariant = (urgency: "high" | "low"): StatusVariant =>
   urgency === "high" ? "destructive" : "default";
 
-/** The severities of a plain "severity is one of" condition; undefined for any other. */
-export function severitiesOf(condition: Condition): string[] | undefined {
-  if (
-    condition.type !== "field" ||
-    condition.path !== "severity" ||
-    condition.op !== "in" ||
-    condition.caseInsensitive ||
-    !Array.isArray(condition.value)
-  ) {
-    return undefined;
-  }
-  return condition.value.map(String);
-}
+export { severitiesOf } from "./draft";

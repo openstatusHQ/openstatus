@@ -277,7 +277,7 @@ function ChannelsSection({ step }: { step: StepOf<"notify"> }) {
 }
 
 function CaseSections({ step }: { step: StepOf<"branch"> }) {
-  const { updateCase, addCase, removeCase } = useEscalationEditor();
+  const { updateCase, addCase, removeCase, byNode } = useEscalationEditor();
   return (
     <>
       {step.cases.map((c, i) => (
@@ -286,6 +286,7 @@ function CaseSections({ step }: { step: StepOf<"branch"> }) {
             value={c.when}
             onChange={(when) => updateCase(step.id, c.id, when)}
           />
+          <PanelIssues issues={issueItems(byNode.get(c.id))} />
           {step.cases.length > 1 ? (
             <PanelActions>
               <Button

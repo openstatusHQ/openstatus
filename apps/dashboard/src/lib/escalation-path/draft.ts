@@ -4,6 +4,7 @@ import {
   type NormalizedEscalationPathDefinition,
   type NormalizedEscalationStep,
   type ValidationIssue,
+  KNOWN_SEVERITIES,
   WEEKDAYS,
   normalizeEscalationPath,
   tryParseDurationSeconds,
@@ -231,13 +232,64 @@ export function newStep(type: StepType, draft: Draft): Step {
   }
 }
 
-export function newCase(draft: Draft): Case {
+/** The severities of a plain "severity is one of" condition; undefined for any other. */
+export function severitiesOf(condition: Condition): string[] | undefined {
+  if (
+    condition.type !== "field" ||
+    condition.path !== "severity" ||
+    condition.op !== "in" ||
+    condition.caseInsensitive ||
+    !Array.isArray(condition.value)
+  ) {
+    return undefined;
+  }
+  return condition.value.map(String);
+}
+
+const sameCondition = (a: Condition, b: Condition) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Whether the conditions before it leave `when` nothing to match: it repeats
+ * one of them, or every severity it names is already named. Only what can be
+ * told without evaluating; a custom condition is never said to be covered.
+ */
+function covered(when: Condition, earlier: Condition[]) {
+  if (earlier.some((e) => sameCondition(e, when))) return true;
+  const severities = severitiesOf(when);
+  if (!severities) return false;
+  const taken = new Set(earlier.flatMap((e) => severitiesOf(e) ?? []));
+  return severities.every((s) => taken.has(s));
+}
+
+/** A condition the cases before it do not already match: a new case must be able to run. */
+function freeCondition(draft: Draft, earlier: Condition[]): Condition {
   const hours = defaultHours(draft);
+  const options: Condition[] = [
+    ...(hours
+      ? [{ type: "working_hours", workingHours: hours } satisfies Condition]
+      : []),
+    ...KNOWN_SEVERITIES.map(
+      (severity) =>
+        ({
+          type: "field",
+          path: "severity",
+          op: "in",
+          value: [severity],
+        }) satisfies Condition,
+    ),
+  ];
+  // all taken: the first, which the warning then explains
+  return options.find((option) => !covered(option, earlier)) ?? options[0];
+}
+
+export function newCase(draft: Draft, earlier: Case[] = []): Case {
   return {
     id: uid("case"),
-    when: hours
-      ? { type: "working_hours", workingHours: hours }
-      : { type: "field", path: "severity", op: "in", value: ["critical"] },
+    when: freeCondition(
+      draft,
+      earlier.map((c) => c.when),
+    ),
     // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
     then: [newStep("notify", draft)],
   };
@@ -436,7 +488,7 @@ export const updateCase = (
 export const addCase = (draft: Draft, branchId: string): Draft =>
   updateBranch(draft, branchId, (s) => ({
     ...s,
-    cases: [...s.cases, newCase(draft)],
+    cases: [...s.cases, newCase(draft, s.cases)],
   }));
 
 export const removeCase = (
@@ -521,6 +573,33 @@ export function stepOffsets(draft: Draft) {
 
 export type Issue = ValidationIssue & { severity: "error" | "warning" };
 
+/** Cases that can never run because the ones before them match first. */
+function shadowedCases(steps: Step[]): Issue[] {
+  return steps.flatMap((step): Issue[] => {
+    if (step.type === "repeat") return shadowedCases(step.steps);
+    if (step.type !== "branch") return [];
+    return [
+      ...step.cases.flatMap((c, i): Issue[] => [
+        ...(covered(
+          c.when,
+          step.cases.slice(0, i).map((e) => e.when),
+        )
+          ? [
+              {
+                code: "case_shadowed",
+                message: "Never runs: a condition before it already matches.",
+                nodeId: c.id,
+                severity: "warning" as const,
+              },
+            ]
+          : []),
+        ...shadowedCases(c.then),
+      ]),
+      ...shadowedCases(step.else ?? []),
+    ];
+  });
+}
+
 /** The engine's findings, errors first, each with the step it is about. */
 export function draftIssues(draft: Draft): Issue[] {
   const result = validateEscalationPath(draft);
@@ -530,5 +609,6 @@ export function draftIssues(draft: Draft): Issue[] {
       ...issue,
       severity: "warning" as const,
     })),
+    ...shadowedCases(draft.steps),
   ];
 }

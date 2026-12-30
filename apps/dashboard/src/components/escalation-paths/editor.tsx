@@ -1,7 +1,14 @@
 "use client";
 
 import type { Condition } from "@openstatus/escalation";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useAppPanel } from "@/components/content/layout/app-panel";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -48,6 +55,22 @@ function readKept(key: string): Kept | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Drops the kept draft once `snapshot` is saved, unless it was edited since.
+ * Called by the save itself, which can finish after the editor is gone: the
+ * draft would otherwise come back as unsaved, on a version it no longer has.
+ */
+export function forgetKept(key: string, snapshot: Draft) {
+  try {
+    const kept = readKept(key);
+    if (kept && JSON.stringify(kept.draft) === JSON.stringify(snapshot)) {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // no storage: nothing was kept
   }
 }
 
@@ -104,7 +127,9 @@ function useEditorState(
   if (hydrated && !read) {
     setRead(true);
     const kept = readKept(storageKey);
-    if (kept) {
+    // a draft that is what is saved has nothing unsaved in it: its save went
+    // through after the page was left. The effect below drops it
+    if (kept && JSON.stringify(kept.draft) !== JSON.stringify(initial)) {
       setDraft(kept.draft);
       setBase(kept.version);
       setResets((n) => n + 1);
@@ -152,6 +177,12 @@ function useEditorState(
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [selected]);
 
+  // what the draft is now, for a callback that outlives the render it came from
+  const live = useRef(draft);
+  useEffect(() => {
+    live.current = draft;
+  }, [draft]);
+
   const derived = useMemo(() => {
     const issues = draftIssues(draft);
     const byNode = new Map<string, Issue[]>();
@@ -182,8 +213,14 @@ function useEditorState(
       setBaseline(snapshot);
       setBase(saved);
     },
-    /** After a conflict: the next save knowingly replaces `latest`. */
-    rebase: (latest: number) => setBase(latest),
+    /**
+     * After a conflict: the next save knowingly replaces `latest`. Only for
+     * the draft that conflicted: one discarded or edited while `latest` was
+     * fetched has not seen it, and must meet the conflict itself.
+     */
+    rebase: (conflicted: Draft, latest: number) => {
+      if (live.current === conflicted) setBase(latest);
+    },
     ...derived,
     channels,
     sources,

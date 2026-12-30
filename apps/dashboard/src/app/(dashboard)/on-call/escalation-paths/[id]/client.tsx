@@ -41,6 +41,7 @@ import {
 } from "@/components/escalation-paths/canvas";
 import {
   EscalationEditorProvider,
+  forgetKept,
   useEscalationEditor,
 } from "@/components/escalation-paths/editor";
 import {
@@ -79,6 +80,7 @@ function Editor({ path }: { path: Path }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   useUnsavedGuard(dirty);
+  const storageKey = draftKey(path.id);
   // said once: the page did not open on what is saved
   useEffect(() => {
     if (!restored) return;
@@ -179,7 +181,11 @@ function Editor({ path }: { path: Path }) {
                         definition: draft,
                         version: baseVersion,
                       })
-                      .then((updated) => saved(draft, updated.version));
+                      .then((updated) => {
+                        // first, and not through the editor: it may be gone
+                        forgetKept(storageKey, draft);
+                        saved(draft, updated.version);
+                      });
                     promise.catch(async (error: unknown) => {
                       if (
                         !isTRPCClientError(error) ||
@@ -197,7 +203,7 @@ function Editor({ path }: { path: Path }) {
                           staleTime: 0,
                         })
                         .catch(() => undefined);
-                      if (latest) rebase(latest.version);
+                      if (latest) rebase(draft, latest.version);
                     });
                     toast.promise(promise, {
                       loading: "Saving...",
@@ -245,6 +251,8 @@ function Editor({ path }: { path: Path }) {
   );
 }
 
+const draftKey = (id: number) => `escalation-path-draft:${id}`;
+
 export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
   const { data: path } = useQuery(trpc.escalationPath.get.queryOptions({ id }));
@@ -266,7 +274,7 @@ export function Client({ id }: { id: number }) {
       // one editor per path: a draft must never carry over to, or be kept
       // under, another path
       key={path.id}
-      storageKey={`escalation-path-draft:${path.id}`}
+      storageKey={draftKey(path.id)}
       initial={initial}
       version={path.version}
       channels={channels}

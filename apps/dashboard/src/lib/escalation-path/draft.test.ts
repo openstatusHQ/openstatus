@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ROOT,
+  addCase,
   addHoursWindow,
   removeHoursWindow,
   setHoursTimezone,
@@ -427,5 +428,54 @@ describe("escalation path working hours", () => {
     expect(draftIssues(draft).map(issueText)).toContain(
       "A working-hours window starts and ends at the same time.",
     );
+  });
+});
+
+describe("branch cases", () => {
+  const branch = () => {
+    const draft = insertStep(base(), ROOT, 0, newStep("branch", base()));
+    const step = draft.steps[0];
+    if (step.type !== "branch") throw new Error("expected a branch");
+    return { draft, id: step.id };
+  };
+  const cases = (draft: ReturnType<typeof base>) => {
+    const step = draft.steps[0];
+    if (step.type !== "branch") throw new Error("expected a branch");
+    return step.cases;
+  };
+
+  it("adds a case with a condition the earlier ones leave open", () => {
+    const { draft, id } = branch();
+    const added = addCase(addCase(draft, id), id);
+    const conditions = cases(added).map((c) => JSON.stringify(c.when));
+    expect(new Set(conditions).size).toBe(3);
+    expect(draftIssues(added)).toEqual([]);
+  });
+
+  it("warns on a case the ones before it already match", () => {
+    const { draft, id } = branch();
+    const two = addCase(draft, id);
+    const [first, second] = cases(two);
+    const same = updateCase(two, id, second.id, first.when);
+    expect(draftIssues(same)).toMatchObject([
+      { code: "case_shadowed", severity: "warning" },
+    ]);
+  });
+
+  it("warns when every severity is named before", () => {
+    const { draft, id } = branch();
+    const severity = (value: string[]) =>
+      ({ type: "field", path: "severity", op: "in", value }) as const;
+    const two = addCase(draft, id);
+    const [first, second] = cases(two);
+    const wide = updateCase(two, id, first.id, severity(["critical", "major"]));
+    expect(
+      draftIssues(updateCase(wide, id, second.id, severity(["major"]))),
+    ).toMatchObject([{ code: "case_shadowed" }]);
+    expect(
+      draftIssues(
+        updateCase(wide, id, second.id, severity(["major", "minor"])),
+      ),
+    ).toEqual([]);
   });
 });

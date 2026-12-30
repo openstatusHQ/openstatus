@@ -1,5 +1,6 @@
 "use client";
 
+import { Error as ErrorIcon, Warning } from "@openstatus/icons";
 import { Icon } from "@openstatus/ui/components/custom/icon";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
@@ -164,7 +165,7 @@ export type PanelChecklistItem<T extends string | number> = {
   mark?: React.ReactNode;
   /** What the row carries beside its name: a provider, a kind. */
   meta?: string;
-  /** The glyph of `meta`, before it. */
+  /** The glyph of `meta`, after it: at the row's edge the glyphs line up, whatever the word's length. */
   metaIcon?: Glyph;
 };
 
@@ -235,8 +236,8 @@ export function PanelChecklist<T extends string | number>({
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {item.meta ? (
               <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 font-mono text-xs">
-                {item.metaIcon ? <item.metaIcon className="size-3.5" /> : null}
                 {item.meta}
+                {item.metaIcon ? <item.metaIcon className="size-3.5" /> : null}
               </span>
             ) : null}
           </label>
@@ -275,16 +276,22 @@ export function PanelIssues({
   if (issues.length === 0) return null;
   return (
     <Stack data-slot="panel-issues" as="ul" direction="column" gap="1">
-      {issues.map((issue) => (
-        <Text
-          as="li"
-          key={issue.key}
-          size="xs"
-          tone={issue.severity === "error" ? "destructive" : "warning"}
-        >
-          {issue.text}
-        </Text>
-      ))}
+      {issues.map((issue) => {
+        // the mark the canvas and the issues list put on the same finding
+        const Mark = issue.severity === "error" ? ErrorIcon : Warning;
+        return (
+          <li
+            key={issue.key}
+            className={cn(
+              "flex items-start gap-1.5 text-xs",
+              issue.severity === "error" ? "text-destructive" : "text-warning",
+            )}
+          >
+            <Mark aria-hidden className="mt-px size-3.5 shrink-0" />
+            {issue.text}
+          </li>
+        );
+      })}
     </Stack>
   );
 }

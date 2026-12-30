@@ -737,7 +737,7 @@ export function FlowIssue({
         <span className="truncate">{children}</span>
       </span>
       {detail ? (
-        <span className="text-muted-foreground pl-5 text-xs text-pretty">
+        <span className="text-muted-foreground font-sans text-xs text-pretty">
           {detail}
         </span>
       ) : null}
