@@ -28,7 +28,7 @@ import {
 } from "../context";
 import { ConflictError } from "../errors";
 import { bulkUpdateMonitors, countActiveMonitors } from "../monitor";
-import { updatePageCustomDomain } from "../page";
+import { UpdatePageCustomDomainInput, updatePageCustomDomain } from "../page";
 import { setSsoEnabled } from "../sso/internal";
 import type { Workspace } from "../types";
 import {
@@ -148,6 +148,8 @@ export type DowngradeRestore = {
   customDomains: { pageId: number; domain: string }[];
   /** Another status page took the domain during the grace period. */
   customDomainsTaken: string[];
+  /** Recorded, but not a domain a page may hold (an import wrote it as is). */
+  customDomainsInvalid: string[];
   /** The new plan has no custom domains. */
   customDomainsSkipped: string[];
   ssoRestored: boolean;
@@ -236,7 +238,18 @@ export async function restoreDowngradedWorkspace(args: {
     // whole restore fails and Stripe redelivers it.
     const reconnected: typeof domains = [];
     const taken: string[] = [];
+    const invalid: string[] = [];
     for (const entry of limits["custom-domain"] ? domains : []) {
+      // No retry changes a value the verb rejects: it must not hold back the
+      // monitors, nor fail every redelivery.
+      const parsed = UpdatePageCustomDomainInput.safeParse({
+        id: entry.pageId,
+        customDomain: entry.domain,
+      });
+      if (!parsed.success) {
+        invalid.push(entry.domain);
+        continue;
+      }
       try {
         await updatePageCustomDomain({
           ctx: txCtx,
@@ -255,6 +268,7 @@ export async function restoreDowngradedWorkspace(args: {
       monitorsLeftPaused: paused.length - resume.length,
       customDomains: reconnected,
       customDomainsTaken: taken,
+      customDomainsInvalid: invalid,
       customDomainsSkipped: limits["custom-domain"]
         ? []
         : domains.map((d) => d.domain),
@@ -265,25 +279,45 @@ export async function restoreDowngradedWorkspace(args: {
 }
 
 /**
- * Id of a workspace whose grace record holds `domain` (case-insensitive). Its
- * page has no domain while the grace period runs, but a restore writes it back
- * without asking the hosting provider, so the domain must stay attached there.
+ * Who still has a claim on `domain` (case-insensitive): a page, in any
+ * workspace, that serves it, or a workspace whose grace record lists it. That
+ * workspace's page has no domain while the grace period runs, but a restore
+ * writes it back without asking the hosting provider, so the domain must stay
+ * attached there. One statement, so a downgrade or a restore that moves the
+ * claim between the two cannot slip in between the checks.
  */
-export async function findDowngradeGraceDomainHolder(args: {
+export async function findCustomDomainClaim(args: {
   domain: string;
+  excludePageId?: number;
   db?: DB;
-}): Promise<number | undefined> {
-  const row = await (args.db ?? defaultDb)
-    .select({ workspaceId: workspaceDowngradeGrace.workspaceId })
-    .from(workspaceDowngradeGrace)
-    .where(
-      sql`EXISTS (
-        SELECT 1 FROM json_each(${workspaceDowngradeGrace.config}, '$.customDomains')
-        WHERE lower(json_extract(value, '$.domain')) = ${args.domain.toLowerCase()}
-      )`,
-    )
-    .get();
-  return row?.workspaceId;
+}): Promise<{ pageId: number | null; graceWorkspaceId: number | null } | null> {
+  const domain = args.domain.toLowerCase();
+  const row = await (args.db ?? defaultDb).get<{
+    page_id: number | null;
+    grace_workspace_id: number | null;
+  }>(sql`
+    SELECT
+      (
+        SELECT ${page.id} FROM ${page}
+        WHERE lower(${page.customDomain}) = ${domain}
+          AND ${page.id} IS NOT ${args.excludePageId ?? null}
+        LIMIT 1
+      ) AS page_id,
+      (
+        SELECT ${workspaceDowngradeGrace.workspaceId}
+        FROM ${workspaceDowngradeGrace}
+        WHERE EXISTS (
+          SELECT 1
+          FROM json_each(${workspaceDowngradeGrace.config}, '$.customDomains')
+          WHERE lower(json_extract(value, '$.domain')) = ${domain}
+        )
+        LIMIT 1
+      ) AS grace_workspace_id
+  `);
+  if (!row || (row.page_id === null && row.grace_workspace_id === null)) {
+    return null;
+  }
+  return { pageId: row.page_id, graceWorkspaceId: row.grace_workspace_id };
 }
 
 /** What of the record still stands: the owner may have changed it since. */

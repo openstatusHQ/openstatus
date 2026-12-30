@@ -1,5 +1,4 @@
-import { findCustomDomainHolder } from "@openstatus/services/page";
-import { findDowngradeGraceDomainHolder } from "@openstatus/services/workspace";
+import { findCustomDomainClaim } from "@openstatus/services/workspace";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -163,24 +162,18 @@ export async function removeDomainFromVercelIfUnused(
   domain: string,
   opts?: { excludePageId?: number },
 ) {
-  const holderPageId = await findCustomDomainHolder({
+  const claim = await findCustomDomainClaim({
     domain,
     excludePageId: opts?.excludePageId,
   });
 
-  if (holderPageId) {
+  if (claim) {
     console.warn("Skipping Vercel domain removal, still in use:", {
       domain,
-      pageId: holderPageId,
-    });
-    return null;
-  }
-
-  const graceWorkspaceId = await findDowngradeGraceDomainHolder({ domain });
-  if (graceWorkspaceId) {
-    console.warn("Skipping Vercel domain removal, held for a grace period:", {
-      domain,
-      workspaceId: graceWorkspaceId,
+      ...(claim.pageId !== null && { pageId: claim.pageId }),
+      ...(claim.graceWorkspaceId !== null && {
+        graceWorkspaceId: claim.graceWorkspaceId,
+      }),
     });
     return null;
   }

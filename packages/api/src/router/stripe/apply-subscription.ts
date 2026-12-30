@@ -83,6 +83,11 @@ function leftToDo(restored: DowngradeRestore) {
       `We could not reconnect ${restored.customDomainsTaken.join(", ")}: another status page uses it now.`,
     );
   }
+  if (restored.customDomainsInvalid.length > 0) {
+    lines.push(
+      `We could not reconnect ${restored.customDomainsInvalid.join(", ")}: set the custom domain again in the status page settings.`,
+    );
+  }
   if (restored.customDomainsSkipped.length > 0) {
     lines.push(
       `${restored.customDomainsSkipped.join(", ")} stays disconnected, as the new plan has no custom domains.`,
