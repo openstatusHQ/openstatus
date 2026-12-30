@@ -1,4 +1,7 @@
-import { normalizeEscalationPath } from "@openstatus/escalation";
+import {
+  escalationPathDefinitionSchema,
+  normalizeEscalationPath,
+} from "@openstatus/escalation";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,16 +12,56 @@ import {
   newStep,
   removeStep,
   setElse,
+  setHoursWindow,
   setTrigger,
-  starterDefinition,
+  TEMPLATE_IDS,
+  templateDefinition,
+  usesAdvanced,
   stepOffsets,
   triggerMode,
+  updateCase,
   updateStep,
 } from "./draft";
 import { buildGraph } from "./graph";
 import { conditionText, issueText } from "./text";
 
-const base = () => starterDefinition("Europe/Berlin", 1);
+const base = () => templateDefinition("once", "Europe/Berlin", 1);
+
+describe("escalation path templates", () => {
+  it.each(TEMPLATE_IDS)("%s starts with no issues", (template) => {
+    const draft = templateDefinition(template, "Europe/Berlin", 1);
+    expect(draftIssues(draft)).toEqual([]);
+    expect(triggerMode(draft)).toBe("any");
+    // what the create mutation parses its input with
+    expect(escalationPathDefinitionSchema.safeParse(draft).success).toBe(true);
+  });
+
+  it("marks the templates that need the advanced steps", () => {
+    const uses = (template: (typeof TEMPLATE_IDS)[number]) =>
+      usesAdvanced(templateDefinition(template, "Europe/Berlin", 1));
+    expect(TEMPLATE_IDS.filter(uses)).toEqual(["repeat", "hours"]);
+  });
+
+  it("starts a new notify step on the channels the path already notifies", () => {
+    const step = newStep("notify", base());
+    expect(step.type === "notify" && step.targets).toEqual([
+      { type: "channel", notificationId: 1 },
+    ]);
+  });
+
+  it("counts a low urgency step as advanced", () => {
+    const draft = base();
+    const first = draft.steps[0];
+    expect(usesAdvanced(draft)).toBe(false);
+    expect(
+      usesAdvanced(
+        updateStep(draft, first?.id ?? "", (s) =>
+          s.type === "notify" ? { ...s, urgency: "low" } : s,
+        ),
+      ),
+    ).toBe(true);
+  });
+});
 
 describe("escalation path draft", () => {
   it("starts valid, with one notify step", () => {
@@ -44,7 +87,7 @@ describe("escalation path draft", () => {
   });
 
   it("reports an empty notify as an error on its step, in plain words", () => {
-    const step = newStep("notify", base());
+    const step = { ...newStep("notify", base()), targets: [] };
     const [issue] = draftIssues(insertStep(base(), ROOT, 1, step));
     expect(issue).toMatchObject({ severity: "error", nodeId: step.id });
     expect(issue && issueText(issue)).toBe(
@@ -254,5 +297,92 @@ describe("the end of a nested list", () => {
     const graph = buildGraph(draft);
     expect(graph.edges.some((e) => e.id === `${repeat.id}>loop`)).toBe(false);
     expect(graph.nodes.some((n) => n.type === "tail")).toBe(false);
+  });
+});
+
+describe("escalation path working hours", () => {
+  it("only the template that waits for hours starts with them", () => {
+    const withHours = TEMPLATE_IDS.filter(
+      (t) => templateDefinition(t, "Europe/Berlin", 1).workingHours,
+    );
+    expect(withHours).toEqual(["hours"]);
+  });
+
+  it("a wait for working hours brings its hours", () => {
+    const draft = insertStep(base(), ROOT, 1, newStep("wait_until", base()));
+    expect(draft.workingHours?.business?.windows).toEqual([
+      {
+        days: ["mon", "tue", "wed", "thu", "fri"],
+        start: "09:00",
+        end: "17:00",
+      },
+    ]);
+    expect(draftIssues(draft)).toEqual([]);
+  });
+
+  it("a condition on working hours brings its hours, once", () => {
+    const start = insertStep(base(), ROOT, 1, newStep("branch", base()));
+    const branch = start.steps[1];
+    if (branch?.type !== "branch") throw new Error("no branch");
+    const caseId = branch.cases[0]?.id ?? "";
+    const during = updateCase(start, branch.id, caseId, {
+      type: "working_hours",
+      workingHours: "business",
+    });
+    expect(Object.keys(during.workingHours ?? {})).toEqual(["business"]);
+    expect(draftIssues(during)).toEqual([]);
+    const edited = setHoursWindow(during, "business", 0, { start: "08:00" });
+    const outside = updateCase(edited, branch.id, caseId, {
+      type: "not",
+      condition: { type: "working_hours", workingHours: "business" },
+    });
+    // the hours someone set are not put back to the default
+    expect(outside.workingHours?.business?.windows[0]?.start).toBe("08:00");
+  });
+
+  it("changes one window and keeps the rest", () => {
+    const draft = {
+      ...templateDefinition("hours", "Europe/Berlin", 1),
+      workingHours: {
+        business: {
+          timezone: "America/New_York",
+          windows: [
+            { days: ["mon" as const], start: "09:00", end: "17:00" },
+            { days: ["sat" as const], start: "10:00", end: "14:00" },
+          ],
+        },
+        support: {
+          windows: [{ days: ["sun" as const], start: "00:00", end: "12:00" }],
+        },
+      },
+    };
+    const next = setHoursWindow(draft, "business", 1, { end: "16:00" });
+    expect(next.workingHours?.business).toEqual({
+      timezone: "America/New_York",
+      windows: [
+        { days: ["mon"], start: "09:00", end: "17:00" },
+        { days: ["sat"], start: "10:00", end: "16:00" },
+      ],
+    });
+    expect(next.workingHours?.support).toBe(draft.workingHours.support);
+  });
+
+  it("drops a change that leaves no day or no time", () => {
+    const draft = templateDefinition("hours", "Europe/Berlin", 1);
+    expect(setHoursWindow(draft, "business", 0, { days: [] })).toBe(draft);
+    expect(setHoursWindow(draft, "business", 0, { start: "" })).toBe(draft);
+    expect(setHoursWindow(draft, "nope", 0, { start: "08:00" })).toBe(draft);
+  });
+
+  it("reports hours that start and end at the same time", () => {
+    const draft = setHoursWindow(
+      templateDefinition("hours", "Europe/Berlin", 1),
+      "business",
+      0,
+      { end: "09:00" },
+    );
+    expect(draftIssues(draft).map(issueText)).toContain(
+      "A working-hours window starts and ends at the same time.",
+    );
   });
 });

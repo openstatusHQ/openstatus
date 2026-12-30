@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Text } from "@openstatus/ui/components/custom/text";
 import {
   Form,
   FormControl,
@@ -11,11 +12,11 @@ import {
   FormMessage,
 } from "@openstatus/ui/components/ui/form";
 import { Input } from "@openstatus/ui/components/ui/input";
+import { RadioGroupItem } from "@openstatus/ui/components/ui/radio-group";
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useEffect, useTransition } from "react";
@@ -24,12 +25,19 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { FormCardContent } from "@/components/content/form/card";
-import { FormRoot } from "@/components/content/form/layout";
+import { FormRoot, SelectTriggerFull } from "@/components/content/form/layout";
+import {
+  OptionCard,
+  OptionCardRadioGroup,
+  OptionCardText,
+} from "@/components/content/form/option-card";
 import { useFormSheetDirty } from "@/components/content/form/sheet";
+import { TEMPLATES, TEMPLATE_IDS } from "@/lib/escalation-path/draft";
 import { errorMessage } from "@/lib/trpc/error";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(256),
+  template: z.enum(TEMPLATE_IDS),
   channel: z.string().min(1, "Pick a channel."),
 });
 
@@ -46,8 +54,16 @@ export function FormEscalationPath({
   const [isPending, startTransition] = useTransition();
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "", channel: "" },
+    defaultValues: { name: "", template: TEMPLATE_IDS[0], channel: "" },
   });
+
+  // the first channel is the likely one: the form is a name and Create
+  const first = channels[0]?.id;
+  useEffect(() => {
+    if (first !== undefined && form.getValues("channel") === "") {
+      form.resetField("channel", { defaultValue: String(first) });
+    }
+  }, [first, form]);
 
   const { setIsDirty } = useFormSheetDirty();
   const formIsDirty = form.formState.isDirty;
@@ -92,15 +108,43 @@ export function FormEscalationPath({
           />
           <FormField
             control={form.control}
+            name="template"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Start from</FormLabel>
+                <FormControl>
+                  <OptionCardRadioGroup
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
+                    {TEMPLATE_IDS.map((id) => (
+                      <OptionCard key={id} htmlFor={`path-template-${id}`}>
+                        <RadioGroupItem value={id} id={`path-template-${id}`} />
+                        <OptionCardText>
+                          <Text weight="medium">{TEMPLATES[id].label}</Text>
+                          <Text size="xs" tone="muted">
+                            {TEMPLATES[id].hint}
+                          </Text>
+                        </OptionCardText>
+                      </OptionCard>
+                    ))}
+                  </OptionCardRadioGroup>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
             name="channel"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Notify first</FormLabel>
+                <FormLabel>Channel</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
-                    <SelectTrigger size="sm">
+                    <SelectTriggerFull>
                       <SelectValue placeholder="Select a channel" />
-                    </SelectTrigger>
+                    </SelectTriggerFull>
                   </FormControl>
                   <SelectContent>
                     {channels.map((channel) => (
@@ -113,7 +157,7 @@ export function FormEscalationPath({
                 <FormDescription>
                   {channels.length === 0
                     ? "Add a channel under Notifications first."
-                    : "The first step of the path. You add the rest on the next page."}
+                    : "Who the path notifies. You can pick other channels for each step on the next page."}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

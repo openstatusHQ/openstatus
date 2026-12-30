@@ -16,21 +16,17 @@ import {
   DropdownMenuTrigger,
 } from "@openstatus/ui/components/ui/dropdown-menu";
 
-import {
-  type Position,
-  type Step,
-  type StepType,
-  defaultHours,
-} from "@/lib/escalation-path/draft";
+import type { Position, Step, StepType } from "@/lib/escalation-path/draft";
 
 import { useEscalationEditor } from "./editor";
 import { STEP_META } from "./step-label";
 
 function StepTypeItems({ onPick }: { onPick: (type: StepType) => void }) {
-  const { draft } = useEscalationEditor();
-  // a wait for working hours needs hours the path defines
+  const { advanced } = useEscalationEditor();
   const types = (Object.keys(STEP_META) as StepType[]).filter(
-    (type) => type !== "wait_until" || defaultHours(draft) !== undefined,
+    (type) =>
+      // most paths are notify and wait: the rest is behind "Advanced"
+      advanced || type === "notify" || type === "wait",
   );
   return (
     <>

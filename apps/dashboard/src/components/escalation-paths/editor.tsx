@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 
 import { useAppPanel } from "@/components/content/layout/app-panel";
 import {
+  type HoursWindow,
   type Draft,
   type Issue,
   type ListRef,
@@ -19,10 +20,12 @@ import {
   removeCase,
   removeStep,
   setElse,
+  setHoursWindow,
   setTrigger,
   stepOffsets,
   updateCase,
   updateStep,
+  usesAdvanced,
 } from "@/lib/escalation-path/draft";
 
 export type Channel = { id: number; name: string; provider: string };
@@ -48,6 +51,8 @@ function useEditorState(
       setResets((n) => n + 1);
     }
   }
+  // on from the start for a path that already uses what it shows
+  const [advanced, setAdvanced] = useState(() => usesAdvanced(initial));
   const [picked, setSelected] = useState<string | null>(null);
   const panel = useAppPanel();
   // closing the panel drops the selection, so reopening it shows the path
@@ -83,6 +88,9 @@ function useEditorState(
     ...derived,
     channels,
     sources,
+    /** Shows the step types and fields most paths do not need. */
+    advanced,
+    setAdvanced,
     setTrigger: (mode: TriggerMode, sourceIds: number[]) =>
       setDraft((d) => setTrigger(d, mode, sourceIds)),
     channel: (id: number) => names.get(id),
@@ -112,6 +120,11 @@ function useEditorState(
     addCase: (branchId: string) => setDraft((d) => addCase(d, branchId)),
     removeCase: (branchId: string, caseId: string) =>
       setDraft((d) => removeCase(d, branchId, caseId)),
+    setHoursWindow: (
+      name: string,
+      index: number,
+      patch: Partial<HoursWindow>,
+    ) => setDraft((d) => setHoursWindow(d, name, index, patch)),
     setElse: (branchId: string, on: boolean) =>
       setDraft((d) => setElse(d, branchId, on)),
   };

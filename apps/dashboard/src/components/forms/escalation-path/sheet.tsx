@@ -15,12 +15,12 @@ import {
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
 import { useControllableOpen } from "@/hooks/use-controllable-open";
-import { starterDefinition } from "@/lib/escalation-path/draft";
+import { templateDefinition } from "@/lib/escalation-path/draft";
 import { useTRPC } from "@/lib/trpc/client";
 
 import { FormEscalationPath } from "./form";
 
-/** Creates a disabled path with starter steps and opens its editor. */
+/** Creates a disabled path from a template and opens its editor. */
 export function CreateEscalationPathSheet({
   children,
   open: controlledOpen,
@@ -65,7 +65,8 @@ export function CreateEscalationPathSheet({
                 name: values.name,
                 // off until its steps are set up
                 enabled: false,
-                definition: starterDefinition(
+                definition: templateDefinition(
+                  values.template,
                   Intl.DateTimeFormat().resolvedOptions().timeZone,
                   Number(values.channel),
                 ),

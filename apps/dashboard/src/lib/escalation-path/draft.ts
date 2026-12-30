@@ -63,22 +63,104 @@ const mapSteps = (
 
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 
-/** The first named working hours of the path; steps that need one are offered only when it exists. */
+export type Hours = NonNullable<Draft["workingHours"]>[string];
+export type HoursWindow = Hours["windows"][number];
+
+/** The name a path's first working hours get. */
+export const HOURS_NAME = "business";
+
+const officeHours = (): Hours => ({
+  windows: [
+    { days: ["mon", "tue", "wed", "thu", "fri"], start: "09:00", end: "17:00" },
+  ],
+});
+
+/** The first named working hours of the path. */
 export const defaultHours = (draft: Draft): string | undefined =>
   Object.keys(draft.workingHours ?? {})[0];
+
+/** The path with hours under `name`: its own, or Mon-Fri 09:00-17:00 added. */
+export const withHours = (draft: Draft, name: string): Draft =>
+  draft.workingHours && Object.hasOwn(draft.workingHours, name)
+    ? draft
+    : {
+        ...draft,
+        workingHours: {
+          ...draft.workingHours,
+          [name]: {
+            // a path without a timezone would fail on hours that have none
+            ...(draft.timezone
+              ? {}
+              : { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+            ...officeHours(),
+          },
+        },
+      };
+
+const hoursRef = (condition: Condition): string | undefined => {
+  const inner = condition.type === "not" ? condition.condition : condition;
+  return inner.type === "working_hours" &&
+    typeof inner.workingHours === "string"
+    ? inner.workingHours
+    : undefined;
+};
+
+/**
+ * One window of named hours, changed. A change the engine would refuse to
+ * read (no day left, a cleared time) is dropped; the same start and end is
+ * kept and reported, so a time can be typed through it.
+ */
+export function setHoursWindow(
+  draft: Draft,
+  name: string,
+  index: number,
+  patch: Partial<HoursWindow>,
+): Draft {
+  const hours = draft.workingHours?.[name];
+  const current = hours?.windows[index];
+  if (!hours || !current) return draft;
+  const next = { ...current, ...patch };
+  if (next.days.length === 0 || !next.start || !next.end) return draft;
+  return {
+    ...draft,
+    workingHours: {
+      ...draft.workingHours,
+      [name]: {
+        ...hours,
+        windows: hours.windows.map((w, i) => (i === index ? next : w)),
+      },
+    },
+  };
+}
+
+/** The channel targets of the first notify step, in reading order. */
+function firstChannels(draft: Draft) {
+  let found: Extract<Step, { type: "notify" }>["targets"] | undefined;
+  walk(draft.steps, ROOT, (list) => {
+    for (const s of list) {
+      if (!found && s.type === "notify") {
+        const channels = s.targets.filter((t) => t.type === "channel");
+        if (channels.length > 0) found = channels;
+      }
+    }
+    return list;
+  });
+  return found ?? [];
+}
 
 export function newStep(type: StepType, draft: Draft): Step {
   const id = uid(type.replace("_", "-"));
   switch (type) {
     case "notify":
-      return { id, type, urgency: "high", targets: [] };
+      // starts on the channels the path already notifies, not on an error
+      return { id, type, urgency: "high", targets: firstChannels(draft) };
     case "wait":
       return { id, type, duration: "5m" };
     case "wait_until":
       return {
         id,
         type,
-        workingHours: defaultHours(draft) ?? "business",
+        workingHours: defaultHours(draft) ?? HOURS_NAME,
         maxWait: "12h",
       };
     case "branch":
@@ -107,30 +189,106 @@ export function newCase(draft: Draft): Case {
   };
 }
 
-/** What a new path starts as: one notify, and working hours so every step type is on offer. */
-export function starterDefinition(timezone: string, channelId: number): Draft {
+export const TEMPLATE_IDS = ["escalate", "repeat", "hours", "once"] as const;
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
+
+/** What a new path can start as. The first is the default. */
+export const TEMPLATES: Record<TemplateId, { label: string; hint: string }> = {
+  escalate: {
+    label: "Notify, then escalate",
+    hint: "Notify, wait 5 minutes for an acknowledgement, then notify again.",
+  },
+  repeat: {
+    label: "Notify until acknowledged",
+    hint: "Notify every 5 minutes, up to 3 times.",
+  },
+  hours: {
+    label: "Hold for working hours",
+    hint: "Critical alerts notify at once. The rest wait until working hours begin.",
+  },
+  once: {
+    label: "Notify once",
+    hint: "Send the alert and stop.",
+  },
+};
+
+/**
+ * A new path from a template. Every notify step starts on `channelId`, since
+ * the engine rejects a step that notifies nobody; working hours are defined
+ * so every step type is on offer.
+ */
+export function templateDefinition(
+  template: TemplateId,
+  timezone: string,
+  channelId: number,
+): Draft {
+  const notify = {
+    type: "notify" as const,
+    urgency: "high" as const,
+    targets: [{ type: "channel" as const, notificationId: channelId }],
+  };
+  const wait = { type: "wait" as const, duration: "5m" };
+  const steps = {
+    once: [notify],
+    escalate: [notify, wait, notify],
+    repeat: [
+      { type: "repeat" as const, maxIterations: 3, steps: [notify, wait] },
+    ],
+    hours: [
+      {
+        type: "branch" as const,
+        cases: [
+          {
+            when: {
+              type: "field" as const,
+              path: "severity",
+              op: "in" as const,
+              value: ["critical"],
+            },
+            // oxlint-disable-next-line unicorn/no-thenable -- the schema's field name
+            then: [notify],
+          },
+        ],
+        else: [
+          {
+            type: "wait_until" as const,
+            workingHours: HOURS_NAME,
+            maxWait: "12h",
+          },
+          notify,
+        ],
+      },
+    ],
+  }[template];
   return normalizeEscalationPath({
     schemaVersion: 1,
     timezone,
-    workingHours: {
-      business: {
-        windows: [
-          {
-            days: ["mon", "tue", "wed", "thu", "fri"],
-            start: "09:00",
-            end: "17:00",
-          },
-        ],
-      },
-    },
-    steps: [
-      {
-        type: "notify",
-        urgency: "high",
-        targets: [{ type: "channel", notificationId: channelId }],
-      },
-    ],
+    // the other templates get hours when a step first asks for them
+    ...(template === "hours"
+      ? { workingHours: { [HOURS_NAME]: officeHours() } }
+      : {}),
+    // any alert starts it: the path is created disabled, so nothing pages yet
+    triggers: [{ id: "any-alert", type: "alert_source" }],
+    steps,
   });
+}
+
+/** Whether the path uses what the editor keeps behind "Advanced". */
+export function usesAdvanced(draft: Draft): boolean {
+  let found = false;
+  walk(draft.steps, ROOT, (list) => {
+    if (
+      list.some(
+        (s) =>
+          (s.type !== "notify" && s.type !== "wait") ||
+          (s.type === "notify" && s.urgency !== "high"),
+      )
+    ) {
+      found = true;
+    }
+    return list;
+  });
+  return found;
 }
 
 export type TriggerMode = "none" | "any" | "sources";
@@ -179,10 +337,15 @@ export const insertStep = (
   index: number,
   step: Step,
 ): Draft =>
-  mapSteps(draft, (list, at) =>
-    same(at, ref)
-      ? [...list.slice(0, index), step, ...list.slice(index)]
-      : list,
+  mapSteps(
+    // a wait for working hours brings the hours it names
+    step.type === "wait_until" && typeof step.workingHours === "string"
+      ? withHours(draft, step.workingHours)
+      : draft,
+    (list, at) =>
+      same(at, ref)
+        ? [...list.slice(0, index), step, ...list.slice(index)]
+        : list,
   );
 
 export const moveStep = (draft: Draft, id: string, by: -1 | 1): Draft =>
@@ -207,11 +370,14 @@ export const updateCase = (
   branchId: string,
   caseId: string,
   when: Condition,
-): Draft =>
-  updateBranch(draft, branchId, (s) => ({
+): Draft => {
+  const name = hoursRef(when);
+  // a condition on working hours brings the hours it names
+  return updateBranch(name ? withHours(draft, name) : draft, branchId, (s) => ({
     ...s,
     cases: s.cases.map((c) => (c.id === caseId ? { ...c, when } : c)),
   }));
+};
 
 export const addCase = (draft: Draft, branchId: string): Draft =>
   updateBranch(draft, branchId, (s) => ({

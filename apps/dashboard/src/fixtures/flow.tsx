@@ -2,12 +2,15 @@
 
 import { Notification, Pending, Refresh } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Button } from "@openstatus/ui/components/ui/button";
 import type { Edge, EdgeProps, Node, NodeProps } from "@xyflow/react";
 import { createContext, useContext, useState } from "react";
 
 import {
   FlowAdd,
   FlowArm,
+  FlowBar,
+  FlowBarText,
   FlowCanvas,
   FlowGlyphs,
   FlowGutterEdge,
@@ -207,7 +210,15 @@ export function FlowFixture() {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           head={W / 2}
-        />
+        >
+          <FlowBar aria-label="Unsaved changes">
+            <FlowBarText>Unsaved changes</FlowBarText>
+            <Button variant="ghost" size="sm">
+              Discard
+            </Button>
+            <Button size="sm">Save</Button>
+          </FlowBar>
+        </FlowCanvas>
         <Stack gap="2" align="start">
           <FlowIssue issue="error" onClick={() => setSelected("repeat")}>
             Repeat <FlowValue mono>×20</FlowValue>

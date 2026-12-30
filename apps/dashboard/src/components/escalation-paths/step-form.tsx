@@ -15,12 +15,12 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { Switch } from "@openstatus/ui/components/ui/switch";
 import { useId, useState } from "react";
 
+import { SelectTriggerFull } from "@/components/content/form/layout";
 import { ProviderBadge } from "@/components/content/form/monitor";
 import { OptionList } from "@/components/content/form/option-list";
 import { HeartbeatDurationInput } from "@/components/forms/monitor/heartbeat-duration-input";
@@ -28,8 +28,9 @@ import { config } from "@/data/notifications.client";
 import type { Step } from "@/lib/escalation-path/draft";
 import { channelIds, issueText } from "@/lib/escalation-path/text";
 
-import { ConditionEditor, WorkingHoursSelect } from "./condition-editor";
+import { ConditionEditor } from "./condition-editor";
 import { useEscalationEditor } from "./editor";
+import { HoursEditor } from "./hours-editor";
 
 function Field({
   label,
@@ -78,8 +79,16 @@ function DurationField({
 
 type StepOf<T extends Step["type"]> = Extract<Step, { type: T }>;
 
-function NotifyFields({ step }: { step: StepOf<"notify"> }) {
-  const { channels, channel, channelName, update } = useEscalationEditor();
+function NotifyFields({
+  step,
+  issues,
+}: {
+  step: StepOf<"notify">;
+  /** Drawn under the channels, which is what they are about. */
+  issues: React.ReactNode;
+}) {
+  const { channels, channel, channelName, update, advanced } =
+    useEscalationEditor();
   const id = useId();
   const ids = channelIds(step);
   // users and schedules are saved but not notified yet: keep them as they are
@@ -100,6 +109,8 @@ function NotifyFields({ step }: { step: StepOf<"notify"> }) {
       >
         <OptionList
           noun="channels"
+          // a step notifies one or two: the count is on the node
+          selectAll={false}
           items={[
             ...deleted.map((channelId) => ({
               id: channelId,
@@ -135,22 +146,30 @@ function NotifyFields({ step }: { step: StepOf<"notify"> }) {
           }
         />
       </Field>
-      <Field label="Urgency" htmlFor={`${id}-urgency`}>
-        <Select
-          value={step.urgency}
-          onValueChange={(urgency) => {
-            if (urgency === "high" || urgency === "low") patch({ urgency });
-          }}
+      {issues}
+      {/* high is what a page is; a step someone set to low still shows it */}
+      {advanced || step.urgency !== "high" ? (
+        <Field
+          label="Urgency"
+          htmlFor={`${id}-urgency`}
+          hint="Low urgency is delivered with a lower priority where the channel has one."
         >
-          <SelectTrigger id={`${id}-urgency`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="high">High urgency</SelectItem>
-            <SelectItem value="low">Low urgency</SelectItem>
-          </SelectContent>
-        </Select>
-      </Field>
+          <Select
+            value={step.urgency}
+            onValueChange={(urgency) => {
+              if (urgency === "high" || urgency === "low") patch({ urgency });
+            }}
+          >
+            <SelectTriggerFull id={`${id}-urgency`}>
+              <SelectValue />
+            </SelectTriggerFull>
+            <SelectContent>
+              <SelectItem value="high">High urgency</SelectItem>
+              <SelectItem value="low">Low urgency</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : null}
     </>
   );
 }
@@ -169,7 +188,7 @@ function BranchFields({ step }: { step: StepOf<"branch"> }) {
           {step.cases.length > 1 ? (
             <Stack direction="row">
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => removeCase(step.id, c.id)}
               >
@@ -235,11 +254,28 @@ function RepeatFields({ step }: { step: StepOf<"repeat"> }) {
 export function StepForm({ step }: { step: Step }) {
   const { update, byNode } = useEscalationEditor();
   const id = useId();
-  const issues = byNode.get(step.id) ?? [];
+  const found = byNode.get(step.id) ?? [];
+  const issues =
+    found.length > 0 ? (
+      <Stack as="ul" direction="column" gap="1">
+        {found.map((issue) => (
+          <Text
+            as="li"
+            key={issue.code + issue.message}
+            size="xs"
+            tone={issue.severity === "error" ? "destructive" : "warning"}
+          >
+            {issueText(issue)}
+          </Text>
+        ))}
+      </Stack>
+    ) : null;
 
   return (
     <Stack direction="column" gap="4">
-      {step.type === "notify" ? <NotifyFields step={step} /> : null}
+      {step.type === "notify" ? (
+        <NotifyFields step={step} issues={issues} />
+      ) : null}
       {step.type === "wait" ? (
         <Field
           label="Wait for"
@@ -259,9 +295,9 @@ export function StepForm({ step }: { step: Step }) {
       ) : null}
       {step.type === "wait_until" ? (
         <>
-          <Field label="Until" htmlFor={`${id}-hours`}>
+          <Field label="Working hours" htmlFor={`${id}-hours`}>
             {typeof step.workingHours === "string" ? (
-              <WorkingHoursSelect
+              <HoursEditor
                 id={`${id}-hours`}
                 value={step.workingHours}
                 onChange={(workingHours) =>
@@ -307,20 +343,7 @@ export function StepForm({ step }: { step: Step }) {
           />
         </Field>
       ) : null}
-      {issues.length > 0 ? (
-        <Stack as="ul" direction="column" gap="1">
-          {issues.map((issue) => (
-            <Text
-              as="li"
-              key={issue.code + issue.message}
-              size="xs"
-              tone={issue.severity === "error" ? "destructive" : "warning"}
-            >
-              {issueText(issue)}
-            </Text>
-          ))}
-        </Stack>
-      ) : null}
+      {step.type === "notify" ? null : issues}
     </Stack>
   );
 }

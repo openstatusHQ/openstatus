@@ -2,7 +2,8 @@
 
 import { normalizeEscalationPath } from "@openstatus/escalation";
 import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Button } from "@openstatus/ui/components/ui/button";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { Switch } from "@openstatus/ui/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
@@ -46,6 +47,7 @@ import {
   StepPanel,
   TriggerPanel,
 } from "@/components/escalation-paths/panel";
+import { SaveBar } from "@/components/escalation-paths/save-bar";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -53,14 +55,22 @@ type Path = { id: number; name: string; enabled: boolean; version: number };
 
 function Editor({ path }: { path: Path }) {
   const router = useRouter();
-  const { draft, dirty, issues, reset, saved, selected } =
-    useEscalationEditor();
+  const {
+    draft,
+    dirty,
+    issues,
+    reset,
+    saved,
+    selected,
+    advanced,
+    setAdvanced,
+  } = useEscalationEditor();
   const { graph, step, arm, onReady, jump } = useEscalationGraph();
   const rename = useUpdateEscalationPath(path.id);
   const save = useUpdateEscalationPath(path.id);
   const status = useToggleEscalationPath(path);
   const onDeleted = () => router.push("/on-call/escalation-paths");
-  const blocked = issues.some((issue) => issue.severity === "error");
+  const errors = issues.filter((issue) => issue.severity === "error").length;
 
   const properties = (
     <PathProperties
@@ -109,18 +119,28 @@ function Editor({ path }: { path: Path }) {
                 <DetailSectionCount>{draft.steps.length}</DetailSectionCount>
               </DetailSectionTitle>
               <Stack direction="row" gap="2" align="center">
-                <Button
-                  variant="ghost"
+                <Text
+                  as="label"
+                  htmlFor="escalation-advanced"
                   size="sm"
-                  disabled={!dirty || save.isPending}
-                  onClick={reset}
+                  tone="muted"
                 >
-                  Discard
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={!dirty || blocked || save.isPending}
-                  onClick={() => {
+                  Advanced
+                </Text>
+                <Switch
+                  id="escalation-advanced"
+                  checked={advanced}
+                  onCheckedChange={setAdvanced}
+                />
+              </Stack>
+            </DetailSectionHeader>
+            <EscalationCanvas graph={graph} onReady={onReady}>
+              {dirty ? (
+                <SaveBar
+                  errors={errors}
+                  saving={save.isPending}
+                  onDiscard={reset}
+                  onSave={() => {
                     const promise = save
                       .mutateAsync({ id: path.id, definition: draft })
                       .then(() => saved(draft));
@@ -130,12 +150,9 @@ function Editor({ path }: { path: Path }) {
                       error: (error) => errorMessage(error),
                     });
                   }}
-                >
-                  Save changes
-                </Button>
-              </Stack>
-            </DetailSectionHeader>
-            <EscalationCanvas graph={graph} onReady={onReady} />
+                />
+              ) : null}
+            </EscalationCanvas>
           </DetailSection>
         </DetailMain>
       </SectionGroup>

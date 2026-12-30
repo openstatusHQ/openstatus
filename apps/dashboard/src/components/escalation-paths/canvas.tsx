@@ -217,7 +217,11 @@ export function useEscalationGraph() {
 export function EscalationCanvas({
   graph,
   onReady,
-}: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady">) {
+  children,
+}: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady"> & {
+  /** Floats over the canvas: the save bar. */
+  children?: React.ReactNode;
+}) {
   const head = graph.nodes.find((n) => n.id === TRIGGER_ID);
   return (
     <FlowCanvas
@@ -227,6 +231,8 @@ export function EscalationCanvas({
       edgeTypes={edgeTypes}
       head={(head?.position.x ?? 0) + STEP_WIDTH / 2}
       onReady={onReady}
-    />
+    >
+      {children}
+    </FlowCanvas>
   );
 }

@@ -85,8 +85,9 @@ export function FlowCanvas({
   head,
   onReady,
   className,
+  children,
   ...props
-}: Omit<React.ComponentProps<"div">, "children"> & {
+}: React.ComponentProps<"div"> & {
   nodes: Node[];
   edges: Edge[];
   nodeTypes: NodeTypes;
@@ -104,7 +105,7 @@ export function FlowCanvas({
       ref={frame}
       data-slot="flow-canvas"
       className={cn(
-        "relative h-(--flow-canvas-height) min-h-80 overflow-hidden rounded-lg border",
+        "@container relative h-(--flow-canvas-height) min-h-80 overflow-hidden rounded-lg border",
         className,
       )}
       // a node reached with Tab can sit outside the view: pan to it, and undo
@@ -180,7 +181,46 @@ export function FlowCanvas({
         <Background gap={16} size={1} />
         <Controls showInteractive={false} />
       </ReactFlow>
+      {children}
     </div>
+  );
+}
+
+/**
+ * A bar floating over a `FlowCanvas`, as its child: what a draft needs
+ * (discard, save) without moving the page when it appears. Bottom right,
+ * across from the zoom controls and clear of the steps down the middle.
+ */
+export function FlowBar({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="flow-bar"
+      role="group"
+      className={cn(
+        "bg-background animate-in fade-in slide-in-from-bottom-1 absolute right-4 bottom-4 flex items-center gap-1 rounded-lg border p-1 shadow-sm duration-200 ease-out motion-reduce:animate-none",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The sentence in a `FlowBar`. A narrow canvas keeps it for screen readers only. */
+export function FlowBarText({
+  tone = "muted",
+  className,
+  ...props
+}: React.ComponentProps<"p"> & { tone?: "muted" | "destructive" }) {
+  return (
+    <p
+      data-slot="flow-bar-text"
+      data-tone={tone}
+      className={cn(
+        "text-muted-foreground data-[tone=destructive]:text-destructive px-2 text-sm whitespace-nowrap @max-sm:sr-only",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

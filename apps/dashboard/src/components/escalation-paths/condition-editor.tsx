@@ -7,15 +7,16 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 
+import { SelectTriggerFull } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
-import { defaultHours } from "@/lib/escalation-path/draft";
+import { HOURS_NAME, defaultHours } from "@/lib/escalation-path/draft";
 import { conditionText } from "@/lib/escalation-path/text";
 
 import { useEscalationEditor } from "./editor";
+import { HoursEditor } from "./hours-editor";
 
 const SEVERITIES: string[] = [...KNOWN_SEVERITIES];
 
@@ -44,35 +45,6 @@ function kindOf(c: Condition): Kind {
   return "custom";
 }
 
-/** A select of the path's named working hours. */
-export function WorkingHoursSelect({
-  value,
-  onChange,
-  id,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  id?: string;
-}) {
-  const { draft } = useEscalationEditor();
-  const names = Object.keys(draft.workingHours ?? {});
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} aria-label="Working hours">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {/* a name the path dropped stays listed, so the select is not blank */}
-        {(names.includes(value) ? names : [value, ...names]).map((name) => (
-          <SelectItem key={name} value={name}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 /**
  * The conditions people reach for. Anything else the engine allows (groups,
  * other fields) shows as text and is saved back untouched.
@@ -86,11 +58,12 @@ export function ConditionEditor({
 }) {
   const { draft } = useEscalationEditor();
   const kind = kindOf(value);
-  const fallback = defaultHours(draft);
+  // hours the path does not have yet are added when a condition names them
   const hours =
     hoursOf(value) ??
     (value.type === "not" ? hoursOf(value.condition) : undefined) ??
-    fallback;
+    defaultHours(draft) ??
+    HOURS_NAME;
   const severities =
     value.type === "field" && Array.isArray(value.value)
       ? value.value.map(String)
@@ -103,51 +76,48 @@ export function ConditionEditor({
           condition: { type: "working_hours", workingHours: name },
         };
 
+  const onHours = kind === "during" || kind === "outside";
+
   return (
-    <Stack direction="column" gap="2">
-      <Stack direction="row" gap="2" wrap>
-        <Select
-          value={kind}
-          onValueChange={(next) => {
-            if ((next === "during" || next === "outside") && hours) {
-              onChange(withHours(next, hours));
-            }
-            if (next === "severity") {
-              onChange({
-                type: "field",
-                path: "severity",
-                op: "in",
-                value: ["critical"],
-              });
-            }
-          }}
-        >
-          <SelectTrigger aria-label="Condition">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {hours ? (
-              <>
-                <SelectItem value="during">During</SelectItem>
-                <SelectItem value="outside">Outside</SelectItem>
-              </>
-            ) : null}
-            <SelectItem value="severity">Severity is</SelectItem>
-            {kind === "custom" ? (
-              <SelectItem value="custom">Custom</SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
-        {(kind === "during" || kind === "outside") && hours ? (
-          <WorkingHoursSelect
-            value={hours}
-            onChange={(name) => onChange(withHours(kind, name))}
-          />
-        ) : null}
-      </Stack>
+    <Stack direction="column" gap="3">
+      <Select
+        value={kind}
+        onValueChange={(next) => {
+          if (next === "during" || next === "outside") {
+            onChange(withHours(next, hours));
+          }
+          if (next === "severity") {
+            onChange({
+              type: "field",
+              path: "severity",
+              op: "in",
+              value: ["critical"],
+            });
+          }
+        }}
+      >
+        <SelectTriggerFull aria-label="Condition">
+          <SelectValue />
+        </SelectTriggerFull>
+        <SelectContent>
+          <SelectItem value="during">During working hours</SelectItem>
+          <SelectItem value="outside">Outside working hours</SelectItem>
+          <SelectItem value="severity">Severity is</SelectItem>
+          {kind === "custom" ? (
+            <SelectItem value="custom">Custom</SelectItem>
+          ) : null}
+        </SelectContent>
+      </Select>
+      {onHours ? (
+        <HoursEditor
+          value={hours}
+          onChange={(name) => onChange(withHours(kind, name))}
+        />
+      ) : null}
       {kind === "severity" ? (
         <OptionList
           noun="severities"
+          selectAll={false}
           items={SEVERITIES.map((severity) => ({
             id: severity,
             label: severity,

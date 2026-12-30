@@ -10,7 +10,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useId } from "react";
@@ -21,6 +20,7 @@ import {
   PropertySection,
 } from "@/components/content/detail/properties";
 import { FlowIssue } from "@/components/content/flow/flow";
+import { SelectTriggerFull } from "@/components/content/form/layout";
 import { OptionList } from "@/components/content/form/option-list";
 import {
   type Position,
@@ -72,7 +72,7 @@ function PanelHeader({
 export function StepPanel({ step, at }: { step: Step; at: Position }) {
   const { resets } = useEscalationEditor();
   return (
-    <Stack direction="column" gap="3">
+    <Stack direction="column" gap="4">
       <PanelHeader title={STEP_META[step.type].label}>
         <StepMenu step={step} at={at} />
       </PanelHeader>
@@ -86,7 +86,7 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
   const { updateCase, removeCase, setElse, select, byNode } =
     useEscalationEditor();
   return (
-    <Stack direction="column" gap="3">
+    <Stack direction="column" gap="4">
       <PanelHeader title={armLabel(arm)} />
       {arm.kind === "case" ? (
         <>
@@ -174,9 +174,9 @@ export function TriggerPanel() {
             }
           }}
         >
-          <SelectTrigger id={`${id}-mode`}>
+          <SelectTriggerFull id={`${id}-mode`}>
             <SelectValue />
-          </SelectTrigger>
+          </SelectTriggerFull>
           <SelectContent>
             <SelectItem value="none">{MODES.none}</SelectItem>
             <SelectItem value="any">{MODES.any}</SelectItem>
