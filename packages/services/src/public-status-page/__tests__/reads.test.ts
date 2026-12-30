@@ -38,6 +38,7 @@ import {
 } from "../../../test/helpers";
 import type { DB } from "../../context";
 import { ValidationError } from "../../errors";
+import { getEvents } from "../../status-timeline";
 
 const UNKNOWN = "public-status-page-no-such-slug";
 let workspaceId: number;
@@ -229,6 +230,66 @@ describe("getPublicStatusPage", () => {
       expect(result?.page.pageComponentGroups.map((g) => g.id)).toEqual([
         group.id,
       ]);
+    });
+  });
+
+  test("loads every incident getEvents keeps, not the older history", async () => {
+    await withTestTransaction(async (tx) => {
+      const page = await createPage(workspaceId, {}, tx);
+      const monitor = await createMonitor(workspaceId, {}, tx);
+      await createPageComponent(
+        workspaceId,
+        page.id,
+        { type: "monitor", monitorId: monitor.id },
+        tx,
+      );
+      const daysAgo = (days: number) =>
+        new Date(Date.now() - days * 86_400_000);
+      const threshold = new Date();
+      threshold.setDate(threshold.getDate() - 45);
+      const minutesFromThreshold = (minutes: number) =>
+        new Date(threshold.getTime() + minutes * 60_000);
+      const incident = (
+        title: string,
+        startedAt: Date,
+        resolvedAt: Date | null,
+      ) => ({
+        title,
+        monitorId: monitor.id,
+        workspaceId,
+        startedAt,
+        resolvedAt,
+      });
+      const all = await tx
+        .insert(monitorIncidentTable)
+        .values([
+          incident("open", daysAgo(400), null),
+          incident("long, resolved recently", daysAgo(200), daysAgo(1)),
+          incident("inside", daysAgo(101), minutesFromThreshold(5)),
+          incident("outside", daysAgo(100), minutesFromThreshold(-5)),
+          incident("old", daysAgo(90), daysAgo(60)),
+          {
+            ...incident("excused", daysAgo(3), daysAgo(2)),
+            excusedAt: daysAgo(1),
+          },
+        ])
+        .returning();
+      const shown = (incidents: typeof all) =>
+        getEvents({ incidents, maintenances: [], reports: [] })
+          .map((e) => e.id)
+          .sort((a, b) => a - b);
+
+      const args = { input: { slug: page.slug }, visitor: {}, db: tx };
+      const full = (await getPublicStatusPage(args))?.page;
+      const light = await getPublicStatusPageLight(args);
+      for (const tree of [full, light]) {
+        const loaded = tree?.pageComponents[0]?.monitor?.monitorIncidents ?? [];
+        expect(shown(loaded)).toEqual(shown(all));
+        expect(shown(loaded)).toHaveLength(3);
+        const titles = loaded.map((i) => i.title);
+        expect(titles).not.toContain("old");
+        expect(titles).not.toContain("excused");
+      }
     });
   });
 

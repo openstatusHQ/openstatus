@@ -1,4 +1,4 @@
-import { and, inArray, isNull, sql } from "@openstatus/db";
+import { and, gte, inArray, isNull, or, sql } from "@openstatus/db";
 import {
   notExcused,
   page,
@@ -16,8 +16,13 @@ export function findPageBySlug(db: DB, slug: string) {
   return db.select().from(page).where(bySlugOrDomain(slug)).get();
 }
 
+// getEvents drops incidents resolved over 45 local calendar days ago; the extra
+// day covers the hour or two a DST change can add to that.
+const INCIDENT_HISTORY_MS = 46 * 24 * 60 * 60 * 1000;
+
 /** Everything a rendered status page shows, ordered for display. */
 export function findPageTree(db: DB, slug: string) {
+  const resolvedSince = new Date(Date.now() - INCIDENT_HISTORY_MS);
   return db.query.page.findFirst({
     where: bySlugOrDomain(slug),
     with: {
@@ -46,7 +51,18 @@ export function findPageTree(db: DB, slug: string) {
       pageComponents: {
         with: {
           monitor: {
-            with: { monitorIncidents: { where: notExcused } },
+            with: {
+              monitorIncidents: {
+                where: (incident) =>
+                  and(
+                    notExcused(incident),
+                    or(
+                      isNull(incident.resolvedAt),
+                      gte(incident.resolvedAt, resolvedSince),
+                    ),
+                  ),
+              },
+            },
           },
           group: true,
         },
