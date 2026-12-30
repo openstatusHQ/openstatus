@@ -2,8 +2,6 @@
 
 import type { Limits } from "@openstatus/db/src/schema/plan/schema";
 import { ExternalLink, Notification } from "@openstatus/icons";
-import { Icon } from "@openstatus/ui/components/custom/icon";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -13,14 +11,8 @@ import { useState } from "react";
 
 import { Link } from "@/components/common/link/link";
 import {
-  ActionCard,
-  ActionCardDescription,
   ActionCardGroup,
-  ActionCardHeader,
-  ActionCardTitle,
-  ActionCardButton,
-  ActionCardIcon,
-  ActionCardLock,
+  ActionOption,
 } from "@/components/content/action-card";
 import {
   EmptyStateActions,
@@ -72,34 +64,6 @@ function isPlanGated(
 }
 
 // Spreads its props: `FormSheetTrigger asChild` hands the click handler to it.
-function NotifierCard({
-  provider,
-  locked = false,
-  ...props
-}: Omit<React.ComponentProps<typeof ActionCard>, "className"> & {
-  provider: NotifierProvider;
-  /** The plan does not include this channel. */
-  locked?: boolean;
-}) {
-  const { icon, label } = config[provider];
-  return (
-    <ActionCard fill {...props}>
-      <ActionCardHeader>
-        <Stack direction="row" align="center" gap="2">
-          <ActionCardIcon>
-            <Icon icon={icon} size="3" />
-          </ActionCardIcon>
-          <ActionCardTitle>{label}</ActionCardTitle>
-          {locked ? <ActionCardLock /> : null}
-        </Stack>
-        <ActionCardDescription>
-          Send notifications to {label}
-        </ActionCardDescription>
-      </ActionCardHeader>
-    </ActionCard>
-  );
-}
-
 export function Client() {
   const trpc = useTRPC();
   const { data: notifications, refetch } = useQuery(
@@ -169,7 +133,7 @@ export function Client() {
         <SectionHeader>
           <SectionTitle>Create a new notifier</SectionTitle>
           <SectionDescription>
-            Define your notifications to receive alerts when downtime occurs.{" "}
+            Pick where alerts go when a monitor fails or recovers.{" "}
             <Link
               href="https://www.openstatus.dev/docs/reference/notification"
               rel="noreferrer"
@@ -180,31 +144,34 @@ export function Client() {
             .
           </SectionDescription>
         </SectionHeader>
-        <ActionCardGroup cols="3">
+        <ActionCardGroup cols="4">
           {Object.keys(config).map((notifier) => {
             const key = notifier as NotifierProvider;
             if (hiddenProviders.has(key)) return null;
+            const { icon, label } = config[key];
             const locked = isPlanGated(key) && !workspace.limits[key];
 
             if (locked || limitReached) {
               return (
-                <ActionCardButton
+                <ActionOption
                   key={key}
+                  icon={icon}
+                  locked={locked}
                   onClick={() =>
                     setPaywall(locked ? key : "notification-channels")
                   }
                 >
-                  <NotifierCard provider={key} locked={locked} />
-                </ActionCardButton>
+                  {label}
+                </ActionOption>
               );
             }
 
             if (!searchParams.channel && key === "pagerduty") {
               const PAGERDUTY_URL = `https://app.pagerduty.com/install/integration?app_id=${process.env.NEXT_PUBLIC_PAGERDUTY_APP_ID}&redirect_url=${BASE_URL}/api/callback/pagerduty?workspace=${workspace.slug}&version=2`;
               return (
-                <NextLink key={key} href={PAGERDUTY_URL}>
-                  <NotifierCard provider={key} />
-                </NextLink>
+                <ActionOption key={key} icon={icon} href={PAGERDUTY_URL}>
+                  {label}
+                </ActionOption>
               );
             }
 
@@ -223,25 +190,15 @@ export function Client() {
                   });
                 }}
               >
-                <NotifierCard provider={key} />
+                <ActionOption icon={icon}>{label}</ActionOption>
               </FormSheetNotifier>
             );
           })}
-          <ActionCard dashed>
-            <ActionCardHeader>
-              <Stack direction="row" align="center" gap="2">
-                <ActionCardIcon />
-                <ActionCardTitle>
-                  <Text tone="muted">Your notifier</Text>
-                </ActionCardTitle>
-              </Stack>
-              <ActionCardDescription>
-                Missing a channel?{" "}
-                <Link href="mailto:ping@openstatus.dev">Contact us</Link>
-              </ActionCardDescription>
-            </ActionCardHeader>
-          </ActionCard>
         </ActionCardGroup>
+        <Text size="sm" tone="muted">
+          Missing a channel?{" "}
+          <Link href="mailto:ping@openstatus.dev">Contact us</Link>
+        </Text>
         <UpgradeDialog
           open={paywall !== null}
           onOpenChange={(open) => !open && setPaywall(null)}

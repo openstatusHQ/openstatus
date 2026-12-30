@@ -51,7 +51,11 @@ export function ActionCardHeader({
 
 const groupVariants = cva("grid gap-4", {
   variants: {
-    cols: { "3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3" },
+    cols: {
+      "3": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3",
+      // for `ActionOption`: a name each, so more of them fit a row
+      "4": "grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4",
+    },
   },
 });
 
@@ -69,6 +73,54 @@ export function ActionCardGroup({
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * One choice among many of the same kind, as a row: its glyph, its name, and
+ * a lock when the plan leaves it out. A real control (a button, or a link with
+ * `href`), so the keyboard reaches it; a card is for a choice that needs a
+ * sentence to explain it.
+ */
+export function ActionOption({
+  icon: Glyph,
+  locked,
+  href,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & {
+  icon: React.ComponentType<{ className?: string }>;
+  locked?: boolean;
+  href?: string;
+}) {
+  const classes = cn(
+    "border-border hover:bg-accent focus-visible:ring-ring/50 flex h-10 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-left text-sm font-medium transition-colors duration-150 ease-out outline-none focus-visible:ring-3 pointer-coarse:h-11",
+    className,
+  );
+  const content = (
+    <>
+      <Glyph aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {locked ? <ActionCardLock /> : null}
+    </>
+  );
+  if (href) {
+    return (
+      <a data-slot="action-option" href={href} className={classes}>
+        {content}
+      </a>
+    );
+  }
+  return (
+    <button
+      data-slot="action-option"
+      type="button"
+      className={classes}
+      {...props}
+    >
+      {content}
+    </button>
   );
 }
 
