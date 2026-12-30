@@ -14,6 +14,7 @@ import {
   ActionCardGroup,
   ActionOption,
 } from "@/components/content/action-card";
+import { FormFooterAction } from "@/components/content/form/fields";
 import {
   EmptyStateActions,
   EmptyStateDescription,
@@ -30,6 +31,7 @@ import {
 import { columns } from "@/components/data-table/notifications/columns";
 import { UpgradeDialog } from "@/components/dialogs/upgrade";
 import { FormSheetNotifier } from "@/components/forms/notifications/sheet";
+import { FormDialogSupportContact } from "@/components/forms/support-contact/dialog";
 import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
@@ -197,7 +199,14 @@ export function Client() {
         </ActionCardGroup>
         <Text size="sm" tone="muted">
           Missing a channel?{" "}
-          <Link href="mailto:ping@openstatus.dev">Contact us</Link>
+          <FormDialogSupportContact
+            defaultValues={{
+              type: "feature",
+              message: "I'd like to get notified on: ",
+            }}
+          >
+            <FormFooterAction>Contact us</FormFooterAction>
+          </FormDialogSupportContact>
         </Text>
         <UpgradeDialog
           open={paywall !== null}
