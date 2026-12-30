@@ -19,6 +19,7 @@ import { updatePagePasswordProtection } from "../../page";
 import { deleteAccount } from "../../user";
 import {
   DOWNGRADE_GRACE_DAYS,
+  findDowngradeGraceDomainHolder,
   getDowngradeGrace,
   listExpiredDowngradeGraces,
   restoreDowngradedWorkspace,
@@ -247,6 +248,27 @@ describe("startDowngradeGrace with a stale context", () => {
       const after = await state(tx, s.ws.id);
       expect(after.ws?.plan).toBe("team");
       expect(after.grace).toBeUndefined();
+    });
+  });
+});
+
+describe("findDowngradeGraceDomainHolder", () => {
+  test("finds a domain only while its grace period runs", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      const holder = (domain: string) =>
+        findDowngradeGraceDomainHolder({ domain, db: tx });
+
+      expect(await holder("private.grace.test")).toBeUndefined();
+
+      await startDowngradeGrace({ ctx: s.ctx });
+      expect(await holder("private.grace.test")).toBe(s.ws.id);
+      expect(await holder("SECOND.grace.test")).toBe(s.ws.id);
+      expect(await holder("grace.test")).toBeUndefined();
+
+      await resubscribe(s.ctx);
+      await restoreDowngradedWorkspace({ ctx: s.ctx });
+      expect(await holder("private.grace.test")).toBeUndefined();
     });
   });
 });

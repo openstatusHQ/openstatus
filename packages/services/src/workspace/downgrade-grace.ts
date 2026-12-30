@@ -7,6 +7,7 @@ import {
   isNull,
   lte,
   ne,
+  sql,
 } from "@openstatus/db";
 import {
   type DowngradeGraceConfig,
@@ -261,6 +262,28 @@ export async function restoreDowngradedWorkspace(args: {
       ssoSkipped: recorded.ssoEnabled && !limits.sso,
     };
   });
+}
+
+/**
+ * Id of a workspace whose grace record holds `domain` (case-insensitive). Its
+ * page has no domain while the grace period runs, but a restore writes it back
+ * without asking the hosting provider, so the domain must stay attached there.
+ */
+export async function findDowngradeGraceDomainHolder(args: {
+  domain: string;
+  db?: DB;
+}): Promise<number | undefined> {
+  const row = await (args.db ?? defaultDb)
+    .select({ workspaceId: workspaceDowngradeGrace.workspaceId })
+    .from(workspaceDowngradeGrace)
+    .where(
+      sql`EXISTS (
+        SELECT 1 FROM json_each(${workspaceDowngradeGrace.config}, '$.customDomains')
+        WHERE lower(json_extract(value, '$.domain')) = ${args.domain.toLowerCase()}
+      )`,
+    )
+    .get();
+  return row?.workspaceId;
 }
 
 /** What of the record still stands: the owner may have changed it since. */
