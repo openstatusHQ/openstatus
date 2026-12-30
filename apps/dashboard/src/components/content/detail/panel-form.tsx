@@ -82,7 +82,15 @@ export function PanelSection({
   children?: React.ReactNode;
 }) {
   return (
-    <section data-slot="panel-section" className="flex flex-col gap-1">
+    <section
+      data-slot="panel-section"
+      className={cn(
+        "flex flex-col gap-1",
+        // in the sheet the label is the header, so the content starts under
+        // its rule: the same 16px as the sides
+        lead && "max-xl:pt-3",
+      )}
+    >
       <div
         className={cn(
           "flex h-8 items-center gap-1.5",
