@@ -17,9 +17,6 @@ const SERVICES = "packages/services/src";
 const CATALOG = "packages/db/src/schema/audit_logs/validation.ts";
 const REDACT = "packages/services/src/audit/redact.ts";
 const HEADING = "## Entities";
-// ONM-03 lands this audit contract before ONM-04 adds the device service verbs.
-const PREDECLARED_ENTITIES = new Set(["oncall_device"]);
-
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 const words = (cell: string) =>
   [...cell.matchAll(/`(\w+)`/g)].map((m) => m[1]).sort();
@@ -117,9 +114,7 @@ for (const [entity, verbs] of catalog) {
     );
   }
   for (const verb of expected) {
-    const notImplementedYet =
-      PREDECLARED_ENTITIES.has(entity) && !inCode.has(entity);
-    if (!inCode.get(entity)?.has(verb) && !notImplementedYet) {
+    if (!inCode.get(entity)?.has(verb)) {
       problems.push(
         `\`${entity}.${verb}\` is in the catalog and emitted nowhere in ${SERVICES}: remove the variant`,
       );

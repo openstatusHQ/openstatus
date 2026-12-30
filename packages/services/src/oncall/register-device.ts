@@ -4,6 +4,7 @@ import { oncallDevice } from "@openstatus/db/src/schema";
 import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
+import { ConflictError, ForbiddenError } from "../errors";
 import {
   assertActorInWorkspace,
   requireActorUserId,
@@ -38,6 +39,31 @@ export async function registerDevice(args: {
       .where(eq(oncallDevice.installationId, parsed.installationId))
       .get();
 
+    // An installation id alone is not proof of possession: only the
+    // current owner (same user + workspace, possibly a fresh grant) may
+    // rebind the row. A transfer goes through owner-only unregister.
+    if (
+      existing &&
+      (existing.userId !== userId || existing.workspaceId !== ctx.workspace.id)
+    ) {
+      throw new ForbiddenError("Installation is registered to another user");
+    }
+
+    // A push token already held by another row cannot move here; fail
+    // with a conflict instead of the unique-index 500.
+    if (parsed.expoPushToken) {
+      const tokenHolder = await tx
+        .select({ id: oncallDevice.id })
+        .from(oncallDevice)
+        .where(eq(oncallDevice.expoPushToken, parsed.expoPushToken))
+        .get();
+      if (tokenHolder && tokenHolder.id !== existing?.id) {
+        throw new ConflictError(
+          "Expo push token is already registered to another device",
+        );
+      }
+    }
+
     const values = {
       workspaceId: ctx.workspace.id,
       userId,
@@ -46,10 +72,13 @@ export async function registerDevice(args: {
         parsed.expoPushToken !== undefined
           ? parsed.expoPushToken
           : (existing?.expoPushToken ?? null),
+      // Resubmitting the same token is not a revalidation: keep the
+      // invalidation until a different token arrives.
       tokenInvalidatedAt:
-        parsed.expoPushToken !== undefined
-          ? null
-          : (existing?.tokenInvalidatedAt ?? null),
+        parsed.expoPushToken === undefined ||
+        parsed.expoPushToken === existing?.expoPushToken
+          ? (existing?.tokenInvalidatedAt ?? null)
+          : null,
       deviceConfiguration: parsed.configuration,
       lastReportedAt: now,
       updatedAt: now,

@@ -28,7 +28,10 @@ export function deriveDeviceReadiness(
 
   const configuration = readDeviceConfiguration(device.deviceConfiguration);
   if (!configuration) return "unknown";
-  if (configuration.notificationPermission === "denied") {
+  if (
+    configuration.notificationPermission === "denied" ||
+    configuration.notificationPermission === "undetermined"
+  ) {
     return "setup_incomplete";
   }
   if (configuration.notificationPermission === "provisional") {

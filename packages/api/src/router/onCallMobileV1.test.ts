@@ -9,6 +9,7 @@ import {
   oauthClient,
   oauthGrant,
   selectWorkspaceSchema,
+  usersToWorkspaces,
 } from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import { advanceRun } from "@openstatus/escalation";
@@ -36,6 +37,7 @@ let webClientId: string;
 let mobileGrantId: number;
 let mobileToken: string;
 let escalationCtx: Parameters<typeof createEscalationPath>[0]["ctx"];
+let otherMemberUserId: number | undefined;
 
 const iosReady = {
   platform: "ios" as const,
@@ -149,6 +151,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (otherMemberUserId != null) {
+    await db
+      .delete(usersToWorkspaces)
+      .where(eq(usersToWorkspaces.userId, otherMemberUserId));
+  }
   await db
     .delete(escalationRunEvent)
     .where(eq(escalationRunEvent.workspaceId, workspaceId));
@@ -309,41 +316,44 @@ describe("onCallMobileV1 procedures (real bearer token)", () => {
       },
     });
 
-    // Drive the first step through the real writer chain so the
-    // `notify_queued` event carries whatever the interpreter records.
-    const loaded = await loadEscalationRunForStep({ runId: run.id });
-    if (!loaded) throw new Error("run missing");
-    const stepResult = await advanceRun(
-      loaded.definitionSnapshot,
-      loaded.state,
-      {
-        trigger: {
-          title: loaded.title,
-          summary: loaded.summary,
-          severity: loaded.severity,
-          attributes: {},
-          triggeredAt: loaded.createdAt.toISOString(),
+    // Drive steps through the real writer chain so `notify_queued`
+    // events carry whatever the interpreter records.
+    const driveNotifyStep = async (runId: number, pathName: string) => {
+      const loaded = await loadEscalationRunForStep({ runId });
+      if (!loaded) throw new Error("run missing");
+      const stepResult = await advanceRun(
+        loaded.definitionSnapshot,
+        loaded.state,
+        {
+          trigger: {
+            title: loaded.title,
+            summary: loaded.summary,
+            severity: loaded.severity,
+            attributes: {},
+            triggeredAt: loaded.createdAt.toISOString(),
+          },
+          liveState: {
+            severity: loaded.severity,
+            liveAttributes: loaded.liveAttributes,
+          },
+          runStartedAt: loaded.createdAt.toISOString(),
+          now: new Date(),
         },
-        liveState: {
-          severity: loaded.severity,
-          liveAttributes: loaded.liveAttributes,
-        },
-        runStartedAt: loaded.createdAt.toISOString(),
-        now: new Date(),
-      },
-    );
-    const committed = await commitEscalationStepTransition({
-      runId: loaded.id,
-      workspaceId,
-      pathName: path.name,
-      expectedStepSeq: loaded.stepSeq,
-      runTitle: loaded.title,
-      runSummary: loaded.summary,
-      runSeverity: loaded.severity,
-      triggeredAt: loaded.createdAt.toISOString(),
-      result: stepResult,
-    });
-    expect(committed.applied).toBe(true);
+      );
+      const committed = await commitEscalationStepTransition({
+        runId: loaded.id,
+        workspaceId,
+        pathName,
+        expectedStepSeq: loaded.stepSeq,
+        runTitle: loaded.title,
+        runSummary: loaded.summary,
+        runSeverity: loaded.severity,
+        triggeredAt: loaded.createdAt.toISOString(),
+        result: stepResult,
+      });
+      expect(committed.applied).toBe(true);
+    };
+    await driveNotifyStep(run.id, path.name);
 
     const caller = await bearerCaller(mobileToken);
     const acked = await caller.acknowledgePage({ runId: run.id });
@@ -359,10 +369,50 @@ describe("onCallMobileV1 procedures (real bearer token)", () => {
     };
     expect(cause.currentPage?.status).toBe("acknowledged");
 
-    // pagedMe: only runs with a notify/delivery event for the grant user
-    // (recorded above by the real interpreter via the step commit).
+    // pagedMe: a second run paged only to another member must be
+    // excluded — this pins the router's grant-user forwarding.
+    const otherFixture = await createTestWorkspace("team");
+    otherMemberUserId = otherFixture.user.id;
+    await db.insert(usersToWorkspaces).values({
+      userId: otherMemberUserId,
+      workspaceId,
+      role: "member",
+    });
+    const otherPath = await createEscalationPath({
+      ctx: escalationCtx,
+      input: {
+        name: "Mobile other-user path",
+        definition: {
+          schemaVersion: 1,
+          timezone: "UTC",
+          steps: [
+            {
+              type: "notify",
+              targets: [{ type: "user", userId: otherMemberUserId }],
+              urgency: "high",
+            },
+            { type: "wait", duration: "5m" },
+            { type: "end" },
+          ],
+        },
+      },
+    });
+    const otherRun = await triggerEscalation({
+      ctx: escalationCtx,
+      input: {
+        pathId: otherPath.id,
+        title: "Paged to another user",
+        severity: "critical",
+      },
+    });
+    await driveNotifyStep(otherRun.run.id, otherPath.name);
+
     const paged = await caller.listPages({ pagedMe: true });
     expect(paged.data.map((r) => r.id)).toContain(run.id);
+    expect(paged.data.map((r) => r.id)).not.toContain(otherRun.run.id);
+
+    const all = await caller.listPages({});
+    expect(all.data.map((r) => r.id)).toContain(otherRun.run.id);
 
     const page = await caller.getPage({ runId: run.id });
     expect(page.page.status).toBe("acknowledged");

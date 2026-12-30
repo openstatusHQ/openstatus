@@ -1,5 +1,6 @@
 import { db, eq } from "@openstatus/db";
 import {
+  type Scope,
   oauthClient,
   oauthGrant,
   usersToWorkspaces,
@@ -14,7 +15,13 @@ import {
   makeApiKeyCtx,
 } from "../../../test/helpers";
 import type { ServiceContext } from "../../context";
-import { ForbiddenError, NotFoundError, ValidationError } from "../../errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  PreconditionFailedError,
+  ValidationError,
+} from "../../errors";
 import {
   acknowledgeTestPush,
   getOnCallMobileSession,
@@ -45,18 +52,14 @@ let otherGrantCtx: ServiceContext;
 let clientId: string;
 
 function mobileCtx(
-  overrides: { grantId?: number; userId?: number; scopes?: string[] } = {},
+  overrides: { grantId?: number; userId?: number; scopes?: Scope[] } = {},
 ): ServiceContext {
   const gid = overrides.grantId ?? grantId;
   return {
     ...makeApiKeyCtx(ctx.workspace, {
       keyId: `oat_${gid}`,
       userId: overrides.userId ?? userId,
-      // biome-ignore lint: test scopes cast through the fixture helper type
-      scopes: (overrides.scopes ?? [
-        "incidents:read",
-        "incidents:write",
-      ]) as never,
+      scopes: overrides.scopes ?? ["incidents:read", "incidents:write"],
     }),
     grantId: gid,
   };
@@ -277,6 +280,135 @@ describe("oncall device verbs", () => {
     ).toContain(installationId);
   });
 
+  test("another user cannot rebind an installation by id alone", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+
+    await expect(
+      registerDevice({
+        ctx: otherGrantCtx,
+        input: {
+          installationId,
+          expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ForbiddenError);
+
+    const mine = await listMyDevices({ ctx });
+    expect(mine.map((d) => d.installationId)).toContain(installationId);
+  });
+
+  test("a push token held by another device conflicts instead of moving", async () => {
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId: `inst-${crypto.randomUUID()}`,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    await expect(
+      registerDevice({
+        ctx,
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          expoPushToken: token,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ConflictError);
+  });
+
+  test("resubmitting the same token preserves invalidation; a new token clears it", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: { installationId, expoPushToken: token, configuration: iosReady },
+    });
+    await sendTestPush(
+      { ctx, input: { installationId } },
+      { sender: async () => ({ deviceNotRegistered: true }) },
+    );
+
+    const resubmitted = await registerDevice({
+      ctx,
+      input: { installationId, expoPushToken: token, configuration: iosReady },
+    });
+    expect(resubmitted.tokenInvalidatedAt).not.toBeNull();
+    expect(resubmitted.readiness).toBe("unreachable");
+
+    const rotated = await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+    expect(rotated.tokenInvalidatedAt).toBeNull();
+    expect(rotated.readiness).toBe("ready");
+  });
+
+  test("test push without a token is a precondition failure and stamps nothing", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: { installationId, configuration: iosReady },
+    });
+
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        { sender: async () => ({ deviceNotRegistered: false }) },
+      ),
+    ).rejects.toThrow(PreconditionFailedError);
+
+    const device = (await listMyDevices({ ctx })).find(
+      (d) => d.installationId === installationId,
+    );
+    expect(device?.testSentAt).toBeNull();
+    expect(device?.testAckedAt).toBeNull();
+  });
+
+  test("sender failure propagates and stamps nothing", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        {
+          sender: async () => {
+            throw new Error("Expo push request failed: 503");
+          },
+        },
+      ),
+    ).rejects.toThrow("Expo push request failed");
+
+    const device = (await listMyDevices({ ctx })).find(
+      (d) => d.installationId === installationId,
+    );
+    expect(device?.testSentAt).toBeNull();
+  });
+
   test("test push lifecycle: send, wrong nonce rejected, ack stamps", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     const token = `ExponentPushToken[${crypto.randomUUID()}]`;
@@ -385,6 +517,18 @@ describe("deriveDeviceReadiness", () => {
         deviceConfiguration: {
           ...iosReady,
           notificationPermission: "denied",
+        },
+      }),
+    ).toBe("setup_incomplete");
+  });
+
+  test("undetermined permission is setup_incomplete, never ready", () => {
+    expect(
+      deriveDeviceReadiness({
+        ...base,
+        deviceConfiguration: {
+          ...iosReady,
+          notificationPermission: "undetermined",
         },
       }),
     ).toBe("setup_incomplete");

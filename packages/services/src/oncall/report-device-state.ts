@@ -1,7 +1,6 @@
 import { eq } from "@openstatus/db";
 import { oncallDevice } from "@openstatus/db/src/schema";
 
-import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import {
@@ -15,6 +14,7 @@ import {
   reportDeviceStateInputSchema,
 } from "./schemas";
 
+// oxlint-disable-next-line openstatus/services-mutation-guards -- on-call device state reports are telemetry, not member actions (docs/AUDIT_LOGS.md)
 export async function reportDeviceState(args: {
   ctx: ServiceContext;
   input: ReportDeviceStateInput;
@@ -42,13 +42,6 @@ export async function reportDeviceState(args: {
       .get();
     if (!updated) throw new Error("Failed to update oncall device");
 
-    await emitAudit(tx, ctx, {
-      action: "oncall_device.update",
-      entityType: "oncall_device",
-      entityId: updated.id,
-      before: existing,
-      after: updated,
-    });
     return toPublicOnCallDevice(updated);
   });
 }
