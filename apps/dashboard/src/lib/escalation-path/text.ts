@@ -84,6 +84,65 @@ export function stepText(
   }
 }
 
+const SUMMARY_STEPS = 4;
+
+/**
+ * The path at a glance, for a row in a list: its first steps in a word or two
+ * each, in order. What a step count cannot say: who is notified, and how long
+ * before the next.
+ */
+export function pathSummary(
+  draft: Draft,
+  channelName: (id: number) => string,
+): string {
+  const word = (step: Step): string => {
+    switch (step.type) {
+      case "notify": {
+        const [first, ...rest] = channelIds(step);
+        return first === undefined
+          ? "notify nobody yet"
+          : `notify ${channelName(first)}${rest.length > 0 ? ` +${rest.length}` : ""}`;
+      }
+      case "wait":
+        return `wait ${durationText(step.duration)}`;
+      case "wait_until":
+        return `until ${hoursName(step)} hours`;
+      case "branch": {
+        // a path that is one branch would otherwise say nothing: its first
+        // condition and where each side begins
+        const [first, ...rest] = step.cases;
+        const side = (steps: Step[] | undefined) =>
+          steps?.[0] ? word(steps[0]) : "carry on";
+        return [
+          `if ${conditionText(first.when)}: ${side(first.then)}`,
+          rest.length > 0 ? ` (+${rest.length})` : "",
+          `, else ${side(step.else)}`,
+        ].join("");
+      }
+      case "repeat":
+        return `repeat ×${step.maxIterations}`;
+      case "end":
+        return "end";
+    }
+  };
+  const words = draft.steps.slice(0, SUMMARY_STEPS).map(word);
+  const more = draft.steps.length - words.length;
+  const text = [...words, ...(more > 0 ? [`${more} more`] : [])].join(" → ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The paths an alert from this source starts: those that name it, and those that take any source. */
+export const startedBy = <T extends { definition: Draft }>(
+  sourceId: number,
+  paths: T[],
+): T[] =>
+  paths.filter(({ definition }) => {
+    const trigger = definition.triggers?.[0];
+    return trigger
+      ? !trigger.sourceIds || trigger.sourceIds.includes(sourceId)
+      : false;
+  });
+
 export const offsetText = (offset: Offset) =>
   offset.seconds === 0 ? "0m" : `+${formatDurationSeconds(offset.seconds)}`;
 

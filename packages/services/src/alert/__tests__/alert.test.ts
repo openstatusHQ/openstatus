@@ -19,6 +19,7 @@ import {
 } from "../../../test/helpers";
 import type { DB, ServiceContext } from "../../context";
 import { PreconditionFailedError } from "../../errors";
+import { listAlerts } from "../alerts";
 import { createAlertSource } from "../create";
 import { getAlertEvent, listAlertEvents } from "../events";
 import { storedHeaders } from "../internal";
@@ -661,6 +662,31 @@ describe("reads and preview", () => {
       expect(events[1]?.id).toBe(last.eventId);
       const one = await getAlertEvent({ ctx: c, input: { id: last.eventId } });
       expect(one.body).toBe(nativeBody({ dedupKey: "b" }));
+    });
+  });
+
+  test("lists the workspace's alerts, the one seen last first", async () => {
+    // before the transaction: a fixture writes on its own connection, and
+    // would wait for this one to end
+    const elsewhere = await createWorkspaceFixture("team");
+    const outsider = makeUserCtx(elsewhere.workspace, {
+      userId: elsewhere.userId,
+    });
+    await withTestTransaction(async (tx) => {
+      const c = { ...ctx, db: tx };
+      const source = await passthroughSource(tx);
+      const other = await passthroughSource(tx);
+      await send(tx, source, nativeBody({ dedupKey: "a", title: "A" }));
+      await send(tx, other, nativeBody({ dedupKey: "b", title: "B" }));
+      await send(tx, source, nativeBody({ dedupKey: "a", action: "resolve" }));
+
+      const all = await listAlerts({ ctx: c });
+      expect(all.map((a) => a.title).toSorted()).toEqual(["A", "B"]);
+      const mine = await listAlerts({ ctx: c, input: { sourceId: source.id } });
+      expect(mine).toMatchObject([{ title: "A", status: "resolved" }]);
+      expect(await listAlerts({ ctx: c, input: { limit: 1 } })).toHaveLength(1);
+
+      expect(await listAlerts({ ctx: { ...outsider, db: tx } })).toEqual([]);
     });
   });
 

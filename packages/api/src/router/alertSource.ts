@@ -6,6 +6,7 @@ import {
   GetAlertEventInput,
   GetAlertSourceInput,
   ListAlertEventsInput,
+  ListAlertsInput,
   PreviewAlertSourceMappingInput,
   ReplayAlertEventInput,
   RotateAlertSourceTokenInput,
@@ -15,6 +16,7 @@ import {
   getAlertEvent,
   getAlertSource,
   listAlertEvents,
+  listAlerts,
   listAlertSourcePresets,
   listAlertSources,
   previewAlertSourceMapping,
@@ -160,6 +162,17 @@ export const alertSourceRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       try {
         return await listAlertEvents({ ctx: toServiceCtx(ctx), input });
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
+
+  // The workspace's latest alerts across its sources, or one source's.
+  listAlerts: protectedProcedure
+    .input(ListAlertsInput)
+    .query(async ({ ctx, input }) => {
+      try {
+        return await listAlerts({ ctx: toServiceCtx(ctx), input });
       } catch (err) {
         toTRPCError(err);
       }

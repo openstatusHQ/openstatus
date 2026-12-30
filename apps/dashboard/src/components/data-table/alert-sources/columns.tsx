@@ -13,7 +13,11 @@ import { DataTableRowActions } from "./data-table-row-actions";
 
 export type AlertSourceRow = NonNullable<
   RouterOutputs["alertSource"]["list"]
->[number] & { kindLabel: string };
+>[number] & {
+  kindLabel: string;
+  /** The paths its alerts start, by name. */
+  starts: string[];
+};
 
 export const columns: ColumnDef<AlertSourceRow>[] = [
   {
@@ -47,13 +51,35 @@ export const columns: ColumnDef<AlertSourceRow>[] = [
       ),
   },
   {
+    id: "starts",
+    header: "Starts",
+    cell: ({ row }) => {
+      const [first, ...rest] = row.original.starts;
+      return (
+        <TableCellText
+          value={
+            first === undefined
+              ? undefined
+              : rest.length > 0
+                ? `${first} +${rest.length}`
+                : first
+          }
+          title={row.original.starts.join(", ")}
+          // an alert that starts nothing notifies nobody: worth saying
+          empty="No path"
+          clamp
+        />
+      );
+    },
+  },
+  {
     accessorKey: "lastReceivedAt",
     header: "Last received",
     meta: { headerClassName: "text-right", cellClassName: "text-right" },
     cell: ({ row }) => (
       <TableCellDate
         value={row.original.lastReceivedAt}
-        empty="Never"
+        empty="No alert yet"
         relative
         mono
       />

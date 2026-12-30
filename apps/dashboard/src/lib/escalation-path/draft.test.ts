@@ -29,7 +29,7 @@ import {
   updateStep,
 } from "./draft";
 import { buildGraph } from "./graph";
-import { conditionText, issueText } from "./text";
+import { conditionText, issueText, pathSummary, startedBy } from "./text";
 
 const base = () => templateDefinition("once", "Europe/Berlin", [1]);
 
@@ -530,5 +530,40 @@ describe("branch cases", () => {
         updateCase(wide, id, second.id, severity(["major", "minor"])),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a path in a list", () => {
+  const name = (id: number) => `#${id}`;
+
+  it("says its steps in order, in a few words", () => {
+    const draft = templateDefinition("escalate", "Europe/Berlin", [1]);
+    expect(pathSummary(draft, name)).toBe("Notify #1 → wait 5m → notify #1");
+  });
+
+  it("says where each side of a branch begins", () => {
+    const draft = templateDefinition("hours", "Europe/Berlin", [1, 2]);
+    expect(pathSummary(draft, name)).toMatch(
+      /^If .+: notify #1, else notify #2/,
+    );
+  });
+
+  it("counts the steps past the first four", () => {
+    const draft = templateDefinition("escalate", "Europe/Berlin", [1]);
+    const long = { ...draft, steps: [...draft.steps, ...draft.steps] };
+    expect(pathSummary(long, name)).toMatch(/→ 2 more$/);
+  });
+
+  it("is started by a source it names, or by any", () => {
+    const none = {
+      name: "none",
+      definition: setTrigger(base(), "none", []),
+    };
+    const any = { name: "any", definition: setTrigger(base(), "any", []) };
+    const one = { name: "one", definition: setTrigger(base(), "sources", [7]) };
+    const names = (id: number) =>
+      startedBy(id, [none, any, one]).map((p) => p.name);
+    expect(names(7)).toEqual(["any", "one"]);
+    expect(names(8)).toEqual(["any"]);
   });
 });

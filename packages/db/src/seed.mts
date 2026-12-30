@@ -3,8 +3,13 @@ import { drizzle } from "drizzle-orm/libsql";
 
 import { env } from "../env.mjs";
 import {
+  alert,
+  alertEvent,
+  alertSource,
   environmentVariable,
   escalationPath,
+  escalationRun,
+  escalationRunEvent,
   event,
   externalService,
   frozenMonitorUptime,
@@ -38,6 +43,7 @@ import { externalServicesSeed } from "./seed/external-services";
 import { frozenUptimeSeed } from "./seed/frozen-uptime";
 import { TEAM_WORKSPACE_LIMITS } from "./seed/limits";
 import { monitorIncidentsSeed } from "./seed/monitor-incidents";
+import { onCallSeed } from "./seed/on-call";
 import { webhooksSeed } from "./seed/webhooks";
 
 async function main() {
@@ -888,6 +894,26 @@ async function main() {
     .values(escalationPathsSeed())
     .onConflictDoNothing()
     .run();
+
+  // after the paths and the notification channel its runs point at
+  const onCall = onCallSeed();
+  await db
+    .insert(alertSource)
+    .values(onCall.sources)
+    .onConflictDoNothing()
+    .run();
+  await db.insert(alertEvent).values(onCall.events).onConflictDoNothing().run();
+  await db.insert(alert).values(onCall.alerts).onConflictDoNothing().run();
+  await db
+    .insert(escalationRun)
+    .values(onCall.runs)
+    .onConflictDoNothing()
+    .run();
+  // no id of their own to conflict on: only on a database without them
+  const seeded = await db.select().from(escalationRunEvent).limit(1).all();
+  if (seeded.length === 0) {
+    await db.insert(escalationRunEvent).values(onCall.runEvents).run();
+  }
 
   const webhooks = webhooksSeed();
   await db.insert(webhookEndpoint).values(webhooks.endpoints).run();

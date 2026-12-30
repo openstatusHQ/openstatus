@@ -22,6 +22,14 @@ export type ReplayAlertEventInput = AlertEventIdInput;
 export const ListAlertEventsInput = z.object({ sourceId: id });
 export type ListAlertEventsInput = z.infer<typeof ListAlertEventsInput>;
 
+export const ListAlertsInput = z
+  .object({
+    sourceId: id.optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+  })
+  .optional();
+export type ListAlertsInput = z.infer<typeof ListAlertsInput>;
+
 export const PreviewAlertSourceMappingInput = z.object({
   mapping: alertSourceMappingSchema,
   decode: z.enum(alertSourceDecode),

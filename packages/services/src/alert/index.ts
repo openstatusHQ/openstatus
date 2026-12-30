@@ -1,3 +1,4 @@
+export { listAlerts } from "./alerts";
 export { createAlertSource } from "./create";
 export { deleteAlertSource } from "./delete";
 export { getAlertEvent, listAlertEvents } from "./events";
@@ -15,6 +16,7 @@ export {
   GetAlertEventInput,
   GetAlertSourceInput,
   ListAlertEventsInput,
+  ListAlertsInput,
   PreviewAlertSourceMappingInput,
   ReplayAlertEventInput,
   RotateAlertSourceTokenInput,
