@@ -135,18 +135,8 @@ export const listEscalationRunsInputSchema = z
     pathId: z.number().int().positive().optional(),
     status: z.enum(escalationRunStatus).optional(),
     pagedUserId: z.number().int().positive().optional(),
-    cursor: z
-      .object({
-        open: z.boolean(),
-        id: z.number().int().positive(),
-        /**
-         * Run ids already returned to the caller. A run whose open state
-         * flips between pages moves across the seek boundary, so it is
-         * excluded by id instead of trusting the ordering to be stable.
-         */
-        seen: z.array(z.number().int().positive()).max(500).optional(),
-      })
-      .optional(),
+    /** Keyset cursor: the last id of the previous page; pages run newest first. */
+    cursor: z.number().int().positive().optional(),
     limit: z.number().int().min(1).max(200).optional(),
   })
   .optional();

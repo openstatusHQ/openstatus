@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, notInArray, sql } from "@openstatus/db";
+import { and, desc, eq, inArray, lt, sql } from "@openstatus/db";
 import { escalationRun, escalationRunEvent } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
@@ -10,21 +10,12 @@ import {
   listEscalationRunsInputSchema,
 } from "./schemas";
 
-type EscalationRunCursor = NonNullable<
-  NonNullable<ListEscalationRunsInput>["cursor"]
->;
-
-const isOpenRunOrder = sql<number>`case
-  when ${escalationRun.status} in ('running', 'acknowledged') then 0
-  else 1
-end`;
-
 export async function listEscalationRuns(args: {
   ctx: ServiceContext;
   input?: ListEscalationRunsInput;
 }): Promise<{
   data: EscalationRun[];
-  nextCursor: EscalationRunCursor | null;
+  nextCursor: number | null;
 }> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
@@ -53,9 +44,6 @@ export async function listEscalationRuns(args: {
             "delivery_failed",
             "delivery_skipped",
           ]),
-          // Match either recorded shape: delivery events carry a scalar
-          // `userId`; `notify_queued` covers every target of a step, so
-          // the interpreter records a `userIds` array there.
           sql`(
             json_extract(${escalationRunEvent.metadata}, '$.userId') = ${parsed.pagedUserId}
             OR EXISTS (
@@ -67,24 +55,11 @@ export async function listEscalationRuns(args: {
       );
     conditions.push(inArray(escalationRun.id, runsPagedToUser));
   }
+  // Keyset pagination, newest first: `cursor` is the last id of the
+  // previous page. Run ids are immutable, so a run changing open state
+  // between pages can never cross the boundary.
   if (parsed?.cursor !== undefined) {
-    const cursorOpenOrder = parsed.cursor.open ? 0 : 1;
-    conditions.push(
-      sql`(
-        ${isOpenRunOrder} > ${cursorOpenOrder}
-        or (
-          ${isOpenRunOrder} = ${cursorOpenOrder}
-          and ${escalationRun.id} < ${parsed.cursor.id}
-        )
-      )`,
-    );
-    // The seek boundary is only stable for runs that keep their open
-    // state. A run that flipped since the last page would move across it
-    // (and reappear, or vanish forever), so every id already returned is
-    // excluded by primary key instead.
-    if (parsed.cursor.seen?.length) {
-      conditions.push(notInArray(escalationRun.id, parsed.cursor.seen));
-    }
+    conditions.push(lt(escalationRun.id, parsed.cursor));
   }
 
   const limit = parsed?.limit ?? 50;
@@ -92,7 +67,7 @@ export async function listEscalationRuns(args: {
     .select()
     .from(escalationRun)
     .where(and(...conditions))
-    .orderBy(asc(isOpenRunOrder), desc(escalationRun.id))
+    .orderBy(desc(escalationRun.id))
     .limit(limit + 1)
     .all();
 
@@ -101,16 +76,6 @@ export async function listEscalationRuns(args: {
   const last = data.at(-1);
   return {
     data,
-    nextCursor:
-      hasMore && last
-        ? {
-            open: last.status === "running" || last.status === "acknowledged",
-            id: last.id,
-            seen: [
-              ...(parsed?.cursor?.seen ?? []),
-              ...data.map((row) => row.id),
-            ],
-          }
-        : null,
+    nextCursor: hasMore && last ? last.id : null,
   };
 }

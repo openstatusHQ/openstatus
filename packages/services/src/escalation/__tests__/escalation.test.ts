@@ -766,132 +766,100 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       });
       await driveNotify(otherPaged.run.id, otherPagedPath.name);
 
+      // Keyset pagination, newest first: page 1 holds the newest run, the
+      // cursor is its id, and the last page returns a null cursor.
       const firstPage = await listEscalationRuns({
         ctx: c,
         input: { pagedUserId: userId, limit: 1 },
       });
-      expect(firstPage.data.map((run) => run.id)).toEqual([pagedOpen.run.id]);
-      expect(firstPage.nextCursor).toEqual({
-        open: true,
-        id: pagedOpen.run.id,
-        seen: [pagedOpen.run.id],
-      });
-      const cursor = firstPage.nextCursor;
-      if (cursor === null) {
-        throw new Error("Expected another page of escalation runs");
-      }
+      expect(firstPage.data.map((run) => run.id)).toEqual([pagedClosed.run.id]);
+      expect(firstPage.nextCursor).toBe(pagedClosed.run.id);
 
       const secondPage = await listEscalationRuns({
         ctx: c,
-        input: { pagedUserId: userId, limit: 1, cursor },
+        input: {
+          pagedUserId: userId,
+          limit: 1,
+          cursor: firstPage.nextCursor,
+        },
       });
-      expect(secondPage.data.map((run) => run.id)).toEqual([
-        pagedClosed.run.id,
-      ]);
+      expect(secondPage.data.map((run) => run.id)).toEqual([pagedOpen.run.id]);
       expect(secondPage.nextCursor).toBeNull();
 
-      const openFirst = await listEscalationRuns({
+      const newestFirst = await listEscalationRuns({
         ctx: c,
         input: { pathId: path2.id },
       });
-      expect(openFirst.data.map((run) => run.id)).toEqual([
+      expect(newestFirst.data.map((run) => run.id)).toEqual([
         third.run.id,
         second.run.id,
       ]);
 
-      // An older open run and a newer closed run: id order and open-first
-      // order disagree, so the assertions below only hold if open runs really
-      // come first.
-      const olderOpen = await triggerEscalation({
+      const newerRun = await triggerEscalation({
         ctx: c,
         input: {
           pathId: path2.id,
-          title: "Open before closed",
+          title: "Newer run",
           severity: "minor",
         },
       });
-      const newerClosed = await triggerEscalation({
-        ctx: c,
-        input: {
-          pathId: path2.id,
-          title: "Closed after open",
-          severity: "minor",
-        },
-      });
-      const closed = await cancelEscalationRun({
-        ctx: c,
-        input: { runId: newerClosed.run.id },
-      });
-      expect(closed.status).toBe("canceled");
 
       const ordered = await listEscalationRuns({
         ctx: c,
         input: { pathId: path2.id },
       });
       expect(ordered.data.map((run) => run.id)).toEqual([
-        olderOpen.run.id,
+        newerRun.run.id,
         third.run.id,
-        newerClosed.run.id,
         second.run.id,
       ]);
 
-      // A page limit that splits the open runs from the closed ones must
-      // still hand back the older open run first.
-      const openPage = await listEscalationRuns({
+      const pageOne = await listEscalationRuns({
         ctx: c,
         input: { pathId: path2.id, limit: 2 },
       });
-      expect(openPage.data.map((run) => run.id)).toEqual([
-        olderOpen.run.id,
+      expect(pageOne.data.map((run) => run.id)).toEqual([
+        newerRun.run.id,
         third.run.id,
       ]);
-      const openCursor = openPage.nextCursor;
-      if (openCursor === null) {
-        throw new Error("Expected another page of escalation runs");
-      }
-      expect(openCursor).toEqual({
-        open: true,
-        id: third.run.id,
-        seen: [olderOpen.run.id, third.run.id],
-      });
-
-      const closedPage = await listEscalationRuns({
+      const pageTwo = await listEscalationRuns({
         ctx: c,
-        input: { pathId: path2.id, limit: 2, cursor: openCursor },
+        input: { pathId: path2.id, limit: 2, cursor: pageOne.nextCursor },
       });
-      expect(closedPage.data.map((run) => run.id)).toEqual([
-        newerClosed.run.id,
+      expect(pageTwo.data.map((run) => run.id)).toEqual([second.run.id]);
+      // A short page is the last page: the null cursor ends the chain.
+      expect(pageTwo.nextCursor).toBeNull();
+
+      // Run ids are immutable: a cursor at any id only ever returns
+      // strictly older runs, whatever happens to their open state.
+      const stateChangePage = await listEscalationRuns({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          limit: 2,
+          cursor: newerRun.run.id,
+        },
+      });
+      expect(stateChangePage.data.map((run) => run.id)).toEqual([
+        third.run.id,
         second.run.id,
       ]);
-
-      // A run that closes between pages moves across the seek boundary:
-      // the cursor's seen ids exclude it instead of re-serving it.
-      const driftPage = await listEscalationRuns({
-        ctx: c,
-        input: { pathId: path2.id, limit: 1 },
-      });
-      expect(driftPage.data.map((run) => run.id)).toEqual([olderOpen.run.id]);
-      const driftCursor = driftPage.nextCursor;
-      if (driftCursor === null) {
-        throw new Error("Expected another page of escalation runs");
-      }
       await cancelEscalationRun({
         ctx: c,
-        input: { runId: olderOpen.run.id },
+        input: { runId: third.run.id },
       });
-      const driftSecond = await listEscalationRuns({
+      const afterStateChange = await listEscalationRuns({
         ctx: c,
-        input: { pathId: path2.id, limit: 2, cursor: driftCursor },
+        input: {
+          pathId: path2.id,
+          limit: 2,
+          cursor: newerRun.run.id,
+        },
       });
-      // The canceled run is excluded by its seen id; the still-open run
-      // (not yet returned) leads, then the newest closed one.
-      expect(driftSecond.data.map((run) => run.id)).toEqual([
+      expect(afterStateChange.data.map((run) => run.id)).toEqual([
         third.run.id,
-        newerClosed.run.id,
+        second.run.id,
       ]);
-      expect(driftSecond.data.map((run) => run.id)).not.toContain(
-        olderOpen.run.id,
-      );
 
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
