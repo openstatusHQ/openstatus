@@ -4,6 +4,7 @@ import {
   notification,
   notificationsToMonitors,
 } from "@openstatus/db/src/schema";
+import { matchesScope } from "@openstatus/services/auth";
 
 import { openApiErrorResponses } from "@/libs/errors";
 
@@ -50,10 +51,17 @@ export function registerGetAllNotifications(app: typeof notificationsApi) {
       )
       .all();
 
+    // Channel config holds webhook URLs and API keys, so reading it takes the
+    // write scope.
+    const canReadPayload = matchesScope(
+      c.get("apiKey").scopes,
+      "notifications:write",
+    );
+
     const data = NotificationSchema.array().parse(
       _notifications.map((n) => ({
         ...n,
-        payload: JSON.parse(n.data || "{}"),
+        payload: canReadPayload ? JSON.parse(n.data || "{}") : {},
         monitors: _monitors
           .filter((m) => m.notificationId === n.id)
           .map((m) => m.monitorId),

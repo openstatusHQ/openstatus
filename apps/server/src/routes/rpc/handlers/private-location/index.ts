@@ -1,6 +1,7 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import type { PrivateLocationService } from "@openstatus/proto/private_location/v1";
 import { NotFoundError } from "@openstatus/services";
+import { matchesScope } from "@openstatus/services/auth";
 import {
   createPrivateLocation,
   deletePrivateLocation,
@@ -97,12 +98,16 @@ export const privateLocationServiceImpl: ServiceImpl<
         input: { id: requireId(req.id) },
       });
 
-      return {
-        privateLocation: dbPrivateLocationToProto(
-          full,
-          full.monitors.map((m) => String(m.id)),
-        ),
-      };
+      const privateLocation = dbPrivateLocationToProto(
+        full,
+        full.monitors.map((m) => String(m.id)),
+      );
+      // The agent token is a credential, so reading it takes the write scope.
+      if (!matchesScope(rpcCtx.apiKey.scopes, "monitors:write")) {
+        privateLocation.token = "";
+      }
+
+      return { privateLocation };
     } catch (err) {
       toPrivateLocationConnectError(err, req.id);
     }

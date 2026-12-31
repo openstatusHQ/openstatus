@@ -1,6 +1,7 @@
 import type { ServiceImpl } from "@connectrpc/connect";
 import type { NotificationService } from "@openstatus/proto/notification/v1";
 import { NotFoundError, requireScope } from "@openstatus/services";
+import { matchesScope } from "@openstatus/services/auth";
 import {
   assertProviderAllowed,
   createNotification,
@@ -102,12 +103,17 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
           ctx: toServiceCtx(rpcCtx),
           input: { id: Number(req.id) },
         });
-        return {
-          notification: dbNotificationToProto(
-            full,
-            full.monitors.map((m) => String(m.id)),
-          ),
-        };
+        const notification = dbNotificationToProto(
+          full,
+          full.monitors.map((m) => String(m.id)),
+        );
+        // Channel config holds webhook URLs and API keys, so reading it takes
+        // the write scope.
+        if (!matchesScope(rpcCtx.apiKey.scopes, "notifications:write")) {
+          notification.data = undefined;
+        }
+
+        return { notification };
       } catch (err) {
         toConnectError(err);
       }
