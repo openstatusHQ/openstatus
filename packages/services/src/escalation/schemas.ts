@@ -139,6 +139,12 @@ export const listEscalationRunsInputSchema = z
       .object({
         open: z.boolean(),
         id: z.number().int().positive(),
+        /**
+         * Run ids already returned to the caller. A run whose open state
+         * flips between pages moves across the seek boundary, so it is
+         * excluded by id instead of trusting the ordering to be stable.
+         */
+        seen: z.array(z.number().int().positive()).max(500).optional(),
       })
       .optional(),
     limit: z.number().int().min(1).max(200).optional(),

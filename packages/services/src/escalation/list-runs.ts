@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "@openstatus/db";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "@openstatus/db";
 import { escalationRun, escalationRunEvent } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
@@ -78,6 +78,13 @@ export async function listEscalationRuns(args: {
         )
       )`,
     );
+    // The seek boundary is only stable for runs that keep their open
+    // state. A run that flipped since the last page would move across it
+    // (and reappear, or vanish forever), so every id already returned is
+    // excluded by primary key instead.
+    if (parsed.cursor.seen?.length) {
+      conditions.push(notInArray(escalationRun.id, parsed.cursor.seen));
+    }
   }
 
   const limit = parsed?.limit ?? 50;
@@ -99,6 +106,10 @@ export async function listEscalationRuns(args: {
         ? {
             open: last.status === "running" || last.status === "acknowledged",
             id: last.id,
+            seen: [
+              ...(parsed?.cursor?.seen ?? []),
+              ...data.map((row) => row.id),
+            ],
           }
         : null,
   };

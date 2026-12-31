@@ -774,6 +774,7 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       expect(firstPage.nextCursor).toEqual({
         open: true,
         id: pagedOpen.run.id,
+        seen: [pagedOpen.run.id],
       });
       const cursor = firstPage.nextCursor;
       if (cursor === null) {
@@ -848,7 +849,11 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       if (openCursor === null) {
         throw new Error("Expected another page of escalation runs");
       }
-      expect(openCursor).toEqual({ open: true, id: third.run.id });
+      expect(openCursor).toEqual({
+        open: true,
+        id: third.run.id,
+        seen: [olderOpen.run.id, third.run.id],
+      });
 
       const closedPage = await listEscalationRuns({
         ctx: c,
@@ -858,6 +863,35 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         newerClosed.run.id,
         second.run.id,
       ]);
+
+      // A run that closes between pages moves across the seek boundary:
+      // the cursor's seen ids exclude it instead of re-serving it.
+      const driftPage = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 1 },
+      });
+      expect(driftPage.data.map((run) => run.id)).toEqual([olderOpen.run.id]);
+      const driftCursor = driftPage.nextCursor;
+      if (driftCursor === null) {
+        throw new Error("Expected another page of escalation runs");
+      }
+      await cancelEscalationRun({
+        ctx: c,
+        input: { runId: olderOpen.run.id },
+      });
+      const driftSecond = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2, cursor: driftCursor },
+      });
+      // The canceled run is excluded by its seen id; the still-open run
+      // (not yet returned) leads, then the newest closed one.
+      expect(driftSecond.data.map((run) => run.id)).toEqual([
+        third.run.id,
+        newerClosed.run.id,
+      ]);
+      expect(driftSecond.data.map((run) => run.id)).not.toContain(
+        olderOpen.run.id,
+      );
 
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
