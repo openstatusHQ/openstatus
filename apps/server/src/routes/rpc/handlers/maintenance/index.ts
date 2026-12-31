@@ -12,7 +12,7 @@ import {
   updateMaintenanceUpdate,
 } from "@openstatus/services/maintenance";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
 import {
@@ -131,8 +131,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
       const { items, totalSize } = await listMaintenances({
         ctx: toServiceCtx(rpcCtx),
         input: {
-          limit: Math.min(Math.max(req.limit ?? 50, 1), 100),
-          offset: req.offset ?? 0,
+          ...pageOf(req),
           pageId,
           order: "desc",
         },

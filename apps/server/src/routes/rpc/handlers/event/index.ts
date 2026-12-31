@@ -7,7 +7,7 @@ import {
   listEvents,
 } from "@openstatus/services/webhook";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId as parseRpcId } from "../../parse";
 import { eventToProto } from "./converters";
@@ -28,8 +28,7 @@ export const eventServiceImpl: ServiceImpl<typeof EventService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           type: req.type as EventType,
-          limit: req.limit,
-          offset: req.offset,
+          ...pageOf(req),
         },
       });
       return {

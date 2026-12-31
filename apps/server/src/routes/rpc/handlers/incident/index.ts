@@ -35,7 +35,7 @@ import { WebClient } from "@slack/web-api";
 import { env } from "@/env";
 import { runInBackground } from "@/libs/background";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
 import {
@@ -168,8 +168,7 @@ export const incidentServiceImpl: ServiceImpl<typeof IncidentService> = {
         input: {
           status: req.statuses.map(protoStatusToDb),
           closed: req.closed,
-          limit: Math.min(Math.max(req.limit ?? 50, 1), 100),
-          offset: req.offset ?? 0,
+          ...pageOf(req),
         },
       });
       return { incidents: items.map(incidentSummaryToProto), totalSize };

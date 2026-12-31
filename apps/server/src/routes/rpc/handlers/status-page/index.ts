@@ -64,7 +64,12 @@ import {
   validateCustomTheme,
 } from "@openstatus/theme-store";
 
-import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
+import {
+  pageOf,
+  rethrowPlanLimit,
+  toConnectError,
+  toServiceCtx,
+} from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId } from "../../parse";
 import { dbImpactToProto } from "../status-report/converters";
@@ -538,8 +543,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
   async listStatusPages(req, ctx) {
     try {
       const rpcCtx = getRpcContext(ctx);
-      const limit = Math.min(Math.max(req.limit ?? 50, 1), 100);
-      const offset = req.offset ?? 0;
+      const { limit, offset } = pageOf(req);
 
       // Status-page quota is bounded per workspace (plan limit), so it's
       // fine to fetch all via the service and paginate in-memory rather
@@ -1235,8 +1239,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
 
   async listSubscribers(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const limit = Math.min(Math.max(req.limit ?? 50, 1), 100);
-    const offset = req.offset ?? 0;
+    const { limit, offset } = pageOf(req);
 
     try {
       const sCtx = toServiceCtx(rpcCtx);
@@ -1403,7 +1406,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
           workspaceId: pageData.workspaceId,
           componentIds:
             req.componentIds.length > 0
-              ? req.componentIds.map(Number)
+              ? req.componentIds.map((id) => parseEntityId(id, "component id"))
               : undefined,
           days: req.days,
         },
