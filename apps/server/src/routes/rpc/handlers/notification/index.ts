@@ -1,4 +1,4 @@
-import type { ServiceImpl } from "@connectrpc/connect";
+import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { NotificationService } from "@openstatus/proto/notification/v1";
 import { NotFoundError, requireScope } from "@openstatus/services";
 import {
@@ -13,6 +13,7 @@ import {
 
 import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
+import { parseId } from "../../parse";
 import {
   dbNotificationToProto,
   dbNotificationToProtoSummary,
@@ -54,6 +55,20 @@ function rethrowMonitorNotFound(err: unknown): never {
   throw err;
 }
 
+function parseNotificationId(id: string): number {
+  return parseId(id, notificationIdRequiredError);
+}
+
+function parseMonitorIds(ids: ReadonlyArray<string>): number[] {
+  return ids.map((id) =>
+    parseId(
+      id,
+      () =>
+        new ConnectError(`Invalid monitor ID: "${id}"`, Code.InvalidArgument),
+    ),
+  );
+}
+
 export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
   {
     async createNotification(req, ctx) {
@@ -67,7 +82,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
             name: req.name,
             provider: protoProviderToDb(req.provider),
             data: protoDataToServiceInput(req.provider, req.data) as never,
-            monitors: req.monitorIds.map((id) => Number(id)),
+            monitors: parseMonitorIds(req.monitorIds),
           },
         }).catch(rethrowMonitorNotFound);
         // Re-fetch to get the authoritative persisted monitor set —
@@ -100,7 +115,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
 
         const full = await getNotification({
           ctx: toServiceCtx(rpcCtx),
-          input: { id: Number(req.id) },
+          input: { id: parseNotificationId(req.id) },
         });
         return {
           notification: dbNotificationToProto(
@@ -144,7 +159,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
           throw notificationIdRequiredError();
         }
 
-        const id = Number(req.id);
+        const id = parseNotificationId(req.id);
         // Connect's update is partial — read the stored record so we can
         // supply the missing fields to the service (which expects a full
         // update payload).
@@ -168,7 +183,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
                   // `SyntaxError` when a legacy row left `data` NULL.
                   (JSON.parse(existing.data ?? "{}") as never),
             monitors: req.updateMonitorIds
-              ? req.monitorIds.map((mid) => Number(mid))
+              ? parseMonitorIds(req.monitorIds)
               : existing.monitors.map((m) => m.id),
           },
         }).catch(rethrowMonitorNotFound);
@@ -193,7 +208,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
         }
         await deleteNotification({
           ctx: toServiceCtx(rpcCtx),
-          input: { id: Number(req.id) },
+          input: { id: parseNotificationId(req.id) },
         });
         return { success: true };
       } catch (err) {

@@ -1406,7 +1406,7 @@ export const statusPageServiceImpl: ServiceImpl<typeof StatusPageService> = {
           workspaceId: pageData.workspaceId,
           componentIds:
             req.componentIds.length > 0
-              ? req.componentIds.map(Number)
+              ? req.componentIds.map((id) => parseEntityId(id, "component id"))
               : undefined,
           days: req.days,
         },

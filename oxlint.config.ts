@@ -374,11 +374,13 @@ export default defineConfig({
       },
     },
     {
-      // One default page size and one reading of an absent limit or offset.
+      // One default page size and one reading of an absent limit or offset;
+      // one way to turn an id string into a number.
       files: ["apps/server/src/routes/rpc/handlers/**/*.ts"],
       excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
       rules: {
         "openstatus/rpc-handlers-page-of": "error",
+        "openstatus/rpc-handlers-parse-id": "error",
       },
     },
     {

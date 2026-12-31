@@ -8,6 +8,7 @@
     "openstatus/services-no-legacy-scope": "error",
     "openstatus/agent-tools-page-pagination": "error",
     "openstatus/rpc-handlers-page-of": "error",
+    "openstatus/rpc-handlers-parse-id": "error",
     "openstatus/services-verbs-require-scope": "error",
     "openstatus/no-db-barrel-in-client": "error",
     "openstatus/no-text-link-as-child": "error",

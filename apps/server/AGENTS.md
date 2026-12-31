@@ -54,6 +54,18 @@ A rule's `exceptions` name what shipped with another shape and has callers; do
 not add to one. A convention worth holding gets a row in that table, not a
 sentence here.
 
+A field a client can send is bounded in the proto, so protovalidate turns an
+oversized input away before the handler runs: a string has `max_len`, a
+`pattern`, `in` or a format, a repeated field `max_items` (a map
+`max_pairs`), an enum `defined_only`, a number a range. An `id` is exempt,
+`parseId` bounds it. `scripts/check-rpc.unbounded.json` lists the fields that
+shipped without their rule. It only shrinks: `pnpm check:rpc --update` drops a
+field that gained its rule, and nothing is added to it.
+
+A handler turns an id into a number with `parseId` from `parse.ts`, never
+`Number` or `parseInt`, which read `""`, `"1e3"` and `"0x10"` as other rows
+(lint: `openstatus/rpc-handlers-parse-id`).
+
 A handler reads the page with `pageOf(req)` from `adapter.ts`, never
 `req.limit` inline (lint: `openstatus/rpc-handlers-page-of`). It does not
 clamp, because the validation interceptor has already rejected a request

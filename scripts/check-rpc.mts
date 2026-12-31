@@ -15,7 +15,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,12 +50,19 @@ type Field = {
   /** A member of a real `oneof`, so it may be absent by design. */
   inOneof: boolean;
   /** The field's protovalidate rules, as buf prints them. */
-  rules: Record<string, Record<string, unknown> | undefined>;
+  rules: Rules;
+  /** The full name of the field's message type, if it is one. */
+  message?: string;
+  /** A `map<…>` field: its message type is the synthetic entry. */
+  map: boolean;
 };
+
+type Rules = Record<string, Record<string, unknown> | undefined>;
 
 type RawField = {
   name: string;
   type: string;
+  typeName?: string;
   label?: string;
   proto3Optional?: boolean;
   oneofIndex?: number;
@@ -63,6 +70,7 @@ type RawField = {
 };
 type RawMessage = {
   name: string;
+  options?: { mapEntry?: boolean };
   field?: RawField[];
   nestedType?: RawMessage[];
 };
@@ -86,7 +94,11 @@ type RawFile = {
  * nested messages and validation rules are what protoc sees, not what a
  * regular expression makes of the text.
  */
-function protoMethods(): { services: Set<string>; methods: Method[] } {
+function protoMethods(): {
+  services: Set<string>;
+  methods: Method[];
+  inputs: Map<string, Field[]>;
+} {
   let json: string;
   try {
     json = execFileSync(BUF, ["build", "api", "-o", "-#format=json"], {
@@ -108,8 +120,10 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
   );
 
   const messages = new Map<string, Field[]>();
+  const mapEntries = new Set<string>();
   const collect = (prefix: string, message: RawMessage) => {
     const name = `${prefix}.${message.name}`;
+    if (message.options?.mapEntry) mapEntries.add(name);
     messages.set(
       name,
       (message.field ?? []).map((f) => ({
@@ -119,6 +133,9 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
         optional: f.proto3Optional === true,
         inOneof: f.oneofIndex !== undefined && f.proto3Optional !== true,
         rules: f.options?.["[buf.validate.field]"] ?? {},
+        // Type names in a descriptor are absolute: `.package.Message`.
+        message: f.type === "TYPE_MESSAGE" ? f.typeName?.slice(1) : undefined,
+        map: false,
       })),
     );
     for (const nested of message.nestedType ?? []) collect(name, nested);
@@ -129,6 +146,21 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
     }
   }
 
+  for (const fields of messages.values()) {
+    for (const field of fields) {
+      field.map = field.message !== undefined && mapEntries.has(field.message);
+    }
+  }
+
+  // Every message a client can send: each request and what it nests.
+  const inputs = new Map<string, Field[]>();
+  const reach = (name: string) => {
+    const fields = messages.get(name);
+    if (!fields || inputs.has(name) || mapEntries.has(name)) return;
+    inputs.set(name, fields);
+    for (const field of fields) if (field.message) reach(field.message);
+  };
+
   const services = new Set<string>();
   const methods: Method[] = [];
   for (const file of files) {
@@ -136,12 +168,12 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
       const typeName = `${file.package}.${service.name}`;
       services.add(typeName);
       for (const rpc of service.method ?? []) {
-        // Type names in a descriptor are absolute: `.package.Message`.
         const request = messages.get(rpc.inputType.slice(1));
         const response = messages.get(rpc.outputType.slice(1));
         if (!request || !response) {
           throw new Error(`${typeName}/${rpc.name}: message not found`);
         }
+        reach(rpc.inputType.slice(1));
         methods.push({
           key: `${typeName}/${rpc.name}`,
           read: rpc.options?.idempotencyLevel === "NO_SIDE_EFFECTS",
@@ -152,7 +184,7 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
       }
     }
   }
-  return { services, methods };
+  return { services, methods, inputs };
 }
 
 // Field names of the pagination styles this API does not use.
@@ -285,6 +317,86 @@ const CONVENTIONS: Convention[] = [
   },
 ];
 
+// Fields a client can send that shipped without a bound, by rule. A field
+// that gains its rule must leave this file (`--update` removes it), and
+// nothing is ever added: a new field gets the rule.
+const UNBOUNDED = "scripts/check-rpc.unbounded.json";
+
+const NUMBERS = new Set([
+  "int32",
+  "int64",
+  "uint32",
+  "uint64",
+  "float",
+  "double",
+]);
+const STRING_BOUNDS = [
+  "maxLen",
+  "len",
+  "pattern",
+  "in",
+  "const",
+  "uri",
+  "email",
+  "hostname",
+  "uuid",
+];
+// An id is parsed as decimal digits (`parse.ts`), which bounds it.
+const isIdName = (name: string) => /^(?:id|\w+_ids?)$/.test(name);
+
+const stringIsBound = (rules: Rules | undefined) =>
+  STRING_BOUNDS.some((rule) => rules?.string?.[rule] !== undefined);
+
+/**
+ * What a request field needs so the service never sees an input of any size
+ * or an enum number the proto does not define. Protovalidate enforces the
+ * rules before the handler runs; a field without one is validated by hand, or
+ * not at all.
+ */
+const INPUT_RULES: {
+  name: string;
+  fix: string;
+  unbounded: (field: Field) => boolean;
+}[] = [
+  {
+    name: "string",
+    fix: "give it `max_len`, a `pattern`, `in` or a format",
+    unbounded: (f) => {
+      if (isIdName(f.name)) return false;
+      if (f.map) {
+        const map = f.rules.map as Record<string, Rules> | undefined;
+        return !stringIsBound(map?.keys) || !stringIsBound(map?.values);
+      }
+      if (f.type !== "string") return false;
+      const items = f.rules.repeated?.items as Rules | undefined;
+      return !stringIsBound(f.repeated ? items : f.rules);
+    },
+  },
+  {
+    name: "repeated",
+    fix: "give it `max_items` (`max_pairs` for a map)",
+    unbounded: (f) =>
+      f.map
+        ? f.rules.map?.maxPairs === undefined
+        : f.repeated && f.rules.repeated?.maxItems === undefined,
+  },
+  {
+    name: "enum",
+    fix: "give it `defined_only`",
+    unbounded: (f) => {
+      if (f.type !== "enum") return false;
+      const items = f.rules.repeated?.items as Rules | undefined;
+      return (f.repeated ? items : f.rules)?.enum?.definedOnly !== true;
+    },
+  },
+  {
+    name: "number",
+    fix: "give it a range",
+    unbounded: (f) =>
+      NUMBERS.has(f.type) && !f.repeated && f.rules[f.type] === undefined,
+  },
+];
+
 /** The string keys of `export const <name> = { … };`. */
 function mapKeys(file: string, name: string): Set<string> {
   const text = read(file);
@@ -319,7 +431,7 @@ function same(label: string, actual: Set<string>, expected: Set<string>) {
   for (const name of stale) problems.push(`${label}: remove ${name}`);
 }
 
-const { services, methods } = protoMethods();
+const { services, methods, inputs } = protoMethods();
 if (methods.length === 0)
   throw new Error(`No rpc methods found in ${PROTO_PACKAGE}/api`);
 
@@ -412,6 +524,53 @@ for (const convention of CONVENTIONS) {
   }
   for (const key of Object.keys(exceptions)) {
     if (!allMethods.has(key)) problems.push(`${label}: remove ${key}`);
+  }
+}
+
+const found: Record<string, string[]> = {};
+for (const rule of INPUT_RULES) {
+  found[rule.name] = [...inputs]
+    .flatMap(([message, fields]) =>
+      fields.filter(rule.unbounded).map((f) => `${message}.${f.name}`),
+    )
+    .sort();
+}
+if (process.argv.includes("--seed")) {
+  writeFileSync(
+    join(REPO_ROOT, UNBOUNDED),
+    `${JSON.stringify(found, null, 2)}\n`,
+  );
+  console.log(`Wrote ${UNBOUNDED}.`);
+  process.exit(0);
+}
+const known = JSON.parse(read(UNBOUNDED)) as Record<string, string[]>;
+if (process.argv.includes("--update")) {
+  // Only ever removes: what gained its rule, or no longer exists.
+  for (const rule of INPUT_RULES) {
+    const still = new Set(found[rule.name]);
+    known[rule.name] = (known[rule.name] ?? []).filter((f) => still.has(f));
+  }
+  writeFileSync(
+    join(REPO_ROOT, UNBOUNDED),
+    `${JSON.stringify(known, null, 2)}\n`,
+  );
+}
+for (const rule of INPUT_RULES) {
+  const listed = new Set(known[rule.name] ?? []);
+  const current = new Set(found[rule.name]);
+  for (const field of current) {
+    if (!listed.has(field)) {
+      problems.push(
+        `${field}: an unbounded ${rule.name} in a request; ${rule.fix} (apps/server/AGENTS.md)`,
+      );
+    }
+  }
+  for (const field of listed) {
+    if (!current.has(field)) {
+      problems.push(
+        `${UNBOUNDED} ${rule.name}: remove ${field} (pnpm check:rpc --update)`,
+      );
+    }
   }
 }
 
