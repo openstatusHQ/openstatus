@@ -197,7 +197,7 @@ export const metricsGlobalCards: Record<
 export function getMonitorListMetrics(
   monitors: RouterOutputs["monitor"]["list"] = [],
   data: {
-    p95Latency: number;
+    p95Latency: number | null;
     monitorId: string;
   }[] = [],
 ): readonly MonitorListMetric[] {
@@ -223,8 +223,10 @@ export function getMonitorListMetrics(
         value = monitors.filter((m) => getMonitorHealth(m) === key).length;
         break;
       case "p95":
-        const p95 = [...data].sort((a, b) => b.p95Latency - a.p95Latency)[0]
-          ?.p95Latency;
+        // null: every check of that monitor failed, so there is no latency
+        const p95 = [...data].sort(
+          (a, b) => (b.p95Latency ?? 0) - (a.p95Latency ?? 0),
+        )[0]?.p95Latency;
         value = p95 != null ? formatMilliseconds(p95) : "—";
         break;
     }

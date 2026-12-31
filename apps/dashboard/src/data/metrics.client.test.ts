@@ -221,6 +221,16 @@ describe("getMonitorListMetrics", () => {
     ]);
   });
 
+  it("skips monitors whose checks all failed", () => {
+    const slowest = (data: Parameters<typeof getMonitorListMetrics>[1]) =>
+      getMonitorListMetrics(monitors, data).find((m) => m.key === "p95")?.value;
+    const down = { monitorId: "1", p95Latency: null };
+    expect(slowest([down, { monitorId: "2", p95Latency: 1500 }])).toBe(
+      "1.5 sec",
+    );
+    expect(slowest([down])).toBe("—");
+  });
+
   it("shows an em dash without latency data", () => {
     const p95 = getMonitorListMetrics().find((m) => m.key === "p95");
     expect(p95?.value).toBe("—");
