@@ -307,7 +307,24 @@ describe("richTextToMarkdown edge cases", () => {
           },
         ),
       ),
-    ).toBe("\\## not a heading\n\\---\n\\+ no\n\\1) no\n\n> \\# q");
+    ).toBe("\\## not a heading\n\\---\n\\+ no\n1\\) no\n\n> \\# q");
+  });
+
+  test("escapes the delimiter of a line-start number, not the digit", () => {
+    expect(
+      richTextToMarkdown(
+        message(
+          section({
+            type: "text",
+            text: "1) restart the worker\n2. check the queue",
+          }),
+          section(
+            { type: "user", user_id: "U1" },
+            { type: "text", text: " 2026. " },
+          ),
+        ),
+      ),
+    ).toBe("1\\) restart the worker\n2\\. check the queue\n\n@U1 2026\\.");
   });
 
   test("renders a link with an unsafe scheme as plain text", () => {
