@@ -18,6 +18,7 @@ SELECT
 FROM mv__tcp_1d__v0
 WHERE
     monitorId IN {{ Array(monitorIds, 'String', '4433') }}
+    AND error = 0
 GROUP BY h, monitorId
 ORDER BY h DESC
 
