@@ -41,6 +41,8 @@ tables to the code, so a change to one side fails until the other follows.
   redacted (`pnpm check:audit-logs`)
 - `docs/EVENTS.md` — which mutations record a webhook event
   (`pnpm check:events`)
+- `docs/OUTBOX.md` — how work leaves a mutation: kinds, handlers, fan-out,
+  lanes, dead letters
 - `docs/DESIGN.md` — how UI should look and where its parts live
 - `docs/adr/README.md` — why the architecture below is what it is. Frozen.
 
