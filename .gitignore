@@ -77,6 +77,7 @@ packages/ui/public/r
 # For vibing
 research.md
 plan.md
+!apps/on-call/docs/PLAN.md
 
 .zed
 
@@ -102,3 +103,7 @@ skills-lock.json
 tmp
 
 .tinyb
+
+# Stitch 
+.stitch/*
+opencode.json
