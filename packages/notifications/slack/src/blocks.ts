@@ -91,8 +91,6 @@ export function escapeSlackText(text: string): string {
  * });
  */
 export function buildAlertBlocks(data: FormattedMessageData): SlackBlock[] {
-  const escapedError = escapeSlackText(data.errorMessage);
-
   // Format description as "METHOD URL" or just "URL" for non-HTTP
   const description =
     data.monitorMethod && data.monitorJobType === "http"
@@ -143,7 +141,7 @@ export function buildAlertBlocks(data: FormattedMessageData): SlackBlock[] {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*Error*\n\`\`\`${escapedError}\`\`\``,
+        text: buildErrorText(data.errorMessage),
       },
     },
     {
@@ -390,4 +388,22 @@ function buildTitle(name: string, suffix: string): string {
     // Keep escape sequences and surrogate pairs complete at the title limit.
     .replace(/&[^;]*$|[\uD800-\uDBFF]$/g, "");
   return `${shortenedName}${suffix}`;
+}
+
+// Slack rejects the whole message when a section text is over 3000 characters.
+const MAX_SECTION_TEXT_LENGTH = 3000;
+
+function buildErrorText(errorMessage: string): string {
+  const prefix = "*Error*\n```";
+  const suffix = "```";
+  const maxLength = MAX_SECTION_TEXT_LENGTH - prefix.length - suffix.length;
+  const escaped = escapeSlackText(errorMessage);
+  const text =
+    escaped.length > maxLength
+      ? `${escaped
+          .slice(0, maxLength - 1)
+          // Keep escape sequences and surrogate pairs complete at the limit.
+          .replace(/&[^;]*$|[\uD800-\uDBFF]$/g, "")}…`
+      : escaped;
+  return `${prefix}${text}${suffix}`;
 }

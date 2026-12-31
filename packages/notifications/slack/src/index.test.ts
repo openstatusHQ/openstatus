@@ -256,3 +256,45 @@ describe("Slack title limits", () => {
     });
   }
 });
+
+describe("Slack error message limit", () => {
+  const errorText = (errorMessage: string) => {
+    const block = buildAlertBlocks({
+      monitorName: "API Health",
+      monitorUrl: "https://example.com/health",
+      monitorJobType: "http",
+      statusCodeFormatted: "Unknown",
+      errorMessage,
+      timestampFormatted: "Sep 9, 2026 at 00:00 UTC",
+      regionsDisplay: "iad",
+      latencyDisplay: "N/A",
+      dashboardUrl: "https://app.openstatus.dev/monitors/1",
+    }).find(
+      (item) =>
+        item.type === "section" && item.text?.text.startsWith("*Error*"),
+    );
+    if (block?.type !== "section") throw new Error("Missing Slack error");
+    return block.text?.text ?? "";
+  };
+
+  test("shortens a long message without breaking characters", () => {
+    for (const message of [
+      "A".repeat(4000),
+      "&<>".repeat(1000),
+      `A${"&<>".repeat(1000)}`,
+      "\u{1F680}".repeat(2000),
+      `A${"\u{1F680}".repeat(2000)}`,
+    ]) {
+      const text = errorText(message);
+      expect(text.length).toBeLessThanOrEqual(3000);
+      expect(text.endsWith("…```")).toBe(true);
+      expect(text).not.toMatch(/&(?!amp;|lt;|gt;)/);
+      expect(text.isWellFormed()).toBe(true);
+    }
+  });
+
+  test("keeps a message that fits as it is", () => {
+    const message = "A".repeat(3000 - 14);
+    expect(errorText(message)).toBe(`*Error*\n\`\`\`${message}\`\`\``);
+  });
+});
