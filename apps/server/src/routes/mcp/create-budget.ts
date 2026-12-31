@@ -2,9 +2,8 @@ import {
   PreconditionFailedError,
   type ServiceContext,
 } from "@openstatus/services";
-import { incrWithTtl } from "@openstatus/upstash";
 
-import { redis } from "@/libs/clients";
+import { isOverHourlyBudget } from "./hourly-budget";
 
 const PER_HOUR = 30;
 
@@ -28,12 +27,8 @@ export async function assertCreateBudget(
   const { actor } = ctx;
   if (actor.type !== "mcp" || !BUDGETED_TOOLS.has(toolName)) return;
 
-  const [count] = await incrWithTtl(
-    redis,
-    [`ratelimit:mcp-create:${ctx.workspace.id}:${actor.keyId}`],
-    60 * 60,
-  );
-  if (count > PER_HOUR) {
+  const key = `ratelimit:mcp-create:${ctx.workspace.id}:${actor.keyId}`;
+  if (await isOverHourlyBudget(key, PER_HOUR)) {
     throw new PreconditionFailedError(
       `Create budget reached: this credential is capped at about ${PER_HOUR} creates per hour. Try again later.`,
     );
