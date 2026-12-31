@@ -27,6 +27,7 @@ export const MOCK_MONITORS: BetterstackMonitor[] = [
       request_body: "",
       expected_status_codes: [200],
       required_keyword: null,
+      port: null,
       follow_redirects: true,
       verify_ssl: true,
       regions: ["us", "eu"],
@@ -51,6 +52,7 @@ export const MOCK_MONITORS: BetterstackMonitor[] = [
       request_body: "",
       expected_status_codes: [],
       required_keyword: "Welcome",
+      port: null,
       follow_redirects: true,
       verify_ssl: true,
       regions: ["us", "eu", "as"],
@@ -75,6 +77,7 @@ export const MOCK_MONITORS: BetterstackMonitor[] = [
       request_body: "",
       expected_status_codes: [200, 301],
       required_keyword: null,
+      port: null,
       follow_redirects: false,
       verify_ssl: false,
       regions: ["us", "eu", "as", "au"],
@@ -85,6 +88,45 @@ export const MOCK_MONITORS: BetterstackMonitor[] = [
     },
   },
 ];
+
+// Not part of MOCK_MONITORS: variants for the checks above that the base
+// list does not cover (tcp port, keyword absence, contiguous status codes).
+export const MOCK_TCP_MONITOR: BetterstackMonitor = {
+  ...MOCK_MONITORS[0],
+  id: "1004",
+  attributes: {
+    ...MOCK_MONITORS[0].attributes,
+    url: "db.acmecorp.com",
+    pronounceable_name: "Database TCP",
+    monitor_type: "tcp",
+    request_timeout: 5000,
+    expected_status_codes: [],
+    port: "5432",
+  },
+};
+
+export const MOCK_KEYWORD_ABSENCE_MONITOR: BetterstackMonitor = {
+  ...MOCK_MONITORS[1],
+  id: "1005",
+  attributes: {
+    ...MOCK_MONITORS[1].attributes,
+    pronounceable_name: "No Error Banner",
+    monitor_type: "keyword_absence",
+    required_keyword: "error",
+  },
+};
+
+export const MOCK_CONTIGUOUS_STATUS_MONITOR: BetterstackMonitor = {
+  ...MOCK_MONITORS[2],
+  id: "1006",
+  attributes: {
+    ...MOCK_MONITORS[2].attributes,
+    pronounceable_name: "Any Success",
+    expected_status_codes: [200, 201, 202],
+    status: "up",
+    paused_at: null,
+  },
+};
 
 export const MOCK_MONITOR_GROUPS: BetterstackMonitorGroup[] = [
   {

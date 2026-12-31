@@ -4,6 +4,7 @@ import type {
   PhaseResult,
   ResourceResult,
 } from "../../types";
+import { mapAssertions } from "./assertions";
 import { createBetterstackClient } from "./client";
 import {
   mapIncidentToStatusReport,
@@ -60,15 +61,29 @@ export function createBetterstackProvider(): ImportProvider<BetterstackImportCon
         resourceIdToMonitorSourceId.set(m.id, m.id);
       }
 
-      const monitorResources: ResourceResult[] = monitors.map((m) => ({
-        sourceId: m.id,
-        name: m.attributes.pronounceable_name,
-        status: "created" as const,
-        data: {
-          ...mapMonitor(m, config.workspaceId),
-          sourceMonitorGroupId: m.attributes.monitor_group_id,
-        },
-      }));
+      const missingAssertions: string[] = [];
+      const monitorResources: ResourceResult[] = monitors.map((m) => {
+        const { unsupported } = mapAssertions(m);
+        if (unsupported.length > 0) {
+          missingAssertions.push(
+            `"${m.attributes.pronounceable_name}" (${unsupported.join(", ")})`,
+          );
+        }
+        return {
+          sourceId: m.id,
+          name: m.attributes.pronounceable_name,
+          status: "created" as const,
+          data: {
+            ...mapMonitor(m, config.workspaceId),
+            sourceMonitorGroupId: m.attributes.monitor_group_id,
+          },
+        };
+      });
+      if (missingAssertions.length > 0) {
+        errors.push(
+          `Some Better Stack checks have no OpenStatus equivalent and won't be imported: ${missingAssertions.join(", ")}.`,
+        );
+      }
       phases.push({
         phase: "monitors",
         status: "completed",

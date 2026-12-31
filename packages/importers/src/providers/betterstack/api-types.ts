@@ -32,6 +32,11 @@ export const BetterstackMonitorSchema = z.object({
       .nullish()
       .transform((v) => v ?? []),
     required_keyword: z.string().nullable().default(null),
+    // Host-only monitors (tcp/udp/...) carry the port separately from `url`.
+    port: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v) => (v != null ? String(v) : null)),
     follow_redirects: z
       .boolean()
       .nullish()
