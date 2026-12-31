@@ -44,6 +44,7 @@ describe("Grafana OnCall sendEscalation", () => {
     expect(body.alert_uid).toBe("escalation_run:42:notify-primary");
     expect(body.state).toBe("alerting");
     expect(body.title).toBe("DB latency spike");
+    expect(body.link_to_upstream_details).toBe("https://app.openstatus.dev/");
   });
 
   test("throws an error containing the HTTP status on non-2xx responses", async () => {

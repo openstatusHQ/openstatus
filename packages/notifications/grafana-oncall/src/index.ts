@@ -1,6 +1,7 @@
-import type {
-  EscalationNotificationContext,
-  NotificationContext,
+import {
+  type EscalationNotificationContext,
+  monitorDashboardUrl,
+  type NotificationContext,
 } from "@openstatus/notification-base";
 import { safeFetch } from "@openstatus/utils";
 
@@ -22,7 +23,7 @@ export const sendAlert = async ({
     title: `${name} is down`,
     message: message || `Status code: ${statusCode}`,
     state: "alerting",
-    link_to_upstream_details: `https://www.openstatus.dev/app/${monitor.id}/overview`,
+    link_to_upstream_details: monitorDashboardUrl(monitor),
   });
 
   const res = await safeFetch(config.webhookUrl, {
@@ -56,7 +57,7 @@ export const sendDegraded = async ({
     title: `${name} is degraded`,
     message: message || `Status code: ${statusCode}`,
     state: "alerting",
-    link_to_upstream_details: `https://www.openstatus.dev/app/${monitor.id}/overview`,
+    link_to_upstream_details: monitorDashboardUrl(monitor),
   });
 
   const res = await safeFetch(config.webhookUrl, {
@@ -90,7 +91,7 @@ export const sendRecovery = async ({
     title: `${name} has recovered`,
     message: message || `Status code: ${statusCode}`,
     state: "ok",
-    link_to_upstream_details: `https://www.openstatus.dev/app/${monitor.id}/overview`,
+    link_to_upstream_details: monitorDashboardUrl(monitor),
   });
 
   const res = await safeFetch(config.webhookUrl, {
@@ -152,7 +153,7 @@ export const sendEscalation = async (
     title: ctx.title,
     message: ctx.message,
     state: "alerting",
-    link_to_upstream_details: "https://www.openstatus.dev/app/",
+    link_to_upstream_details: "https://app.openstatus.dev/",
   });
 
   const res = await safeFetch(config.webhookUrl, {

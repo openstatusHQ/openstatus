@@ -77,7 +77,7 @@ describe("Grafana OnCall Notifications", () => {
     expect(body.message).toBe("Something went wrong");
     expect(body.state).toBe("alerting");
     expect(body.link_to_upstream_details).toBe(
-      "https://www.openstatus.dev/app/monitor-1/overview",
+      "https://app.openstatus.dev/monitors/monitor-1",
     );
   });
 
@@ -127,6 +127,9 @@ describe("Grafana OnCall Notifications", () => {
     expect(body.title).toBe("API Health Check is degraded");
     expect(body.message).toBe("Service degraded");
     expect(body.state).toBe("alerting");
+    expect(body.link_to_upstream_details).toBe(
+      "https://app.openstatus.dev/monitors/monitor-1",
+    );
   });
 
   test("Send Recovery", async () => {
@@ -155,6 +158,9 @@ describe("Grafana OnCall Notifications", () => {
     expect(body.title).toBe("API Health Check has recovered");
     expect(body.message).toBe("Service recovered");
     expect(body.state).toBe("ok");
+    expect(body.link_to_upstream_details).toBe(
+      "https://app.openstatus.dev/monitors/monitor-1",
+    );
   });
 
   test("Send Test", async () => {
