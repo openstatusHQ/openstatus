@@ -80,9 +80,13 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
 
   async updateDraft(req, ctx) {
     try {
-      if (req.inputJson === undefined && req.expiresAt === undefined) {
+      if (
+        req.inputJson === undefined &&
+        req.expiresAt === undefined &&
+        req.subjectReviewed !== true
+      ) {
         throw new ConnectError(
-          "Send input_json, expires_at or both",
+          "Send input_json, expires_at or subject_reviewed",
           Code.InvalidArgument,
         );
       }
@@ -105,6 +109,7 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
                     ),
                 )
               : undefined,
+          subjectReviewed: req.subjectReviewed,
         },
       });
       return { draft: draftToProto(row) };
@@ -129,7 +134,7 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
     try {
       const published = await publishDraft({
         ctx: toServiceCtx(getRpcContext(ctx)),
-        input: { id: parseDraftId(req.id) },
+        input: { id: parseDraftId(req.id), version: req.version },
       });
       return { draft: draftToProto(published.draft) };
     } catch (err) {

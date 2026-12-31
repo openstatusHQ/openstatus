@@ -26,6 +26,8 @@ export type DraftView = Draft & {
   expired: boolean;
   /** Title and text from the stored input; null when the verb is no longer registered. */
   summary: DraftSummary | null;
+  /** Names this version of the draft; it changes with every edit. */
+  version: string;
 };
 
 export function isExpired(row: Draft, now = new Date()): boolean {
@@ -39,7 +41,12 @@ export function toDraftView(row: Draft, now = new Date()): DraftView {
     const parsed = registration.schema.safeParse(row.input);
     if (parsed.success) summary = registration.summarize(parsed.data);
   }
-  return { ...row, expired: isExpired(row, now), summary };
+  return {
+    ...row,
+    expired: isExpired(row, now),
+    summary,
+    version: draftVersionOf(row),
+  };
 }
 
 /**

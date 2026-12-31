@@ -113,7 +113,7 @@ export async function listDrafts(args: {
 export type DraftDetail = DraftWithRelations & {
   /**
    * Pending, and the row it acts on changed (or was deleted) after the draft
-   * was saved: publishing is refused until the draft is saved again.
+   * was saved: publishing is refused until a reviewer confirms it still fits.
    */
   stale: boolean;
 };

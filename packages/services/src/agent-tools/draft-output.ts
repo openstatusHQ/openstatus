@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { DraftView } from "../draft";
-import { draftVersionOf } from "../draft/internal";
 import { dashboardUrl } from "./urls";
 
 /** Where a person reviews, edits and publishes a draft. */
@@ -37,7 +36,7 @@ export function toDraftToolOutput(draft: DraftView): DraftToolOutput {
     title: draft.summary?.title ?? draft.verb,
     text: draft.summary?.text ?? "",
     expiresAt: draft.expiresAt.toISOString(),
-    version: draftVersionOf(draft),
+    version: draft.version,
     url: draftUrl(draft.id),
     note:
       draft.status === "pending"

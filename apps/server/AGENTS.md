@@ -37,6 +37,8 @@ every surface here answers both:
   Publish click on another version redraws the card instead of publishing.
   A draft a turn saved and showed no card for is discarded when the turn ends.
   A turn's `update_draft` redraws the card the draft has in that thread.
+  Every redraw is drawn from the stored row, with all its fields, and the
+  version is recorded only after Slack accepted the card.
 - **V1** is untouched: it requires `write` and runs the verbs directly.
 
 ## Route config

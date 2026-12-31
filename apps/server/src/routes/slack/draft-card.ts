@@ -17,15 +17,12 @@ import { type ModalView, WebClient } from "@slack/web-api";
 
 import {
   type Block,
-  buildConfirmationBlocks,
   buildLinkAccountBlocks,
   buildPlainDraftBlocks,
-  getConfirmationText,
   LINK_ACCOUNT_TEXT,
   type ParsedDraftCardAction,
 } from "./blocks";
 import type { SlackConfig } from "./config";
-import { makeRefResolvers } from "./confirmation-card";
 import {
   consume,
   findByThread,
@@ -37,7 +34,7 @@ import type {
   ViewSubmissionPayload,
   ViewSubmissionResponse,
 } from "./incident-modal";
-import { getRegistryTool, loadChangeLines } from "./registry-runner";
+import { getRegistryTool } from "./registry-runner";
 import {
   linkAccountUrl,
   planRequiredMessage,
@@ -278,6 +275,8 @@ export async function processDraftCardClick(
         id: parsed.draftId,
         // The button is the publisher's notify choice.
         notify: takesNotify ? parsed.kind === "notify" : undefined,
+        // checked again in the publish transaction
+        version: pending?.payload.draftVersion,
       },
     });
     // The next draft of the same kind in this thread gets a card of its own.
@@ -319,14 +318,44 @@ export async function processDraftCardClick(
   }
 }
 
-/** Draws a card from the draft row itself. */
+// `notify` is the button's choice, not the stored suggestion.
+const SHOWN_AS_TEXT = new Set(["title", "message", "notify"]);
+// Slack refuses a section over 3000 characters, and a refused redraw can never be approved.
+const CARD_TEXT_MAX = 2600;
+
+/** Every other stored field, one per line: what Publish sends. */
+function fieldLines(input: Record<string, unknown>): string {
+  return Object.entries(input)
+    .filter(([key, value]) => !SHOWN_AS_TEXT.has(key) && value != null)
+    .map(([key, value]) => {
+      const label = key.replace(/([A-Z])/g, " $1").toLowerCase();
+      const shown =
+        typeof value === "object" ? JSON.stringify(value) : String(value);
+      return `${label}: ${shown}`;
+    })
+    .join("\n");
+}
+
+/** The message and the field lines; the message is cut, never the fields. */
+function cardText(current: DraftView, title: string): string {
+  const fields = fieldLines(current.input).slice(0, CARD_TEXT_MAX / 2);
+  const room = CARD_TEXT_MAX - title.length - fields.length;
+  const text = current.summary?.text ?? "";
+  const shown =
+    text.length > room
+      ? `${text.slice(0, Math.max(room, 0))}… (cut here: read the rest in the dashboard before publishing)`
+      : text;
+  return [shown, fields].filter(Boolean).join("\n\n");
+}
+
+/** Draws a card from the draft row itself, so it shows all that Publish sends. */
 async function drawFromRow(args: {
   slack: WebClient;
   channelId: string;
   messageTs: string;
   pendingId: string;
   current: DraftView;
-  tool: AnyAgentTool;
+  tool: AnyAgentTool | undefined;
 }): Promise<void> {
   const { current } = args;
   const title = current.summary?.title ?? "Draft";
@@ -337,13 +366,13 @@ async function drawFromRow(args: {
     blocks: buildPlainDraftBlocks({
       pendingId: args.pendingId,
       title,
-      text: current.summary?.text ?? "",
+      text: cardText(current, title),
       draft: {
         id: current.id,
         url: draftUrl(current.id),
         expiresAt: current.expiresAt,
       },
-      flag: args.tool.approval?.extraFlags?.[0],
+      flag: args.tool?.approval?.extraFlags?.[0],
     }),
   });
 }
@@ -367,21 +396,19 @@ async function showCurrentVersion(args: {
 }): Promise<void> {
   const { click, pending, current, tool, slack } = args;
   const payload = cardPayload(tool, current);
-  let pendingId: string;
-  if (pending) {
-    pendingId = pending.id;
-    await replace(pending.id, payload);
-  } else {
-    pendingId = await store({
+  // The version is recorded only once Slack shows it: a failed redraw leaves
+  // the old card unapproved for the new content.
+  const pendingId =
+    pending?.id ??
+    (await store({
       workspaceId: args.workspaceId,
       teamId: args.teamId,
       channelId: click.channel.id,
       threadTs: click.message.thread_ts ?? click.message.ts,
       messageTs: click.message.ts,
       userId: click.user.id,
-      payload,
-    });
-  }
+      payload: { ...payload, draftVersion: undefined },
+    }));
   await drawFromRow({
     slack,
     channelId: click.channel.id,
@@ -390,6 +417,7 @@ async function showCurrentVersion(args: {
     current,
     tool,
   });
+  await replace(pendingId, payload);
   await slack.chat.postEphemeral({
     channel: click.channel.id,
     user: click.user.id,
@@ -416,7 +444,6 @@ export async function redrawThreadCard(args: {
   const payload = cardPayload(tool, current);
   const pending = await findByThread(args.threadTs, payload);
   if (!pending || pending.payload.draftId !== current.id) return false;
-  await replace(pending.id, payload);
   await drawFromRow({
     slack: args.slack,
     channelId: pending.channelId,
@@ -425,6 +452,7 @@ export async function redrawThreadCard(args: {
     current,
     tool,
   });
+  await replace(pending.id, payload);
   return true;
 }
 
@@ -596,7 +624,7 @@ export async function submitDraftEdit(
     return fail(error.message);
   }
 
-  await redrawCard({ meta, saved, edits, ctx, slack }).catch((error) =>
+  await redrawCard({ meta, saved, slack }).catch((error) =>
     logger.warn("slack draft card not redrawn after an edit", {
       error,
       draftId: meta.draftId,
@@ -605,68 +633,28 @@ export async function submitDraftEdit(
   return null;
 }
 
+/** After the Edit form: the card is drawn from the saved row, not from what it showed before. */
 async function redrawCard(args: {
   meta: EditMeta;
   saved: DraftView;
-  edits: Record<string, string>;
-  ctx: ServiceContext;
   slack: WebClient;
 }): Promise<void> {
-  const { meta, saved, edits, ctx, slack } = args;
-  const draft = {
-    id: saved.id,
-    url: draftUrl(saved.id),
-    expiresAt: saved.expiresAt,
-  };
+  const { meta, saved, slack } = args;
   const pending = await get(meta.pendingId);
-  const tool =
-    (pending ? getRegistryTool(pending.payload.toolName) : undefined) ??
-    toolForVerb(saved.verb);
-
-  const draftVersion = draftVersionOf(saved);
-  if (!pending || !tool?.approval) {
-    if (pending)
-      await replace(meta.pendingId, { ...pending.payload, draftVersion });
-    const title = saved.summary?.title ?? "Draft";
-    await slack.chat.update({
-      channel: meta.channelId,
-      ts: meta.messageTs,
-      text: title,
-      blocks: buildPlainDraftBlocks({
-        pendingId: meta.pendingId,
-        title,
-        text: saved.summary?.text ?? "",
-        draft,
-        flag: tool?.approval?.extraFlags?.[0],
-      }),
+  const tool = toolForVerb(saved.verb);
+  await drawFromRow({
+    slack,
+    channelId: meta.channelId,
+    messageTs: meta.messageTs,
+    pendingId: meta.pendingId,
+    current: saved,
+    tool,
+  });
+  if (pending) {
+    await replace(meta.pendingId, {
+      ...pending.payload,
+      input: saved.input,
+      draftVersion: saved.version,
     });
-    return;
   }
-
-  // The card shows the tool's input, which names these fields as the verb does.
-  const shown =
-    typeof pending.payload.input === "object" && pending.payload.input !== null
-      ? { ...pending.payload.input, ...edits }
-      : edits;
-  await replace(meta.pendingId, {
-    ...pending.payload,
-    input: shown,
-    draftVersion,
-  });
-  const displayInput = tool.approval.prepareDraftInput
-    ? await tool.approval.prepareDraftInput({ ctx, input: shown })
-    : shown;
-  await slack.chat.update({
-    channel: meta.channelId,
-    ts: meta.messageTs,
-    text: getConfirmationText({ tool, input: displayInput }),
-    blocks: await buildConfirmationBlocks({
-      actionId: meta.pendingId,
-      tool,
-      input: displayInput,
-      changeLines: await loadChangeLines(tool, ctx, shown),
-      resolvers: makeRefResolvers(ctx.workspace.id),
-      draft,
-    }),
-  });
 }

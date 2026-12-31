@@ -124,22 +124,31 @@ export function Client({ id }: { id: number }) {
     setTitle(null);
     setMessage(null);
   };
-  // Saving also tells the server the row was reviewed as it is now.
-  const save = () =>
+  // `reviewed`: the stale note was on screen, and the draft still fits the row.
+  const save = (reviewed = false) =>
     update
-      .mutateAsync({ id, input: nextInput() })
+      .mutateAsync({
+        id,
+        input: nextInput(),
+        subjectReviewed: reviewed || undefined,
+      })
       .then(reset)
       .then(() => toast.success("Draft saved"))
       .catch((error) => toast.error(errorMessage(error)));
   // What is on screen is what goes out: unsaved edits are saved first.
   const publishNow = async () => {
     try {
+      // The version on screen goes with the publish: an edit made elsewhere
+      // since is refused, and so is a row that changed since.
+      let version = draft.version;
       if (dirty) {
-        await update.mutateAsync({ id, input: nextInput() });
+        const saved = await update.mutateAsync({ id, input: nextInput() });
+        if (saved) version = saved.version;
         reset();
       }
       const result = await publish.mutateAsync({
         id,
+        version,
         notify: draftCanNotify(draft.verb) ? willNotify : undefined,
       });
       toast.success(
@@ -272,8 +281,11 @@ export function Client({ id }: { id: number }) {
               {target
                 ? `${target.label} changed after this draft was saved.`
                 : "What this draft acts on changed after it was saved."}{" "}
-              Check that the draft still fits, then save it again.
-              <NoteButton disabled={isPending || invalid} onClick={save}>
+              Check that the draft still fits, then confirm.
+              <NoteButton
+                disabled={isPending || invalid}
+                onClick={() => save(true)}
+              >
                 Still fits, save
               </NoteButton>
             </Note>
@@ -306,7 +318,7 @@ export function Client({ id }: { id: number }) {
                       canSave={dirty && !invalid}
                       canPublish={!draft.expired && !draft.stale && !invalid}
                       willNotify={willNotify}
-                      onSave={save}
+                      onSave={() => save()}
                       onPublish={publishNow}
                       onDiscard={() =>
                         discard
@@ -331,7 +343,7 @@ export function Client({ id }: { id: number }) {
                     canSave={dirty}
                     canPublish={!draft.expired && !draft.stale}
                     willNotify={false}
-                    onSave={save}
+                    onSave={() => save()}
                     onPublish={publishNow}
                     onDiscard={() =>
                       discard

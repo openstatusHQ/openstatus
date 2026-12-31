@@ -153,10 +153,20 @@ const UpdateDraftInputShape = z
       .describe(
         "Until when the draft may be published, ISO 8601. In the future, and at most 30 days after the draft was saved.",
       ),
+    subjectReviewed: z
+      .boolean()
+      .optional()
+      .describe(
+        "true = the row this draft acts on changed after the draft was saved, you read that row as it is now, and the draft still fits. Restarts the stale check so the draft can be published. Needs write access, and is refused in a chat or Slack turn: a person confirms it in the dashboard.",
+      ),
   })
-  .refine((v) => v.input !== undefined || v.expiresAt !== undefined, {
-    error: "Send input, expiresAt or both.",
-  });
+  .refine(
+    (v) =>
+      v.input !== undefined ||
+      v.expiresAt !== undefined ||
+      v.subjectReviewed === true,
+    { error: "Send input, expiresAt or subjectReviewed." },
+  );
 
 export const updateDraftTool: AgentTool<
   z.infer<typeof UpdateDraftInputShape>,
@@ -164,7 +174,7 @@ export const updateDraftTool: AgentTool<
 > = {
   name: "update_draft",
   description:
-    "Edit a pending draft: replace its stored input (read it with `get_draft` first and send all of it), or set until when it may be published. Nothing becomes public; the draft stays a draft. Saving an edit restarts the stale check, so use it after reviewing a draft whose row changed. Audit-logged.",
+    "Edit a pending draft: replace its stored input (read it with `get_draft` first and send all of it), or set until when it may be published. Nothing becomes public; the draft stays a draft. An edit does not restart the stale check; `subjectReviewed` does. Audit-logged.",
   scope: "incidents:draft",
   destructive: false,
   inputSchema: UpdateDraftInputShape,
@@ -176,6 +186,7 @@ export const updateDraftTool: AgentTool<
         id: input.draftId,
         input: input.input,
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : undefined,
+        subjectReviewed: input.subjectReviewed,
       },
     });
     return toDraftToolOutput(row);
@@ -216,6 +227,13 @@ const PublishDraftInputShape = z.object({
     .describe(
       "Whether to notify subscribers of this draft's change. Left out, the suggestion stored in the draft stands. No retroactive notify.",
     ),
+  version: z
+    .string()
+    .max(64)
+    .optional()
+    .describe(
+      "The `version` of the draft you read with `get_draft`. Publishing is refused when the draft was edited since.",
+    ),
 });
 
 const PublishDraftOutput = z.object({
@@ -237,7 +255,7 @@ export const publishDraftTool: AgentTool<
 > = {
   name: "publish_draft",
   description:
-    "Publish a pending draft: make the change it holds, exactly as the write call would have. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Needs write access; a credential with draft access cannot call it. Refused when the draft has expired or when the row it acts on changed after the draft was saved: read it again with `get_draft`, save it with `update_draft`, then publish.",
+    "Publish a pending draft: make the change it holds, exactly as the write call would have. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Needs write access; a credential with draft access cannot call it. Refused when the draft has expired, when it was edited after the `version` you pass, or when the row it acts on changed after the draft was saved: read that row and the draft again, call `update_draft` with `subjectReviewed: true` if the draft still fits, then publish.",
   scope: "incidents:write",
   destructive: true,
   agentTurn: false,
@@ -253,7 +271,11 @@ export const publishDraftTool: AgentTool<
   async run({ ctx, input }) {
     const published = await publishDraft({
       ctx,
-      input: { id: input.draftId, notify: input.notify },
+      input: {
+        id: input.draftId,
+        notify: input.notify,
+        version: input.version,
+      },
     });
     return {
       draft: toDraftToolOutput(published.draft),

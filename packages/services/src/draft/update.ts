@@ -7,7 +7,7 @@ import {
   tryGetActorUserId,
   withTransaction,
 } from "../context";
-import { ConflictError } from "../errors";
+import { ConflictError, ForbiddenError } from "../errors";
 import {
   type DraftView,
   assertExpiresAt,
@@ -23,8 +23,8 @@ import { UpdateDraftInput } from "./schemas";
 
 /**
  * Edit a pending draft: replace its stored input, set or extend its expiry.
- * Saving an edit means the editor has seen the subject as it is now, so the
- * stale check starts over. The audit log keeps every version of the input.
+ * The stale check starts over only with `subjectReviewed`: an edit alone does
+ * not say the editor saw the row as it is now.
  */
 // oxlint-disable-next-line openstatus/services-mutation-guards -- audited through emitDraftChanged, which writes the audit row and the event of every draft row it changes
 export async function updateDraft(args: {
@@ -34,12 +34,22 @@ export async function updateDraft(args: {
   const { ctx } = args;
   requireScope(ctx, "any");
   const input = UpdateDraftInput.parse(args.input);
+  // The person who publishes relies on the stale check; a model does not clear it.
+  if (input.subjectReviewed && ctx.via === "agent") {
+    throw new ForbiddenError(
+      "An agent turn cannot confirm that a draft still fits a changed row. A person does, in the dashboard.",
+    );
+  }
   const actorUserId = tryGetActorUserId(ctx.actor);
 
   return withTransaction(ctx, async (tx) => {
     const row = await getDraftInWorkspace(tx, ctx.workspace.id, input.id);
     const registration = getRegistration(row.verb);
     requireGroupScope(ctx, registration.group, "draft");
+    // clearing the stale check is half of publishing: it takes the same scope
+    if (input.subjectReviewed) {
+      requireGroupScope(ctx, registration.group, "write");
+    }
     if (row.status !== "pending") {
       throw new ConflictError(`Draft ${row.id} is already ${row.status}.`);
     }
@@ -73,7 +83,7 @@ export async function updateDraft(args: {
           `The ${subject.type.replace("_", " ")} this draft acts on was deleted. Discard the draft.`,
         );
       }
-      values.subjectUpdatedAt = version;
+      if (input.subjectReviewed) values.subjectUpdatedAt = version;
     }
     if (input.expiresAt !== undefined) {
       assertExpiresAt(input.expiresAt, row.createdAt, now);

@@ -11,6 +11,7 @@ import {
 import { ConflictError, ForbiddenError, ServiceError } from "../errors";
 import {
   type DraftView,
+  draftVersionOf,
   emitDraftChanged,
   getDraftInWorkspace,
   getRegistration,
@@ -48,6 +49,13 @@ export async function publishDraft(args: {
 
   return withTransaction(ctx, async (tx) => {
     const row = await getDraftInWorkspace(tx, ctx.workspace.id, input.id);
+    // In the transaction: an edit that lands after the publisher's screen was
+    // drawn is refused here, whatever the surface checked before.
+    if (input.version !== undefined && input.version !== draftVersionOf(row)) {
+      throw new ConflictError(
+        `Draft ${row.id} was edited after you opened it. Review it again before publishing.`,
+      );
+    }
     return publishOne(tx, ctx, row, input.notify);
   });
 }
@@ -96,7 +104,7 @@ async function publishOne(
       row.subjectUpdatedAt.getTime() !== version.getTime()
     ) {
       throw new ConflictError(
-        `The ${subject.type.replace("_", " ")} changed after this draft was saved. Review the draft and save it again.`,
+        `The ${subject.type.replace("_", " ")} changed after this draft was saved. Review the draft and confirm it still fits.`,
       );
     }
     stored = { ...stored, [subject.field]: subjectId };

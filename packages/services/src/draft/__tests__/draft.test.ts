@@ -360,13 +360,40 @@ function describeDraftable<I>(name: string, c: Case<I>) {
             input: { id: drafted.draft.id },
           });
           expect(stale.stale).toBe(true);
-          // saving the draft again acknowledges the change
+          // an edit or a later expiry does not say the row was seen
           await updateDraft({
             ctx: on(userCtx, tx),
             input: {
               id: drafted.draft.id,
+              input: stale.input,
               expiresAt: new Date(Date.now() + 60 * 60 * 1000),
             },
+          });
+          expect(
+            (
+              await getDraft({
+                ctx: on(userCtx, tx),
+                input: { id: drafted.draft.id },
+              })
+            ).stale,
+          ).toBe(true);
+          // a model cannot say so for the person who publishes
+          await expect(
+            updateDraft({
+              ctx: { ...on(userCtx, tx), via: "agent" },
+              input: { id: drafted.draft.id, subjectReviewed: true },
+            }),
+          ).rejects.toThrow(ForbiddenError);
+          // nor can a credential that may not publish
+          await expect(
+            updateDraft({
+              ctx: on(draftKeyCtx, tx),
+              input: { id: drafted.draft.id, subjectReviewed: true },
+            }),
+          ).rejects.toThrow(ForbiddenError);
+          await updateDraft({
+            ctx: on(userCtx, tx),
+            input: { id: drafted.draft.id, subjectReviewed: true },
           });
           const saved = await getDraft({
             ctx: on(userCtx, tx),
@@ -720,6 +747,42 @@ describe("an expired draft", () => {
       const published = await publishDraft({
         ctx: on(userCtx, tx),
         input: { id: saved.draft.id },
+      });
+      expect(published.draft.status).toBe("published");
+    });
+  });
+});
+
+describe("publishing the version that was reviewed", () => {
+  test("a draft edited after the publisher read it is refused, then published as read again", async () => {
+    await withTestTransaction(async (tx) => {
+      const saved = await createStatusReport({
+        ctx: on(draftKeyCtx, tx),
+        input: reportInput(),
+      });
+      if (saved.state !== "draft") throw new Error("expected a draft");
+      const read = await getDraft({
+        ctx: on(userCtx, tx),
+        input: { id: saved.draft.id },
+      });
+      const edited = await updateDraft({
+        ctx: on(draftKeyCtx, tx),
+        input: {
+          id: saved.draft.id,
+          input: { ...read.input, message: "Rewritten since." },
+        },
+      });
+      expect(edited.version).not.toBe(read.version);
+
+      await expect(
+        publishDraft({
+          ctx: on(userCtx, tx),
+          input: { id: saved.draft.id, version: read.version },
+        }),
+      ).rejects.toThrow(/edited after you opened it/);
+      const published = await publishDraft({
+        ctx: on(userCtx, tx),
+        input: { id: saved.draft.id, version: edited.version },
       });
       expect(published.draft.status).toBe("published");
     });

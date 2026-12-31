@@ -131,7 +131,8 @@ export function ChatDraftCard({
             disabled={isPending || draft.expired || draft.stale}
             onClick={() =>
               publish.mutate(
-                { id: draft.id },
+                // what this card shows; an edit since is refused, then refetched
+                { id: draft.id, version: draft.version },
                 {
                   onSuccess: (result) =>
                     toast.success(

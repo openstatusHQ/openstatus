@@ -532,6 +532,75 @@ describe("draft card clicks", () => {
     await db.delete(maintenance).where(eq(maintenance.id, row?.resultId ?? 0));
   });
 
+  test("a redrawn card shows every changed field, not only the text", async () => {
+    const saved = await draftInTurn();
+    // the dashboard changes the status and leaves title and message alone
+    await updateDraft({
+      ctx: personCtx,
+      input: {
+        id: saved.draftId,
+        input: {
+          ...(await draftRow(saved.draftId))?.input,
+          status: "identified",
+        },
+      },
+    });
+    await click("publish", saved.draftId);
+    expect((await draftRow(saved.draftId))?.status).toBe("pending");
+    expect(JSON.stringify(cardUpdate()?.args.blocks)).toContain(
+      "status: identified",
+    );
+  });
+
+  test("a redrawn card of a long draft stays within Slack's section limit", async () => {
+    const saved = await draftInTurn();
+    await updateDraft({
+      ctx: personCtx,
+      input: {
+        id: saved.draftId,
+        input: {
+          ...(await draftRow(saved.draftId))?.input,
+          message: "x".repeat(9000),
+        },
+      },
+    });
+    await click("publish", saved.draftId);
+    const blocks = cardUpdate()?.args.blocks as {
+      type: string;
+      text?: { text: string };
+    }[];
+    const section = blocks.find((b) => b.type === "section")?.text?.text ?? "";
+    expect(section.length).toBeLessThanOrEqual(3000);
+    expect(section).toContain("read the rest in the dashboard");
+    expect(section).toContain("status: investigating");
+  });
+
+  test("a redraw Slack refused leaves the new version unapproved", async () => {
+    const saved = await draftInTurn();
+    await updateDraft({
+      ctx: personCtx,
+      input: {
+        id: saved.draftId,
+        input: {
+          ...(await draftRow(saved.draftId))?.input,
+          message: "Never shown.",
+        },
+      },
+    });
+    slackTestState.updateOverride = () =>
+      Promise.reject(new Error("slack is down"));
+    await click("publish", saved.draftId);
+    slackTestState.updateOverride = null;
+    expect((await draftRow(saved.draftId))?.status).toBe("pending");
+
+    // the card still shows the old text: the next click redraws, not publishes
+    await click("publish", saved.draftId);
+    expect((await draftRow(saved.draftId))?.status).toBe("pending");
+    expect(JSON.stringify(cardUpdate()?.args.blocks)).toContain("Never shown.");
+    await click("publish", saved.draftId);
+    expect((await draftRow(saved.draftId))?.status).toBe("published");
+  });
+
   test("Publish & notify is the publisher's notify choice", async () => {
     const drafted = await draftInTurn();
     await click("notify", drafted.draftId);

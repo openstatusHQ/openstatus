@@ -46,7 +46,7 @@ The return value says which: `{ state: "published", result }` or
 | Verb | Scope | What it does |
 | --- | --- | --- |
 | `listDrafts`, `getDraft` | `<group>:draft` | a draft is unpublished text, which `read` does not cover |
-| `updateDraft` | `<group>:draft` | replaces the stored input or the expiry; restarts the stale check |
+| `updateDraft` | `<group>:draft` | replaces the stored input or the expiry; `subjectReviewed` restarts the stale check |
 | `discardDraft` | `<group>:draft` | discards it; nothing public existed |
 | `publishDraft` | `<group>:write` | runs the verb as the publisher; an agent turn is refused |
 | `announceDraftForReview` | `<group>:draft` | posts a link to the review screen in an open incident's Slack channel; see below |
@@ -61,9 +61,16 @@ The scopes themselves are in `docs/SCOPES.md`.
 - **Not expired.** Past `expiresAt` it is refused; `updateDraft` can extend
   it for seven more days. After that the sweep discards it.
 - **Not stale.** A draft of a verb that acts on an existing row records that
-  row's `updatedAt`. If the row changed since, publishing is refused until
-  the draft is saved again, which is the reviewer saying they have seen the
-  change.
+  row's `updatedAt` (second resolution). If the row changed since, publishing
+  is refused until `updateDraft` is called with `subjectReviewed`: the
+  reviewer was shown the change and says the draft still fits. An edit or a
+  later expiry alone does not clear it; it takes `<group>:write`, and an
+  agent turn cannot.
+- **The version that was read.** Every draft has a `version` that changes
+  with each edit. A surface sends the one it showed with `publishDraft`, and
+  a draft edited since is refused inside the publish transaction, so nobody
+  publishes text they did not see. The dashboard and Slack always send it;
+  for an API caller it is optional.
 - **Still valid.** The stored input is parsed again with the verb's schema.
 - **Notify.** The drafter's `notify` is a suggestion; the publisher's choice
   replaces it. Nothing is sent when a draft is saved.
@@ -92,7 +99,7 @@ one linked to the report the draft acts on.
 | --- | --- | --- |
 | Saved | `draft.create` | `draft.created` |
 | Edited, discarded, expired, published | `draft.update` | `draft.updated` |
-| Removed by the sweep, 30 days after it was published or discarded | `draft.delete` | `draft.deleted` |
+| Removed by the sweep, 30 days after its last change (published, discarded) | `draft.delete` | `draft.deleted` |
 
 Publishing also writes the audit row and the events of the verb itself.
 `docs/AUDIT_LOGS.md` and `docs/EVENTS.md` hold the tables.

@@ -46,6 +46,7 @@ export function draftToProto(row: DraftView): Draft {
     url: draftUrl(row.id),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    version: row.version,
   };
 }
 

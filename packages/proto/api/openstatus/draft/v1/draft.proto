@@ -70,4 +70,8 @@ message Draft {
 
   // Timestamp when the draft was last changed (RFC 3339 format).
   string updated_at = 17;
+
+  // Names this version of the draft; it changes with every edit. Send it to
+  // PublishDraft to publish only what was read.
+  string version = 18;
 }

@@ -26,10 +26,22 @@ export const UpdateDraftInput = z
     input: z.record(z.string(), z.unknown()).optional(),
     /** Set or extend the expiry, up to 30 days after the draft was created. */
     expiresAt: coercedDate.optional(),
+    /**
+     * The caller was shown that the row the draft acts on changed, and says
+     * the draft still fits: the stale check starts over from the row as it is.
+     */
+    subjectReviewed: z.boolean().optional(),
   })
-  .refine((v) => v.input !== undefined || v.expiresAt !== undefined, {
-    message: "At least one of input and expiresAt must be provided.",
-  });
+  .refine(
+    (v) =>
+      v.input !== undefined ||
+      v.expiresAt !== undefined ||
+      v.subjectReviewed === true,
+    {
+      message:
+        "At least one of input, expiresAt and subjectReviewed must be provided.",
+    },
+  );
 export type UpdateDraftInput = z.infer<typeof UpdateDraftInput>;
 
 export const DiscardDraftInput = z.object({ id: z.number().int() });
@@ -42,5 +54,10 @@ export const PublishDraftInput = z.object({
    * suggestion in the stored input stands.
    */
   notify: z.boolean().optional(),
+  /**
+   * The `version` of the draft the publisher was shown. Publishing is refused
+   * when the draft was edited since, so nobody publishes what they did not see.
+   */
+  version: z.string().max(64).optional(),
 });
 export type PublishDraftInput = z.infer<typeof PublishDraftInput>;

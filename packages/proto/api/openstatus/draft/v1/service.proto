@@ -107,6 +107,10 @@ message UpdateDraftRequest {
   // Sets the expiry (RFC 3339 format): in the future, and at most 30 days
   // after the draft was saved.
   optional string expires_at = 3 [(buf.validate.field).string.pattern = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$"];
+
+  // The resource the draft acts on changed after the draft was saved, and the
+  // draft still fits it (optional). Restarts the stale check.
+  optional bool subject_reviewed = 4;
 }
 
 // UpdateDraftResponse is the response containing the edited draft.
@@ -131,6 +135,10 @@ message DiscardDraftResponse {
 message PublishDraftRequest {
   // ID of the draft to publish (required).
   string id = 1 [(buf.validate.field).string.min_len = 1];
+
+  // The version of the draft that was read (optional). Publishing is refused
+  // when the draft was edited since.
+  optional string version = 2 [(buf.validate.field).string.max_len = 64];
 }
 
 // PublishDraftResponse is the response containing the published draft.
