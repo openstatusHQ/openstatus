@@ -13,6 +13,7 @@ export {
 
 export {
   isRetryableDbError,
+  isTransientNetworkError,
   isTransientServerError,
   retryRead,
   withBusyRetry,
