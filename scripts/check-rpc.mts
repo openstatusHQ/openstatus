@@ -85,7 +85,12 @@ function protoMethods(): {
       /^message (\w+) \{(\}|[\s\S]*?^\})/gm,
     )) {
       const fields: Fields = new Map();
-      for (const field of message[2].matchAll(
+      // A nested message's or enum's members are not this message's fields.
+      const own = message[2].replace(
+        /^( +)(?:message|enum) \w+ \{[\s\S]*?^\1\}/gm,
+        "",
+      );
+      for (const field of own.matchAll(
         /^\s+((?:optional |repeated )?(?:map<[^>]+>|[\w.]+)) (\w+) = \d+/gm,
       )) {
         fields.set(field[2], field[1]);
