@@ -86,7 +86,7 @@ function protoMethods(): {
     )) {
       const fields: Fields = new Map();
       for (const field of message[2].matchAll(
-        /^ {2}((?:optional |repeated )?[\w.]+) (\w+) = \d+/gm,
+        /^\s+((?:optional |repeated )?(?:map<[^>]+>|[\w.]+)) (\w+) = \d+/gm,
       )) {
         fields.set(field[2], field[1]);
       }
