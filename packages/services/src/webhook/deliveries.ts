@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from "@openstatus/db";
+import { and, desc, eq, sql } from "@openstatus/db";
 import { event, webhookDelivery } from "@openstatus/db/src/schema";
 import { buildPayload } from "@openstatus/webhook";
 
@@ -20,13 +20,14 @@ export type WebhookDeliveryDetail = {
 };
 
 /**
- * One endpoint's deliveries, newest first. Pass the previous page's
- * `nextCursor` as `cursor`; it is `null` on the last page.
+ * One endpoint's deliveries, newest first. A delivery that lands between two
+ * requests shifts every offset by one, so a caller that appends pages sees the
+ * last row of one page again on the next.
  */
 export async function listWebhookDeliveries(args: {
   ctx: ServiceContext;
   input: ListWebhookDeliveriesInput;
-}): Promise<{ data: WebhookDeliveryListItem[]; nextCursor: number | null }> {
+}): Promise<{ data: WebhookDeliveryListItem[]; totalSize: number }> {
   const { ctx } = args;
   requireScope(ctx, "notifications:read");
   const input = ListWebhookDeliveriesInput.parse(args.input);
@@ -38,27 +39,31 @@ export async function listWebhookDeliveries(args: {
     workspaceId: ctx.workspace.id,
   });
 
+  const where = eq(webhookDelivery.endpointId, endpoint.id);
   const rows = await db
     .select({ delivery: webhookDelivery, eventType: event.type })
     .from(webhookDelivery)
     .innerJoin(event, eq(event.id, webhookDelivery.eventId))
-    .where(
-      and(
-        eq(webhookDelivery.endpointId, endpoint.id),
-        input.cursor !== undefined
-          ? lt(webhookDelivery.id, input.cursor)
-          : undefined,
-      ),
-    )
+    .where(where)
     .orderBy(desc(webhookDelivery.id))
-    .limit(input.limit + 1)
+    .limit(input.limit)
+    .offset(input.offset)
     .all();
 
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+  // A short page is the last page, so the count is only needed for a full one.
+  let totalSize = input.offset + rows.length;
+  if (rows.length === input.limit || (rows.length === 0 && input.offset > 0)) {
+    const countRow = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(webhookDelivery)
+      .where(where)
+      .get();
+    totalSize = countRow?.count ?? totalSize;
+  }
+
   return {
-    data: page.map((row) => ({ ...row.delivery, eventType: row.eventType })),
-    nextCursor: rows.length > input.limit && last ? last.delivery.id : null,
+    data: rows.map((row) => ({ ...row.delivery, eventType: row.eventType })),
+    totalSize,
   };
 }
 

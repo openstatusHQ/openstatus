@@ -185,6 +185,8 @@ export const ListHeartbeatPingsInput = z.object({
     .optional(),
   /** `timestamp` of the last row of the previous page, exclusive. */
   cursor: z.number().int().optional(),
+  /** Rows to skip; use it or `cursor`, not both. */
+  offset: z.number().int().min(0).optional(),
   limit: z.number().int().min(1).max(100).default(50),
 });
 export type ListHeartbeatPingsInput = z.input<typeof ListHeartbeatPingsInput>;

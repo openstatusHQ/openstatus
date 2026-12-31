@@ -28,17 +28,13 @@ export const eventServiceImpl: ServiceImpl<typeof EventService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           type: req.type as EventType,
-          cursor:
-            req.cursor !== undefined
-              ? parseId("cursor", req.cursor)
-              : undefined,
           limit: req.limit,
+          offset: req.offset,
         },
       });
       return {
         events: page.data.map(eventToProto),
-        nextCursor:
-          page.nextCursor !== null ? String(page.nextCursor) : undefined,
+        totalSize: page.totalSize,
       };
     } catch (err) {
       toConnectError(err);

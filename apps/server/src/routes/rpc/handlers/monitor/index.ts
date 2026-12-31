@@ -82,7 +82,6 @@ import {
   timeRangeToKey,
 } from "./converters";
 import {
-  cursorInvalidError,
   monitorIdInvalidError,
   monitorIdRequiredError,
   monitorInvalidDataError,
@@ -95,11 +94,7 @@ import {
   responseLogNotFoundError,
   responseLogsNotEnabledError,
 } from "./errors";
-import {
-  decodePingCursor,
-  encodePingCursor,
-  toHeartbeatPing,
-} from "./heartbeat-pings";
+import { toHeartbeatPing } from "./heartbeat-pings";
 import { checkMonitorConfigLimits } from "./limits";
 import {
   toHTTPResponseLogDetail,
@@ -1244,11 +1239,6 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
   async listMonitorHeartbeatPings(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
     const id = parseMonitorId(req.id);
-    const cursor =
-      req.cursor !== undefined ? decodePingCursor(req.cursor) : undefined;
-    if (cursor === null) {
-      throw cursorInvalidError();
-    }
     const kinds = req.kinds.flatMap((kind) => {
       const value = heartbeatPingKindToString(kind);
       return value ? [value] : [];
@@ -1266,18 +1256,15 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           toTimestamp:
             req.toTimestamp !== undefined ? Number(req.toTimestamp) : undefined,
           kinds: kinds.length ? kinds : undefined,
-          cursor,
           limit: req.limit ?? 50,
+          offset: req.offset ?? 0,
         },
       });
       return {
         $typeName:
           "openstatus.monitor.v1.ListMonitorHeartbeatPingsResponse" as const,
         pings: result.data.map((ping) => toHeartbeatPing(ping, id)),
-        nextCursor:
-          result.nextCursor !== null
-            ? encodePingCursor(result.nextCursor)
-            : undefined,
+        totalSize: result.totalSize ?? 0,
       } satisfies ListMonitorHeartbeatPingsResponse;
     } catch (err) {
       if (err instanceof NotFoundError) {

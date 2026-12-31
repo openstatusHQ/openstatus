@@ -196,10 +196,6 @@ function pingRow(overrides: Partial<HeartbeatPing> = {}): HeartbeatPing {
   };
 }
 
-function encodeCursor(timestamp: number) {
-  return Buffer.from(`v1:${timestamp}`).toString("base64url");
-}
-
 describe("MonitorService heartbeat next_due_at", () => {
   test("is unset before the first ping", async () => {
     const mon = await createHeartbeat("rpc-heartbeat-due-new");
@@ -309,22 +305,24 @@ describe("MonitorService.ListMonitorHeartbeatPings", () => {
         method: "GET",
       },
     ]);
-    expect(data.nextCursor).toBeUndefined();
+    expect(data.totalSize).toBe(2);
     expect(heartbeatPingMock.calls).toHaveLength(1);
     expect(heartbeatPingMock.calls[0]).toMatchObject({
       monitorId: mon.id,
       limit: 50,
+      offset: 0,
       kinds: undefined,
       cursor: undefined,
     });
   });
 
-  test("pages with an opaque cursor", async () => {
+  test("pages with limit and offset", async () => {
     const mon = await createHeartbeat("rpc-heartbeat-pings-page");
     const last = Date.now() - 60_000;
     heartbeatPingMock.rows = [
-      pingRow({ id: "a", timestamp: last + 1_000 }),
-      pingRow({ id: "b", timestamp: last }),
+      pingRow({ id: "a", timestamp: last + 2_000 }),
+      pingRow({ id: "b", timestamp: last + 1_000 }),
+      pingRow({ id: "c", timestamp: last }),
     ];
 
     const first = await connectRequest("ListMonitorHeartbeatPings", {
@@ -332,17 +330,34 @@ describe("MonitorService.ListMonitorHeartbeatPings", () => {
       limit: 2,
     });
     const firstData = await first.json();
-    expect(firstData.nextCursor).toBe(encodeCursor(last));
+    expect(firstData.pings.map((p: { id: string }) => p.id)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(firstData.totalSize).toBe(3);
 
-    heartbeatPingMock.rows = [];
     const second = await connectRequest("ListMonitorHeartbeatPings", {
       id: mon.id,
       limit: 2,
-      cursor: firstData.nextCursor,
+      offset: 2,
     });
-    expect(second.status).toBe(200);
-    expect((await second.json()).nextCursor).toBeUndefined();
-    expect(heartbeatPingMock.calls[1]?.cursor).toBe(last);
+    const secondData = await second.json();
+    expect(secondData.pings.map((p: { id: string }) => p.id)).toEqual(["c"]);
+    expect(secondData.totalSize).toBe(3);
+
+    // a page past the end has no row to carry the count, so it is read again
+    const past = await connectRequest("ListMonitorHeartbeatPings", {
+      id: mon.id,
+      limit: 2,
+      offset: 4,
+    });
+    const pastData = await past.json();
+    expect(pastData.pings ?? []).toEqual([]);
+    expect(pastData.totalSize).toBe(3);
+    expect(heartbeatPingMock.calls.at(-1)).toMatchObject({
+      offset: 0,
+      limit: 1,
+    });
   });
 
   test("passes the window and kinds to Tinybird", async () => {
@@ -400,16 +415,14 @@ describe("MonitorService.ListMonitorHeartbeatPings", () => {
     expect(heartbeatPingMock.calls).toEqual([]);
   });
 
-  test("rejects a cursor it did not issue", async () => {
-    const mon = await createHeartbeat("rpc-heartbeat-pings-cursor");
+  test("rejects a negative offset", async () => {
+    const mon = await createHeartbeat("rpc-heartbeat-pings-offset");
     const res = await connectRequest("ListMonitorHeartbeatPings", {
       id: mon.id,
-      cursor: "1767225600000",
+      offset: -1,
     });
     expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.code).toBe("invalid_argument");
-    expect(body.message).toContain("Invalid cursor");
+    expect((await res.json()).code).toBe("invalid_argument");
     expect(heartbeatPingMock.calls).toEqual([]);
   });
 

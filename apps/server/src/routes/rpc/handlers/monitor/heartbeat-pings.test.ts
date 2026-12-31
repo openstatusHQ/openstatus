@@ -2,11 +2,7 @@ import { HeartbeatPingKind } from "@openstatus/proto/monitor/v1";
 import { describe, expect, test } from "vitest";
 
 import { heartbeatPingKindToString } from "./converters";
-import {
-  decodePingCursor,
-  encodePingCursor,
-  toHeartbeatPing,
-} from "./heartbeat-pings";
+import { toHeartbeatPing } from "./heartbeat-pings";
 
 describe("toHeartbeatPing", () => {
   test("maps a full ping", () => {
@@ -69,28 +65,5 @@ describe("heartbeatPingKindToString", () => {
     );
     expect(heartbeatPingKindToString(HeartbeatPingKind.FAIL)).toBe("fail");
     expect(heartbeatPingKindToString(HeartbeatPingKind.UNSPECIFIED)).toBeNull();
-  });
-});
-
-describe("ping cursor", () => {
-  test("round-trips a timestamp", () => {
-    const cursor = encodePingCursor(1_767_225_600_000);
-    expect(cursor).toMatch(/^[\w-]+$/);
-    expect(decodePingCursor(cursor)).toBe(1_767_225_600_000);
-  });
-
-  test.each([
-    ["garbage", "not a cursor"],
-    ["a raw timestamp", "1767225600000"],
-    ["a wrong prefix", Buffer.from("v2:1").toString("base64url")],
-    ["a negative value", Buffer.from("v1:-5").toString("base64url")],
-    ["a fraction", Buffer.from("v1:1.5").toString("base64url")],
-    [
-      "an unsafe integer",
-      Buffer.from("v1:9999999999999999").toString("base64url"),
-    ],
-    ["an empty value", Buffer.from("v1:").toString("base64url")],
-  ])("rejects %s", (_, cursor) => {
-    expect(decodePingCursor(cursor)).toBeNull();
   });
 });

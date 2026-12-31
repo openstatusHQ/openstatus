@@ -117,7 +117,7 @@ describe("events", () => {
             createdAt: "2026-12-14T10:00:00.000Z",
           },
         ],
-        nextCursor: null,
+        pagination: { page: 1, perPage: 50, totalSize: 1, totalPages: 1 },
       }),
     );
     expect(refsOf(table.rows[0].cells.data)).toEqual(["Incident 12"]);

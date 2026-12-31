@@ -14,6 +14,20 @@ type Delivery =
 
 export const DELIVERIES_PAGE_SIZE = 25;
 
+/**
+ * The offset of the next page of deliveries: the rows loaded so far, until
+ * they reach the total. `offset` is the last page's param, unset on the first.
+ */
+export function nextDeliveriesOffset(
+  page: { data: unknown[]; totalSize: number } | undefined,
+  _pages: unknown,
+  offset: number | null | undefined,
+): number | undefined {
+  if (!page || page.data.length === 0) return undefined;
+  const next = (offset ?? 0) + page.data.length;
+  return next < page.totalSize ? next : undefined;
+}
+
 const resourceLabels: Record<string, string> = {
   status_report: "Status reports",
   status_report_update: "Status report updates",

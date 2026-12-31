@@ -6,6 +6,10 @@
  * `Get*`/`List*` method the proto does not mark `NO_SIDE_EFFECTS` (Connect
  * would otherwise serve it over GET).
  *
+ * Also holds every `List*` method to one pagination shape, because a shipped
+ * request or response field cannot change without breaking the protocol: see
+ * `listProblems`.
+ *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
  */
 
@@ -25,10 +29,45 @@ const UNSCOPED_SERVICES = ["openstatus.health.v1.HealthService"];
 
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 
-type Method = { key: string; read: boolean };
+// `List*` methods that shipped with another pagination shape and have
+// callers, so changing them breaks the protocol. Do not add to this list: a
+// new method has no callers yet, so give it limit/offset/total_size.
+const PAGINATION_EXCEPTIONS: Record<string, string> = {
+  "openstatus.monitor.v1.MonitorService/ListMonitorHTTPResponseLogs":
+    "pages by limit and offset, but returns a pagination message instead of total_size",
+};
 
-/** Every `service/method` in the public protos, and whether it only reads. */
-function protoMethods(): { services: Set<string>; methods: Method[] } {
+// Field names of the pagination styles this API does not use.
+const FOREIGN_PAGING_FIELDS = new Set([
+  "cursor",
+  "next_cursor",
+  "page_token",
+  "next_page_token",
+  "page",
+  "page_size",
+  "per_page",
+]);
+
+type Method = {
+  key: string;
+  read: boolean;
+  name: string;
+  request: string;
+  response: string;
+};
+
+/** A message's fields: name to its declaration, e.g. `optional int32`. */
+type Fields = Map<string, string>;
+
+/**
+ * Every `service/method` in the public protos and whether it only reads, and
+ * the fields of every top-level message by its full name.
+ */
+function protoMethods(): {
+  services: Set<string>;
+  methods: Method[];
+  messages: Map<string, Fields>;
+} {
   const files = execFileSync("git", ["ls-files", PROTO_DIR], {
     cwd: REPO_ROOT,
     encoding: "utf8",
@@ -37,24 +76,83 @@ function protoMethods(): { services: Set<string>; methods: Method[] } {
     .filter((f) => f.endsWith(".proto"));
   const services = new Set<string>();
   const methods: Method[] = [];
+  const messages = new Map<string, Fields>();
   for (const file of files) {
     const text = read(file);
     const pkg = /^package ([\w.]+);/m.exec(text)?.[1];
+    // A message is `message Name {}` or runs to the next `}` at line start.
+    for (const message of text.matchAll(
+      /^message (\w+) \{(\}|[\s\S]*?^\})/gm,
+    )) {
+      const fields: Fields = new Map();
+      // A nested message's or enum's members are not this message's fields.
+      const own = message[2].replace(
+        /^( +)(?:message|enum) \w+ \{[\s\S]*?^\1\}/gm,
+        "",
+      );
+      for (const field of own.matchAll(
+        /^\s+((?:optional |repeated )?(?:map<[^>]+>|[\w.]+)) (\w+) = \d+/gm,
+      )) {
+        fields.set(field[2], field[1]);
+      }
+      messages.set(`${pkg}.${message[1]}`, fields);
+    }
     for (const service of text.matchAll(/^service (\w+) \{([\s\S]*?)^\}/gm)) {
       const typeName = `${pkg}.${service[1]}`;
       services.add(typeName);
       // A method is `rpc Name(...) returns (...);` or the same with a `{ … }` body.
       for (const rpc of service[2].matchAll(
-        /rpc (\w+)\([^)]*\)\s*returns\s*\([^)]*\)\s*(;|\{[\s\S]*?\n  \})/g,
+        /rpc (\w+)\(([^)]*)\)\s*returns\s*\(([^)]*)\)\s*(;|\{[\s\S]*?\n  \})/g,
       )) {
+        // A type from another package is written with its package.
+        const full = (type: string) =>
+          type.includes(".") ? type.trim() : `${pkg}.${type.trim()}`;
         methods.push({
           key: `${typeName}/${rpc[1]}`,
-          read: rpc[2].includes("NO_SIDE_EFFECTS"),
+          read: rpc[4].includes("NO_SIDE_EFFECTS"),
+          name: rpc[1],
+          request: full(rpc[2]),
+          response: full(rpc[3]),
         });
       }
     }
   }
-  return { services, methods };
+  return { services, methods, messages };
+}
+
+/**
+ * What keeps a `List*` method from the one shape: no paging at all, or limit
+ * and offset in the request with the items and total_size in the response.
+ */
+function listProblems(request: Fields, response: Fields): string[] {
+  const found: string[] = [];
+  for (const name of [...request.keys(), ...response.keys()]) {
+    if (FOREIGN_PAGING_FIELDS.has(name)) {
+      found.push(`has ${name}; page with limit and offset`);
+    }
+  }
+  // A denylist of names misses the next variant (`has_more`, `next_offset`),
+  // so the response is held to what it may carry: the items and their count.
+  for (const [name, type] of response) {
+    if (type.startsWith("repeated ") || name === "total_size") continue;
+    if (FOREIGN_PAGING_FIELDS.has(name)) continue;
+    found.push(`response has ${name}; it carries the items and total_size`);
+  }
+  const limit = request.get("limit");
+  const offset = request.get("offset");
+  if (limit === undefined && offset === undefined) return found;
+  for (const [name, type] of [
+    ["limit", limit],
+    ["offset", offset],
+  ] as const) {
+    if (type !== "optional int32") {
+      found.push(`request needs \`optional int32 ${name}\``);
+    }
+  }
+  if (response.get("total_size") !== "int32") {
+    found.push("response needs `int32 total_size`");
+  }
+  return found;
 }
 
 /** The string keys of `export const <name> = { … };`. */
@@ -91,7 +189,7 @@ function same(label: string, actual: Set<string>, expected: Set<string>) {
   for (const name of stale) problems.push(`${label}: remove ${name}`);
 }
 
-const { services, methods } = protoMethods();
+const { services, methods, messages } = protoMethods();
 if (methods.length === 0)
   throw new Error(`No rpc methods found in ${PROTO_DIR}`);
 
@@ -153,8 +251,30 @@ for (const key of untracked) {
   }
 }
 
+const PAGINATION = "scripts/check-rpc.mts PAGINATION_EXCEPTIONS";
+for (const method of methods) {
+  if (!/^List[A-Z]/.test(method.name)) continue;
+  const request = messages.get(method.request);
+  const response = messages.get(method.response);
+  if (!request || !response) {
+    throw new Error(`${method.key}: request or response message not found`);
+  }
+  const found = listProblems(request, response);
+  if (method.key in PAGINATION_EXCEPTIONS) {
+    if (found.length === 0)
+      problems.push(`${PAGINATION}: remove ${method.key}`);
+    continue;
+  }
+  for (const problem of found) {
+    problems.push(`${method.key}: ${problem} (apps/server/AGENTS.md)`);
+  }
+}
+for (const key of Object.keys(PAGINATION_EXCEPTIONS)) {
+  if (!allMethods.has(key)) problems.push(`${PAGINATION}: remove ${key}`);
+}
+
 if (problems.length > 0) {
-  console.error("RPC maps are out of date:");
+  console.error("RPC maps or list methods are out of line:");
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
