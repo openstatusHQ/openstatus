@@ -21,7 +21,6 @@ import {
 } from "@/components/content/nav/sidebar-nav";
 import { NavGroup, NavGroupDefaultItem } from "@/components/nav/nav-group";
 import { NavMonitorsItem } from "@/components/nav/nav-monitors";
-import { NavOnCallItem } from "@/components/nav/nav-oncall";
 import { NavSearch } from "@/components/nav/nav-search";
 import { NavStatusPagesItem } from "@/components/nav/nav-status-pages";
 import { NavUser } from "@/components/nav/nav-user";
@@ -37,8 +36,6 @@ const SIDEBAR_KEYBOARD_SHORTCUT = "[";
 const PEEK_ITEMS = new Map<NavItem, React.ComponentType>([
   [NAV.monitors, NavMonitorsItem],
   [NAV.statusPages, NavStatusPagesItem],
-  // badge depends on the workspace feature flag
-  [NAV.onCall, NavOnCallItem],
 ]);
 
 export function AppSidebar(

@@ -99,14 +99,20 @@ export async function createSession(args: {
       redirect,
     );
   }
+  const allowedResources =
+    input.expectedResource === undefined
+      ? undefined
+      : Array.isArray(input.expectedResource)
+        ? input.expectedResource
+        : [input.expectedResource];
   if (
     input.resource !== undefined &&
-    input.expectedResource !== undefined &&
-    input.resource !== input.expectedResource
+    allowedResources !== undefined &&
+    !allowedResources.includes(input.resource)
   ) {
     throw new OAuthError(
       "invalid_target",
-      `resource must be ${input.expectedResource}`,
+      `resource must be one of ${allowedResources.join(", ")}`,
       redirect,
     );
   }

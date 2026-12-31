@@ -10,6 +10,8 @@ import { LimitExceededError } from "@openstatus/services";
 import {
   type VerifiedAccessToken,
   isAccessToken,
+  issuerFromEnv,
+  onCallMobileResource,
   verifyAccessToken,
 } from "@openstatus/services/oauth";
 import { TRPCError, initTRPC } from "@trpc/server";
@@ -439,10 +441,15 @@ const enforceMobileGrant = t.middleware(async (opts) => {
       message: "Missing or invalid access token",
     });
   }
-  if (!grant.mobile) {
+  // RFC 8707: the router is its own audience; only tokens issued for it pass.
+  // No legacy fallback: the mobile app is unshipped, so every mobile grant
+  // carries the resource (dynamic-registration clients that omit it are
+  // rejected instead of classified by their redirect URI).
+  if (grant.resource !== onCallMobileResource(issuerFromEnv())) {
     throw new TRPCError({
       code: "FORBIDDEN",
-      message: "Only mobile grants may call the on-call mobile router",
+      message:
+        "Only tokens issued for the on-call mobile resource may call this router",
     });
   }
 

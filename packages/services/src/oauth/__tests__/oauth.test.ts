@@ -35,7 +35,6 @@ import {
 import { removeMemberInWorkspace } from "../../member/internal";
 import type { Workspace } from "../../types";
 import { deleteAccount } from "../../user/delete";
-import { MOBILE_REDIRECT_URI } from "../constants";
 import { pkceChallenge, randomBase64Url, sha256Hex } from "../crypto";
 import { OAuthError } from "../errors";
 import {
@@ -53,6 +52,8 @@ import {
   verifyAccessToken,
 } from "../index";
 import { revokeGrantRows } from "../internal";
+import { issuerFromEnv } from "../issuer";
+import { onCallMobileResource } from "../metadata";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const REDIRECT = "http://localhost:8765/callback";
@@ -129,13 +130,17 @@ async function mintGrant(
     scope?: SettableScope[];
     now?: Date;
     redirectUri?: string;
+    resource?: string;
   },
 ) {
   const redirectUri = args.redirectUri ?? REDIRECT;
   const { id } = await start(
     tx,
     args.clientId,
-    { redirect_uri: redirectUri },
+    {
+      redirect_uri: redirectUri,
+      ...(args.resource ? { resource: args.resource } : {}),
+    },
     args.now,
   );
   const code = await consent(
@@ -152,6 +157,7 @@ async function mintGrant(
       code,
       codeVerifier: VERIFIER,
       redirectUri,
+      ...(args.resource ? { resource: args.resource } : {}),
     },
     db: tx,
     now: args.now,
@@ -938,54 +944,35 @@ describe("exchangeCode", () => {
 });
 
 describe("verifyAccessToken", () => {
-  test.each([
-    {
-      label: "the exact sole mobile callback",
-      redirectUris: [MOBILE_REDIRECT_URI],
-      expectedMobile: true,
-    },
-    {
-      label: "an ordinary client callback",
-      redirectUris: [REDIRECT],
-      expectedMobile: false,
-    },
-    {
-      label: "the mobile callback plus another URI",
-      redirectUris: [MOBILE_REDIRECT_URI, REDIRECT],
-      expectedMobile: false,
-    },
-    {
-      label: "a near-match mobile callback",
-      redirectUris: [`${MOBILE_REDIRECT_URI}/`],
-      expectedMobile: false,
-    },
-  ])(
-    "classifies $label as mobile=$expectedMobile",
-    async ({ redirectUris, expectedMobile }) => {
-      await withTestTransaction(async (tx) => {
-        const client = await registerClient({
-          input: {
-            client_name: "Mobile classification",
-            redirect_uris: redirectUris,
-          },
-          db: tx,
-        });
-        const redirectUri = redirectUris[0];
-        if (!redirectUri)
-          throw new Error("test client requires a redirect URI");
-        const tokens = await mintGrant(tx, {
-          clientId: client.client_id,
-          userId: ownerId,
-          workspaceId: team.id,
-          redirectUri,
-        });
-
-        expect(
-          (await verifyAccessToken(tokens.access_token, { db: tx }))?.mobile,
-        ).toBe(expectedMobile);
+  test("returns the RFC 8707 audience minted at authorize", async () => {
+    await withTestTransaction(async (tx) => {
+      const client = await register(tx);
+      const resource = onCallMobileResource(issuerFromEnv());
+      const tokens = await mintGrant(tx, {
+        clientId: client.client_id,
+        userId: ownerId,
+        workspaceId: team.id,
+        resource,
       });
-    },
-  );
+      expect(
+        (await verifyAccessToken(tokens.access_token, { db: tx }))?.resource,
+      ).toBe(resource);
+    });
+  });
+
+  test("a legacy grant with no resource reads as null", async () => {
+    await withTestTransaction(async (tx) => {
+      const client = await register(tx);
+      const tokens = await mintGrant(tx, {
+        clientId: client.client_id,
+        userId: ownerId,
+        workspaceId: team.id,
+      });
+      expect(
+        (await verifyAccessToken(tokens.access_token, { db: tx }))?.resource,
+      ).toBeNull();
+    });
+  });
 
   test("rejects access tokens at the expiration instant", async () => {
     await withTestTransaction(async (tx) => {

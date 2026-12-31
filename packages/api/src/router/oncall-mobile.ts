@@ -33,10 +33,11 @@ import type { Context } from "../trpc";
 import { createTRPCRouter, mobileProcedure } from "../trpc";
 
 /**
- * On-call mobile surface (v1). Every procedure is grant-authenticated
+ * On-call mobile surface. Every procedure is grant-authenticated
  * (`mobileProcedure`); authorization beyond that is the service layer's
- * `requireScope` + feature gates. Shapes are additive-only within v1 —
- * a breaking change ships as `onCallMobileV2` alongside this router.
+ * `requireScope` + feature gates. The RFC 8707 resource
+ * (`<issuer>/oncall-mobile`) is the surface's audience; wire shapes are
+ * additive-only — clients gate on `getSession`'s app-version payload.
  *
  * Mutations deliberately send no analytics event (`track: false`): the
  * audit row written by the service verb is the record.
@@ -77,7 +78,7 @@ async function throwTransitionConflict(
   return toTRPCError(err);
 }
 
-export const onCallMobileV1Router = createTRPCRouter({
+export const onCallMobileRouter = createTRPCRouter({
   getSession: mobileProcedure
     .input(getOnCallMobileSessionInputSchema)
     .query(async ({ ctx, input }) => {

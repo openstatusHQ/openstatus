@@ -8,7 +8,6 @@ import { AppSidebarTrigger } from "@/components/nav/app-sidebar";
 import { HydrateClient, getQueryClient, trpc } from "@/lib/trpc/server";
 
 import { Breadcrumb } from "./breadcrumb";
-import { OnCallComingSoon } from "./coming-soon";
 import { NavActions } from "./nav-actions";
 import { Tabs } from "./tabs";
 
@@ -50,10 +49,7 @@ export default async function Layout({
           <NavActions />
         </AppHeaderActions>
       </AppHeader>
-      {/* Feature off: every on-call subroute shows Coming Soon, never its page. */}
-      <AppPageMain>
-        <OnCallComingSoon />
-      </AppPageMain>
+      <AppPageMain>{children}</AppPageMain>
     </HydrateClient>
   );
 }

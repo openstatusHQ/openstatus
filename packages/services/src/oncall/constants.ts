@@ -2,7 +2,7 @@
  * Oldest mobile app version the backend will serve. Bump deliberately in
  * the same change that ships a breaking mobile-router (v1) shape change.
  */
-export const MINIMUM_SUPPORTED_APP_VERSION = "1.0.0";
+export const MINIMUM_SUPPORTED_APP_VERSION = "0.0.1";
 
 /** True when `version` sorts before `minimum` (dotted numeric compare). */
 export function isAppVersionTooOld(

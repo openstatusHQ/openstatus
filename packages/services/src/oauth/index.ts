@@ -23,11 +23,14 @@ export {
 } from "./cimd";
 export {
   authorizationServerMetadata,
+  declaredResources,
   mcpResource,
+  onCallMobileResource,
   protectedResourceMetadata,
   resourceMetadataUrl,
 } from "./metadata";
 export { GRANT_TYPES } from "./constants";
+export { issuerFromEnv } from "./issuer";
 export {
   GetSessionInput,
   RevokeGrantInput,

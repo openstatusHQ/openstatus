@@ -80,6 +80,12 @@ export async function exchangeCode(args: {
   if (!(await verifyPkce(input.codeVerifier, code.codeChallenge))) {
     throw invalidGrant("PKCE verification failed");
   }
+  // RFC 8707 §2.2: the token request must repeat the authorize request's
+  // resource, and the token is issued for that audience. No resource at
+  // authorize means the request must not invent one.
+  if ((input.resource ?? null) !== (code.resource ?? null)) {
+    throw invalidGrant("resource does not match the authorization request");
+  }
 
   const tokens = await mintTokens(now);
 
@@ -116,6 +122,7 @@ export async function exchangeCode(args: {
         userId: code.userId,
         workspaceId: code.workspaceId,
         scope: code.scope,
+        resource: code.resource,
         accessTokenHash: tokens.accessTokenHash,
         accessTokenExpiresAt: tokens.accessTokenExpiresAt,
         refreshTokenHash: tokens.refreshTokenHash,

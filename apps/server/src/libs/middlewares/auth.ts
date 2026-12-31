@@ -5,7 +5,12 @@ import {
   authenticateApiKey,
   updateApiKeyLastUsed,
 } from "@openstatus/services/api-key";
-import { isAccessToken, verifyAccessToken } from "@openstatus/services/oauth";
+import {
+  isAccessToken,
+  issuerFromEnv,
+  onCallMobileResource,
+  verifyAccessToken,
+} from "@openstatus/services/oauth";
 import { getWorkspaceRowById } from "@openstatus/services/workspace";
 import { UnkeyCore } from "@unkey/api/core";
 import { keysVerifyKey } from "@unkey/api/funcs/keysVerifyKey";
@@ -65,14 +70,6 @@ export async function authMiddleware(
     throw new OpenStatusApiError({
       code: "UNAUTHORIZED",
       message: "Invalid API Key",
-    });
-  }
-
-  if (result.mobile) {
-    throw new OpenStatusApiError({
-      code: "FORBIDDEN",
-      message:
-        "Mobile grants are only allowed on the on-call mobile tRPC router",
     });
   }
 
@@ -147,8 +144,6 @@ export async function validateKey(key: string): Promise<{
      * uniformly without a hardcoded bypass.
      */
     scopes?: Scope[];
-    /** True only for an OAuth grant whose client has the sole mobile callback. */
-    mobile: boolean;
   };
   error?: { message: string };
 }> {
@@ -159,8 +154,21 @@ export async function validateKey(key: string): Promise<{
     const grant = await verifyAccessToken(key);
     if (!grant) {
       return {
-        result: { valid: false, mobile: false },
+        result: { valid: false },
         error: { message: "Invalid or expired access token" },
+      };
+    }
+    // Deny by default: the mobile tRPC router (apps/dashboard) is the only
+    // resource server for its RFC 8707 audience, so a mobile-audience token
+    // is not a valid credential on any apps/server surface. Rejection here
+    // means a new transport cannot forget the check.
+    if (grant.resource === onCallMobileResource(issuerFromEnv())) {
+      return {
+        result: { valid: false },
+        error: {
+          message:
+            "Mobile grants are only allowed on the on-call mobile tRPC router",
+        },
       };
     }
     return {
@@ -171,7 +179,6 @@ export async function validateKey(key: string): Promise<{
         keyId: `oat_${grant.grantId}`,
         createdById: grant.userId,
         scopes: grant.scopes,
-        mobile: grant.mobile,
       },
     };
   }
@@ -187,13 +194,13 @@ export async function validateKey(key: string): Promise<{
 
       if (custom.status === "invalid") {
         return {
-          result: { valid: false, mobile: false },
+          result: { valid: false },
           error: { message: "Invalid API Key" },
         };
       }
       if (custom.status === "expired") {
         return {
-          result: { valid: false, mobile: false },
+          result: { valid: false },
           error: { message: "API Key expired" },
         };
       }
@@ -212,7 +219,6 @@ export async function validateKey(key: string): Promise<{
             keyId: String(customKey.id),
             createdById: customKey.createdById,
             scopes: customKey.scopes,
-            mobile: false,
           },
         };
       }
@@ -226,7 +232,7 @@ export async function validateKey(key: string): Promise<{
       if (!res.ok) {
         logger.error("Unkey Error {*}", { ...res.error });
         return {
-          result: { valid: false, ownerId: undefined, mobile: false },
+          result: { valid: false, ownerId: undefined },
           error: { message: "Invalid API verification" },
         };
       }
@@ -237,7 +243,6 @@ export async function validateKey(key: string): Promise<{
           authMethod: "unkey",
           keyId: res.value.data.keyId,
           scopes: ["write"],
-          mobile: false,
         },
         error: undefined,
       };
@@ -252,7 +257,6 @@ export async function validateKey(key: string): Promise<{
           authMethod: "super_admin",
           keyId: "super_admin",
           scopes: ["*"],
-          mobile: false,
         },
       };
     }
@@ -275,7 +279,6 @@ export async function validateKey(key: string): Promise<{
       authMethod: "dev",
       keyId: key,
       scopes: ["*"],
-      mobile: false,
     },
   };
 }

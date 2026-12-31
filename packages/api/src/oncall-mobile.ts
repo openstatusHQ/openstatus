@@ -1,4 +1,4 @@
-import { onCallMobileV1Router } from "./router/onCallMobileV1";
+import { onCallMobileRouter } from "./router/oncall-mobile";
 import { createTRPCRouter } from "./trpc";
 
 /**
@@ -8,6 +8,6 @@ import { createTRPCRouter } from "./trpc";
  * these (they require a mobile OAuth grant — see `mobileProcedure`).
  */
 export const onCallMobileAppRouter = createTRPCRouter({
-  onCallMobileV1: onCallMobileV1Router,
+  onCallMobile: onCallMobileRouter,
 });
 export type OnCallMobileAppRouter = typeof onCallMobileAppRouter;

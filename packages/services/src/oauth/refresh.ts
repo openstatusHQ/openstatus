@@ -92,6 +92,11 @@ export async function refreshGrant(args: {
   if (!grant || grant.clientId !== client.clientId || grant.revokedAt) {
     throw invalidGrant("Invalid refresh token");
   }
+  // RFC 8707: if the request sends a resource, it must match the audience
+  // the grant was issued for; the rotation below keeps the stored one.
+  if (input.resource !== undefined && input.resource !== grant.resource) {
+    throw invalidGrant("resource does not match the grant");
+  }
 
   if (grant.refreshTokenHash === hash) {
     if (grant.refreshTokenExpiresAt < now) {

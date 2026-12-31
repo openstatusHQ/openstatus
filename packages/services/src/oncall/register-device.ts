@@ -113,36 +113,62 @@ export async function registerDevice(args: {
       updatedAt: now,
     };
 
-    if (!existingRow) {
-      const created = await tx
-        .insert(oncallDevice)
-        .values({ installationId: parsed.installationId, ...values })
+    // The pre-check above covers the deterministic case; on a remote
+    // database a concurrent register can still win the unique index before
+    // this transaction commits. Answer a violation with the same conflict
+    // instead of an unhandled 500.
+    try {
+      if (!existingRow) {
+        const created = await tx
+          .insert(oncallDevice)
+          .values({ installationId: parsed.installationId, ...values })
+          .returning()
+          .get();
+        if (!created) throw new Error("Failed to insert oncall device");
+        await emitAudit(tx, ctx, {
+          action: "oncall_device.create",
+          entityType: "oncall_device",
+          entityId: created.id,
+          after: created,
+        });
+        return toPublicOnCallDevice(created);
+      }
+
+      const updated = await tx
+        .update(oncallDevice)
+        .set(values)
+        .where(eq(oncallDevice.id, existingRow.id))
         .returning()
         .get();
-      if (!created) throw new Error("Failed to insert oncall device");
+      if (!updated) throw new Error("Failed to update oncall device");
       await emitAudit(tx, ctx, {
-        action: "oncall_device.create",
+        action: "oncall_device.update",
         entityType: "oncall_device",
-        entityId: created.id,
-        after: created,
+        entityId: updated.id,
+        before: existingRow,
+        after: updated,
       });
-      return toPublicOnCallDevice(created);
+      return toPublicOnCallDevice(updated);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes(
+          "UNIQUE constraint failed: oncall_device.expo_push_token",
+        )
+      ) {
+        throw new ConflictError(
+          "Expo push token is already registered to another device",
+        );
+      }
+      if (
+        error instanceof Error &&
+        error.message.includes(
+          "UNIQUE constraint failed: oncall_device.installation_id",
+        )
+      ) {
+        throw new ConflictError("Installation is already registered");
+      }
+      throw error;
     }
-
-    const updated = await tx
-      .update(oncallDevice)
-      .set(values)
-      .where(eq(oncallDevice.id, existingRow.id))
-      .returning()
-      .get();
-    if (!updated) throw new Error("Failed to update oncall device");
-    await emitAudit(tx, ctx, {
-      action: "oncall_device.update",
-      entityType: "oncall_device",
-      entityId: updated.id,
-      before: existingRow,
-      after: updated,
-    });
-    return toPublicOnCallDevice(updated);
   });
 }

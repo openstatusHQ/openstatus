@@ -38,13 +38,6 @@ export function authInterceptor(): Interceptor {
       throw new ConnectError("Invalid API Key", Code.Unauthenticated);
     }
 
-    if (result.mobile) {
-      throw new ConnectError(
-        "Mobile grants are only allowed on the on-call mobile tRPC router",
-        Code.PermissionDenied,
-      );
-    }
-
     const ownerId = Number.parseInt(result.ownerId);
 
     if (Number.isNaN(ownerId)) {

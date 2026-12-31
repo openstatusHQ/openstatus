@@ -19,6 +19,11 @@ import {
   loadEscalationRunForStep,
   triggerEscalation,
 } from "@openstatus/services/escalation";
+import {
+  issuerFromEnv,
+  mcpResource,
+  onCallMobileResource,
+} from "@openstatus/services/oauth";
 import { TRPCError } from "@trpc/server";
 import { NextRequest } from "next/server.js";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -27,7 +32,6 @@ import { onCallMobileAppRouter } from "../oncall-mobile";
 import { appRouter } from "../root";
 import { createInnerTRPCContext, createTRPCContext } from "../trpc";
 
-const MOBILE_REDIRECT_URI = "https://app.openstatus.dev/oauth/mobile/callback";
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 
 let workspaceId: number;
@@ -53,6 +57,7 @@ async function insertGrant(args: {
   clientId: string;
   token: string;
   scopes: string[];
+  resource: string;
 }): Promise<number> {
   const [row] = await db
     .insert(oauthGrant)
@@ -61,6 +66,7 @@ async function insertGrant(args: {
       userId,
       workspaceId,
       scope: args.scopes as never,
+      resource: args.resource,
       accessTokenHash: sha256(args.token),
       accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
       refreshTokenHash: sha256(`refresh-${args.token}`),
@@ -77,7 +83,7 @@ async function bearerCaller(token?: string) {
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
   const ctx = await createTRPCContext({ req });
-  return onCallMobileAppRouter.createCaller(ctx).onCallMobileV1;
+  return onCallMobileAppRouter.createCaller(ctx).onCallMobile;
 }
 
 /** Caller with a stubbed grant resolution (middleware-level tests). */
@@ -95,7 +101,7 @@ function stubCaller(
       session: null,
       resolveMobileGrant: async () => grant as never,
     }),
-  ).onCallMobileV1;
+  ).onCallMobile;
 }
 
 type StubGrant = {
@@ -103,7 +109,8 @@ type StubGrant = {
   userId: number;
   workspaceId: number;
   scopes: string[];
-  mobile: boolean;
+  /** RFC 8707 audience; the router only admits its own. */
+  resource: string | null;
 };
 
 function stubGrant(overrides: Partial<StubGrant> = {}): StubGrant {
@@ -112,7 +119,7 @@ function stubGrant(overrides: Partial<StubGrant> = {}): StubGrant {
     userId,
     workspaceId,
     scopes: ["incidents:read", "incidents:write"],
-    mobile: true,
+    resource: onCallMobileResource(issuerFromEnv()),
     ...overrides,
   };
 }
@@ -133,7 +140,7 @@ beforeAll(async () => {
     {
       clientId: mobileClientId,
       name: "Oncall mobile test",
-      redirectUris: [MOBILE_REDIRECT_URI],
+      redirectUris: ["https://example.com/mobile-cb"],
     },
     {
       clientId: webClientId,
@@ -147,6 +154,7 @@ beforeAll(async () => {
     clientId: mobileClientId,
     token: mobileToken,
     scopes: ["incidents:read", "incidents:write"],
+    resource: onCallMobileResource(issuerFromEnv()),
   });
 });
 
@@ -183,21 +191,21 @@ afterAll(async () => {
     );
 });
 
-describe("onCallMobileV1 router shape", () => {
-  test("exposes only onCallMobileV1 procedures, absent from appRouter", () => {
+describe("onCallMobile router shape", () => {
+  test("exposes only onCallMobile procedures, absent from appRouter", () => {
     const paths = Object.keys(onCallMobileAppRouter._def.procedures);
     expect(paths.length).toBeGreaterThan(0);
-    expect(paths.every((p) => p.startsWith("onCallMobileV1."))).toBe(true);
+    expect(paths.every((p) => p.startsWith("onCallMobile."))).toBe(true);
     expect(
       Object.keys(appRouter._def.procedures).filter((p) =>
-        p.startsWith("onCallMobileV1."),
+        p.startsWith("onCallMobile."),
       ),
     ).toEqual([]);
   });
 
   test("v1 procedure list is the frozen contract", () => {
     const names = Object.keys(onCallMobileAppRouter._def.procedures)
-      .map((p) => p.replace("onCallMobileV1.", ""))
+      .map((p) => p.replace("onCallMobile.", ""))
       .sort();
     expect(names).toEqual([
       "acknowledgePage",
@@ -228,7 +236,7 @@ describe("mobileProcedure auth", () => {
       createInnerTRPCContext({
         session: { user: { id: String(userId) } },
       }),
-    ).onCallMobileV1;
+    ).onCallMobile;
     await expect(
       caller.getSession({ appVersion: "1.2.0" }),
     ).rejects.toMatchObject({
@@ -244,9 +252,19 @@ describe("mobileProcedure auth", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  test("rejects a valid but non-mobile OAuth grant", async () => {
+  test("rejects a grant issued for a different audience", async () => {
     await expect(
-      stubCaller(stubGrant({ mobile: false })).getSession({
+      stubCaller(
+        stubGrant({ resource: mcpResource(issuerFromEnv()) }),
+      ).getSession({
+        appVersion: "1.2.0",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  test("rejects a legacy grant with no resource audience", async () => {
+    await expect(
+      stubCaller(stubGrant({ resource: null })).getSession({
         appVersion: "1.2.0",
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -261,7 +279,7 @@ describe("mobileProcedure auth", () => {
   });
 });
 
-describe("onCallMobileV1 procedures (real bearer token)", () => {
+describe("onCallMobile procedures (real bearer token)", () => {
   test("v1 fixture inputs replay: register + list devices, token never returned", async () => {
     const caller = await bearerCaller(mobileToken);
     const installationId = `inst-${randomUUID()}`;

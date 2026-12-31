@@ -87,6 +87,7 @@ export function grantSnapshot(
     workspaceId: grant.workspaceId,
     userId: grant.userId,
     scope: grant.scope,
+    resource: grant.resource,
     createdAt: grant.createdAt,
     lastUsedAt: grant.lastUsedAt,
     revokedAt: grant.revokedAt,

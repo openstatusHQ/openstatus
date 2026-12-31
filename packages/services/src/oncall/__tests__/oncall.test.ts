@@ -3,6 +3,7 @@ import {
   type Scope,
   oauthClient,
   oauthGrant,
+  oncallDevice,
   usersToWorkspaces,
 } from "@openstatus/db/src/schema";
 import type { DeviceConfiguration } from "@openstatus/db/src/schema/oncall/validation";
@@ -22,6 +23,10 @@ import {
   PreconditionFailedError,
   ValidationError,
 } from "../../errors";
+import {
+  isAppVersionTooOld,
+  MINIMUM_SUPPORTED_APP_VERSION,
+} from "../constants";
 import {
   acknowledgeTestPush,
   getOnCallMobileSession,
@@ -452,6 +457,41 @@ describe("oncall device verbs", () => {
     ).rejects.toThrow(ConflictError);
   });
 
+  test("a token held by another user's device conflicts even across workspaces", async () => {
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    await expect(
+      registerDevice({
+        ctx: otherGrantCtx,
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          expoPushToken: token,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ConflictError);
+    // The original owner keeps the row and its token; nothing moved.
+    const holder = await db
+      .select({
+        userId: oncallDevice.userId,
+        workspaceId: oncallDevice.workspaceId,
+      })
+      .from(oncallDevice)
+      .where(eq(oncallDevice.expoPushToken, token))
+      .get();
+    expect(holder?.userId).toBe(userId);
+    expect(holder?.workspaceId).toBe(workspaceId);
+  });
+
   test("resubmitting the same token preserves invalidation; a new token clears it", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     const token = `ExponentPushToken[${crypto.randomUUID()}]`;
@@ -685,14 +725,18 @@ describe("oncall device verbs", () => {
     expect(current.workspace.id).toBe(String(workspaceId));
     expect(current.user.id).toBe(String(userId));
     expect(current.scopes).toContain("incidents:write");
-    expect(current.appUpdateRequired).toBe(false);
+    // Not below the policy minimum; the service applies the shared policy.
+    expect(current.appUpdateRequired).toBe(isAppVersionTooOld("1.2.0"));
+    expect(current.minimumSupportedAppVersion).toBe(
+      MINIMUM_SUPPORTED_APP_VERSION,
+    );
 
     const old = await getOnCallMobileSession({
       ctx,
       input: { appVersion: "0.9.0" },
     });
-    expect(old.appUpdateRequired).toBe(true);
-    expect(old.minimumSupportedAppVersion).toBe("1.0.0");
+    expect(old.appUpdateRequired).toBe(isAppVersionTooOld("0.9.0"));
+    expect(old.minimumSupportedAppVersion).toBe(MINIMUM_SUPPORTED_APP_VERSION);
   });
 });
 
