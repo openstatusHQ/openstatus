@@ -15,6 +15,41 @@ import {
   locales,
 } from "@/i18n/config";
 
+export function localeHref(
+  location: Pick<Location, "pathname" | "search" | "hash">,
+  domain: string,
+  defaultLocale: string,
+  nextLocale: string,
+) {
+  // Use the browser pathname — usePathname() returns the rewritten path
+  // which always includes the slug, even for hostname routing.
+  const segments = location.pathname.split("/");
+
+  // Pathname routing: slug is in the browser URL (e.g., /acme/fr/events)
+  // Hostname routing: slug is NOT in the browser URL (e.g., /fr/events)
+  const isPathnameRouting = segments.includes(domain);
+  const localeIndex = isPathnameRouting ? 2 : 1;
+  const hasLocaleSegment = (locales as readonly string[]).includes(
+    segments[localeIndex] as (typeof locales)[number],
+  );
+
+  // Pathname routing always keeps the locale segment (including default).
+  // Hostname routing omits the default locale from the URL.
+  const omitLocale = nextLocale === defaultLocale && !isPathnameRouting;
+
+  if (omitLocale) {
+    if (hasLocaleSegment) {
+      segments.splice(localeIndex, 1);
+    }
+  } else if (hasLocaleSegment) {
+    segments[localeIndex] = nextLocale;
+  } else {
+    segments.splice(localeIndex, 0, nextLocale);
+  }
+
+  return `${segments.join("/") || "/"}${location.search}${location.hash}`;
+}
+
 export function LocaleSwitcher({
   pageLocales,
   pageDefaultLocale,
@@ -47,35 +82,14 @@ export function LocaleSwitcher({
 
   function onSelectLocale(nextLocale: string) {
     startTransition(() => {
-      // Use the browser pathname — usePathname() returns the rewritten path
-      // which always includes the slug, even for hostname routing.
-      const browserPath = window.location.pathname;
-      const segments = browserPath.split("/");
-      const domain = params.domain as string;
-
-      // Pathname routing: slug is in the browser URL (e.g., /acme/fr/events)
-      // Hostname routing: slug is NOT in the browser URL (e.g., /fr/events)
-      const isPathnameRouting = segments.includes(domain);
-      const localeIndex = isPathnameRouting ? 2 : 1;
-      const hasLocaleSegment = (locales as readonly string[]).includes(
-        segments[localeIndex] as (typeof locales)[number],
+      router.replace(
+        localeHref(
+          window.location,
+          params.domain as string,
+          defaultLocale,
+          nextLocale,
+        ),
       );
-
-      // Pathname routing always keeps the locale segment (including default).
-      // Hostname routing omits the default locale from the URL.
-      const omitLocale = nextLocale === defaultLocale && !isPathnameRouting;
-
-      if (omitLocale) {
-        if (hasLocaleSegment) {
-          segments.splice(localeIndex, 1);
-        }
-      } else if (hasLocaleSegment) {
-        segments[localeIndex] = nextLocale;
-      } else {
-        segments.splice(localeIndex, 0, nextLocale);
-      }
-
-      router.replace(segments.join("/") || "/");
     });
   }
 
