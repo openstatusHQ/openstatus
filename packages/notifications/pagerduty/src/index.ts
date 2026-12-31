@@ -10,6 +10,30 @@ import {
   triggerEventPayloadSchema,
 } from "./schema/config";
 
+async function enqueueAll(
+  events: unknown[],
+  failure: (res: Response) => string,
+): Promise<void> {
+  let firstError: unknown;
+  for (const event of events) {
+    try {
+      const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
+        method: "POST",
+        body: JSON.stringify(event),
+      });
+      if (!res.ok) {
+        throw new Error(failure(res));
+      }
+    } catch (err) {
+      console.log(err);
+      firstError ??= err;
+    }
+  }
+  if (firstError) {
+    throw firstError;
+  }
+}
+
 export const sendAlert = async ({
   monitor,
   notification,
@@ -23,9 +47,9 @@ export const sendAlert = async ({
 
   const { name } = monitor;
 
-  for (const integrationKey of notificationData.integration_keys) {
+  const events = notificationData.integration_keys.map((integrationKey) => {
     const { integration_key } = integrationKey;
-    const event = triggerEventPayloadSchema.parse({
+    return triggerEventPayloadSchema.parse({
       routing_key: integration_key,
       dedup_key: `${monitor.id}`,
       event_action: "trigger",
@@ -40,15 +64,9 @@ export const sendAlert = async ({
         },
       },
     });
-    const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
-      method: "POST",
-      body: JSON.stringify(event),
-    });
-    if (!res.ok) {
-      console.log(`Failed to send alert notification: ${res.statusText}`);
-      throw new Error("Failed to send alert notification");
-    }
-  }
+  });
+
+  await enqueueAll(events, () => "Failed to send alert notification");
 };
 
 export const sendDegraded = async ({
@@ -62,10 +80,10 @@ export const sendDegraded = async ({
   const notificationData = PagerDutySchema.parse(JSON.parse(data.pagerduty));
   const { name } = monitor;
 
-  for (const integrationKey of notificationData.integration_keys) {
+  const events = notificationData.integration_keys.map((integrationKey) => {
     const { integration_key } = integrationKey;
 
-    const event = triggerEventPayloadSchema.parse({
+    return triggerEventPayloadSchema.parse({
       routing_key: integration_key,
       dedup_key: `${monitor.id}`,
       event_action: "trigger",
@@ -80,16 +98,9 @@ export const sendDegraded = async ({
         },
       },
     });
+  });
 
-    const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
-      method: "POST",
-      body: JSON.stringify(event),
-    });
-    if (!res.ok) {
-      console.log(`Failed to send alert notification: ${res.statusText}`);
-      throw new Error("Failed to send alert notification");
-    }
-  }
+  await enqueueAll(events, () => "Failed to send alert notification");
 };
 
 export const sendRecovery = async ({
@@ -100,21 +111,15 @@ export const sendRecovery = async ({
 
   const notificationData = PagerDutySchema.parse(JSON.parse(data.pagerduty));
 
-  for (const integrationKey of notificationData.integration_keys) {
-    const event = resolveEventPayloadSchema.parse({
+  const events = notificationData.integration_keys.map((integrationKey) => {
+    return resolveEventPayloadSchema.parse({
       routing_key: integrationKey.integration_key,
       dedup_key: `${monitor.id}`,
       event_action: "resolve",
     });
-    const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
-      method: "POST",
-      body: JSON.stringify(event),
-    });
-    if (!res.ok) {
-      console.log(`Failed to send alert notification: ${res.statusText}`);
-      throw new Error("Failed to send alert notification");
-    }
-  }
+  });
+
+  await enqueueAll(events, () => "Failed to send alert notification");
 };
 
 export const sendTest = async ({
@@ -173,8 +178,8 @@ export const sendEscalation = async (
   const data = pagerdutyDataSchema.parse(JSON.parse(ctx.notification.data));
   const notificationData = PagerDutySchema.parse(JSON.parse(data.pagerduty));
 
-  for (const integrationKey of notificationData.integration_keys) {
-    const event = triggerEventPayloadSchema.parse({
+  const events = notificationData.integration_keys.map((integrationKey) => {
+    return triggerEventPayloadSchema.parse({
       routing_key: integrationKey.integration_key,
       dedup_key: `escalation_run:${ctx.runId}:${ctx.nodeId}`,
       event_action: "trigger",
@@ -195,16 +200,13 @@ export const sendEscalation = async (
         },
       },
     });
-    const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
-      method: "POST",
-      body: JSON.stringify(event),
-    });
-    if (!res.ok) {
-      throw new Error(
-        `Failed to send PagerDuty escalation: ${res.status} ${res.statusText}`,
-      );
-    }
-  }
+  });
+
+  await enqueueAll(
+    events,
+    (res) =>
+      `Failed to send PagerDuty escalation: ${res.status} ${res.statusText}`,
+  );
 };
 
 export { PagerDutySchema };
