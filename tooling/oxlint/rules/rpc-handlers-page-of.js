@@ -17,13 +17,24 @@ export default {
     },
   },
   create(context) {
+    const report = (node, field) =>
+      context.report({ node, messageId: "inline", data: { field } });
+    const isReq = (node) => node?.type === "Identifier" && node.name === "req";
     return {
+      // `req.limit` and `req["limit"]`
       MemberExpression(node) {
-        if (node.computed || node.object.type !== "Identifier") return;
-        if (node.object.name !== "req") return;
-        const field = node.property.name;
-        if (!PAGE_FIELDS.has(field)) return;
-        context.report({ node, messageId: "inline", data: { field } });
+        if (!isReq(node.object)) return;
+        const field = node.computed ? node.property.value : node.property.name;
+        if (PAGE_FIELDS.has(field)) report(node, field);
+      },
+      // `const { limit } = req`
+      VariableDeclarator(node) {
+        if (!isReq(node.init) || node.id.type !== "ObjectPattern") return;
+        for (const property of node.id.properties) {
+          if (property.type !== "Property" || property.computed) continue;
+          const field = property.key.name ?? property.key.value;
+          if (PAGE_FIELDS.has(field)) report(property, field);
+        }
       },
     };
   },
