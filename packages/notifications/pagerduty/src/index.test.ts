@@ -144,7 +144,7 @@ describe("PagerDuty Notifications", () => {
 
     await expect(
       send({
-        // @ts-expect-error
+        // @ts-expect-error the mock monitor has only the fields this test needs
         monitor: createMockMonitor(),
         notification,
         statusCode: 500,
