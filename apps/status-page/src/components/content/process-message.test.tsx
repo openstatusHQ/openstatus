@@ -41,10 +41,11 @@ describe("ProcessMessage", () => {
     expect(render("[click](javascript:alert(1))")).not.toContain("alert(1)");
   });
 
-  // the `ol` override drops its props, so ordered list items vanish
-  it.skip("keeps the items of ordered lists", () => {
-    const html = render("1. first\n2. second");
+  it("styles ordered lists and keeps their items and start number", () => {
+    const html = render("3. first\n4. second");
     expect(html).toContain("list-decimal");
     expect(html).toContain("<li>first</li>");
+    expect(html).toContain("<li>second</li>");
+    expect(html).toContain('start="3"');
   });
 });
