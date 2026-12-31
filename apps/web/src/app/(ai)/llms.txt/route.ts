@@ -16,6 +16,7 @@ import {
   getUseCasePages,
   isIndexable,
 } from "@/content/utils";
+import { CONTEXT7_ASK_LLMS_SECTION } from "@/lib/context7-ask";
 
 export const runtime = "nodejs";
 export const revalidate = 3600;
@@ -62,6 +63,10 @@ export function GET() {
     "",
     `> ${PRODUCT_SUMMARY}`,
     "",
+    CONTEXT7_ASK_LLMS_SECTION,
+    "",
+    `- [Search this site](${BASE}/.well-known/search): \`GET ${BASE}/.well-known/search?q={query}\` returns matching pages as markdown`,
+    "",
     PRODUCT_CONTEXT_MARKDOWN,
     "",
     renderSection(
@@ -107,10 +112,6 @@ export function GET() {
       "Changelog",
       getChangelogPosts().map((p) => toItem(p)),
     ),
-    "## Search",
-    "",
-    `- [Search this site](${BASE}/.well-known/search): \`GET ${BASE}/.well-known/search?q={query}\` returns matching pages as markdown`,
-    "",
     "## Optional",
     "",
     "- [API OpenAPI](https://api.openstatus.dev/openapi)",
