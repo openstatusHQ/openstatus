@@ -420,6 +420,37 @@ describe("recovery", () => {
     ]);
   });
 
+  test("waits until more than half of the regions recovered", async () => {
+    const { monitorId, regions } = await makeMonitor(4);
+    const down = Date.now();
+    await seedRegionStatus(monitorId, regions.slice(0, 2), "error");
+    await applyStatusTransition(transitionInput(monitorId, regions[2], down));
+
+    const recover = (region: string, minutes: number) =>
+      applyStatusTransition({
+        monitorId,
+        region,
+        status: "active",
+        cronTimestamp: down + minutes * 60_000,
+        deadlineSeconds: DEADLINE_SECONDS,
+      });
+    await recover(regions[3], 1);
+
+    expect(await recover(regions[0], 2)).toMatchObject({
+      quorumCount: 2,
+      transitioned: false,
+    });
+    expect(await recover(regions[1], 3)).toMatchObject({
+      quorumCount: 3,
+      transitioned: true,
+    });
+    const events = await alertsOf(monitorId);
+    expect(events.map((alert) => alert.eventType)).toEqual([
+      "alert",
+      "recovery",
+    ]);
+  });
+
   test("leaves a system audit row for the open and the auto-resolve", async () => {
     const { monitorId, regions } = await makeMonitor(1);
     const down = Date.now();

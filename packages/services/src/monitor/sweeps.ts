@@ -11,7 +11,13 @@ import {
 } from "@openstatus/db/src/schema";
 
 import type { DrizzleClient } from "../context";
-import { csvRegionCountSql, csvRegionMemberSql, quorumMetSql } from "./quorum";
+import {
+  csvQuorumCountSql,
+  csvRegionCountSql,
+  csvRegionMemberSql,
+  outrankedSql,
+  quorumMetSql,
+} from "./quorum";
 
 type SweepDb = Pick<DrizzleClient, "select" | "all">;
 
@@ -99,6 +105,11 @@ export async function listStatusDriftCandidates(args: {
       AND ${csvRegionMemberSql(sql`${monitorStatusTable.region}`)}
     GROUP BY ${monitorStatusTable.monitorId}, ${monitorStatusTable.status}
     HAVING ${quorumMetSql(sql`count(*)`, csvRegionCountSql())}
+      AND NOT ${outrankedSql(
+        sql`${monitorStatusTable.status}`,
+        csvRegionCountSql(),
+        csvQuorumCountSql,
+      )}
     LIMIT ${DRIFT_CANDIDATE_LIMIT}
   `);
 }

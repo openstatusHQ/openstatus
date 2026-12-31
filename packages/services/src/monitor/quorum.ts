@@ -17,6 +17,16 @@ export function quorumMetSql(affected: SQL, total: SQL): SQL {
   return sql`${affected} * 2 >= ${total}`;
 }
 
+/** At an exact half two statuses can both hold a quorum; only the worse one counts. */
+export function outrankedSql(
+  status: SQL,
+  total: SQL,
+  countOf: (worse: MonitorStatus) => SQL,
+): SQL {
+  return sql`((${status} <> 'error' AND ${quorumMetSql(countOf("error"), total)})
+    OR (${status} = 'active' AND ${quorumMetSql(countOf("degraded"), total)}))`;
+}
+
 /** Regions of this monitor currently reporting `toStatus`. Correlates on `monitor.id`. */
 export function quorumCountSql({
   toStatus,
@@ -30,10 +40,13 @@ export function quorumCountSql({
 
 /** Hot path: the region list arrives as a bound JSON array. */
 export function quorumGuardSql(params: QuorumParams): SQL {
-  return sql`(${params.regionCount} > 0 AND ${quorumMetSql(
-    quorumCountSql(params),
-    sql`${params.regionCount}`,
-  )})`;
+  const { toStatus, regionsJson, regionCount } = params;
+  const total = sql`${regionCount}`;
+  return sql`(${regionCount} > 0
+    AND ${quorumMetSql(quorumCountSql(params), total)}
+    AND NOT ${outrankedSql(sql`${toStatus}`, total, (worse) =>
+      quorumCountSql({ toStatus: worse, regionsJson }),
+    )})`;
 }
 
 /**
@@ -54,4 +67,11 @@ export function csvRegionCountSql(): SQL {
 export function csvRegionMemberSql(region: SQL): SQL {
   // spaces stripped, like uniqueRegions: older rows can hold "ams, fra"
   return sql`instr(',' || replace(${monitor.regions}, ' ', '') || ',', ',' || ${region} || ',') > 0`;
+}
+
+export function csvQuorumCountSql(status: MonitorStatus): SQL {
+  return sql`(SELECT count(*) FROM ${monitorStatusTable}
+    WHERE ${monitorStatusTable.monitorId} = ${monitor.id}
+      AND ${monitorStatusTable.status} = ${status}
+      AND ${csvRegionMemberSql(sql`${monitorStatusTable.region}`)})`;
 }

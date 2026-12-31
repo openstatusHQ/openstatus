@@ -182,6 +182,54 @@ describe("repairStatusDrift", () => {
     expect(after[0]?.status).toBe("active");
   });
 
+  test.each([
+    { regions: ["error", "error", "active", "active"], expected: "error" },
+    { regions: ["error", "error", "degraded", "degraded"], expected: "error" },
+    { regions: ["degraded", "active"], expected: "degraded" },
+    { regions: ["error", "degraded", "active", "active"], expected: "active" },
+  ] as const)(
+    "regions split $regions settle on $expected",
+    async ({ regions, expected }) => {
+      const codes = ["ams", "arn", "atl", "bog"].slice(0, regions.length);
+      for (const status of ["active", "degraded", "error"] as const) {
+        const monitorRow = await createMonitor(workspaceId, {
+          regions: codes.join(","),
+          active: true,
+          status,
+        });
+        const notif = await createNotification(workspaceId);
+        await linkNotificationToMonitor(notif.id, monitorRow.id);
+        await db
+          .insert(monitorStatusTable)
+          .values(
+            codes.map((region, i) => ({
+              monitorId: monitorRow.id,
+              region,
+              status: regions[i],
+            })),
+          )
+          .run();
+
+        await repairStatusDrift(workspaceId);
+        expect((await repairStatusDrift(workspaceId)).candidates).toBe(0);
+
+        const after = await db
+          .select({ status: monitor.status })
+          .from(monitor)
+          .where(eq(monitor.id, monitorRow.id))
+          .get();
+        expect(after?.status).toBe(expected);
+
+        const alerts = await db
+          .select({ total: count() })
+          .from(outbox)
+          .where(eq(outbox.subjectKey, monitorSubjectKey(monitorRow.id)))
+          .get();
+        expect(alerts?.total).toBe(status === expected ? 0 : 1);
+      }
+    },
+  );
+
   test("a monitor left down after its failing regions were removed recovers", async () => {
     const monitorRow = await createMonitor(workspaceId, {
       regions: "fra",
