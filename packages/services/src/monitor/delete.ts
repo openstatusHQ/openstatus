@@ -14,6 +14,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { monitorSubjectKey } from "../notification/kinds";
+import { unsubscribeSubscribersScopedOnlyToComponents } from "../page-subscriber/internal";
 import { emitEvents } from "../webhook/emit";
 import { monitorAuditSnapshot } from "./internal";
 import { DeleteMonitorInput, DeleteMonitorsInput } from "./schemas";
@@ -60,6 +61,19 @@ export async function deleteMonitor(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(eq(notificationsToMonitors.monitorId, existing.id));
+    const componentRows = await tx
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(eq(pageComponent.monitorId, existing.id))
+      .all();
+    // Subscribers scoped only to these components are unsubscribed
+    // before the cascade clears their scope rows — empty scope means
+    // entire page, so leaving them would silently widen their scope.
+    await unsubscribeSubscribersScopedOnlyToComponents({
+      tx,
+      ctx,
+      componentIds: componentRows.map((c) => c.id),
+    });
     const components = await tx
       .delete(pageComponent)
       .where(eq(pageComponent.monitorId, existing.id))
@@ -145,6 +159,22 @@ export async function deleteMonitors(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(inArray(notificationsToMonitors.monitorId, ids));
+    const componentRows = await tx
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(
+        and(
+          inArray(pageComponent.monitorId, ids),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .all();
+    // Same scope-widening guard as the single delete above.
+    await unsubscribeSubscribersScopedOnlyToComponents({
+      tx,
+      ctx,
+      componentIds: componentRows.map((c) => c.id),
+    });
     const components = await tx
       .delete(pageComponent)
       .where(

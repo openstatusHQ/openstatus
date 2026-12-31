@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
+import { unsubscribeSubscribersScopedOnlyToComponents } from "../page-subscriber/internal";
 import { emitEvent } from "../webhook/emit";
 import { DeletePageComponentInput } from "./schemas";
 
@@ -33,6 +34,15 @@ export async function deletePageComponent(args: {
       )
       .get();
     if (!existing) throw new NotFoundError("page_component", input.id);
+
+    // Before the cascade clears their scope rows: subscribers scoped
+    // only to this component are unsubscribed, not widened to the
+    // entire page (empty scope means entire page).
+    await unsubscribeSubscribersScopedOnlyToComponents({
+      tx,
+      ctx,
+      componentIds: [existing.id],
+    });
 
     await tx.delete(pageComponent).where(eq(pageComponent.id, existing.id));
 

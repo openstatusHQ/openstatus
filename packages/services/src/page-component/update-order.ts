@@ -5,6 +5,7 @@ import { emitAudit } from "../audit";
 import { requireScope } from "../auth";
 import { type ServiceContext, withTransaction } from "../context";
 import { LimitExceededError, ValidationError } from "../errors";
+import { unsubscribeSubscribersScopedOnlyToComponents } from "../page-subscriber/internal";
 import { type EmittableEvent, emitEvents } from "../webhook/emit";
 import {
   assertNoPublicHeartbeat,
@@ -214,6 +215,14 @@ export async function updatePageComponentOrder(args: {
       ...removedStaticComponents,
     ];
     if (removedComponentIds.length > 0) {
+      // Subscribers scoped only to removed components are unsubscribed
+      // before the cascade clears their scope rows — empty scope means
+      // entire page, so leaving them would silently widen their scope.
+      await unsubscribeSubscribersScopedOnlyToComponents({
+        tx,
+        ctx,
+        componentIds: removedComponentIds,
+      });
       await tx
         .delete(pageComponent)
         .where(

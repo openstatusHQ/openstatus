@@ -8,6 +8,7 @@ export {
   getSubscriberByToken,
 } from "./get-by-token";
 export { hasPendingSubscriber } from "./has-pending";
+export { unsubscribeSubscribersScopedOnlyToComponents } from "./internal";
 export {
   countPageSubscribers,
   listPageSubscribers,

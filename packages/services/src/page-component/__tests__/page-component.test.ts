@@ -4,6 +4,8 @@ import {
   page,
   pageComponent,
   pageComponentGroup,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
   workspace,
 } from "@openstatus/db/src/schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -369,6 +371,146 @@ describe("deletePageComponent", () => {
           input: { id: anyComponent.id },
         }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  // Regression (#3309): empty scope means "entire page", so deleting a
+  // subscriber's only scoped component must not widen them to the
+  // whole page — they are unsubscribed instead.
+  async function seedScopedSubscribers(tx: DrizzleTx) {
+    const ctx = { ...teamCtx, db: tx };
+    const pageRow = await tx
+      .insert(page)
+      .values({
+        workspaceId: teamCtx.workspace.id,
+        title: `${TEST_PREFIX}-scope-page`,
+        description: "test",
+        slug: `${TEST_PREFIX}-scope-slug`,
+        customDomain: "",
+      })
+      .returning()
+      .get();
+    const componentA = await createPageComponent({
+      ctx,
+      input: { pageId: pageRow.id, type: "static", name: "scope-a" },
+    });
+    const componentB = await createPageComponent({
+      ctx,
+      input: { pageId: pageRow.id, type: "static", name: "scope-b" },
+    });
+
+    const seedSubscriber = async (email: string, componentIds: number[]) => {
+      const row = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: pageRow.id,
+          email,
+          channelType: "email",
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      if (componentIds.length > 0) {
+        await tx.insert(pageSubscriberToPageComponent).values(
+          componentIds.map((pageComponentId) => ({
+            pageSubscriberId: row.id,
+            pageComponentId,
+          })),
+        );
+      }
+      return row;
+    };
+
+    return {
+      ctx,
+      pageRow,
+      componentA,
+      componentB,
+      onlyA: await seedSubscriber("only-a@example.com", [componentA.id]),
+      both: await seedSubscriber("both@example.com", [
+        componentA.id,
+        componentB.id,
+      ]),
+      entirePage: await seedSubscriber("entire@example.com", []),
+    };
+  }
+
+  async function subscriberState(tx: DrizzleTx, subscriberId: number) {
+    const row = await tx
+      .select()
+      .from(pageSubscriber)
+      .where(eq(pageSubscriber.id, subscriberId))
+      .get();
+    const scope = await tx
+      .select()
+      .from(pageSubscriberToPageComponent)
+      .where(eq(pageSubscriberToPageComponent.pageSubscriberId, subscriberId))
+      .all();
+    return { row, componentIds: scope.map((s) => s.pageComponentId) };
+  }
+
+  test("deleting a subscriber's only component unsubscribes them instead of widening to entire page", async () => {
+    await withTestTransaction(async (tx) => {
+      const seeded = await seedScopedSubscribers(tx);
+
+      await deletePageComponent({
+        ctx: seeded.ctx,
+        input: { id: seeded.componentA.id },
+      });
+
+      const onlyA = await subscriberState(tx, seeded.onlyA.id);
+      expect(onlyA.componentIds).toEqual([]);
+      expect(onlyA.row).toBeDefined();
+      expect(onlyA.row?.unsubscribedAt).toBeInstanceOf(Date);
+
+      const both = await subscriberState(tx, seeded.both.id);
+      expect(both.componentIds).toEqual([seeded.componentB.id]);
+      expect(both.row).toBeDefined();
+      expect(both.row?.unsubscribedAt).toBeNull();
+
+      const entirePage = await subscriberState(tx, seeded.entirePage.id);
+      expect(entirePage.componentIds).toEqual([]);
+      expect(entirePage.row).toBeDefined();
+      expect(entirePage.row?.unsubscribedAt).toBeNull();
+    });
+  });
+
+  test("removing components via update-order unsubscribes subscribers scoped only to them", async () => {
+    await withTestTransaction(async (tx) => {
+      const seeded = await seedScopedSubscribers(tx);
+
+      // Dashboard save that keeps only component B: A is removed by
+      // the diff, which must not widen the only-A subscriber.
+      await updatePageComponentOrder({
+        ctx: seeded.ctx,
+        input: {
+          pageId: seeded.pageRow.id,
+          components: [
+            {
+              id: seeded.componentB.id,
+              order: 0,
+              name: "scope-b",
+              type: "static",
+            },
+          ],
+          groups: [],
+        },
+      });
+
+      const onlyA = await subscriberState(tx, seeded.onlyA.id);
+      expect(onlyA.componentIds).toEqual([]);
+      expect(onlyA.row).toBeDefined();
+      expect(onlyA.row?.unsubscribedAt).toBeInstanceOf(Date);
+
+      const both = await subscriberState(tx, seeded.both.id);
+      expect(both.componentIds).toEqual([seeded.componentB.id]);
+      expect(both.row).toBeDefined();
+      expect(both.row?.unsubscribedAt).toBeNull();
+
+      const entirePage = await subscriberState(tx, seeded.entirePage.id);
+      expect(entirePage.componentIds).toEqual([]);
+      expect(entirePage.row).toBeDefined();
+      expect(entirePage.row?.unsubscribedAt).toBeNull();
     });
   });
 });
