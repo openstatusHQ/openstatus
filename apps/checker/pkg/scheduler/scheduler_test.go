@@ -5,8 +5,10 @@ import (
 	"errors"
 	"sync/atomic"
 
+	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -223,9 +225,13 @@ func runScheduledTask(t *testing.T, s *tasks.Scheduler, id string) {
 }
 
 func TestMonitorManager_ReschedulesOnConfigChange(t *testing.T) {
+	synctest.Test(t, testReschedulesOnConfigChange)
+}
+
+func testReschedulesOnConfigChange(t *testing.T) {
 	ctx := t.Context()
 
-	// Long periodicity: the task only runs when the test invokes it.
+	// Long periodicity: after the first run, the task only runs when the test invokes it.
 	withoutHeader := &v1.HTTPMonitor{Id: "http1", Url: "https://openstat.us", Periodicity: "1h"}
 	unchanged := &v1.HTTPMonitor{Id: "http1", Url: "https://openstat.us", Periodicity: "1h"}
 	withHeader := &v1.HTTPMonitor{
@@ -253,7 +259,7 @@ func TestMonitorManager_ReschedulesOnConfigChange(t *testing.T) {
 	mm := &scheduler.MonitorManager{Client: client, JobRunner: jobRunner, Scheduler: s}
 
 	mm.UpdateMonitors(ctx)
-	runScheduledTask(t, mm.Scheduler, "http1")
+	synctest.Wait()
 	if got := jobRunner.HTTPMonitor(); got != withoutHeader {
 		t.Fatalf("expected the job to run with the fetched monitor, got %v", got)
 	}
@@ -268,7 +274,7 @@ func TestMonitorManager_ReschedulesOnConfigChange(t *testing.T) {
 
 	current = withHeader
 	mm.UpdateMonitors(ctx)
-	runScheduledTask(t, mm.Scheduler, "http1")
+	synctest.Wait()
 
 	got := jobRunner.HTTPMonitor()
 	if got != withHeader {
@@ -283,9 +289,12 @@ func TestMonitorManager_ReschedulesOnConfigChange(t *testing.T) {
 // that carries only the monitor id: the check result was dropped on the floor
 // and the server rejected every DNS request for a zero timestamp.
 func TestMonitorManager_IngestsDNSResult(t *testing.T) {
+	synctest.Test(t, testIngestsDNSResult)
+}
+
+func testIngestsDNSResult(t *testing.T) {
 	ctx := t.Context()
 
-	// Long periodicity: the task only runs when the test invokes it.
 	dnsMonitor := &v1.DNSMonitor{Id: "dns1", Uri: "openstatus.dev", Periodicity: "1h"}
 
 	var ingested *v1.IngestDNSRequest
@@ -309,7 +318,7 @@ func TestMonitorManager_IngestsDNSResult(t *testing.T) {
 	mm := &scheduler.MonitorManager{Client: client, JobRunner: jobRunner, Scheduler: s}
 
 	mm.UpdateMonitors(ctx)
-	runScheduledTask(t, mm.Scheduler, "dns1")
+	synctest.Wait()
 
 	if !jobRunner.DNSJobCalled.Load() {
 		t.Fatalf("expected DNSJob to be called")
@@ -348,6 +357,10 @@ func TestMonitorManager_IngestsDNSResult(t *testing.T) {
 }
 
 func TestMonitorManager_SchedulesGRPCMonitors(t *testing.T) {
+	synctest.Test(t, testSchedulesGRPCMonitors)
+}
+
+func testSchedulesGRPCMonitors(t *testing.T) {
 	ctx := t.Context()
 
 	grpcMonitor := &v1.GRPCMonitor{Id: "grpc1", Uri: "api.example.com:443", Periodicity: "10s", TlsMode: "tls"}
@@ -375,8 +388,7 @@ func TestMonitorManager_SchedulesGRPCMonitors(t *testing.T) {
 
 	mm := &scheduler.MonitorManager{Client: client, JobRunner: jobRunner, Scheduler: s}
 	mm.UpdateMonitors(ctx)
-
-	runScheduledTask(t, mm.Scheduler, "grpc1")
+	synctest.Wait()
 
 	if !jobRunner.GRPCJobCalled.Load() {
 		t.Error("expected GRPCJob to be called")
@@ -392,6 +404,10 @@ func TestMonitorManager_SchedulesGRPCMonitors(t *testing.T) {
 // GRPCJob returns (nil, err) when the retry loop itself fails. The task must
 // stop there: reading data.ID after only logging the error would panic.
 func TestMonitorManager_GRPCJobErrorSkipsIngest(t *testing.T) {
+	synctest.Test(t, testGRPCJobErrorSkipsIngest)
+}
+
+func testGRPCJobErrorSkipsIngest(t *testing.T) {
 	ctx := t.Context()
 
 	grpcMonitor := &v1.GRPCMonitor{Id: "grpc-fail", Uri: "api.example.com:443", Periodicity: "10s"}
@@ -417,6 +433,7 @@ func TestMonitorManager_GRPCJobErrorSkipsIngest(t *testing.T) {
 
 	mm := &scheduler.MonitorManager{Client: client, JobRunner: jobRunner, Scheduler: s}
 	mm.UpdateMonitors(ctx)
+	synctest.Wait()
 
 	task, err := mm.Scheduler.Lookup("grpc-fail")
 	if err != nil {
@@ -470,7 +487,6 @@ func TestMonitorManager_PropagatesShutdownContextToJobs(t *testing.T) {
 	}
 	mm.UpdateMonitors(context.Background())
 
-	runScheduledTask(t, mm.Scheduler, "http-ctx")
 	jobCtx := <-jobRunner.gotCtx
 	if jobCtx.Err() != nil {
 		t.Fatalf("expected job context to be active before shutdown, got %v", jobCtx.Err())
@@ -511,9 +527,118 @@ func TestMonitorManager_NilCtxDoesNotUseUpdateMonitorsCtx(t *testing.T) {
 	mm.UpdateMonitors(refreshCtx)
 	cancel()
 
-	runScheduledTask(t, mm.Scheduler, "http-nil-ctx")
 	jobCtx := <-jobRunner.gotCtx
 	if jobCtx.Err() != nil {
 		t.Fatalf("expected nil mm.Ctx to default to background even after refreshCtx cancels, got %v", jobCtx.Err())
+	}
+}
+
+func TestMonitorManager_RunsFirstCheckAtOnce(t *testing.T) {
+	synctest.Test(t, testRunsFirstCheckAtOnce)
+}
+
+func testRunsFirstCheckAtOnce(t *testing.T) {
+	var ingests atomic.Int32
+	client := &mockClient{
+		MonitorsFunc: func(ctx context.Context, req *connect.Request[v1.MonitorsRequest]) (*connect.Response[v1.MonitorsResponse], error) {
+			return connect.NewResponse(&v1.MonitorsResponse{
+				HttpMonitors: []*v1.HTTPMonitor{{Id: "http1", Url: "https://openstat.us", Periodicity: "1h"}},
+			}), nil
+		},
+		IngestHTTPFunc: func(ctx context.Context, req *connect.Request[v1.IngestHTTPRequest]) (*connect.Response[v1.IngestHTTPResponse], error) {
+			ingests.Add(1)
+			return connect.NewResponse(&v1.IngestHTTPResponse{}), nil
+		},
+	}
+
+	s := tasks.New()
+	defer s.Stop()
+
+	mm := &scheduler.MonitorManager{Client: client, JobRunner: &mockJobRunner{}, Scheduler: s}
+
+	mm.UpdateMonitors(t.Context())
+	synctest.Wait()
+	if got := ingests.Load(); got != 1 {
+		t.Fatalf("expected one check as soon as the monitor is scheduled, got %d", got)
+	}
+
+	mm.UpdateMonitors(t.Context())
+	synctest.Wait()
+	if got := ingests.Load(); got != 1 {
+		t.Fatalf("expected no new check for an unchanged monitor, got %d", got)
+	}
+
+	time.Sleep(time.Hour)
+	synctest.Wait()
+	if got := ingests.Load(); got != 2 {
+		t.Fatalf("expected the next check after one interval, got %d", got)
+	}
+}
+
+const slowURL = "https://slow.openstat.us"
+
+// slowJobRunner holds a check of slowURL until its context ends.
+type slowJobRunner struct {
+	mockJobRunner
+	slowRuns atomic.Int32
+}
+
+func (r *slowJobRunner) HTTPJob(ctx context.Context, monitor *v1.HTTPMonitor, region string) (*job.HttpPrivateRegionData, error) {
+	if monitor.Url == slowURL {
+		r.slowRuns.Add(1)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return &job.HttpPrivateRegionData{}, nil
+}
+
+func TestMonitorManager_CancelsRunningCheck(t *testing.T) {
+	const newURL = "https://openstat.us"
+
+	tests := []struct {
+		name string
+		next []*v1.HTTPMonitor
+		want []string
+	}{
+		{"edited monitor", []*v1.HTTPMonitor{{Id: "http1", Url: newURL, Periodicity: "30s"}}, []string{newURL}},
+		{"removed monitor", nil, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				current := []*v1.HTTPMonitor{{Id: "http1", Url: slowURL, Periodicity: "30s"}}
+				var ingested []string
+				client := &mockClient{
+					MonitorsFunc: func(ctx context.Context, req *connect.Request[v1.MonitorsRequest]) (*connect.Response[v1.MonitorsResponse], error) {
+						return connect.NewResponse(&v1.MonitorsResponse{HttpMonitors: current}), nil
+					},
+					IngestHTTPFunc: func(ctx context.Context, req *connect.Request[v1.IngestHTTPRequest]) (*connect.Response[v1.IngestHTTPResponse], error) {
+						ingested = append(ingested, req.Msg.Url)
+						return connect.NewResponse(&v1.IngestHTTPResponse{}), nil
+					},
+				}
+				jobRunner := &slowJobRunner{}
+
+				s := tasks.New()
+				defer s.Stop()
+
+				mm := &scheduler.MonitorManager{Client: client, JobRunner: jobRunner, Scheduler: s}
+
+				mm.UpdateMonitors(t.Context())
+				time.Sleep(time.Minute)
+				synctest.Wait()
+				if got := jobRunner.slowRuns.Load(); got != 1 {
+					t.Fatalf("expected scheduled runs to skip while the first check runs, got %d runs", got)
+				}
+
+				current = tt.next
+				mm.UpdateMonitors(t.Context())
+				synctest.Wait()
+				if !slices.Equal(ingested, tt.want) {
+					t.Errorf("expected ingests %v, got %v", tt.want, ingested)
+				}
+			})
+		})
 	}
 }
