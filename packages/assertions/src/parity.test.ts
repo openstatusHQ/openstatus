@@ -6,16 +6,18 @@ import { describe, expect, it } from "vitest";
 import {
   DnsRecordAssertion,
   HeaderAssertion,
+  JsonBodyAssertion,
   StatusAssertion,
   TextBodyAssertion,
   assertion,
 } from "./v1";
 
 type Case = {
-  type: "status" | "header" | "textBody" | "dnsRecord";
+  type: "status" | "header" | "textBody" | "jsonBody" | "dnsRecord";
   compare: string;
   target: string | number;
   key?: string;
+  path?: string;
   input: {
     status?: number;
     body?: string;
@@ -45,6 +47,7 @@ function evaluate(c: Case): boolean {
     compare: c.compare,
     target: c.target,
     key: c.key,
+    path: c.path,
   };
   const schema = c.unvalidated
     ? asUnvalidatedSchema<ReturnType<typeof assertion.parse>>({
@@ -64,6 +67,8 @@ function evaluate(c: Case): boolean {
       return new HeaderAssertion(schema).assert(http).success;
     case "textBody":
       return new TextBodyAssertion(schema).assert(http).success;
+    case "jsonBody":
+      return new JsonBodyAssertion(schema).assert(http).success;
     case "dnsRecord":
       return new DnsRecordAssertion(schema).assert({
         records: { [schema.key]: c.input.records ?? [] },

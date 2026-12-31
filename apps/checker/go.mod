@@ -13,6 +13,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/madflojo/tasks v1.3.2
 	github.com/rs/zerolog v1.35.1
+	github.com/spyzhov/ajson v0.9.6
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1
 	go.opentelemetry.io/otel v1.48.0
