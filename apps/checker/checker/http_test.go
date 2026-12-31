@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -246,6 +247,89 @@ func Test_HttpRequestIDHeader(t *testing.T) {
 			})
 
 			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func Test_HttpHostHeader(t *testing.T) {
+	type customHeader = struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+
+	hosts := make(chan string, 3)
+	var otherHost string
+	record := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hosts <- r.Host
+		switch r.URL.Path {
+		case "/relative":
+			w.Header().Set("Location", "/")
+			w.WriteHeader(http.StatusFound)
+		case "/absolute":
+			w.Header().Set("Location", "http://"+r.Context().Value(http.LocalAddrContextKey).(net.Addr).String()+"/")
+			w.WriteHeader(http.StatusFound)
+		case "/scheme-relative":
+			w.Header().Set("Location", "//"+otherHost+"/relative")
+			w.WriteHeader(http.StatusFound)
+		}
+	})
+
+	other := httptest.NewServer(record)
+	defer other.Close()
+	otherHost = strings.TrimPrefix(other.URL, "http://")
+
+	plain := httptest.NewServer(record)
+	defer plain.Close()
+	plainHost := strings.TrimPrefix(plain.URL, "http://")
+
+	h2 := httptest.NewUnstartedServer(record)
+	h2.EnableHTTP2 = true
+	h2.StartTLS()
+	defer h2.Close()
+
+	proxyURL, err := url.Parse(plain.URL)
+	require.NoError(t, err)
+	proxied := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+
+	redirecting := checker.NewHTTPClient(10*time.Second, true)
+
+	custom := []customHeader{{Key: "host", Value: "app.example.com"}}
+
+	tests := []struct {
+		name    string
+		client  *http.Client
+		url     string
+		headers []customHeader
+		want    []string
+	}{
+		{name: "defaults to the URL host", client: plain.Client(), url: plain.URL, want: []string{plainHost}},
+		{name: "empty value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host"}}, want: []string{plainHost}},
+		{name: "blank value keeps the URL host", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " "}}, want: []string{plainHost}},
+		{name: "spaces around the value are trimmed", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: " app.example.com "}}, want: []string{"app.example.com"}},
+		{name: "last value wins", client: plain.Client(), url: plain.URL, headers: []customHeader{{Key: "Host", Value: "app.example.com"}, {Key: "Host"}}, want: []string{plainHost}},
+		{name: "an HTTP proxy still gets the URL host", client: proxied, url: "http://origin.example:8080/", headers: custom, want: []string{"origin.example:8080"}},
+		{name: "custom value over HTTP/1.1", client: plain.Client(), url: plain.URL, headers: custom, want: []string{"app.example.com"}},
+		{name: "custom value over HTTP/2", client: h2.Client(), url: h2.URL, headers: custom, want: []string{"app.example.com"}},
+		{name: "kept on a relative redirect", client: redirecting, url: plain.URL + "/relative", headers: custom, want: []string{"app.example.com", "app.example.com"}},
+		{name: "dropped on an absolute redirect", client: redirecting, url: plain.URL + "/absolute", headers: custom, want: []string{"app.example.com", plainHost}},
+		{name: "dropped on a scheme-relative redirect to another host", client: redirecting, url: plain.URL + "/scheme-relative", headers: custom, want: []string{"app.example.com", otherHost, otherHost}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := checker.Http(context.Background(), tt.client, request.HttpCheckerRequest{
+				URL:     tt.url,
+				Method:  http.MethodGet,
+				Headers: tt.headers,
+			})
+			require.NoError(t, err)
+			require.Empty(t, res.Error)
+
+			got := make([]string, 0, len(tt.want))
+			for len(hosts) > 0 {
+				got = append(got, <-hosts)
+			}
 			assert.Equal(t, tt.want, got)
 		})
 	}
