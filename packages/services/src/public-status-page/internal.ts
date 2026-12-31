@@ -16,13 +16,13 @@ export function findPageBySlug(db: DB, slug: string) {
   return db.select().from(page).where(bySlugOrDomain(slug)).get();
 }
 
-// getEvents drops incidents resolved over 45 local calendar days ago; the extra
-// day covers the hour or two a DST change can add to that.
-const INCIDENT_HISTORY_MS = 46 * 24 * 60 * 60 * 1000;
+// getEvents drops incidents and maintenances that ended over 45 local calendar
+// days ago; the extra day covers the hour or two a DST change can add to that.
+export const EVENT_HISTORY_MS = 46 * 24 * 60 * 60 * 1000;
 
 /** Everything a rendered status page shows, ordered for display. */
 export function findPageTree(db: DB, slug: string) {
-  const resolvedSince = new Date(Date.now() - INCIDENT_HISTORY_MS);
+  const resolvedSince = new Date(Date.now() - EVENT_HISTORY_MS);
   return db.query.page.findFirst({
     where: bySlugOrDomain(slug),
     with: {

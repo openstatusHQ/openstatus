@@ -20,7 +20,7 @@ export function ButtonBack({
       asChild
       {...props}
     >
-      <Link href={href}>
+      <Link href={href} prefetch={false}>
         <Back />
         {t("Back")}
       </Link>

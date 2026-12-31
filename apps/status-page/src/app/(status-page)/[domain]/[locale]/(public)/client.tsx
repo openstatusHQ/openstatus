@@ -61,7 +61,7 @@ import {
   StatusEventTimelineReportUpdate,
 } from "@/components/status-page/status-events";
 import { StatusFeed } from "@/components/status-page/status-feed";
-import { latencyByMonitorId } from "@/data/metrics.client";
+import { latencySummaryByMonitorId } from "@/data/metrics.client";
 import { useEmbed } from "@/hooks/use-embed";
 import { usePathnamePrefix } from "@/hooks/use-pathname-prefix";
 import { updatesWithImpactChanges } from "@/lib/report-impacts";
@@ -131,23 +131,26 @@ export function Client() {
     ),
   );
 
-  // Non-blocking latency read for the per-monitor "p75 ms" tracker chip. Reuses
-  // the public monitors query (already registers the multi-latency pipe) so the
-  // tracker rows never wait on it — the chip fills in once resolved.
+  const hasPublicMonitor =
+    pageInitial?.pageComponents.some((c) => c.type === "monitor" && c.public) ??
+    false;
+
+  // Non-blocking latency read for the per-monitor "p75 ms" tracker chip. Reads
+  // only the pre-averaged p75 per public monitor so the tracker rows never wait
+  // on full 24h series payloads.
   const { data: monitorsLatency, isFetching: isLatencyFetching } = useQuery(
-    trpc.statusPage.getMonitors.queryOptions(
-      componentsVisible && pageInitial && pageInitial.pageComponents.length > 0
-        ? { slug: domain }
-        : skipToken,
+    trpc.statusPage.getMonitorsLatency.queryOptions(
+      componentsVisible && hasPublicMonitor ? { slug: domain } : skipToken,
     ),
   );
   const latencyMap = useMemo(
-    () => latencyByMonitorId(monitorsLatency, "p75"),
+    () => latencySummaryByMonitorId(monitorsLatency),
     [monitorsLatency],
   );
   const latencyPending = !monitorsLatency && isLatencyFetching;
 
-  // Only public monitors get a chip: private monitors aren't in `getMonitors`
+  // Only public monitors get a chip: private monitors aren't in
+  // `getMonitorsLatency`
   // (value never arrives) and static components have no monitor.
   const buildLatency = (
     row: NonNullable<typeof uptimeData>[number] | undefined,

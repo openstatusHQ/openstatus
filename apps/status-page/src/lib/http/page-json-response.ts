@@ -1,12 +1,12 @@
 import type { RouterOutputs } from "@openstatus/api";
 import { resolveClientIp } from "@openstatus/services/page-access";
-import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
 import { cookies, headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { getBaseUrl } from "@/lib/base-url";
 import { stripHostPort } from "@/lib/domain";
 import { computeETag, isNotModified } from "@/lib/http/etag";
+import { getCachedPageIndexing } from "@/lib/proxy/cached-page-row";
 import { resolveGate } from "@/lib/proxy/resolve-gate";
 import { resolveRoute } from "@/lib/resolve-route";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
@@ -54,9 +54,7 @@ export async function respondWithPageJson(
   });
   if (!route) return jsonError(404, "Not Found");
 
-  const row = await getPublicStatusPageIndexing({
-    input: { slug: route.prefix },
-  });
+  const row = await getCachedPageIndexing(route.prefix);
   if (!row) return jsonError(404, "Not Found");
 
   const queryClient = getQueryClient();

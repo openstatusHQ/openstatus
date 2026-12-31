@@ -1,5 +1,10 @@
-import { inArray } from "@openstatus/db";
-import { notExcused, pageComponent } from "@openstatus/db/src/schema";
+import { and, gte, inArray, isNull, or } from "@openstatus/db";
+import {
+  maintenance,
+  monitorIncidentTable,
+  notExcused,
+  pageComponent,
+} from "@openstatus/db/src/schema";
 
 import { dbOnlyContext, type DB, getReadDb } from "../context";
 import { requirePageAccess, type PageVisitor } from "../page-access";
@@ -7,6 +12,7 @@ import {
   bySlugOrDomain,
   componentMonitorIds,
   countActivePrivateLocations,
+  EVENT_HISTORY_MS,
 } from "./internal";
 import { PublicPageUptimeInput } from "./schemas";
 
@@ -18,11 +24,13 @@ export async function getPublicStatusPageUptime(args: {
 }) {
   const input = PublicPageUptimeInput.parse(args.input);
   const db = getReadDb(dbOnlyContext(args.db));
+  const cutoff = new Date(Date.now() - EVENT_HISTORY_MS);
 
   const page = await db.query.page.findFirst({
     where: bySlugOrDomain(input.slug),
     with: {
       maintenances: {
+        where: gte(maintenance.to, cutoff),
         with: {
           maintenancesToPageComponents: { with: { pageComponent: true } },
         },
@@ -38,7 +46,19 @@ export async function getPublicStatusPageUptime(args: {
       pageComponents: {
         where: inArray(pageComponent.id, input.pageComponentIds),
         with: {
-          monitor: { with: { monitorIncidents: { where: notExcused } } },
+          monitor: {
+            with: {
+              monitorIncidents: {
+                where: and(
+                  notExcused(monitorIncidentTable),
+                  or(
+                    isNull(monitorIncidentTable.resolvedAt),
+                    gte(monitorIncidentTable.resolvedAt, cutoff),
+                  ),
+                ),
+              },
+            },
+          },
         },
       },
     },

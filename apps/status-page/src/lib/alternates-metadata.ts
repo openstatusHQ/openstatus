@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { statusPageAlternates } from "./alternates";
-import { getQueryClient, trpc } from "./trpc/server";
+import { statusPageAlternates } from "@/lib/alternates";
+import { getCachedPageIndexing } from "@/lib/proxy/cached-page-row";
 
 export async function statusPageAlternatesMetadata({
   domain,
@@ -10,9 +10,7 @@ export async function statusPageAlternatesMetadata({
   domain: string;
   markdownPath?: string;
 }): Promise<Metadata> {
-  const page = await getQueryClient().fetchQuery(
-    trpc.statusPage.get.queryOptions({ slug: domain }),
-  );
+  const page = await getCachedPageIndexing(domain);
   if (!page) return {};
   return {
     alternates: statusPageAlternates({

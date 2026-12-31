@@ -23,9 +23,9 @@ export type MonitorComponentWithNonNullMonitor =
     monitor: NonNullable<PageComponentWithMonitorRelation["monitor"]>;
   };
 
-export function isMonitorComponent(
-  component: PageComponentWithMonitorRelation,
-): component is MonitorComponentWithNonNullMonitor {
+export function isMonitorComponent<T extends PageComponentWithMonitorRelation>(
+  component: T,
+): component is T & MonitorComponentWithNonNullMonitor {
   return (
     component.type === "monitor" &&
     component.monitor !== null &&

@@ -7,7 +7,7 @@
  * Action, or a passthrough Action if all stages decline.
  */
 
-import type { Page } from "@openstatus/db/src/schema";
+import type { PublicStatusPageProxyRow } from "@openstatus/services/public-status-page";
 
 import type { ResolvedRoute } from "@/lib/resolve-route";
 
@@ -43,7 +43,7 @@ export const passthrough = (reason: string): Action => ({
  */
 export interface ComposeInput {
   route: ResolvedRoute;
-  page: Page;
+  page: PublicStatusPageProxyRow;
   host: string | null;
   urlHost: string;
   pathname: string;

@@ -119,6 +119,10 @@ function monitorMetricsProcedures(
 // Password for cookie-less server callers (feeds, `?pw=` links).
 const queryPasswordSchema = z.string().nullish();
 const cardTypeSchema = z.enum([...pageCardValues, "dominant"]);
+const gatedSlugInputSchema = z.object({
+  slug: z.string().toLowerCase(),
+  pw: queryPasswordSchema,
+});
 
 async function callVisitorVerb<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -339,37 +343,15 @@ export const statusPageRouter = createTRPCRouter({
       });
 
       // Keep monitors for backward compatibility with existing fields
-      const monitors = monitorComponents.map((c) => {
-        const events = getEvents({
-          maintenances: _page.maintenances,
-          incidents: c.monitor.monitorIncidents ?? [],
-          reports: _page.statusReports,
-          monitorId: c.monitor.id,
-        });
-        const status =
-          events.some((e) => e.type === "incident" && !e.to) &&
-          barType !== "manual"
-            ? "error"
-            : (activeReportStatus(events) ??
-              (events.some(
-                (e) =>
-                  e.type === "maintenance" &&
-                  e.to &&
-                  e.from.getTime() <= new Date().getTime() &&
-                  e.to.getTime() >= new Date().getTime(),
-              )
-                ? "info"
-                : "success"));
-        return {
-          ...c.monitor,
-          public: c.public,
-          status,
-          events,
-          monitorGroupId: c.groupId,
-          order: c.order,
-          groupOrder: c.groupOrder,
-        };
-      });
+      const monitors = components.filter(isMonitorComponent).map((c) => ({
+        ...c.monitor,
+        public: c.public,
+        status: c.status,
+        events: c.events,
+        monitorGroupId: c.groupId,
+        order: c.order,
+        groupOrder: c.groupOrder,
+      }));
 
       // Create new array with privateLocationCount included (no mutation/cast)
       const monitorsWithPrivateLocationCount = monitors.map((m) => ({
@@ -513,9 +495,13 @@ export const statusPageRouter = createTRPCRouter({
       });
 
       // Convert to trackers array
+      type TrackerComponent = Omit<(typeof components)[number], "events"> & {
+        events: never[];
+      };
+
       type PageComponentTracker = {
         type: "component";
-        component: (typeof components)[number];
+        component: TrackerComponent;
         order: number;
       };
 
@@ -524,12 +510,22 @@ export const statusPageRouter = createTRPCRouter({
         groupId: number;
         groupName: string;
         defaultOpen: boolean;
-        components: typeof components;
+        components: TrackerComponent[];
         status: "success" | "degraded" | "error" | "info" | "empty";
         order: number;
       };
 
       type Tracker = PageComponentTracker | GroupTracker;
+
+      const toTrackerComponent = (
+        component: (typeof components)[number],
+      ): TrackerComponent => ({
+        ...component,
+        events: [],
+        monitor: component.monitor
+          ? { ...component.monitor, monitorIncidents: undefined }
+          : component.monitor,
+      });
 
       const trackers: Tracker[] = Array.from(groupedMap.values())
         .flatMap((group): Tracker[] => {
@@ -537,7 +533,7 @@ export const statusPageRouter = createTRPCRouter({
             // Ungrouped components - return as individual trackers
             return group.components.map((component): PageComponentTracker => ({
               type: "component",
-              component,
+              component: toTrackerComponent(component),
               order: component.order ?? 0,
             }));
           }
@@ -551,7 +547,7 @@ export const statusPageRouter = createTRPCRouter({
               groupId: group.groupId,
               groupName: group.groupName ?? "",
               defaultOpen: group.defaultOpen,
-              components: sortedComponents,
+              components: sortedComponents.map(toTrackerComponent),
               status: getWorstVariant(
                 group.components.map(
                   (c) => c.status as "success" | "degraded" | "error" | "info",
@@ -878,7 +874,9 @@ export const statusPageRouter = createTRPCRouter({
           type: c.type,
           public: c.public,
           // For monitor-type components, include monitor fields
-          ...(c.monitor ? { monitor: c.monitor } : {}),
+          ...(c.monitor
+            ? { monitor: { ...c.monitor, monitorIncidents: undefined } }
+            : {}),
           data: processedData,
           uptime,
           // the zone the days were grouped in, UTC if the page's was rejected
@@ -981,6 +979,55 @@ export const statusPageRouter = createTRPCRouter({
           data,
         };
       });
+    }),
+
+  // Mean of the last day's p75 buckets, public monitors only.
+  getMonitorsLatency: publicProcedure
+    .input(gatedSlugInputSchema)
+    .query(async (opts) => {
+      if (!opts.input.slug) return null;
+
+      const components = await callVisitorVerb(() =>
+        listPublicStatusPageMonitors({
+          input: { slug: opts.input.slug },
+          visitor: visitorFromCtx(opts.ctx, opts.input.pw),
+        }),
+      );
+      if (!components) return null;
+
+      const publicMonitors = parsePageComponents(components)
+        .filter(isMonitorComponent)
+        .filter((c) => c.public);
+      if (publicMonitors.length === 0) return [];
+
+      // Slow/erroring Tinybird → empty latency list so the page still renders.
+      const metrics = await withTinybirdFallback(() =>
+        fetchByJobType(publicMonitors, (type) =>
+          type === "heartbeat"
+            ? null
+            : cachedPipe(
+                `latency1dMulti:${type}`,
+                getMetricsLatencyMultiProcedure("1d", type),
+                PUBLIC_STATUS_TTL,
+              ),
+        ),
+      );
+      const metricsDataByMonitorId = metrics.data;
+      if (!metricsDataByMonitorId) return [];
+
+      const summaries: { id: number; p75: number }[] = [];
+      for (const c of publicMonitors) {
+        const points =
+          metricsDataByMonitorId
+            .get(c.monitor.id.toString())
+            ?.map((metric) => metric.p75Latency)
+            .filter((value): value is number => value != null) ?? [];
+        if (points.length === 0) continue;
+        const p75 =
+          points.reduce((sum, value) => sum + value, 0) / points.length;
+        summaries.push({ id: c.monitor.id, p75 });
+      }
+      return summaries;
     }),
 
   getMonitor: publicProcedure

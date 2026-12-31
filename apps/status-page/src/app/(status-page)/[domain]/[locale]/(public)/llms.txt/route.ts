@@ -1,8 +1,8 @@
-import { getPublicStatusPageIndexing } from "@openstatus/services/public-status-page";
 import { NextResponse } from "next/server";
 
 import { escapeLinkLabel, type OverviewPage } from "@/content/markdown";
 import { getBaseUrl } from "@/lib/base-url";
+import { getCachedPageIndexing } from "@/lib/proxy/cached-page-row";
 import { getQueryClient, trpc } from "@/lib/trpc/server";
 
 export const runtime = "nodejs";
@@ -84,7 +84,7 @@ export async function GET(
   props: { params: Promise<{ domain: string }> },
 ) {
   const { domain } = await props.params;
-  const row = await getPublicStatusPageIndexing({ input: { slug: domain } });
+  const row = await getCachedPageIndexing(domain);
   if (!row) return notFound();
   // Only public pages get a discovery doc — don't leak title/description of
   // password/email/IP-gated pages. Gate on the cheap row before the full fetch.
@@ -93,7 +93,8 @@ export async function GET(
   const data = await getQueryClient().fetchQuery(
     trpc.statusPage.get.queryOptions({ slug: row.slug }),
   );
-  if (!data) return notFound();
+  // The row above may be cached: decide on the fresh access type too.
+  if (!data || data.accessType !== "public") return notFound();
 
   const baseUrl = getBaseUrl({
     slug: data.slug,
