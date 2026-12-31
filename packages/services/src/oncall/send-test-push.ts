@@ -20,6 +20,13 @@ export type TestPushSender = (args: {
 }) => Promise<TestPushSenderResult>;
 
 const EXPO_PUSH_TIMEOUT_MS = 10_000;
+/**
+ * A `pending:` marker older than this is the wreckage of a send whose
+ * process died mid-flight; the next send takes it over instead of
+ * wedging the device behind "already in progress" forever. The sender
+ * itself times out at half of this.
+ */
+const PENDING_STALE_MS = 30_000;
 
 /**
  * Minimal Expo push sender. Injectable so tests never hit the network.
@@ -102,12 +109,14 @@ export async function sendTestPush(
 
   // Persist the nonce before sending so an acknowledgement arriving
   // while delivery is still pending finds it. The stored value carries
-  // a `pending:` marker while in flight (stripped on success), which
-  // serializes sends per device: a second send cannot start until the
-  // first settles, so failure rollback always restores the nonce that
-  // immediately preceded this send. No transaction is held open across
-  // the network request.
-  const pendingNonce = `pending:${testNonce}`;
+  // a `pending:<nonce>@<startedMs>` marker while in flight (stripped on
+  // success), which serializes sends per device: a second send cannot
+  // start until the first settles, so failure rollback always restores
+  // the nonce that immediately preceded this send. A marker older than
+  // `PENDING_STALE_MS` is a send whose process died; the next send takes
+  // it over instead of wedging the device. No transaction is held open
+  // across the network request.
+  const pendingNonce = `pending:${testNonce}@${Date.now()}`;
   let rollbackNonce: string | null | undefined;
   await withTransaction(ctx, async (tx) => {
     const current = await getOwnDevice(tx, ctx, parsed.installationId);
@@ -117,9 +126,20 @@ export async function sendTestPush(
       );
     }
     if (current.testNonce?.startsWith("pending:")) {
-      throw new ConflictError("A test push is already in progress; retry");
+      const marker = current.testNonce.slice("pending:".length);
+      const sep = marker.lastIndexOf("@");
+      // A marker without a timestamp is pre-stamping in-flight state:
+      // treat it as stale.
+      const startedAt = sep === -1 ? 0 : Number(marker.slice(sep + 1));
+      if (Date.now() - startedAt < PENDING_STALE_MS) {
+        throw new ConflictError("A test push is already in progress; retry");
+      }
+      // Take over: on failure restore the nonce the dead send replaced,
+      // never the dead marker itself.
+      rollbackNonce = sep === -1 ? marker : marker.slice(0, sep);
+    } else {
+      rollbackNonce = current.testNonce;
     }
-    rollbackNonce = current.testNonce;
     await tx
       .update(oncallDevice)
       .set({ testNonce: pendingNonce, updatedAt: new Date() })

@@ -492,6 +492,138 @@ describe("oncall device verbs", () => {
     expect(holder?.workspaceId).toBe(workspaceId);
   });
 
+  test("a reinstall claims the same Expo token once the old grant is revoked", async () => {
+    const oldInstallationId = `inst-${crypto.randomUUID()}`;
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId: oldInstallationId,
+        expoPushToken: token,
+        configuration: iosReady,
+      },
+    });
+
+    // Reinstall: fresh installation id, same device token, re-consented grant.
+    const freshGrantId = await insertGrant({ userId, workspaceId });
+    const reinstated = mobileCtx({ grantId: freshGrantId });
+    const newInstallationId = `inst-${crypto.randomUUID()}`;
+
+    // The old grant is still live: the token cannot move yet.
+    await expect(
+      registerDevice({
+        ctx: reinstated,
+        input: {
+          installationId: newInstallationId,
+          expoPushToken: token,
+          configuration: iosReady,
+        },
+      }),
+    ).rejects.toThrow(ConflictError);
+
+    // Sign-out revokes the old grant; the dead binding releases on reinstall.
+    await db
+      .update(oauthGrant)
+      .set({ revokedAt: new Date() })
+      .where(eq(oauthGrant.id, grantId));
+    try {
+      const claimed = await registerDevice({
+        ctx: reinstated,
+        input: {
+          installationId: newInstallationId,
+          expoPushToken: token,
+          configuration: iosReady,
+        },
+      });
+      expect(claimed.readiness).toBe("ready");
+    } finally {
+      await db
+        .update(oauthGrant)
+        .set({ revokedAt: null })
+        .where(eq(oauthGrant.id, grantId));
+    }
+  });
+
+  test("a stale pending marker is taken over instead of wedging the device", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+    const setNonce = (value: string) =>
+      db
+        .update(oncallDevice)
+        .set({ testNonce: value })
+        .where(eq(oncallDevice.installationId, installationId));
+
+    // A fresh in-flight marker still serializes sends.
+    await setNonce(`pending:fresh@${Date.now()}`);
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        { sender: async () => ({ deviceNotRegistered: false }) },
+      ),
+    ).rejects.toThrow(ConflictError);
+
+    // A marker older than the stale bound is a send whose process died:
+    // takeover succeeds and settles to the plain sent nonce.
+    await setNonce(`pending:before-crash@${Date.now() - 60_000}`);
+    const sent = await sendTestPush(
+      { ctx, input: { installationId } },
+      { sender: async () => ({ deviceNotRegistered: false }) },
+    );
+    expect(sent.testNonce).toBeTruthy();
+    const row = await db
+      .select({
+        testNonce: oncallDevice.testNonce,
+        testSentAt: oncallDevice.testSentAt,
+      })
+      .from(oncallDevice)
+      .where(eq(oncallDevice.installationId, installationId))
+      .get();
+    expect(row?.testNonce).toBe(sent.testNonce);
+    expect(row?.testSentAt).not.toBeNull();
+  });
+
+  test("a failed takeover restores the nonce under the stale marker", async () => {
+    const installationId = `inst-${crypto.randomUUID()}`;
+    await registerDevice({
+      ctx,
+      input: {
+        installationId,
+        expoPushToken: `ExponentPushToken[${crypto.randomUUID()}]`,
+        configuration: iosReady,
+      },
+    });
+    await db
+      .update(oncallDevice)
+      .set({ testNonce: `pending:before-crash@${Date.now() - 60_000}` })
+      .where(eq(oncallDevice.installationId, installationId));
+
+    await expect(
+      sendTestPush(
+        { ctx, input: { installationId } },
+        {
+          sender: async () => {
+            throw new Error("Expo push request failed: 503");
+          },
+        },
+      ),
+    ).rejects.toThrow("503");
+
+    const row = await db
+      .select({ testNonce: oncallDevice.testNonce })
+      .from(oncallDevice)
+      .where(eq(oncallDevice.installationId, installationId))
+      .get();
+    // The dead send's predecessor — never a re-parked marker.
+    expect(row?.testNonce).toBe("before-crash");
+  });
+
   test("resubmitting the same token preserves invalidation; a new token clears it", async () => {
     const installationId = `inst-${crypto.randomUUID()}`;
     const token = `ExponentPushToken[${crypto.randomUUID()}]`;

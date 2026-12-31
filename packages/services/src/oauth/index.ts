@@ -29,8 +29,12 @@ export {
   protectedResourceMetadata,
   resourceMetadataUrl,
 } from "./metadata";
-export { GRANT_TYPES } from "./constants";
-export { issuerFromEnv } from "./issuer";
+export { GRANT_TYPES, MOBILE_CALLBACK_PATH } from "./constants";
+export {
+  dashboardUrlFromEnv,
+  issuerFromEnv,
+  mobileCallbackUriFromEnv,
+} from "./origins";
 export {
   GetSessionInput,
   RevokeGrantInput,

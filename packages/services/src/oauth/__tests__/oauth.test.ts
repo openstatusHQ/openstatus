@@ -52,8 +52,8 @@ import {
   verifyAccessToken,
 } from "../index";
 import { revokeGrantRows } from "../internal";
-import { issuerFromEnv } from "../issuer";
 import { onCallMobileResource } from "../metadata";
+import { issuerFromEnv, mobileCallbackUriFromEnv } from "../origins";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const REDIRECT = "http://localhost:8765/callback";
@@ -255,6 +255,17 @@ describe("createSession", () => {
       }).catch((e) => e);
       expect(mismatch.oauthCode).toBe("invalid_redirect_uri");
       expect(mismatch.redirectUri).toBeUndefined();
+    });
+  });
+
+  test("the on-call mobile audience is reserved for the mobile app's client", async () => {
+    await withTestTransaction(async (tx) => {
+      const client = await register(tx);
+      await expect(
+        start(tx, client.client_id, {
+          resource: onCallMobileResource(issuerFromEnv()),
+        }),
+      ).rejects.toMatchObject({ oauthCode: "invalid_target" });
     });
   });
 
@@ -946,12 +957,21 @@ describe("exchangeCode", () => {
 describe("verifyAccessToken", () => {
   test("returns the RFC 8707 audience minted at authorize", async () => {
     await withTestTransaction(async (tx) => {
-      const client = await register(tx);
+      // The mobile audience is first-party: authorize admits it solely
+      // for the mobile app's client, registered with its callback.
+      const client = await registerClient({
+        input: {
+          client_name: "On-Call mobile app",
+          redirect_uris: [mobileCallbackUriFromEnv()],
+        },
+        db: tx,
+      });
       const resource = onCallMobileResource(issuerFromEnv());
       const tokens = await mintGrant(tx, {
         clientId: client.client_id,
         userId: ownerId,
         workspaceId: team.id,
+        redirectUri: mobileCallbackUriFromEnv(),
         resource,
       });
       expect(
@@ -1089,6 +1109,30 @@ describe("verifyAccessToken", () => {
 });
 
 describe("refreshGrant", () => {
+  test("a legacy audience-less grant accepts a repeated resource on refresh", async () => {
+    await withTestTransaction(async (tx) => {
+      const client = await register(tx);
+      const first = await mintGrant(tx, {
+        clientId: client.client_id,
+        userId: ownerId,
+        workspaceId: team.id,
+      });
+      const second = await refreshGrant({
+        input: {
+          clientId: client.client_id,
+          refreshToken: first.refresh_token,
+          resource: onCallMobileResource(issuerFromEnv()),
+        },
+        db: tx,
+      });
+      expect(second.access_token).toBeTruthy();
+      // The grant stays audience-less: no client-provided binding at rotation.
+      expect(
+        (await verifyAccessToken(second.access_token, { db: tx }))?.resource,
+      ).toBeNull();
+    });
+  });
+
   test("rotates both tokens in place and invalidates the old access token", async () => {
     await withTestTransaction(async (tx) => {
       const client = await register(tx);

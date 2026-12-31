@@ -1,7 +1,5 @@
 import type { ClientMetadataFetcher } from "@openstatus/services/oauth";
-import { issuerFromEnv } from "@openstatus/services/oauth";
-
-import { env } from "@/env";
+import { dashboardUrlFromEnv, issuerFromEnv } from "@openstatus/services/oauth";
 
 export type OAuthConfig = {
   /** Origin of the authorization server and the `/mcp` resource, no trailing slash. */
@@ -12,16 +10,9 @@ export type OAuthConfig = {
   fetchClientMetadata?: ClientMetadataFetcher;
 };
 
-const trimSlash = (url: string) => url.replace(/\/+$/, "");
-
 export function oauthConfigFromEnv(): OAuthConfig {
   return {
     issuer: issuerFromEnv(),
-    dashboardUrl: trimSlash(
-      env.DASHBOARD_URL ||
-        (env.NODE_ENV === "production"
-          ? "https://app.openstatus.dev"
-          : "http://localhost:3001"),
-    ),
+    dashboardUrl: dashboardUrlFromEnv(),
   };
 }

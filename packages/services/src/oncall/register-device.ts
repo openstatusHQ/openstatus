@@ -78,18 +78,38 @@ export async function registerDevice(args: {
     }
     const existingRow = releasedExisting;
 
-    // A push token already held by another row cannot move here; fail
-    // with a conflict instead of the unique-index 500.
+    // A push token held by another row cannot move here — unless that
+    // row's grant is revoked: a signed-out device's binding is dead, and
+    // a reinstall (same Expo token, fresh installation id) must be able
+    // to claim it. Release the dead row exactly like the installation
+    // id path above; a live grant keeps the conflict.
     if (parsed.expoPushToken) {
       const tokenHolder = await tx
-        .select({ id: oncallDevice.id })
+        .select()
         .from(oncallDevice)
         .where(eq(oncallDevice.expoPushToken, parsed.expoPushToken))
         .get();
       if (tokenHolder && tokenHolder.id !== existingRow?.id) {
-        throw new ConflictError(
-          "Expo push token is already registered to another device",
-        );
+        const holderGrant = await tx
+          .select({ revokedAt: oauthGrant.revokedAt })
+          .from(oauthGrant)
+          .where(eq(oauthGrant.id, tokenHolder.grantId))
+          .get();
+        if (!holderGrant?.revokedAt) {
+          throw new ConflictError(
+            "Expo push token is already registered to another device",
+          );
+        }
+        await tx
+          .delete(oncallDevice)
+          .where(eq(oncallDevice.id, tokenHolder.id))
+          .run();
+        await emitAudit(tx, ctx, {
+          action: "oncall_device.delete",
+          entityType: "oncall_device",
+          entityId: tokenHolder.id,
+          before: tokenHolder,
+        });
       }
     }
 

@@ -80,10 +80,11 @@ export async function exchangeCode(args: {
   if (!(await verifyPkce(input.codeVerifier, code.codeChallenge))) {
     throw invalidGrant("PKCE verification failed");
   }
-  // RFC 8707 §2.2: the token request must repeat the authorize request's
-  // resource, and the token is issued for that audience. No resource at
-  // authorize means the request must not invent one.
-  if ((input.resource ?? null) !== (code.resource ?? null)) {
+  // RFC 8707 §2.2: a token request that repeats `resource` must match the
+  // authorize request's audience; when it omits `resource`, the token is
+  // issued for the authorize-time audience (inherit). A resource sent when
+  // authorize had none invents an audience and is rejected.
+  if (input.resource !== undefined && input.resource !== code.resource) {
     throw invalidGrant("resource does not match the authorization request");
   }
 

@@ -10,6 +10,7 @@ import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import {
   ClientMetadataUnavailableError,
   OAuthError,
+  mobileCallbackUriFromEnv,
   decideSession,
   parseClientMetadataDocument,
   pkceChallenge,
@@ -79,6 +80,21 @@ async function registerClient(name = "Test MCP Client"): Promise<string> {
   const res = await json("/oauth/register", {
     client_name: name,
     redirect_uris: [REDIRECT],
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+  });
+  expect(res.status).toBe(201);
+  const body = await res.json();
+  clientIds.push(body.client_id);
+  return body.client_id;
+}
+
+/** The first-party mobile app registers exactly the mobile OAuth callback. */
+async function registerMobileClient(): Promise<string> {
+  const res = await json("/oauth/register", {
+    client_name: "On-Call mobile app",
+    redirect_uris: [mobileCallbackUriFromEnv()],
     token_endpoint_auth_method: "none",
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
@@ -343,7 +359,20 @@ describe("GET /oauth/authorize", () => {
     expect(new URL(mcp.headers.get("location") ?? "").pathname).toBe(
       "/oauth/consent",
     );
-    const mobile = await authorize(clientId, {
+    // The mobile audience is reserved: a third-party client gets
+    // invalid_target before consent.
+    const mobileThirdParty = await authorize(clientId, {
+      resource: `${config.issuer}/oncall-mobile`,
+    });
+    expect(
+      new URL(mobileThirdParty.headers.get("location") ?? "").searchParams.get(
+        "error",
+      ),
+    ).toBe("invalid_target");
+
+    const mobileClientId = await registerMobileClient();
+    const mobile = await authorize(mobileClientId, {
+      redirect_uri: mobileCallbackUriFromEnv(),
       resource: `${config.issuer}/oncall-mobile`,
     });
     expect(new URL(mobile.headers.get("location") ?? "").pathname).toBe(
@@ -378,9 +407,9 @@ describe("POST /oauth/token", () => {
     expect((await res.json()).scope).toBe("read");
   });
 
-  test("the token request must repeat the authorize request's resource", async () => {
+  test("the token request inherits the authorize audience when resource is omitted", async () => {
     const clientId = await registerClient();
-    const resource = `${config.issuer}/oncall-mobile`;
+    const resource = `${config.issuer}/mcp`;
     const sessionId = await sessionIdFromAuthorize(clientId, { resource });
     const code = await consent(sessionId);
     const base = {
@@ -391,9 +420,13 @@ describe("POST /oauth/token", () => {
       redirect_uri: REDIRECT,
     };
 
+    // RFC 8707 §2.2: omitting resource inherits the authorize audience.
     const missing = await form("/oauth/token", base);
-    expect(missing.status).toBe(400);
-    expect((await missing.json()).error).toBe("invalid_grant");
+    expect(missing.status).toBe(200);
+    const missingTokens = (await missing.json()) as { access_token: string };
+    expect(
+      (await verifyAccessToken(missingTokens.access_token, { db }))?.resource,
+    ).toBe(resource);
 
     const mismatched = await form("/oauth/token", {
       ...base,
@@ -402,7 +435,13 @@ describe("POST /oauth/token", () => {
     expect(mismatched.status).toBe(400);
 
     // The unmarked code still redeems when the resource is supplied.
-    const ok = await form("/oauth/token", { ...base, resource });
+    const session2 = await sessionIdFromAuthorize(clientId, { resource });
+    const code2 = await consent(session2);
+    const ok = await form("/oauth/token", {
+      ...base,
+      code: code2,
+      resource,
+    });
     expect(ok.status).toBe(200);
     const tokens = (await ok.json()) as { access_token: string };
     expect(
@@ -412,14 +451,14 @@ describe("POST /oauth/token", () => {
 
   test("refresh validates a sent resource and keeps the grant audience", async () => {
     const clientId = await registerClient();
-    const resource = `${config.issuer}/oncall-mobile`;
+    const resource = `${config.issuer}/mcp`;
     const tokens = await mintTokens(clientId, undefined, resource);
 
     const wrong = await form("/oauth/token", {
       grant_type: "refresh_token",
       client_id: clientId,
       refresh_token: tokens.refresh_token,
-      resource: `${config.issuer}/mcp`,
+      resource: "https://other.example/mcp",
     });
     expect(wrong.status).toBe(400);
 
@@ -430,6 +469,26 @@ describe("POST /oauth/token", () => {
       resource,
     });
     expect(ok.status).toBe(200);
+  });
+
+  test("a legacy grant accepts a repeated resource on refresh and stays audience-less", async () => {
+    // Existing grants predate the resource column (no backfill): a
+    // spec-compliant MCP client repeating its audience must not be locked
+    // out of rotation.
+    const clientId = await registerClient();
+    const tokens = await mintTokens(clientId);
+
+    const ok = await form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: tokens.refresh_token,
+      resource: `${config.issuer}/mcp`,
+    });
+    expect(ok.status).toBe(200);
+    const rotated = (await ok.json()) as { access_token: string };
+    expect(
+      (await verifyAccessToken(rotated.access_token, { db }))?.resource,
+    ).toBeNull();
   });
 
   test("wrong verifier, replayed code and unsupported grant types answer RFC 6749 errors", async () => {

@@ -22,6 +22,8 @@ import { SESSION_TTL_MS } from "./constants";
 import { randomBase64Url } from "./crypto";
 import { OAuthError } from "./errors";
 import { getLiveClient } from "./internal";
+import { onCallMobileResource } from "./metadata";
+import { issuerFromEnv, mobileCallbackUriFromEnv } from "./origins";
 import { matchesRegisteredRedirectUri } from "./redirect-allowlist";
 import {
   CreateSessionInput,
@@ -113,6 +115,22 @@ export async function createSession(args: {
     throw new OAuthError(
       "invalid_target",
       `resource must be one of ${allowedResources.join(", ")}`,
+      redirect,
+    );
+  }
+  // The on-call mobile audience is reserved for the first-party app: its
+  // clients are registered with exactly the mobile OAuth callback of the
+  // running environment.
+  if (
+    input.resource === onCallMobileResource(issuerFromEnv()) &&
+    !(
+      client.redirectUris.length === 1 &&
+      client.redirectUris[0] === mobileCallbackUriFromEnv()
+    )
+  ) {
+    throw new OAuthError(
+      "invalid_target",
+      "the on-call mobile audience is reserved for the OpenStatus mobile app",
       redirect,
     );
   }
