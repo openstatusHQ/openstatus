@@ -139,27 +139,28 @@ function getTotalEventsDurationMs(events: Event[], day: DayWindow): number {
   const { start: startOfDay, end } = day;
   // the overlap math below treats `endOfDay` as an inclusive bound
   const endOfDay = end - 1;
+  const now = Date.now();
 
-  const total = events.reduce((acc, curr) => {
-    if (!curr.from) return acc;
+  const intervals = events.flatMap((curr) => {
+    if (!curr.from) return [];
 
-    const eventStart = new Date(curr.from);
-    const eventEnd = curr.to ? new Date(curr.to) : new Date();
+    const eventStart = new Date(curr.from).getTime();
+    const eventEnd = curr.to ? new Date(curr.to).getTime() : now;
 
     // Only count events that overlap with this date
-    if (eventEnd.getTime() < startOfDay || eventStart.getTime() > endOfDay) {
-      return acc;
+    if (eventEnd < startOfDay || eventStart > endOfDay) {
+      return [];
     }
 
     // Calculate the overlapping duration within the date boundaries
-    const overlapStart = Math.max(eventStart.getTime(), startOfDay);
-    const overlapEnd = Math.min(eventEnd.getTime(), endOfDay);
+    const overlapStart = Math.max(eventStart, startOfDay);
+    const overlapEnd = Math.min(eventEnd, endOfDay);
 
-    const duration = overlapEnd - overlapStart;
-    return acc + Math.max(0, duration);
-  }, 0);
+    if (overlapEnd <= overlapStart) return [];
+    return [{ from: overlapStart, to: overlapEnd, weight: 1 }];
+  });
 
-  return Math.min(total, end - startOfDay);
+  return Math.min(mergedDowntimeMs(intervals), end - startOfDay);
 }
 
 export function setDataByType({
@@ -177,15 +178,13 @@ export function setDataByType({
   timeZone?: string;
 }): UptimeData[] {
   // Helper functions moved inside to share inputs and avoid parameter passing
-  function createEventSegments(
-    incidents: Event[],
+  // impact reports contribute per-interval slices to each color bucket, so a
+  // 1h major_outage inside a 24h report only paints 1h red; legacy reports
+  // keep their full duration in the degraded bucket; operational slices drop
+  function partitionReportSlices(
     reports: Event[],
-    maintenances: Event[],
     day: DayWindow,
-  ): Array<{ status: "info" | "degraded" | "error"; count: number }> {
-    // impact reports contribute per-interval slices to each color bucket, so a
-    // 1h major_outage inside a 24h report only paints 1h red; legacy reports
-    // keep their full duration in the degraded bucket; operational slices drop
+  ): { degradedSlices: Event[]; errorSlices: Event[] } {
     const degradedSlices: Event[] = [];
     const errorSlices: Event[] = [];
     for (const report of reports) {
@@ -201,6 +200,16 @@ export function setDataByType({
         (color === "error" ? errorSlices : degradedSlices).push(slice);
       }
     }
+    return { degradedSlices, errorSlices };
+  }
+
+  function createEventSegments(
+    incidents: Event[],
+    reports: Event[],
+    maintenances: Event[],
+    day: DayWindow,
+  ): Array<{ status: "info" | "degraded" | "error"; count: number }> {
+    const { degradedSlices, errorSlices } = partitionReportSlices(reports, day);
 
     const eventTypes = [
       { status: "info" as const, events: maintenances },
@@ -525,16 +534,20 @@ export function setDataByType({
         } else {
           const entries = createDurationEntries(dayData);
           const durationMap = new Map<string, number>();
+          const { degradedSlices, errorSlices } = partitionReportSlices(
+            reports,
+            day,
+          );
+          // Map each entry status to its corresponding events
+          const eventByStatus: Record<string, Event[]> = {
+            error: [...incidents, ...errorSlices],
+            degraded: degradedSlices,
+            info: maintenances,
+            success: [], // Success is calculated differently
+          };
 
           cardData = entries
             .map((entry) => {
-              // Map each entry status to its corresponding events
-              const eventByStatus: Record<string, Event[]> = {
-                error: incidents,
-                degraded: reports,
-                info: maintenances,
-                success: [], // Success is calculated differently
-              };
               const events = eventByStatus[entry.status];
 
               // When there are no events for this status but the data shows a

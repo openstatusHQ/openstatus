@@ -2332,6 +2332,143 @@ describe("componentImpacts", () => {
     });
   });
 
+  describe("setDataByType - duration card impact buckets", () => {
+    const day = dayStartUTC(1);
+    const dayData = [createStatusData(1, 100)];
+
+    function createIncidentEvent(id: number, from: Date, to: Date | null) {
+      return {
+        id,
+        name: "Downtime",
+        from,
+        to,
+        type: "incident" as const,
+        status: "error" as const,
+      };
+    }
+
+    function cardMap(
+      events: Parameters<typeof setDataByType>[0]["events"],
+      data = dayData,
+    ) {
+      const result = setDataByType({
+        events,
+        data,
+        cardType: "duration",
+        barType: "absolute",
+      });
+      return new Map(result[0].card.map((c) => [c.status, c.value]));
+    }
+
+    it("puts a major_outage report into the error bucket, not degraded", () => {
+      const events = [
+        createImpactEvent(1, day, hoursAfter(day, 2), [
+          { from: day, to: hoursAfter(day, 2), impact: "major_outage" },
+        ]),
+      ];
+
+      const card = cardMap(events);
+      expect(card.get("error")).toBe("2h");
+      expect(card.get("success")).toBe("22h");
+      expect(card.has("degraded")).toBe(false);
+    });
+
+    it("splits mixed impact report intervals into error, degraded, and success", () => {
+      const events = [
+        createImpactEvent(1, day, hoursAfter(day, 24), [
+          { from: day, to: hoursAfter(day, 1), impact: "major_outage" },
+          {
+            from: hoursAfter(day, 1),
+            to: hoursAfter(day, 3),
+            impact: "partial_outage",
+          },
+          {
+            from: hoursAfter(day, 3),
+            to: hoursAfter(day, 4),
+            impact: "degraded_performance",
+          },
+          {
+            from: hoursAfter(day, 4),
+            to: hoursAfter(day, 24),
+            impact: "operational",
+          },
+        ]),
+      ];
+
+      const card = cardMap(events);
+      expect(card.get("error")).toBe("1h");
+      expect(card.get("degraded")).toBe("3h");
+      expect(card.get("success")).toBe("20h");
+    });
+
+    it("puts partial_outage / degraded_performance reports into degraded only", () => {
+      const events = [
+        createImpactEvent(1, day, hoursAfter(day, 2), [
+          { from: day, to: hoursAfter(day, 1), impact: "partial_outage" },
+          {
+            from: hoursAfter(day, 1),
+            to: hoursAfter(day, 2),
+            impact: "degraded_performance",
+          },
+        ]),
+      ];
+
+      const card = cardMap(events);
+      expect(card.get("degraded")).toBe("2h");
+      expect(card.get("success")).toBe("22h");
+      expect(card.has("error")).toBe(false);
+    });
+
+    it("keeps legacy reports (no impactIntervals) in degraded", () => {
+      const events = [createLegacyEvent(1, day, hoursAfter(day, 2))];
+
+      const card = cardMap(events);
+      expect(card.get("degraded")).toBe("2h");
+      expect(card.get("success")).toBe("22h");
+      expect(card.has("error")).toBe(false);
+    });
+
+    it("treats empty impactIntervals as full-day success", () => {
+      const events = [createImpactEvent(1, day, hoursAfter(day, 2), [])];
+
+      const card = cardMap(events);
+      expect(card.get("success")).toBe("24h");
+      expect(card.has("error")).toBe(false);
+      expect(card.has("degraded")).toBe(false);
+    });
+
+    it("merges overlapping monitor incident and major_outage report without double-counting", () => {
+      const events = [
+        createIncidentEvent(1, day, hoursAfter(day, 2)),
+        createImpactEvent(2, hoursAfter(day, 1), hoursAfter(day, 3), [
+          {
+            from: hoursAfter(day, 1),
+            to: hoursAfter(day, 3),
+            impact: "major_outage",
+          },
+        ]),
+      ];
+
+      const card = cardMap(events);
+      expect(card.get("error")).toBe("3h");
+      expect(card.get("success")).toBe("21h");
+      expect(card.has("degraded")).toBe(false);
+    });
+
+    it("uses major_outage slice duration even when dayData.error is non-zero with no incident", () => {
+      const events = [
+        createImpactEvent(1, day, hoursAfter(day, 2), [
+          { from: day, to: hoursAfter(day, 2), impact: "major_outage" },
+        ]),
+      ];
+
+      const card = cardMap(events, [createStatusData(1, 90, 0, 10)]);
+      expect(card.get("error")).toBe("2h");
+      expect(card.get("success")).toBe("22h");
+      expect(card.has("degraded")).toBe(false);
+    });
+  });
+
   describe("currentImpactByComponent", () => {
     const day = dayStartUTC(1);
 
