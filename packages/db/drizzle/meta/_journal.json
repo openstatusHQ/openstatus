@@ -761,15 +761,8 @@
     {
       "idx": 108,
       "version": "6",
-      "when": 1798633105004,
-      "tag": "0108_safe_abomination",
-      "breakpoints": true
-    },
-    {
-      "idx": 109,
-      "version": "6",
-      "when": 1798697681570,
-      "tag": "0109_naive_jackal",
+      "when": 1798703590177,
+      "tag": "0108_aspiring_synch",
       "breakpoints": true
     }
   ]

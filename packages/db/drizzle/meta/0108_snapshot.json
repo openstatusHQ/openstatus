@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "23b28fd6-b06a-4916-90bb-fac14734d66a",
+  "id": "be5fe289-5b75-4246-afba-5d056682f8aa",
   "prevId": "68a00b69-02b1-47af-acb9-f1ca03b5d39e",
   "tables": {
     "workspace": {
@@ -6131,6 +6131,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "resource": {
+          "name": "resource",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "code_challenge": {
           "name": "code_challenge",
           "type": "text",
@@ -6277,6 +6284,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "resource": {
+          "name": "resource",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "access_token_hash": {

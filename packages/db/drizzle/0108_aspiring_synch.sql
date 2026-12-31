@@ -22,4 +22,6 @@ CREATE TABLE `oncall_device` (
 CREATE UNIQUE INDEX `oncall_device_installation_id_idx` ON `oncall_device` (`installation_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `oncall_device_expo_push_token_idx` ON `oncall_device` (`expo_push_token`) WHERE "oncall_device"."expo_push_token" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX `oncall_device_workspace_id_user_id_idx` ON `oncall_device` (`workspace_id`,`user_id`);--> statement-breakpoint
-CREATE INDEX `oncall_device_grant_id_idx` ON `oncall_device` (`grant_id`);
+CREATE INDEX `oncall_device_grant_id_idx` ON `oncall_device` (`grant_id`);--> statement-breakpoint
+ALTER TABLE `oauth_authorization_code` ADD `resource` text;--> statement-breakpoint
+ALTER TABLE `oauth_grant` ADD `resource` text;
