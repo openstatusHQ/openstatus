@@ -11,7 +11,7 @@ import {
   updateNotification,
 } from "@openstatus/services/notification";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import {
   dbNotificationToProto,
@@ -120,8 +120,7 @@ export const notificationServiceImpl: ServiceImpl<typeof NotificationService> =
         const { items, totalSize } = await listNotifications({
           ctx: toServiceCtx(rpcCtx),
           input: {
-            limit: Math.min(Math.max(req.limit ?? 50, 1), 100),
-            offset: req.offset ?? 0,
+            ...pageOf(req),
             order: "desc",
           },
         });

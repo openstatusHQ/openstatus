@@ -374,6 +374,14 @@ export default defineConfig({
       },
     },
     {
+      // One default page size and one reading of an absent limit or offset.
+      files: ["apps/server/src/routes/rpc/handlers/**/*.ts"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "openstatus/rpc-handlers-page-of": "error",
+      },
+    },
+    {
       // Verbs require a group scope; "read"/"write" are what credentials hold.
       files: ["packages/services/src/**/*.ts", "apps/server/src/**/*.ts"],
       excludeFiles: [

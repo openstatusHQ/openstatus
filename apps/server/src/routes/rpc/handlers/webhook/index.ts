@@ -15,7 +15,7 @@ import {
   updateWebhookEndpoint,
 } from "@openstatus/services/webhook";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId as parseRpcId } from "../../parse";
 import { eventToProto } from "../event/converters";
@@ -168,8 +168,7 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           endpointId: parseId("endpoint_id", req.endpointId),
-          limit: req.limit,
-          offset: req.offset,
+          ...pageOf(req),
         },
       });
       return {

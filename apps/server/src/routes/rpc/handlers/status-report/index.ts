@@ -16,7 +16,7 @@ import {
   updateStatusReportUpdate,
 } from "@openstatus/services/status-report";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
 import {
@@ -152,8 +152,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
         const { items, totalSize } = await listStatusReports({
           ctx: toServiceCtx(rpcCtx),
           input: {
-            limit: Math.min(Math.max(req.limit ?? 50, 1), 100),
-            offset: req.offset ?? 0,
+            ...pageOf(req),
             statuses,
             order: "desc",
           },

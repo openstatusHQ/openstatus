@@ -58,7 +58,12 @@ import {
   getCheckerPayload,
   getCheckerTimeout,
 } from "../../../../libs/checker";
-import { rethrowPlanLimit, toConnectError, toServiceCtx } from "../../adapter";
+import {
+  pageOf,
+  rethrowPlanLimit,
+  toConnectError,
+  toServiceCtx,
+} from "../../adapter";
 import { type RpcContext, getRpcContext } from "../../interceptors";
 import { parseId } from "../../parse";
 import {
@@ -900,8 +905,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
   async listMonitors(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
 
-    const limit = Math.min(Math.max(req.limit ?? 50, 1), 100);
-    const offset = req.offset ?? 0;
+    const { limit, offset } = pageOf(req);
 
     let page: Awaited<ReturnType<typeof listMonitorRows>>;
     try {
@@ -1147,8 +1151,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
 
   async listMonitorHTTPResponseLogs(req, ctx) {
     const rpcCtx = getRpcContext(ctx);
-    const limit = Math.min(Math.max(req.limit ?? 25, 1), 100);
-    const offset = Math.max(req.offset ?? 0, 0);
+    const { limit, offset } = pageOf(req, 25);
 
     try {
       const result = await listResponseLogs({
@@ -1256,8 +1259,7 @@ export const monitorServiceImpl: ServiceImpl<typeof MonitorService> = {
           toTimestamp:
             req.toTimestamp !== undefined ? Number(req.toTimestamp) : undefined,
           kinds: kinds.length ? kinds : undefined,
-          limit: req.limit ?? 50,
-          offset: req.offset ?? 0,
+          ...pageOf(req),
         },
       });
       return {
