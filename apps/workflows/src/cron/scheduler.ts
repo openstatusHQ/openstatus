@@ -5,6 +5,7 @@ import { Cause, Effect, Fiber, Schedule } from "effect";
 import { runSentryCron } from "../lib/sentry";
 import { handleAlertSweepCron } from "./alert-sweep";
 import { runDowngradeTrimTick } from "./downgrade-trim";
+import { handleDraftSweepCron } from "./draft-sweep";
 import { handleEscalationStaleRunsCron } from "./escalation-stale";
 import { handleHeartbeatSweepCron } from "./heartbeat-sweep";
 import { runIncidentRemindersTick } from "./incident-reminders";
@@ -146,6 +147,12 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     name: "alert-sweep",
     expression: "*/5 * * * *",
     run: handleAlertSweepCron,
+  },
+  {
+    // An expired draft is refused at publish already; this settles the row.
+    name: "draft-sweep",
+    expression: "*/15 * * * *",
+    run: handleDraftSweepCron,
   },
   {
     name: "downgrade-trim",

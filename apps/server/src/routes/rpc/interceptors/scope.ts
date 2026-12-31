@@ -16,6 +16,9 @@ export const RPC_SERVICE_GROUP: Record<string, ScopeGroup> = {
   "openstatus.maintenance.v1.MaintenanceService": "incidents",
   "openstatus.playbook.v1.PlaybookService": "incidents",
   "openstatus.event.v1.EventService": "incidents",
+  // Every draftable verb is in the incidents group today; the draft verbs
+  // check the group of the verb a draft holds.
+  "openstatus.draft.v1.DraftService": "incidents",
   "openstatus.notification.v1.NotificationService": "notifications",
   "openstatus.webhook.v1.WebhookService": "notifications",
 };
@@ -40,6 +43,33 @@ export const RPC_WRITE_SCOPED_READS = new Set([
 ]);
 
 /**
+ * Methods that need `<group>:draft` (docs/SCOPES.md): the draftable verbs,
+ * whose wrapper stores the call as a draft; the internal verbs, which publish
+ * nothing; and every DraftService method but `PublishDraft`. The draft reads
+ * are among them: a draft is unpublished text, which `read` does not cover.
+ * Every other mutation needs `<group>:write`.
+ */
+export const RPC_DRAFT_SCOPED_METHODS = new Set([
+  "openstatus.incident.v1.IncidentService/DeclareIncident",
+  "openstatus.incident.v1.IncidentService/UpdateIncident",
+  "openstatus.incident.v1.IncidentService/SetIncidentStatus",
+  "openstatus.incident.v1.IncidentService/AddIncidentNote",
+  "openstatus.incident.v1.IncidentService/UpdatePostmortem",
+  "openstatus.playbook.v1.PlaybookService/CreatePlaybook",
+  "openstatus.playbook.v1.PlaybookService/UpdatePlaybook",
+  "openstatus.status_report.v1.StatusReportService/CreateStatusReport",
+  "openstatus.status_report.v1.StatusReportService/UpdateStatusReport",
+  "openstatus.status_report.v1.StatusReportService/AddStatusReportUpdate",
+  "openstatus.maintenance.v1.MaintenanceService/CreateMaintenance",
+  "openstatus.maintenance.v1.MaintenanceService/UpdateMaintenance",
+  "openstatus.maintenance.v1.MaintenanceService/AddMaintenanceUpdate",
+  "openstatus.draft.v1.DraftService/ListDrafts",
+  "openstatus.draft.v1.DraftService/GetDraft",
+  "openstatus.draft.v1.DraftService/UpdateDraft",
+  "openstatus.draft.v1.DraftService/DiscardDraft",
+]);
+
+/**
  * Scope a method needs, or `null` for unmapped services. Reads are the
  * methods the proto marks `NO_SIDE_EFFECTS`, with the `Get*`/`List*` prefix
  * as a fallback, minus `RPC_WRITE_SCOPED_READS`.
@@ -55,6 +85,7 @@ export function requiredScopeFor(
     !RPC_WRITE_SCOPED_READS.has(key) &&
     (method.idempotency === MethodOptions_IdempotencyLevel.NO_SIDE_EFFECTS ||
       /^(Get|List)[A-Z]/.test(method.name));
+  if (RPC_DRAFT_SCOPED_METHODS.has(key)) return `${group}:draft`;
   return `${group}:${read ? "read" : "write"}`;
 }
 

@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package openstatus.draft.v1;
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/draft/v1;draftv1";
+
+// DraftStatus is where a draft is in its life.
+enum DraftStatus {
+  DRAFT_STATUS_UNSPECIFIED = 0;
+  // Waiting to be published. It may be past its expiry: see Draft.expired.
+  DRAFT_STATUS_PENDING = 1;
+  // The change it holds was made and is public.
+  DRAFT_STATUS_PUBLISHED = 2;
+  // Discarded by a member or a credential, or expired. Never public.
+  DRAFT_STATUS_DISCARDED = 3;
+}
+
+// Draft is a stored change to a status report or a maintenance. Nothing it
+// holds is public until it is published.
+message Draft {
+  // Unique identifier for the draft.
+  string id = 1;
+
+  // The change the draft holds, e.g. "statusReport.create".
+  string verb = 2;
+
+  // Where the draft is in its life.
+  DraftStatus status = 3;
+
+  // True for a pending draft past expires_at: it can no longer be published.
+  bool expired = 4;
+
+  // Short title of the change, from its input.
+  string title = 5;
+
+  // Text of the change, from its input: the message visitors would read.
+  string text = 6;
+
+  // The stored input of the change as a JSON object, in the shape of the
+  // request that created the draft.
+  string input_json = 7;
+
+  // Kind of the existing resource the draft acts on ("status_report" or
+  // "maintenance"). Empty for a draft that creates one.
+  optional string subject_type = 8;
+
+  // ID of the existing resource the draft acts on.
+  optional string subject_id = 9;
+
+  // "agent" when an agent or a credential saved it, "user" for a person.
+  string drafted_by = 10;
+
+  // Until when the draft may be published (RFC 3339 format).
+  string expires_at = 11;
+
+  // When the draft was published (RFC 3339 format).
+  optional string published_at = 12;
+
+  // Kind of the resource created when the draft was published.
+  optional string result_type = 13;
+
+  // ID of the resource created when the draft was published.
+  optional string result_id = 14;
+
+  // Where a member reviews, edits and publishes the draft in the dashboard.
+  string url = 15;
+
+  // Timestamp when the draft was saved (RFC 3339 format).
+  string created_at = 16;
+
+  // Timestamp when the draft was last changed (RFC 3339 format).
+  string updated_at = 17;
+}

@@ -17,6 +17,28 @@ and what requires it.
 
 New endpoints call a service verb. V1 is legacy; do not extend its pattern.
 
+## Draftable verbs
+
+`docs/DRAFTS.md` lists the verbs whose call can be stored as a draft. Each
+returns `{ state: "published", result }` or `{ state: "draft", draft }`, and
+every surface here answers both:
+
+- **RPC**: the method is in `RPC_DRAFT_SCOPED_METHODS`, so the interceptor
+  admits `:draft`; the service decides whether the call runs. The response
+  carries the draft when nothing was published.
+- **MCP**: the tool has `draft` set and its output is `draftableOutput(…)`.
+  `publish_draft` is `agentTurn: false`: a credential may call it, the Slack
+  and dashboard agents are never given it.
+- **Slack**: an agent turn passes `via: "agent"`, so the verb always stores
+  a draft, and the card (`draft-card.ts`) is that draft. Publish, Edit and
+  Discard call the draft verbs as the person who clicked. The card is
+  reconciled with the row at click time, not pushed when the draft changes
+  elsewhere: it stores the version it showed (`draftVersionOf`), and a
+  Publish click on another version redraws the card instead of publishing.
+  A draft a turn saved and showed no card for is discarded when the turn ends.
+  A turn's `update_draft` redraws the card the draft has in that thread.
+- **V1** is untouched: it requires `write` and runs the verbs directly.
+
 ## Route config
 
 Resolve config once and pass it in; `createSlackRoute(config)` in
@@ -46,6 +68,8 @@ added. It reads the descriptor `buf build` compiles; the rules are the
   (`endpoint__heartbeat_list__v0`).
 - **`Delete*`, `Remove*`**: the response is `bool success`.
 - **`Create*`, `Update*`**: the response is the one resource that was written.
+  A draftable verb adds `optional openstatus.draft.v1.Draft draft`, set in
+  the resource's place when the call was stored.
 - **`Get*`, `List*`**: marked `NO_SIDE_EFFECTS`, or listed in
   `RPC_WRITE_SCOPED_READS` with the reason.
 - **Any request**: a required `id` or `*_id` has `min_len = 1`.

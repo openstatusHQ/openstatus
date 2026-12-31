@@ -33,6 +33,8 @@ const createStatusReportTRPCInput = z.object({
   message: z.string(),
   notifySubscribers: z.boolean().nullish(),
   incidentId: z.number().int().optional(),
+  // "Save as draft": stored for review, nothing is public until it is published.
+  draft: z.boolean().optional(),
 });
 
 const createStatusReportUpdateTRPCInput = z.object({
@@ -43,6 +45,7 @@ const createStatusReportUpdateTRPCInput = z.object({
   componentImpacts: componentImpactsSchema.nullish(),
   date: z.coerce.date().optional(),
   notifySubscribers: z.boolean().nullish(),
+  draft: z.boolean().optional(),
 });
 
 const updateStatusReportUpdateTRPCInput = z.object({
@@ -60,6 +63,7 @@ const updateStatusTRPCInput = z.object({
   title: z.string(),
   // A defined status rewrites the latest update, so title-only edits omit it.
   status: CreateStatusReportInput.shape.status.optional(),
+  draft: z.boolean().optional(),
 });
 
 export const statusReportRouter = createTRPCRouter({
@@ -69,26 +73,31 @@ export const statusReportRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         const serviceCtx = toServiceCtx(ctx);
-        const { statusReport: report, initialUpdate } =
-          await createStatusReport({
-            ctx: serviceCtx,
-            input: {
-              title: input.title,
-              status: input.status,
-              pageId: input.pageId,
-              pageComponentIds: input.pageComponents,
-              componentImpacts: input.componentImpacts ?? undefined,
-              date: input.date,
-              message: input.message,
-              incidentId: input.incidentId,
-              notify: input.notifySubscribers ?? false,
-            },
-          });
+        const drafted = await createStatusReport({
+          ctx: serviceCtx,
+          input: {
+            title: input.title,
+            status: input.status,
+            pageId: input.pageId,
+            pageComponentIds: input.pageComponents,
+            componentImpacts: input.componentImpacts ?? undefined,
+            date: input.date,
+            message: input.message,
+            incidentId: input.incidentId,
+            notify: input.notifySubscribers ?? false,
+          },
+          draft: input.draft,
+        });
+        if (drafted.state === "draft") {
+          return { state: "draft" as const, draft: drafted.draft };
+        }
+        const { statusReport: report, initialUpdate } = drafted.result;
         // Notification is a separate, client-driven step
         // (subscriberNotification.statusReport) so creation and dispatch stay
         // split — dispatch must run on lambda, this router is Edge-served.
         // subscriberNotification.statusReport is keyed by update id.
         return {
+          state: "published" as const,
           ...report,
           initialUpdateId: initialUpdate.id,
           notifySubscribers: input.notifySubscribers,
@@ -104,7 +113,7 @@ export const statusReportRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       try {
         const serviceCtx = toServiceCtx(ctx);
-        const { statusReportUpdate } = await addStatusReportUpdate({
+        const drafted = await addStatusReportUpdate({
           ctx: serviceCtx,
           input: {
             statusReportId: input.statusReportId,
@@ -114,8 +123,14 @@ export const statusReportRouter = createTRPCRouter({
             date: input.date,
             notify: input.notifySubscribers ?? false,
           },
+          draft: input.draft,
         });
+        if (drafted.state === "draft") {
+          return { state: "draft" as const, draft: drafted.draft };
+        }
+        const { statusReportUpdate } = drafted.result;
         return {
+          state: "published" as const,
           ...statusReportUpdate,
           notifySubscribers: input.notifySubscribers,
         };
@@ -149,7 +164,7 @@ export const statusReportRouter = createTRPCRouter({
     .input(updateStatusTRPCInput)
     .mutation(async ({ ctx, input }) => {
       try {
-        await updateStatusReport({
+        const drafted = await updateStatusReport({
           ctx: toServiceCtx(ctx),
           input: {
             id: input.id,
@@ -157,7 +172,11 @@ export const statusReportRouter = createTRPCRouter({
             status: input.status,
             pageComponentIds: input.pageComponents,
           },
+          draft: input.draft,
         });
+        return drafted.state === "draft"
+          ? { state: "draft" as const, draft: drafted.draft }
+          : { state: "published" as const };
       } catch (err) {
         toTRPCError(err);
       }

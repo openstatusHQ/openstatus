@@ -15,6 +15,7 @@ import {
 import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
+import { draftToProto } from "../draft/converters";
 import {
   dbMaintenanceToProto,
   dbMaintenanceToProtoSummary,
@@ -48,7 +49,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
       const rpcCtx = getRpcContext(ctx);
       const sCtx = toServiceCtx(rpcCtx);
 
-      const { maintenance: record, initialUpdate } = await createMaintenance({
+      const drafted = await createMaintenance({
         ctx: sCtx,
         input: {
           title: req.title,
@@ -59,7 +60,12 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           pageComponentIds: parsePageComponentIds(req.pageComponentIds),
           notify: req.notify,
         },
+        draft: req.draft === true,
       });
+      if (drafted.state === "draft") {
+        return { draft: draftToProto(drafted.draft) };
+      }
+      const { maintenance: record, initialUpdate } = drafted.result;
 
       if (req.notify) {
         // Intentional non-atomic step: `createMaintenance` already
@@ -157,7 +163,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
       }
 
       const id = parseId(req.id, "maintenance id");
-      await updateMaintenance({
+      const drafted = await updateMaintenance({
         ctx: sCtx,
         input: {
           id,
@@ -173,7 +179,11 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
             ? parsePageComponentIds(req.pageComponentIds)
             : undefined,
         },
+        draft: req.draft === true,
       });
+      if (drafted.state === "draft") {
+        return { draft: draftToProto(drafted.draft) };
+      }
 
       const full = await getMaintenance({ ctx: sCtx, input: { id } });
       return {
@@ -211,7 +221,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
       if (!req.maintenanceId?.trim()) {
         throw maintenanceIdRequiredError();
       }
-      const update = await addMaintenanceUpdate({
+      const drafted = await addMaintenanceUpdate({
         ctx: sCtx,
         input: {
           maintenanceId: parseId(req.maintenanceId, "maintenance id"),
@@ -219,7 +229,12 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           date: req.date ? parseDate(req.date) : undefined,
           notify: req.notify,
         },
+        draft: req.draft === true,
       });
+      if (drafted.state === "draft") {
+        return { draft: draftToProto(drafted.draft) };
+      }
+      const update = drafted.result;
       if (req.notify) {
         await notifyMaintenance({
           ctx: sCtx,

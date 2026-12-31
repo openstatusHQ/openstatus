@@ -212,7 +212,7 @@ describe("registerClient", () => {
 });
 
 describe("createSession", () => {
-  test("persists the request and defaults scope to the write preset", async () => {
+  test("persists the request; without a scope it may be granted up to write", async () => {
     await withTestTransaction(async (tx) => {
       const client = await register(tx);
       const { id } = await start(tx, client.client_id, { scope: undefined });
@@ -572,11 +572,14 @@ describe("decideSession", () => {
     });
   });
 
-  test("an absent scope parameter grants the write preset", async () => {
+  test("an absent scope parameter may be granted up to write; the approver picks", async () => {
     await withTestTransaction(async (tx) => {
       const client = await register(tx);
       const { id } = await start(tx, client.client_id, { scope: undefined });
-      const code = await consent(tx, id, ownerId, team.id);
+      // what the consent screen sends when the approver widens its Draft default
+      const code = await consent(tx, id, ownerId, team.id, [
+        ...scopePresets.write,
+      ]);
       const tokens = await exchangeCode({
         input: {
           clientId: client.client_id,

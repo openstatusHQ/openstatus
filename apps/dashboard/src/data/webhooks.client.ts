@@ -39,6 +39,7 @@ const resourceLabels: Record<string, string> = {
   page_component: "Page components",
   notification: "Notification channels",
   private_location: "Private locations",
+  draft: "Drafts",
 };
 
 function resourceOf(type: string) {

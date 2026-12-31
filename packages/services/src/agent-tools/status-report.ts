@@ -1,4 +1,5 @@
 import {
+  type StatusReport,
   currentImpactsFromUpdates,
   statusReportStatusSchema,
 } from "@openstatus/db/src/schema";
@@ -8,7 +9,10 @@ import { attributedUserSchema, toAgentUser } from "../attribution";
 import { requireScope } from "../auth";
 import { type ServiceContext, getReadDb } from "../context";
 import {
+  type AddStatusReportUpdateResult,
+  type CreateStatusReportResult,
   addStatusReportUpdate,
+  createStatusReport,
   deleteStatusReportUpdate,
   getStatusReport,
   listStatusReports,
@@ -17,7 +21,6 @@ import {
   updateStatusReport,
   updateStatusReportUpdate,
 } from "../status-report";
-import { createStatusReport } from "../status-report/create";
 import {
   getComponentImpactsForUpdate,
   getPageComponentIdsForReport,
@@ -31,8 +34,71 @@ import {
 } from "../status-report/schemas";
 import { formatComponentImpacts } from "../status-report/utils";
 import { beforeSnapshot } from "./approval-before";
+import { draftFlagShape, draftResult, draftableOutput } from "./draft-output";
 import { playbookHint } from "./playbook-hint";
 import type { AgentTool, SummaryLine } from "./types";
+
+// What each tool over a draftable verb returns once the change is live: from
+// a direct call, and from a draft of it that a person published.
+function createdReportOutput(
+  result: CreateStatusReportResult,
+  notified: boolean,
+) {
+  return {
+    state: "published" as const,
+    statusReport: {
+      id: result.statusReport.id,
+      title: result.statusReport.title,
+      status: result.statusReport.status,
+      pageId: result.statusReport.pageId,
+      createdAt: result.statusReport.createdAt?.toISOString() ?? null,
+    },
+    initialUpdateId: result.initialUpdate.id,
+    notified,
+  };
+}
+
+function addedUpdateOutput(
+  result: AddStatusReportUpdateResult,
+  notified: boolean,
+) {
+  return {
+    state: "published" as const,
+    statusReportUpdateId: result.statusReportUpdate.id,
+    notified,
+    statusReport: {
+      id: result.statusReport.id,
+      title: result.statusReport.title,
+      status: result.statusReport.status,
+      pageId: result.statusReport.pageId,
+    },
+  };
+}
+
+function updatedReportOutput(report: StatusReport) {
+  return {
+    state: "published" as const,
+    id: report.id,
+    title: report.title,
+    status: report.status,
+  };
+}
+
+function resolvedReportOutput(
+  result: AddStatusReportUpdateResult,
+  notified: boolean,
+) {
+  return {
+    state: "published" as const,
+    statusReportUpdateId: result.statusReportUpdate.id,
+    notified,
+    statusReport: {
+      id: result.statusReport.id,
+      title: result.statusReport.title,
+      pageId: result.statusReport.pageId,
+    },
+  };
+}
 
 // Agent surfaces send only the impacts that CHANGED (see system prompt). Carry
 // the report's current non-operational impacts into the update so each update's
@@ -318,19 +384,22 @@ const CreateStatusReportInputShape = z.object({
     .describe(
       "Whether to dispatch subscriber notifications for the initial update. true = notify on creation. false = create silently; subscribers will NEVER hear about this update (no retroactive notify).",
     ),
+  ...draftFlagShape,
 });
 
-const CreateStatusReportOutput = z.object({
-  statusReport: z.object({
-    id: z.number().int(),
-    title: z.string(),
-    status: statusReportStatusSchema,
-    pageId: z.number().int().nullable(),
-    createdAt: z.string().nullable(),
+const CreateStatusReportOutput = draftableOutput(
+  z.object({
+    statusReport: z.object({
+      id: z.number().int(),
+      title: z.string(),
+      status: statusReportStatusSchema,
+      pageId: z.number().int().nullable(),
+      createdAt: z.string().nullable(),
+    }),
+    initialUpdateId: z.number().int(),
+    notified: z.boolean(),
   }),
-  initialUpdateId: z.number().int(),
-  notified: z.boolean(),
-});
+);
 
 export const createStatusReportTool: AgentTool<
   z.infer<typeof CreateStatusReportInputShape>,
@@ -340,7 +409,7 @@ export const createStatusReportTool: AgentTool<
   description:
     "Create a new status report on a public status page (initial update and status). Use `add_status_report_update` to post subsequent updates, `update_status_report` to change metadata without an update, `resolve_status_report` to close with a final resolution update, and `declare_incident` for the internal incident record. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report persists even if the notify dispatch fails; `notified` reports the actual outcome. `pageId` MUST come from `list_status_pages` — never guess. `pageComponentIds` (if supplied) MUST come from `list_page_components({ pageId })` and belong to the same page." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: CreateStatusReportInputShape,
   outputSchema: CreateStatusReportOutput,
@@ -391,8 +460,13 @@ export const createStatusReportTool: AgentTool<
     }),
     verb: "created",
   },
+  draft: {
+    verb: "statusReport.create",
+    published: ({ result, notified }) =>
+      createdReportOutput(result as CreateStatusReportResult, notified),
+  },
   async run({ ctx, input }) {
-    const result = await createStatusReport({
+    const drafted = await createStatusReport({
       ctx,
       input: {
         title: input.title,
@@ -405,7 +479,10 @@ export const createStatusReportTool: AgentTool<
         incidentId: input.incidentId,
         notify: input.notify,
       },
+      draft: input.draft === true,
     });
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    const { result } = drafted;
     let notified = false;
     if (input.notify) {
       try {
@@ -420,17 +497,7 @@ export const createStatusReportTool: AgentTool<
         );
       }
     }
-    return {
-      statusReport: {
-        id: result.statusReport.id,
-        title: result.statusReport.title,
-        status: result.statusReport.status,
-        pageId: result.statusReport.pageId,
-        createdAt: result.statusReport.createdAt?.toISOString() ?? null,
-      },
-      initialUpdateId: result.initialUpdate.id,
-      notified,
-    };
+    return createdReportOutput(result, notified);
   },
 };
 
@@ -456,18 +523,21 @@ const AddStatusReportUpdateInputShape = z.object({
     .describe(
       "Whether to dispatch subscriber notifications for this update. No retroactive notify — false means subscribers will never hear about this update.",
     ),
+  ...draftFlagShape,
 });
 
-const AddStatusReportUpdateOutput = z.object({
-  statusReportUpdateId: z.number().int(),
-  notified: z.boolean(),
-  statusReport: z.object({
-    id: z.number().int(),
-    title: z.string(),
-    status: statusReportStatusSchema,
-    pageId: z.number().int().nullable(),
+const AddStatusReportUpdateOutput = draftableOutput(
+  z.object({
+    statusReportUpdateId: z.number().int(),
+    notified: z.boolean(),
+    statusReport: z.object({
+      id: z.number().int(),
+      title: z.string(),
+      status: statusReportStatusSchema,
+      pageId: z.number().int().nullable(),
+    }),
   }),
-});
+);
 
 export const addStatusReportUpdateTool: AgentTool<
   z.infer<typeof AddStatusReportUpdateInputShape>,
@@ -477,7 +547,7 @@ export const addStatusReportUpdateTool: AgentTool<
   description:
     "Append a new public update to an existing status report and set the report's status to the update's new value. Use `update_status_report_update` to edit an existing entry, `update_status_report` for metadata without an update, and `resolve_status_report` when the new status is 'resolved' (it adds the final resolution update). PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The update persists even if the notify dispatch fails; `notified` reports the actual outcome." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: AddStatusReportUpdateInputShape,
   outputSchema: AddStatusReportUpdateOutput,
@@ -517,8 +587,13 @@ export const addStatusReportUpdateTool: AgentTool<
     }),
     verb: "added",
   },
+  draft: {
+    verb: "statusReport.addUpdate",
+    published: ({ result, notified }) =>
+      addedUpdateOutput(result as AddStatusReportUpdateResult, notified),
+  },
   async run({ ctx, input }) {
-    const result = await addStatusReportUpdate({
+    const drafted = await addStatusReportUpdate({
       ctx,
       input: {
         statusReportId: input.statusReportId,
@@ -533,7 +608,10 @@ export const addStatusReportUpdateTool: AgentTool<
         date: input.date ? new Date(input.date) : undefined,
         notify: input.notify,
       },
+      draft: input.draft === true,
     });
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    const { result } = drafted;
     let notified = false;
     if (input.notify) {
       try {
@@ -548,16 +626,7 @@ export const addStatusReportUpdateTool: AgentTool<
         );
       }
     }
-    return {
-      statusReportUpdateId: result.statusReportUpdate.id,
-      notified,
-      statusReport: {
-        id: result.statusReport.id,
-        title: result.statusReport.title,
-        status: result.statusReport.status,
-        pageId: result.statusReport.pageId,
-      },
-    };
+    return addedUpdateOutput(result, notified);
   },
 };
 
@@ -582,13 +651,16 @@ const UpdateStatusReportInputShape = z.object({
     .describe(
       "Replace the full set of associated component ids. Resolve via list_page_components — never guess. Empty array clears the association. All ids must belong to one page; mixed-page sets are rejected.",
     ),
+  ...draftFlagShape,
 });
 
-const UpdateStatusReportOutput = z.object({
-  id: z.number().int(),
-  title: z.string(),
-  status: statusReportStatusSchema,
-});
+const UpdateStatusReportOutput = draftableOutput(
+  z.object({
+    id: z.number().int(),
+    title: z.string(),
+    status: statusReportStatusSchema,
+  }),
+);
 
 export const updateStatusReportTool: AgentTool<
   z.infer<typeof UpdateStatusReportInputShape>,
@@ -597,7 +669,7 @@ export const updateStatusReportTool: AgentTool<
   name: "update_status_report",
   description:
     "Edit metadata on an existing status report (title, non-resolved status, affected components) without adding a public update. Use `add_status_report_update` to publish an update, `resolve_status_report` to resolve with a final update, and `update_status_report_update` to edit a timeline entry. `pageComponentIds` must all belong to a single page in the workspace — mixed-page sets are rejected; a set from a single other page moves the report to that page, and ids outside the workspace are rejected. Supplying `pageComponentIds` replaces the full component set and deletes component impacts on all timeline entries for components not in the supplied ids (an empty list deletes all such impacts). Does NOT and CANNOT notify subscribers — there is no notify path on this tool because metadata edits do not create a new update entry to dispatch. Audit-logged.",
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: UpdateStatusReportInputShape,
   outputSchema: UpdateStatusReportOutput,
@@ -652,8 +724,12 @@ export const updateStatusReportTool: AgentTool<
     },
     verb: "updated",
   },
+  draft: {
+    verb: "statusReport.update",
+    published: ({ result }) => updatedReportOutput(result as StatusReport),
+  },
   async run({ ctx, input }) {
-    const report = await updateStatusReport({
+    const drafted = await updateStatusReport({
       ctx,
       input: {
         id: input.statusReportId,
@@ -661,8 +737,10 @@ export const updateStatusReportTool: AgentTool<
         status: input.status,
         pageComponentIds: input.pageComponentIds,
       },
+      draft: input.draft === true,
     });
-    return { id: report.id, title: report.title, status: report.status };
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    return updatedReportOutput(drafted.result);
   },
 };
 
@@ -686,17 +764,20 @@ const ResolveStatusReportInputShape = z.object({
     .describe(
       "Whether to dispatch subscriber notifications for the resolution update. No retroactive notify — false means subscribers will never hear about this resolution.",
     ),
+  ...draftFlagShape,
 });
 
-const ResolveStatusReportOutput = z.object({
-  statusReportUpdateId: z.number().int(),
-  notified: z.boolean(),
-  statusReport: z.object({
-    id: z.number().int(),
-    title: z.string(),
-    pageId: z.number().int().nullable(),
+const ResolveStatusReportOutput = draftableOutput(
+  z.object({
+    statusReportUpdateId: z.number().int(),
+    notified: z.boolean(),
+    statusReport: z.object({
+      id: z.number().int(),
+      title: z.string(),
+      pageId: z.number().int().nullable(),
+    }),
   }),
-});
+);
 
 export const resolveStatusReportTool: AgentTool<
   z.infer<typeof ResolveStatusReportInputShape>,
@@ -706,7 +787,7 @@ export const resolveStatusReportTool: AgentTool<
   description:
     "Resolve an active status report: appends a final public update with the supplied message and flips status to 'resolved'. Use `add_status_report_update` for a non-final update and `update_status_report` for metadata; resolve a linked managed incident separately with `resolve_incident`. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The report flips to resolved even if the notify dispatch fails; `notified` reports the actual outcome." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: ResolveStatusReportInputShape,
   outputSchema: ResolveStatusReportOutput,
@@ -722,8 +803,13 @@ export const resolveStatusReportTool: AgentTool<
     }),
     verb: "resolved",
   },
+  draft: {
+    verb: "statusReport.resolve",
+    published: ({ result, notified }) =>
+      resolvedReportOutput(result as AddStatusReportUpdateResult, notified),
+  },
   async run({ ctx, input }) {
-    const result = await resolveStatusReport({
+    const drafted = await resolveStatusReport({
       ctx,
       input: {
         statusReportId: input.statusReportId,
@@ -731,7 +817,10 @@ export const resolveStatusReportTool: AgentTool<
         date: input.date ? new Date(input.date) : undefined,
         notify: input.notify,
       },
+      draft: input.draft === true,
     });
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    const { result } = drafted;
     let notified = false;
     if (input.notify) {
       try {
@@ -746,15 +835,7 @@ export const resolveStatusReportTool: AgentTool<
         );
       }
     }
-    return {
-      statusReportUpdateId: result.statusReportUpdate.id,
-      notified,
-      statusReport: {
-        id: result.statusReport.id,
-        title: result.statusReport.title,
-        pageId: result.statusReport.pageId,
-      },
-    };
+    return resolvedReportOutput(result, notified);
   },
 };
 

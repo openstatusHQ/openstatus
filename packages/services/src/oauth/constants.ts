@@ -11,7 +11,8 @@ export const SESSION_TTL_MS = 30 * 60 * 1000;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 export const CLIENT_PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
-// What a client gets when it sends no `scope`; the consent screen can narrow it.
+// What a client may be granted when it sends no `scope`. The consent screen
+// preselects Draft; the person approving can widen it to this.
 export const DEFAULT_SCOPE: SettableScope[] = [...scopePresets.write];
 
 export const GRANT_TYPES = ["authorization_code", "refresh_token"] as const;

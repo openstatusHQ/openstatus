@@ -19,7 +19,7 @@ export async function addMaintenanceUpdate(args: {
   input: AddMaintenanceUpdateInput;
 }): Promise<MaintenanceUpdate> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = AddMaintenanceUpdateInput.parse(args.input);
   const actorUserId = tryGetActorUserId(ctx.actor);
 

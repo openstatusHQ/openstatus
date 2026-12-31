@@ -132,7 +132,9 @@ export async function POST(req: NextRequest) {
     sessionId = created.id;
   }
 
-  const tools = toAiSdkTools(agentTools, ctx);
+  // The model acts in the member's name, so what it writes for a status page
+  // is stored as a draft: the member publishes it from the card.
+  const tools = toAiSdkTools(agentTools, { ...ctx, via: "agent" });
   const safeMessages = originalMessages.map((m) => ({
     ...m,
     parts: (m.parts ?? []).filter((p) => {

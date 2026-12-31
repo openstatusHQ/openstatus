@@ -4,6 +4,7 @@ package openstatus.status_report.v1;
 
 import "buf/validate/validate.proto";
 import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/draft/v1/draft.proto";
 import "openstatus/status_report/v1/status_report.proto";
 
 option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/status_report/v1;statusreportv1";
@@ -95,12 +96,20 @@ message CreateStatusReportRequest {
   // ID of an incident to link the report to (optional). Linked in the same
   // step: a closed incident, or one already linked to a report, fails the create.
   optional string incident_id = 9 [(buf.validate.field).string.min_len = 1];
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 10;
 }
 
 // CreateStatusReportResponse is the response after creating a status report.
 message CreateStatusReportResponse {
   // The created status report.
   StatusReport status_report = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // GetStatusReportRequest is the request to get a status report by ID.
@@ -154,12 +163,20 @@ message UpdateStatusReportRequest {
   // When true, page_component_ids replaces the existing list (empty clears all).
   // When false or unset, page_component_ids is ignored and existing associations are preserved.
   optional bool update_page_component_ids = 4;
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 5;
 }
 
 // UpdateStatusReportResponse is the response after updating a status report.
 message UpdateStatusReportResponse {
   // The updated status report.
   StatusReport status_report = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // DeleteStatusReportRequest is the request to delete a status report.
@@ -195,12 +212,20 @@ message AddStatusReportUpdateRequest {
   // are added to the report's affected set; omitted components keep their
   // prior impact.
   repeated ComponentImpact component_impacts = 6;
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 7;
 }
 
 // AddStatusReportUpdateResponse is the response after adding an update to a status report.
 message AddStatusReportUpdateResponse {
   // The updated status report with the new update included.
   StatusReport status_report = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // UpdateStatusReportUpdateRequest is the request to edit a status report update.

@@ -6,6 +6,7 @@ import packageJson from "../../../package.json" with { type: "json" };
 import { registerPublicResources } from "./resources";
 import { registerAuditTools } from "./tools/audit";
 import { registerContentTools } from "./tools/content";
+import { registerDraftTools } from "./tools/draft";
 import { registerEnvironmentVariableTools } from "./tools/environment-variable";
 import { registerFeedbackTools } from "./tools/feedback";
 import { registerIncidentTools } from "./tools/incident";
@@ -55,6 +56,7 @@ export function createMcpServer(
   registerStatusReportTools(server, ctx);
   registerIncidentTools(server, ctx);
   registerMaintenanceTools(server, ctx);
+  registerDraftTools(server, ctx);
   registerPlaybookTools(server, ctx);
   registerMonitorTools(server, ctx);
   registerEnvironmentVariableTools(server, ctx);

@@ -58,6 +58,7 @@ function withEmptyInput(
 const SHORT_OF: Record<string, Scope[]> = {
   admin: ["write"],
   "incidents:write": ["read"],
+  "incidents:draft": ["read"],
   "incidents:read": ["monitors:write"],
   read: ["monitors:read"],
   any: [],
@@ -111,7 +112,8 @@ const cases: [string, RequiredScope, Verb][] = [
   ["announceInChannel", "incidents:write", withEmptyInput(announceInChannel)],
   [
     "resolveStatusReport",
-    "incidents:write",
+    // draftable: `incidents:draft` stores the call, `incidents:write` runs it
+    "incidents:draft",
     withEmptyInput(resolveStatusReport),
   ],
   ["incidentSlackReady", "incidents:read", (ctx) => incidentSlackReady(ctx)],

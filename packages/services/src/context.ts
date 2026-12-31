@@ -36,6 +36,14 @@ export type ServiceContext = {
   workspace: Workspace;
   actor: Actor;
   requestId?: string;
+  /**
+   * Set on every tool call a model makes (Slack agent, dashboard chat), never
+   * on a click or a form save. A draftable verb called with it is stored as a
+   * draft, and it cannot publish one. See docs/DRAFTS.md.
+   */
+  via?: "agent";
+  /** The draft being published; `publishDraft` sets it for the verb it runs. */
+  draftId?: number;
   span?: unknown;
   db?: DB;
   tb?: OSTinybird;

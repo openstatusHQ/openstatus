@@ -49,7 +49,7 @@ export async function setIncidentStatus(args: {
   input: SetIncidentStatusInput;
 }): Promise<Incident> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = SetIncidentStatusInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {

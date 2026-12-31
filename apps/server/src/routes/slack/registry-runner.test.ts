@@ -20,6 +20,13 @@ const fakeCtx = {
   actor: { type: "slack", teamId: "T", slackUserId: "U" },
 } as unknown as ServiceContext;
 
+// Every tool but the ones marked `agentTurn: false`, which no model gets.
+const agentTurnTools = Object.keys(agentTools).filter(
+  (name) =>
+    (agentTools[name as keyof typeof agentTools] as AnyAgentTool).agentTurn !==
+    false,
+);
+
 describe("isSlackToolDraft", () => {
   test("accepts a draft with needsConfirmation + toolName", () => {
     expect(
@@ -79,10 +86,16 @@ describe("getRegistryTool", () => {
 describe("buildSlackTools", () => {
   const tools = buildSlackTools(fakeCtx);
 
-  test("emits an entry for every registry tool", () => {
-    for (const name of Object.keys(agentTools)) {
+  test("emits an entry for every registry tool the agent may call", () => {
+    for (const name of agentTurnTools) {
       expect(tools[name], `${name} missing`).toBeDefined();
     }
+  });
+
+  test("leaves out a tool that is not for an agent turn", () => {
+    // publishing a draft is a person's click on the card
+    expect(agentTools.publish_draft.agentTurn).toBe(false);
+    expect(tools.publish_draft).toBeUndefined();
   });
 
   test("destructive tools omit extraFlag fields from the LLM-facing schema", () => {
@@ -145,17 +158,36 @@ describe("buildSlackTools", () => {
   });
 
   test("deriveDraftSchema is a no-op for tools without extraFlags", () => {
-    const t = agentTools.update_status_report;
+    const t = agentTools.update_playbook;
+    expect(deriveDraftSchema(t)).toBe(t.inputSchema);
+  });
+
+  test("a tool over a draftable verb hides the draft flag and the notify flag", () => {
+    const schema = deriveDraftSchema(
+      agentTools.add_status_report_update,
+    ) as unknown as { shape: Record<string, unknown> };
+    expect(schema.shape).not.toHaveProperty("draft");
+    expect(schema.shape).not.toHaveProperty("notify");
+    expect(schema.shape).toHaveProperty("statusReportId");
+  });
+
+  test("a refined schema, which zod cannot omit from, is shown whole", () => {
+    const t = agentTools.update_maintenance;
     expect(deriveDraftSchema(t)).toBe(t.inputSchema);
   });
 
   test("destructive tools are described as drafting, not executing", () => {
-    for (const name of Object.keys(agentTools)) {
+    for (const name of agentTurnTools) {
       const t = agentTools[name as keyof typeof agentTools] as AnyAgentTool;
       if (!t.destructive) continue;
       const description = tools[name].description ?? "";
-      expect(description, name).toContain("DOES NOT EXECUTE");
-      expect(description, name).toContain("Approve");
+      if (t.draft) {
+        expect(description, name).toContain("SAVES A DRAFT");
+        expect(description, name).toContain("Publish");
+      } else {
+        expect(description, name).toContain("DOES NOT EXECUTE");
+        expect(description, name).toContain("Approve");
+      }
       // The registry's own wording must survive — it carries the id-resolution
       // rules the model needs to build a valid call.
       expect(description, name).toContain(t.description);
@@ -379,7 +411,7 @@ describe("buildSystemPrompt coverage", () => {
   // never mentions is one the model won't reach for (or will misuse).
   test("mentions every tool the Slack agent is given", () => {
     const prompt = buildSystemPrompt("Acme Corp");
-    const missing = Object.keys(agentTools).filter(
+    const missing = agentTurnTools.filter(
       (name) => !new RegExp(`\\b${name}\\b`).test(prompt),
     );
     expect(missing).toEqual([]);

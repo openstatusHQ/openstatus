@@ -11,10 +11,17 @@ import {
   LINK_ACCOUNT_TEXT,
   type ParsedActionId,
   parseActionId,
+  parseDraftCardActionId,
 } from "./blocks";
 import type { SlackConfig, SlackEnv } from "./config";
-import { consume, get, recordCreated } from "./confirmation-store";
+import { consume, get } from "./confirmation-store";
 import type { PendingAction } from "./confirmation-store";
+import {
+  DRAFT_EDIT_CALLBACK,
+  openDraftEditModal,
+  processDraftCardClick,
+  submitDraftEdit,
+} from "./draft-card";
 import { catchUpChannel } from "./handler";
 import { OPEN_DECLARE_INCIDENT_ACTION } from "./home";
 import {
@@ -48,14 +55,12 @@ import {
 } from "./incident-modal";
 import {
   acknowledgeFromCard,
-  afterIncidentTool,
   bindChannelFromButton,
   INCIDENT_BIND_ACTION_PREFIX,
   INCIDENT_RELINK_ACTION,
   relinkIncidentChannel,
 } from "./incident-slack";
-import { NEXT_STEP_ACTIONS, nextStepBlocks } from "./next-steps";
-import { renderToolResult } from "./presenters";
+import { NEXT_STEP_ACTIONS } from "./next-steps";
 import { executeRegistryAction, getRegistryTool } from "./registry-runner";
 import { loadDraft } from "./report-draft";
 import {
@@ -72,7 +77,7 @@ import {
 } from "./require-slack-member";
 import { deleteOriginal, respondLater } from "./response-url";
 import { toServiceCtx } from "./service-adapter";
-import { createdRecordFrom } from "./thread-memory";
+import { presentToolResult } from "./tool-result";
 import {
   CATCH_UP_ACTION,
   PUBLISH_STATUS_UPDATE_ACTION,
@@ -86,8 +91,9 @@ interface SlackInteractionPayload {
   type: string;
   user: { id: string; team_id?: string };
   channel: { id: string };
-  message: { ts: string };
+  message: { ts: string; thread_ts?: string };
   team?: { id: string };
+  trigger_id?: string;
   actions: Array<{ action_id: string; value?: string }>;
 }
 
@@ -227,6 +233,7 @@ const MODAL_SUBMITS: Record<
     errorField: "status",
   },
   [STATUS_PAGE_CALLBACK]: { submit: submitStatusPage, errorField: "message" },
+  [DRAFT_EDIT_CALLBACK]: { submit: submitDraftEdit, errorField: "message" },
 };
 
 interface SlackViewActionPayload {
@@ -516,6 +523,28 @@ export async function handleSlackInteraction(c: Context<SlackEnv>) {
     return c.json({ ok: true });
   }
 
+  const draftCard = parseDraftCardActionId(payload.actions[0].action_id);
+  if (draftCard) {
+    if (draftCard.kind === "edit") {
+      // Awaited, not backgrounded: `trigger_id` dies with the 3s ack window.
+      await openDraftEditModal(draftCard, payload, config).catch((error) =>
+        logger.error("slack draft edit modal failed", {
+          error,
+          draftId: draftCard.draftId,
+        }),
+      );
+      return c.json({ ok: true });
+    }
+    // Publishing writes to the DB and can notify every subscriber: ack now,
+    // the card is updated with the outcome when the work finishes.
+    runInBackground(
+      "draft-card",
+      () => processDraftCardClick(draftCard, payload, config),
+      { draftId: draftCard.draftId, teamId: payload.team?.id },
+    );
+    return c.json({ ok: true });
+  }
+
   const parsed = parseActionId(payload.actions[0].action_id);
   if (!parsed) return c.json({ ok: true });
 
@@ -715,58 +744,19 @@ async function runAndPresent(args: {
     flagId === "notify"
       ? ((output as { notified?: boolean }).notified ?? false)
       : false;
-  const text = await renderToolResult({
+  await presentToolResult({
     tool,
     ctx,
     input,
     output,
-    notify: notified,
+    notified,
+    slack,
+    config,
+    teamId: pending.teamId ?? actor.teamId,
+    channelId,
+    messageTs,
+    threadTs: pending.threadTs,
   });
-
-  // Before the card update: the record exists even if Slack fails to redraw.
-  const created =
-    typeof output === "object" && output !== null
-      ? createdRecordFrom(tool.name, output)
-      : undefined;
-  if (created) {
-    await recordCreated(pending.threadTs, created).catch((error) =>
-      logger.warn("slack created record failed", { error, ...created }),
-    );
-  }
-
-  await slack.chat.update({
-    channel: channelId,
-    ts: messageTs,
-    text,
-    blocks:
-      (typeof output === "object" && output !== null
-        ? nextStepBlocks(tool.name, output, text)
-        : undefined) ?? [],
-  });
-
-  if (
-    typeof output === "object" &&
-    output !== null &&
-    typeof input === "object" &&
-    input !== null
-  ) {
-    runInBackground(
-      "incident-follow-up",
-      () =>
-        afterIncidentTool({
-          ctx,
-          toolName: tool.name,
-          input,
-          output,
-          config,
-          slack,
-          teamId: pending.teamId ?? actor.teamId,
-          channelId,
-          threadTs: pending.threadTs,
-        }),
-      { toolName: tool.name },
-    );
-  }
 }
 
 function errorMessage(err: unknown): string {

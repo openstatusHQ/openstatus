@@ -30,7 +30,7 @@ describe("oauth metadata", () => {
     expect(doc.code_challenge_methods_supported).toEqual(["S256"]);
     expect(doc.token_endpoint_auth_methods_supported).toEqual(["none"]);
     expect(doc.scopes_supported).toEqual([...apiKeySettableScopes]);
-    expect(doc.scopes_supported).toHaveLength(12);
+    expect(doc.scopes_supported).toHaveLength(18);
   });
 
   test("protected resource document names the MCP resource and the issuer", () => {

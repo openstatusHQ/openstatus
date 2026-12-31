@@ -317,12 +317,12 @@ export const incidentRouter = createTRPCRouter({
   draftPostmortem: protectedProcedure
     .meta({ track: Events.DraftManagedPostmortem })
     // An agent draft goes through `draftPostmortemWithAgent`; this is a person typing.
-    .input(DraftPostmortemInput.omit({ draftedBy: true }))
+    .input(DraftPostmortemInput)
     .mutation(async ({ ctx, input }) => {
       try {
         return await draftPostmortem({
           ctx: toServiceCtx(ctx),
-          input: { ...input, draftedBy: "user" },
+          input,
         });
       } catch (err) {
         toTRPCError(err);

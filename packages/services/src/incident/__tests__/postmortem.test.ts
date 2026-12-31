@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import {
   createWorkspaceFixture,
   expectAuditRow,
+  makeApiKeyCtx,
   makeUserCtx,
   withTestTransaction,
 } from "../../../test/helpers";
@@ -82,11 +83,10 @@ describe("postmortem", () => {
     await withTestTransaction(async (tx) => {
       const row = await resolved(tx);
       const draft = await draftPostmortem({
-        ctx: as(memberId, tx),
+        ctx: { ...as(memberId, tx), via: "agent" },
         input: {
           id: row.id,
           content: "## Summary\n\nFirst",
-          draftedBy: "agent",
           sourceTranscript: "U1: it's down",
         },
       });
@@ -151,8 +151,21 @@ describe("postmortem", () => {
       expect(await eventTypes(tx, row.id)).toContain("postmortem_updated");
       await expect(
         draftPostmortem({
-          ctx: as(memberId, tx),
-          input: { id: row.id, content: "v3", draftedBy: "agent" },
+          ctx: { ...as(memberId, tx), via: "agent" },
+          input: { id: row.id, content: "v3" },
+        }),
+      ).rejects.toThrow(ConflictError);
+      // a credential that may only draft cannot rewrite what was approved
+      await expect(
+        draftPostmortem({
+          ctx: {
+            ...makeApiKeyCtx(workspace, {
+              keyId: "postmortem-draft-key",
+              scopes: ["incidents:draft"],
+            }),
+            db: tx,
+          },
+          input: { id: row.id, content: "v3" },
         }),
       ).rejects.toThrow(ConflictError);
       expect(

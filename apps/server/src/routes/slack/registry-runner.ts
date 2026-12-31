@@ -27,6 +27,15 @@ export type SlackToolDraft = {
   displayInput: unknown;
   /** Card lines for a tool that summarizes its change against the stored entity. */
   changeLines?: SummaryLine[];
+  /**
+   * Set by a tool over a draftable verb: the call was stored as this draft
+   * row, and the card publishes that row instead of re-running the tool.
+   */
+  draftId?: number;
+  /** Until when the draft may be published, ISO 8601. */
+  draftExpiresAt?: string;
+  /** The version of the draft the card shows. */
+  draftVersion?: string;
 };
 
 /** Undefined when the tool has no change summary or the entity cannot be read; the card then shows the proposed values. */
@@ -63,17 +72,25 @@ export function buildSlackTools(
   ctx: ServiceContext,
   /** Surface-only tools (e.g. reading the channel the user is viewing). */
   extras?: Record<string, Tool>,
+  /** Told of every draft row a tool call saves, so none is left without a card. */
+  onDraftSaved?: (draftId: number) => void,
 ): Record<string, Tool> {
   const out: Record<string, Tool> = {};
   for (const name of Object.keys(agentTools) as AgentToolName[]) {
     const t: AnyAgentTool = agentTools[name];
     if (!isAgentToolAvailable(t, ctx.workspace)) continue;
-    out[name] = buildTool(t, ctx);
+    // A turn runs the model under a person's identity and can never publish.
+    if (t.agentTurn === false) continue;
+    out[name] = buildTool(t, ctx, onDraftSaved);
   }
   return { ...out, ...extras };
 }
 
-export function buildTool(t: AnyAgentTool, ctx: ServiceContext): Tool {
+export function buildTool(
+  t: AnyAgentTool,
+  ctx: ServiceContext,
+  onDraftSaved?: (draftId: number) => void,
+): Tool {
   // HITL is gated on `destructive`, not on scope: a non-destructive
   // write (none today, but conceivable — e.g. an idempotent reconcile)
   // should run inline like reads do.
@@ -92,6 +109,39 @@ export function buildTool(t: AnyAgentTool, ctx: ServiceContext): Tool {
   // and so it can't pre-decide a value the user owns. The full schema
   // re-validates after applyFlags on button click.
   const draftSchema = deriveDraftSchema(t);
+  if (t.draft) {
+    return tool({
+      description: draftToolDescription(t),
+      inputSchema: draftSchema,
+      execute: async (input: unknown) => {
+        const parsed = draftSchema.parse(input);
+        // The flags the model does not see are off in the stored draft: they
+        // are the publisher's choice, made on the card.
+        const full = t.inputSchema.parse(
+          t.approval?.applyFlags ? t.approval.applyFlags(parsed, {}) : parsed,
+        );
+        const output = await t.run({ ctx, input: full });
+        const saved = draftOf(output);
+        // Only an agent turn reaches this, and an agent turn always drafts.
+        if (!saved) return output;
+        onDraftSaved?.(saved.id);
+        const displayInput = t.approval?.prepareDraftInput
+          ? await t.approval.prepareDraftInput({ ctx, input: parsed })
+          : parsed;
+        const draft: SlackToolDraft = {
+          needsConfirmation: true,
+          toolName: t.name,
+          input: parsed,
+          displayInput,
+          changeLines: await loadChangeLines(t, ctx, parsed),
+          draftId: saved.id,
+          draftExpiresAt: saved.expiresAt,
+          draftVersion: saved.version,
+        };
+        return draft;
+      },
+    });
+  }
   return tool({
     description: draftToolDescription(t),
     inputSchema: draftSchema,
@@ -112,6 +162,28 @@ export function buildTool(t: AnyAgentTool, ctx: ServiceContext): Tool {
   });
 }
 
+/** The draft in a tool output with `state: "draft"`, as `draftableOutput` shapes it. */
+function draftOf(
+  output: unknown,
+): { id: number; expiresAt: string; version?: string } | null {
+  if (typeof output !== "object" || output === null) return null;
+  const { state, draft } = output as { state?: unknown; draft?: unknown };
+  if (state !== "draft" || typeof draft !== "object" || draft === null) {
+    return null;
+  }
+  const { id, expiresAt, version } = draft as {
+    id?: unknown;
+    expiresAt?: unknown;
+    version?: unknown;
+  };
+  if (typeof id !== "number" || typeof expiresAt !== "string") return null;
+  return {
+    id,
+    expiresAt,
+    version: typeof version === "string" ? version : undefined,
+  };
+}
+
 /**
  * Registry descriptions document execute-time semantics ("PUBLIC … irreversible
  * side effects"), which don't hold here — destructive calls only produce a draft
@@ -123,6 +195,11 @@ export function draftToolDescription(t: AnyAgentTool): string {
   const flagNote = flags.length
     ? ` The card also carries the user's ${flags.map((f) => `\`${f.id}\``).join(", ")} choice as a button, so never ask about it.`
     : "";
+  if (t.draft) {
+    return `${t.description}
+
+IN SLACK THIS CALL SAVES A DRAFT AND PUBLISHES NOTHING. It renders a card with Publish/Discard buttons; nothing is public or notified until a person clicks Publish.${flagNote} Call this tool as soon as you have the required ids — do NOT describe the draft in a message and ask for permission first, because that leaves the user with no card to click. A report or maintenance whose card is still a draft has no row yet: to change it, call update_draft on that draft.`;
+  }
   return `${t.description}
 
 IN SLACK THIS CALL DOES NOT EXECUTE. It renders an approval card with Approve/Cancel buttons; nothing is created, published, or notified until the user clicks Approve.${flagNote} Call this tool as soon as you have the required ids — do NOT describe the draft in a message and ask for permission first, because that leaves the user with no card to click.`;
@@ -139,6 +216,8 @@ IN SLACK THIS CALL DOES NOT EXECUTE. It renders an approval card with Approve/Ca
  */
 export function deriveDraftSchema(t: AnyAgentTool): ZodType {
   const flagIds = t.approval?.extraFlags?.map((f) => f.id) ?? [];
+  // An agent turn always drafts, so the `draft` flag is not the model's to set.
+  if (t.draft) flagIds.push("draft");
   if (flagIds.length === 0) return t.inputSchema;
   if (!(t.inputSchema instanceof ZodObject)) {
     throw new Error(
@@ -148,7 +227,15 @@ export function deriveDraftSchema(t: AnyAgentTool): ZodType {
   const obj = t.inputSchema as unknown as ZodObject<z.ZodRawShape>;
   const mask: Record<string, true> = {};
   for (const id of flagIds) mask[id] = true;
-  return obj.omit(mask) as unknown as ZodType;
+  try {
+    return obj.omit(mask) as unknown as ZodType;
+  } catch (error) {
+    // zod refuses `.omit` on an object with refinements. Without extraFlags
+    // the only field to hide is `draft`, which changes nothing in a turn that
+    // always drafts, so the full schema is safe to show.
+    if (t.approval?.extraFlags?.length) throw error;
+    return t.inputSchema;
+  }
 }
 
 /**

@@ -16,6 +16,10 @@ import {
 } from "@/components/content/form/sheet";
 import { FormSheetNotice } from "@/components/content/form/sheet-parts";
 import {
+  SaveAsDraftButton,
+  type SubmitIntent,
+} from "@/components/drafts/submit-intent";
+import {
   FormStatusReport,
   type FormValues,
 } from "@/components/forms/status-report/form";
@@ -31,7 +35,8 @@ export function FormSheetStatusReport({
   onOpenChange,
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
-  onSubmit: (values: FormValues) => Promise<void>;
+  /** `intent.draft`: store the report for review instead of publishing it. */
+  onSubmit: (values: FormValues, intent: SubmitIntent) => Promise<void>;
   items: OptionListItem[];
   warning?: React.ReactNode;
   open?: boolean;
@@ -63,8 +68,8 @@ export function FormSheetStatusReport({
         <FormSheetBody scroll="always">
           <FormStatusReport
             id="status-report-form"
-            onSubmit={async (values) => {
-              await onSubmit(values);
+            onSubmit={async (values, intent) => {
+              await onSubmit(values, intent);
               setOpen(false);
             }}
             defaultValues={defaultValues}
@@ -72,6 +77,9 @@ export function FormSheetStatusReport({
           />
         </FormSheetBody>
         <FormSheetFooter>
+          {defaultValues ? null : (
+            <SaveAsDraftButton form="status-report-form" />
+          )}
           <Button type="submit" form="status-report-form">
             Submit
           </Button>

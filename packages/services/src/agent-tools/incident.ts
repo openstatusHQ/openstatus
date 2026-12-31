@@ -208,7 +208,7 @@ export const declareIncidentTool: AgentTool<
   description:
     "Declare a managed incident: the team's internal record of an outage, with a timeline and a commander. Use to open a new incident; afterwards use `update_incident` for metadata, `set_incident_status` / `resolve_incident` for status, and `add_incident_note` for timeline notes. Internal only — nothing is published; use `create_status_report` for public communication." +
     playbookHint("incident-response"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: DeclareIncidentInput,
   outputSchema: IncidentWriteOutput,
@@ -270,7 +270,7 @@ export const updateIncidentTool: AgentTool<
   name: "update_incident",
   description:
     "Edit a managed incident's metadata — title, severity, summary, commander or start time — without changing status or linked report. Severity, commander and start-time edits append a timeline event. Use `set_incident_status` or `resolve_incident` for status changes, `add_incident_note` for timeline notes, `declare_incident` to open a new incident, and `create_status_report` for public communication. Internal only. Read the incident with `get_incident` first; canceled or otherwise closed incidents cannot be edited.",
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: UpdateIncidentInput,
   outputSchema: IncidentWriteOutput,
@@ -336,7 +336,7 @@ export const resolveIncidentTool: AgentTool<
   name: "resolve_incident",
   description:
     'Mark a managed incident resolved. Shorthand for `set_incident_status` with `status: "resolved"`; use `set_incident_status` instead for mitigated, canceled (false alarm), or reopening. Does not touch its status report — resolve that separately with `resolve_status_report` if still open. Internal only.',
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: ResolveIncidentInput,
   outputSchema: IncidentWriteOutput,
@@ -377,7 +377,7 @@ export const setIncidentStatusTool: AgentTool<
   name: "set_incident_status",
   description:
     "Move a managed incident to mitigated, resolved, canceled (false alarm) or back to open. Use `resolve_incident` for the common resolve step and `update_incident` for metadata. Canceled is final; allowed moves are open → mitigated/resolved/canceled, mitigated → resolved/open/canceled, resolved → open only before the incident is closed. Does not touch its status report — resolve that separately with `resolve_status_report`.",
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: SetIncidentStatusInput,
   outputSchema: IncidentWriteOutput,
@@ -418,7 +418,7 @@ export const addIncidentNoteTool: AgentTool<
   name: "add_incident_note",
   description:
     "Append a note to a managed incident's timeline. Use for progress notes and context; use `update_incident` for metadata, `set_incident_status` for status changes and `get_incident` to read the timeline. Internal and append-only — notes cannot be edited or deleted.",
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: false,
   inputSchema: AddIncidentNoteInput,
   outputSchema: AddIncidentNoteOutput,
@@ -486,7 +486,7 @@ export const draftPostmortemTool: AgentTool<
   description:
     "Save or replace the postmortem draft for a resolved managed incident. Build it from `get_incident` (timeline, linked status report) and the conversation; never invent facts. Use `get_postmortem` to read an existing draft; an approved postmortem can't be redrafted. Does not approve or close the incident — use `approve_postmortem` for that." +
     playbookHint("postmortem"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: DraftPostmortemToolInput,
   outputSchema: DraftPostmortemOutput,
@@ -506,9 +506,10 @@ export const draftPostmortemTool: AgentTool<
     verb: "saved",
   },
   async run({ ctx, input }) {
+    // The model wrote this text, also when a person approved the call.
     const row = await draftPostmortem({
-      ctx,
-      input: { id: input.id, content: input.content, draftedBy: "agent" },
+      ctx: { ...ctx, via: "agent" },
+      input: { id: input.id, content: input.content },
     });
     return { incidentId: input.id, status: row.status };
   },

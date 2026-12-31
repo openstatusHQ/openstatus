@@ -18,7 +18,7 @@ export async function createPlaybook(args: {
   input: CreatePlaybookInput;
 }): Promise<Playbook> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = CreatePlaybookInput.parse(args.input);
   const variables = storedVariables(input.content, input.variables);
 

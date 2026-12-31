@@ -7,6 +7,7 @@ import {
   Code,
   Globe,
   type IconType,
+  Inbox,
   Incident,
   Maintenance,
   Monitor,
@@ -81,6 +82,12 @@ export const NAV = {
     href: "/status-pages",
     icon: StatusPage,
     keywords: ["pages"],
+  },
+  drafts: {
+    label: "Drafts",
+    href: "/drafts",
+    icon: Inbox,
+    keywords: ["draft", "review", "publish", "approve", "pending"],
   },
   notifications: {
     label: "Notifications",
@@ -163,7 +170,7 @@ export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
     ],
   },
   { label: "Respond", items: [NAV.incidents, NAV.notifications, NAV.onCall] },
-  { label: "Communicate", items: [NAV.statusPages] },
+  { label: "Communicate", items: [NAV.statusPages, NAV.drafts] },
   { label: "Build", items: [NAV.agents, NAV.developers] },
 ];
 

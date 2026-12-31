@@ -36,6 +36,7 @@ function: `emitEvent`, `emitEvents`, or a helper named `emit…Changed`.
 | `page_component` | `page_component` | not `status_page.updated` |
 | `notification` | `notification` | |
 | `private_location` | `private_location` | |
+| `draft` | `draft` | `created` when saved; `updated` for an edit, a discard, an expiry and a publish; `deleted` when the sweep removes the row. Publishing also records the events of the verb the draft held. See `docs/DRAFTS.md` |
 
 ## Audited entities without events
 

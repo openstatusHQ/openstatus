@@ -51,6 +51,9 @@ describe("catalog", () => {
       "private_location.created",
       "private_location.updated",
       "private_location.deleted",
+      "draft.created",
+      "draft.updated",
+      "draft.deleted",
       "webhook.test",
     ]);
   });

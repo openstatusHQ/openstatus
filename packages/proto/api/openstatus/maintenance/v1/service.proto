@@ -4,6 +4,7 @@ package openstatus.maintenance.v1;
 
 import "buf/validate/validate.proto";
 import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/draft/v1/draft.proto";
 import "openstatus/maintenance/v1/maintenance.proto";
 
 option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/maintenance/v1;maintenancev1";
@@ -74,12 +75,20 @@ message CreateMaintenanceRequest {
 
   // Whether to notify subscribers about this maintenance (optional, defaults to false).
   optional bool notify = 7;
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 8;
 }
 
 // CreateMaintenanceResponse is the response after creating a maintenance window.
 message CreateMaintenanceResponse {
   // The created maintenance.
   Maintenance maintenance = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // GetMaintenanceRequest is the request to get a maintenance window by ID.
@@ -148,12 +157,20 @@ message UpdateMaintenanceRequest {
   // When true, page_component_ids replaces the existing list (empty clears all).
   // When false or unset, page_component_ids is ignored and existing associations are preserved.
   optional bool update_page_component_ids = 8;
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 9;
 }
 
 // UpdateMaintenanceResponse is the response after updating a maintenance window.
 message UpdateMaintenanceResponse {
   // The updated maintenance.
   Maintenance maintenance = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // DeleteMaintenanceRequest is the request to delete a maintenance window.
@@ -181,12 +198,20 @@ message AddMaintenanceUpdateRequest {
 
   // Whether to notify subscribers about this update.
   optional bool notify = 4;
+
+  // Save the change as a draft for review instead of making it (optional).
+  // Nothing is public until the draft is published. A token with the draft
+  // scope and not the write scope always saves a draft.
+  optional bool draft = 5;
 }
 
 // AddMaintenanceUpdateResponse is the response after appending an update.
 message AddMaintenanceUpdateResponse {
   // The created update.
   MaintenanceUpdate maintenance_update = 1;
+
+  // Set instead of the resource when the change was saved as a draft.
+  optional openstatus.draft.v1.Draft draft = 2;
 }
 
 // UpdateMaintenanceUpdateRequest is the request to edit an update.

@@ -42,6 +42,12 @@ const presets: ScopePresetOption[] = [
     description: "View everything, change nothing.",
   },
   {
+    id: "draft",
+    label: "Draft",
+    description:
+      "For agents. Nothing reaches a status page or a subscriber until a person publishes it.",
+  },
+  {
     id: "write",
     label: "Read & write",
     description: "Full access for CI/CD, Terraform and setup agents.",
@@ -80,8 +86,8 @@ export function ApiKeyForm({
       name: defaultValues?.name ?? "",
       description: defaultValues?.description ?? "",
       expiresAt: defaultValues?.expiresAt ?? "",
-      // Read only by default: agents are the common case, CI picks write.
-      scopes: defaultValues?.scopes ?? ["read"],
+      // Draft by default: agents are the common case, CI picks write.
+      scopes: defaultValues?.scopes ?? ["draft"],
     },
   });
 

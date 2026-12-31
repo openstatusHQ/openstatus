@@ -2,9 +2,9 @@ import { sentry } from "@hono/sentry";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Events } from "@openstatus/analytics";
-import { db, desc, eq } from "@openstatus/db";
+import { db, desc, eq, inArray } from "@openstatus/db";
 import type { Scope, Workspace } from "@openstatus/db/src/schema";
-import { auditLog, page, statusReport } from "@openstatus/db/src/schema";
+import { auditLog, draft, page, statusReport } from "@openstatus/db/src/schema";
 import { ForbiddenError } from "@openstatus/services";
 import { createStatusReportTool } from "@openstatus/services/agent-tools";
 import { resourceMetadataUrl } from "@openstatus/services/oauth";
@@ -178,10 +178,12 @@ describe("MCP transport", () => {
       "delete_maintenance_update",
       "delete_status_report_update",
       "delete_webhook_endpoint",
+      "discard_draft",
       "draft_postmortem",
       "get_audit_log",
       "get_content_page",
       "get_doc_page",
+      "get_draft",
       "get_event",
       "get_incident",
       "get_maintenance",
@@ -194,6 +196,7 @@ describe("MCP transport", () => {
       "get_status_report",
       "get_workspace",
       "list_audit_logs",
+      "list_drafts",
       "list_environment_variables",
       "list_event_types",
       "list_events",
@@ -209,6 +212,7 @@ describe("MCP transport", () => {
       "list_status_reports",
       "list_webhook_deliveries",
       "list_webhook_endpoints",
+      "publish_draft",
       "replay_webhook_delivery",
       "resolve_incident",
       "resolve_status_report",
@@ -218,6 +222,7 @@ describe("MCP transport", () => {
       "set_incident_status",
       "submit_feedback",
       "update_component_group",
+      "update_draft",
       "update_environment_variable",
       "update_incident",
       "update_maintenance",
@@ -550,21 +555,26 @@ const INCIDENT_GROUP_TOOLS = [
   "declare_incident",
   "delete_maintenance_update",
   "delete_status_report_update",
+  "discard_draft",
   "draft_postmortem",
+  "get_draft",
   "get_event",
   "get_incident",
   "get_maintenance",
   "get_playbook",
   "get_postmortem",
   "get_status_report",
+  "list_drafts",
   "list_events",
   "list_incidents",
   "list_maintenances",
   "list_playbooks",
   "list_status_reports",
+  "publish_draft",
   "resolve_incident",
   "resolve_status_report",
   "set_incident_status",
+  "update_draft",
   "update_incident",
   "update_maintenance",
   "update_maintenance_update",
@@ -636,6 +646,53 @@ describe("MCP transport — group scopes", () => {
       const names = tools.map((t) => t.name).sort();
       expect(names).toEqual([...INCIDENT_GROUP_TOOLS, ...ANY_TOOLS].sort());
       for (const name of OTHER_GROUP_TOOLS) expect(names).not.toContain(name);
+    } finally {
+      await close();
+    }
+  });
+
+  test("incidents:draft lists what it can draft, and nothing that publishes or deletes", async () => {
+    const { client, close } = await connectScoped(["incidents:draft"]);
+    try {
+      const names = (await client.listTools()).tools.map((t) => t.name);
+      for (const name of [
+        "create_status_report",
+        "add_status_report_update",
+        "resolve_status_report",
+        "update_status_report",
+        "create_maintenance",
+        "add_maintenance_update",
+        "update_maintenance",
+        "list_drafts",
+        "get_draft",
+        "update_draft",
+        "discard_draft",
+        // a draft credential reads what it drafts on
+        "list_status_reports",
+        "get_status_report",
+      ])
+        expect(names, name).toContain(name);
+      for (const name of [
+        "publish_draft",
+        "approve_postmortem",
+        "update_status_report_update",
+        "delete_status_report_update",
+        "delete_maintenance_update",
+        ...OTHER_GROUP_TOOLS,
+      ])
+        expect(names, name).not.toContain(name);
+    } finally {
+      await close();
+    }
+  });
+
+  test("incidents:read sees no draft: a draft is unpublished text", async () => {
+    const { client, close } = await connectScoped(["incidents:read"]);
+    try {
+      const names = (await client.listTools()).tools.map((t) => t.name);
+      expect(names).toContain("list_status_reports");
+      for (const name of ["list_drafts", "get_draft", "create_status_report"])
+        expect(names, name).not.toContain(name);
     } finally {
       await close();
     }
@@ -752,5 +809,130 @@ describe("MCP transport — group scopes", () => {
         },
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("MCP transport — drafts", () => {
+  const PREFIX = "mcp-draft-test";
+  let pageId: number;
+  const draftIds: number[] = [];
+
+  beforeAll(async () => {
+    const row = await db
+      .insert(page)
+      .values({
+        workspaceId: SEEDED_WORKSPACE_TEAM_ID,
+        title: `${PREFIX}-page`,
+        description: "draft page",
+        slug: `${PREFIX}-${crypto.randomUUID().slice(0, 8)}`,
+        customDomain: "",
+      })
+      .returning()
+      .get();
+    pageId = row.id;
+  });
+
+  afterAll(async () => {
+    // by what only this suite wrote: its drafts, its title, its page
+    if (draftIds.length > 0) {
+      await db
+        .delete(draft)
+        .where(inArray(draft.id, draftIds))
+        .catch(() => undefined);
+    }
+    await db
+      .delete(statusReport)
+      .where(eq(statusReport.title, `${PREFIX}-report`))
+      .catch(() => undefined);
+    await db
+      .delete(page)
+      .where(eq(page.id, pageId))
+      .catch(() => undefined);
+  });
+
+  const reports = () =>
+    db
+      .select({ id: statusReport.id })
+      .from(statusReport)
+      .where(eq(statusReport.title, `${PREFIX}-report`))
+      .all();
+
+  test("a draft credential's write is stored, and a write credential publishes it", async () => {
+    const drafter = await connectScoped(["incidents:draft"]);
+    let draftId: number;
+    try {
+      const saved = await drafter.client.callTool({
+        name: "create_status_report",
+        arguments: {
+          title: `${PREFIX}-report`,
+          status: "investigating",
+          message: "We are looking into it.",
+          pageId,
+          pageComponentIds: [],
+          notify: true,
+        },
+      });
+      expect(saved.isError).toBeFalsy();
+      const content = saved.structuredContent as {
+        state: string;
+        draft?: { id: number; verb: string };
+        statusReport?: unknown;
+      };
+      expect(content.state).toBe("draft");
+      expect(content.statusReport).toBeUndefined();
+      expect(content.draft?.verb).toBe("statusReport.create");
+      if (!content.draft) throw new Error("expected a draft");
+      draftId = content.draft.id;
+      draftIds.push(draftId);
+      // nothing public exists
+      expect(await reports()).toEqual([]);
+
+      const listed = await drafter.client.callTool({
+        name: "list_drafts",
+        arguments: {},
+      });
+      expect(JSON.stringify(listed.structuredContent)).toContain(
+        `${PREFIX}-report`,
+      );
+
+      // not registered for this credential
+      const refused = await drafter.client.callTool({
+        name: "publish_draft",
+        arguments: { draftId },
+      });
+      expect(refused.isError).toBe(true);
+      expect(await reports()).toEqual([]);
+    } finally {
+      await drafter.close();
+    }
+
+    const publisher = await connectScoped(["incidents:write"]);
+    try {
+      const published = await publisher.client.callTool({
+        name: "publish_draft",
+        arguments: { draftId },
+      });
+      expect(published.isError, JSON.stringify(published.content)).toBeFalsy();
+      expect(await reports()).toHaveLength(1);
+
+      // a write credential's own call runs directly
+      const direct = await publisher.client.callTool({
+        name: "create_status_report",
+        arguments: {
+          title: `${PREFIX}-report`,
+          status: "investigating",
+          message: "Direct.",
+          pageId,
+          pageComponentIds: [],
+          notify: false,
+        },
+      });
+      expect(
+        (direct.structuredContent as { state: string } | undefined)?.state,
+      ).toBe("published");
+      expect(await reports()).toHaveLength(2);
+    } finally {
+      await publisher.close();
+    }
   });
 });

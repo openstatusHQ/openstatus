@@ -124,7 +124,6 @@ export type CloseIncidentInput = z.infer<typeof CloseIncidentInput>;
 export const DraftPostmortemInput = z.object({
   id,
   content: z.string().trim().min(1).max(100_000),
-  draftedBy: z.enum(["agent", "user"]).default("user"),
   sourceTranscript: z.string().max(2_000_000).nullish(),
 });
 export type DraftPostmortemInput = z.input<typeof DraftPostmortemInput>;

@@ -23,6 +23,7 @@ describe("eventTypeOptions", () => {
       "Page components",
       "Notification channels",
       "Private locations",
+      "Drafts",
     ]);
     expect(
       eventTypeOptions.flatMap((group) =>

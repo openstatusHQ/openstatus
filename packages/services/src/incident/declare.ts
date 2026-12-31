@@ -59,7 +59,7 @@ export async function declareIncident(args: {
   input: DeclareIncidentInput;
 }): Promise<Incident> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = DeclareIncidentInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {

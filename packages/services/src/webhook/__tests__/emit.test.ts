@@ -23,22 +23,24 @@ import {
   unlinkIncidentStatusReport,
 } from "../../incident";
 import {
-  addMaintenanceUpdate,
-  createMaintenance,
   deleteMaintenance,
   deleteMaintenanceUpdate,
-  updateMaintenance,
   updateMaintenanceUpdate,
 } from "../../maintenance";
+// The verbs themselves: the package exports them wrapped for drafting, and
+// the wrapper's own events are covered in draft/__tests__.
+import { addMaintenanceUpdate } from "../../maintenance/add-update";
+import { createMaintenance } from "../../maintenance/create";
+import { updateMaintenance } from "../../maintenance/update";
 import { deletePage } from "../../page";
 import {
-  addStatusReportUpdate,
-  createStatusReport,
   deleteStatusReport,
   deleteStatusReportUpdate,
-  updateStatusReport,
   updateStatusReportUpdate,
 } from "../../status-report";
+import { addStatusReportUpdate } from "../../status-report/add-update";
+import { createStatusReport } from "../../status-report/create";
+import { updateStatusReport } from "../../status-report/update";
 import { emitEvent, emitEvents } from "../emit";
 import { eventSubjectKey, webhookFanout } from "../kinds";
 

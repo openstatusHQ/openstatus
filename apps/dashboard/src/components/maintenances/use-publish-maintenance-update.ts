@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -17,6 +17,7 @@ import { useInvalidateMaintenance } from "./use-invalidate-maintenance";
  */
 export function usePublishMaintenanceUpdate(maintenanceId: number) {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateMaintenance(maintenanceId);
   const create = useMutation(trpc.maintenance.createUpdate.mutationOptions());
   const notify = useMutation(
@@ -30,10 +31,18 @@ export function usePublishMaintenanceUpdate(maintenanceId: number) {
       message: string;
       date: Date;
       notifySubscribers: boolean;
+      /** Store the update for review instead of publishing it. */
+      draft?: boolean;
     }) {
       setIsPending(true);
       try {
         const update = await create.mutateAsync({ maintenanceId, ...input });
+        if (update?.state === "draft") {
+          await queryClient.invalidateQueries({
+            queryKey: trpc.draft.pathKey(),
+          });
+          return "draft" as const;
+        }
         if (update && input.notifySubscribers) {
           const fallback =
             "Update published, but subscribers were not notified";
@@ -46,6 +55,7 @@ export function usePublishMaintenanceUpdate(maintenanceId: number) {
           }
         }
         await invalidate();
+        return "published" as const;
       } finally {
         setIsPending(false);
       }

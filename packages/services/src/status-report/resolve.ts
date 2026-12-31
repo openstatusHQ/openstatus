@@ -18,7 +18,7 @@ export async function resolveStatusReport(args: {
   ctx: ServiceContext;
   input: ResolveStatusReportInput;
 }): Promise<AddStatusReportUpdateResult> {
-  requireScope(args.ctx, "incidents:write");
+  requireScope(args.ctx, "incidents:draft");
   const input = ResolveStatusReportInput.parse(args.input);
   return addStatusReportUpdate({
     ctx: args.ctx,

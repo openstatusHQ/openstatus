@@ -235,7 +235,7 @@ export const updatePlaybookTool: AgentTool<
 > = {
   name: "update_playbook",
   description: `Rewrite an existing team playbook, replacing its whole text. Use \`create_playbook\` when the slug does not exist yet and \`get_playbook\` with \`forEdit: true\` to read the current source and variables first. Send the full text with your change applied; write only what the user asked for or confirmed, never invent the team's rules. AUDIT-LOGGED; the agent follows the new text from then on. Slugs: ${slugList}`,
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: UpdatePlaybookInput,
   outputSchema: UpdatePlaybookOutput,
@@ -307,7 +307,7 @@ export const createPlaybookTool: AgentTool<
 > = {
   name: "create_playbook",
   description: `Create a playbook the team has not written yet, under one of the suggested slugs (${builtinPlaybookSlugs.join(", ")}) or a slug of the team's own. Use \`update_playbook\` for an existing slug; call \`list_playbooks\` first because an existing slug fails. AUDIT-LOGGED; the agent can read the playbook from then on. Write only what the user asked for or confirmed; never invent the team's rules.`,
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: CreatePlaybookInput,
   outputSchema: CreatePlaybookOutput,

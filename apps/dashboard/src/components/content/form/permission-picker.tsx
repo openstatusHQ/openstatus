@@ -27,7 +27,7 @@ export function PermissionPresetRadio({
   return <RadioGroupItem className={cn("mt-1", className)} {...props} />;
 }
 
-/** Rows of a resource with a read and a write column. */
+/** Rows of a resource with a read, a draft and a write column. */
 export function PermissionGrid({
   className,
   ...props
@@ -36,7 +36,7 @@ export function PermissionGrid({
     <div
       data-slot="permission-grid"
       className={cn(
-        "grid grid-cols-[1fr_auto_auto] items-center gap-x-6 gap-y-2 rounded-md border p-3",
+        "grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-6 gap-y-2 rounded-md border p-3",
         className,
       )}
       {...props}

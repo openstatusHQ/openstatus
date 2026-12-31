@@ -114,6 +114,29 @@ export type ToolRendererRegistry = {
   [N in AgentToolName]: ToolRenderer<N>;
 };
 
+/**
+ * A draftable tool's output once the change is live. Its fields are optional
+ * in the schema because a call stored as a draft returns none of them; that
+ * case never reaches a renderer here (`ChatDraftCard` takes it).
+ */
+type Published<T> = Required<Omit<T, "state" | "draft">>;
+
+// safe because a renderer only gets a `state: "published"` output, and the
+// tool sets every one of its fields then; `ChatDraftCard` takes the drafts.
+function published<T extends { state: string }>(output: T): Published<T> {
+  return output as unknown as Published<T>;
+}
+
+/** `draft #12` for a call stored as a draft, else the tool's own summary. */
+function draftOr<T extends { state: string; draft?: { id: number } }>(
+  output: T,
+  summary: (output: Published<T>) => string,
+): string {
+  return output.state === "draft" && output.draft
+    ? `draft #${output.draft.id}`
+    : summary(published(output));
+}
+
 // The value stays off the card: it is a secret the user already typed.
 function environmentVariableChanges(key: string): ChangeRow[] {
   return [
@@ -233,25 +256,25 @@ export const toolRenderers: ToolRendererRegistry = {
     renderResult: ({ input, output }) => (
       <ChangesTable
         changes={createStatusReportChanges(input, {
-          id: output.statusReport.id,
+          id: published(output).statusReport.id,
           notified: output.notified,
-          createdAt: output.statusReport.createdAt,
+          createdAt: published(output).statusReport.createdAt,
         })}
       />
     ),
-    summary: (o) => `ID ${o.statusReport.id}`,
+    summary: (o) => draftOr(o, (p) => `ID ${p.statusReport.id}`),
   },
   add_status_report_update: {
     renderDraft: (input) => addStatusReportUpdateChanges(input),
     renderResult: ({ input, output }) => (
       <ChangesTable
         changes={addStatusReportUpdateChanges(input, {
-          statusReportUpdateId: output.statusReportUpdateId,
+          statusReportUpdateId: published(output).statusReportUpdateId,
           notified: output.notified,
         })}
       />
     ),
-    summary: (o) => `update #${o.statusReportUpdateId}`,
+    summary: (o) => draftOr(o, (p) => `update #${p.statusReportUpdateId}`),
   },
   update_status_report: {
     renderDraft: (input, before) => updateStatusReportChanges(input, before),
@@ -259,19 +282,20 @@ export const toolRenderers: ToolRendererRegistry = {
     renderResult: ({ input }) => (
       <ChangesTable changes={updateStatusReportChanges(input)} />
     ),
-    summary: (o) => `ID ${o.id}`,
+    summary: (o) => draftOr(o, (p) => `ID ${p.id}`),
   },
   resolve_status_report: {
     renderDraft: (input) => resolveStatusReportChanges(input),
     renderResult: ({ input, output }) => (
       <ChangesTable
         changes={resolveStatusReportChanges(input, {
-          statusReportUpdateId: output.statusReportUpdateId,
+          statusReportUpdateId: published(output).statusReportUpdateId,
           notified: output.notified,
         })}
       />
     ),
-    summary: (o) => `resolved · update #${o.statusReportUpdateId}`,
+    summary: (o) =>
+      draftOr(o, (p) => `resolved · update #${p.statusReportUpdateId}`),
   },
   update_status_report_update: {
     renderDraft: (input, before) =>
@@ -294,12 +318,12 @@ export const toolRenderers: ToolRendererRegistry = {
     renderResult: ({ input, output }) => (
       <ChangesTable
         changes={createMaintenanceChanges(input, {
-          id: output.id,
+          id: published(output).id,
           notified: output.notified,
         })}
       />
     ),
-    summary: (o) => `ID ${o.id}`,
+    summary: (o) => draftOr(o, (p) => `ID ${p.id}`),
   },
   update_maintenance: {
     renderDraft: (input, before) => updateMaintenanceChanges(input, before),
@@ -307,19 +331,38 @@ export const toolRenderers: ToolRendererRegistry = {
     renderResult: ({ input }) => (
       <ChangesTable changes={updateMaintenanceChanges(input)} />
     ),
-    summary: (o) => `ID ${o.id}`,
+    summary: (o) => draftOr(o, (p) => `ID ${p.id}`),
   },
   add_maintenance_update: {
     renderDraft: (input) => addMaintenanceUpdateChanges(input),
     renderResult: ({ input, output }) => (
       <ChangesTable
         changes={addMaintenanceUpdateChanges(input, {
-          id: output.id,
+          id: published(output).id,
           notified: output.notified ?? false,
         })}
       />
     ),
-    summary: (o) => `update #${o.id}`,
+    summary: (o) => draftOr(o, (p) => `update #${p.id}`),
+  },
+  // ── Drafts ───────────────────────────────────────────────────
+  list_drafts: {
+    summary: (o) => itemsCountSummary(o.items),
+  },
+  get_draft: {
+    summary: (o) => `${o.title} · ${o.status}`,
+  },
+  update_draft: {
+    summary: (o) => `draft #${o.id} saved`,
+  },
+  discard_draft: {
+    renderDraft: (input) => [{ field: "draftId", after: input.draftId }],
+    summary: (o) => `draft #${o.id} discarded`,
+  },
+  // never offered in a chat turn (the draft card publishes); a stored
+  // session from another surface could still hold one
+  publish_draft: {
+    summary: (o) => `draft #${o.draft.id} published`,
   },
   update_maintenance_update: {
     renderDraft: (input, before) =>

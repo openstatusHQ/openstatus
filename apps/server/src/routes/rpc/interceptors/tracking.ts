@@ -241,6 +241,17 @@ export const RPC_EVENT_MAP: Record<string, RpcEventMapping> = {
   "openstatus.environment_variable.v1.EnvironmentVariableService/DeleteEnvironmentVariable":
     { event: Events.DeleteEnvironmentVariable },
 
+  // DraftService
+  "openstatus.draft.v1.DraftService/UpdateDraft": {
+    event: Events.UpdateDraft,
+  },
+  "openstatus.draft.v1.DraftService/DiscardDraft": {
+    event: Events.DiscardDraft,
+  },
+  "openstatus.draft.v1.DraftService/PublishDraft": {
+    event: Events.PublishDraft,
+  },
+
   // PlaybookService
   "openstatus.playbook.v1.PlaybookService/CreatePlaybook": {
     event: Events.CreatePlaybook,

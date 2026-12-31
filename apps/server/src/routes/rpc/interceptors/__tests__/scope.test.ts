@@ -102,16 +102,43 @@ describe("requiredScopeFor", () => {
     expect(requiredScopeFor(PAGE, { name: "CreateStatusPage" })).toBe(
       "pages:write",
     );
+    // a draftable verb: the wrapper stores the call of a draft credential
     expect(requiredScopeFor(REPORT, { name: "CreateStatusReport" })).toBe(
+      "incidents:draft",
+    );
+    expect(requiredScopeFor(REPORT, { name: "DeleteStatusReport" })).toBe(
       "incidents:write",
     );
+    expect(requiredScopeFor(REPORT, { name: "UpdateStatusReportUpdate" })).toBe(
+      "incidents:write",
+    );
+    // internal: nothing it writes reaches a status page
     expect(requiredScopeFor(INCIDENT, { name: "DeclareIncident" })).toBe(
+      "incidents:draft",
+    );
+    expect(requiredScopeFor(INCIDENT, { name: "CloseIncident" })).toBe(
       "incidents:write",
     );
     expect(requiredScopeFor(MAINTENANCE, { name: "CreateMaintenance" })).toBe(
+      "incidents:draft",
+    );
+    // a draft is unpublished text: reading one needs draft, publishing write
+    const DRAFT = "openstatus.draft.v1.DraftService";
+    for (const name of [
+      "ListDrafts",
+      "GetDraft",
+      "UpdateDraft",
+      "DiscardDraft",
+    ]) {
+      expect(requiredScopeFor(DRAFT, { name })).toBe("incidents:draft");
+    }
+    expect(requiredScopeFor(DRAFT, { name: "PublishDraft" })).toBe(
       "incidents:write",
     );
     expect(requiredScopeFor(PLAYBOOK, { name: "UpdatePlaybook" })).toBe(
+      "incidents:draft",
+    );
+    expect(requiredScopeFor(PLAYBOOK, { name: "DeletePlaybook" })).toBe(
       "incidents:write",
     );
     expect(requiredScopeFor(PLAYBOOK, { name: "ListPlaybooks" })).toBe(

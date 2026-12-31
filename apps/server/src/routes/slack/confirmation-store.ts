@@ -7,6 +7,13 @@ const pendingPayloadSchema = z.object({
   toolName: z.string(),
   // Validated downstream against the registry tool's inputSchema.
   input: z.unknown(),
+  /**
+   * Set when the card stands for a draft row (docs/DRAFTS.md). The row holds
+   * what will be published; `input` is only what the card shows.
+   */
+  draftId: z.number().int().optional(),
+  /** The version of the draft the card shows: Publish refuses another one. */
+  draftVersion: z.string().optional(),
 });
 
 export type PendingPayload = z.infer<typeof pendingPayloadSchema>;

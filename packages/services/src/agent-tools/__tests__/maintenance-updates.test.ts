@@ -4,7 +4,8 @@ import { agentTools, buildAgentSystemPrompt } from "../index";
 
 describe("maintenance update agent tools", () => {
   test("registers write-scoped CRUD tools", () => {
-    expect(agentTools.add_maintenance_update.scope).toBe("incidents:write");
+    // draftable: a draft credential's call is stored for review
+    expect(agentTools.add_maintenance_update.scope).toBe("incidents:draft");
     expect(agentTools.update_maintenance_update.scope).toBe("incidents:write");
     expect(agentTools.delete_maintenance_update.scope).toBe("incidents:write");
   });

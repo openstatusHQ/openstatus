@@ -38,6 +38,9 @@ export const TOOL_EVENTS: Record<string, (typeof Events)[keyof typeof Events]> =
     add_incident_note: Events.AddManagedIncidentNote,
     draft_postmortem: Events.DraftManagedPostmortem,
     approve_postmortem: Events.ApproveManagedPostmortem,
+    update_draft: Events.UpdateDraft,
+    discard_draft: Events.DiscardDraft,
+    publish_draft: Events.PublishDraft,
     create_playbook: Events.CreatePlaybook,
     update_playbook: Events.UpdatePlaybook,
     create_webhook_endpoint: Events.CreateWebhookEndpoint,
@@ -49,7 +52,11 @@ export const TOOL_EVENTS: Record<string, (typeof Events)[keyof typeof Events]> =
   };
 
 /** Write tools that send no event. Listed so the gap is a decision. */
-export const MCP_UNTRACKED_TOOLS = new Set<string>([]);
+export const MCP_UNTRACKED_TOOLS = new Set<string>([
+  // reads: a draft is unpublished text, so they need the draft scope
+  "list_drafts",
+  "get_draft",
+]);
 
 /** Fire-and-forget: a successful mapped MCP write is counted like a dashboard one, with `source: "mcp"`. */
 export function trackToolSuccess(ctx: ServiceContext, toolName: string): void {

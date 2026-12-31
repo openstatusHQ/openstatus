@@ -11,6 +11,8 @@
     "openstatus/rpc-handlers-parse-id": "error",
     "openstatus/services-verbs-require-scope": "error",
     "openstatus/no-db-barrel-in-client": "error",
+    "openstatus/draft-table-stays-in-draft-services": "error",
+    "openstatus/services-draftable-through-wrapper": "error",
     "openstatus/no-text-link-as-child": "error",
     "openstatus/no-query-seed": "error",
     "openstatus/services-scope-matches-folder": "error",
@@ -24,6 +26,12 @@
     "openstatus/use-src-alias": "error"
   },
   "overrides": [
+    {
+      "files": ["**/fixtures/packages/**/draftable-wrapper.*"],
+      "rules": {
+        "openstatus/use-src-alias": "off"
+      }
+    },
     {
       "files": ["**/fixtures/client/**"],
       "rules": {

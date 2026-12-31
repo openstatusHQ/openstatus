@@ -30,7 +30,7 @@ export async function permalinkFor(
  * services to see the latest plan/limits state at execution time. The
  * card is updated in place with the result, so its permalink is the actor's.
  */
-export async function toServiceCtx(args: {
+export function toServiceCtx(args: {
   pending: PendingAction;
   actor: SlackActor;
   slack: Pick<WebClient, "chat">;
@@ -38,13 +38,25 @@ export async function toServiceCtx(args: {
   messageTs: string;
   requestId?: string;
 }): Promise<ServiceContext> {
+  return toWorkspaceCtx({ ...args, workspaceId: args.pending.workspaceId });
+}
+
+/** The same for a click that has no pending action, e.g. on a draft's card. */
+export async function toWorkspaceCtx(args: {
+  workspaceId: number;
+  actor: SlackActor;
+  slack: Pick<WebClient, "chat">;
+  channelId: string;
+  messageTs: string;
+  requestId?: string;
+}): Promise<ServiceContext> {
   const [row, permalink] = await Promise.all([
-    getWorkspaceRowById(args.pending.workspaceId),
+    getWorkspaceRowById(args.workspaceId),
     permalinkFor(args.slack, args.channelId, args.messageTs),
   ]);
   if (!row) {
     throw new Error(
-      `slack: workspace ${args.pending.workspaceId} not found at action execute time`,
+      `slack: workspace ${args.workspaceId} not found at action execute time`,
     );
   }
   return {

@@ -19,6 +19,7 @@ import {
   SidebarFrame,
   SidebarToggleButton,
 } from "@/components/content/nav/sidebar-nav";
+import { NavDraftsItem } from "@/components/nav/nav-drafts";
 import { NavGroup, NavGroupDefaultItem } from "@/components/nav/nav-group";
 import { NavMonitorsItem } from "@/components/nav/nav-monitors";
 import { NavSearch } from "@/components/nav/nav-search";
@@ -32,10 +33,12 @@ import { NavHelp } from "./nav-help";
 
 const SIDEBAR_KEYBOARD_SHORTCUT = "[";
 
-// items that peek at their entities on hover; the rest render from config
+// items that peek at their entities on hover or carry a live count; the
+// rest render from config
 const PEEK_ITEMS = new Map<NavItem, React.ComponentType>([
   [NAV.monitors, NavMonitorsItem],
   [NAV.statusPages, NavStatusPagesItem],
+  [NAV.drafts, NavDraftsItem],
 ]);
 
 export function AppSidebar(

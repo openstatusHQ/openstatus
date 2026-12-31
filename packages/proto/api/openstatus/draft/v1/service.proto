@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package openstatus.draft.v1;
+
+import "buf/validate/validate.proto";
+import "gnostic/openapi/v3/annotations.proto";
+import "openstatus/draft/v1/draft.proto";
+
+option go_package = "github.com/openstatushq/openstatus/packages/proto/openstatus/draft/v1;draftv1";
+
+// DraftService manages drafts: changes to status reports and maintenances that
+// are stored for review and are not public until they are published. A draft
+// is created by the request that would have made the change: one sent with
+// draft set, or with a token that holds the draft scope and not the write
+// scope. One service covers every kind of draft.
+service DraftService {
+  // ListDrafts returns the workspace's drafts, newest first.
+  rpc ListDrafts(ListDraftsRequest) returns (ListDraftsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // GetDraft retrieves a draft.
+  rpc GetDraft(GetDraftRequest) returns (GetDraftResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // UpdateDraft replaces the stored input of a pending draft, or sets its expiry.
+  rpc UpdateDraft(UpdateDraftRequest) returns (UpdateDraftResponse);
+
+  // DiscardDraft discards a pending draft.
+  rpc DiscardDraft(DiscardDraftRequest) returns (DiscardDraftResponse);
+
+  // PublishDraft makes the change a pending draft holds, as if the request had
+  // just been sent. It requires the write scope; a token with the draft scope
+  // is refused. It fails when the draft has expired or when the resource it
+  // acts on changed after the draft was saved.
+  rpc PublishDraft(PublishDraftRequest) returns (PublishDraftResponse);
+}
+
+// ListDraftsRequest is the request to list drafts.
+message ListDraftsRequest {
+  // Maximum number of drafts to return (1-100, defaults to 50).
+  optional int32 limit = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 100
+  }];
+
+  // Number of drafts to skip for pagination (defaults to 0).
+  optional int32 offset = 2 [(buf.validate.field).int32.gte = 0];
+
+  // Statuses to include. Defaults to pending drafts only.
+  repeated DraftStatus statuses = 3 [(buf.validate.field).repeated = {
+    max_items: 3
+    items: {
+      enum: {
+        defined_only: true
+        not_in: [0]
+      }
+    }
+  }];
+
+  // Only drafts that act on this kind of resource ("status_report" or "maintenance").
+  optional string subject_type = 4 [(buf.validate.field).string = {
+    in: [
+      "status_report",
+      "maintenance"
+    ]
+  }];
+
+  // Only drafts that act on the resource with this ID.
+  optional string subject_id = 5;
+}
+
+// ListDraftsResponse is the response containing drafts.
+message ListDraftsResponse {
+  // The drafts, newest first.
+  repeated Draft drafts = 1;
+
+  // Total number of drafts matching the filter.
+  int32 total_size = 2;
+}
+
+// GetDraftRequest is the request to get a draft.
+message GetDraftRequest {
+  // ID of the draft to retrieve (required).
+  string id = 1 [
+    (buf.validate.field).string.min_len = 1,
+    (gnostic.openapi.v3.property) = {example: {yaml: "\"42\""}}
+  ];
+}
+
+// GetDraftResponse is the response containing a draft.
+message GetDraftResponse {
+  // The requested draft.
+  Draft draft = 1;
+}
+
+// UpdateDraftRequest is the request to edit a pending draft.
+message UpdateDraftRequest {
+  // ID of the draft to edit (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+
+  // Replaces the stored input: a JSON object in the shape of Draft.input_json.
+  // It is checked against the change the draft holds.
+  optional string input_json = 2 [(buf.validate.field).string.max_len = 100000];
+
+  // Sets the expiry (RFC 3339 format): in the future, and at most 30 days
+  // after the draft was saved.
+  optional string expires_at = 3 [(buf.validate.field).string.pattern = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$"];
+}
+
+// UpdateDraftResponse is the response containing the edited draft.
+message UpdateDraftResponse {
+  // The edited draft.
+  Draft draft = 1;
+}
+
+// DiscardDraftRequest is the request to discard a pending draft.
+message DiscardDraftRequest {
+  // ID of the draft to discard (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// DiscardDraftResponse is the response containing the discarded draft.
+message DiscardDraftResponse {
+  // The discarded draft.
+  Draft draft = 1;
+}
+
+// PublishDraftRequest is the request to publish a pending draft.
+message PublishDraftRequest {
+  // ID of the draft to publish (required).
+  string id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// PublishDraftResponse is the response containing the published draft.
+message PublishDraftResponse {
+  // The published draft. result_type and result_id name the resource it created.
+  Draft draft = 1;
+}

@@ -13,6 +13,8 @@ import { useInvalidateStatusReport } from "./use-invalidate-status-report";
  * refetches the report and any incident that embeds it. The update is
  * persisted before notifying, so a notification failure is reported on its
  * own and never rejects the publish (a retry would duplicate the update).
+ * With `draft: true` the update is stored for review instead: nothing is
+ * public, nobody is notified, and `publish` resolves with `"draft"`.
  */
 export function usePublishUpdate(statusReportId: number) {
   const trpc = useTRPC();
@@ -29,6 +31,12 @@ export function usePublishUpdate(statusReportId: number) {
     isPending: create.isPending || notify.isPending,
     async publish(input: Parameters<typeof create.mutateAsync>[0]) {
       const update = await create.mutateAsync(input);
+      if (update?.state === "draft") {
+        await queryClient.invalidateQueries({
+          queryKey: trpc.draft.pathKey(),
+        });
+        return "draft" as const;
+      }
       if (update && input.notifySubscribers) {
         const fallback = "Update published, but subscribers were not notified";
         try {
@@ -45,6 +53,7 @@ export function usePublishUpdate(statusReportId: number) {
           queryKey: trpc.incident.get.queryKey(),
         }),
       ]);
+      return "published" as const;
     },
   };
 }

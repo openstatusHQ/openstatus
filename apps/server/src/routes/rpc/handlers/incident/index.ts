@@ -337,7 +337,7 @@ export const incidentServiceImpl: ServiceImpl<typeof IncidentService> = {
       const id = parseId("incident_id", req.incidentId);
       await draftPostmortem({
         ctx: sCtx,
-        input: { id, content: req.content, draftedBy: "user" },
+        input: { id, content: req.content },
       });
       const row = await getPostmortem({ ctx: sCtx, input: { id } });
       return { postmortem: row ? postmortemToProto(row) : undefined };

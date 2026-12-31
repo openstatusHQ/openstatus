@@ -8,6 +8,13 @@ import { getAuditLogTool, listAuditLogsTool } from "./audit";
 import { getContentPageTool, searchContentTool } from "./content";
 import { getDocPageTool, searchDocsTool } from "./docs";
 import {
+  discardDraftTool,
+  getDraftTool,
+  listDraftsTool,
+  publishDraftTool,
+  updateDraftTool,
+} from "./draft";
+import {
   createEnvironmentVariableTool,
   listEnvironmentVariablesTool,
   updateEnvironmentVariableTool,
@@ -89,6 +96,20 @@ import {
 import { getWorkspaceTool } from "./workspace";
 
 export { getAuditLogTool, listAuditLogsTool } from "./audit";
+export {
+  DRAFT_NOTE,
+  type DraftToolOutput,
+  draftToolOutput,
+  draftUrl,
+  toDraftToolOutput,
+} from "./draft-output";
+export {
+  discardDraftTool,
+  getDraftTool,
+  listDraftsTool,
+  publishDraftTool,
+  updateDraftTool,
+} from "./draft";
 export { getContentPageTool, searchContentTool } from "./content";
 export { getDocPageTool, searchDocsTool } from "./docs";
 export {
@@ -232,6 +253,11 @@ export const agentTools = {
   add_maintenance_update: addMaintenanceUpdateTool,
   update_maintenance_update: updateMaintenanceUpdateTool,
   delete_maintenance_update: deleteMaintenanceUpdateTool,
+  list_drafts: listDraftsTool,
+  get_draft: getDraftTool,
+  update_draft: updateDraftTool,
+  discard_draft: discardDraftTool,
+  publish_draft: publishDraftTool,
   list_playbooks: listPlaybooksTool,
   get_playbook: getPlaybookTool,
   create_playbook: createPlaybookTool,

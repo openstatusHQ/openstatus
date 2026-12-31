@@ -2,9 +2,11 @@
 
 import {
   type ScopeGroup,
+  type ScopeLevel,
   type ScopePreset,
   type SettableScope,
   scopeGroups,
+  scopeLevels,
   scopePresets,
 } from "@openstatus/db/src/schema/api-keys/constants";
 import { Grid } from "@openstatus/ui/components/custom/grid";
@@ -71,13 +73,11 @@ export function ScopePicker({
     onChange([...scopePresets[next as ScopePreset]]);
   }
 
-  function toggle(group: ScopeGroup, kind: "read" | "write", checked: boolean) {
-    const read: SettableScope = `${group}:read`;
-    const write: SettableScope = `${group}:write`;
-    const rest = value.filter((s) => s !== read && s !== write);
-    if (kind === "write")
-      onChange(checked ? [...rest, write] : [...rest, read]);
-    else onChange(checked ? [...rest, read] : rest);
+  // One level per group: checking a level sets it, unchecking steps down one.
+  function toggle(group: ScopeGroup, level: ScopeLevel, checked: boolean) {
+    const rest = value.filter((s) => !s.startsWith(`${group}:`));
+    const next = checked ? level : scopeLevels[scopeLevels.indexOf(level) - 1];
+    onChange(next ? [...rest, `${group}:${next}`] : rest);
   }
 
   return (
@@ -107,7 +107,7 @@ export function ScopePicker({
               Custom
             </Text>
             <Text as="div" size="xs" tone="muted">
-              Pick access per resource, e.g. write only incidents.
+              Pick access per resource, e.g. draft only incidents.
             </Text>
           </Stack>
         </PermissionPreset>
@@ -119,6 +119,9 @@ export function ScopePicker({
           </Text>
           <Text size="xs" tone="muted">
             Read
+          </Text>
+          <Text size="xs" tone="muted">
+            Draft
           </Text>
           <Text size="xs" tone="muted">
             Write
@@ -147,15 +150,12 @@ function ScopeRow({
   group: ScopeGroup;
   value: SettableScope[];
   isAllowed: (scope: SettableScope) => boolean;
-  onToggle: (
-    group: ScopeGroup,
-    kind: "read" | "write",
-    checked: boolean,
-  ) => void;
+  onToggle: (group: ScopeGroup, level: ScopeLevel, checked: boolean) => void;
 }) {
   const id = useId();
   const write = value.includes(`${group}:write`);
-  const read = write || value.includes(`${group}:read`);
+  const draft = write || value.includes(`${group}:draft`);
+  const read = draft || value.includes(`${group}:read`);
   return (
     <>
       <PermissionGridLabel htmlFor={`${id}-read`}>
@@ -168,8 +168,17 @@ function ScopeRow({
         id={`${id}-read`}
         aria-label={`${groupLabels[group]} read`}
         checked={read}
-        disabled={write || !isAllowed(`${group}:read`)}
+        disabled={draft || !isAllowed(`${group}:read`)}
         onCheckedChange={(checked) => onToggle(group, "read", checked === true)}
+      />
+      <PermissionGridCheckbox
+        id={`${id}-draft`}
+        aria-label={`${groupLabels[group]} draft`}
+        checked={draft}
+        disabled={write || !isAllowed(`${group}:draft`)}
+        onCheckedChange={(checked) =>
+          onToggle(group, "draft", checked === true)
+        }
       />
       <PermissionGridCheckbox
         id={`${id}-write`}

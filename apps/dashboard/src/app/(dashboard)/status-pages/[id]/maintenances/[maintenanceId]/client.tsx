@@ -21,6 +21,7 @@ import {
 import { Timeline } from "@/components/content/detail/timeline";
 import { AppPanel } from "@/components/content/layout/app-panel";
 import { SectionGroup } from "@/components/content/layout/section";
+import { PendingDrafts } from "@/components/drafts/pending-drafts";
 import { MaintenanceActions } from "@/components/maintenances/maintenance-actions";
 import {
   MaintenanceProperties,
@@ -104,6 +105,7 @@ function MaintenanceDetail({
           <PropertiesInline>{properties}</PropertiesInline>
         </DetailHeader>
         <DetailMain>
+          <PendingDrafts subjectType="maintenance" subjectId={maintenance.id} />
           <DetailSection>
             <DetailSectionTitle variant="heading">
               Updates

@@ -16,9 +16,12 @@ import {
   updateStatusReportUpdate,
 } from "@openstatus/services/status-report";
 
+import { announceDraftInBackground } from "@/libs/draft-notice";
+
 import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
+import { draftToProto } from "../draft/converters";
 import {
   dbReportToProto,
   dbReportToProtoSummary,
@@ -74,7 +77,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
         }
         const pageId = parseId(req.pageId, "page id");
 
-        const { statusReport, initialUpdate } = await createStatusReport({
+        const drafted = await createStatusReport({
           ctx: sCtx,
           input: {
             title: req.title,
@@ -90,7 +93,13 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
                 : parseId(req.incidentId, "incident id"),
             notify: req.notify,
           },
+          draft: req.draft === true,
         });
+        if (drafted.state === "draft") {
+          announceDraftInBackground(sCtx, drafted.draft);
+          return { draft: draftToProto(drafted.draft) };
+        }
+        const { statusReport, initialUpdate } = drafted.result;
 
         if (req.notify) {
           await notifyStatusReport({
@@ -178,7 +187,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
         }
 
         const id = parseId(req.id, "status report id");
-        await updateStatusReport({
+        const drafted = await updateStatusReport({
           ctx: sCtx,
           input: {
             id,
@@ -190,7 +199,12 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
               ? parsePageComponentIds(req.pageComponentIds)
               : undefined,
           },
+          draft: req.draft === true,
         });
+        if (drafted.state === "draft") {
+          announceDraftInBackground(sCtx, drafted.draft);
+          return { draft: draftToProto(drafted.draft) };
+        }
 
         const full = await getStatusReport({ ctx: sCtx, input: { id } });
         return {
@@ -230,18 +244,24 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
         }
 
         const statusReportId = parseId(req.statusReportId, "status report id");
+        const drafted = await addStatusReportUpdate({
+          ctx: sCtx,
+          input: {
+            statusReportId,
+            status: protoStatusToDb(req.status),
+            message: req.message,
+            date: req.date ? parseDate(req.date) : undefined,
+            componentImpacts: parseComponentImpacts(req.componentImpacts),
+            notify: req.notify,
+          },
+          draft: req.draft === true,
+        });
+        if (drafted.state === "draft") {
+          announceDraftInBackground(sCtx, drafted.draft);
+          return { draft: draftToProto(drafted.draft) };
+        }
         const { statusReport: updatedReport, statusReportUpdate: newUpdate } =
-          await addStatusReportUpdate({
-            ctx: sCtx,
-            input: {
-              statusReportId,
-              status: protoStatusToDb(req.status),
-              message: req.message,
-              date: req.date ? parseDate(req.date) : undefined,
-              componentImpacts: parseComponentImpacts(req.componentImpacts),
-              notify: req.notify,
-            },
-          });
+          drafted.result;
 
         if (req.notify && updatedReport.pageId) {
           await notifyStatusReport({

@@ -24,6 +24,8 @@ const privateLocationData = z.strictObject({
   private_location: decimalIdSchema,
 });
 
+const draftData = z.strictObject({ draft: decimalIdSchema });
+
 type EventDefinition = {
   description: string;
   /**
@@ -174,6 +176,21 @@ export const webhookEvents = {
   "private_location.deleted": {
     description: "A private location was deleted.",
     data: privateLocationData,
+  },
+  "draft.created": {
+    description:
+      "A draft was saved: a change to a status report or maintenance that is not public yet.",
+    data: draftData,
+  },
+  "draft.updated": {
+    description:
+      "A draft was edited, published, discarded or expired. Read the draft for its status.",
+    data: draftData,
+  },
+  "draft.deleted": {
+    description:
+      "A published or discarded draft was removed after its retention period.",
+    data: draftData,
   },
   "webhook.test": {
     description: 'Sent by "Send test event" to one endpoint; not subscribable.',

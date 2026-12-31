@@ -21,6 +21,10 @@
       "import": "./src/status-report/index.ts",
       "types": "./src/status-report/index.ts"
     },
+    "./draft": {
+      "import": "./src/draft/index.ts",
+      "types": "./src/draft/index.ts"
+    },
     "./maintenance": {
       "import": "./src/maintenance/index.ts",
       "types": "./src/maintenance/index.ts"
