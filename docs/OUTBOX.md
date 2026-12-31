@@ -44,9 +44,10 @@ settle leaves a lease that lapses, and a peer sends the row again.
   or not at all. An enqueue after the commit is a notification that a crash
   loses.
 - **A payload holds ids.** The handler reads the current rows when it runs.
-  `monitor.notification` is the one exception, because a monitor row is
-  overwritten on every change and the facts of a transition exist nowhere
-  else.
+  Two kinds carry a snapshot instead. `monitor.notification` does because a
+  monitor row is overwritten on every change, so the facts of a transition
+  exist nowhere else. `escalation.delivery` does because the step renders the
+  title and message when it runs, and the delivery sends that text.
 - **A payload that does not parse is dead on its first claim**, with no retry.
   A change to a payload schema has to accept the rows already queued: add
   optional fields, and remove a field only once no pending row carries it.
@@ -66,8 +67,9 @@ settle leaves a lease that lapses, and a peer sends the row again.
   everything on that key short enough to live with. `webhook.delivery` has
   none on purpose.
 - **A deleted thing's rows go in the same transaction.** `cancel` keeps the
-  record and stops the sends; use it when the thing is disabled or still has
-  history to show. `forget` deletes every row of the subject, dead letters and
+  record and stops pending rows from being claimed; use it when the thing is
+  disabled or still has history to show. It does not stop a send already in
+  flight: if that send succeeds, the row is recorded as delivered. `forget` deletes every row of the subject, dead letters and
   summary included. Most tables are not `AUTOINCREMENT`, so a key built from
   an id can come back for a new row: those delete paths must `forget`, or the
   new row inherits the old one's dedup keys and counts.
@@ -164,13 +166,29 @@ failure is permanent. Recovery is a new row, made by the domain.
 | Kind | What `onDead` does | How it is recovered |
 | --- | --- | --- |
 | `monitor.notification` | Sentry, one event per row | it is not: the alert is late by then |
-| `page_update.fanout` | Sentry; the dashboard shows the update as `failed` or `partial` | `notifyStatusReport` or `notifyMaintenance` again: the dedup key is free, and the new fan-out writes only recipients with no row and no dead letter |
-| `page_update.email` / `.webhook` / `.slack` | Sentry, grouped by kind and workspace | listed under the update's failures; the fan-out never writes a dead recipient again |
+| `page_update.fanout` | Sentry; the dashboard shows the update as `failed` or `partial` | `notifyStatusReport` or `notifyMaintenance` again: the dedup key is free, and the new fan-out writes only recipients with no row and no dead letter. See the limits below |
+| `page_update.email` / `.webhook` / `.slack` | Sentry, grouped by kind and workspace | listed under the update's failures; the fan-out does not write a recipient again while its dead letter exists |
 | `webhook.fanout` | Sentry | no path today: no endpoint receives the event |
 | `webhook.delivery` | fails the `webhook_delivery`, and the endpoint with it when nothing has reached it; logged, not reported | the user replays it, which is a new delivery with its own id |
-| `alert_event.process` | Sentry; marks the event failed | the user replays the event, which is a new event |
+| `alert_event.process` | Sentry; marks the event failed | the user replays the event, which is a new event. Only a failed event that still has its body can be replayed |
 | `escalation.step` | marks the run failed; Sentry | a new run |
 | `escalation.delivery` | records `delivery_failed` on the run; Sentry | it is not resent; the run carries on |
+
+Repeating a notify after a dead `page_update.fanout` has three limits:
+
+- The new fan-out skips a recipient only while that recipient's row or dead
+  letter still exists. Once retention has pruned them (the delivery kinds'
+  `retentionDays`, and the dead-letter retention in `runtime/engine.ts`), the
+  recipient is written and sent again. Repeat soon after the failure, not
+  weeks later.
+- The dead fan-out stays on record, so the dashboard keeps showing the update
+  as `partial` after the repeat delivered.
+- A repeat while the first fan-out row is still pending is a no-op.
+
+Alert events have the same kind of gap. The sweep in
+`packages/services/src/alert/sweep.ts` clears the bodies of older events, and
+an event whose `onDead` never ran stays `accepted`, which a replay rejects.
+No scheduled task settles that one.
 
 Because the hooks are best-effort, two scheduled tasks settle what they
 missed: `webhook-stale-deliveries` (`failStaleDeliveries`) and
@@ -195,14 +213,6 @@ ORDER BY count(*) DESC;
 The engine logs `Outbox rows settled` once per kind and subject of a claim
 (it reaches Axiom through `workflow-otel`), `Outbox row dead-lettered` for
 each dead letter, and `Outbox drain failed` when a claim or a settle threw.
-
-## The older `notification_outbox`
-
-Monitor alerts used to live in `notification_outbox`, with its own drainer in
-`apps/workflows/src/checker/outbox.ts`. Alerts are written to `outbox` now.
-The old drainer still runs to empty what is left, and the
-`monitor.notification` handler waits for an older alert there before it sends
-a recovery. Add nothing to it.
 
 ## Tests
 
