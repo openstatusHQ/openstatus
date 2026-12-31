@@ -189,13 +189,28 @@
   [data-slot="app-panel-trigger"] {
   display: inline-flex;
 }
+/* One row that can go from 1fr to 0fr: the closed-only content folds away. */
+[data-slot="app-panel-closed-only"] {
+  grid-template-rows: 1fr;
+}
 @media (width >= 80rem) {
   [data-slot="sidebar-inset"]:has([data-slot="app-panel"][data-state="open"]) {
     --app-panel-offset: var(--app-panel-width);
   }
+  /* Collapsed, not `display: none`: a grid row and an opacity can ease. */
   [data-slot="sidebar-inset"]:has([data-slot="app-panel"][data-state="open"])
     [data-slot="app-panel-closed-only"] {
-    display: none;
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--app-panel-closed-gap, 0px));
+    opacity: 0;
+    visibility: hidden;
+  }
+  /* Clipped only while collapsed or moving: at rest a pair's hover
+   * background and focus ring reach past the line's box. */
+  [data-slot="sidebar-inset"]:has([data-slot="app-panel"][data-state="open"])
+    [data-slot="app-panel-closed-only-content"],
+  [data-app-panel-motion] [data-slot="app-panel-closed-only-content"] {
+    overflow: hidden;
   }
 }
 /* `motion` is set on <html> for the length of a toggle only: a page that
@@ -208,8 +223,17 @@
     right 200ms cubic-bezier(0.32, 0.72, 0, 1),
     visibility 200ms;
 }
+/* The closed-only line folds away in step with the panel. */
+[data-app-panel-motion] [data-slot="app-panel-closed-only"] {
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    margin-top 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease-out,
+    visibility 200ms;
+}
 @media (prefers-reduced-motion: reduce) {
-  [data-app-panel-motion] [data-app-panel-moves] {
+  [data-app-panel-motion] [data-app-panel-moves],
+  [data-app-panel-motion] [data-slot="app-panel-closed-only"] {
     transition: none;
   }
 }

@@ -115,7 +115,9 @@ export function AppPanelProvider({
         // a hidden element loses focus to <body>; anything else moved it on purpose
         const active = document.activeElement;
         if (active !== before && active !== document.body) return;
-        if (before.isConnected && before.checkVisibility()) return;
+        // the closed-only line eases out: still visible now, gone in a moment
+        const leaving = before.closest('[data-slot="app-panel-closed-only"]');
+        if (before.isConnected && before.checkVisibility() && !leaving) return;
         panel.focus({ preventScroll: true });
       }),
     );
@@ -339,16 +341,25 @@ export function AppPanelTrigger() {
   );
 }
 
-/** Shown only while the docked panel is not: closed, or below xl. CSS-only. */
+/**
+ * Shown only while the docked panel is not: closed, or below xl. CSS-only.
+ * It collapses as a grid row, so a toggle can ease it; set
+ * `--app-panel-closed-gap` to the parent's gap for that to close with it.
+ */
 export function AppPanelClosedOnly({
   className,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="app-panel-closed-only"
-      className={cn("min-w-0", className)}
+      className={cn("grid min-w-0 grid-cols-1", className)}
       {...props}
-    />
+    >
+      <div data-slot="app-panel-closed-only-content" className="min-h-0">
+        {children}
+      </div>
+    </div>
   );
 }
