@@ -120,6 +120,44 @@ describe("PagerDuty Notifications", () => {
     expect(fetchMock.mock.calls[1][1].body).toContain("key2");
   });
 
+  test.each([
+    ["sendAlert", sendAlert],
+    ["sendDegraded", sendDegraded],
+    ["sendRecovery", sendRecovery],
+  ])("%s reaches every key when the first one fails", async (_name, send) => {
+    const notification = selectNotificationSchema.parse({
+      ...createMockNotification(),
+      data: JSON.stringify({
+        pagerduty: JSON.stringify({
+          integration_keys: ["key1", "key2", "key3"].map((key) => ({
+            integration_key: key,
+            name: key,
+            id: key,
+            type: "service",
+          })),
+          account: { subdomain: "test", name: "test" },
+        }),
+      }),
+    });
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 400 }));
+    fetchMock.mockRejectedValueOnce(new Error("Network error"));
+
+    await expect(
+      send({
+        // @ts-expect-error the mock monitor has only the fields this test needs
+        monitor: createMockMonitor(),
+        notification,
+        statusCode: 500,
+        message: "Error",
+        cronTimestamp: Date.now(),
+      }),
+    ).rejects.toThrow("Failed to send alert notification");
+
+    expect(
+      fetchMock.mock.calls.map((call) => JSON.parse(call[1].body).routing_key),
+    ).toEqual(["key1", "key2", "key3"]);
+  });
+
   test("Send Degraded", async () => {
     const monitor = createMockMonitor();
     const notification = selectNotificationSchema.parse(
