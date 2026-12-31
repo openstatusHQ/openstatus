@@ -17,6 +17,10 @@ import {
   AUTH_REDIRECT_COOKIE,
   AUTH_REDIRECT_COOKIE_OPTIONS,
 } from "@/lib/auth-redirect-cookie";
+import {
+  isMobileOAuthCallbackPath,
+  MOBILE_OAUTH_CALLBACK_REQUEST_HEADER,
+} from "@/lib/mobile-oauth-callback";
 import { SSO_ORG_COOKIE } from "@/lib/sso-cookie";
 import { WORKSPACE_SLUG_COOKIE } from "@/lib/workspace-cookie";
 
@@ -75,6 +79,14 @@ function withAttributionRef(
 
 export default withAuth(async (req) => {
   const url = req.nextUrl.clone();
+  // The OAuth code is in the callback URL. Keep this static landing route
+  // public and avoid carrying its query string into the login redirect.
+  if (isMobileOAuthCallbackPath(url.pathname)) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set(MOBILE_OAUTH_CALLBACK_REQUEST_HEADER, "true");
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
   const response = withAttributionRef(req, NextResponse.next());
 
   const continent = req.headers.get("x-vercel-ip-continent") || "NA";

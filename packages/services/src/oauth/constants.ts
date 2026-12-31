@@ -18,3 +18,10 @@ export const GRANT_TYPES = ["authorization_code", "refresh_token"] as const;
 export const RESPONSE_TYPES = ["code"] as const;
 export const CODE_CHALLENGE_METHODS = ["S256"] as const;
 export const TOKEN_ENDPOINT_AUTH_METHODS = ["none"] as const;
+
+/**
+ * Path of the first-party On-Call mobile OAuth callback on the dashboard.
+ * The full URI is `<dashboard origin>/oauth/mobile/callback` and follows
+ * the running environment — derive it with `mobileCallbackUriFromEnv`.
+ */
+export const MOBILE_CALLBACK_PATH = "/oauth/mobile/callback";

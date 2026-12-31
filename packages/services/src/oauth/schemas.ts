@@ -82,8 +82,8 @@ export const CreateSessionInput = z.object({
   resource: z.string().optional(),
   code_challenge: z.string().optional(),
   code_challenge_method: z.string().optional(),
-  /** `<issuer>/mcp`; a `resource` parameter must equal it when present. */
-  expectedResource: z.string().optional(),
+  /** Allowed RFC 8707 resource id(s); a `resource` parameter must match one. */
+  expectedResource: z.union([z.string(), z.array(z.string())]).optional(),
 });
 export type CreateSessionInput = z.input<typeof CreateSessionInput>;
 
@@ -106,12 +106,16 @@ export const ExchangeCodeInput = z.object({
   code: z.string().min(1),
   codeVerifier: z.string().min(1),
   redirectUri: z.string().min(1),
+  /** RFC 8707: must repeat the authorize request's `resource` when it had one. */
+  resource: z.string().optional(),
 });
 export type ExchangeCodeInput = z.infer<typeof ExchangeCodeInput>;
 
 export const RefreshGrantInput = z.object({
   clientId: z.string().min(1),
   refreshToken: z.string().min(1),
+  /** RFC 8707: if sent, must match the audience the grant was issued for. */
+  resource: z.string().optional(),
 });
 export type RefreshGrantInput = z.infer<typeof RefreshGrantInput>;
 

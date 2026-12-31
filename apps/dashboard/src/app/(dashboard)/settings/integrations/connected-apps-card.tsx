@@ -28,10 +28,12 @@ import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import { DataTablePaginationSimple } from "@/components/ui/data-table/data-table-pagination";
 import { useTRPC } from "@/lib/trpc/client";
 
-/** OAuth grants minted through `/oauth/authorize` (Claude, Cursor, ChatGPT and other MCP clients). */
+/** OAuth grants for MCP clients and OpenStatus On-Call devices. */
 export function ConnectedAppsCard() {
   const trpc = useTRPC();
   const query = useQuery(trpc.oauth.listGrants.queryOptions());
+  const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
+  const onCallLive = workspace?.features.includes("alerts") ?? false;
   const grants = query.data ?? [];
 
   return (
@@ -39,8 +41,9 @@ export function ConnectedAppsCard() {
       <FormCardHeader>
         <FormCardTitle>Connected apps</FormCardTitle>
         <FormCardDescription>
-          MCP clients that members authorized with OAuth. Revoking signs the app
-          out immediately.
+          {onCallLive
+            ? "Apps and OpenStatus On-Call devices authorized by members with OAuth. Revoking a connection signs it out immediately."
+            : "Apps authorized by members with OAuth. Revoking a connection signs it out immediately."}
         </FormCardDescription>
       </FormCardHeader>
       <FormCardContent>
@@ -64,8 +67,9 @@ export function ConnectedAppsCard() {
                 </EmptyStateMedia>
                 <EmptyStateTitle>No connected apps yet</EmptyStateTitle>
                 <EmptyStateDescription>
-                  Add the openstatus MCP server to Claude, Cursor or ChatGPT and
-                  approve the connection here.
+                  {onCallLive
+                    ? "MCP clients and OpenStatus On-Call devices appear here after OAuth authorization."
+                    : "MCP clients appear here after OAuth authorization."}
                 </EmptyStateDescription>
                 <EmptyStateActions>
                   <Button size="sm" variant="outline" asChild>

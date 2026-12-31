@@ -205,6 +205,10 @@ export function createEscalationDeliveryHandler(
           metadata: {
             reason: "target-type-not-supported-in-v1",
             targetType: payload.target.type,
+            // Per-target link for the `pagedUserId` run filter.
+            ...(payload.target.type === "user"
+              ? { userId: payload.target.userId }
+              : {}),
           },
         });
         return { status: "skipped", reason: "target-type-not-supported-in-v1" };

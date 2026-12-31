@@ -17,7 +17,6 @@ const SERVICES = "packages/services/src";
 const CATALOG = "packages/db/src/schema/audit_logs/validation.ts";
 const REDACT = "packages/services/src/audit/redact.ts";
 const HEADING = "## Entities";
-
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 const words = (cell: string) =>
   [...cell.matchAll(/`(\w+)`/g)].map((m) => m[1]).sort();

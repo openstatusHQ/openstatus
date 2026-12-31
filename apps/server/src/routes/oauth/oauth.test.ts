@@ -10,9 +10,11 @@ import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import {
   ClientMetadataUnavailableError,
   OAuthError,
+  mobileCallbackUriFromEnv,
   decideSession,
   parseClientMetadataDocument,
   pkceChallenge,
+  verifyAccessToken,
 } from "@openstatus/services/oauth";
 import { clearAuditLogFor } from "@openstatus/services/test/helpers";
 import { Hono } from "hono";
@@ -88,6 +90,21 @@ async function registerClient(name = "Test MCP Client"): Promise<string> {
   return body.client_id;
 }
 
+/** The first-party mobile app registers exactly the mobile OAuth callback. */
+async function registerMobileClient(): Promise<string> {
+  const res = await json("/oauth/register", {
+    client_name: "On-Call mobile app",
+    redirect_uris: [mobileCallbackUriFromEnv()],
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+  });
+  expect(res.status).toBe(201);
+  const body = await res.json();
+  clientIds.push(body.client_id);
+  return body.client_id;
+}
+
 async function authorize(clientId: string, extra: Record<string, string> = {}) {
   const params = new URLSearchParams({
     response_type: "code",
@@ -114,8 +131,11 @@ async function consent(sessionId: string, scope?: ("read" | "write")[]) {
   return code;
 }
 
-async function sessionIdFromAuthorize(clientId: string): Promise<string> {
-  const res = await authorize(clientId);
+async function sessionIdFromAuthorize(
+  clientId: string,
+  extra: Record<string, string> = {},
+): Promise<string> {
+  const res = await authorize(clientId, extra);
   expect(res.status).toBe(302);
   const location = new URL(res.headers.get("location") ?? "");
   expect(location.origin).toBe(new URL(config.dashboardUrl).origin);
@@ -125,8 +145,15 @@ async function sessionIdFromAuthorize(clientId: string): Promise<string> {
   return id;
 }
 
-async function mintTokens(clientId: string, scope?: ("read" | "write")[]) {
-  const sessionId = await sessionIdFromAuthorize(clientId);
+async function mintTokens(
+  clientId: string,
+  scope?: ("read" | "write")[],
+  resource?: string,
+) {
+  const sessionId = await sessionIdFromAuthorize(
+    clientId,
+    resource ? { resource } : {},
+  );
   const code = await consent(sessionId, scope);
   const res = await form("/oauth/token", {
     grant_type: "authorization_code",
@@ -134,6 +161,7 @@ async function mintTokens(clientId: string, scope?: ("read" | "write")[]) {
     code,
     code_verifier: VERIFIER,
     redirect_uri: REDIRECT,
+    ...(resource ? { resource } : {}),
   });
   expect(res.status).toBe(200);
   return res.json() as Promise<{
@@ -316,7 +344,7 @@ describe("GET /oauth/authorize", () => {
     expect(url.searchParams.get("state")).toBe("s-1");
   });
 
-  test("a resource parameter must name the MCP endpoint", async () => {
+  test("a resource parameter must name a declared audience", async () => {
     const clientId = await registerClient();
     const bad = await authorize(clientId, {
       resource: "https://other.example/mcp",
@@ -325,10 +353,29 @@ describe("GET /oauth/authorize", () => {
     expect(
       new URL(bad.headers.get("location") ?? "").searchParams.get("error"),
     ).toBe("invalid_target");
-    const good = await authorize(clientId, {
+    const mcp = await authorize(clientId, {
       resource: `${config.issuer}/mcp`,
     });
-    expect(new URL(good.headers.get("location") ?? "").pathname).toBe(
+    expect(new URL(mcp.headers.get("location") ?? "").pathname).toBe(
+      "/oauth/consent",
+    );
+    // The mobile audience is reserved: a third-party client gets
+    // invalid_target before consent.
+    const mobileThirdParty = await authorize(clientId, {
+      resource: `${config.issuer}/oncall-mobile`,
+    });
+    expect(
+      new URL(mobileThirdParty.headers.get("location") ?? "").searchParams.get(
+        "error",
+      ),
+    ).toBe("invalid_target");
+
+    const mobileClientId = await registerMobileClient();
+    const mobile = await authorize(mobileClientId, {
+      redirect_uri: mobileCallbackUriFromEnv(),
+      resource: `${config.issuer}/oncall-mobile`,
+    });
+    expect(new URL(mobile.headers.get("location") ?? "").pathname).toBe(
       "/oauth/consent",
     );
   });
@@ -358,6 +405,90 @@ describe("POST /oauth/token", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await res.json()).scope).toBe("read");
+  });
+
+  test("the token request inherits the authorize audience when resource is omitted", async () => {
+    const clientId = await registerClient();
+    const resource = `${config.issuer}/mcp`;
+    const sessionId = await sessionIdFromAuthorize(clientId, { resource });
+    const code = await consent(sessionId);
+    const base = {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      code,
+      code_verifier: VERIFIER,
+      redirect_uri: REDIRECT,
+    };
+
+    // RFC 8707 §2.2: omitting resource inherits the authorize audience.
+    const missing = await form("/oauth/token", base);
+    expect(missing.status).toBe(200);
+    const missingTokens = (await missing.json()) as { access_token: string };
+    expect(
+      (await verifyAccessToken(missingTokens.access_token, { db }))?.resource,
+    ).toBe(resource);
+
+    const mismatched = await form("/oauth/token", {
+      ...base,
+      resource: `${config.issuer}/mcp`,
+    });
+    expect(mismatched.status).toBe(400);
+
+    // The unmarked code still redeems when the resource is supplied.
+    const session2 = await sessionIdFromAuthorize(clientId, { resource });
+    const code2 = await consent(session2);
+    const ok = await form("/oauth/token", {
+      ...base,
+      code: code2,
+      resource,
+    });
+    expect(ok.status).toBe(200);
+    const tokens = (await ok.json()) as { access_token: string };
+    expect(
+      (await verifyAccessToken(tokens.access_token, { db }))?.resource,
+    ).toBe(resource);
+  });
+
+  test("refresh validates a sent resource and keeps the grant audience", async () => {
+    const clientId = await registerClient();
+    const resource = `${config.issuer}/mcp`;
+    const tokens = await mintTokens(clientId, undefined, resource);
+
+    const wrong = await form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: tokens.refresh_token,
+      resource: "https://other.example/mcp",
+    });
+    expect(wrong.status).toBe(400);
+
+    const ok = await form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: tokens.refresh_token,
+      resource,
+    });
+    expect(ok.status).toBe(200);
+  });
+
+  test("a legacy grant accepts a repeated resource on refresh and stays audience-less", async () => {
+    // Existing grants predate the resource column (no backfill): a
+    // spec-compliant MCP client repeating its audience must not be locked
+    // out of rotation.
+    const clientId = await registerClient();
+    const tokens = await mintTokens(clientId);
+
+    const ok = await form("/oauth/token", {
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: tokens.refresh_token,
+      resource: `${config.issuer}/mcp`,
+    });
+    expect(ok.status).toBe(200);
+    const rotated = (await ok.json()) as { access_token: string };
+    expect(
+      (await verifyAccessToken(rotated.access_token, { db }))?.resource,
+    ).toBeNull();
   });
 
   test("wrong verifier, replayed code and unsupported grant types answer RFC 6749 errors", async () => {

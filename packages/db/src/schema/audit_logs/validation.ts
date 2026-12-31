@@ -340,6 +340,12 @@ const escalationRunActions = [
   }),
 ] as const;
 
+const oncallDeviceActions = [
+  action("oncall_device.create", "oncall_device", intId),
+  action("oncall_device.update", "oncall_device", intId),
+  action("oncall_device.delete", "oncall_device", intId),
+] as const;
+
 export const auditActionSchema = z.discriminatedUnion("action", [
   ...monitorActions,
   ...pageActions,
@@ -376,6 +382,7 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...ssoActions,
   ...escalationPathActions,
   ...escalationRunActions,
+  ...oncallDeviceActions,
 ]);
 
 /**

@@ -18,6 +18,7 @@
     "./src/schema/incidents": "./src/schema/incidents/index.ts",
     "./src/schema/slack_users": "./src/schema/slack_users/index.ts",
     "./src/schema/escalations": "./src/schema/escalations/index.ts",
+    "./src/schema/oncall": "./src/schema/oncall/index.ts",
     "./src/*": "./src/*.ts"
   },
   "scripts": {

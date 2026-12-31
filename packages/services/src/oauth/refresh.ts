@@ -92,6 +92,19 @@ export async function refreshGrant(args: {
   if (!grant || grant.clientId !== client.clientId || grant.revokedAt) {
     throw invalidGrant("Invalid refresh token");
   }
+  // RFC 8707: a sent resource must match the audience the grant was issued
+  // for. Legacy grants record none (the migration has no backfill), so a
+  // spec-compliant MCP client repeating its audience must not be locked
+  // out — accept it and keep the grant audience-less. Never bind a
+  // client-provided audience at rotation: that would let a legacy grant
+  // claim the mobile audience after consent.
+  if (
+    input.resource !== undefined &&
+    grant.resource !== null &&
+    input.resource !== grant.resource
+  ) {
+    throw invalidGrant("resource does not match the grant");
+  }
 
   if (grant.refreshTokenHash === hash) {
     if (grant.refreshTokenExpiresAt < now) {

@@ -185,6 +185,10 @@
       "import": "./src/escalation/kinds.ts",
       "types": "./src/escalation/kinds.ts"
     },
+    "./oncall": {
+      "import": "./src/oncall/index.ts",
+      "types": "./src/oncall/index.ts"
+    },
     "./page-subscriber": {
       "import": "./src/page-subscriber/index.ts",
       "types": "./src/page-subscriber/index.ts"

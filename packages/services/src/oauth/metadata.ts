@@ -10,9 +10,20 @@ import {
 export const MCP_RESOURCE_PATH = "/mcp";
 export const PROTECTED_RESOURCE_METADATA_PATH =
   "/.well-known/oauth-protected-resource/mcp";
+/** RFC 8707 audience of the on-call mobile tRPC router. */
+export const ONCALL_MOBILE_RESOURCE_PATH = "/oncall-mobile";
 
 export function mcpResource(issuer: string): string {
   return `${issuer}${MCP_RESOURCE_PATH}`;
+}
+
+export function onCallMobileResource(issuer: string): string {
+  return `${issuer}${ONCALL_MOBILE_RESOURCE_PATH}`;
+}
+
+/** Every declared RFC 8707 resource identifier; authorize admits only these. */
+export function declaredResources(issuer: string): string[] {
+  return [mcpResource(issuer), onCallMobileResource(issuer)];
 }
 
 export function resourceMetadataUrl(issuer: string): string {

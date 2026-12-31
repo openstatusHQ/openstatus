@@ -108,7 +108,31 @@ describe("describeEscalationPath", () => {
     const md = describeEscalationPath(samplePath);
     expect(md).toContain("channel #101");
     expect(md).toContain("schedule #7");
-    expect(md).toContain("user #42");
+    expect(md).toContain("user #42 (push)");
+  });
+
+  it("renders user labels and methods, marking user targets deferred in v1", () => {
+    const md = describeEscalationPath(
+      {
+        schemaVersion: 1,
+        timezone: "UTC",
+        steps: [
+          {
+            type: "notify",
+            targets: [
+              { type: "user", userId: 42 },
+              { type: "user", userId: 43, method: "email" },
+            ],
+            urgency: "high",
+          },
+          { type: "end" },
+        ],
+      },
+      { users: { 42: { name: "Alex" }, 43: { name: "Sam" } } },
+    );
+
+    expect(md).toContain("**Alex** (#42) (push) *(deferred in v1)*");
+    expect(md).toContain("**Sam** (#43) (email) *(deferred in v1)*");
   });
 
   it("includes duration and raw seconds even when a wait step has a label", () => {

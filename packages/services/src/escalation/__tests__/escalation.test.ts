@@ -1,6 +1,14 @@
 import { and, eq, inArray } from "@openstatus/db";
-import { escalationRun, notification, outbox } from "@openstatus/db/src/schema";
-import type { EscalationPathDefinition } from "@openstatus/escalation";
+import {
+  escalationRun,
+  notification,
+  outbox,
+  usersToWorkspaces,
+} from "@openstatus/db/src/schema";
+import {
+  type EscalationPathDefinition,
+  advanceRun,
+} from "@openstatus/escalation";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import {
@@ -51,6 +59,7 @@ import {
 let ctx: ServiceContext;
 let otherCtx: ServiceContext;
 let userId: number;
+let otherUserId: number;
 let channelId: number;
 let otherChannelId: number;
 let savedFeatures: string | undefined;
@@ -65,6 +74,7 @@ beforeAll(async () => {
   ctx = makeUserCtx(team.workspace, { userId });
 
   const other = await createWorkspaceFixture("team");
+  otherUserId = other.userId;
   otherCtx = makeUserCtx(other.workspace, { userId: other.userId });
 
   const [ch1] = await (
@@ -237,6 +247,59 @@ describe("feature flag & scopes", () => {
 });
 
 describe("escalation path CRUD & dryRun", () => {
+  test("accepts member user targets, describes them, and rejects non-members on create and update", async () => {
+    await withTestTransaction(async (tx) => {
+      const c = { ...ctx, db: tx };
+      const definitionFor = (
+        targetUserId: number,
+      ): EscalationPathDefinition => ({
+        schemaVersion: 1,
+        timezone: "UTC",
+        steps: [
+          {
+            type: "notify",
+            targets: [{ type: "user", userId: targetUserId }],
+            urgency: "high",
+          },
+          { type: "end" },
+        ],
+      });
+
+      const created = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "User push path",
+          definition: definitionFor(userId),
+        },
+      });
+      const described = await getEscalationPath({
+        ctx: c,
+        input: { id: created.id },
+      });
+      expect(described.descriptionMarkdown).toContain("Test User");
+      expect(described.descriptionMarkdown).toContain("(push)");
+
+      await expect(
+        createEscalationPath({
+          ctx: c,
+          input: {
+            name: "Non-member target",
+            definition: definitionFor(otherUserId),
+          },
+        }),
+      ).rejects.toThrow(ValidationError);
+      await expect(
+        updateEscalationPath({
+          ctx: c,
+          input: {
+            id: created.id,
+            definition: definitionFor(otherUserId),
+          },
+        }),
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
   test("normalizes, validates, rejects cross-workspace channels, audits, versions, and soft-deletes", async () => {
     await withTestTransaction(async (tx) => {
       const c = { ...ctx, db: tx };
@@ -464,7 +527,11 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       // Acknowledge cancels pending outbox rows and moves running -> acknowledged
       const acked = await acknowledgeEscalationRun({
         ctx: c,
-        input: { runId: first.run.id, note: "Looking into it" },
+        input: {
+          runId: first.run.id,
+          note: "Looking into it",
+          surface: "mobile_notification",
+        },
       });
       expect(acked.status).toBe("acknowledged");
       expect(acked.acknowledgedAt).not.toBeNull();
@@ -503,7 +570,11 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       // Resolve after acknowledge preserves both timestamps
       const resolved = await resolveEscalationRun({
         ctx: c,
-        input: { runId: first.run.id, note: "Recovered" },
+        input: {
+          runId: first.run.id,
+          note: "Recovered",
+          surface: "mobile_app",
+        },
       });
       expect(resolved.status).toBe("resolved");
       expect(resolved.acknowledgedAt).not.toBeNull();
@@ -530,7 +601,7 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         ctx: c,
         input: { pathId: path.id, status: "resolved" },
       });
-      expect(listed).toHaveLength(1);
+      expect(listed.data).toHaveLength(1);
 
       const events = await listEscalationRunEvents({
         ctx: c,
@@ -542,6 +613,18 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         "acknowledged",
         "resolved",
       ]);
+      expect(
+        events.find((event) => event.type === "acknowledged")?.metadata,
+      ).toEqual({
+        userId,
+        surface: "mobile_notification",
+      });
+      expect(
+        events.find((event) => event.type === "resolved")?.metadata,
+      ).toEqual({
+        userId,
+        surface: "mobile_app",
+      });
 
       // Cancel works on running runs
       const path2 = await createEscalationPath({
@@ -564,6 +647,208 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         input: { runId: second.run.id },
       });
       expect(canceled.status).toBe("canceled");
+
+      const third = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          title: "Still open",
+          severity: "minor",
+        },
+      });
+      // Paged runs are produced through the real writer chain
+      // (advanceRun -> commitEscalationStepTransition), never by seeding
+      // event metadata directly: the filter must match what the
+      // interpreter actually records on `notify_queued` events.
+      await tx.insert(usersToWorkspaces).values({
+        userId: otherUserId,
+        workspaceId: c.workspace.id,
+        role: "member",
+      });
+      const userNotifyDef = (
+        targetUserId: number,
+      ): EscalationPathDefinition => ({
+        schemaVersion: 1,
+        timezone: "UTC",
+        steps: [
+          {
+            type: "notify",
+            targets: [{ type: "user", userId: targetUserId }],
+            urgency: "high",
+          },
+          { type: "wait", duration: "5m" },
+          { type: "end" },
+        ],
+      });
+      const driveNotify = async (runId: number, pathName: string) => {
+        const loaded = await loadEscalationRunForStep({ runId, db: tx });
+        if (!loaded) throw new Error("run missing");
+        const result = await advanceRun(
+          loaded.definitionSnapshot,
+          loaded.state,
+          {
+            trigger: {
+              title: loaded.title,
+              summary: loaded.summary,
+              severity: loaded.severity,
+              attributes: {},
+              triggeredAt: loaded.createdAt.toISOString(),
+            },
+            liveState: {
+              severity: loaded.severity,
+              liveAttributes: loaded.liveAttributes,
+            },
+            runStartedAt: loaded.createdAt.toISOString(),
+            now: new Date(),
+          },
+        );
+        const committed = await commitEscalationStepTransition({
+          runId: loaded.id,
+          workspaceId: c.workspace.id,
+          pathName,
+          expectedStepSeq: loaded.stepSeq,
+          runTitle: loaded.title,
+          runSummary: loaded.summary,
+          runSeverity: loaded.severity,
+          triggeredAt: loaded.createdAt.toISOString(),
+          result,
+          db: tx,
+        });
+        expect(committed.applied).toBe(true);
+      };
+
+      const pagedOpenPath = await createEscalationPath({
+        ctx: c,
+        input: { name: "Paged open", definition: userNotifyDef(userId) },
+      });
+      const pagedOpen = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: pagedOpenPath.id,
+          title: "Paged open",
+          severity: "critical",
+        },
+      });
+      await driveNotify(pagedOpen.run.id, pagedOpenPath.name);
+
+      const pagedClosedPath = await createEscalationPath({
+        ctx: c,
+        input: { name: "Paged closed", definition: userNotifyDef(userId) },
+      });
+      const pagedClosed = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: pagedClosedPath.id,
+          title: "Paged closed",
+          severity: "critical",
+        },
+      });
+      await driveNotify(pagedClosed.run.id, pagedClosedPath.name);
+      await cancelEscalationRun({
+        ctx: c,
+        input: { runId: pagedClosed.run.id },
+      });
+
+      const otherPagedPath = await createEscalationPath({
+        ctx: c,
+        input: {
+          name: "Paged other user",
+          definition: userNotifyDef(otherUserId),
+        },
+      });
+      const otherPaged = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: otherPagedPath.id,
+          title: "Paged other user",
+          severity: "critical",
+        },
+      });
+      await driveNotify(otherPaged.run.id, otherPagedPath.name);
+
+      const firstPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1 },
+      });
+      expect(firstPage.data.map((run) => run.id)).toEqual([pagedClosed.run.id]);
+      expect(firstPage.totalSize).toBe(2);
+
+      const secondPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1, offset: 1 },
+      });
+      expect(secondPage.data.map((run) => run.id)).toEqual([pagedOpen.run.id]);
+      expect(secondPage.totalSize).toBe(2);
+
+      const beyondPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1, offset: 2 },
+      });
+      expect(beyondPage.data).toEqual([]);
+      expect(beyondPage.totalSize).toBe(2);
+
+      const newestFirst = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id },
+      });
+      expect(newestFirst.data.map((run) => run.id)).toEqual([
+        third.run.id,
+        second.run.id,
+      ]);
+
+      const newerRun = await triggerEscalation({
+        ctx: c,
+        input: {
+          pathId: path2.id,
+          title: "Newer run",
+          severity: "minor",
+        },
+      });
+
+      const ordered = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id },
+      });
+      expect(ordered.data.map((run) => run.id)).toEqual([
+        newerRun.run.id,
+        third.run.id,
+        second.run.id,
+      ]);
+      expect(ordered.totalSize).toBe(3);
+
+      const pageOne = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2 },
+      });
+      expect(pageOne.data.map((run) => run.id)).toEqual([
+        newerRun.run.id,
+        third.run.id,
+      ]);
+      expect(pageOne.totalSize).toBe(3);
+
+      const pageTwo = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2, offset: 2 },
+      });
+      expect(pageTwo.data.map((run) => run.id)).toEqual([second.run.id]);
+      expect(pageTwo.totalSize).toBe(3);
+
+      // Run ids are immutable: canceling or closing a run between page
+      // fetches moves no page — only newly created runs do.
+      await cancelEscalationRun({
+        ctx: c,
+        input: { runId: third.run.id },
+      });
+      const afterStateChange = await listEscalationRuns({
+        ctx: c,
+        input: { pathId: path2.id, limit: 2, offset: 1 },
+      });
+      expect(afterStateChange.data.map((run) => run.id)).toEqual([
+        third.run.id,
+        second.run.id,
+      ]);
+      expect(afterStateChange.totalSize).toBe(3);
+
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
         action: "escalation_run.update",

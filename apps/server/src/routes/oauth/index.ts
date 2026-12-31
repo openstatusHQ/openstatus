@@ -5,8 +5,8 @@ import {
   OAuthError,
   authorizationServerMetadata,
   createSession,
+  declaredResources,
   exchangeCode,
-  mcpResource,
   protectedResourceMetadata,
   refreshGrant,
   registerClient,
@@ -132,7 +132,6 @@ function handleOAuthError(err: Error, c: Context): Response {
 
 export function createOAuthRoutes(config: OAuthConfig) {
   const app = new Hono({ strict: false });
-  const resource = mcpResource(config.issuer);
 
   // Browser-based MCP clients fetch metadata and tokens cross-origin. Scoped
   // to these paths: the sub-app mounts at "/", so "*" would cover every route.
@@ -178,7 +177,11 @@ export function createOAuthRoutes(config: OAuthConfig) {
 
   app.get("/oauth/authorize", async (c) => {
     const { id } = await createSession({
-      input: { ...c.req.query(), expectedResource: resource },
+      // RFC 8707: authorize admits the issuer's declared audiences only.
+      input: {
+        ...c.req.query(),
+        expectedResource: declaredResources(config.issuer),
+      },
       fetchClientMetadata: config.fetchClientMetadata,
     });
     const consent = new URL("/oauth/consent", config.dashboardUrl);
@@ -199,13 +202,19 @@ export function createOAuthRoutes(config: OAuthConfig) {
             code: require(body, "code"),
             codeVerifier: require(body, "code_verifier"),
             redirectUri: require(body, "redirect_uri"),
+            // RFC 8707: repeats the authorize request's audience.
+            resource: body.resource,
           },
         });
         return c.json(tokens, 200, NO_STORE);
       }
       case "refresh_token": {
         const tokens = await refreshGrant({
-          input: { clientId, refreshToken: require(body, "refresh_token") },
+          input: {
+            clientId,
+            refreshToken: require(body, "refresh_token"),
+            resource: body.resource,
+          },
         });
         return c.json(tokens, 200, NO_STORE);
       }

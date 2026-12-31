@@ -74,6 +74,7 @@ fixed 14-day window in `listAuditLogs`.
 | `alert_event` | `create` | | replays only; received events are not audited |
 | `escalation_path` | `create` `update` `delete` | | |
 | `escalation_run` | `create` `update` | | |
+| `oncall_device` | `create` `update` `delete` | `expoPushToken` | push tokens are credentials |
 | `notification` | `create` `update` `delete` | `data` | the provider config holds webhook URLs and API keys |
 | `webhook_endpoint` | `create` `update` `delete` | `url` `secret` `previousSecret` | `update` covers a rotation and a disable, by a member or by the delivery side |
 | `webhook_delivery` | `create` | | replays and test sends only; a delivery from an event's fan-out has no actor |
@@ -98,6 +99,12 @@ member's action carries the inline disable with its reason: delivery and
 outbox bookkeeping, scheduled retention, system ingest of third-party status
 pages and of inbound alert events, last-used stamps, sign-in. `openstatus/services-audit-on-tx` fails an
 `emitAudit` that writes on anything but the enclosing transaction.
+
+On-call device state reports and delivery-worker bookkeeping (`deviceConfiguration`,
+`lastReportedAt`, `lastDeliveredAt`, `tokenInvalidatedAt`) are telemetry rather
+than member actions and do not write audit rows. Services that write these fields
+must carry an inline `openstatus/services-mutation-guards` disable with this
+reason.
 
 The legacy `/v1` REST routes write without the services layer and audit
 nothing.

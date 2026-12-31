@@ -1,4 +1,5 @@
 import { type ServiceContext, ServiceError } from "@openstatus/services";
+import type { VerifiedAccessToken } from "@openstatus/services/oauth";
 import { TRPCError } from "@trpc/server";
 import { ZodError } from "zod";
 
@@ -19,6 +20,32 @@ export function toServiceCtx(ctx: AuthedContext): ServiceContext {
   return {
     workspace: ctx.workspace,
     actor: { type: "user", userId: ctx.user.id },
+    requestId: ctx.req?.headers.get("x-request-id") ?? undefined,
+    tb,
+  };
+}
+
+type MobileAuthedContext = Context & {
+  mobileGrant: VerifiedAccessToken;
+  user: { id: number };
+  workspace: NonNullable<Context["workspace"]>;
+};
+
+/**
+ * Mobile variant: the actor is the OAuth grant (keyId `oat_<grantId>`),
+ * so `requireScope`, audit attribution, and per-device revocation all
+ * key off the grant — never a dashboard session.
+ */
+export function toMobileServiceCtx(ctx: MobileAuthedContext): ServiceContext {
+  return {
+    workspace: ctx.workspace,
+    actor: {
+      type: "apiKey",
+      keyId: `oat_${ctx.mobileGrant.grantId}`,
+      userId: ctx.mobileGrant.userId,
+      scopes: ctx.mobileGrant.scopes,
+    },
+    grantId: ctx.mobileGrant.grantId,
     requestId: ctx.req?.headers.get("x-request-id") ?? undefined,
     tb,
   };

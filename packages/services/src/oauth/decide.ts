@@ -90,6 +90,9 @@ export async function decideSession(args: {
       workspaceId: input.workspaceId,
       scope: granted,
       redirectUri: session.redirectUri,
+      // RFC 8707: the audience validated at authorize rides to the code so
+      // the token request can bind the grant to it.
+      resource: session.resource,
       codeChallenge: session.codeChallenge,
       expiresAt: new Date(now.getTime() + CODE_TTL_MS),
     });

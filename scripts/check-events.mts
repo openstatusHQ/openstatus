@@ -15,7 +15,6 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVICES = "packages/services/src";
 const CATALOG = "packages/webhook/src/events.ts";
 const DOC = "docs/EVENTS.md";
-
 const read = (file: string) => readFileSync(join(REPO_ROOT, file), "utf8");
 
 /** First column → second column of the table under `heading`. */

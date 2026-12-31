@@ -7,10 +7,38 @@ import {
   escalationPathJsonSchema,
   extractAlertSourceIds,
   extractChannelNotificationIds,
+  extractUserIds,
   hasAlertSourceTriggers,
 } from "../schema";
 
 describe("escalationPathDefinitionSchema & JSON Schema", () => {
+  it("accepts push and deferred user methods in the JSON Schema contract", () => {
+    const definition: EscalationPathDefinition = {
+      schemaVersion: 1,
+      timezone: "UTC",
+      steps: [
+        {
+          type: "notify",
+          targets: [
+            { type: "user", userId: 1 },
+            { type: "user", userId: 2, method: "push" },
+            { type: "user", userId: 3, method: "email" },
+            { type: "user", userId: 4, method: "sms" },
+            { type: "user", userId: 5, method: "slack_dm" },
+          ],
+          urgency: "high",
+        },
+        { type: "end" },
+      ],
+    };
+
+    expect(escalationPathDefinitionSchema.safeParse(definition).success).toBe(
+      true,
+    );
+    const jsonSchema = JSON.stringify(escalationPathJsonSchema);
+    expect(jsonSchema).toContain('"enum":["push","email","sms","slack_dm"]');
+  });
+
   it("parses the complete documented example and preserves clean JSON Schema output", () => {
     const def: EscalationPathDefinition = {
       schemaVersion: 1,
@@ -402,6 +430,57 @@ describe("extractChannelNotificationIds", () => {
     };
 
     expect(extractChannelNotificationIds(def)).toEqual([]);
+  });
+});
+
+describe("extractUserIds", () => {
+  it("collects unique user IDs across nested branches and repeats", () => {
+    const def: EscalationPathDefinition = {
+      schemaVersion: 1,
+      steps: [
+        {
+          type: "notify",
+          targets: [{ type: "user", userId: 1 }],
+          urgency: "high",
+        },
+        {
+          type: "branch",
+          cases: [
+            {
+              when: {
+                type: "field",
+                path: "severity",
+                op: "eq",
+                value: "critical",
+              },
+              then: [
+                {
+                  type: "notify",
+                  targets: [{ type: "user", userId: 2 }],
+                  urgency: "high",
+                },
+              ],
+            },
+          ],
+          else: [
+            {
+              type: "repeat",
+              maxIterations: 2,
+              steps: [
+                {
+                  type: "notify",
+                  targets: [{ type: "user", userId: 1 }],
+                  urgency: "high",
+                },
+                { type: "wait", duration: "5m" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(extractUserIds(def)).toEqual([1, 2]);
   });
 });
 

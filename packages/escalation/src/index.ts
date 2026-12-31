@@ -81,6 +81,7 @@ export {
   escalationTriggerSchema,
   extractAlertSourceIds,
   extractChannelNotificationIds,
+  extractUserIds,
   hasAlertSourceTriggers,
   nodeIdSchema,
   notificationTargetSchema,

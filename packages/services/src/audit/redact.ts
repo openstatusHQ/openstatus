@@ -14,6 +14,7 @@ const SECRET_FIELDS: Partial<Record<AuditEntityType, readonly string[]>> = {
   // Values are often tokens, even before a secret flag exists.
   environment_variable: ["value"],
   alert_source: ["token", "previousToken", "signingSecret"],
+  oncall_device: ["expoPushToken"],
 };
 
 export const REDACTED = "[redacted]";

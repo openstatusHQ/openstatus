@@ -23,6 +23,9 @@ export const oauthAuthorizationCode = sqliteTable(
       .references(() => workspace.id, { onDelete: "cascade" }),
     scope: text("scope", { mode: "json" }).$type<Scope[]>().notNull(),
     redirectUri: text("redirect_uri").notNull(),
+    // RFC 8707: carried over from oauth_session so the token request can
+    // bind the grant to the same audience. Null when authorize sent none.
+    resource: text("resource"),
     codeChallenge: text("code_challenge").notNull(),
     expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
     consumedAt: integer("consumed_at", { mode: "timestamp" }),

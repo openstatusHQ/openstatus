@@ -1,10 +1,17 @@
 import { eq } from "@openstatus/db";
-import { apiKey, monitor, pageSubscriber } from "@openstatus/db/src/schema";
+import {
+  apiKey,
+  monitor,
+  oauthClient,
+  oauthGrant,
+  pageSubscriber,
+} from "@openstatus/db/src/schema";
 import { createMonitor, createPage } from "@openstatus/db/src/test/factories";
 import { beforeAll, describe, expect, test } from "vitest";
 
 import {
   createWorkspaceFixture,
+  makeApiKeyCtx,
   makeSlackCtx,
   makeUserCtx,
   readAuditLog,
@@ -32,6 +39,7 @@ import {
   deleteNotification,
   updateNotification,
 } from "../../notification";
+import { registerDevice } from "../../oncall";
 import { deletePage, updatePagePasswordProtection } from "../../page";
 import {
   createPageSubscriber,
@@ -296,6 +304,70 @@ describe("audit snapshots carry no secrets", () => {
       ].filter((s): s is string => !!s);
       expect(secrets).toHaveLength(4);
       await expectNotAudited(tx, secrets);
+    });
+  });
+
+  test("on-call device Expo push token", async () => {
+    await withTestTransaction(async (tx) => {
+      const clientId = `oncall-audit-${crypto.randomUUID()}`;
+      await tx.insert(oauthClient).values({
+        clientId,
+        name: "Oncall audit test client",
+        redirectUris: ["https://app.openstatus.dev/oauth/mobile/callback"],
+      });
+      const suffix = crypto.randomUUID();
+      const grant = await tx
+        .insert(oauthGrant)
+        .values({
+          clientId,
+          userId: team.userId,
+          workspaceId: team.workspace.id,
+          scope: ["incidents:read", "incidents:write"],
+          accessTokenHash: `access-${suffix}-${crypto.randomUUID()}`,
+          accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
+          refreshTokenHash: `refresh-${suffix}-${crypto.randomUUID()}`,
+          refreshTokenExpiresAt: new Date(Date.now() + 90 * 24 * 3_600_000),
+        })
+        .returning()
+        .get();
+      const grantId = grant.id;
+
+      const deviceCtx = {
+        ...makeApiKeyCtx(team.workspace, {
+          keyId: `oat_${grantId}`,
+          userId: team.userId,
+          scopes: ["incidents:read", "incidents:write"],
+        }),
+        db: tx,
+        grantId,
+      };
+      const sentinelToken = `ExponentPushToken[secret-${crypto.randomUUID()}]`;
+      const device = await registerDevice({
+        ctx: deviceCtx,
+        input: {
+          installationId: `inst-${crypto.randomUUID()}`,
+          expoPushToken: sentinelToken,
+          configuration: {
+            platform: "ios",
+            deviceName: "iPhone",
+            appVersion: "1.2.0",
+            osVersion: "18.0",
+            notificationPermission: "granted",
+            criticalAlerts: "granted",
+            timeSensitive: true,
+          },
+        },
+      });
+
+      const rows = await readAuditLog({
+        workspaceId: team.workspace.id,
+        entityType: "oncall_device",
+        entityId: device.id,
+        db: tx,
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows[0]?.after?.expoPushToken).toBe("[redacted]");
+      await expectNotAudited(tx, [sentinelToken]);
     });
   });
 });

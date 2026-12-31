@@ -22,6 +22,9 @@ export const oauthGrant = sqliteTable(
       .notNull()
       .references(() => workspace.id, { onDelete: "cascade" }),
     scope: text("scope", { mode: "json" }).$type<Scope[]>().notNull(),
+    // RFC 8707: audience the token was issued for (e.g. `<issuer>/mcp`).
+    // Null = legacy grant minted before resource indicators were threaded.
+    resource: text("resource"),
     accessTokenHash: text("access_token_hash").notNull().unique(),
     accessTokenExpiresAt: integer("access_token_expires_at", {
       mode: "timestamp",

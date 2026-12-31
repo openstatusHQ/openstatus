@@ -58,6 +58,7 @@ entry, a row above, and the public reference
 | `alert_event` | a replay is a received request again, not a change |
 | `escalation_path` | internal escalation routing config; webhook event family deferred until external integrations need it |
 | `escalation_run` | internal escalation runtime state; webhook event family deferred until external integrations need it |
+| `oncall_device` | device registration and push credentials are private account state |
 | `webhook_endpoint` | the receiver's own configuration |
 | `webhook_delivery` | a replay or a test is a delivery, not a change |
 | `workspace` | account administration |

@@ -12,6 +12,8 @@ export type VerifiedAccessToken = {
   workspaceId: number;
   userId: number;
   scopes: Scope[];
+  /** RFC 8707 audience the token was issued for; null = legacy grant. */
+  resource: string | null;
 };
 
 export function isAccessToken(token: string): boolean {
@@ -53,5 +55,7 @@ export async function verifyAccessToken(
     workspaceId: grant.workspaceId,
     userId: grant.userId,
     scopes: grant.scope,
+    // RFC 8707 audience the token was issued for; null = legacy grant.
+    resource: grant.resource,
   };
 }

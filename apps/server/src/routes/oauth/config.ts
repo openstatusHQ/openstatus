@@ -1,6 +1,5 @@
 import type { ClientMetadataFetcher } from "@openstatus/services/oauth";
-
-import { env } from "@/env";
+import { dashboardUrlFromEnv, issuerFromEnv } from "@openstatus/services/oauth";
 
 export type OAuthConfig = {
   /** Origin of the authorization server and the `/mcp` resource, no trailing slash. */
@@ -11,20 +10,9 @@ export type OAuthConfig = {
   fetchClientMetadata?: ClientMetadataFetcher;
 };
 
-const trimSlash = (url: string) => url.replace(/\/+$/, "");
-
-// `skipValidation` in env.ts means zod never runs: defaults do not apply and
-// an empty string passes through, so fall back on falsy, not just nullish.
 export function oauthConfigFromEnv(): OAuthConfig {
-  const production = env.NODE_ENV === "production";
   return {
-    issuer: trimSlash(
-      env.OAUTH_ISSUER ||
-        (production ? "https://api.openstatus.dev" : "http://localhost:3000"),
-    ),
-    dashboardUrl: trimSlash(
-      env.DASHBOARD_URL ||
-        (production ? "https://app.openstatus.dev" : "http://localhost:3001"),
-    ),
+    issuer: issuerFromEnv(),
+    dashboardUrl: dashboardUrlFromEnv(),
   };
 }

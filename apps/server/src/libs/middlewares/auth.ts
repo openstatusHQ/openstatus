@@ -5,7 +5,12 @@ import {
   authenticateApiKey,
   updateApiKeyLastUsed,
 } from "@openstatus/services/api-key";
-import { isAccessToken, verifyAccessToken } from "@openstatus/services/oauth";
+import {
+  isAccessToken,
+  issuerFromEnv,
+  onCallMobileResource,
+  verifyAccessToken,
+} from "@openstatus/services/oauth";
 import { getWorkspaceRowById } from "@openstatus/services/workspace";
 import { UnkeyCore } from "@unkey/api/core";
 import { keysVerifyKey } from "@unkey/api/funcs/keysVerifyKey";
@@ -151,6 +156,19 @@ export async function validateKey(key: string): Promise<{
       return {
         result: { valid: false },
         error: { message: "Invalid or expired access token" },
+      };
+    }
+    // Deny by default: the mobile tRPC router (apps/dashboard) is the only
+    // resource server for its RFC 8707 audience, so a mobile-audience token
+    // is not a valid credential on any apps/server surface. Rejection here
+    // means a new transport cannot forget the check.
+    if (grant.resource === onCallMobileResource(issuerFromEnv())) {
+      return {
+        result: { valid: false },
+        error: {
+          message:
+            "Mobile grants are only allowed on the on-call mobile tRPC router",
+        },
       };
     }
     return {
