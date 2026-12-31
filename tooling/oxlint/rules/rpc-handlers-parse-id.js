@@ -34,15 +34,21 @@ export default {
       CallExpression(node) {
         const callee = node.callee;
         // `Number(req.id)`, `parseInt(id)`
-        if (
-          callee.type === "Identifier" &&
-          (callee.name === "Number" || callee.name === "parseInt") &&
-          isId(node.arguments[0])
-        ) {
+        const converts =
+          callee.type === "Identifier"
+            ? callee.name === "Number" || callee.name === "parseInt"
+            : // `Number.parseInt(id)`
+              callee.type === "MemberExpression" &&
+              !callee.computed &&
+              callee.object.name === "Number" &&
+              callee.property.name === "parseInt";
+        if (converts && isId(node.arguments[0])) {
           context.report({
             node,
             messageId: "loose",
-            data: { call: `${callee.name}(…)` },
+            data: {
+              call: callee.name ? `${callee.name}(…)` : "Number.parseInt(…)",
+            },
           });
         }
         // `req.monitorIds.map(Number)`

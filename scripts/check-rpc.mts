@@ -53,8 +53,8 @@ type Field = {
   rules: Rules;
   /** The full name of the field's message type, if it is one. */
   message?: string;
-  /** A `map<…>` field: its message type is the synthetic entry. */
-  map: boolean;
+  /** A `map<…>` field's key and value, from its synthetic entry message. */
+  entry?: { key: Field; value: Field };
 };
 
 type Rules = Record<string, Record<string, unknown> | undefined>;
@@ -135,7 +135,6 @@ function protoMethods(): {
         rules: f.options?.["[buf.validate.field]"] ?? {},
         // Type names in a descriptor are absolute: `.package.Message`.
         message: f.type === "TYPE_MESSAGE" ? f.typeName?.slice(1) : undefined,
-        map: false,
       })),
     );
     for (const nested of message.nestedType ?? []) collect(name, nested);
@@ -148,7 +147,9 @@ function protoMethods(): {
 
   for (const fields of messages.values()) {
     for (const field of fields) {
-      field.map = field.message !== undefined && mapEntries.has(field.message);
+      if (!field.message || !mapEntries.has(field.message)) continue;
+      const [key, value] = messages.get(field.message) ?? [];
+      if (key && value) field.entry = { key, value };
     }
   }
 
@@ -156,8 +157,9 @@ function protoMethods(): {
   const inputs = new Map<string, Field[]>();
   const reach = (name: string) => {
     const fields = messages.get(name);
-    if (!fields || inputs.has(name) || mapEntries.has(name)) return;
-    inputs.set(name, fields);
+    if (!fields || inputs.has(name)) return;
+    // An entry is not reported as a message of its own: its map field is.
+    if (!mapEntries.has(name)) inputs.set(name, fields);
     for (const field of fields) if (field.message) reach(field.message);
   };
 
@@ -327,6 +329,12 @@ const NUMBERS = new Set([
   "int64",
   "uint32",
   "uint64",
+  "sint32",
+  "sint64",
+  "fixed32",
+  "fixed64",
+  "sfixed32",
+  "sfixed64",
   "float",
   "double",
 ]);
@@ -341,11 +349,30 @@ const STRING_BOUNDS = [
   "hostname",
   "uuid",
 ];
+const NUMBER_BOUNDS = ["gte", "gt", "lte", "lt", "in", "const"];
 // An id is parsed as decimal digits (`parse.ts`), which bounds it.
 const isIdName = (name: string) => /^(?:id|\w+_ids?)$/.test(name);
 
-const stringIsBound = (rules: Rules | undefined) =>
-  STRING_BOUNDS.some((rule) => rules?.string?.[rule] !== undefined);
+/**
+ * The values a field carries, each with the rules that apply to it: a map's
+ * keys and values, a repeated field's items, or the field itself.
+ */
+function values(f: Field): { type: string; rules: Rules | undefined }[] {
+  if (f.entry) {
+    const map = f.rules.map as Record<string, Rules> | undefined;
+    return [
+      { type: f.entry.key.type, rules: map?.keys },
+      { type: f.entry.value.type, rules: map?.values },
+    ];
+  }
+  if (f.repeated) {
+    return [{ type: f.type, rules: f.rules.repeated?.items as Rules }];
+  }
+  return [{ type: f.type, rules: f.rules }];
+}
+
+const has = (rules: Record<string, unknown> | undefined, names: string[]) =>
+  names.some((name) => rules?.[name] !== undefined);
 
 /**
  * What a request field needs so the service never sees an input of any size
@@ -361,39 +388,35 @@ const INPUT_RULES: {
   {
     name: "string",
     fix: "give it `max_len`, a `pattern`, `in` or a format",
-    unbounded: (f) => {
-      if (isIdName(f.name)) return false;
-      if (f.map) {
-        const map = f.rules.map as Record<string, Rules> | undefined;
-        return !stringIsBound(map?.keys) || !stringIsBound(map?.values);
-      }
-      if (f.type !== "string") return false;
-      const items = f.rules.repeated?.items as Rules | undefined;
-      return !stringIsBound(f.repeated ? items : f.rules);
-    },
+    unbounded: (f) =>
+      !(isIdName(f.name) && !f.entry) &&
+      values(f).some(
+        (v) => v.type === "string" && !has(v.rules?.string, STRING_BOUNDS),
+      ),
   },
   {
     name: "repeated",
     fix: "give it `max_items` (`max_pairs` for a map)",
     unbounded: (f) =>
-      f.map
+      f.entry
         ? f.rules.map?.maxPairs === undefined
         : f.repeated && f.rules.repeated?.maxItems === undefined,
   },
   {
     name: "enum",
     fix: "give it `defined_only`",
-    unbounded: (f) => {
-      if (f.type !== "enum") return false;
-      const items = f.rules.repeated?.items as Rules | undefined;
-      return (f.repeated ? items : f.rules)?.enum?.definedOnly !== true;
-    },
+    unbounded: (f) =>
+      values(f).some(
+        (v) => v.type === "enum" && v.rules?.enum?.definedOnly !== true,
+      ),
   },
   {
     name: "number",
     fix: "give it a range",
     unbounded: (f) =>
-      NUMBERS.has(f.type) && !f.repeated && f.rules[f.type] === undefined,
+      values(f).some(
+        (v) => NUMBERS.has(v.type) && !has(v.rules?.[v.type], NUMBER_BOUNDS),
+      ),
   },
 ];
 
