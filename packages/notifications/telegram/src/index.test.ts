@@ -245,4 +245,18 @@ describe("Telegram Notifications", () => {
     // Should not call fetch when token is missing
     expect(fetchMock).toHaveBeenCalledTimes(0);
   });
+
+  test("Send Test returns false on non-ok response", async () => {
+    fetchMock.mockRestore();
+    fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 400 })),
+      );
+
+    const result = await sendTest({ chatId: "123456789" });
+
+    expect(result).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

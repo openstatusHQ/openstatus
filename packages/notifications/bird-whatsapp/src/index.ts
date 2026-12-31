@@ -119,8 +119,10 @@ export const sendDegraded = async ({
 export const sendTest = async ({ phoneNumber }: { phoneNumber: string }) => {
   try {
     await sendMessage(phoneNumber, "https://openstat.us", TEMPLATES.test);
+    return true;
   } catch (err) {
     console.log(err);
+    return false;
   }
 };
 
