@@ -95,18 +95,26 @@ export async function handleSlackOAuthCallback(c: Context<SlackEnv>) {
     return c.json({ error: "Slack OAuth not configured" }, 503);
   }
 
-  const tokenRes = await fetch(SLACK_TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: config.clientId,
-      client_secret: config.clientSecret,
-      code,
-      redirect_uri: getRedirectUri(c),
-    }),
-  });
+  let tokenData: SlackOAuthResponse;
+  try {
+    const tokenRes = await fetch(SLACK_TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        code,
+        redirect_uri: getRedirectUri(c),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
 
-  const tokenData = (await tokenRes.json()) as SlackOAuthResponse;
+    tokenData = (await tokenRes.json()) as SlackOAuthResponse;
+  } catch (err) {
+    logger.error("token exchange request failed", { err });
+    return c.redirect(`${config.dashboardUrl}/agents/slack?slack=error`);
+  }
+
   if (!tokenData.ok) {
     logger.error("token exchange failed", { error: tokenData.error });
     return c.redirect(`${config.dashboardUrl}/agents/slack?slack=error`);

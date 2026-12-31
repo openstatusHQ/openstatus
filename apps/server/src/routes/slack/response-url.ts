@@ -3,6 +3,7 @@ import { getLogger } from "@logtape/logtape";
 import type { Block } from "./blocks";
 
 const logger = getLogger("api-server");
+const RESPONSE_URL_TIMEOUT_MS = 10_000;
 
 export type EphemeralReply = { text: string; blocks?: Block[] };
 
@@ -20,6 +21,7 @@ export async function respondLater(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ response_type: "ephemeral", ...reply }),
+    signal: AbortSignal.timeout(RESPONSE_URL_TIMEOUT_MS),
   });
   if (!res.ok) {
     logger.error("slack response_url delivery failed", {
@@ -35,6 +37,7 @@ export async function deleteOriginal(responseUrl: string): Promise<void> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ delete_original: true }),
+    signal: AbortSignal.timeout(RESPONSE_URL_TIMEOUT_MS),
   });
   if (!res.ok) {
     logger.warn("slack response_url delete failed", { status: res.status });
