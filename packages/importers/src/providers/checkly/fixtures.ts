@@ -27,6 +27,22 @@ export const MOCK_CHECKS: ChecklyCheck[] = [
       body: "",
       bodyType: "NONE",
       followRedirects: true,
+      assertions: [
+        {
+          source: "STATUS_CODE",
+          property: "",
+          comparison: "EQUALS",
+          target: "200",
+          regex: null,
+        },
+        {
+          source: "RESPONSE_TIME",
+          property: "",
+          comparison: "LESS_THAN",
+          target: "2000",
+          regex: null,
+        },
+      ],
     },
   },
   {
@@ -49,6 +65,7 @@ export const MOCK_CHECKS: ChecklyCheck[] = [
       body: "",
       bodyType: "NONE",
       followRedirects: true,
+      assertions: [],
     },
   },
   {
@@ -84,6 +101,7 @@ export const MOCK_CHECKS: ChecklyCheck[] = [
       body: '{"ping":true}',
       bodyType: "JSON",
       followRedirects: false,
+      assertions: [],
     },
   },
 ];

@@ -4,6 +4,7 @@ import type {
   PhaseResult,
   ResourceResult,
 } from "../../types";
+import { mapAssertions } from "./assertions";
 import { createChecklyClient } from "./client";
 import {
   mapCard,
@@ -66,6 +67,7 @@ export function createChecklyProvider(): ImportProvider<ChecklyImportConfig> {
 
       // Phase 1: Checks → Monitors
       const checks = await client.getChecks();
+      const missingAssertions: string[] = [];
       const monitorResources: ResourceResult[] = checks.map((check) => {
         const jobType = mapCheckType(check.checkType);
         if (!jobType) {
@@ -85,6 +87,10 @@ export function createChecklyProvider(): ImportProvider<ChecklyImportConfig> {
             error: `No target URL on this ${check.checkType} check; skipped.`,
           };
         }
+        const { unsupported } = mapAssertions(check);
+        if (unsupported.length > 0) {
+          missingAssertions.push(`"${check.name}" (${unsupported.join(", ")})`);
+        }
         return {
           sourceId: check.id,
           name: check.name,
@@ -92,6 +98,11 @@ export function createChecklyProvider(): ImportProvider<ChecklyImportConfig> {
           data,
         };
       });
+      if (missingAssertions.length > 0) {
+        errors.push(
+          `Some Checkly assertions have no OpenStatus equivalent and won't be imported: ${missingAssertions.join(", ")}.`,
+        );
+      }
       phases.push({
         phase: "monitors",
         status: "completed",

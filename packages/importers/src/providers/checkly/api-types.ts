@@ -13,6 +13,27 @@ export const ChecklyRequestHeaderSchema = z.object({
     .transform((v) => v ?? ""),
 });
 
+/**
+ * `source` and `comparison` stay free strings for the same reason as
+ * `checkType` above.
+ */
+export const ChecklyAssertionSchema = z.object({
+  source: z.string(),
+  // Header name, JSON path, or the regex for a text body.
+  property: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  comparison: z.string(),
+  target: z
+    .union([z.string(), z.number(), z.boolean()])
+    .nullish()
+    .transform((v) => String(v ?? "")),
+  regex: z.string().nullish(),
+});
+
+export type ChecklyAssertion = z.infer<typeof ChecklyAssertionSchema>;
+
 export const ChecklyRequestSchema = z.object({
   method: z
     .string()
@@ -38,6 +59,10 @@ export const ChecklyRequestSchema = z.object({
     .boolean()
     .nullish()
     .transform((v) => v ?? true),
+  assertions: z
+    .array(ChecklyAssertionSchema)
+    .nullish()
+    .transform((v) => v ?? []),
 });
 
 export type ChecklyRequest = z.infer<typeof ChecklyRequestSchema>;

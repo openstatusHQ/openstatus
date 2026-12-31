@@ -61,9 +61,17 @@ For each imported check, the following fields carry over:
 | `request.headers` | `headers` | Array of `{key, value}` stored as JSON |
 | `request.body` | `body` | Copied as-is |
 | `maxResponseTime` | `timeout` | The hard timeout in milliseconds (defaults to 45s) |
+| `request.assertions` | `assertions` | Status code, header, and text body assertions (see below) |
+| `shouldFail` | `assertions` | Becomes a status assertion of `400` or higher, unless the check asserts its own status code |
 | `frequency` | `periodicity` | Snapped to nearest supported value (see below) |
 | `locations` | `regions` | Mapped to openstatus probe locations (see below) |
 | `activated` / `muted` | `active` | A check is active when it is activated and not muted |
+
+#### Assertion mapping
+
+Status code, header, and text body assertions carry over. When a check asserts only headers or the body, the importer adds a "status is below 400" assertion, because Checkly fails those responses too.
+
+JSON body and response time assertions, and any assertion that uses a regex or a Checkly variable, have no openstatus equivalent. The preview lists the checks they belong to, so you can add another assertion by hand.
 
 #### Region mapping
 
