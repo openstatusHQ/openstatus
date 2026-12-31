@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const lookupMock = vi.hoisted(() => vi.fn());
+
+vi.mock("node:dns/promises", () => ({
+  lookup: lookupMock,
+}));
 
 import {
   assertSafeUrl,
@@ -6,6 +12,11 @@ import {
   safeFetch,
   safeUrlSchema,
 } from "./ssrf";
+
+beforeEach(() => {
+  lookupMock.mockReset();
+  lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+});
 
 // --- assertSafeUrlSync (no DNS, used in Zod schemas) ---
 
@@ -144,25 +155,71 @@ describe("assertSafeUrlSync", () => {
   });
 });
 
-// --- assertSafeUrl (async, same string-only checks) ---
+// --- assertSafeUrl (async, includes DNS resolution) ---
 
 describe("assertSafeUrl", () => {
   it("allows a valid public URL", async () => {
     await expect(
       assertSafeUrl("https://example.com/webhook"),
     ).resolves.toBeUndefined();
+    expect(lookupMock).toHaveBeenCalledWith("example.com", {
+      all: true,
+      verbatim: true,
+    });
+  });
+
+  it("blocks a hostname that resolves to a private IPv4 address", async () => {
+    lookupMock.mockResolvedValue([{ address: "127.0.0.1", family: 4 }]);
+    await expect(
+      assertSafeUrl("https://attacker.example/webhook"),
+    ).rejects.toThrow("not allowed");
+  });
+
+  it("blocks a hostname that resolves to a private IPv6 or IPv4-mapped IPv6 address", async () => {
+    for (const address of ["::1", "fc00::1", "fe80::1", "::ffff:127.0.0.1"]) {
+      lookupMock.mockResolvedValue([{ address, family: 6 }]);
+      await expect(
+        assertSafeUrl("https://attacker.example/webhook"),
+      ).rejects.toThrow("not allowed");
+    }
+  });
+
+  it("blocks a hostname if any resolved DNS record is private", async () => {
+    lookupMock.mockResolvedValue([
+      { address: "93.184.216.34", family: 4 },
+      { address: "10.0.0.5", family: 4 },
+    ]);
+    await expect(
+      assertSafeUrl("https://mixed.example/webhook"),
+    ).rejects.toThrow("not allowed");
+  });
+
+  it("fails closed when DNS resolution fails", async () => {
+    lookupMock.mockRejectedValue(new Error("getaddrinfo ENOTFOUND bad.example"));
+    await expect(assertSafeUrl("https://bad.example/webhook")).rejects.toThrow(
+      "ENOTFOUND",
+    );
   });
 
   it("blocks localhost", async () => {
     await expect(assertSafeUrl("http://localhost/")).rejects.toThrow(
       "not allowed",
     );
+    expect(lookupMock).not.toHaveBeenCalled();
   });
 
   it("blocks private IPs", async () => {
     await expect(assertSafeUrl("http://192.168.1.1/")).rejects.toThrow(
       "not allowed",
     );
+    expect(lookupMock).not.toHaveBeenCalled();
+  });
+
+  it("skips DNS resolution for allowed literal IPs", async () => {
+    await expect(
+      assertSafeUrl("https://172.32.0.1/webhook"),
+    ).resolves.toBeUndefined();
+    expect(lookupMock).not.toHaveBeenCalled();
   });
 
   it("blocks non-HTTP protocols", async () => {
@@ -222,6 +279,24 @@ describe("safeUrlSchema", () => {
 });
 
 describe("safeFetch", () => {
+  it("rejects a hostname resolving to a private address without fetching", async () => {
+    lookupMock.mockResolvedValue([{ address: "127.0.0.1", family: 4 }]);
+    const original = globalThis.fetch;
+    let called = false;
+    globalThis.fetch = () => {
+      called = true;
+      return Promise.resolve(new Response());
+    };
+    try {
+      await expect(
+        safeFetch("https://attacker.example/hook", { method: "POST" }),
+      ).rejects.toThrow("not allowed");
+      expect(called).toBe(false);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
   it("rejects a private target without fetching", async () => {
     const original = globalThis.fetch;
     let called = false;
