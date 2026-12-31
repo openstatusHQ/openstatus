@@ -519,7 +519,7 @@ export const toolRenderers: ToolRendererRegistry = {
   list_events: {
     renderResult: ({ output }) => <ResultTable {...listEventsTable(output)} />,
     summary: (o) =>
-      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+      `${itemsCountSummary(o.items)}${o.pagination && o.pagination.page < o.pagination.totalPages ? " (more available)" : ""}`,
   },
   get_event: {
     renderResult: ({ output }) => <DetailsTable {...getEventDetails(output)} />,
@@ -536,7 +536,7 @@ export const toolRenderers: ToolRendererRegistry = {
       <ResultTable {...listWebhookDeliveriesTable(output)} />
     ),
     summary: (o) =>
-      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+      `${itemsCountSummary(o.items)}${o.pagination && o.pagination.page < o.pagination.totalPages ? " (more available)" : ""}`,
   },
   create_webhook_endpoint: {
     renderDraft: (input) => createWebhookEndpointChanges(input),

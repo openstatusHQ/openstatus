@@ -5,6 +5,7 @@
  * `pnpm check:lint-rules`. A new rule adds its pair there.
  */
 
+import agentToolsPagePagination from "./rules/agent-tools-page-pagination.js";
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
 import noQuerySeed from "./rules/no-query-seed.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
@@ -39,5 +40,6 @@ export default {
     "trpc-input-is-named-schema": trpcInputIsNamedSchema,
     "trpc-procedure-verbs": trpcProcedureVerbs,
     "trpc-mutation-is-tracked": trpcMutationIsTracked,
+    "agent-tools-page-pagination": agentToolsPagePagination,
   },
 };

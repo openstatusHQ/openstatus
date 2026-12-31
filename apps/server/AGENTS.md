@@ -29,3 +29,13 @@ between cases.
 Tools register through `registerScopedTool`, so a key never sees a tool its
 scopes cannot call. A tool registered the plain way leaks regardless of the
 key.
+
+## RPC list methods
+
+A shipped request or response field cannot change without breaking the
+protocol, so every `List*` method has one shape, held by `check:rpc`: no paging
+at all, or `optional int32 limit` and `optional int32 offset` in the request
+with `int32 total_size` in the response. `ListNotifications` is the pattern, in
+the proto and in the service that counts only for a full page. `PAGINATION_EXCEPTIONS` names what shipped with another shape and has callers;
+do not add to it. A list read from Tinybird pages the same way: the pipe takes
+`offset` and returns the window's count (`endpoint__heartbeat_list__v0`).

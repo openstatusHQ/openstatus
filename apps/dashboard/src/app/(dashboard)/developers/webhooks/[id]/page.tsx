@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 
-import { DELIVERIES_PAGE_SIZE } from "@/data/webhooks.client";
+import {
+  DELIVERIES_PAGE_SIZE,
+  nextDeliveriesOffset,
+} from "@/data/webhooks.client";
 import {
   HydrateClient,
   fetchQueryOrNotFound,
@@ -28,7 +31,7 @@ export default async function Page({
     queryClient.prefetchInfiniteQuery(
       trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
         { endpointId, limit: DELIVERIES_PAGE_SIZE },
-        { getNextPageParam: (page) => page?.nextCursor ?? undefined },
+        { getNextPageParam: nextDeliveriesOffset },
       ),
     ),
   ]);

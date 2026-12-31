@@ -601,7 +601,7 @@ describe("replay and test", () => {
 });
 
 describe("reads", () => {
-  test("deliveries: cursor pages newest first, with the event type", async () => {
+  test("deliveries: offset pages newest first, with the event type", async () => {
     await withTestTransaction(async (tx) => {
       const endpoint = await createEndpoint(tx, ["status_report.created"]);
       const ids: number[] = [];
@@ -618,28 +618,27 @@ describe("reads", () => {
       });
       expect(first.data.map((d) => d.id)).toEqual(newestFirst.slice(0, 2));
       expect(first.data[0]?.eventType).toBe("status_report.created");
-      expect(first.nextCursor).toBe(newestFirst[1]);
+      expect(first.totalSize).toBe(5);
 
       const second = await listWebhookDeliveries({
         ctx: withDb(tx),
-        input: {
-          endpointId: endpoint.id,
-          limit: 2,
-          cursor: first.nextCursor ?? undefined,
-        },
+        input: { endpointId: endpoint.id, limit: 2, offset: 2 },
       });
       expect(second.data.map((d) => d.id)).toEqual(newestFirst.slice(2, 4));
 
       const last = await listWebhookDeliveries({
         ctx: withDb(tx),
-        input: {
-          endpointId: endpoint.id,
-          limit: 2,
-          cursor: second.nextCursor ?? undefined,
-        },
+        input: { endpointId: endpoint.id, limit: 2, offset: 4 },
       });
       expect(last.data.map((d) => d.id)).toEqual(newestFirst.slice(4));
-      expect(last.nextCursor).toBeNull();
+      expect(last.totalSize).toBe(5);
+
+      // past the end: no rows, and the count still holds
+      const past = await listWebhookDeliveries({
+        ctx: withDb(tx),
+        input: { endpointId: endpoint.id, limit: 2, offset: 10 },
+      });
+      expect(past).toEqual({ data: [], totalSize: 5 });
     });
   });
 
@@ -656,7 +655,7 @@ describe("reads", () => {
     });
   });
 
-  test("events: cursor pages, type filter, incidents:read is enough", async () => {
+  test("events: offset pages, type filter, incidents:read is enough", async () => {
     await withTestTransaction(async (tx) => {
       const a = await recordEvent(tx);
       const b = await recordEvent(tx, "webhook.test");
@@ -671,12 +670,13 @@ describe("reads", () => {
 
       const page1 = await listEvents({ ctx: reader, input: { limit: 2 } });
       expect(page1.data.map((e) => e.id)).toEqual([c.id, b.id]);
+      expect(page1.totalSize).toBe(3);
       const page2 = await listEvents({
         ctx: reader,
-        input: { limit: 2, cursor: page1.nextCursor ?? undefined },
+        input: { limit: 2, offset: 2 },
       });
       expect(page2.data.map((e) => e.id)).toEqual([a.id]);
-      expect(page2.nextCursor).toBeNull();
+      expect(page2.totalSize).toBe(3);
 
       const filtered = await listEvents({
         ctx: reader,

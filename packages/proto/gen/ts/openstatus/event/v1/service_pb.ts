@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file openstatus/event/v1/service.proto.
  */
 export const file_openstatus_event_v1_service: GenFile = /*@__PURE__*/
-  fileDesc("CiFvcGVuc3RhdHVzL2V2ZW50L3YxL3NlcnZpY2UucHJvdG8SE29wZW5zdGF0dXMuZXZlbnQudjEiqAEKEUxpc3RFdmVudHNSZXF1ZXN0EjgKBHR5cGUYASABKAlCJbpHGToXEhVzdGF0dXNfcmVwb3J0LmNyZWF0ZWS6SAZyBBABGEBIAIgBARIcCgZjdXJzb3IYAiABKAlCB7pIBHICGEBIAYgBARIdCgVsaW1pdBgDIAEoBUIJukgGGgQYZCgBSAKIAQFCBwoFX3R5cGVCCQoHX2N1cnNvckIICgZfbGltaXQiagoSTGlzdEV2ZW50c1Jlc3BvbnNlEioKBmV2ZW50cxgBIAMoCzIaLm9wZW5zdGF0dXMuZXZlbnQudjEuRXZlbnQSGAoLbmV4dF9jdXJzb3IYAiABKAlIAIgBAUIOCgxfbmV4dF9jdXJzb3IiJgoPR2V0RXZlbnRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABIj0KEEdldEV2ZW50UmVzcG9uc2USKQoFZXZlbnQYASABKAsyGi5vcGVuc3RhdHVzLmV2ZW50LnYxLkV2ZW50MocDCgxFdmVudFNlcnZpY2USmAIKCkxpc3RFdmVudHMSJi5vcGVuc3RhdHVzLmV2ZW50LnYxLkxpc3RFdmVudHNSZXF1ZXN0Gicub3BlbnN0YXR1cy5ldmVudC52MS5MaXN0RXZlbnRzUmVzcG9uc2UiuAGQAgG6R7EBGq4BUmV0dXJucyB0aGUgd29ya3NwYWNlJ3MgZXZlbnRzLCBuZXdlc3QgZmlyc3QsIG9wdGlvbmFsbHkgb2Ygb25lIHR5cGUuIFBhZ2UgdGhyb3VnaCByZXN1bHRzIGJ5IHBhc3NpbmcgbmV4dF9jdXJzb3IgYmFjayBhcyBjdXJzb3IuIEFuIHVua25vd24gdHlwZSBmYWlscyB3aXRoIGludmFsaWRfYXJndW1lbnQuElwKCEdldEV2ZW50EiQub3BlbnN0YXR1cy5ldmVudC52MS5HZXRFdmVudFJlcXVlc3QaJS5vcGVuc3RhdHVzLmV2ZW50LnYxLkdldEV2ZW50UmVzcG9uc2UiA5ACAUJPWk1naXRodWIuY29tL29wZW5zdGF0dXNocS9vcGVuc3RhdHVzL3BhY2thZ2VzL3Byb3RvL29wZW5zdGF0dXMvZXZlbnQvdjE7ZXZlbnR2MWIGcHJvdG8z", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_event_v1_event]);
+  fileDesc("CiFvcGVuc3RhdHVzL2V2ZW50L3YxL3NlcnZpY2UucHJvdG8SE29wZW5zdGF0dXMuZXZlbnQudjEitgEKEUxpc3RFdmVudHNSZXF1ZXN0EjgKBHR5cGUYASABKAlCJbpHGToXEhVzdGF0dXNfcmVwb3J0LmNyZWF0ZWS6SAZyBBABGEBIAIgBARIdCgVsaW1pdBgDIAEoBUIJukgGGgQYZCgBSAGIAQESHAoGb2Zmc2V0GAQgASgFQge6SAQaAigASAKIAQFCBwoFX3R5cGVCCAoGX2xpbWl0QgkKB19vZmZzZXRKBAgCEANSBmN1cnNvciJnChJMaXN0RXZlbnRzUmVzcG9uc2USKgoGZXZlbnRzGAEgAygLMhoub3BlbnN0YXR1cy5ldmVudC52MS5FdmVudBISCgp0b3RhbF9zaXplGAMgASgFSgQIAhADUgtuZXh0X2N1cnNvciImCg9HZXRFdmVudFJlcXVlc3QSEwoCaWQYASABKAlCB7pIBHICEAEiPQoQR2V0RXZlbnRSZXNwb25zZRIpCgVldmVudBgBIAEoCzIaLm9wZW5zdGF0dXMuZXZlbnQudjEuRXZlbnQy9wIKDEV2ZW50U2VydmljZRKIAgoKTGlzdEV2ZW50cxImLm9wZW5zdGF0dXMuZXZlbnQudjEuTGlzdEV2ZW50c1JlcXVlc3QaJy5vcGVuc3RhdHVzLmV2ZW50LnYxLkxpc3RFdmVudHNSZXNwb25zZSKoAZACAbpHoQEangFSZXR1cm5zIHRoZSB3b3Jrc3BhY2UncyBldmVudHMsIG5ld2VzdCBmaXJzdCwgb3B0aW9uYWxseSBvZiBvbmUgdHlwZS4gUGFnZSB0aHJvdWdoIHJlc3VsdHMgd2l0aCBsaW1pdCBhbmQgb2Zmc2V0LiBBbiB1bmtub3duIHR5cGUgZmFpbHMgd2l0aCBpbnZhbGlkX2FyZ3VtZW50LhJcCghHZXRFdmVudBIkLm9wZW5zdGF0dXMuZXZlbnQudjEuR2V0RXZlbnRSZXF1ZXN0GiUub3BlbnN0YXR1cy5ldmVudC52MS5HZXRFdmVudFJlc3BvbnNlIgOQAgFCT1pNZ2l0aHViLmNvbS9vcGVuc3RhdHVzaHEvb3BlbnN0YXR1cy9wYWNrYWdlcy9wcm90by9vcGVuc3RhdHVzL2V2ZW50L3YxO2V2ZW50djFiBnByb3RvMw", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_event_v1_event]);
 
 /**
  * ListEventsRequest is the request to list events.
@@ -31,18 +31,18 @@ export type ListEventsRequest = Message<"openstatus.event.v1.ListEventsRequest">
   type?: string | undefined;
 
   /**
-   * Cursor from a previous response's next_cursor.
-   *
-   * @generated from field: optional string cursor = 2;
-   */
-  cursor?: string | undefined;
-
-  /**
    * Maximum number of events to return (1-100, defaults to 50).
    *
    * @generated from field: optional int32 limit = 3;
    */
   limit?: number | undefined;
+
+  /**
+   * Number of events to skip for pagination (defaults to 0).
+   *
+   * @generated from field: optional int32 offset = 4;
+   */
+  offset?: number | undefined;
 };
 
 /**
@@ -66,11 +66,11 @@ export type ListEventsResponse = Message<"openstatus.event.v1.ListEventsResponse
   events: Event[];
 
   /**
-   * Cursor for the next page, unset on the last page.
+   * Total number of events matching the request.
    *
-   * @generated from field: optional string next_cursor = 2;
+   * @generated from field: int32 total_size = 3;
    */
-  nextCursor?: string | undefined;
+  totalSize: number;
 };
 
 /**

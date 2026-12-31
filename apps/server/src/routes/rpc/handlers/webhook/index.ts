@@ -168,19 +168,15 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           endpointId: parseId("endpoint_id", req.endpointId),
-          cursor:
-            req.cursor !== undefined
-              ? parseId("cursor", req.cursor)
-              : undefined,
           limit: req.limit,
+          offset: req.offset,
         },
       });
       return {
         deliveries: page.data.map((row) =>
           webhookDeliveryToProto(row, row.eventType),
         ),
-        nextCursor:
-          page.nextCursor !== null ? String(page.nextCursor) : undefined,
+        totalSize: page.totalSize,
       };
     } catch (err) {
       toWebhookError(err, { endpointId: req.endpointId });

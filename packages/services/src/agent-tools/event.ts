@@ -71,13 +71,13 @@ const ListEventsInput = z.object({
   type: webhookEventTypeSchema
     .optional()
     .describe("If set, only events of this type (see list_event_types)."),
-  cursor: z
+  page: z
     .number()
     .int()
-    .positive()
-    .optional()
-    .describe("`nextCursor` of the previous page; omit for the newest page."),
-  limit: z
+    .min(1)
+    .default(1)
+    .describe("1-indexed page number (default 1)."),
+  perPage: z
     .number()
     .int()
     .min(1)
@@ -88,7 +88,12 @@ const ListEventsInput = z.object({
 
 const ListEventsOutput = z.object({
   items: z.array(EventOutput),
-  nextCursor: z.number().int().nullable(),
+  pagination: z.object({
+    page: z.number().int(),
+    perPage: z.number().int(),
+    totalSize: z.number().int(),
+    totalPages: z.number().int(),
+  }),
 });
 
 export const listEventsTool: AgentTool<
@@ -96,16 +101,25 @@ export const listEventsTool: AgentTool<
   z.infer<typeof ListEventsOutput>
 > = {
   name: "list_events",
-  description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages/components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. Use to find what changed and when; \`get_event\` returns one event's body and \`list_webhook_deliveries\` shows whether an endpoint received it. ${THIN_EVENTS} Paginated: pass \`nextCursor\` as \`cursor\`; it is null on the last page.`,
+  description: `List the webhook events recorded in this workspace (changes to status reports, maintenances, incidents, monitors, status pages/components, notification channels and private locations), newest first, kept ${EVENT_RETENTION_DAYS} days. Use to find what changed and when; \`get_event\` returns one event's body and \`list_webhook_deliveries\` shows whether an endpoint received it. ${THIN_EVENTS} Paginated: raise \`page\` up to \`pagination.totalPages\`.`,
   scope: "incidents:read",
   destructive: false,
   inputSchema: ListEventsInput,
   outputSchema: ListEventsOutput,
   async run({ ctx, input }) {
-    const result = await listEvents({ ctx, input });
+    const { type, page, perPage } = input;
+    const result = await listEvents({
+      ctx,
+      input: { type, limit: perPage, offset: (page - 1) * perPage },
+    });
     return {
       items: result.data.map(toEventItem),
-      nextCursor: result.nextCursor,
+      pagination: {
+        page,
+        perPage,
+        totalSize: result.totalSize,
+        totalPages: Math.max(1, Math.ceil(result.totalSize / perPage)),
+      },
     };
   },
 };
