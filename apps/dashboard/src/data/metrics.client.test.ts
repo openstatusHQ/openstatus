@@ -228,6 +228,7 @@ describe("getMonitorListMetrics", () => {
     expect(slowest([down, { monitorId: "2", p95Latency: 1500 }])).toBe(
       "1.5 sec",
     );
+    expect(slowest([down, { monitorId: "2", p95Latency: 0 }])).toBe("0 ms");
     expect(slowest([down])).toBe("—");
   });
 

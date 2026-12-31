@@ -26,6 +26,6 @@ describe.each(pipes)("%s", (file) => {
     const ok = /\bAS error\b/i.test(sql) ? "checks.error = 0" : "error = 0";
     const measured = sql.match(/\(latency\b[^)]*\)/g) ?? [];
     expect(new Set(measured)).toEqual(new Set([`(latency, ${ok})`]));
-    expect(sql).not.toMatch(/^\s*AND error = 0$/m);
+    expect(sql).not.toMatch(/^\s*AND (checks\.)?error = 0$/m);
   });
 });

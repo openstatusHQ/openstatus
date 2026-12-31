@@ -224,9 +224,9 @@ export function getMonitorListMetrics(
         break;
       case "p95":
         // null: every check of that monitor failed, so there is no latency
-        const p95 = [...data].sort(
-          (a, b) => (b.p95Latency ?? 0) - (a.p95Latency ?? 0),
-        )[0]?.p95Latency;
+        const p95 = data
+          .flatMap((m) => m.p95Latency ?? [])
+          .sort((a, b) => b - a)[0];
         value = p95 != null ? formatMilliseconds(p95) : "—";
         break;
     }
