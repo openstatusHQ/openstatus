@@ -350,8 +350,11 @@ const STRING_BOUNDS = [
   "uuid",
 ];
 const NUMBER_BOUNDS = ["gte", "gt", "lte", "lt", "in", "const"];
-// An id is parsed as decimal digits (`parse.ts`), which bounds it.
-const isIdName = (name: string) => /^(?:id|\w+_ids?)$/.test(name);
+// An id of ours is parsed as decimal digits (`parse.ts`), which bounds it.
+// One another system issues is a string like any other: name it here.
+const FOREIGN_IDS = new Set(["chat_id", "log_id"]);
+const isIdName = (name: string) =>
+  /^(?:id|\w+_ids?)$/.test(name) && !FOREIGN_IDS.has(name);
 
 /**
  * The values a field carries, each with the rules that apply to it: a map's
