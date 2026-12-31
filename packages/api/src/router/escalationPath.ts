@@ -32,7 +32,7 @@ export const escalationPathRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       try {
         // The service pages; the router's contract is a flat run list
-        // (the dashboard renders one bounded page, no cursor yet).
+        // (the dashboard renders one bounded page, no offset paging yet).
         const { data: runs } = await listEscalationRuns({
           ctx: toServiceCtx(ctx),
           input,

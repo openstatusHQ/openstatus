@@ -135,8 +135,7 @@ export const listEscalationRunsInputSchema = z
     pathId: z.number().int().positive().optional(),
     status: z.enum(escalationRunStatus).optional(),
     pagedUserId: z.number().int().positive().optional(),
-    /** Keyset cursor: the last id of the previous page; pages run newest first. */
-    cursor: z.number().int().positive().optional(),
+    offset: z.number().int().min(0).optional(),
     limit: z.number().int().min(1).max(200).optional(),
   })
   .optional();

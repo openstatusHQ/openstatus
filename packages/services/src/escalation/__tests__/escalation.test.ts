@@ -766,25 +766,26 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
       });
       await driveNotify(otherPaged.run.id, otherPagedPath.name);
 
-      // Keyset pagination, newest first: page 1 holds the newest run, the
-      // cursor is its id, and the last page returns a null cursor.
       const firstPage = await listEscalationRuns({
         ctx: c,
         input: { pagedUserId: userId, limit: 1 },
       });
       expect(firstPage.data.map((run) => run.id)).toEqual([pagedClosed.run.id]);
-      expect(firstPage.nextCursor).toBe(pagedClosed.run.id);
+      expect(firstPage.totalSize).toBe(2);
 
       const secondPage = await listEscalationRuns({
         ctx: c,
-        input: {
-          pagedUserId: userId,
-          limit: 1,
-          cursor: firstPage.nextCursor,
-        },
+        input: { pagedUserId: userId, limit: 1, offset: 1 },
       });
       expect(secondPage.data.map((run) => run.id)).toEqual([pagedOpen.run.id]);
-      expect(secondPage.nextCursor).toBeNull();
+      expect(secondPage.totalSize).toBe(2);
+
+      const beyondPage = await listEscalationRuns({
+        ctx: c,
+        input: { pagedUserId: userId, limit: 1, offset: 2 },
+      });
+      expect(beyondPage.data).toEqual([]);
+      expect(beyondPage.totalSize).toBe(2);
 
       const newestFirst = await listEscalationRuns({
         ctx: c,
@@ -813,6 +814,7 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         third.run.id,
         second.run.id,
       ]);
+      expect(ordered.totalSize).toBe(3);
 
       const pageOne = await listEscalationRuns({
         ctx: c,
@@ -822,44 +824,30 @@ describe("escalation run lifecycle, dedup, snapshot isolation & runtime helpers"
         newerRun.run.id,
         third.run.id,
       ]);
+      expect(pageOne.totalSize).toBe(3);
+
       const pageTwo = await listEscalationRuns({
         ctx: c,
-        input: { pathId: path2.id, limit: 2, cursor: pageOne.nextCursor },
+        input: { pathId: path2.id, limit: 2, offset: 2 },
       });
       expect(pageTwo.data.map((run) => run.id)).toEqual([second.run.id]);
-      // A short page is the last page: the null cursor ends the chain.
-      expect(pageTwo.nextCursor).toBeNull();
+      expect(pageTwo.totalSize).toBe(3);
 
-      // Run ids are immutable: a cursor at any id only ever returns
-      // strictly older runs, whatever happens to their open state.
-      const stateChangePage = await listEscalationRuns({
-        ctx: c,
-        input: {
-          pathId: path2.id,
-          limit: 2,
-          cursor: newerRun.run.id,
-        },
-      });
-      expect(stateChangePage.data.map((run) => run.id)).toEqual([
-        third.run.id,
-        second.run.id,
-      ]);
+      // Run ids are immutable: canceling or closing a run between page
+      // fetches moves no page — only newly created runs do.
       await cancelEscalationRun({
         ctx: c,
         input: { runId: third.run.id },
       });
       const afterStateChange = await listEscalationRuns({
         ctx: c,
-        input: {
-          pathId: path2.id,
-          limit: 2,
-          cursor: newerRun.run.id,
-        },
+        input: { pathId: path2.id, limit: 2, offset: 1 },
       });
       expect(afterStateChange.data.map((run) => run.id)).toEqual([
         third.run.id,
         second.run.id,
       ]);
+      expect(afterStateChange.totalSize).toBe(3);
 
       await expectAuditRow({
         workspaceId: ctx.workspace.id,

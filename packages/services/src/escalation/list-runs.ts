@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, sql } from "@openstatus/db";
+import { and, desc, eq, inArray, sql } from "@openstatus/db";
 import { escalationRun, escalationRunEvent } from "@openstatus/db/src/schema";
 
 import { requireScope } from "../auth";
@@ -15,7 +15,7 @@ export async function listEscalationRuns(args: {
   input?: ListEscalationRunsInput;
 }): Promise<{
   data: EscalationRun[];
-  nextCursor: number | null;
+  totalSize: number;
 }> {
   const { ctx } = args;
   requireScope(ctx, "incidents:read");
@@ -55,27 +55,28 @@ export async function listEscalationRuns(args: {
       );
     conditions.push(inArray(escalationRun.id, runsPagedToUser));
   }
-  // Keyset pagination, newest first: `cursor` is the last id of the
-  // previous page. Run ids are immutable, so a run changing open state
-  // between pages can never cross the boundary.
-  if (parsed?.cursor !== undefined) {
-    conditions.push(lt(escalationRun.id, parsed.cursor));
-  }
-
+  
   const limit = parsed?.limit ?? 50;
-  const rows = await db
+  const offset = parsed?.offset ?? 0;
+  const data = await db
     .select()
     .from(escalationRun)
     .where(and(...conditions))
     .orderBy(desc(escalationRun.id))
-    .limit(limit + 1)
+    .limit(limit)
+    .offset(offset)
     .all();
 
-  const hasMore = rows.length > limit;
-  const data = hasMore ? rows.slice(0, limit) : rows;
-  const last = data.at(-1);
-  return {
-    data,
-    nextCursor: hasMore && last ? last.id : null,
-  };
+  // A short page is the last page, so the count is only needed for a full one.
+  let totalSize = offset + data.length;
+  if (data.length === limit || (data.length === 0 && offset > 0)) {
+    const countRow = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(escalationRun)
+      .where(and(...conditions))
+      .get();
+    totalSize = countRow?.count ?? totalSize;
+  }
+
+  return { data, totalSize };
 }
