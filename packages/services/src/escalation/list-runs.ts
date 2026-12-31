@@ -55,7 +55,7 @@ export async function listEscalationRuns(args: {
       );
     conditions.push(inArray(escalationRun.id, runsPagedToUser));
   }
-  
+
   const limit = parsed?.limit ?? 50;
   const offset = parsed?.offset ?? 0;
   const data = await db
