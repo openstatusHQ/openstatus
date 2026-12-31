@@ -4,6 +4,8 @@ import {
   page,
   pageComponent,
   pageComponentGroup,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
   workspace,
 } from "@openstatus/db/src/schema";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -998,6 +1000,175 @@ describe("page component visibility", () => {
         },
       });
       expect((await read())?.public).toBe(false);
+    });
+  });
+
+  test("unsubscribes subscribers whose only subscribed components are removed", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const kept = await createPageComponent({
+        ctx,
+        input: {
+          pageId: testPageId,
+          type: "static",
+          name: `${TEST_PREFIX}-kept`,
+        },
+      });
+      const removedA = await createPageComponent({
+        ctx,
+        input: {
+          pageId: testPageId,
+          type: "static",
+          name: `${TEST_PREFIX}-rm-a`,
+        },
+      });
+      const removedB = await createPageComponent({
+        ctx,
+        input: {
+          pageId: testPageId,
+          type: "static",
+          name: `${TEST_PREFIX}-rm-b`,
+        },
+      });
+
+      const insertSub = async (email: string, compIds: number[]) => {
+        const sub = await tx
+          .insert(pageSubscriber)
+          .values({
+            pageId: testPageId,
+            channelType: "email",
+            email,
+            acceptedAt: new Date(),
+          })
+          .returning()
+          .get();
+        if (compIds.length > 0) {
+          await tx.insert(pageSubscriberToPageComponent).values(
+            compIds.map((pageComponentId) => ({
+              pageSubscriberId: sub.id,
+              pageComponentId,
+            })),
+          );
+        }
+        return sub;
+      };
+
+      const onlyRemoved = await insertSub(`${TEST_PREFIX}-only@example.com`, [
+        removedA.id,
+      ]);
+      const allRemoved = await insertSub(`${TEST_PREFIX}-all@example.com`, [
+        removedA.id,
+        removedB.id,
+      ]);
+      const partiallyKept = await insertSub(
+        `${TEST_PREFIX}-partial@example.com`,
+        [removedA.id, kept.id],
+      );
+      const entirePage = await insertSub(
+        `${TEST_PREFIX}-entire@example.com`,
+        [],
+      );
+
+      await updatePageComponentOrder({
+        ctx,
+        input: {
+          pageId: testPageId,
+          components: [
+            { id: kept.id, order: 0, name: kept.name, type: "static" },
+          ],
+          groups: [],
+        },
+      });
+
+      const readSub = (id: number) =>
+        tx.select().from(pageSubscriber).where(eq(pageSubscriber.id, id)).get();
+
+      expect((await readSub(onlyRemoved.id))?.unsubscribedAt).not.toBeNull();
+      expect((await readSub(allRemoved.id))?.unsubscribedAt).not.toBeNull();
+      expect((await readSub(partiallyKept.id))?.unsubscribedAt).toBeNull();
+      expect((await readSub(entirePage.id))?.unsubscribedAt).toBeNull();
+
+      await expectAuditRow({
+        workspaceId: teamCtx.workspace.id,
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: onlyRemoved.id,
+        db: tx,
+      });
+      await expectAuditRow({
+        workspaceId: teamCtx.workspace.id,
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: allRemoved.id,
+        db: tx,
+      });
+    });
+  });
+
+  test("deletePageComponent unsubscribes subscriber scoped only to deleted component", async () => {
+    await withTestTransaction(async (tx) => {
+      const ctx = { ...teamCtx, db: tx };
+      const kept = await createPageComponent({
+        ctx,
+        input: {
+          pageId: testPageId,
+          type: "static",
+          name: `${TEST_PREFIX}-del-kept`,
+        },
+      });
+      const target = await createPageComponent({
+        ctx,
+        input: {
+          pageId: testPageId,
+          type: "static",
+          name: `${TEST_PREFIX}-del-target`,
+        },
+      });
+
+      const orphan = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: testPageId,
+          channelType: "email",
+          email: `${TEST_PREFIX}-del-orphan@example.com`,
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      await tx.insert(pageSubscriberToPageComponent).values({
+        pageSubscriberId: orphan.id,
+        pageComponentId: target.id,
+      });
+
+      const multi = await tx
+        .insert(pageSubscriber)
+        .values({
+          pageId: testPageId,
+          channelType: "email",
+          email: `${TEST_PREFIX}-del-multi@example.com`,
+          acceptedAt: new Date(),
+        })
+        .returning()
+        .get();
+      await tx.insert(pageSubscriberToPageComponent).values([
+        { pageSubscriberId: multi.id, pageComponentId: target.id },
+        { pageSubscriberId: multi.id, pageComponentId: kept.id },
+      ]);
+
+      await deletePageComponent({ ctx, input: { id: target.id } });
+
+      const readSub = (id: number) =>
+        tx.select().from(pageSubscriber).where(eq(pageSubscriber.id, id)).get();
+
+      expect((await readSub(orphan.id))?.unsubscribedAt).not.toBeNull();
+      expect((await readSub(multi.id))?.unsubscribedAt).toBeNull();
+      await expectAuditRow({
+        workspaceId: teamCtx.workspace.id,
+        action: "page_subscriber.update",
+        entityType: "page_subscriber",
+        entityId: orphan.id,
+        db: tx,
+      });
     });
   });
 });
