@@ -89,7 +89,8 @@ export function PropertiesInline({
   return (
     <ModeContext.Provider value="inline">
       <HiddenContext.Provider value={false}>
-        <AppPanelClosedOnly>
+        {/* the header's gap-3 closes with the line */}
+        <AppPanelClosedOnly className="[--app-panel-closed-gap:--spacing(3)]">
           <ul
             data-slot="properties-inline"
             aria-label="Properties"
