@@ -575,6 +575,18 @@ describe("draft card clicks", () => {
     expect(section).toContain("status: investigating");
   });
 
+  test("a card Slack refuses after the publish does not ask for a retry", async () => {
+    const saved = await draftInTurn();
+    slackTestState.updateOverride = () =>
+      Promise.reject(new Error("slack is down"));
+    await click("publish", saved.draftId);
+    slackTestState.updateOverride = null;
+    expect((await draftRow(saved.draftId))?.status).toBe("published");
+    expect(
+      slackTestState.calls.find((c) => c.method === "postEphemeral"),
+    ).toBeUndefined();
+  });
+
   test("a redraw Slack refused leaves the new version unapproved", async () => {
     const saved = await draftInTurn();
     await updateDraft({
@@ -695,6 +707,43 @@ describe("editing a draft from its card", () => {
     });
     expect((await draftRow(saved.draftId))?.input).toMatchObject({
       message: long,
+    });
+  });
+
+  test("a form opened before an edit elsewhere cannot save over it", async () => {
+    const drafted = await draftInTurn();
+    await click("edit", drafted.draftId);
+    const open = slackTestState.calls.find((c) => c.method === "views.open");
+    const view = open?.args.view as { private_metadata: string };
+    // the dashboard edits the draft while the form is open
+    await updateDraft({
+      ctx: personCtx,
+      input: {
+        id: drafted.draftId,
+        input: {
+          ...(await draftRow(drafted.draftId))?.input,
+          message: "Edited in the dashboard.",
+        },
+      },
+    });
+    const res = await signAndPost({
+      type: "view_submission",
+      team: { id: "T_KNOWN" },
+      user: { id: "U_SOMEONE_ELSE" },
+      view: {
+        callback_id: "draft_edit",
+        private_metadata: view.private_metadata,
+        state: {
+          values: {
+            title: { value: { value: TITLE } },
+            message: { value: { value: "Typed in the stale form." } },
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(await res.json())).toContain("edited after");
+    expect((await draftRow(drafted.draftId))?.input).toMatchObject({
+      message: "Edited in the dashboard.",
     });
   });
 

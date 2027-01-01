@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file openstatus/draft/v1/service.proto.
  */
 export const file_openstatus_draft_v1_service: GenFile = /*@__PURE__*/
-  fileDesc("CiFvcGVuc3RhdHVzL2RyYWZ0L3YxL3NlcnZpY2UucHJvdG8SE29wZW5zdGF0dXMuZHJhZnQudjEiowIKEUxpc3REcmFmdHNSZXF1ZXN0Eh0KBWxpbWl0GAEgASgFQgm6SAYaBBhkKAFIAIgBARIcCgZvZmZzZXQYAiABKAVCB7pIBBoCKABIAYgBARJFCghzdGF0dXNlcxgDIAMoDjIgLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnRTdGF0dXNCEbpIDpIBCxADIgeCAQQQASAAEjwKDHN1YmplY3RfdHlwZRgEIAEoCUIhukgechxSDXN0YXR1c19yZXBvcnRSC21haW50ZW5hbmNlSAKIAQESFwoKc3ViamVjdF9pZBgFIAEoCUgDiAEBQggKBl9saW1pdEIJCgdfb2Zmc2V0Qg8KDV9zdWJqZWN0X3R5cGVCDQoLX3N1YmplY3RfaWQiVAoSTGlzdERyYWZ0c1Jlc3BvbnNlEioKBmRyYWZ0cxgBIAMoCzIaLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnQSEgoKdG90YWxfc2l6ZRgCIAEoBSIxCg9HZXREcmFmdFJlcXVlc3QSHgoCaWQYASABKAlCErpHCDoGEgQiNDIiukgEcgIQASI9ChBHZXREcmFmdFJlc3BvbnNlEikKBWRyYWZ0GAEgASgLMhoub3BlbnN0YXR1cy5kcmFmdC52MS5EcmFmdCKFAgoSVXBkYXRlRHJhZnRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABEiIKCmlucHV0X2pzb24YAiABKAlCCbpIBnIEGKCNBkgAiAEBEmQKCmV4cGlyZXNfYXQYAyABKAlCS7pISHJGMkReXGR7NH0tXGR7Mn0tXGR7Mn1UXGR7Mn06XGR7Mn06XGR7Mn0oXC5cZHsxLDl9KT8oWnxbKy1dXGR7Mn06XGR7Mn0pJEgBiAEBEh0KEHN1YmplY3RfcmV2aWV3ZWQYBCABKAhIAogBAUINCgtfaW5wdXRfanNvbkINCgtfZXhwaXJlc19hdEITChFfc3ViamVjdF9yZXZpZXdlZCJAChNVcGRhdGVEcmFmdFJlc3BvbnNlEikKBWRyYWZ0GAEgASgLMhoub3BlbnN0YXR1cy5kcmFmdC52MS5EcmFmdCIqChNEaXNjYXJkRHJhZnRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABIkEKFERpc2NhcmREcmFmdFJlc3BvbnNlEikKBWRyYWZ0GAEgASgLMhoub3BlbnN0YXR1cy5kcmFmdC52MS5EcmFmdCJVChNQdWJsaXNoRHJhZnRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABEh0KB3ZlcnNpb24YAiABKAlCB7pIBHICGEBIAIgBAUIKCghfdmVyc2lvbiJBChRQdWJsaXNoRHJhZnRSZXNwb25zZRIpCgVkcmFmdBgBIAEoCzIaLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnQy/AMKDERyYWZ0U2VydmljZRJiCgpMaXN0RHJhZnRzEiYub3BlbnN0YXR1cy5kcmFmdC52MS5MaXN0RHJhZnRzUmVxdWVzdBonLm9wZW5zdGF0dXMuZHJhZnQudjEuTGlzdERyYWZ0c1Jlc3BvbnNlIgOQAgESXAoIR2V0RHJhZnQSJC5vcGVuc3RhdHVzLmRyYWZ0LnYxLkdldERyYWZ0UmVxdWVzdBolLm9wZW5zdGF0dXMuZHJhZnQudjEuR2V0RHJhZnRSZXNwb25zZSIDkAIBEmAKC1VwZGF0ZURyYWZ0Eicub3BlbnN0YXR1cy5kcmFmdC52MS5VcGRhdGVEcmFmdFJlcXVlc3QaKC5vcGVuc3RhdHVzLmRyYWZ0LnYxLlVwZGF0ZURyYWZ0UmVzcG9uc2USYwoMRGlzY2FyZERyYWZ0Eigub3BlbnN0YXR1cy5kcmFmdC52MS5EaXNjYXJkRHJhZnRSZXF1ZXN0Gikub3BlbnN0YXR1cy5kcmFmdC52MS5EaXNjYXJkRHJhZnRSZXNwb25zZRJjCgxQdWJsaXNoRHJhZnQSKC5vcGVuc3RhdHVzLmRyYWZ0LnYxLlB1Ymxpc2hEcmFmdFJlcXVlc3QaKS5vcGVuc3RhdHVzLmRyYWZ0LnYxLlB1Ymxpc2hEcmFmdFJlc3BvbnNlQk9aTWdpdGh1Yi5jb20vb3BlbnN0YXR1c2hxL29wZW5zdGF0dXMvcGFja2FnZXMvcHJvdG8vb3BlbnN0YXR1cy9kcmFmdC92MTtkcmFmdHYxYgZwcm90bzM", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_draft_v1_draft]);
+  fileDesc("CiFvcGVuc3RhdHVzL2RyYWZ0L3YxL3NlcnZpY2UucHJvdG8SE29wZW5zdGF0dXMuZHJhZnQudjEiowIKEUxpc3REcmFmdHNSZXF1ZXN0Eh0KBWxpbWl0GAEgASgFQgm6SAYaBBhkKAFIAIgBARIcCgZvZmZzZXQYAiABKAVCB7pIBBoCKABIAYgBARJFCghzdGF0dXNlcxgDIAMoDjIgLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnRTdGF0dXNCEbpIDpIBCxADIgeCAQQQASAAEjwKDHN1YmplY3RfdHlwZRgEIAEoCUIhukgechxSDXN0YXR1c19yZXBvcnRSC21haW50ZW5hbmNlSAKIAQESFwoKc3ViamVjdF9pZBgFIAEoCUgDiAEBQggKBl9saW1pdEIJCgdfb2Zmc2V0Qg8KDV9zdWJqZWN0X3R5cGVCDQoLX3N1YmplY3RfaWQiVAoSTGlzdERyYWZ0c1Jlc3BvbnNlEioKBmRyYWZ0cxgBIAMoCzIaLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnQSEgoKdG90YWxfc2l6ZRgCIAEoBSIxCg9HZXREcmFmdFJlcXVlc3QSHgoCaWQYASABKAlCErpHCDoGEgQiNDIiukgEcgIQASI9ChBHZXREcmFmdFJlc3BvbnNlEikKBWRyYWZ0GAEgASgLMhoub3BlbnN0YXR1cy5kcmFmdC52MS5EcmFmdCKwAgoSVXBkYXRlRHJhZnRSZXF1ZXN0EhMKAmlkGAEgASgJQge6SARyAhABEiIKCmlucHV0X2pzb24YAiABKAlCCbpIBnIEGKCNBkgAiAEBEmQKCmV4cGlyZXNfYXQYAyABKAlCS7pISHJGMkReXGR7NH0tXGR7Mn0tXGR7Mn1UXGR7Mn06XGR7Mn06XGR7Mn0oXC5cZHsxLDl9KT8oWnxbKy1dXGR7Mn06XGR7Mn0pJEgBiAEBEh0KEHN1YmplY3RfcmV2aWV3ZWQYBCABKAhIAogBARIdCgd2ZXJzaW9uGAUgASgJQge6SARyAhhASAOIAQFCDQoLX2lucHV0X2pzb25CDQoLX2V4cGlyZXNfYXRCEwoRX3N1YmplY3RfcmV2aWV3ZWRCCgoIX3ZlcnNpb24iQAoTVXBkYXRlRHJhZnRSZXNwb25zZRIpCgVkcmFmdBgBIAEoCzIaLm9wZW5zdGF0dXMuZHJhZnQudjEuRHJhZnQiVQoTRGlzY2FyZERyYWZ0UmVxdWVzdBITCgJpZBgBIAEoCUIHukgEcgIQARIdCgd2ZXJzaW9uGAIgASgJQge6SARyAhhASACIAQFCCgoIX3ZlcnNpb24iQQoURGlzY2FyZERyYWZ0UmVzcG9uc2USKQoFZHJhZnQYASABKAsyGi5vcGVuc3RhdHVzLmRyYWZ0LnYxLkRyYWZ0InUKE1B1Ymxpc2hEcmFmdFJlcXVlc3QSEwoCaWQYASABKAlCB7pIBHICEAESHQoHdmVyc2lvbhgCIAEoCUIHukgEcgIYQEgAiAEBEhMKBm5vdGlmeRgDIAEoCEgBiAEBQgoKCF92ZXJzaW9uQgkKB19ub3RpZnkiUwoUUHVibGlzaERyYWZ0UmVzcG9uc2USKQoFZHJhZnQYASABKAsyGi5vcGVuc3RhdHVzLmRyYWZ0LnYxLkRyYWZ0EhAKCG5vdGlmaWVkGAIgASgIMvwDCgxEcmFmdFNlcnZpY2USYgoKTGlzdERyYWZ0cxImLm9wZW5zdGF0dXMuZHJhZnQudjEuTGlzdERyYWZ0c1JlcXVlc3QaJy5vcGVuc3RhdHVzLmRyYWZ0LnYxLkxpc3REcmFmdHNSZXNwb25zZSIDkAIBElwKCEdldERyYWZ0EiQub3BlbnN0YXR1cy5kcmFmdC52MS5HZXREcmFmdFJlcXVlc3QaJS5vcGVuc3RhdHVzLmRyYWZ0LnYxLkdldERyYWZ0UmVzcG9uc2UiA5ACARJgCgtVcGRhdGVEcmFmdBInLm9wZW5zdGF0dXMuZHJhZnQudjEuVXBkYXRlRHJhZnRSZXF1ZXN0Gigub3BlbnN0YXR1cy5kcmFmdC52MS5VcGRhdGVEcmFmdFJlc3BvbnNlEmMKDERpc2NhcmREcmFmdBIoLm9wZW5zdGF0dXMuZHJhZnQudjEuRGlzY2FyZERyYWZ0UmVxdWVzdBopLm9wZW5zdGF0dXMuZHJhZnQudjEuRGlzY2FyZERyYWZ0UmVzcG9uc2USYwoMUHVibGlzaERyYWZ0Eigub3BlbnN0YXR1cy5kcmFmdC52MS5QdWJsaXNoRHJhZnRSZXF1ZXN0Gikub3BlbnN0YXR1cy5kcmFmdC52MS5QdWJsaXNoRHJhZnRSZXNwb25zZUJPWk1naXRodWIuY29tL29wZW5zdGF0dXNocS9vcGVuc3RhdHVzL3BhY2thZ2VzL3Byb3RvL29wZW5zdGF0dXMvZHJhZnQvdjE7ZHJhZnR2MWIGcHJvdG8z", [file_buf_validate_validate, file_gnostic_openapi_v3_annotations, file_openstatus_draft_v1_draft]);
 
 /**
  * ListDraftsRequest is the request to list drafts.
@@ -171,6 +171,14 @@ export type UpdateDraftRequest = Message<"openstatus.draft.v1.UpdateDraftRequest
    * @generated from field: optional bool subject_reviewed = 4;
    */
   subjectReviewed?: boolean | undefined;
+
+  /**
+   * The version of the draft that was read (optional). The edit is refused
+   * when the draft was edited since, so no edit is lost.
+   *
+   * @generated from field: optional string version = 5;
+   */
+  version?: string | undefined;
 };
 
 /**
@@ -213,6 +221,14 @@ export type DiscardDraftRequest = Message<"openstatus.draft.v1.DiscardDraftReque
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * The version of the draft that was read (optional). The discard is refused
+   * when the draft was edited since.
+   *
+   * @generated from field: optional string version = 2;
+   */
+  version?: string | undefined;
 };
 
 /**
@@ -263,6 +279,14 @@ export type PublishDraftRequest = Message<"openstatus.draft.v1.PublishDraftReque
    * @generated from field: optional string version = 2;
    */
   version?: string | undefined;
+
+  /**
+   * Whether to notify subscribers of the change (optional). Left out, the
+   * suggestion stored in the draft stands.
+   *
+   * @generated from field: optional bool notify = 3;
+   */
+  notify?: boolean | undefined;
 };
 
 /**
@@ -284,6 +308,13 @@ export type PublishDraftResponse = Message<"openstatus.draft.v1.PublishDraftResp
    * @generated from field: openstatus.draft.v1.Draft draft = 1;
    */
   draft?: Draft | undefined;
+
+  /**
+   * Whether subscribers were notified of the change.
+   *
+   * @generated from field: bool notified = 2;
+   */
+  notified: boolean;
 };
 
 /**

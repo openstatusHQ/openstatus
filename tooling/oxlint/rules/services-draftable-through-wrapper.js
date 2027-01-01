@@ -21,9 +21,10 @@ const REGISTRY = "packages/services/src/draft/registry.ts";
 const TEST_FILE = /(\/__tests__\/|\.test\.tsx?$)/;
 
 /**
- * A draftable verb imported from its own file runs directly, whatever the
- * caller's credential: the scope rule, the agent rule and the workspace
- * setting all live in the `draftable()` wrapper. Adapters cannot reach the
+ * A draftable verb imported from its own file skips the `draftable()`
+ * wrapper, where the scope rule and the agent rule live: a `draft`
+ * credential is refused there (the verb requires `write`) and an agent turn
+ * would publish. Adapters cannot reach the
  * file (the package exports the folder only); this keeps the rest of the
  * services package from doing it.
  */

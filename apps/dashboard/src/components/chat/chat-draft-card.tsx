@@ -49,6 +49,20 @@ export function toolDraftOf(output: unknown): ToolDraft | null {
  * the buttons that decide. The card follows the draft itself, so one that
  * was published or discarded elsewhere says so instead of offering to.
  */
+// The two edit verbs store the row's id as `id`; their tools, and so the
+// renderers, name it after the row.
+const STORED_ID_FIELD: Record<string, string> = {
+  "statusReport.update": "statusReportId",
+  "maintenance.update": "maintenanceId",
+};
+
+function asToolInput(verb: string, stored: Record<string, unknown>) {
+  const field = STORED_ID_FIELD[verb];
+  if (!field) return stored;
+  const { id, ...rest } = stored;
+  return { ...rest, [field]: id };
+}
+
 export function ChatDraftCard({
   toolName,
   input,
@@ -69,7 +83,7 @@ export function ChatDraftCard({
   const { publish, discard, isPending } = useDraftActions();
 
   // the tool input is what the model sent; an edit on the review screen wins
-  const current = draft?.input ?? input;
+  const current = draft ? asToolInput(draft.verb, draft.input) : input;
   const changes = renderToolDraft(toolName, current);
   const state = draft ? draftState(draft) : isError ? "discarded" : "pending";
   const config = draftStateConfig[state];

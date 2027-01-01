@@ -1,15 +1,13 @@
 import { and, desc, eq, inArray, sql } from "@openstatus/db";
-import { draft, user } from "@openstatus/db/src/schema";
+import { draft, scopeGroups, user } from "@openstatus/db/src/schema";
 
 import { type AttributedUser, toAttributedUser } from "../attribution";
 import { holdsScope, requireGroupScope, requireScope } from "../auth";
 import { type DB, type ServiceContext, getReadDb } from "../context";
-import { listDraftables } from "./define";
 import {
   type DraftView,
   getDraftInWorkspace,
-  getRegistration,
-  loadSubjectVersion,
+  loadSubjectFingerprint,
   toDraftView,
 } from "./internal";
 import { GetDraftInput, ListDraftsInput } from "./schemas";
@@ -63,16 +61,17 @@ export async function listDrafts(args: {
   const input = ListDraftsInput.parse(args.input ?? {});
   const db = getReadDb(ctx);
 
-  const readable = listDraftables()
-    .filter((registration) => holdsScope(ctx, `${registration.group}:draft`))
-    .map((registration) => registration.verb);
+  // by the stored group, so a draft whose verb is gone is still listed
+  const readable = scopeGroups.filter((group) =>
+    holdsScope(ctx, `${group}:draft`),
+  );
   if (readable.length === 0 || input.statuses.length === 0) {
     return { items: [], totalSize: 0 };
   }
 
   const where = and(
     eq(draft.workspaceId, ctx.workspace.id),
-    inArray(draft.verb, readable),
+    inArray(draft.group, readable),
     inArray(draft.status, input.statuses),
     input.subjectType !== undefined
       ? eq(draft.subjectType, input.subjectType)
@@ -128,24 +127,22 @@ export async function getDraft(args: {
   const db = getReadDb(ctx);
 
   const row = await getDraftInWorkspace(db, ctx.workspace.id, input.id);
-  requireGroupScope(ctx, getRegistration(row.verb).group, "draft");
+  requireGroupScope(ctx, row.group, "draft");
 
   let stale = false;
-  const { subject } = getRegistration(row.verb);
   if (
     row.status === "pending" &&
-    subject !== null &&
+    row.subjectType !== null &&
     row.subjectId !== null &&
-    row.subjectUpdatedAt !== null
+    row.subjectFingerprint !== null
   ) {
-    const version = await loadSubjectVersion(
+    const fingerprint = await loadSubjectFingerprint(
       db,
       ctx.workspace.id,
-      subject.type,
+      row.subjectType,
       row.subjectId,
     );
-    stale =
-      version === null || version.getTime() !== row.subjectUpdatedAt.getTime();
+    stale = fingerprint !== row.subjectFingerprint;
   }
 
   const now = new Date();

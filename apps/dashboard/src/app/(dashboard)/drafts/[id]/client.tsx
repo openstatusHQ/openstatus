@@ -129,6 +129,8 @@ export function Client({ id }: { id: number }) {
     update
       .mutateAsync({
         id,
+        // an edit saved elsewhere since this screen loaded is not overwritten
+        version: draft.version,
         input: nextInput(),
         subjectReviewed: reviewed || undefined,
       })
@@ -142,7 +144,11 @@ export function Client({ id }: { id: number }) {
       // since is refused, and so is a row that changed since.
       let version = draft.version;
       if (dirty) {
-        const saved = await update.mutateAsync({ id, input: nextInput() });
+        const saved = await update.mutateAsync({
+          id,
+          version,
+          input: nextInput(),
+        });
         if (saved) version = saved.version;
         reset();
       }

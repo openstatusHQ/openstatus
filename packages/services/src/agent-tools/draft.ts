@@ -153,6 +153,13 @@ const UpdateDraftInputShape = z
       .describe(
         "Until when the draft may be published, ISO 8601. In the future, and at most 30 days after the draft was saved.",
       ),
+    version: z
+      .string()
+      .max(64)
+      .optional()
+      .describe(
+        "The `version` of the draft you read with `get_draft`. The edit is refused when someone edited the draft since, so their edit is not lost: read it again.",
+      ),
     subjectReviewed: z
       .boolean()
       .optional()
@@ -187,6 +194,7 @@ export const updateDraftTool: AgentTool<
         input: input.input,
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : undefined,
         subjectReviewed: input.subjectReviewed,
+        version: input.version,
       },
     });
     return toDraftToolOutput(row);

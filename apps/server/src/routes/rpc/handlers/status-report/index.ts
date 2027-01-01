@@ -18,7 +18,7 @@ import {
 
 import { announceDraftInBackground } from "@/libs/draft-notice";
 
-import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
+import { draftFlag, pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
 import { draftToProto } from "../draft/converters";
@@ -93,7 +93,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
                 : parseId(req.incidentId, "incident id"),
             notify: req.notify,
           },
-          draft: req.draft === true,
+          draft: draftFlag(rpcCtx, "incidents", req.draft),
         });
         if (drafted.state === "draft") {
           announceDraftInBackground(sCtx, drafted.draft);
@@ -199,7 +199,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
               ? parsePageComponentIds(req.pageComponentIds)
               : undefined,
           },
-          draft: req.draft === true,
+          draft: draftFlag(rpcCtx, "incidents", req.draft),
         });
         if (drafted.state === "draft") {
           announceDraftInBackground(sCtx, drafted.draft);
@@ -254,7 +254,7 @@ export const statusReportServiceImpl: ServiceImpl<typeof StatusReportService> =
             componentImpacts: parseComponentImpacts(req.componentImpacts),
             notify: req.notify,
           },
-          draft: req.draft === true,
+          draft: draftFlag(rpcCtx, "incidents", req.draft),
         });
         if (drafted.state === "draft") {
           announceDraftInBackground(sCtx, drafted.draft);

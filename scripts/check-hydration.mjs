@@ -52,7 +52,7 @@ const FIXTURES = [
   "insert into chat_session (id,workspace_id,user_id,title,messages,created_at,updated_at) values (901,1,2,'Hydration check','[]',1797000000000,1797000000000)",
   "insert into webhook_endpoint (id,workspace_id,url,description,event_types,secret) values (901,1,'https://example.test/hook','Hydration check','[]','throwaway')",
   // a pending draft renders its local-time expiry in the list and on the review screen
-  'insert into draft (id,workspace_id,verb,input,status,drafted_by,created_by,updated_by,expires_at) values (901,1,\'statusReport.create\',\'{"title":"Hydration check","status":"investigating","message":"We are looking into it.","date":"2026-01-01T00:00:00.000Z","pageId":1,"pageComponentIds":[]}\',\'pending\',\'agent\',2,2,4102444800) on conflict(id) do nothing',
+  'insert into draft (id,workspace_id,verb,scope_group,input,status,drafted_by,created_by,updated_by,expires_at) values (901,1,\'statusReport.create\',\'incidents\',\'{"title":"Hydration check","status":"investigating","message":"We are looking into it.","date":"2026-01-01T00:00:00.000Z","pageId":1,"pageComponentIds":[]}\',\'pending\',\'agent\',2,2,4102444800) on conflict(id) do nothing',
   // a pending rotation renders the local-time "previous URL keeps working until …" note
   "insert into alert_source (id,workspace_id,name,kind,token,previous_token,previous_token_expires_at,verify,signing_secret) values (901,1,'Hydration check','grafana','hydration-check','hydration-previous',4102444800,'{\"mode\":\"hmac\",\"header\":\"x-grafana-alerting-signature\",\"encoding\":\"hex\"}','throwaway-secret') on conflict(id) do nothing",
 ];

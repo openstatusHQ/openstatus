@@ -19,6 +19,9 @@ export const ListDraftsInput = z.object({
 });
 export type ListDraftsInput = z.infer<typeof ListDraftsInput>;
 
+/** The `version` of the draft the caller read; a write on another version is refused. */
+const readVersion = z.string().max(64).optional();
+
 export const UpdateDraftInput = z
   .object({
     id: z.number().int(),
@@ -31,6 +34,7 @@ export const UpdateDraftInput = z
      * the draft still fits: the stale check starts over from the row as it is.
      */
     subjectReviewed: z.boolean().optional(),
+    version: readVersion,
   })
   .refine(
     (v) =>
@@ -44,7 +48,12 @@ export const UpdateDraftInput = z
   );
 export type UpdateDraftInput = z.infer<typeof UpdateDraftInput>;
 
-export const DiscardDraftInput = z.object({ id: z.number().int() });
+export const DiscardDraftInput = z.object({
+  id: z.number().int(),
+  version: readVersion,
+  /** `abandoned`: a surface discards a draft nobody was shown. Left out, a person or credential chose to. */
+  reason: z.enum(["abandoned"]).optional(),
+});
 export type DiscardDraftInput = z.infer<typeof DiscardDraftInput>;
 
 export const PublishDraftInput = z.object({
@@ -58,6 +67,6 @@ export const PublishDraftInput = z.object({
    * The `version` of the draft the publisher was shown. Publishing is refused
    * when the draft was edited since, so nobody publishes what they did not see.
    */
-  version: z.string().max(64).optional(),
+  version: readVersion,
 });
 export type PublishDraftInput = z.infer<typeof PublishDraftInput>;

@@ -923,7 +923,8 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
     const discardSaved = (id: number) =>
       discardDraft({
         ctx: { workspace: resolved.workspace, actor },
-        input: { id },
+        // nobody was shown it: not a person turning the draft down
+        input: { id, reason: "abandoned" },
       }).catch((error) =>
         logger.warn("slack uncarded draft not discarded", {
           error,
@@ -1596,7 +1597,10 @@ async function handleConfirmation(
     // otherwise stay pending in the dashboard with no card to publish it from.
     const superseded = existing.payload.draftId;
     if (superseded !== undefined && superseded !== draft.draftId) {
-      await discardDraft({ ctx, input: { id: superseded } }).catch((error) =>
+      await discardDraft({
+        ctx,
+        input: { id: superseded, reason: "abandoned" },
+      }).catch((error) =>
         logger.warn("slack superseded draft not discarded", {
           error,
           draftId: superseded,

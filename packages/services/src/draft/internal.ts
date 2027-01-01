@@ -1,4 +1,4 @@
-import { and, eq, max } from "@openstatus/db";
+import { and, asc, eq } from "@openstatus/db";
 import {
   DRAFT_MAX_TTL_MS,
   type Draft,
@@ -7,8 +7,10 @@ import {
   draft,
   maintenance,
   maintenanceUpdate,
+  maintenancesToPageComponents,
   statusReport,
   statusReportUpdate,
+  statusReportsToPageComponents,
 } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
@@ -49,20 +51,18 @@ export function toDraftView(row: Draft, now = new Date()): DraftView {
   };
 }
 
-/**
- * Names one version of a draft's content. `updatedAt` has second resolution,
- * so an edit in the same second is told apart by the input's hash (FNV-1a).
- */
-export function draftVersionOf(
-  row: Pick<Draft, "updatedAt" | "input">,
-): string {
-  let hash = 0x811c9dc5;
-  const text = JSON.stringify(row.input);
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
+/** The version a caller reads and sends back: the row's revision, as an opaque string. */
+export function draftVersionOf(row: Pick<Draft, "revision">): string {
+  return String(row.revision);
+}
+
+/** Refuses a write made on another version than the one the caller read. */
+export function assertVersion(row: Draft, version: string | undefined): void {
+  if (version !== undefined && version !== draftVersionOf(row)) {
+    throw new ConflictError(
+      `Draft ${row.id} was edited after you read it. Read it again first.`,
+    );
   }
-  return `${row.updatedAt.getTime()}-${(hash >>> 0).toString(16)}`;
 }
 
 export function getRegistration(verb: string): AnyDraftable {
@@ -134,49 +134,108 @@ export function assertExpiresAt(at: Date, createdAt: Date, now: Date): void {
   }
 }
 
-const latest = (...dates: (Date | null | undefined)[]): Date =>
-  new Date(Math.max(0, ...dates.map((d) => d?.getTime() ?? 0)));
+// Web Crypto: this package runs on every runtime, so no node built-in.
+async function fingerprintOf(parts: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(parts)),
+  );
+  return [...new Uint8Array(digest).slice(0, 16)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 /**
- * When the subject row or its newest update last changed (a back-dated update
- * does not bump its parent), or `null` when it is gone. Second resolution.
+ * A hash of the subject's public content, its updates and its components, or
+ * `null` when the row is gone. Content, not `updatedAt` alone: that has
+ * second resolution and says nothing of a deleted update or a removed
+ * component. Named columns: a column added to these tables later must not
+ * make every pending draft stale at deploy.
  */
-export async function loadSubjectVersion(
+export async function loadSubjectFingerprint(
   tx: DB,
   workspaceId: number,
   type: DraftEntityType,
   id: number,
-): Promise<Date | null> {
-  if (type === "status_report") {
-    const row = await tx
-      .select({ updatedAt: statusReport.updatedAt })
-      .from(statusReport)
-      .where(
-        and(eq(statusReport.id, id), eq(statusReport.workspaceId, workspaceId)),
-      )
-      .get();
-    if (!row) return null;
-    const updates = await tx
-      .select({ updatedAt: max(statusReportUpdate.updatedAt) })
-      .from(statusReportUpdate)
-      .where(eq(statusReportUpdate.statusReportId, id))
-      .get();
-    return latest(row.updatedAt, updates?.updatedAt);
+): Promise<string | null> {
+  switch (type) {
+    case "status_report": {
+      const row = await tx
+        .select({
+          status: statusReport.status,
+          title: statusReport.title,
+          pageId: statusReport.pageId,
+          updatedAt: statusReport.updatedAt,
+        })
+        .from(statusReport)
+        .where(
+          and(
+            eq(statusReport.id, id),
+            eq(statusReport.workspaceId, workspaceId),
+          ),
+        )
+        .get();
+      if (!row) return null;
+      const updates = await tx
+        .select({
+          id: statusReportUpdate.id,
+          status: statusReportUpdate.status,
+          date: statusReportUpdate.date,
+          message: statusReportUpdate.message,
+          updatedAt: statusReportUpdate.updatedAt,
+        })
+        .from(statusReportUpdate)
+        .where(eq(statusReportUpdate.statusReportId, id))
+        .orderBy(asc(statusReportUpdate.id))
+        .all();
+      const components = await tx
+        .select({ id: statusReportsToPageComponents.pageComponentId })
+        .from(statusReportsToPageComponents)
+        .where(eq(statusReportsToPageComponents.statusReportId, id))
+        .orderBy(asc(statusReportsToPageComponents.pageComponentId))
+        .all();
+      return fingerprintOf([row, updates, components]);
+    }
+    case "maintenance": {
+      const row = await tx
+        .select({
+          title: maintenance.title,
+          from: maintenance.from,
+          to: maintenance.to,
+          pageId: maintenance.pageId,
+          updatedAt: maintenance.updatedAt,
+        })
+        .from(maintenance)
+        .where(
+          and(eq(maintenance.id, id), eq(maintenance.workspaceId, workspaceId)),
+        )
+        .get();
+      if (!row) return null;
+      const updates = await tx
+        .select({
+          id: maintenanceUpdate.id,
+          date: maintenanceUpdate.date,
+          message: maintenanceUpdate.message,
+          updatedAt: maintenanceUpdate.updatedAt,
+        })
+        .from(maintenanceUpdate)
+        .where(eq(maintenanceUpdate.maintenanceId, id))
+        .orderBy(asc(maintenanceUpdate.id))
+        .all();
+      const components = await tx
+        .select({ id: maintenancesToPageComponents.pageComponentId })
+        .from(maintenancesToPageComponents)
+        .where(eq(maintenancesToPageComponents.maintenanceId, id))
+        .orderBy(asc(maintenancesToPageComponents.pageComponentId))
+        .all();
+      return fingerprintOf([row, updates, components]);
+    }
+    default: {
+      // a new entity type fails to compile here until it has a loader
+      const unknown: never = type;
+      throw new Error(`no subject loader for ${String(unknown)}`);
+    }
   }
-  const row = await tx
-    .select({ updatedAt: maintenance.updatedAt })
-    .from(maintenance)
-    .where(
-      and(eq(maintenance.id, id), eq(maintenance.workspaceId, workspaceId)),
-    )
-    .get();
-  if (!row) return null;
-  const updates = await tx
-    .select({ updatedAt: max(maintenanceUpdate.updatedAt) })
-    .from(maintenanceUpdate)
-    .where(eq(maintenanceUpdate.maintenanceId, id))
-    .get();
-  return latest(row.updatedAt, updates?.updatedAt);
 }
 
 export async function getDraftInWorkspace(
@@ -199,6 +258,8 @@ export async function emitDraftChanged(
   ctx: ServiceContext,
   before: Draft,
   after: Draft,
+  /** Why, when it is not a person's own choice: `expired`, `abandoned`. */
+  reason?: string,
 ): Promise<void> {
   await emitAudit(tx, ctx, {
     action: "draft.update",
@@ -206,7 +267,7 @@ export async function emitDraftChanged(
     entityId: after.id,
     before,
     after,
-    metadata: { verb: after.verb },
+    metadata: { verb: after.verb, ...(reason ? { reason } : {}) },
   });
   await emitEvent(tx, ctx, {
     type: "draft.updated",
@@ -220,6 +281,7 @@ export async function discardRow(
   ctx: ServiceContext,
   row: Draft,
   updatedBy: number | null,
+  reason?: string,
 ): Promise<Draft> {
   const discarded = await tx
     .update(draft)
@@ -227,6 +289,6 @@ export async function discardRow(
     .where(eq(draft.id, row.id))
     .returning()
     .get();
-  await emitDraftChanged(tx, ctx, row, discarded);
+  await emitDraftChanged(tx, ctx, row, discarded, reason);
   return discarded;
 }

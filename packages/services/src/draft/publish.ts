@@ -11,12 +11,12 @@ import {
 import { ConflictError, ForbiddenError, ServiceError } from "../errors";
 import {
   type DraftView,
-  draftVersionOf,
+  assertVersion,
   emitDraftChanged,
   getDraftInWorkspace,
   getRegistration,
   isExpired,
-  loadSubjectVersion,
+  loadSubjectFingerprint,
   toDraftView,
 } from "./internal";
 import { PublishDraftInput } from "./schemas";
@@ -51,11 +51,7 @@ export async function publishDraft(args: {
     const row = await getDraftInWorkspace(tx, ctx.workspace.id, input.id);
     // In the transaction: an edit that lands after the publisher's screen was
     // drawn is refused here, whatever the surface checked before.
-    if (input.version !== undefined && input.version !== draftVersionOf(row)) {
-      throw new ConflictError(
-        `Draft ${row.id} was edited after you opened it. Review it again before publishing.`,
-      );
-    }
+    assertVersion(row, input.version);
     return publishOne(tx, ctx, row, input.notify);
   });
 }
@@ -87,21 +83,20 @@ async function publishOne(
     if (subjectId === null) {
       throw new ConflictError(`Draft ${row.id} has no row to act on.`);
     }
-    const version = await loadSubjectVersion(
+    const fingerprint = await loadSubjectFingerprint(
       tx,
       ctx.workspace.id,
       subject.type,
       subjectId,
     );
-    if (version === null) {
+    if (fingerprint === null) {
       throw new ConflictError(
         `The ${subject.type.replace("_", " ")} this draft acts on was deleted.`,
       );
     }
-    // Inequality: an older `updatedAt` is as much a change as a newer one.
     if (
-      row.subjectUpdatedAt !== null &&
-      row.subjectUpdatedAt.getTime() !== version.getTime()
+      row.subjectFingerprint !== null &&
+      row.subjectFingerprint !== fingerprint
     ) {
       throw new ConflictError(
         `The ${subject.type.replace("_", " ")} changed after this draft was saved. Review the draft and confirm it still fits.`,

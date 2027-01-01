@@ -110,6 +110,7 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
                 )
               : undefined,
           subjectReviewed: req.subjectReviewed,
+          version: req.version,
         },
       });
       return { draft: draftToProto(row) };
@@ -122,7 +123,7 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
     try {
       const row = await discardDraft({
         ctx: toServiceCtx(getRpcContext(ctx)),
-        input: { id: parseDraftId(req.id) },
+        input: { id: parseDraftId(req.id), version: req.version },
       });
       return { draft: draftToProto(row) };
     } catch (err) {
@@ -134,9 +135,16 @@ export const draftServiceImpl: ServiceImpl<typeof DraftService> = {
     try {
       const published = await publishDraft({
         ctx: toServiceCtx(getRpcContext(ctx)),
-        input: { id: parseDraftId(req.id), version: req.version },
+        input: {
+          id: parseDraftId(req.id),
+          version: req.version,
+          notify: req.notify,
+        },
       });
-      return { draft: draftToProto(published.draft) };
+      return {
+        draft: draftToProto(published.draft),
+        notified: published.notified,
+      };
     } catch (err) {
       toConnectError(err);
     }

@@ -56,7 +56,7 @@ export async function sweepDrafts(
       ) {
         return false;
       }
-      await discardRow(tx, { ...ctx, db: tx }, row, null);
+      await discardRow(tx, { ...ctx, db: tx }, row, null, "expired");
       return true;
     });
     if (done) expired += 1;

@@ -6,7 +6,7 @@
  * - its export is in the lint rule's `DRAFTABLE_EXPORTS`, which keeps the
  *   rest of the package from importing the verb around the wrapper;
  * - the draft suite calls `describeDraftable("<verb>", …)`, and that helper
- *   still holds the four cases a draftable verb must pass.
+ *   still holds the five cases a draftable verb must pass.
  *
  * A text scan, like check-scopes.mts. Runs on node's native type stripping.
  */
@@ -25,6 +25,7 @@ const HEADING = "## Draftable verbs";
 /** The cases `describeDraftable` runs for each verb, by test name. */
 const REQUIRED_CASES = [
   "a draft credential's call stores a draft and writes nothing public",
+  "the verb itself refuses a draft credential",
   "the draft can be edited",
   "publishing produces the same rows and events as a direct call",
   "a stale or expired draft is refused",

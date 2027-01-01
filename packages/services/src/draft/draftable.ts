@@ -16,7 +16,7 @@ import {
   defaultExpiresAt,
   draftedByOf,
   getRegistration,
-  loadSubjectVersion,
+  loadSubjectFingerprint,
   parseInput,
   toDraftView,
   toStoredInput,
@@ -107,18 +107,18 @@ export async function saveDraft(args: {
 
   return withTransaction(ctx, async (tx) => {
     let subjectId: number | null = null;
-    let subjectUpdatedAt: Date | null = null;
+    let subjectFingerprint: string | null = null;
 
     // The row a draft acts on exists: before that, the draft that creates it is edited.
     if (subject !== null) {
       subjectId = Number(parsed[subject.field]);
-      subjectUpdatedAt = await loadSubjectVersion(
+      subjectFingerprint = await loadSubjectFingerprint(
         tx,
         ctx.workspace.id,
         subject.type,
         subjectId,
       );
-      if (subjectUpdatedAt === null) {
+      if (subjectFingerprint === null) {
         throw new NotFoundError(subject.type, subjectId);
       }
     }
@@ -128,10 +128,11 @@ export async function saveDraft(args: {
       .values({
         workspaceId: ctx.workspace.id,
         verb: registration.verb,
+        group: registration.group,
         input: stored,
         subjectType: subject?.type ?? null,
         subjectId,
-        subjectUpdatedAt,
+        subjectFingerprint,
         draftedBy: draftedByOf(ctx),
         createdBy: actorUserId,
         updatedBy: actorUserId,

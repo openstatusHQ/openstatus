@@ -4,7 +4,7 @@ import { Client } from "./client";
 
 export default async function Page() {
   const queryClient = getQueryClient();
-  await queryClient.prefetchQuery(trpc.draft.list.queryOptions({}));
+  await queryClient.prefetchQuery(trpc.draft.list.queryOptions({ limit: 200 }));
 
   return (
     <HydrateClient>

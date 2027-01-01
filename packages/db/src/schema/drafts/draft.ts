@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import { scopeGroups } from "../api-keys/constants";
 import { user } from "../users";
 import { workspace } from "../workspaces";
 import { draftAuthor, draftEntityType, draftStatus } from "./constants";
@@ -21,6 +22,10 @@ export const draft = sqliteTable(
       .references(() => workspace.id, { onDelete: "cascade" }),
     /** Registered verb name, e.g. `statusReport.create`. */
     verb: text("verb").notNull(),
+    /** The verb's scope group when saved, so a draft stays readable and discardable after its verb is gone. */
+    group: text("scope_group", { enum: scopeGroups }).notNull(),
+    /** Counts the edits of the input. A caller sends the one it read; a write on another is refused. */
+    revision: integer("revision").notNull().default(1),
     /** The verb's input, valid against its schema when saved. */
     input: text("input", { mode: "json" })
       .$type<Record<string, unknown>>()
@@ -28,8 +33,8 @@ export const draft = sqliteTable(
     /** The existing row the draft acts on; empty for a create or a child. */
     subjectType: text("subject_type", { enum: draftEntityType }),
     subjectId: integer("subject_id"),
-    /** The subject's version when the draft was saved, for the stale check. */
-    subjectUpdatedAt: integer("subject_updated_at", { mode: "timestamp" }),
+    /** A hash of the subject and its updates as last reviewed, for the stale check. */
+    subjectFingerprint: text("subject_fingerprint"),
     status: text("status", { enum: draftStatus }).notNull().default("pending"),
     draftedBy: text("drafted_by", { enum: draftAuthor }).notNull(),
     createdBy: integer("created_by").references(() => user.id, {

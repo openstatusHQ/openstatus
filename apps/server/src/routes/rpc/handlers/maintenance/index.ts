@@ -12,7 +12,7 @@ import {
   updateMaintenanceUpdate,
 } from "@openstatus/services/maintenance";
 
-import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
+import { draftFlag, pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseDate as parseRpcDate, parseId as parseRpcId } from "../../parse";
 import { draftToProto } from "../draft/converters";
@@ -60,7 +60,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           pageComponentIds: parsePageComponentIds(req.pageComponentIds),
           notify: req.notify,
         },
-        draft: req.draft === true,
+        draft: draftFlag(rpcCtx, "incidents", req.draft),
       });
       if (drafted.state === "draft") {
         return { draft: draftToProto(drafted.draft) };
@@ -179,7 +179,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
             ? parsePageComponentIds(req.pageComponentIds)
             : undefined,
         },
-        draft: req.draft === true,
+        draft: draftFlag(rpcCtx, "incidents", req.draft),
       });
       if (drafted.state === "draft") {
         return { draft: draftToProto(drafted.draft) };
@@ -229,7 +229,7 @@ export const maintenanceServiceImpl: ServiceImpl<typeof MaintenanceService> = {
           date: req.date ? parseDate(req.date) : undefined,
           notify: req.notify,
         },
-        draft: req.draft === true,
+        draft: draftFlag(rpcCtx, "incidents", req.draft),
       });
       if (drafted.state === "draft") {
         return { draft: draftToProto(drafted.draft) };

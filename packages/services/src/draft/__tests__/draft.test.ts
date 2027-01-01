@@ -26,6 +26,7 @@ import {
   ValidationError,
 } from "../../errors";
 import { createMaintenance as runCreateMaintenance } from "../../maintenance/create";
+import { addStatusReportUpdate as runAddStatusReportUpdate } from "../../status-report/add-update";
 import { createStatusReport as runCreateStatusReport } from "../../status-report/create";
 import { findDraftable, listDraftables } from "../define";
 import { discardDraft } from "../discard";
@@ -227,7 +228,7 @@ type Case<I> = {
 };
 
 /**
- * The four cases `pnpm check:drafts` requires of every registered verb. Keep
+ * The five cases `pnpm check:drafts` requires of every registered verb. Keep
  * the test names: the check reads them.
  */
 function describeDraftable<I>(name: string, c: Case<I>) {
@@ -246,6 +247,18 @@ function describeDraftable<I>(name: string, c: Case<I>) {
         expect(drafted.draft.draftedBy).toBe("agent");
         expect(drafted.draft.summary).not.toBeNull();
         // no entity row, no entity event, no audit row of the entity, no fan-out
+        expect(await publicState(tx)).toEqual(before);
+      });
+    });
+
+    test("the verb itself refuses a draft credential", async () => {
+      await withTestTransaction(async (tx) => {
+        const input = await c.input(tx);
+        const before = await publicState(tx);
+        // what a call that got past draftable() would reach
+        await expect(
+          findDraftable(name)?.run({ ctx: on(draftKeyCtx, tx), input }),
+        ).rejects.toThrow(ForbiddenError);
         expect(await publicState(tx)).toEqual(before);
       });
     });
@@ -779,7 +792,7 @@ describe("publishing the version that was reviewed", () => {
           ctx: on(userCtx, tx),
           input: { id: saved.draft.id, version: read.version },
         }),
-      ).rejects.toThrow(/edited after you opened it/);
+      ).rejects.toThrow(/edited after you read it/);
       const published = await publishDraft({
         ctx: on(userCtx, tx),
         input: { id: saved.draft.id, version: edited.version },
@@ -818,6 +831,153 @@ describe("two publishes of one draft", () => {
       await db.delete(statusReport).where(eq(statusReport.title, title));
       await db.delete(draft).where(eq(draft.id, drafted.draft.id));
     }
+  });
+});
+
+describe("writes on a version that was not read", () => {
+  test("an edit or a discard made on an older version is refused", async () => {
+    await withTestTransaction(async (tx) => {
+      const saved = await createStatusReport({
+        ctx: on(draftKeyCtx, tx),
+        input: reportInput(),
+      });
+      if (saved.state !== "draft") throw new Error("expected a draft");
+      const read = saved.draft;
+      const edited = await updateDraft({
+        ctx: on(userCtx, tx),
+        input: {
+          id: read.id,
+          version: read.version,
+          input: { ...read.input, message: "First edit." },
+        },
+      });
+      expect(edited.revision).toBe(read.revision + 1);
+
+      // a second editor, still on what they read before the first edit
+      await expect(
+        updateDraft({
+          ctx: on(draftKeyCtx, tx),
+          input: {
+            id: read.id,
+            version: read.version,
+            input: { ...read.input, message: "Lost edit." },
+          },
+        }),
+      ).rejects.toThrow(/edited after you read it/);
+      await expect(
+        discardDraft({
+          ctx: on(draftKeyCtx, tx),
+          input: { id: read.id, version: read.version },
+        }),
+      ).rejects.toThrow(ConflictError);
+
+      // an expiry change is not an edit of the content
+      const extended = await updateDraft({
+        ctx: on(userCtx, tx),
+        input: {
+          id: read.id,
+          expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        },
+      });
+      expect(extended.version).toBe(edited.version);
+    });
+  });
+});
+
+describe("a draft whose verb is no longer registered", () => {
+  test("is still listed, read and discarded, and cannot be published", async () => {
+    await withTestTransaction(async (tx) => {
+      const saved = await createStatusReport({
+        ctx: on(draftKeyCtx, tx),
+        input: reportInput(),
+      });
+      if (saved.state !== "draft") throw new Error("expected a draft");
+      await tx
+        .update(draft)
+        .set({ verb: "statusReport.removed" })
+        .where(eq(draft.id, saved.draft.id));
+
+      const listed = await listDrafts({ ctx: on(draftKeyCtx, tx) });
+      expect(listed.items.map((d) => d.id)).toContain(saved.draft.id);
+      const read = await getDraft({
+        ctx: on(draftKeyCtx, tx),
+        input: { id: saved.draft.id },
+      });
+      expect(read.summary).toBeNull();
+      // the stored group still decides who may see it
+      await expect(
+        getDraft({
+          ctx: on(otherGroupKeyCtx, tx),
+          input: { id: saved.draft.id },
+        }),
+      ).rejects.toThrow(ForbiddenError);
+      await expect(
+        publishDraft({ ctx: on(userCtx, tx), input: { id: saved.draft.id } }),
+      ).rejects.toThrow(/no longer draftable/);
+      const discarded = await discardDraft({
+        ctx: on(draftKeyCtx, tx),
+        input: { id: saved.draft.id },
+      });
+      expect(discarded.status).toBe("discarded");
+    });
+  });
+});
+
+describe("what makes a draft stale", () => {
+  const draftAnUpdate = async (tx: DB) => {
+    const { statusReport: report } = await seedReport(tx);
+    const extra = await runAddStatusReportUpdate({
+      ctx: on(userCtx, tx),
+      input: {
+        statusReportId: report.id,
+        status: "identified",
+        message: "Found it.",
+      },
+    });
+    const saved = await addStatusReportUpdate({
+      ctx: on(draftKeyCtx, tx),
+      input: {
+        statusReportId: report.id,
+        status: "monitoring",
+        message: "Watching.",
+      },
+    });
+    if (saved.state !== "draft") throw new Error("expected a draft");
+    return { report, extra, draftId: saved.draft.id };
+  };
+  const isStale = async (tx: DB, id: number) =>
+    (await getDraft({ ctx: on(userCtx, tx), input: { id } })).stale;
+
+  test("an edit within the same second, which leaves updatedAt as it was", async () => {
+    await withTestTransaction(async (tx) => {
+      const { report, draftId } = await draftAnUpdate(tx);
+      expect(await isStale(tx, draftId)).toBe(false);
+      await tx
+        .update(statusReport)
+        .set({ title: `${TEST_PREFIX}-retitled` })
+        .where(eq(statusReport.id, report.id));
+      expect(await isStale(tx, draftId)).toBe(true);
+      await expect(
+        publishDraft({ ctx: on(userCtx, tx), input: { id: draftId } }),
+      ).rejects.toThrow(/changed after this draft was saved/);
+    });
+  });
+
+  test("an update that is not the newest one was deleted", async () => {
+    await withTestTransaction(async (tx) => {
+      const { report, draftId } = await draftAnUpdate(tx);
+      const first = await tx
+        .select({ id: statusReportUpdate.id })
+        .from(statusReportUpdate)
+        .where(eq(statusReportUpdate.statusReportId, report.id))
+        .orderBy(statusReportUpdate.id)
+        .get();
+      if (!first) throw new Error("expected an update");
+      await tx
+        .delete(statusReportUpdate)
+        .where(eq(statusReportUpdate.id, first.id));
+      expect(await isStale(tx, draftId)).toBe(true);
+    });
   });
 });
 

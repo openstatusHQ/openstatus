@@ -50,7 +50,7 @@ export async function updateStatusReport(args: {
   input: UpdateStatusReportInput;
 }): Promise<StatusReport> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:draft");
+  requireScope(ctx, "incidents:write");
   const input = UpdateStatusReportInput.parse(args.input);
   const actorUserId = tryGetActorUserId(ctx.actor);
 

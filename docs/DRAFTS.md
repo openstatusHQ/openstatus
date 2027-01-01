@@ -46,8 +46,8 @@ The return value says which: `{ state: "published", result }` or
 | Verb | Scope | What it does |
 | --- | --- | --- |
 | `listDrafts`, `getDraft` | `<group>:draft` | a draft is unpublished text, which `read` does not cover |
-| `updateDraft` | `<group>:draft` | replaces the stored input or the expiry; `subjectReviewed` restarts the stale check |
-| `discardDraft` | `<group>:draft` | discards it; nothing public existed |
+| `updateDraft` | `<group>:draft` | replaces the stored input or the expiry; `subjectReviewed` restarts the stale check; refused on another `version` than the one read |
+| `discardDraft` | `<group>:draft` | discards it; nothing public existed. `reason: "abandoned"` marks a surface's housekeeping, the sweep records `expired`, and neither counts as a person turning the draft down |
 | `publishDraft` | `<group>:write` | runs the verb as the publisher; an agent turn is refused |
 | `announceDraftForReview` | `<group>:draft` | posts a link to the review screen in an open incident's Slack channel; see below |
 | `sweepDrafts` | system | the `draft-sweep` cron in `apps/workflows` |
@@ -60,17 +60,19 @@ The scopes themselves are in `docs/SCOPES.md`.
   status and one of them runs the verb.
 - **Not expired.** Past `expiresAt` it is refused; `updateDraft` can extend
   it for seven more days. After that the sweep discards it.
-- **Not stale.** A draft of a verb that acts on an existing row records that
-  row's `updatedAt` (second resolution). If the row changed since, publishing
-  is refused until `updateDraft` is called with `subjectReviewed`: the
+- **Not stale.** A draft of a verb that acts on an existing row records a
+  fingerprint of it: a hash of the row, its updates and its components. Not
+  `updatedAt`, which has second resolution and misses a deleted update. If
+  the fingerprint differs at publish, publishing is refused until `updateDraft` is called with `subjectReviewed`: the
   reviewer was shown the change and says the draft still fits. An edit or a
   later expiry alone does not clear it; it takes `<group>:write`, and an
   agent turn cannot.
-- **The version that was read.** Every draft has a `version` that changes
-  with each edit. A surface sends the one it showed with `publishDraft`, and
-  a draft edited since is refused inside the publish transaction, so nobody
-  publishes text they did not see. The dashboard and Slack always send it;
-  for an API caller it is optional.
+- **The version that was read.** A draft's `revision` counts the edits of
+  its input, and `version` is that number as an opaque string. A surface
+  sends the one it showed with `publishDraft`, `updateDraft` and
+  `discardDraft`, and a write on another version is refused inside the
+  transaction: nobody publishes text they did not see, and no edit is lost.
+  The dashboard and Slack always send it; for an API caller it is optional.
 - **Still valid.** The stored input is parsed again with the verb's schema.
 - **Notify.** The drafter's `notify` is a suggestion; the publisher's choice
   replaces it. Nothing is sent when a draft is saved.
@@ -106,8 +108,11 @@ Publishing also writes the audit row and the events of the verb itself.
 
 ## Adding a draftable verb
 
-No migration, no change to the entity's readers, no new endpoint: the draft
-verbs, tools and RPC methods work for any registered verb.
+No migration and no change to the entity's readers: the draft verbs, tools
+and RPC methods work for any registered verb. The verb's own RPC and tool
+gain a `draft` flag and a draft in their result. A verb on a new entity type
+also needs a case in `loadSubjectFingerprint`, which fails to compile
+without it.
 
 1. Register it in `packages/services/src/draft/registry.ts` with
    `defineDraftable` and export `draftable(registration)`. Never rename a
@@ -116,13 +121,15 @@ verbs, tools and RPC methods work for any registered verb.
    rule `openstatus/services-draftable-through-wrapper` refuses an import of
    the verb's own file from anywhere else in the package; add the export's
    name to its `DRAFTABLE_EXPORTS`.
-3. Lower the verb's own `requireScope` to `<group>:draft` and update
-   `docs/SCOPES.md`: the wrapper has already decided that the call runs.
+3. Keep the verb's own `requireScope` at `<group>:write`: `draftable()`
+   stores the call for a lower scope, and a call that reaches the verb
+   another way is refused and publishes nothing.
 4. Add its row to the table above.
 5. Add a `describeDraftable("<verb>", …)` call to
-   `packages/services/src/draft/__tests__/draft.test.ts`. It runs the four
+   `packages/services/src/draft/__tests__/draft.test.ts`. It runs the five
    cases every verb must pass, which `check:drafts` requires by name:
    - a draft credential's call stores a draft and writes nothing public
+   - the verb itself refuses a draft credential
    - the draft can be edited
    - publishing produces the same rows and events as a direct call
    - a stale or expired draft is refused
@@ -136,4 +143,6 @@ Only `packages/services/src/draft` imports the `draft` table
 
 - Postmortems keep `status: draft | approved` on their own row and
   `approvePostmortem` keeps its rule.
-- The V1 REST routes require `write` and run the verbs directly.
+- The V1 REST routes do not call the draftable verbs and cannot save a draft.
+- A draft row keeps its verb's scope group, so a draft whose verb was removed
+  is still listed, read and discarded; it can no longer be edited or published.

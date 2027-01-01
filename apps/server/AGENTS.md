@@ -24,8 +24,11 @@ returns `{ state: "published", result }` or `{ state: "draft", draft }`, and
 every surface here answers both:
 
 - **RPC**: the method is in `RPC_DRAFT_SCOPED_METHODS`, so the interceptor
-  admits `:draft`; the service decides whether the call runs. The response
-  carries the draft when nothing was published.
+  admits `:draft`. The handler passes `draftFlag(rpcCtx, group, req.draft)`:
+  a credential without `write` must send `draft: true` and is refused
+  otherwise, because a typed client that expects the resource would read
+  nothing from a draft. The response carries the draft when nothing was
+  published.
 - **MCP**: the tool has `draft` set and its output is `draftableOutput(…)`.
   `publish_draft` is `agentTurn: false`: a credential may call it, the Slack
   and dashboard agents are never given it.
@@ -33,7 +36,7 @@ every surface here answers both:
   a draft, and the card (`draft-card.ts`) is that draft. Publish, Edit and
   Discard call the draft verbs as the person who clicked. The card is
   reconciled with the row at click time, not pushed when the draft changes
-  elsewhere: it stores the version it showed (`draftVersionOf`), and a
+  elsewhere: it stores the version it showed (the draft's `version`), and a
   Publish click on another version redraws the card instead of publishing.
   A draft a turn saved and showed no card for is discarded when the turn ends.
   A turn's `update_draft` redraws the card the draft has in that thread.

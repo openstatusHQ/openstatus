@@ -105,15 +105,28 @@ afterAll(async () => {
 });
 
 describe("DraftService", () => {
-  test("a draft token's write is stored; a write token publishes it", async () => {
+  test("a draft token asks for a draft by name; a write token publishes it", async () => {
     const drafter = await tokenWith(["incidents:draft"]);
     const reader = await tokenWith(["incidents:read"]);
     const writer = await tokenWith(["incidents:write"]);
 
-    const saved = await rpc(
+    // without `draft: true` a typed client would get no resource back: refused
+    const implicit = await rpc(
       REPORT,
       "CreateStatusReport",
       reportBody("rpc-draft-saved"),
+      drafter,
+    );
+    expect(implicit.status).toBe(403);
+    expect(implicit.json.message).toContain("draft: true");
+    expect(
+      (await rpc(DRAFT, "ListDrafts", {}, drafter)).json.drafts ?? [],
+    ).toEqual([]);
+
+    const saved = await rpc(
+      REPORT,
+      "CreateStatusReport",
+      { ...reportBody("rpc-draft-saved"), draft: true },
       drafter,
     );
     expect(saved.status).toBe(200);
@@ -142,9 +155,38 @@ describe("DraftService", () => {
     );
     expect(await reports()).toEqual([]);
 
-    const published = await rpc(DRAFT, "PublishDraft", { id }, writer);
+    // an edit on a version that is no longer the draft's is refused
+    const version: string = saved.json.draft.version;
+    const inputJson = JSON.stringify({
+      ...JSON.parse(saved.json.draft.inputJson),
+      message: "Edited before publishing.",
+    });
+    const edited = await rpc(
+      DRAFT,
+      "UpdateDraft",
+      { id, version, inputJson },
+      drafter,
+    );
+    expect(edited.status).toBe(200);
+    expect(edited.json.draft.version).not.toBe(version);
+    expect(
+      (await rpc(DRAFT, "UpdateDraft", { id, version, inputJson }, drafter))
+        .status,
+    ).toBe(400);
+    expect(
+      (await rpc(DRAFT, "PublishDraft", { id, version }, writer)).status,
+    ).toBe(400);
+
+    const published = await rpc(
+      DRAFT,
+      "PublishDraft",
+      { id, version: edited.json.draft.version, notify: false },
+      writer,
+    );
     expect(published.status).toBe(200);
     expect(published.json.draft.status).toBe("DRAFT_STATUS_PUBLISHED");
+    // proto3 JSON leaves a false bool out
+    expect(published.json.notified ?? false).toBe(false);
     expect((await reports()).map((r) => r.title)).toEqual(["rpc-draft-saved"]);
 
     // once: a conflict is `failed_precondition`, a 400 over Connect

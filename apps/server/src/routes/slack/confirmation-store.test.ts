@@ -194,6 +194,18 @@ describe("confirmation-store", () => {
           input: { statusReportId: 2 },
         }),
       );
+      // two maintenances in one thread are two cards, as two reports are
+      expect(
+        draftKey({
+          toolName: "add_maintenance_update",
+          input: { maintenanceId: 7 },
+        }),
+      ).not.toBe(
+        draftKey({
+          toolName: "add_maintenance_update",
+          input: { maintenanceId: 8 },
+        }),
+      );
       expect(draftKey({ toolName: "create_maintenance", input: {} })).toBe(
         "create_maintenance",
       );

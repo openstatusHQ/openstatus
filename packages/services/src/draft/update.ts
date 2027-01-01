@@ -14,7 +14,8 @@ import {
   emitDraftChanged,
   getDraftInWorkspace,
   getRegistration,
-  loadSubjectVersion,
+  assertVersion,
+  loadSubjectFingerprint,
   parseInput,
   toDraftView,
   toStoredInput,
@@ -53,6 +54,7 @@ export async function updateDraft(args: {
     if (row.status !== "pending") {
       throw new ConflictError(`Draft ${row.id} is already ${row.status}.`);
     }
+    assertVersion(row, input.version);
 
     const now = new Date();
     const values: Partial<typeof draft.$inferInsert> = {
@@ -70,20 +72,21 @@ export async function updateDraft(args: {
       const stored = toStoredInput(candidate);
       parseInput(registration, stored);
       values.input = stored;
+      values.revision = row.revision + 1;
     }
     if (subject !== null && row.subjectId !== null) {
-      const version = await loadSubjectVersion(
+      const fingerprint = await loadSubjectFingerprint(
         tx,
         ctx.workspace.id,
         subject.type,
         row.subjectId,
       );
-      if (version === null) {
+      if (fingerprint === null) {
         throw new ConflictError(
           `The ${subject.type.replace("_", " ")} this draft acts on was deleted. Discard the draft.`,
         );
       }
-      if (input.subjectReviewed) values.subjectUpdatedAt = version;
+      if (input.subjectReviewed) values.subjectFingerprint = fingerprint;
     }
     if (input.expiresAt !== undefined) {
       assertExpiresAt(input.expiresAt, row.createdAt, now);

@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import type { ScopeGroup } from "@openstatus/db/src/schema";
 import {
   ConcurrentUpdateError,
   LimitExceededError,
@@ -6,6 +7,7 @@ import {
   type ServiceContext,
   ServiceError,
 } from "@openstatus/services";
+import { holdsScope } from "@openstatus/services/auth";
 import { ZodError } from "zod";
 
 import { tb } from "@/libs/clients";
@@ -103,4 +105,24 @@ export function rethrowPlanLimit(
     throw new ConnectError(message, Code.PermissionDenied);
   }
   toConnectError(err);
+}
+
+/**
+ * The `draft` flag of a draftable RPC. A credential that may draft but not
+ * publish must send `draft: true`: a typed client (Terraform, the CLI) that
+ * expects the resource back would otherwise get a draft and read nothing.
+ */
+export function draftFlag(
+  rpcCtx: RpcContext,
+  group: ScopeGroup,
+  requested: boolean | undefined,
+): boolean {
+  if (requested === true) return true;
+  if (!holdsScope(toServiceCtx(rpcCtx), `${group}:write`)) {
+    throw new ConnectError(
+      `This credential holds ${group}:draft, not ${group}:write: it can save this change as a draft but not publish it. Send \`draft: true\`.`,
+      Code.PermissionDenied,
+    );
+  }
+  return false;
 }

@@ -8,7 +8,6 @@ import {
 import {
   type DraftView,
   discardDraft,
-  draftVersionOf,
   getDraft,
   publishDraft,
   updateDraft,
@@ -256,7 +255,7 @@ export async function processDraftCardClick(
     // The click approves what the card showed. A draft edited since, by an
     // agent turn, the dashboard or a credential, is shown first.
     const live = current.status === "pending" && !current.expired;
-    if (live && pending?.payload.draftVersion !== draftVersionOf(current)) {
+    if (live && pending?.payload.draftVersion !== current.version) {
       await showCurrentVersion({
         click,
         pending,
@@ -279,27 +278,43 @@ export async function processDraftCardClick(
         version: pending?.payload.draftVersion,
       },
     });
-    // The next draft of the same kind in this thread gets a card of its own.
-    await consume(parsed.pendingId);
-
-    const output = await tool.draft.published({
-      ctx,
-      result: published.result,
-      notified: published.notified,
-    });
-    await presentToolResult({
-      tool,
-      ctx,
-      input: pending?.payload.input ?? published.draft.input,
-      output,
-      notified: published.notified,
-      slack,
-      config,
-      teamId,
-      channelId,
-      messageTs,
-      threadTs: pending?.threadTs ?? click.message.thread_ts,
-    });
+    // Published. What follows only reports it: a failure here must not read
+    // as "try again", which would be a second publish of a settled draft.
+    try {
+      // The next draft of the same kind in this thread gets a card of its own.
+      await consume(parsed.pendingId);
+      const output = await tool.draft.published({
+        ctx,
+        result: published.result,
+        notified: published.notified,
+      });
+      await presentToolResult({
+        tool,
+        ctx,
+        input: pending?.payload.input ?? published.draft.input,
+        output,
+        notified: published.notified,
+        slack,
+        config,
+        teamId,
+        channelId,
+        messageTs,
+        threadTs: pending?.threadTs ?? click.message.thread_ts,
+      });
+    } catch (error) {
+      logger.error("slack draft published, card not updated", {
+        error,
+        draftId: parsed.draftId,
+      });
+      await slack.chat
+        .update({
+          channel: channelId,
+          ts: messageTs,
+          text: `:white_check_mark: Published by <@${click.user.id}>.`,
+          blocks: [],
+        })
+        .catch(() => undefined);
+    }
   } catch (error) {
     if (!(error instanceof ServiceError)) {
       logger.error("slack draft card click failed", {
@@ -336,15 +351,19 @@ function fieldLines(input: Record<string, unknown>): string {
     .join("\n");
 }
 
-/** The message and the field lines; the message is cut, never the fields. */
+const CUT = "… (cut here: read the rest in the dashboard before publishing)";
+
+/** The message and the field lines. Whatever is cut says so: nothing is publishable unseen. */
 function cardText(current: DraftView, title: string): string {
-  const fields = fieldLines(current.input).slice(0, CARD_TEXT_MAX / 2);
+  const all = fieldLines(current.input);
+  const fields =
+    all.length > CARD_TEXT_MAX / 2
+      ? `${all.slice(0, CARD_TEXT_MAX / 2)}${CUT}`
+      : all;
   const room = CARD_TEXT_MAX - title.length - fields.length;
   const text = current.summary?.text ?? "";
   const shown =
-    text.length > room
-      ? `${text.slice(0, Math.max(room, 0))}… (cut here: read the rest in the dashboard before publishing)`
-      : text;
+    text.length > room ? `${text.slice(0, Math.max(room, 0))}${CUT}` : text;
   return [shown, fields].filter(Boolean).join("\n\n");
 }
 
@@ -381,7 +400,7 @@ const cardPayload = (tool: AnyAgentTool, current: DraftView) => ({
   toolName: tool.name,
   input: current.input,
   draftId: current.id,
-  draftVersion: draftVersionOf(current),
+  draftVersion: current.version,
 });
 
 /** Redraws the card from the draft row and asks for the click again. */
@@ -461,6 +480,8 @@ type EditMeta = {
   pendingId: string;
   channelId: string;
   messageTs: string;
+  /** The draft's version when the form opened: saving over a later edit is refused. */
+  version?: string;
 };
 
 function readEditMeta(raw: string | undefined): EditMeta | undefined {
@@ -469,7 +490,8 @@ function readEditMeta(raw: string | undefined): EditMeta | undefined {
     return typeof meta.draftId === "number" &&
       typeof meta.pendingId === "string" &&
       typeof meta.channelId === "string" &&
-      typeof meta.messageTs === "string"
+      typeof meta.messageTs === "string" &&
+      (meta.version === undefined || typeof meta.version === "string")
       ? (meta as EditMeta)
       : undefined;
   } catch {
@@ -563,6 +585,7 @@ export async function openDraftEditModal(
         pendingId: parsed.pendingId,
         channelId: click.channel.id,
         messageTs: click.message.ts,
+        version: draft.version,
       },
       draft,
     );
@@ -617,7 +640,12 @@ export async function submitDraftEdit(
     const current = await getDraft({ ctx, input: { id: meta.draftId } });
     saved = await updateDraft({
       ctx,
-      input: { id: meta.draftId, input: { ...current.input, ...edits } },
+      input: {
+        id: meta.draftId,
+        // what the form was filled from, not what the row holds by now
+        version: meta.version,
+        input: { ...current.input, ...edits },
+      },
     });
   } catch (error) {
     if (!(error instanceof ServiceError)) throw error;

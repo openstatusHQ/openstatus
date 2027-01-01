@@ -111,6 +111,10 @@ message UpdateDraftRequest {
   // The resource the draft acts on changed after the draft was saved, and the
   // draft still fits it (optional). Restarts the stale check.
   optional bool subject_reviewed = 4;
+
+  // The version of the draft that was read (optional). The edit is refused
+  // when the draft was edited since, so no edit is lost.
+  optional string version = 5 [(buf.validate.field).string.max_len = 64];
 }
 
 // UpdateDraftResponse is the response containing the edited draft.
@@ -123,6 +127,10 @@ message UpdateDraftResponse {
 message DiscardDraftRequest {
   // ID of the draft to discard (required).
   string id = 1 [(buf.validate.field).string.min_len = 1];
+
+  // The version of the draft that was read (optional). The discard is refused
+  // when the draft was edited since.
+  optional string version = 2 [(buf.validate.field).string.max_len = 64];
 }
 
 // DiscardDraftResponse is the response containing the discarded draft.
@@ -139,10 +147,17 @@ message PublishDraftRequest {
   // The version of the draft that was read (optional). Publishing is refused
   // when the draft was edited since.
   optional string version = 2 [(buf.validate.field).string.max_len = 64];
+
+  // Whether to notify subscribers of the change (optional). Left out, the
+  // suggestion stored in the draft stands.
+  optional bool notify = 3;
 }
 
 // PublishDraftResponse is the response containing the published draft.
 message PublishDraftResponse {
   // The published draft. result_type and result_id name the resource it created.
   Draft draft = 1;
+
+  // Whether subscribers were notified of the change.
+  bool notified = 2;
 }

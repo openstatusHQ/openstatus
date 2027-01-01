@@ -9,7 +9,7 @@ import {
   type DraftView,
   discardRow,
   getDraftInWorkspace,
-  getRegistration,
+  assertVersion,
   toDraftView,
 } from "./internal";
 import { DiscardDraftInput } from "./schemas";
@@ -30,11 +30,13 @@ export async function discardDraft(args: {
 
   return withTransaction(ctx, async (tx) => {
     const row = await getDraftInWorkspace(tx, ctx.workspace.id, input.id);
-    requireGroupScope(ctx, getRegistration(row.verb).group, "draft");
+    // the stored group: a draft whose verb is gone can still be discarded
+    requireGroupScope(ctx, row.group, "draft");
     if (row.status !== "pending") {
       throw new ConflictError(`Draft ${row.id} is already ${row.status}.`);
     }
-    const discarded = await discardRow(tx, ctx, row, actorUserId);
+    assertVersion(row, input.version);
+    const discarded = await discardRow(tx, ctx, row, actorUserId, input.reason);
     return toDraftView(discarded);
   });
 }

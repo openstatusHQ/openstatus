@@ -130,6 +130,12 @@
             "title": "id",
             "minLength": 1,
             "description": "ID of the draft to discard (required)."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "title": "version",
+            "maxLength": 64,
+            "description": "The version of the draft that was read (optional). The discard is refused\n when the draft was edited since."
           }
         },
         "title": "DiscardDraftRequest",
@@ -365,6 +371,11 @@
             "title": "version",
             "maxLength": 64,
             "description": "The version of the draft that was read (optional). Publishing is refused\n when the draft was edited since."
+          },
+          "notify": {
+            "type": ["boolean", "null"],
+            "title": "notify",
+            "description": "Whether to notify subscribers of the change (optional). Left out, the\n suggestion stored in the draft stands."
           }
         },
         "title": "PublishDraftRequest",
@@ -378,6 +389,11 @@
             "title": "draft",
             "description": "The published draft. result_type and result_id name the resource it created.",
             "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+          },
+          "notified": {
+            "type": "boolean",
+            "title": "notified",
+            "description": "Whether subscribers were notified of the change."
           }
         },
         "title": "PublishDraftResponse",
@@ -409,6 +425,12 @@
             "type": ["boolean", "null"],
             "title": "subject_reviewed",
             "description": "The resource the draft acts on changed after the draft was saved, and the\n draft still fits it (optional). Restarts the stale check."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "title": "version",
+            "maxLength": 64,
+            "description": "The version of the draft that was read (optional). The edit is refused\n when the draft was edited since, so no edit is lost."
           }
         },
         "title": "UpdateDraftRequest",

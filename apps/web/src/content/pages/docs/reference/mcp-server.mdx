@@ -129,9 +129,9 @@ A report or a maintenance that is itself still a draft has no row yet, so it can
 |-----------------|----------|---------|
 | `list_drafts`   | `incidents:draft` | List drafts newest-first, pending ones by default. Filter by `statuses` (`pending` / `published` / `discarded`) or by the row a draft acts on (`subjectType` + `subjectId`). Paginated via `page` and `perPage`. |
 | `get_draft`     | `incidents:draft` | One draft with its stored `input`. |
-| `update_draft`  | `incidents:draft` | Replace a pending draft's stored `input` (read it with `get_draft` first and send all of it), or set `expiresAt`, at most 30 days after the draft was saved. Nothing becomes public. |
+| `update_draft`  | `incidents:draft` | Replace a pending draft's stored `input` (read it with `get_draft` first and send all of it), or set `expiresAt`, at most 30 days after the draft was saved. Pass the `version` you read and the edit is refused when someone edited the draft since. `subjectReviewed: true` confirms that the draft still fits a row that changed; it needs `incidents:write`. Nothing becomes public. |
 | `discard_draft` | `incidents:draft` | Discard a pending draft. |
-| `publish_draft` | `incidents:write` | Publish a pending draft: the change is made as the original call would have made it. `notify` overrides the notify choice stored in the draft. Fails when the draft has expired (24 hours by default, the start of the window for a maintenance) or when the row it acts on changed after the draft was saved. Not advertised to a `draft` credential. |
+| `publish_draft` | `incidents:write` | Publish a pending draft: the change is made as the original call would have made it. `notify` overrides the notify choice stored in the draft. Pass the `version` you read and it fails when the draft was edited since. Fails when the draft has expired (24 hours by default, the start of the window for a maintenance) or when the row it acts on changed after the draft was saved. Not advertised to a `draft` credential. |
 
 ### Incidents
 

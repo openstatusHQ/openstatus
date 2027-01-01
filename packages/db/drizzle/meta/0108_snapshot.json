@@ -9557,6 +9557,21 @@
           "notNull": true,
           "autoincrement": false
         },
+        "scope_group": {
+          "name": "scope_group",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
         "input": {
           "name": "input",
           "type": "text",
@@ -9578,9 +9593,9 @@
           "notNull": false,
           "autoincrement": false
         },
-        "subject_updated_at": {
-          "name": "subject_updated_at",
-          "type": "integer",
+        "subject_fingerprint": {
+          "name": "subject_fingerprint",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
