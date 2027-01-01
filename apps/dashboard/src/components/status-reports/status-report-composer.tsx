@@ -10,6 +10,7 @@ import { statusReportStatus } from "@openstatus/db/src/schema/status_reports/con
 import { Close, Components } from "@openstatus/icons";
 import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
+import { Button } from "@openstatus/ui/components/ui/button";
 import {
   Command,
   CommandEmpty,
@@ -144,10 +145,10 @@ export function StatusReportComposer({
     setIds(null);
   }
 
-  async function submit() {
+  async function submit(draft = false) {
     if (disabled) return;
-    const promise = publish.publish(
-      toCreateStatusReportUpdateInput({
+    const promise = publish.publish({
+      ...toCreateStatusReportUpdateInput({
         statusReportId: report.id,
         values: {
           status,
@@ -161,10 +162,12 @@ export function StatusReportComposer({
         },
         reportHasImpacts,
       }),
-    );
+      draft,
+    });
     toast.promise(promise, {
-      loading: "Publishing...",
-      success: "Update published",
+      loading: draft ? "Saving..." : "Publishing...",
+      success: (state) =>
+        state === "draft" ? "Saved as draft" : "Update published",
       error: (error) => errorMessage(error, "Failed to publish"),
     });
     await promise;
@@ -328,6 +331,14 @@ export function StatusReportComposer({
               pressed={notifyChecked}
               onPressedChange={setNotifyChecked}
             />
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => submit(true).catch(console.error)}
+            >
+              Save as draft
+            </Button>
             <ComposerSubmit
               label="Publish update"
               disabled={disabled}

@@ -104,7 +104,7 @@ test("a postmortem saved through tRPC is the user's, whatever the client says", 
   const draft = await api.incident.draftPostmortem({
     id: row.id,
     content: "## Summary",
-    // @ts-expect-error - not part of the input; the agent has its own route
+    // @ts-expect-error - not an input: the author is derived from the caller
     draftedBy: "agent",
   });
   expect(draft?.draftedBy).toBe("user");

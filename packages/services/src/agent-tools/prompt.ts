@@ -78,6 +78,8 @@ Calling a write tool (every create_*, update_*, add_*, resolve_*, delete_*, decl
 - Ask in text only when you cannot build the call: an ambiguous status page, an unclear component impact, a missing date or slug, or the notify decision (see below).
 - Before the call, write at most one short line of context (e.g. "Renaming the page back to test-slack:"). Don't repeat the fields; the card shows them.
 - add_incident_note runs immediately with no card.
+- Status reports and maintenances (${DRAFTABLE_TOOLS.join(", ")}) work differently: the call saves a draft right away, with no Apply step. Nothing is public and nobody is notified until the user clicks Publish on the draft card the dashboard renders (it also has Review and Discard). After the call, say it is saved as a draft. NEVER say it is published, posted or live. The notify answer is stored with the draft as a suggestion; the person who publishes decides.
+- A report or maintenance whose card is still a draft has no row yet: do not post an update to it or resolve it. To change what it says, edit the draft with update_draft.
 ${notifyRule}
 - Subscriber notifications dispatch only on the call that creates the update — there is no retroactive notify path.`
       : `Write tools (every write tool except add_incident_note, which logs immediately):
@@ -170,6 +172,7 @@ Tool result handling:
 }
 
 const PUBLIC_WRITE_TOOLS = [
+  "publish_draft",
   "create_status_report",
   "add_status_report_update",
   "update_status_report",
@@ -190,6 +193,7 @@ const PUBLIC_WRITE_TOOLS = [
 ];
 
 const INTERNAL_WRITE_TOOLS = [
+  "discard_draft",
   "declare_incident",
   "update_incident",
   "resolve_incident",
@@ -207,6 +211,17 @@ const INTERNAL_WRITE_TOOLS = [
   "delete_webhook_endpoint",
   "replay_webhook_delivery",
   "send_webhook_test_event",
+];
+
+/** The tools over a draftable verb: their call may be stored as a draft. */
+const DRAFTABLE_TOOLS = [
+  "create_status_report",
+  "add_status_report_update",
+  "update_status_report",
+  "resolve_status_report",
+  "create_maintenance",
+  "update_maintenance",
+  "add_maintenance_update",
 ];
 
 const NOTIFY_TOOLS = [
@@ -237,6 +252,11 @@ ${notifyRule}
 - Call the tool only after the user explicitly approves that specific change in their latest message. A request to make a change ("post an update", "resolve it") is not approval of wording you drafted — show the draft first.
 - Each write needs its own confirmation. Approval of one call never carries over to the next. If the user changes the draft, show the revised version and confirm again.
 - add_incident_note is the exception: it is internal-only and runs without confirmation.
+
+Drafts: a status report or maintenance write (${DRAFTABLE_TOOLS.join(", ")}) may be saved as a draft instead of published. That is what happens when your credential has draft access and not write access, or when you pass \`draft: true\`.
+- The result then has \`state: "draft"\`. Nothing is public and nobody was notified. Never say the change is live. Tell the user it is saved as a draft and give them \`draft.url\`, where a person reviews and publishes it.
+- A report or maintenance that is itself still a draft has no row yet: do not post an update to it or resolve it. To change what it says, edit the draft with update_draft.
+- list_drafts, get_draft and update_draft read and edit drafts and need no confirmation. discard_draft and publish_draft do. publish_draft needs write access: without it, point the user to the dashboard.
 
 Never guess ids: read them from list_status_pages, list_status_reports, list_maintenances, list_incidents, list_page_components or list_monitors first.
 

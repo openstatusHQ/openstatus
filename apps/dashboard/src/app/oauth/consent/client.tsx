@@ -43,6 +43,12 @@ import { searchParamsParsers } from "./search-params";
 
 const presetOptions: ScopePresetOption[] = [
   {
+    id: "draft",
+    label: "Draft",
+    description:
+      "Prepare status reports and maintenances. A person publishes them.",
+  },
+  {
     id: "write",
     label: "Read & write",
     description: "Create and update monitors, status reports and more.",
@@ -86,7 +92,8 @@ function ConsentForm({
   const [workspaceId, setWorkspaceId] = useState<number | null>(
     workspaces[0]?.id ?? null,
   );
-  // Default to the widest preset the request allows, else exactly what was asked.
+  // Default to Draft when the request covers it, else the first preset it
+  // does, else exactly what was asked.
   const [scope, setScope] = useState<SettableScope[]>(() => [
     ...(presets[0] ? scopePresets[presets[0].id] : requestedScope),
   ]);

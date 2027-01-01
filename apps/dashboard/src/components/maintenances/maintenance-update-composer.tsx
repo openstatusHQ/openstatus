@@ -2,6 +2,7 @@
 
 import type { RouterOutputs } from "@openstatus/api";
 import { Stack } from "@openstatus/ui/components/custom/stack";
+import { Button } from "@openstatus/ui/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -53,16 +54,18 @@ export function MaintenanceUpdateComposer({
     setNow(new Date());
   }
 
-  async function submit() {
+  async function submit(draft = false) {
     if (disabled) return;
     const promise = publish.publish({
       message: message.trim(),
       date: date ?? new Date(),
       notifySubscribers: notify,
+      draft,
     });
     toast.promise(promise, {
-      loading: "Publishing...",
-      success: "Update published",
+      loading: draft ? "Saving..." : "Publishing...",
+      success: (state) =>
+        state === "draft" ? "Saved as draft" : "Update published",
       error: (error) => errorMessage(error, "Failed to publish"),
     });
     await promise;
@@ -98,6 +101,14 @@ export function MaintenanceUpdateComposer({
               pressed={notifyChecked}
               onPressedChange={setNotifyChecked}
             />
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => submit(true).catch(console.error)}
+            >
+              Save as draft
+            </Button>
             <ComposerSubmit
               label="Publish update"
               disabled={disabled}

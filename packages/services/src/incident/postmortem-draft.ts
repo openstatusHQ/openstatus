@@ -342,12 +342,12 @@ Source note: ${transcriptNote}${channelSection}`;
   });
   const followed = playbook ? " Follows the team's postmortem playbook." : "";
   const content = `${body.trim()}\n\n---\n_Drafted by the openstatus agent.${followed} ${transcriptNote}_`;
+  // The model wrote this text, whoever pressed the button.
   return draftPostmortem({
-    ctx,
+    ctx: { ...ctx, via: "agent" },
     input: {
       id: incidentId,
       content,
-      draftedBy: "agent",
       sourceTranscript: transcript,
     },
   });

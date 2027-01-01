@@ -27,6 +27,7 @@ import { Tabs } from "@openstatus/ui/components/ui/tabs";
 import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
+import type { BaseSyntheticEvent } from "react";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -55,6 +56,10 @@ import {
   EmptyStateContainer,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
+import {
+  type SubmitIntent,
+  submitIntent,
+} from "@/components/drafts/submit-intent";
 import { ComponentImpactList } from "@/components/forms/status-report/component-impact-field";
 import { ImpactUptimeHint } from "@/components/status-pages/uptime-calculation";
 import { useTRPC } from "@/lib/trpc/client";
@@ -93,7 +98,8 @@ export function FormStatusReport({
   ...props
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
-  onSubmit: (values: FormValues) => Promise<void>;
+  /** `intent.draft` when the "Save as draft" button sent the form. */
+  onSubmit: (values: FormValues, intent: SubmitIntent) => Promise<void>;
   items: OptionListItem[];
 }) {
   const trpc = useTRPC();
@@ -126,12 +132,14 @@ export function FormStatusReport({
     setIsDirty(formIsDirty);
   }, [formIsDirty, setIsDirty]);
 
-  function submitAction(values: FormValues) {
+  function submitAction(values: FormValues, event?: BaseSyntheticEvent) {
     if (isPending) return;
+    // read now: the event is gone once the transition runs
+    const intent = submitIntent(event);
 
     startTransition(async () => {
       try {
-        const promise = onSubmit(values);
+        const promise = onSubmit(values, intent);
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",

@@ -1,4 +1,7 @@
 import { getLogger } from "@logtape/logtape";
+import type { ServiceContext } from "@openstatus/services";
+import { draftUrl } from "@openstatus/services/agent-tools";
+import { discardDraft } from "@openstatus/services/draft";
 import { getIncidentBySlackChannel } from "@openstatus/services/incident";
 import {
   missingSlackScopes,
@@ -43,6 +46,7 @@ import {
   store,
 } from "./confirmation-store";
 import type { PendingPayload } from "./confirmation-store";
+import { redrawThreadCard } from "./draft-card";
 import { homeIncidents, publishHomeView, publishLinkAccountView } from "./home";
 import { handleChannelGone, handlePinReaction } from "./incident-events";
 import { getStatusReportLink } from "./page-urls";
@@ -912,6 +916,33 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
       contextChannel,
     });
 
+    // A draft row is saved inside the tool call. One that ends the turn
+    // without a card would wait in the dashboard with nobody having seen it.
+    const savedDrafts: number[] = [];
+    let turnOver = false;
+    const discardSaved = (id: number) =>
+      discardDraft({
+        ctx: { workspace: resolved.workspace, actor },
+        // nobody was shown it: not a person turning the draft down
+        input: { id, reason: "abandoned" },
+      }).catch((error) =>
+        logger.warn("slack uncarded draft not discarded", {
+          error,
+          draftId: id,
+        }),
+      );
+    const discardUncarded = async (carded: ReadonlySet<number>) => {
+      for (const id of savedDrafts) {
+        if (!carded.has(id)) await discardSaved(id);
+      }
+    };
+    // A stopped or failed turn posts no card, and a tool call still running
+    // may save its draft after the turn was given up.
+    const abandonTurn = async () => {
+      turnOver = true;
+      await discardUncarded(new Set());
+    };
+
     const result = await runAgent(
       resolved.workspace,
       thread,
@@ -921,6 +952,10 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
       {
         events: reply.progress,
         signal: turn.signal,
+        onDraftSaved: (id) => {
+          if (turnOver) void discardSaved(id);
+          else savedDrafts.push(id);
+        },
         tools: { ...channelTools, ...linkTools },
         contextNote:
           [
@@ -934,7 +969,10 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
             .filter(Boolean)
             .join("\n\n") || undefined,
       },
-    );
+    ).catch(async (error: unknown) => {
+      await abandonTurn();
+      throw error;
+    });
 
     if (result.aborted) {
       logger.info("slack turn abandoned after stop", {
@@ -942,6 +980,7 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
         channel: event.channel,
         threadTs,
       });
+      await abandonTurn();
       await reply.stopped();
       return;
     }
@@ -971,6 +1010,34 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
       drafts.set(key, tr.result);
     }
     const firstDraft = drafts.values().next().value;
+    // update_draft runs without a card: the card the draft has in this thread
+    // is redrawn, after this turn's own cards, so it shows what Publish sends.
+    const redrawEdited = async () => {
+      for (const tr of result.toolResults) {
+        if (tr.toolName !== "update_draft") continue;
+        const edited = (tr.result as { id?: unknown } | null)?.id;
+        if (typeof edited !== "number") continue;
+        await redrawThreadCard({
+          ctx: { workspace: resolved.workspace, actor },
+          slack,
+          threadTs,
+          draftId: edited,
+        }).catch((error) =>
+          logger.warn("slack draft card not redrawn after update_draft", {
+            error,
+            draftId: edited,
+          }),
+        );
+      }
+    };
+    // the model corrected itself: its earlier draft of the same thing goes
+    await discardUncarded(
+      new Set(
+        [...drafts.values()].flatMap((d) =>
+          d.draftId !== undefined ? [d.draftId] : [],
+        ),
+      ),
+    );
 
     if (firstDraft) {
       for (const draft of drafts.values()) {
@@ -989,9 +1056,12 @@ async function processEvent(body: SlackEvent, config: SlackConfig) {
           resolved.workspace.id,
           teamId,
           draft,
+          { workspace: resolved.workspace, actor },
         );
       }
+      await redrawEdited();
     } else {
+      await redrawEdited();
       // No draft means no card. Distinguish a legitimate text answer from the
       // model drafting a change in prose and asking for permission instead of
       // calling the tool — the latter strands the user with nothing to click.
@@ -1486,6 +1556,7 @@ async function handleConfirmation(
   workspaceId: number,
   teamId: string,
   draft: SlackToolDraft,
+  ctx: ServiceContext,
 ) {
   const tool = getRegistryTool(draft.toolName);
   if (!tool) {
@@ -1499,8 +1570,22 @@ async function handleConfirmation(
   const payload: PendingPayload = {
     toolName: draft.toolName,
     input: draft.input,
+    ...(draft.draftId !== undefined ? { draftId: draft.draftId } : {}),
+    ...(draft.draftVersion !== undefined
+      ? { draftVersion: draft.draftVersion }
+      : {}),
   };
   const text = getConfirmationText({ tool, input: draft.displayInput });
+  const draftRow =
+    draft.draftId !== undefined
+      ? {
+          id: draft.draftId,
+          url: draftUrl(draft.draftId),
+          expiresAt: draft.draftExpiresAt
+            ? new Date(draft.draftExpiresAt)
+            : undefined,
+        }
+      : undefined;
 
   // findByThread + replace isn't atomic on its own — two concurrent
   // events on the same thread could both see `existing` and race on
@@ -1508,6 +1593,20 @@ async function handleConfirmation(
   // duplicate deliveries across instances, and Slack throttles per thread.
   const existing = await findByThread(threadTs, payload);
   if (existing) {
+    // The card now stands for the new draft row. The one it stood for would
+    // otherwise stay pending in the dashboard with no card to publish it from.
+    const superseded = existing.payload.draftId;
+    if (superseded !== undefined && superseded !== draft.draftId) {
+      await discardDraft({
+        ctx,
+        input: { id: superseded, reason: "abandoned" },
+      }).catch((error) =>
+        logger.warn("slack superseded draft not discarded", {
+          error,
+          draftId: superseded,
+        }),
+      );
+    }
     await replace(existing.id, payload);
 
     const blocks = await buildConfirmationBlocks({
@@ -1516,6 +1615,7 @@ async function handleConfirmation(
       input: draft.displayInput,
       changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
+      draft: draftRow,
     });
     await reply.send({ text, blocks });
     await slack.chat.update({
@@ -1545,6 +1645,7 @@ async function handleConfirmation(
       input: draft.displayInput,
       changeLines: draft.changeLines,
       resolvers: makeRefResolvers(workspaceId),
+      draft: draftRow,
     });
     await slack.chat.update({ channel, ts: messageTs, text, blocks });
   }

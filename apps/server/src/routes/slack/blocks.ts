@@ -131,6 +131,41 @@ export function cancelActionId(actionId: string): string {
   return `cancel_${actionId}`;
 }
 
+/**
+ * A draft's card (docs/DRAFTS.md). Its buttons carry the draft's id, so the
+ * card works for as long as the row does, and the pending action's id, which
+ * holds what the card shows.
+ */
+export type DraftCardKind = "publish" | "notify" | "edit" | "discard";
+
+const DRAFT_ACTION = /^draft_(publish|notify|edit|discard)_(\d+)_(.+)$/;
+
+export function draftCardActionId(
+  kind: DraftCardKind,
+  draftId: number,
+  pendingId: string,
+): string {
+  return `draft_${kind}_${draftId}_${pendingId}`;
+}
+
+export type ParsedDraftCardAction = {
+  kind: DraftCardKind;
+  draftId: number;
+  pendingId: string;
+};
+
+export function parseDraftCardActionId(
+  actionId: string,
+): ParsedDraftCardAction | undefined {
+  const match = DRAFT_ACTION.exec(actionId);
+  if (!match) return undefined;
+  return {
+    kind: match[1] as DraftCardKind,
+    draftId: Number(match[2]),
+    pendingId: match[3],
+  };
+}
+
 export type ParsedActionId =
   | { kind: "approve"; flag: false; pendingId: string }
   | { kind: "approve"; flag: true; pendingId: string }
@@ -300,6 +335,11 @@ export async function buildConfirmationBlocks(args: {
   /** Replace the summary's lines; see `ApprovalMeta.summarizeChange`. */
   changeLines?: SummaryLine[];
   resolvers?: RefResolvers;
+  /**
+   * The draft row the card stands for. Its buttons publish, edit or discard
+   * that row, for any linked member, in place of Approve and Cancel.
+   */
+  draft?: { id: number; url: string; expiresAt?: Date };
 }): Promise<Block[]> {
   const { actionId, tool, input, resolvers } = args;
   if (!tool.approval) {
@@ -320,6 +360,104 @@ export async function buildConfirmationBlocks(args: {
     .filter((l) => l !== null)
     .join("\n");
 
+  const buttons: ButtonElement[] = args.draft
+    ? draftButtons(args.draft.id, actionId, flag)
+    : approvalButtons(actionId, flag);
+
+  const blocks: Block[] = [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*${escapeText(summary.title)}*\n\n${lines}`,
+      },
+    },
+  ];
+  const context: string[] = [];
+  if (report?.url) {
+    context.push(`<${escapeLinkUrl(report.url)}|View report>`);
+  }
+  if (args.draft) {
+    context.push(
+      args.draft.expiresAt
+        ? `Draft · nothing is public yet · publish before <!date^${Math.floor(args.draft.expiresAt.getTime() / 1000)}^{date_short_pretty} {time}|${args.draft.expiresAt.toISOString()}>`
+        : "Draft · nothing is public yet",
+      `<${escapeLinkUrl(args.draft.url)}|Open in dashboard>`,
+    );
+  }
+  if (context.length > 0) {
+    blocks.push({
+      type: "context",
+      elements: [{ type: "mrkdwn", text: context.join("  ·  ") }],
+    });
+  }
+  blocks.push({ type: "divider" }, { type: "actions", elements: buttons });
+  return blocks;
+}
+
+/**
+ * A draft's card from the row alone, for when what the first card showed is
+ * no longer stored: the title and text every draft has, and the same buttons.
+ */
+export function buildPlainDraftBlocks(args: {
+  pendingId: string;
+  title: string;
+  text: string;
+  draft: { id: number; url: string; expiresAt?: Date };
+  flag?: ExtraFlag;
+}): Block[] {
+  return [
+    {
+      type: "section",
+      text: {
+        type: "mrkdwn",
+        text: `*${escapeText(args.title)}*\n\n${escapeText(args.text)}`,
+      },
+    },
+    {
+      type: "context",
+      elements: [
+        {
+          type: "mrkdwn",
+          text: `Draft · nothing is public yet  ·  <${escapeLinkUrl(args.draft.url)}|Open in dashboard>`,
+        },
+      ],
+    },
+    { type: "divider" },
+    {
+      type: "actions",
+      elements: draftButtons(args.draft.id, args.pendingId, args.flag),
+    },
+  ];
+}
+
+function draftButtons(
+  draftId: number,
+  pendingId: string,
+  flag: ExtraFlag | undefined,
+): ButtonElement[] {
+  const button = (
+    kind: DraftCardKind,
+    text: string,
+    style?: "primary" | "danger",
+  ): ButtonElement => ({
+    type: "button",
+    text: { type: "plain_text", text, emoji: true },
+    action_id: draftCardActionId(kind, draftId, pendingId),
+    ...(style ? { style } : {}),
+  });
+  return [
+    button("publish", "Publish", "primary"),
+    ...(flag ? [button("notify", `Publish & ${flag.label}`, "primary")] : []),
+    button("edit", "Edit"),
+    button("discard", "Discard", "danger"),
+  ];
+}
+
+function approvalButtons(
+  actionId: string,
+  flag: ExtraFlag | undefined,
+): ButtonElement[] {
   const buttons: ButtonElement[] = [
     {
       type: "button",
@@ -346,26 +484,7 @@ export async function buildConfirmationBlocks(args: {
     action_id: cancelActionId(actionId),
     style: "danger",
   });
-
-  const blocks: Block[] = [
-    {
-      type: "section",
-      text: {
-        type: "mrkdwn",
-        text: `*${escapeText(summary.title)}*\n\n${lines}`,
-      },
-    },
-  ];
-  if (report?.url) {
-    blocks.push({
-      type: "context",
-      elements: [
-        { type: "mrkdwn", text: `<${escapeLinkUrl(report.url)}|View report>` },
-      ],
-    });
-  }
-  blocks.push({ type: "divider" }, { type: "actions", elements: buttons });
-  return blocks;
+  return buttons;
 }
 
 export function getConfirmationText(args: {

@@ -29,6 +29,7 @@ import {
   FormSheetSection,
 } from "@/components/content/form/sheet-parts";
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
+import { SaveAsDraftButton } from "@/components/drafts/submit-intent";
 import { FormMaintenance } from "@/components/forms/maintenance/form";
 import { toComponentOptions } from "@/data/page-components.client";
 import { useControllableOpen } from "@/hooks/use-controllable-open";
@@ -81,6 +82,11 @@ export function FormSheetMaintenanceCreate({
   const createMaintenanceMutation = useMutation(
     trpc.maintenance.new.mutationOptions({
       onSuccess: (maintenance) => {
+        // a draft is not public: there is nothing to notify about yet
+        if (maintenance.state === "draft") {
+          queryClient.invalidateQueries({ queryKey: trpc.draft.pathKey() });
+          return;
+        }
         if (maintenance.notifySubscribers) {
           sendMaintenanceUpdateMutation.mutate({
             id: maintenance.initialUpdateId,
@@ -138,7 +144,7 @@ export function FormSheetMaintenanceCreate({
                 page?.pageComponents ?? [],
                 page?.pageComponentGroups ?? [],
               )}
-              onSubmit={async (values) => {
+              onSubmit={async (values, intent) => {
                 await createMaintenanceMutation.mutateAsync({
                   pageId,
                   title: values.title,
@@ -147,6 +153,7 @@ export function FormSheetMaintenanceCreate({
                   endDate: values.endDate,
                   pageComponents: values.pageComponents,
                   notifySubscribers: values.notifySubscribers,
+                  draft: intent.draft,
                 });
                 setOpen(false);
               }}
@@ -162,6 +169,10 @@ export function FormSheetMaintenanceCreate({
           </FormSheetEmpty>
         )}
         <FormSheetFooter>
+          <SaveAsDraftButton
+            form="maintenance-form"
+            disabled={pageId === undefined}
+          />
           <Button
             type="submit"
             form="maintenance-form"

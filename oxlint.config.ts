@@ -321,6 +321,8 @@ export default defineConfig({
       rules: {
         "openstatus/services-mutation-guards": "error",
         "openstatus/services-audit-on-tx": "error",
+        // The scope, agent and workspace rules live in the wrapper.
+        "openstatus/services-draftable-through-wrapper": "error",
         // Group from the folder; non-group folders are skipped by the rule.
         "openstatus/services-scope-matches-folder": "error",
         // The package stays Edge-safe by design.
@@ -452,6 +454,13 @@ export default defineConfig({
         "openstatus/ui-no-raw-html": "error",
         "openstatus/ui-no-style-props": "error",
         "openstatus/ui-no-class-helpers": "error",
+      },
+    },
+    {
+      // No reader joins the draft table; the rule skips its two owners.
+      files: ["packages/**/*.{ts,tsx}", "apps/**/*.{ts,tsx}"],
+      rules: {
+        "openstatus/draft-table-stays-in-draft-services": "error",
       },
     },
     {

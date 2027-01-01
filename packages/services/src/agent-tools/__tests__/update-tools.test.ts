@@ -19,7 +19,8 @@ describe("update agent tools", () => {
     expect(agentTools.update_page_component.scope).toBe("pages:write");
     expect(agentTools.create_component_group.scope).toBe("pages:write");
     expect(agentTools.update_component_group.scope).toBe("pages:write");
-    expect(agentTools.update_maintenance.scope).toBe("incidents:write");
+    // draftable: a draft credential's call is stored for review
+    expect(agentTools.update_maintenance.scope).toBe("incidents:draft");
     expect(agentTools.get_maintenance.scope).toBe("incidents:read");
     expect(agentTools.get_maintenance.destructive).toBe(false);
     for (const t of updateTools) {

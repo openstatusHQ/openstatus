@@ -122,6 +122,334 @@
         "additionalProperties": true,
         "description": "Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details."
       },
+      "openstatus.draft.v1.DiscardDraftRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the draft to discard (required)."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "title": "version",
+            "maxLength": 64,
+            "description": "The version of the draft that was read (optional). The discard is refused\n when the draft was edited since."
+          }
+        },
+        "title": "DiscardDraftRequest",
+        "additionalProperties": false,
+        "description": "DiscardDraftRequest is the request to discard a pending draft."
+      },
+      "openstatus.draft.v1.DiscardDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "description": "The discarded draft.",
+            "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+          }
+        },
+        "title": "DiscardDraftResponse",
+        "additionalProperties": false,
+        "description": "DiscardDraftResponse is the response containing the discarded draft."
+      },
+      "openstatus.draft.v1.Draft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "description": "Unique identifier for the draft."
+          },
+          "verb": {
+            "type": "string",
+            "title": "verb",
+            "description": "The change the draft holds, e.g. \"statusReport.create\"."
+          },
+          "status": {
+            "title": "status",
+            "description": "Where the draft is in its life.",
+            "$ref": "#/components/schemas/openstatus.draft.v1.DraftStatus"
+          },
+          "expired": {
+            "type": "boolean",
+            "title": "expired",
+            "description": "True for a pending draft past expires_at: it can no longer be published."
+          },
+          "title": {
+            "type": "string",
+            "title": "title",
+            "description": "Short title of the change, from its input."
+          },
+          "text": {
+            "type": "string",
+            "title": "text",
+            "description": "Text of the change, from its input: the message visitors would read."
+          },
+          "inputJson": {
+            "type": "string",
+            "title": "input_json",
+            "description": "The stored input of the change as a JSON object, in the shape of the\n request that created the draft."
+          },
+          "subjectType": {
+            "type": ["string", "null"],
+            "title": "subject_type",
+            "description": "Kind of the existing resource the draft acts on (\"status_report\" or\n \"maintenance\"). Empty for a draft that creates one."
+          },
+          "subjectId": {
+            "type": ["string", "null"],
+            "title": "subject_id",
+            "description": "ID of the existing resource the draft acts on."
+          },
+          "draftedBy": {
+            "type": "string",
+            "title": "drafted_by",
+            "description": "\"agent\" when an agent or a credential saved it, \"user\" for a person."
+          },
+          "expiresAt": {
+            "type": "string",
+            "title": "expires_at",
+            "description": "Until when the draft may be published (RFC 3339 format)."
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "title": "published_at",
+            "description": "When the draft was published (RFC 3339 format)."
+          },
+          "resultType": {
+            "type": ["string", "null"],
+            "title": "result_type",
+            "description": "Kind of the resource created when the draft was published."
+          },
+          "resultId": {
+            "type": ["string", "null"],
+            "title": "result_id",
+            "description": "ID of the resource created when the draft was published."
+          },
+          "url": {
+            "type": "string",
+            "title": "url",
+            "description": "Where a member reviews, edits and publishes the draft in the dashboard."
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "created_at",
+            "description": "Timestamp when the draft was saved (RFC 3339 format)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "updated_at",
+            "description": "Timestamp when the draft was last changed (RFC 3339 format)."
+          },
+          "version": {
+            "type": "string",
+            "title": "version",
+            "description": "Names this version of the draft; it changes with every edit. Send it to\n PublishDraft to publish only what was read."
+          }
+        },
+        "title": "Draft",
+        "additionalProperties": false,
+        "description": "Draft is a stored change to a status report or a maintenance. Nothing it\n holds is public until it is published."
+      },
+      "openstatus.draft.v1.DraftStatus": {
+        "type": "string",
+        "title": "DraftStatus",
+        "enum": [
+          "DRAFT_STATUS_UNSPECIFIED",
+          "DRAFT_STATUS_PENDING",
+          "DRAFT_STATUS_PUBLISHED",
+          "DRAFT_STATUS_DISCARDED"
+        ],
+        "description": "DraftStatus is where a draft is in its life."
+      },
+      "openstatus.draft.v1.GetDraftRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "examples": ["42"],
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the draft to retrieve (required)."
+          }
+        },
+        "title": "GetDraftRequest",
+        "additionalProperties": false,
+        "description": "GetDraftRequest is the request to get a draft."
+      },
+      "openstatus.draft.v1.GetDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "description": "The requested draft.",
+            "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+          }
+        },
+        "title": "GetDraftResponse",
+        "additionalProperties": false,
+        "description": "GetDraftResponse is the response containing a draft."
+      },
+      "openstatus.draft.v1.ListDraftsRequest": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": ["integer", "null"],
+            "title": "limit",
+            "maximum": 100,
+            "minimum": 1,
+            "format": "int32",
+            "description": "Maximum number of drafts to return (1-100, defaults to 50)."
+          },
+          "offset": {
+            "type": ["integer", "null"],
+            "title": "offset",
+            "minimum": 0,
+            "format": "int32",
+            "description": "Number of drafts to skip for pagination (defaults to 0)."
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.draft.v1.DraftStatus"
+            },
+            "title": "statuses",
+            "maxItems": 3,
+            "description": "Statuses to include. Defaults to pending drafts only."
+          },
+          "subjectType": {
+            "type": ["string", "null"],
+            "title": "subject_type",
+            "enum": ["status_report", "maintenance"],
+            "description": "Only drafts that act on this kind of resource (\"status_report\" or \"maintenance\")."
+          },
+          "subjectId": {
+            "type": ["string", "null"],
+            "title": "subject_id",
+            "description": "Only drafts that act on the resource with this ID."
+          }
+        },
+        "title": "ListDraftsRequest",
+        "additionalProperties": false,
+        "description": "ListDraftsRequest is the request to list drafts."
+      },
+      "openstatus.draft.v1.ListDraftsResponse": {
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+            },
+            "title": "drafts",
+            "description": "The drafts, newest first."
+          },
+          "totalSize": {
+            "type": "integer",
+            "title": "total_size",
+            "format": "int32",
+            "description": "Total number of drafts matching the filter."
+          }
+        },
+        "title": "ListDraftsResponse",
+        "additionalProperties": false,
+        "description": "ListDraftsResponse is the response containing drafts."
+      },
+      "openstatus.draft.v1.PublishDraftRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the draft to publish (required)."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "title": "version",
+            "maxLength": 64,
+            "description": "The version of the draft that was read (optional). Publishing is refused\n when the draft was edited since."
+          },
+          "notify": {
+            "type": ["boolean", "null"],
+            "title": "notify",
+            "description": "Whether to notify subscribers of the change (optional). Left out, the\n suggestion stored in the draft stands."
+          }
+        },
+        "title": "PublishDraftRequest",
+        "additionalProperties": false,
+        "description": "PublishDraftRequest is the request to publish a pending draft."
+      },
+      "openstatus.draft.v1.PublishDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "description": "The published draft. result_type and result_id name the resource it created.",
+            "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+          },
+          "notified": {
+            "type": "boolean",
+            "title": "notified",
+            "description": "Whether subscribers were notified of the change."
+          }
+        },
+        "title": "PublishDraftResponse",
+        "additionalProperties": false,
+        "description": "PublishDraftResponse is the response containing the published draft."
+      },
+      "openstatus.draft.v1.UpdateDraftRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "id",
+            "minLength": 1,
+            "description": "ID of the draft to edit (required)."
+          },
+          "inputJson": {
+            "type": ["string", "null"],
+            "title": "input_json",
+            "maxLength": 100000,
+            "description": "Replaces the stored input: a JSON object in the shape of Draft.input_json.\n It is checked against the change the draft holds."
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "title": "expires_at",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$",
+            "description": "Sets the expiry (RFC 3339 format): in the future, and at most 30 days\n after the draft was saved."
+          },
+          "subjectReviewed": {
+            "type": ["boolean", "null"],
+            "title": "subject_reviewed",
+            "description": "The resource the draft acts on changed after the draft was saved, and the\n draft still fits it (optional). Restarts the stale check."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "title": "version",
+            "maxLength": 64,
+            "description": "The version of the draft that was read (optional). The edit is refused\n when the draft was edited since, so no edit is lost."
+          }
+        },
+        "title": "UpdateDraftRequest",
+        "additionalProperties": false,
+        "description": "UpdateDraftRequest is the request to edit a pending draft."
+      },
+      "openstatus.draft.v1.UpdateDraftResponse": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "title": "draft",
+            "description": "The edited draft.",
+            "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+          }
+        },
+        "title": "UpdateDraftResponse",
+        "additionalProperties": false,
+        "description": "UpdateDraftResponse is the response containing the edited draft."
+      },
       "openstatus.environment_variable.v1.CreateEnvironmentVariableRequest": {
         "type": "object",
         "properties": {
@@ -1457,6 +1785,11 @@
             "type": ["boolean", "null"],
             "title": "notify",
             "description": "Whether to notify subscribers about this update."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "AddMaintenanceUpdateRequest",
@@ -1470,6 +1803,18 @@
             "title": "maintenance_update",
             "description": "The created update.",
             "$ref": "#/components/schemas/openstatus.maintenance.v1.MaintenanceUpdate"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "AddMaintenanceUpdateResponse",
@@ -1525,6 +1870,11 @@
             "type": ["boolean", "null"],
             "title": "notify",
             "description": "Whether to notify subscribers about this maintenance (optional, defaults to false)."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "CreateMaintenanceRequest",
@@ -1538,6 +1888,18 @@
             "title": "maintenance",
             "description": "The created maintenance.",
             "$ref": "#/components/schemas/openstatus.maintenance.v1.Maintenance"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "CreateMaintenanceResponse",
@@ -1884,6 +2246,11 @@
             "type": ["boolean", "null"],
             "title": "update_page_component_ids",
             "description": "Set to true to update page component associations.\n When true, page_component_ids replaces the existing list (empty clears all).\n When false or unset, page_component_ids is ignored and existing associations are preserved."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "UpdateMaintenanceRequest",
@@ -1897,6 +2264,18 @@
             "title": "maintenance",
             "description": "The updated maintenance.",
             "$ref": "#/components/schemas/openstatus.maintenance.v1.Maintenance"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "UpdateMaintenanceResponse",
@@ -7843,6 +8222,11 @@
             },
             "title": "component_impacts",
             "description": "Per-component impacts this update sets (optional). Components named here\n are added to the report's affected set; omitted components keep their\n prior impact."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "AddStatusReportUpdateRequest",
@@ -7856,6 +8240,18 @@
             "title": "status_report",
             "description": "The updated status report with the new update included.",
             "$ref": "#/components/schemas/openstatus.status_report.v1.StatusReport"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "AddStatusReportUpdateResponse",
@@ -7943,6 +8339,11 @@
             "title": "incident_id",
             "minLength": 1,
             "description": "ID of an incident to link the report to (optional). Linked in the same\n step: a closed incident, or one already linked to a report, fails the create."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "CreateStatusReportRequest",
@@ -7956,6 +8357,18 @@
             "title": "status_report",
             "description": "The created status report.",
             "$ref": "#/components/schemas/openstatus.status_report.v1.StatusReport"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "CreateStatusReportResponse",
@@ -8287,6 +8700,11 @@
             "type": ["boolean", "null"],
             "title": "update_page_component_ids",
             "description": "Set to true to update page component associations.\n When true, page_component_ids replaces the existing list (empty clears all).\n When false or unset, page_component_ids is ignored and existing associations are preserved."
+          },
+          "draft": {
+            "type": ["boolean", "null"],
+            "title": "draft",
+            "description": "Save the change as a draft for review instead of making it (optional).\n Nothing is public until the draft is published. A token with the draft\n scope and not the write scope always saves a draft."
           }
         },
         "title": "UpdateStatusReportRequest",
@@ -8300,6 +8718,18 @@
             "title": "status_report",
             "description": "The updated status report.",
             "$ref": "#/components/schemas/openstatus.status_report.v1.StatusReport"
+          },
+          "draft": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/openstatus.draft.v1.Draft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "draft",
+            "description": "Set instead of the resource when the change was saved as a draft."
           }
         },
         "title": "UpdateStatusReportResponse",
@@ -8989,11 +9419,318 @@
       "description": "Health check endpoint for load balancer probes. No authentication required."
     },
     {
+      "name": "DraftService",
+      "description": "DraftService manages drafts: changes to status reports and maintenances that\n are stored for review and are not public until they are published. A draft\n is created by the request that would have made the change: one sent with\n draft set, or with a token that holds the draft scope and not the write\n scope. One service covers every kind of draft."
+    },
+    {
       "name": "PrivateLocationService",
       "description": "PrivateLocationService provides CRUD operations for private locations —\n self-hosted checker agents that run monitors from your own network."
     }
   ],
   "paths": {
+    "/rpc/openstatus.draft.v1.DraftService/DiscardDraft": {
+      "post": {
+        "tags": ["DraftService"],
+        "summary": "DiscardDraft",
+        "description": "DiscardDraft discards a pending draft.",
+        "operationId": "DraftService_DiscardDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.draft.v1.DiscardDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.DiscardDraftResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.draft.v1.DraftService/GetDraft": {
+      "get": {
+        "tags": ["DraftService"],
+        "summary": "GetDraft",
+        "description": "GetDraft retrieves a draft.",
+        "operationId": "DraftService_GetDraft.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.GetDraftRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.GetDraftResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["DraftService"],
+        "summary": "GetDraft",
+        "description": "GetDraft retrieves a draft.",
+        "operationId": "DraftService_GetDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.draft.v1.GetDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.GetDraftResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.draft.v1.DraftService/ListDrafts": {
+      "get": {
+        "tags": ["DraftService"],
+        "summary": "ListDrafts",
+        "description": "ListDrafts returns the workspace's drafts, newest first.",
+        "operationId": "DraftService_ListDrafts.get",
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.ListDraftsRequest"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.ListDraftsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["DraftService"],
+        "summary": "ListDrafts",
+        "description": "ListDrafts returns the workspace's drafts, newest first.",
+        "operationId": "DraftService_ListDrafts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.draft.v1.ListDraftsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.ListDraftsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.draft.v1.DraftService/PublishDraft": {
+      "post": {
+        "tags": ["DraftService"],
+        "summary": "PublishDraft",
+        "description": "PublishDraft makes the change a pending draft holds, as if the request had\n just been sent. It requires the write scope; a token with the draft scope\n is refused. It fails when the draft has expired or when the resource it\n acts on changed after the draft was saved.",
+        "operationId": "DraftService_PublishDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.draft.v1.PublishDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.PublishDraftResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rpc/openstatus.draft.v1.DraftService/UpdateDraft": {
+      "post": {
+        "tags": ["DraftService"],
+        "summary": "UpdateDraft",
+        "description": "UpdateDraft replaces the stored input of a pending draft, or sets its expiry.",
+        "operationId": "DraftService_UpdateDraft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/openstatus.draft.v1.UpdateDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openstatus.draft.v1.UpdateDraftResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/connect.error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/rpc/openstatus.environment_variable.v1.EnvironmentVariableService/CreateEnvironmentVariable": {
       "post": {
         "tags": ["EnvironmentVariableService"],

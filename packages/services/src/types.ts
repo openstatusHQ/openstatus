@@ -24,6 +24,13 @@ export type { Page, PageComponent } from "@openstatus/db/src/schema";
 
 export type { Maintenance, MaintenanceUpdate } from "@openstatus/db/src/schema";
 
+export type {
+  Draft,
+  DraftAuthor,
+  DraftEntityType,
+  DraftStatus,
+} from "@openstatus/db/src/schema";
+
 export type { MonitorIncident, Monitor } from "@openstatus/db/src/schema";
 
 export type {

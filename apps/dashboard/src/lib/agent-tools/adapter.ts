@@ -20,6 +20,11 @@ import { type Tool, tool } from "ai";
  * and `execute` is never invoked. This replaces the older "omit
  * `execute` + custom `/api/chat/confirm`" pattern, which forced us to
  * reinvent cancel semantics in user-land.
+ *
+ * A tool over a draftable verb (`t.draft`) needs no approval: in an agent
+ * turn its `run` stores a draft, which publishes nothing, and the draft card
+ * is where the user decides. A tool marked `agentTurn: false` (publishing a
+ * draft) is left out: that click is the user's.
  */
 export function toAiSdkTools(
   registry: AgentToolRegistry,
@@ -29,6 +34,7 @@ export function toAiSdkTools(
   for (const name in registry) {
     const t = registry[name];
     if (!t || !isAgentToolAvailable(t, ctx.workspace)) continue;
+    if (t.agentTurn === false) continue;
     out[name] = toolToAiSdkTool(t, ctx);
   }
   return out;
@@ -38,7 +44,7 @@ function toolToAiSdkTool(t: AnyAgentTool, ctx: ServiceContext): Tool {
   return tool({
     description: t.description,
     inputSchema: t.inputSchema,
-    needsApproval: t.destructive,
+    needsApproval: t.destructive && !t.draft,
     execute: async (input: unknown) => {
       return t.run({ ctx, input: t.inputSchema.parse(input) });
     },

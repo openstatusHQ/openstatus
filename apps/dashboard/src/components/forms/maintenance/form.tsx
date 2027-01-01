@@ -21,6 +21,7 @@ import { Textarea } from "@openstatus/ui/components/ui/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { isTRPCClientError } from "@trpc/client";
 import { addDays } from "date-fns";
+import type { BaseSyntheticEvent } from "react";
 import React, { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -45,6 +46,10 @@ import {
   EmptyStateContainer,
   EmptyStateTitle,
 } from "@/components/content/layout/empty-state";
+import {
+  type SubmitIntent,
+  submitIntent,
+} from "@/components/drafts/submit-intent";
 import { useTRPC } from "@/lib/trpc/client";
 
 const schema = z
@@ -72,7 +77,8 @@ export function FormMaintenance({
 }: Omit<React.ComponentProps<"form">, "onSubmit"> & {
   defaultValues?: FormValues;
   items: OptionListItem[];
-  onSubmit: (values: FormValues) => Promise<void>;
+  /** `intent.draft` when the "Save as draft" button sent the form. */
+  onSubmit: (values: FormValues, intent: SubmitIntent) => Promise<void>;
 }) {
   const trpc = useTRPC();
   const { data: workspace } = useQuery(trpc.workspace.get.queryOptions());
@@ -99,12 +105,14 @@ export function FormMaintenance({
     setIsDirty(formIsDirty);
   }, [formIsDirty, setIsDirty]);
 
-  function submitAction(values: FormValues) {
+  function submitAction(values: FormValues, event?: BaseSyntheticEvent) {
     if (isPending) return;
+    // read now: the event is gone once the transition runs
+    const intent = submitIntent(event);
 
     startTransition(async () => {
       try {
-        const promise = onSubmit(values);
+        const promise = onSubmit(values, intent);
         toast.promise(promise, {
           loading: "Saving...",
           success: () => "Saved",

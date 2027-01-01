@@ -944,7 +944,7 @@
             "type": "string",
             "nullable": true,
             "format": "date-time",
-            "default": "2026-12-10T19:32:42.547Z",
+            "default": "2026-12-31T13:35:53.007Z",
             "description": "The date of the update in ISO8601 format"
           },
           "message": {
@@ -1168,16 +1168,22 @@
               "type": "string",
               "enum": [
                 "read",
+                "draft",
                 "write",
                 "monitors:read",
+                "monitors:draft",
                 "monitors:write",
                 "pages:read",
+                "pages:draft",
                 "pages:write",
                 "incidents:read",
+                "incidents:draft",
                 "incidents:write",
                 "notifications:read",
+                "notifications:draft",
                 "notifications:write",
                 "subscribers:read",
+                "subscribers:draft",
                 "subscribers:write"
               ]
             },
@@ -6787,7 +6793,7 @@
                     "type": "string",
                     "nullable": true,
                     "format": "date-time",
-                    "default": "2026-12-10T19:32:42.546Z",
+                    "default": "2026-12-31T13:35:53.007Z",
                     "description": "The date of the report in ISO8601 format, defaults to now"
                   },
                   "message": {
@@ -7242,7 +7248,7 @@
                     "type": "string",
                     "nullable": true,
                     "format": "date-time",
-                    "default": "2026-12-10T19:32:42.547Z",
+                    "default": "2026-12-31T13:35:53.007Z",
                     "description": "The date of the update in ISO8601 format"
                   },
                   "message": {
@@ -7543,7 +7549,7 @@
                     "type": "string",
                     "nullable": true,
                     "format": "date-time",
-                    "default": "2026-12-10T19:32:42.547Z",
+                    "default": "2026-12-31T13:35:53.007Z",
                     "description": "The date of the update in ISO8601 format"
                   },
                   "message": {

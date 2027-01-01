@@ -58,6 +58,9 @@ jobs:
       - name: 📨 Event tables
         run: pnpm check:events
 
+      - name: 📝 Draftable verbs
+        run: pnpm check:drafts
+
       - name: 📡 RPC maps
         run: pnpm check:rpc
 

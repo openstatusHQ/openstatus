@@ -91,6 +91,11 @@ export default function Page() {
   const createStatusReportMutation = useMutation(
     trpc.statusReport.create.mutationOptions({
       onSuccess: (statusReport) => {
+        // a draft is not public: there is nothing to notify about yet
+        if (statusReport.state === "draft") {
+          queryClient.invalidateQueries({ queryKey: trpc.draft.pathKey() });
+          return;
+        }
         if (statusReport.notifySubscribers) {
           sendStatusReportUpdateMutation.mutate({
             id: statusReport.initialUpdateId,
@@ -126,6 +131,7 @@ export default function Page() {
     values: Parameters<
       React.ComponentProps<typeof FormSheetStatusReport>["onSubmit"]
     >[0],
+    intent: { draft: boolean },
   ) => {
     // NOTE: for type safety, we need to check if the values have a date property
     // because of the union type
@@ -149,6 +155,7 @@ export default function Page() {
         date: values.date,
         message: values.message,
         notifySubscribers: values.notifySubscribers,
+        draft: intent.draft,
       });
     }
   };

@@ -111,8 +111,8 @@ Without a `postmortem` playbook, drafts are unchanged.
 |---|---|---|
 | `ListPlaybooks` | The playbooks the workspace has written, with title and description, without their text | `incidents:read` |
 | `GetPlaybook` | One playbook: title, description, the text as written, its variable values and timestamps | `incidents:read` |
-| `CreatePlaybook` | Creates the playbook of a slug, built-in or custom: `slug`, `title`, `description` and `content` are required. Returns `failed_precondition` when the workspace already has a playbook under that slug and `resource_exhausted` at the limit of 20 custom playbooks | `incidents:write` |
-| `UpdatePlaybook` | Replaces the text and variables of an existing playbook; `title` and `description` are optional. Returns `not_found` when the workspace has no playbook under that slug: it never creates one | `incidents:write` |
+| `CreatePlaybook` | Creates the playbook of a slug, built-in or custom: `slug`, `title`, `description` and `content` are required. Returns `failed_precondition` when the workspace already has a playbook under that slug and `resource_exhausted` at the limit of 20 custom playbooks | `incidents:draft` |
+| `UpdatePlaybook` | Replaces the text and variables of an existing playbook; `title` and `description` are optional. Returns `not_found` when the workspace has no playbook under that slug: it never creates one | `incidents:draft` |
 | `DeletePlaybook` | Removes the playbook of a slug | `incidents:write` |
 
 ```bash

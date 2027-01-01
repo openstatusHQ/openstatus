@@ -36,6 +36,7 @@ import {
 import { useModifierKey } from "@/lib/keyboard";
 import { useTRPC } from "@/lib/trpc/client";
 
+import { ChatDraftCard, toolDraftOf } from "./chat-draft-card";
 import { useChatTool } from "./chat-tool-context";
 import {
   renderToolDraft,
@@ -67,6 +68,15 @@ export function ChatToolPart({ part }: Props) {
         confirmTool={confirmTool}
         cancelTool={cancelTool}
       />
+    );
+  }
+
+  // a call that saved a draft: the card is where it gets published
+  const draft =
+    part.state === "output-available" ? toolDraftOf(part.output) : null;
+  if (draft) {
+    return (
+      <ChatDraftCard toolName={toolName} input={part.input} draft={draft} />
     );
   }
 

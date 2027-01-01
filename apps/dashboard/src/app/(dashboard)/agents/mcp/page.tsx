@@ -252,6 +252,11 @@ const tools = [
   {
     group: "Playbooks",
     items: [
+      "list_drafts",
+      "get_draft",
+      "update_draft",
+      "discard_draft",
+      "publish_draft",
       "list_playbooks",
       "get_playbook",
       "create_playbook",

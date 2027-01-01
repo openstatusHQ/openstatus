@@ -340,6 +340,14 @@ const escalationRunActions = [
   }),
 ] as const;
 
+// `update` covers an edit, a publish, a discard and an expiry; `delete` is the
+// retention sweep. `metadata` names the verb the draft holds.
+const draftActions = [
+  action("draft.create", "draft", intId, { optionalMetadata: true }),
+  action("draft.update", "draft", intId, { optionalMetadata: true }),
+  action("draft.delete", "draft", intId, { optionalMetadata: true }),
+] as const;
+
 export const auditActionSchema = z.discriminatedUnion("action", [
   ...monitorActions,
   ...pageActions,
@@ -376,6 +384,7 @@ export const auditActionSchema = z.discriminatedUnion("action", [
   ...ssoActions,
   ...escalationPathActions,
   ...escalationRunActions,
+  ...draftActions,
 ]);
 
 /**

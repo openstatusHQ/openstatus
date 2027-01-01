@@ -9,6 +9,7 @@ import {
 
 export const presetLabels = {
   read: "Read only",
+  draft: "Draft",
   write: "Read & write",
 } as const satisfies Record<ScopePreset, string>;
 
@@ -42,16 +43,30 @@ export function coveredBy(
 ): boolean {
   for (const h of held) {
     if (h === scope || h === "write") return true;
-    if (h === "read") {
-      if (scope.endsWith(":read")) return true;
+    const wanted = levelOf(scope);
+    if (h === "read" || h === "draft") {
+      if (LEVEL_RANK[h] >= LEVEL_RANK[wanted]) return true;
       continue;
     }
     const group = scopeGroup(h);
-    if (group && h === `${group}:write` && scope === `${group}:read`) {
+    if (
+      group &&
+      group === scopeGroup(scope) &&
+      LEVEL_RANK[levelOf(h)] >= LEVEL_RANK[wanted]
+    ) {
       return true;
     }
   }
   return false;
+}
+
+// read < draft < write, per group and for the umbrellas.
+const LEVEL_RANK = { read: 0, draft: 1, write: 2 } as const;
+
+function levelOf(scope: string): keyof typeof LEVEL_RANK {
+  if (scope === "read" || scope.endsWith(":read")) return "read";
+  if (scope === "draft" || scope.endsWith(":draft")) return "draft";
+  return "write";
 }
 
 export function coversAll(
@@ -84,6 +99,7 @@ export function scopeChips(scopes: readonly string[]): string[] {
   const chips: string[] = [];
   for (const group of scopeGroups) {
     if (coveredBy(scopes, `${group}:write`)) chips.push(`${group}: write`);
+    else if (coveredBy(scopes, `${group}:draft`)) chips.push(`${group}: draft`);
     else if (coveredBy(scopes, `${group}:read`)) chips.push(`${group}: read`);
   }
   return chips;
@@ -96,6 +112,7 @@ export function expandScopes(
   const out: SettableScope[] = [];
   for (const group of scopeGroups) {
     if (coveredBy(scopes, `${group}:write`)) out.push(`${group}:write`);
+    else if (coveredBy(scopes, `${group}:draft`)) out.push(`${group}:draft`);
     else if (coveredBy(scopes, `${group}:read`)) out.push(`${group}:read`);
   }
   return out;

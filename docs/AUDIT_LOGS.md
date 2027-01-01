@@ -63,6 +63,7 @@ fixed 14-day window in `listAuditLogs`.
 | `page_subscriber` | `create` `update` `delete` | `token` `webhookUrl` | a component-scope change is an `update` with `metadata` only |
 | `status_report` | `create` `update` `delete` | | |
 | `status_report_update` | `create` `update` `delete` | | |
+| `draft` | `create` `update` `delete` | | a discard, an expiry and a publish are each an `update`; `delete` is the retention sweep, as the system actor. Publishing also writes the audit row of the verb the draft held. See `docs/DRAFTS.md` |
 | `maintenance` | `create` `update` `delete` | | |
 | `maintenance_update` | `create` `update` `delete` | | |
 | `incident` | `create` `update` `delete` | | |

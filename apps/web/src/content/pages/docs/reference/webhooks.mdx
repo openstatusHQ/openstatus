@@ -81,11 +81,14 @@ Each endpoint subscribes to one or more of these types and receives only those. 
 | `private_location.created` | A private location is created. | `private_location` | `GetPrivateLocation` (API), `list_private_locations` (MCP) |
 | `private_location.updated` | A private location's name, metadata, or monitors change. | `private_location` | `GetPrivateLocation` (API), `list_private_locations` (MCP) |
 | `private_location.deleted` | A private location is deleted. | `private_location` | — |
+| `draft.created` | A change to a status report or maintenance is saved as a draft. Nothing is public yet. | `draft` | `GetDraft` (API), `get_draft` (MCP) |
+| `draft.updated` | A draft is edited, published, discarded, or expires. Read the draft for its status. | `draft` | `GetDraft` (API), `get_draft` (MCP) |
+| `draft.deleted` | A published or discarded draft is removed, 30 days later. | `draft` | — |
 | `webhook.test` | You send a test event to one endpoint. Cannot be subscribed to. | empty | — |
 
 Missing an event? [Contact us](mailto:ping@openstatus.dev) and tell us what you want to react to.
 
-Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/openstatus.<package>.v1.<Service>/`, with the service and scope below, and takes the id from `data`. The MCP server has a get tool for status reports, maintenances, incidents, and monitors; for the other resources, find the id in the list tool's result. After a `*.deleted` event, a fetch returns not found.
+Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/openstatus.<package>.v1.<Service>/`, with the service and scope below, and takes the id from `data`. The MCP server has a get tool for status reports, maintenances, incidents, monitors, and drafts; for the other resources, find the id in the list tool's result. After a `*.deleted` event, a fetch returns not found.
 
 | Resource | API method | Scope |
 |---|---|---|
@@ -97,6 +100,7 @@ Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/opensta
 | `page_component` | `StatusPageService.GetPageComponent` | `pages:read` |
 | `notification` | `NotificationService.GetNotification` | `notifications:read` |
 | `private_location` | `PrivateLocationService.GetPrivateLocation` | `monitors:read` |
+| `draft` | `DraftService.GetDraft` | `incidents:draft` |
 
 - **There is no separate resolved event.** Resolving a status report adds an update with status `resolved`, so it sends `status_report_update.created` and `status_report.updated`; resolving an incident sends `incident.updated`. Read the resource's status to tell a resolution from any other change.
 - **An update sends two events.** Adding, editing, or deleting an update on a status report or maintenance sends its own `status_report_update.*` or `maintenance_update.*`, and the parent's `status_report.updated` or `maintenance.updated`, as the parent you fetch holds its updates. Subscribe to the update types to act on each update, to the parent's to keep a copy of the whole resource, and expect both for one change if you subscribe to both.
@@ -108,6 +112,7 @@ Each get is on the [API](https://api.openstatus.dev/openapi) under `/rpc/opensta
 - **A monitor's status is not an event.** A monitor going down, degrading, or recovering changes no configuration and sends nothing; use a [notification channel](/docs/reference/notification) for that. Pausing or resuming a monitor is a change and sends `monitor.updated`, also when openstatus pauses monitors for you, such as on a plan downgrade or after a long period of inactivity.
 - **A private location's health is not an event.** Its status turning to error or back to active, as its agent stops or resumes reporting, sends nothing.
 - **A maintenance window starting or ending is not an event.** Only changes made to the maintenance send one.
+- **A draft is not the thing it drafts.** Saving a draft sends `draft.created` and no `status_report.*` or `maintenance.*` event: nothing public changed. Publishing it sends `draft.updated` and the events of the change itself, such as `status_report.created`, exactly as a direct change would. Reading a draft needs `incidents:draft`, which `read` does not include.
 - **One change, one event per type.** A single action that changes a resource several times internally sends one `*.updated` for it.
 
 <Aside type="caution">

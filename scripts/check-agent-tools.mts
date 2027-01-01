@@ -106,6 +106,8 @@ function count(label: string, text: string, pattern: RegExp, expected: number) {
 const registered = registry();
 const destructive = fieldByName(/^\s*destructive: (true|false)/);
 const scopes = fieldByName(/^\s*scope: "([\w:]+)"/);
+// Tools the surfaces that run a model under a person's identity leave out.
+const offTurn = fieldByName(/^\s*agentTurn: (false)/);
 for (const name of registered) {
   if (!destructive.has(name)) {
     problems.push(`registry: no \`destructive\` flag found for ${name}`);
@@ -158,6 +160,7 @@ for (const name of approvalList) {
   }
 }
 for (const name of writes) {
+  if (offTurn.has(name)) continue;
   if (!approvalList.has(name) && !incidentSection.has(name)) {
     problems.push(`${SLACK_PROMPT} approval list: add ${name}`);
   }

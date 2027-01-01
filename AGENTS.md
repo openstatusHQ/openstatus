@@ -43,6 +43,8 @@ tables to the code, so a change to one side fails until the other follows.
   (`pnpm check:events`)
 - `docs/OUTBOX.md` — how work leaves a mutation: kinds, handlers, fan-out,
   lanes, dead letters
+- `docs/DRAFTS.md` — which verbs can be saved as a draft, who publishes one,
+  and how to register a verb (`pnpm check:drafts`)
 - `docs/DESIGN.md` — how UI should look and where its parts live
 - `docs/adr/README.md` — why the architecture below is what it is. Frozen.
 

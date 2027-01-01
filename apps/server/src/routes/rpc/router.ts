@@ -1,4 +1,5 @@
 import { createConnectRouter } from "@connectrpc/connect";
+import { DraftService } from "@openstatus/proto/draft/v1";
 import { EnvironmentVariableService } from "@openstatus/proto/environment_variable/v1";
 import { EventService } from "@openstatus/proto/event/v1";
 import { HealthService } from "@openstatus/proto/health/v1";
@@ -12,6 +13,7 @@ import { StatusPageService } from "@openstatus/proto/status_page/v1";
 import { StatusReportService } from "@openstatus/proto/status_report/v1";
 import { WebhookService } from "@openstatus/proto/webhook/v1";
 
+import { draftServiceImpl } from "./handlers/draft";
 import { environmentVariableServiceImpl } from "./handlers/environment-variable";
 import { eventServiceImpl } from "./handlers/event";
 import { healthServiceImpl } from "./handlers/health";
@@ -64,4 +66,5 @@ export const routes = createConnectRouter({
   .service(IncidentService, incidentServiceImpl)
   .service(PlaybookService, playbookServiceImpl)
   .service(WebhookService, webhookServiceImpl)
-  .service(EventService, eventServiceImpl);
+  .service(EventService, eventServiceImpl)
+  .service(DraftService, draftServiceImpl);

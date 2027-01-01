@@ -124,6 +124,17 @@ function toAuditRow(
     return null;
   }
 
+  // How the call came to be, from `ctx` and never from the caller's entry.
+  // Added after the no-op check: it is context, not a change.
+  const context = {
+    ...(ctx.via !== undefined && { via: ctx.via }),
+    ...(ctx.draftId !== undefined && { draftId: ctx.draftId }),
+  };
+  const withContext =
+    Object.keys(context).length > 0
+      ? { ...(metadata as Record<string, unknown> | undefined), ...context }
+      : metadata;
+
   return {
     workspaceId: ctx.workspace.id,
     actorType: ctx.actor.type,
@@ -134,7 +145,7 @@ function toAuditRow(
     entityId: String(parsed.entityId),
     before: (before ?? null) as Record<string, unknown> | null,
     after: (after ?? null) as Record<string, unknown> | null,
-    metadata: (metadata ?? null) as Record<string, unknown> | null,
+    metadata: (withContext ?? null) as Record<string, unknown> | null,
     changedFields,
   };
 }

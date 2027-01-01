@@ -180,7 +180,7 @@ describe("well-known metadata", () => {
     const res = await app.request("/.well-known/oauth-authorization-server");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.scopes_supported).toHaveLength(12);
+    expect(body.scopes_supported).toHaveLength(18);
     expect(body).toMatchObject({
       issuer: config.issuer,
       authorization_endpoint: `${config.issuer}/oauth/authorize`,

@@ -25,11 +25,13 @@ export const maintenanceRouter = createTRPCRouter({
         message: z.string().min(1),
         date: z.date().optional(),
         notifySubscribers: z.boolean().nullish(),
+        // "Save as draft": stored for review, nothing is public until it is published.
+        draft: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const update = await addMaintenanceUpdate({
+        const drafted = await addMaintenanceUpdate({
           ctx: toServiceCtx(ctx),
           input: {
             maintenanceId: input.maintenanceId,
@@ -37,8 +39,16 @@ export const maintenanceRouter = createTRPCRouter({
             date: input.date,
             notify: input.notifySubscribers ?? false,
           },
+          draft: input.draft,
         });
-        return { ...update, notifySubscribers: input.notifySubscribers };
+        if (drafted.state === "draft") {
+          return { state: "draft" as const, draft: drafted.draft };
+        }
+        return {
+          state: "published" as const,
+          ...drafted.result,
+          notifySubscribers: input.notifySubscribers,
+        };
       } catch (err) {
         toTRPCError(err);
       }
@@ -134,11 +144,12 @@ export const maintenanceRouter = createTRPCRouter({
         endDate: z.coerce.date(),
         pageComponents: z.array(z.number()).optional(),
         notifySubscribers: z.boolean().nullish(),
+        draft: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const { maintenance, initialUpdate } = await createMaintenance({
+        const drafted = await createMaintenance({
           ctx: toServiceCtx(ctx),
           input: {
             title: input.title,
@@ -149,9 +160,15 @@ export const maintenanceRouter = createTRPCRouter({
             pageComponentIds: input.pageComponents ?? [],
             notify: input.notifySubscribers ?? false,
           },
+          draft: input.draft,
         });
+        if (drafted.state === "draft") {
+          return { state: "draft" as const, draft: drafted.draft };
+        }
+        const { maintenance, initialUpdate } = drafted.result;
         // subscriberNotification.maintenance is keyed by update id
         return {
+          state: "published" as const,
           ...maintenance,
           initialUpdateId: initialUpdate.id,
           notifySubscribers: input.notifySubscribers,
@@ -170,11 +187,12 @@ export const maintenanceRouter = createTRPCRouter({
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         pageComponents: z.array(z.number()).optional(),
+        draft: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        await updateMaintenance({
+        const drafted = await updateMaintenance({
           ctx: toServiceCtx(ctx),
           input: {
             id: input.id,
@@ -183,7 +201,11 @@ export const maintenanceRouter = createTRPCRouter({
             to: input.endDate,
             pageComponentIds: input.pageComponents,
           },
+          draft: input.draft,
         });
+        return drafted.state === "draft"
+          ? { state: "draft" as const, draft: drafted.draft }
+          : { state: "published" as const };
       } catch (err) {
         toTRPCError(err);
       }

@@ -18,7 +18,7 @@ export async function updatePlaybook(args: {
   input: UpdatePlaybookInput;
 }): Promise<Playbook> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = UpdatePlaybookInput.parse(args.input);
   const variables = storedVariables(input.content, input.variables);
 

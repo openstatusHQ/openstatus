@@ -1,4 +1,8 @@
 import type { RequiredScope } from "@openstatus/db/src/schema";
+import type {
+  ScopeGroup,
+  ScopeLevel,
+} from "@openstatus/db/src/schema/api-keys/constants";
 
 import type { ServiceContext } from "../context";
 import { ForbiddenError } from "../errors";
@@ -48,4 +52,32 @@ export function requireScope(
   );
 
   throw new ForbiddenError(`API key lacks required scope: ${required}`);
+}
+
+/**
+ * `requireScope` for a group only known once a row is loaded: a draft's scope
+ * is the group of the verb it holds. The verb still opens with a literal
+ * `requireScope`; this is the second, narrower check.
+ */
+export function requireGroupScope(
+  ctx: ServiceContext,
+  group: ScopeGroup,
+  level: ScopeLevel,
+): void {
+  requireScope(ctx, `${group}:${level}`);
+}
+
+/** A credential (API key, OAuth grant), the only actors scopes apply to. */
+export function isCredential(ctx: ServiceContext): boolean {
+  return ctx.actor.type === "apiKey" || ctx.actor.type === "mcp";
+}
+
+/** Whether the actor passes `required`, without the denial log or the throw. */
+export function holdsScope(
+  ctx: ServiceContext,
+  required: RequiredScope,
+): boolean {
+  const { actor } = ctx;
+  if (actor.type !== "apiKey" && actor.type !== "mcp") return true;
+  return matchesScope(actor.scopes, required);
 }

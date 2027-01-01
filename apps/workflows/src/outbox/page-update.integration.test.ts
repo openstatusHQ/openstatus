@@ -164,7 +164,7 @@ async function subscriber(
 
 /** A report on component A, then an update published with `notify`. */
 async function publish(pageId: number, componentId: number, message: string) {
-  const { statusReport } = await createStatusReport({
+  const created = await createStatusReport({
     ctx,
     input: {
       title: `${TEST_PREFIX}-report`,
@@ -175,7 +175,10 @@ async function publish(pageId: number, componentId: number, message: string) {
       pageComponentIds: [componentId],
     },
   });
-  const { statusReportUpdate } = await addStatusReportUpdate({
+  // a member's call runs the verb; only a draft credential's is stored
+  if (created.state !== "published") throw new Error("expected a report");
+  const { statusReport } = created.result;
+  const added = await addStatusReportUpdate({
     ctx,
     input: {
       statusReportId: statusReport.id,
@@ -184,6 +187,8 @@ async function publish(pageId: number, componentId: number, message: string) {
       notify: true,
     },
   });
+  if (added.state !== "published") throw new Error("expected an update");
+  const { statusReportUpdate } = added.result;
   const subjectKey = pageUpdateSubjectKey(
     "status_report_update",
     statusReportUpdate.id,

@@ -432,7 +432,8 @@ describe("IncidentService: lifecycle", () => {
       owner,
     );
     expect(pm.postmortem?.status).toBe(PostmortemStatus.DRAFT);
-    expect(pm.postmortem?.draftedBy).toBe(PostmortemAuthor.USER);
+    // derived from the caller: a credential acting on its own is the agent
+    expect(pm.postmortem?.draftedBy).toBe(PostmortemAuthor.AGENT);
 
     const approved = await rpc(
       ApprovePostmortemResponseSchema,

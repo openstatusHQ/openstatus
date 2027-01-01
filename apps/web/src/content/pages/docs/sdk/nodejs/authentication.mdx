@@ -44,19 +44,21 @@ Get your API key from the [openstatus dashboard](https://app.openstatus.dev) und
 
 ## Scopes
 
-An API key carries a list of scopes. A scope is a resource group plus `:read` or `:write`; `<group>:write` includes `<group>:read`. The ConnectRPC API checks the scope per service, the REST API per resource (`GET`/`HEAD` need `:read`, everything else `:write`). A missing scope returns `permission_denied` (`403 Forbidden` on REST).
+An API key carries a list of scopes. A scope is a resource group plus `:read`, `:draft` or `:write`, and each level includes the one before it: `<group>:write` includes `<group>:draft`, which includes `<group>:read`. The ConnectRPC API checks the scope per service, the REST API per resource (`GET`/`HEAD` need `:read`, everything else `:write`). A missing scope returns `permission_denied` (`403 Forbidden` on REST).
 
 | Scope | Service |
 |---|---|
 | `monitors:read` / `monitors:write` | `MonitorService`, `PrivateLocationService`, `POST /v1/check/http` |
 | `pages:read` / `pages:write` | `StatusPageService`, except the subscriber methods |
-| `incidents:read` / `incidents:write` | `StatusReportService`, `IncidentService`, `MaintenanceService` |
+| `incidents:read` / `incidents:draft` / `incidents:write` | `StatusReportService`, `IncidentService`, `MaintenanceService`, `PlaybookService`, `DraftService` |
 | `notifications:read` / `notifications:write` | `NotificationService` |
 | `subscribers:read` / `subscribers:write` | `listSubscribers`, `subscribeToPage`, `createPageSubscription`, `unsubscribeFromPage` on `StatusPageService` |
 
-Two umbrellas cover several groups: `write` covers every group, `read` covers every group's read. Workspace, members, billing, SSO, API keys and OAuth clients are not reachable with any key, with one exception: a key may revoke itself.
+`draft` is `write` minus publishing. With `incidents:draft`, a call that would create or change a status report or a maintenance (`CreateStatusReport`, `AddStatusReportUpdate`, `UpdateStatusReport`, `CreateMaintenance`, `AddMaintenanceUpdate`, `UpdateMaintenance`) must send `draft: true`. The call is then saved as a draft and returned in the response's `draft` field, and without the flag it is refused with `permission_denied`, so a client that expects the resource back never reads an empty one. Nothing is public until a person, or a key with `incidents:write`, publishes it with `DraftService.PublishDraft` or in the dashboard. The same scope reads, edits and discards drafts, and runs what publishes nothing: declaring and updating incidents, drafting a postmortem, writing playbooks. A key with `incidents:write` can ask for a draft the same way. A draft carries a `version`: send it with `UpdateDraft`, `DiscardDraft` and `PublishDraft`, and the call is refused when the draft was edited since. The legacy REST API has no drafts: its writes need `:write`.
 
-The dashboard offers **Read only** (`read`), **Read & write** (`write`), and **Custom**, a grid with one row per group. Scopes are set when the key is created and are **immutable**; to change them, revoke the key and issue a new one. Keys created before scopes existed behave as `write`.
+Three umbrellas cover several groups: `write` covers every group, `draft` covers every group's draft level, `read` covers every group's read. Workspace, members, billing, SSO, API keys and OAuth clients are not reachable with any key, with one exception: a key may revoke itself.
+
+The dashboard offers **Read only** (`read`), **Draft** (`draft`, the default), **Read & write** (`write`), and **Custom**, a grid with one row per group. Scopes are set when the key is created and are **immutable**; to change them, revoke the key and issue a new one. Keys created before scopes existed behave as `write`.
 
 `GET /v1/whoami` echoes the resolved actor's scopes back so a client can introspect what it's allowed to do without probe-and-fail:
 

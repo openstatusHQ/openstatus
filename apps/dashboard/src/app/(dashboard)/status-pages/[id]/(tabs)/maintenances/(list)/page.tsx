@@ -95,6 +95,11 @@ export default function Page() {
   const createMaintenanceMutation = useMutation(
     trpc.maintenance.new.mutationOptions({
       onSuccess: (maintenance) => {
+        // a draft is not public: there is nothing to notify about yet
+        if (maintenance.state === "draft") {
+          queryClient.invalidateQueries({ queryKey: trpc.draft.pathKey() });
+          return;
+        }
         refetch();
         queryClient.invalidateQueries({
           queryKey: trpc.page.list.queryKey(),
@@ -129,6 +134,7 @@ export default function Page() {
     values: Parameters<
       React.ComponentProps<typeof FormSheetMaintenance>["onSubmit"]
     >[0],
+    intent: { draft: boolean },
   ) => {
     await createMaintenanceMutation.mutateAsync({
       pageId: Number.parseInt(id),
@@ -138,6 +144,7 @@ export default function Page() {
       endDate: values.endDate,
       pageComponents: values.pageComponents,
       notifySubscribers: values.notifySubscribers,
+      draft: intent.draft,
     });
   };
 

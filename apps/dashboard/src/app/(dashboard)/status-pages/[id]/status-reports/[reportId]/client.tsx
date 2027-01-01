@@ -22,6 +22,7 @@ import {
 import { Timeline } from "@/components/content/detail/timeline";
 import { AppPanel } from "@/components/content/layout/app-panel";
 import { SectionGroup } from "@/components/content/layout/section";
+import { PendingDrafts } from "@/components/drafts/pending-drafts";
 import { StatusReportActions } from "@/components/status-reports/status-report-actions";
 import { StatusReportComposer } from "@/components/status-reports/status-report-composer";
 import { StatusReportProperties } from "@/components/status-reports/status-report-properties";
@@ -95,6 +96,7 @@ export function Client({ id, pageId }: { id: number; pageId: number }) {
           <PropertiesInline>{properties}</PropertiesInline>
         </DetailHeader>
         <DetailMain>
+          <PendingDrafts subjectType="status_report" subjectId={report.id} />
           <DetailSection>
             <DetailSectionTitle variant="heading">
               Updates

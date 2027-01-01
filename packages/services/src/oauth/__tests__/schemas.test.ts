@@ -13,7 +13,7 @@ import {
 } from "../schemas";
 
 describe("parseScopeParam", () => {
-  test("defaults to the write preset when absent or blank", () => {
+  test("allows up to the write preset when absent or blank", () => {
     expect(DEFAULT_SCOPE).toEqual(scopePresets.write);
     expect(parseScopeParam(undefined)).toEqual({
       scopes: [...scopePresets.write],

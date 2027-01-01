@@ -16,6 +16,10 @@ import {
   FormSheetWithDirtyProtection,
 } from "@/components/content/form/sheet";
 import {
+  SaveAsDraftButton,
+  type SubmitIntent,
+} from "@/components/drafts/submit-intent";
+import {
   FormMaintenance,
   type FormValues,
 } from "@/components/forms/maintenance/form";
@@ -33,7 +37,8 @@ export function FormSheetMaintenance({
 }: Omit<React.ComponentProps<typeof FormSheetTrigger>, "onSubmit"> & {
   defaultValues?: FormValues;
   items: OptionListItem[];
-  onSubmit: (values: FormValues) => Promise<void>;
+  /** `intent.draft`: store the maintenance for review instead of publishing it. */
+  onSubmit: (values: FormValues, intent: SubmitIntent) => Promise<void>;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -59,8 +64,8 @@ export function FormSheetMaintenance({
         <FormSheetBody>
           <FormMaintenance
             items={items}
-            onSubmit={async (values) => {
-              await onSubmit(values);
+            onSubmit={async (values, intent) => {
+              await onSubmit(values, intent);
               setOpen(false);
             }}
             defaultValues={defaultValues}
@@ -75,7 +80,9 @@ export function FormSheetMaintenance({
                 {formatDateTimeWithYear(defaultValues.startDate)}
               </Text>
             </FormSheetFooterInfo>
-          ) : null}
+          ) : (
+            <SaveAsDraftButton form="maintenance-form" />
+          )}
           <Button type="submit" form="maintenance-form">
             Submit
           </Button>

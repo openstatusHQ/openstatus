@@ -30,6 +30,7 @@ import {
   FormSheetSection,
 } from "@/components/content/form/sheet-parts";
 import { EmptyStateTitle } from "@/components/content/layout/empty-state";
+import { SaveAsDraftButton } from "@/components/drafts/submit-intent";
 import { FormStatusReport } from "@/components/forms/status-report/form";
 import { toComponentOptions } from "@/data/page-components.client";
 import { useControllableOpen } from "@/hooks/use-controllable-open";
@@ -86,6 +87,11 @@ export function FormSheetStatusReportCreate({
   const createStatusReportMutation = useMutation(
     trpc.statusReport.create.mutationOptions({
       onSuccess: (statusReport) => {
+        // a draft is not public: there is nothing to notify about yet
+        if (statusReport.state === "draft") {
+          queryClient.invalidateQueries({ queryKey: trpc.draft.pathKey() });
+          return;
+        }
         if (statusReport.notifySubscribers) {
           sendStatusReportUpdateMutation.mutate({
             id: statusReport.initialUpdateId,
@@ -163,7 +169,7 @@ export function FormSheetStatusReportCreate({
                 page?.pageComponents ?? [],
                 page?.pageComponentGroups ?? [],
               )}
-              onSubmit={async (values) => {
+              onSubmit={async (values, intent) => {
                 // NOTE: for type safety, we need to check if the values have a date property
                 // because of the union type
                 if ("date" in values) {
@@ -189,6 +195,7 @@ export function FormSheetStatusReportCreate({
                     message: values.message,
                     notifySubscribers: values.notifySubscribers,
                     incidentId,
+                    draft: intent.draft,
                   });
                   setOpen(false);
                 }
@@ -205,6 +212,10 @@ export function FormSheetStatusReportCreate({
           </FormSheetEmpty>
         )}
         <FormSheetFooter>
+          <SaveAsDraftButton
+            form="status-report-form"
+            disabled={pageId === undefined}
+          />
           <Button
             type="submit"
             form="status-report-form"

@@ -107,6 +107,26 @@ const CASES: Record<string, Seed> = {
     }
     return {};
   },
+  ListDrafts: async (ws) => {
+    const page = await createPage(ws);
+    for (let i = 0; i < ROWS; i++) {
+      await call(
+        "openstatus.status_report.v1.StatusReportService",
+        "CreateStatusReport",
+        ws,
+        {
+          title: `list-pagination-${i}`,
+          status: "STATUS_REPORT_STATUS_INVESTIGATING",
+          message: "We are looking into it.",
+          date: new Date().toISOString(),
+          pageId: String(page.id),
+          pageComponentIds: [],
+          draft: true,
+        },
+      );
+    }
+    return {};
+  },
   ListWebhookDeliveries: async (ws) => {
     const service = "openstatus.webhook.v1.WebhookService";
     const created = await call(service, "CreateWebhookEndpoint", ws, {

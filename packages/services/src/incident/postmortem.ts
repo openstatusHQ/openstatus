@@ -6,7 +6,7 @@ import {
 } from "@openstatus/db/src/schema";
 
 import { emitAudit } from "../audit";
-import { requireScope } from "../auth";
+import { holdsScope, isCredential, requireScope } from "../auth";
 import { requireRole } from "../auth/require-role";
 import {
   type DB,
@@ -39,6 +39,14 @@ async function findPostmortem(
     .get();
 }
 
+/**
+ * Who wrote the text, from the caller and never from its input: an agent
+ * turn, or a credential acting on its own, is the agent. As on a draft row.
+ */
+function postmortemAuthorOf(ctx: ServiceContext): PostmortemAuthor {
+  return ctx.via === "agent" || isCredential(ctx) ? "agent" : "user";
+}
+
 // The actor is whoever asked for the draft; the event credits the agent. Its
 // ref would be a run id, which no caller has yet.
 function agentSource(draftedBy: PostmortemAuthor) {
@@ -57,7 +65,7 @@ export async function draftPostmortem(args: {
   input: DraftPostmortemInput;
 }): Promise<IncidentPostmortem> {
   const { ctx } = args;
-  requireScope(ctx, "incidents:write");
+  requireScope(ctx, "incidents:draft");
   const input = DraftPostmortemInput.parse(args.input);
 
   return withTransaction(ctx, async (tx) => {
@@ -68,6 +76,7 @@ export async function draftPostmortem(args: {
       );
     }
     const userId = tryGetActorUserId(ctx.actor);
+    const draftedBy = postmortemAuthorOf(ctx);
     const existing = await findPostmortem(tx, row.id);
 
     if (!existing) {
@@ -76,7 +85,7 @@ export async function draftPostmortem(args: {
         .values({
           incidentId: row.id,
           content: input.content,
-          draftedBy: input.draftedBy,
+          draftedBy,
           sourceTranscript: input.sourceTranscript ?? null,
           createdBy: userId,
           updatedBy: userId,
@@ -93,16 +102,22 @@ export async function draftPostmortem(args: {
       await appendIncidentEvent(tx, ctx, {
         incidentId: row.id,
         type: "postmortem_drafted",
-        ...agentSource(input.draftedBy),
+        ...agentSource(draftedBy),
         message:
-          input.draftedBy === "agent"
+          draftedBy === "agent"
             ? "Postmortem drafted by the agent"
             : "Postmortem drafted",
       });
       return created;
     }
 
-    if (existing.status === "approved" && input.draftedBy === "agent") {
+    // An approved postmortem is edited by a person, or by a credential that
+    // may publish. An agent turn and a draft credential only ever redraft.
+    if (
+      existing.status === "approved" &&
+      (ctx.via === "agent" ||
+        (isCredential(ctx) && !holdsScope(ctx, "incidents:write")))
+    ) {
       throw new ConflictError(
         "The postmortem is approved; edit it instead of redrafting",
       );
@@ -112,7 +127,7 @@ export async function draftPostmortem(args: {
       .set({
         content: input.content,
         draftedBy:
-          existing.status === "approved" ? existing.draftedBy : input.draftedBy,
+          existing.status === "approved" ? existing.draftedBy : draftedBy,
         ...(input.sourceTranscript !== undefined
           ? { sourceTranscript: input.sourceTranscript }
           : {}),
@@ -136,11 +151,11 @@ export async function draftPostmortem(args: {
         existing.status === "approved"
           ? "postmortem_updated"
           : "postmortem_drafted",
-      ...agentSource(input.draftedBy),
+      ...agentSource(draftedBy),
       message:
         existing.status === "approved"
           ? "Postmortem edited"
-          : input.draftedBy === "agent"
+          : draftedBy === "agent"
             ? "Postmortem redrafted by the agent"
             : "Postmortem draft updated",
     });

@@ -36,6 +36,9 @@ const notEntityRefs: Record<string, string> = {
   statusReportUpdateId: "status report update, lives inside the report",
   logId: "response log in Tinybird, no card",
   slackChannelId: "external Slack id",
+  draftId: "draft; the draft card and the review screen link to it",
+  resultId: "polymorphic (status report or maintenance), named by resultType",
+  subjectId: "polymorphic (status report or maintenance), named by subjectType",
 };
 
 function propertyKeys(node: unknown, keys = new Set<string>()): Set<string> {

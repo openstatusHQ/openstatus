@@ -21,6 +21,31 @@ export type AgentTool<TInput = unknown, TOutput = unknown> = {
   outputSchema: ZodType<TOutput>;
   run(args: { ctx: ServiceContext; input: TInput }): Promise<TOutput>;
 
+  /**
+   * Set on a tool over a draftable verb (docs/DRAFTS.md). Such a tool's `run`
+   * may store the call as a draft and return `state: "draft"`. A surface that
+   * later publishes that draft (a Slack card, a chat card) gets the verb's
+   * raw result back and turns it into this tool's output with `published`,
+   * so everything written for a direct call's output keeps working.
+   */
+  draft?: {
+    /** The verb's name on the draft row, e.g. `statusReport.create`. */
+    verb: string;
+    published: (args: {
+      ctx: ServiceContext;
+      /** What the verb returned. */
+      result: unknown;
+      notified: boolean;
+    }) => TOutput | Promise<TOutput>;
+  };
+
+  /**
+   * `false` for a tool an agent turn can never run (publishing a draft): the
+   * surfaces that run the model under a person's identity (Slack, the
+   * dashboard chat) leave it out, and the person uses the card's button.
+   */
+  agentTurn?: false;
+
   /** Hidden from every surface unless this feature is on for the workspace. */
   feature?: Feature;
 

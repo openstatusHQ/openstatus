@@ -10,6 +10,8 @@ import {
 } from "@openstatus/services/agent-tools";
 import { ZodObject, type ZodRawShape, type ZodType } from "zod";
 
+import { announceDraftInBackground, draftIdOf } from "@/libs/draft-notice";
+
 import { runTool } from "../adapter";
 import { trackToolSuccess } from "../analytics";
 import { assertCreateBudget } from "../create-budget";
@@ -60,6 +62,8 @@ export function registerRegistryTool(
           const parsed = tool.inputSchema.parse(input);
           await assertCreateBudget(ctx, tool.name);
           const value = await tool.run({ ctx, input: parsed });
+          const draftId = draftIdOf(value);
+          if (draftId !== null) announceDraftInBackground(ctx, { id: draftId });
           trackToolSuccess(ctx, tool.name);
           return value;
         },

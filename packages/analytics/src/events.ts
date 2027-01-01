@@ -292,6 +292,18 @@ export const Events = {
     name: "playbook_deleted",
     channel: "playbook",
   },
+  UpdateDraft: {
+    name: "draft_updated",
+    channel: "draft",
+  },
+  DiscardDraft: {
+    name: "draft_discarded",
+    channel: "draft",
+  },
+  PublishDraft: {
+    name: "draft_published",
+    channel: "draft",
+  },
   CreateAlertSource: {
     name: "alert_source_created",
     channel: "alert",

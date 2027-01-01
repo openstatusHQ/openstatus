@@ -7,6 +7,7 @@ export const APP_PANEL_VIEWS = {
   maintenance: true,
   webhook: true,
   playbook: true,
+  draft: true,
   "alert-source": true,
   "escalation-path": true,
   monitor: false,

@@ -166,7 +166,7 @@ Delete is for incidents declared by mistake: it only works while the incident is
 
 ## Permissions
 
-All write methods need an API key with `incidents:write` (or `write`) scope. The key acts as the member who created it, with that member's current role:
+Declaring, updating, acknowledging, changing the status of and adding notes to an incident, and drafting its postmortem, need `incidents:draft` (or `draft`): none of them is public. Closing, deleting, approving a postmortem and linking a status report need `incidents:write` (or `write`). The key acts as the member who created it, with that member's current role:
 
 | Method | Who can call it |
 | --- | --- |

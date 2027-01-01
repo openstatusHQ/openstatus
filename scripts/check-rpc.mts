@@ -296,10 +296,17 @@ const CONVENTIONS: Convention[] = [
   {
     name: "write-response",
     applies: (m) => /^(Create|Update)[A-Z]/.test(m.name),
-    problems: ({ response }) =>
-      response.length === 1 && decl(response[0]) === "message"
+    // A draftable verb (docs/DRAFTS.md) answers with the resource or, when the
+    // call was stored, with `draft` in its place.
+    problems: ({ response }) => {
+      const stored = (f: Field) =>
+        f.name === "draft" && f.message === DRAFT_MESSAGE;
+      const fields =
+        response.length > 1 ? response.filter((f) => !stored(f)) : response;
+      return fields.length === 1 && decl(fields[0]) === "message"
         ? []
-        : ["response is the one resource that was written, as a message"],
+        : ["response is the one resource that was written, as a message"];
+    },
   },
   {
     // An empty id would reach the service as a lookup for nothing. A `oneof`
@@ -383,6 +390,8 @@ const has = (rules: Record<string, unknown> | undefined, names: string[]) =>
  * rules before the handler runs; a field without one is validated by hand, or
  * not at all.
  */
+const DRAFT_MESSAGE = "openstatus.draft.v1.Draft";
+
 const INPUT_RULES: {
   name: string;
   fix: string;

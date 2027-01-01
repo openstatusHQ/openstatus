@@ -76,6 +76,8 @@ export function useChatSession({ sessionId }: { sessionId?: number }) {
       queryClient.invalidateQueries({
         queryKey: trpc.chatSession.list.queryKey(),
       });
+      // a turn may have edited a draft a card in this chat shows
+      queryClient.invalidateQueries({ queryKey: trpc.draft.pathKey() });
       const id = sessionIdRef.current;
       if (id == null) return;
       queryClient.invalidateQueries({

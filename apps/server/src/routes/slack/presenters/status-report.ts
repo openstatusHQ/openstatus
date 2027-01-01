@@ -4,7 +4,7 @@ import type {
 } from "@openstatus/services/agent-tools";
 
 import { getReportUrl } from "../page-urls";
-import type { Presenter } from "./types";
+import type { Presenter, Published } from "./types";
 
 export const createStatusReportPresenter: Presenter = async ({
   input,
@@ -12,7 +12,7 @@ export const createStatusReportPresenter: Presenter = async ({
   notify,
 }) => {
   const i = input as AgentToolInput<"create_status_report">;
-  const o = output as AgentToolOutput<"create_status_report">;
+  const o = output as Published<AgentToolOutput<"create_status_report">>;
   const url = o.statusReport.pageId
     ? await getReportUrl(o.statusReport.pageId, o.statusReport.id)
     : null;
@@ -25,7 +25,7 @@ export const addStatusReportUpdatePresenter: Presenter = async ({
   notify,
 }) => {
   const i = input as AgentToolInput<"add_status_report_update">;
-  const o = output as AgentToolOutput<"add_status_report_update">;
+  const o = output as Published<AgentToolOutput<"add_status_report_update">>;
   const url = o.statusReport.pageId
     ? await getReportUrl(o.statusReport.pageId, o.statusReport.id)
     : null;
@@ -34,7 +34,7 @@ export const addStatusReportUpdatePresenter: Presenter = async ({
 
 export const updateStatusReportPresenter: Presenter = ({ input, output }) => {
   const i = input as AgentToolInput<"update_status_report">;
-  const o = output as AgentToolOutput<"update_status_report">;
+  const o = output as Published<AgentToolOutput<"update_status_report">>;
   return `:white_check_mark: Status report *${i.title ?? o.title}* updated.`;
 };
 
@@ -44,7 +44,7 @@ export const resolveStatusReportPresenter: Presenter = async ({
   notify,
 }) => {
   const i = input as AgentToolInput<"resolve_status_report">;
-  const o = output as AgentToolOutput<"resolve_status_report">;
+  const o = output as Published<AgentToolOutput<"resolve_status_report">>;
   const url = o.statusReport.pageId
     ? await getReportUrl(o.statusReport.pageId, o.statusReport.id)
     : null;

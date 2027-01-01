@@ -1,9 +1,11 @@
+import type { MaintenanceUpdate } from "@openstatus/db/src/schema";
 import { z } from "zod";
 
 import { attributedUserSchema, toAgentUser } from "../attribution";
 import { requireScope } from "../auth";
-import { getReadDb } from "../context";
+import { type ServiceContext, getReadDb } from "../context";
 import {
+  type CreateMaintenanceResult,
   type MaintenanceWithRelations,
   addMaintenanceUpdate,
   createMaintenance,
@@ -17,6 +19,7 @@ import {
 } from "../maintenance";
 import { getMaintenanceInWorkspace } from "../maintenance/internal";
 import { beforeSnapshot } from "./approval-before";
+import { draftFlagShape, draftResult, draftableOutput } from "./draft-output";
 import { playbookHint } from "./playbook-hint";
 import type { AgentTool } from "./types";
 
@@ -144,6 +147,43 @@ export const listMaintenancesTool: AgentTool<
   },
 };
 
+// What each tool over a draftable verb returns once the change is live: from
+// a direct call, and from a draft of it that a person published.
+function createdMaintenanceOutput(
+  result: CreateMaintenanceResult,
+  notified: boolean,
+) {
+  const record = result.maintenance;
+  return {
+    state: "published" as const,
+    id: record.id,
+    title: record.title,
+    from: record.from.toISOString(),
+    to: record.to.toISOString(),
+    pageId: record.pageId,
+    notified,
+  };
+}
+
+function addedMaintenanceUpdateOutput(
+  update: MaintenanceUpdate,
+  notified: boolean,
+) {
+  return {
+    state: "published" as const,
+    id: update.id,
+    maintenanceId: update.maintenanceId,
+    message: update.message,
+    date: update.date.toISOString(),
+    notified,
+  };
+}
+
+async function updatedMaintenanceOutput(ctx: ServiceContext, id: number) {
+  const m = await getMaintenance({ ctx, input: { id } });
+  return { state: "published" as const, ...toMaintenanceItem(m) };
+}
+
 const GetMaintenanceInputShape = z.object({
   maintenanceId: z
     .number()
@@ -199,16 +239,19 @@ const CreateMaintenanceInputShape = z.object({
     .describe(
       "Whether to dispatch subscriber notifications. No retroactive notify — false means subscribers will never hear about this window.",
     ),
+  ...draftFlagShape,
 });
 
-const CreateMaintenanceOutput = z.object({
-  id: z.number().int(),
-  title: z.string(),
-  from: z.string(),
-  to: z.string(),
-  pageId: z.number().int().nullable(),
-  notified: z.boolean(),
-});
+const CreateMaintenanceOutput = draftableOutput(
+  z.object({
+    id: z.number().int(),
+    title: z.string(),
+    from: z.string(),
+    to: z.string(),
+    pageId: z.number().int().nullable(),
+    notified: z.boolean(),
+  }),
+);
 
 export const createMaintenanceTool: AgentTool<
   z.infer<typeof CreateMaintenanceInputShape>,
@@ -218,7 +261,7 @@ export const createMaintenanceTool: AgentTool<
   description:
     "Schedule a new maintenance window on a status page; use `update_maintenance` to change an existing window and `add_maintenance_update` to post progress. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS — irreversible side effects. Subscriber notifications dispatch as part of this call only — no retroactive notify. The maintenance row persists even if the notify dispatch fails; `notified` reports the actual outcome. `pageId` MUST come from `list_status_pages` — never guess. `pageComponentIds` (if supplied) MUST come from `list_page_components({ pageId })` and belong to the same page." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: CreateMaintenanceInputShape,
   outputSchema: CreateMaintenanceOutput,
@@ -253,8 +296,13 @@ export const createMaintenanceTool: AgentTool<
     }),
     verb: "scheduled",
   },
+  draft: {
+    verb: "maintenance.create",
+    published: ({ result, notified }) =>
+      createdMaintenanceOutput(result as CreateMaintenanceResult, notified),
+  },
   async run({ ctx, input }) {
-    const { maintenance: record, initialUpdate } = await createMaintenance({
+    const drafted = await createMaintenance({
       ctx,
       input: {
         title: input.title,
@@ -265,7 +313,10 @@ export const createMaintenanceTool: AgentTool<
         pageComponentIds: input.pageComponentIds ?? [],
         notify: input.notify,
       },
+      draft: input.draft === true,
     });
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    const { initialUpdate } = drafted.result;
     let notified = false;
     if (input.notify) {
       try {
@@ -277,14 +328,7 @@ export const createMaintenanceTool: AgentTool<
         console.warn("notifyMaintenance failed after create_maintenance", err);
       }
     }
-    return {
-      id: record.id,
-      title: record.title,
-      from: record.from.toISOString(),
-      to: record.to.toISOString(),
-      pageId: record.pageId,
-      notified,
-    };
+    return createdMaintenanceOutput(drafted.result, notified);
   },
 };
 
@@ -301,6 +345,7 @@ const AddMaintenanceUpdateInputShape = z.object({
   notify: z
     .boolean()
     .describe("Whether to dispatch subscriber notifications for this update."),
+  ...draftFlagShape,
 });
 
 const MaintenanceUpdateOutput = z.object({
@@ -311,18 +356,20 @@ const MaintenanceUpdateOutput = z.object({
   notified: z.boolean().optional(),
 });
 
+const AddMaintenanceUpdateOutput = draftableOutput(MaintenanceUpdateOutput);
+
 export const addMaintenanceUpdateTool: AgentTool<
   z.infer<typeof AddMaintenanceUpdateInputShape>,
-  z.infer<typeof MaintenanceUpdateOutput>
+  z.infer<typeof AddMaintenanceUpdateOutput>
 > = {
   name: "add_maintenance_update",
   description:
     "Append a new public update to an existing maintenance. Use `update_maintenance_update` to edit an existing entry, `delete_maintenance_update` to remove one, and `update_maintenance` to change the window itself. PUBLIC, AUDIT-LOGGED, AND POTENTIALLY NOTIFIES SUBSCRIBERS. `maintenanceId` MUST come from `list_maintenances`. Subscriber notification is only available during this call." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: AddMaintenanceUpdateInputShape,
-  outputSchema: MaintenanceUpdateOutput,
+  outputSchema: AddMaintenanceUpdateOutput,
   approval: {
     extraFlags: [{ id: "notify", label: "Notify subscribers" }],
     applyFlags: (input, flags) => ({ ...input, notify: flags.notify ?? false }),
@@ -338,8 +385,13 @@ export const addMaintenanceUpdateTool: AgentTool<
     }),
     verb: "published",
   },
+  draft: {
+    verb: "maintenance.addUpdate",
+    published: ({ result, notified }) =>
+      addedMaintenanceUpdateOutput(result as MaintenanceUpdate, notified),
+  },
   async run({ ctx, input }) {
-    const update = await addMaintenanceUpdate({
+    const drafted = await addMaintenanceUpdate({
       ctx,
       input: {
         maintenanceId: input.maintenanceId,
@@ -347,7 +399,10 @@ export const addMaintenanceUpdateTool: AgentTool<
         date: input.date ? new Date(input.date) : undefined,
         notify: input.notify,
       },
+      draft: input.draft === true,
     });
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    const update = drafted.result;
     let notified = false;
     if (input.notify) {
       try {
@@ -362,13 +417,7 @@ export const addMaintenanceUpdateTool: AgentTool<
         );
       }
     }
-    return {
-      id: update.id,
-      maintenanceId: update.maintenanceId,
-      message: update.message,
-      date: update.date.toISOString(),
-      notified,
-    };
+    return addedMaintenanceUpdateOutput(update, notified);
   },
 };
 
@@ -511,24 +560,28 @@ const UpdateMaintenanceInputShape = z
       .describe(
         "Rewrites the NEWEST timeline entry in place. To add a new entry use add_maintenance_update instead.",
       ),
+    ...draftFlagShape,
   })
   .refine(
-    (input) => Object.values(input).filter((v) => v !== undefined).length > 1,
+    ({ maintenanceId: _id, draft: _draft, ...fields }) =>
+      Object.values(fields).some((v) => v !== undefined),
     { message: "Send at least one field to change besides maintenanceId." },
   );
 
+const UpdateMaintenanceOutput = draftableOutput(MaintenanceItemOutput);
+
 export const updateMaintenanceTool: AgentTool<
   z.infer<typeof UpdateMaintenanceInputShape>,
-  z.infer<typeof MaintenanceItemOutput>
+  z.infer<typeof UpdateMaintenanceOutput>
 > = {
   name: "update_maintenance",
   description:
     "Change a maintenance window: title, time range, affected components or the newest message. Use `add_maintenance_update` to append progress and `update_maintenance_update` / `delete_maintenance_update` for existing entries. PUBLIC and AUDIT-LOGGED; does not notify subscribers. Call `get_maintenance` first and send only the fields that change. `pageComponentIds` from another page in the workspace move the maintenance to that page; ids outside the workspace are rejected. `message` rewrites the newest timeline entry (it does not append — use `add_maintenance_update` for progress). `from` must stay before `to`." +
     playbookHint("status-page"),
-  scope: "incidents:write",
+  scope: "incidents:draft",
   destructive: true,
   inputSchema: UpdateMaintenanceInputShape,
-  outputSchema: MaintenanceItemOutput,
+  outputSchema: UpdateMaintenanceOutput,
   approval: {
     loadBefore: {
       idField: "maintenanceId",
@@ -578,8 +631,13 @@ export const updateMaintenanceTool: AgentTool<
     }),
     verb: "updated",
   },
+  draft: {
+    verb: "maintenance.update",
+    published: ({ ctx, result }) =>
+      updatedMaintenanceOutput(ctx, (result as { id: number }).id),
+  },
   async run({ ctx, input }) {
-    const updated = await updateMaintenance({
+    const drafted = await updateMaintenance({
       ctx,
       input: {
         id: input.maintenanceId,
@@ -589,8 +647,9 @@ export const updateMaintenanceTool: AgentTool<
         pageComponentIds: input.pageComponentIds,
         message: input.message,
       },
+      draft: input.draft === true,
     });
-    const m = await getMaintenance({ ctx, input: { id: updated.id } });
-    return toMaintenanceItem(m);
+    if (drafted.state === "draft") return draftResult(drafted.draft);
+    return updatedMaintenanceOutput(ctx, drafted.result.id);
   },
 };

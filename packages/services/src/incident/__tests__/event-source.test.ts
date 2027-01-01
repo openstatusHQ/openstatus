@@ -157,13 +157,14 @@ describe("incident event source", () => {
         }),
         db: tx,
       };
+      // the author is the caller's: an agent turn, then the person
       await draftPostmortem({
-        ctx,
-        input: { id: row.id, content: "First", draftedBy: "agent" },
+        ctx: { ...ctx, via: "agent" },
+        input: { id: row.id, content: "First" },
       });
       await draftPostmortem({
         ctx,
-        input: { id: row.id, content: "Second", draftedBy: "user" },
+        input: { id: row.id, content: "Second" },
       });
       const events = await tx.query.incidentEvent.findMany({
         where: (e, { and, eq, like }) =>

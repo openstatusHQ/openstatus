@@ -1,8 +1,13 @@
+// The draftable verbs are exported through their `draftable()` wrapper only:
+// a call runs the verb, or is stored as a draft. See docs/DRAFTS.md.
 export {
-  type AddStatusReportUpdateResult,
   addStatusReportUpdate,
-} from "./add-update";
-export { type CreateStatusReportResult, createStatusReport } from "./create";
+  createStatusReport,
+  resolveStatusReport,
+  updateStatusReport,
+} from "../draft/registry";
+export type { AddStatusReportUpdateResult } from "./add-update";
+export type { CreateStatusReportResult } from "./create";
 export { deleteStatusReport, deleteStatusReportUpdate } from "./delete";
 export {
   getStatusReport,
@@ -12,8 +17,7 @@ export {
 } from "./list";
 export { getStatusReportTitleInWorkspace } from "./lookup";
 export { notifyStatusReport } from "./notify";
-export { resolveStatusReport } from "./resolve";
-export { updateStatusReport, updateStatusReportUpdate } from "./update";
+export { updateStatusReportUpdate } from "./update";
 export { formatComponentImpacts } from "./utils";
 
 export {

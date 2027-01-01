@@ -7,24 +7,33 @@ const pendingPayloadSchema = z.object({
   toolName: z.string(),
   // Validated downstream against the registry tool's inputSchema.
   input: z.unknown(),
+  /**
+   * Set when the card stands for a draft row (docs/DRAFTS.md). The row holds
+   * what will be published; `input` is only what the card shows.
+   */
+  draftId: z.number().int().optional(),
+  /** The version of the draft the card shows: Publish refuses another one. */
+  draftVersion: z.string().optional(),
 });
 
 export type PendingPayload = z.infer<typeof pendingPayloadSchema>;
 
 /**
  * What a card stands for within its thread: the tool, narrowed to the report
- * it acts on when there is one. A later draft with the same key revises that
+ * or maintenance it acts on when there is one. A later draft with the same key revises that
  * card; a different key gets a card of its own — so renaming a report and
  * posting an update to it are two cards, not one replacing the other.
  */
 export function draftKey(payload: PendingPayload): string {
   const input = payload.input;
-  const reportId =
-    typeof input === "object" && input !== null
-      ? (input as { statusReportId?: unknown }).statusReportId
-      : undefined;
-  return typeof reportId === "number"
-    ? `${payload.toolName}:${reportId}`
+  // the two names a tool gives the row it acts on; a create has neither
+  const fields: { statusReportId?: unknown; maintenanceId?: unknown } =
+    typeof input === "object" && input !== null ? input : {};
+  const subjectId = [fields.statusReportId, fields.maintenanceId].find(
+    (value) => typeof value === "number",
+  );
+  return subjectId !== undefined
+    ? `${payload.toolName}:${String(subjectId)}`
     : payload.toolName;
 }
 

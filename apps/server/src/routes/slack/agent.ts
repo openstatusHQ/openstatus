@@ -49,6 +49,8 @@ export interface AgentOptions {
   tools?: Record<string, Tool>;
   /** Appended to the system prompt: what the user is looking at right now. */
   contextNote?: string;
+  /** Told of every draft row the turn saves. */
+  onDraftSaved?: (draftId: number) => void;
 }
 
 export async function runAgent(
@@ -59,8 +61,10 @@ export async function runAgent(
   actor: SlackActor,
   options?: AgentOptions,
 ): Promise<AgentResult> {
-  const ctx: ServiceContext = { workspace, actor, tb };
-  const tools = buildSlackTools(ctx, options?.tools);
+  // Every tool call in the turn is the model's, not the person's: a draftable
+  // verb stores a draft, and the person publishes it from the card.
+  const ctx: ServiceContext = { workspace, actor, tb, via: "agent" };
+  const tools = buildSlackTools(ctx, options?.tools, options?.onDraftSaved);
   let messages = convertThreadToMessages(thread, botUserId);
 
   if (messages.length === 0 && userText) {

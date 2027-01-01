@@ -6,12 +6,14 @@
  */
 
 import agentToolsPagePagination from "./rules/agent-tools-page-pagination.js";
+import draftTableStaysInDraftServices from "./rules/draft-table-stays-in-draft-services.js";
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
 import noQuerySeed from "./rules/no-query-seed.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
 import rpcHandlersPageOf from "./rules/rpc-handlers-page-of.js";
 import rpcHandlersParseId from "./rules/rpc-handlers-parse-id.js";
 import servicesAuditOnTx from "./rules/services-audit-on-tx.js";
+import servicesDraftableThroughWrapper from "./rules/services-draftable-through-wrapper.js";
 import servicesMutationGuards from "./rules/services-mutation-guards.js";
 import servicesNoLegacyScope from "./rules/services-no-legacy-scope.js";
 import servicesScopeMatchesFolder from "./rules/services-scope-matches-folder.js";
@@ -29,6 +31,8 @@ export default {
   rules: {
     "services-mutation-guards": servicesMutationGuards,
     "no-db-barrel-in-client": noDbBarrelInClient,
+    "draft-table-stays-in-draft-services": draftTableStaysInDraftServices,
+    "services-draftable-through-wrapper": servicesDraftableThroughWrapper,
     "services-no-legacy-scope": servicesNoLegacyScope,
     "services-verbs-require-scope": servicesVerbsRequireScope,
     "services-scope-matches-folder": servicesScopeMatchesFolder,

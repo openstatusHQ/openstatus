@@ -96,9 +96,23 @@ describe("buildMcpServerInstructions", () => {
   const instructions = buildMcpServerInstructions({
     canNotifySubscribers: true,
   });
+  // Reading and editing a draft takes the draft scope and publishes nothing:
+  // the drafts rule names them, and they run without confirmation.
+  const draftOnly = ["list_drafts", "get_draft", "update_draft"];
   const writeTools = Object.values(agentTools).filter(
-    (t) => !isReadScope(t.scope) && t.name !== "add_incident_note",
+    (t) =>
+      !isReadScope(t.scope) &&
+      t.name !== "add_incident_note" &&
+      !draftOnly.includes(t.name),
   );
+
+  test("names the tools that read and edit drafts in the drafts rule", () => {
+    const line = instructions
+      .split("\n")
+      .find((l) => l.startsWith("- list_drafts"));
+    for (const name of draftOnly) expect(line, name).toContain(name);
+    expect(line).toContain("need no confirmation");
+  });
 
   test("names every write tool in the confirmation rules", () => {
     const listed = new Set(
