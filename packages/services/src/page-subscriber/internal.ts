@@ -236,21 +236,26 @@ export async function unsubscribeOrphanedComponentSubscribers(args: {
 
   const now = new Date();
   const beforeById = new Map(orphanedSubscribers.map((row) => [row.id, row]));
+  const orphanIds = orphanedSubscribers.map((row) => row.id);
 
-  const updatedRows = await tx
-    .update(pageSubscriber)
-    .set({ unsubscribedAt: now, updatedAt: now })
-    .where(
-      and(
-        inArray(
-          pageSubscriber.id,
-          orphanedSubscribers.map((row) => row.id),
+  // Batch updates to stay well below SQLite/libSQL's max bind parameter limit.
+  const BATCH_SIZE = 500;
+  const updatedRows: (typeof pageSubscriber.$inferSelect)[] = [];
+  for (let i = 0; i < orphanIds.length; i += BATCH_SIZE) {
+    const batchIds = orphanIds.slice(i, i + BATCH_SIZE);
+    const rows = await tx
+      .update(pageSubscriber)
+      .set({ unsubscribedAt: now, updatedAt: now })
+      .where(
+        and(
+          inArray(pageSubscriber.id, batchIds),
+          isNull(pageSubscriber.unsubscribedAt),
         ),
-        isNull(pageSubscriber.unsubscribedAt),
-      ),
-    )
-    .returning()
-    .all();
+      )
+      .returning()
+      .all();
+    updatedRows.push(...rows);
+  }
 
   if (!ctx) return;
 

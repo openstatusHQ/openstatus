@@ -222,6 +222,14 @@ export function registerPutPage(api: typeof pagesApi) {
       .returning()
       .get();
 
+    const currentPageComponents = monitors
+      ? []
+      : await db
+          .select()
+          .from(pageComponent)
+          .where(eq(pageComponent.pageId, _page.id))
+          .all();
+
     // Delete removed monitors from pageComponent inside a single transaction
     // so concurrent component changes cannot bypass subscriber cleanup.
     if (monitors) {

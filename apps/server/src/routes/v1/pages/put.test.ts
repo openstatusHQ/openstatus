@@ -1,6 +1,10 @@
-<<<<<<< HEAD
 import { db, eq } from "@openstatus/db";
-import { page, pageComponent } from "@openstatus/db/src/schema";
+import {
+  page,
+  pageComponent,
+  pageSubscriber,
+  pageSubscriberToPageComponent,
+} from "@openstatus/db/src/schema";
 import {
   createMonitor,
   createPage,
@@ -8,17 +12,6 @@ import {
   createWorkspace,
 } from "@openstatus/db/src/test/factories";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-=======
-import { eq } from "@openstatus/db";
-import { db } from "@openstatus/db/src/db";
-import {
-  page,
-  pageComponent,
-  pageSubscriber,
-  pageSubscriberToPageComponent,
-} from "@openstatus/db/src/schema";
-import { expect, test } from "vitest";
->>>>>>> f91c2a5 (fix(services): unsubscribe orphaned component-only subscribers on component removal)
 
 import { app } from "@/index";
 

@@ -1,4 +1,4 @@
-import { and, eq } from "@openstatus/db";
+import { and, eq, isNull } from "@openstatus/db";
 import {
   pageSubscriber,
   selectPageSubscriberSchema,
@@ -77,6 +77,10 @@ export async function verifySelfSignupSubscriber(args: {
     };
   }
 
+  if (row.unsubscribedAt) {
+    throw new ValidationError("Subscription is no longer active");
+  }
+
   if (row.expiresAt && row.expiresAt < new Date()) {
     throw new ValidationError("Verification token expired");
   }
@@ -86,11 +90,12 @@ export async function verifySelfSignupSubscriber(args: {
     const updated = await tx
       .update(pageSubscriber)
       .set({ acceptedAt: new Date(), updatedAt: new Date() })
-      // Signup may rotate the token after the lookup above.
+      // Signup may rotate the token, or cleanup may unsubscribe the row, after the lookup above.
       .where(
         and(
           eq(pageSubscriber.id, row.id),
           eq(pageSubscriber.token, input.token),
+          isNull(pageSubscriber.unsubscribedAt),
         ),
       )
       .returning()
