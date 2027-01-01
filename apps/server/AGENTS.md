@@ -29,3 +29,46 @@ between cases.
 Tools register through `registerScopedTool`, so a key never sees a tool its
 scopes cannot call. A tool registered the plain way leaks regardless of the
 key.
+
+## RPC method shapes
+
+A shipped request or response field cannot change without breaking the
+protocol, so `check:rpc` holds a method to the shape of its kind when it is
+added. It reads the descriptor `buf build` compiles; the rules are the
+`CONVENTIONS` table in `scripts/check-rpc.mts`:
+
+- **`List*`**: no paging at all, or `optional int32 limit` (1-100) and
+  `optional int32 offset` (>= 0) in the request with `int32 total_size` in the
+  response, which carries nothing but the items and that count.
+  `ListNotifications` is the pattern, in the proto and in the service that
+  counts only for a full page. A list read from Tinybird pages the same way:
+  the pipe takes `offset` and returns the window's count
+  (`endpoint__heartbeat_list__v0`).
+- **`Delete*`, `Remove*`**: the response is `bool success`.
+- **`Create*`, `Update*`**: the response is the one resource that was written.
+- **`Get*`, `List*`**: marked `NO_SIDE_EFFECTS`, or listed in
+  `RPC_WRITE_SCOPED_READS` with the reason.
+- **Any request**: a required `id` or `*_id` has `min_len = 1`.
+
+A rule's `exceptions` name what shipped with another shape and has callers; do
+not add to one. A convention worth holding gets a row in that table, not a
+sentence here.
+
+A field a client can send is bounded in the proto, so protovalidate turns an
+oversized input away before the handler runs: a string has `max_len`, a
+`pattern`, `in` or a format, a repeated field `max_items` (a map
+`max_pairs`), an enum `defined_only`, a number a range. An `id` of ours is
+exempt, `parseId` bounds it; one another system issues (`chat_id`) is not. `scripts/check-rpc.unbounded.json` lists the fields that
+shipped without their rule. It only shrinks: `pnpm check:rpc --update` drops a
+field that gained its rule, and nothing is added to it.
+
+A handler turns an id into a number with `parseId` from `parse.ts`, never
+`Number` or `parseInt`, which read `""`, `"1e3"` and `"0x10"` as other rows
+(lint: `openstatus/rpc-handlers-parse-id`).
+
+A handler reads the page with `pageOf(req)` from `adapter.ts`, never
+`req.limit` inline (lint: `openstatus/rpc-handlers-page-of`). It does not
+clamp, because the validation interceptor has already rejected a request
+outside the proto's rules. A new paged list also needs a case in
+`handlers/__tests__/list-pagination.test.ts`: it pages through every list it
+can seed and sends each one a limit and an offset out of range.

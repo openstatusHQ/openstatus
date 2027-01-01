@@ -102,12 +102,17 @@ describe("webhook agent tools", () => {
 
       const deliveries = await agentTools.list_webhook_deliveries.run({
         ctx: withDb(tx),
-        input: { endpointId: created.id, limit: 50 },
+        input: { endpointId: created.id, page: 1, perPage: 50 },
       });
       expect(deliveries.items).toMatchObject([
         { id: delivery.id, eventType: "webhook.test" },
       ]);
-      expect(deliveries.nextCursor).toBeNull();
+      expect(deliveries.pagination).toEqual({
+        page: 1,
+        perPage: 50,
+        totalSize: 1,
+        totalPages: 1,
+      });
       expect(
         agentTools.list_webhook_deliveries.outputSchema.safeParse(deliveries)
           .success,
@@ -137,7 +142,7 @@ describe("webhook agent tools", () => {
     });
   });
 
-  test("events are thin and paginate by cursor", async () => {
+  test("events are thin and paginate by page", async () => {
     await withTestTransaction(async (tx) => {
       for (const id of ["1", "2", "3"]) {
         await emitEvent(tx, withDb(tx), {
@@ -147,19 +152,18 @@ describe("webhook agent tools", () => {
       }
       const page1 = await agentTools.list_events.run({
         ctx: withDb(tx),
-        input: { limit: 2 },
+        input: { page: 1, perPage: 2 },
       });
       expect(page1.items.map((e) => e.data)).toEqual([
         { status_report: "3" },
         { status_report: "2" },
       ]);
-      expect(page1.nextCursor).not.toBeNull();
+      expect(page1.pagination).toMatchObject({ totalSize: 3, totalPages: 2 });
       const page2 = await agentTools.list_events.run({
         ctx: withDb(tx),
-        input: { limit: 2, cursor: page1.nextCursor ?? undefined },
+        input: { page: 2, perPage: 2 },
       });
       expect(page2.items.map((e) => e.data)).toEqual([{ status_report: "1" }]);
-      expect(page2.nextCursor).toBeNull();
 
       const first = page2.items[0];
       if (!first) throw new Error("no event");
@@ -174,7 +178,7 @@ describe("webhook agent tools", () => {
 
       const filtered = await agentTools.list_events.run({
         ctx: withDb(tx),
-        input: { type: "incident.created", limit: 50 },
+        input: { type: "incident.created", page: 1, perPage: 50 },
       });
       expect(filtered.items).toEqual([]);
     });

@@ -15,6 +15,18 @@ SELECT
     body,
     bodyTruncated,
     kind
+    {% if defined(offset) %}
+        ,
+        (
+            SELECT count()
+            FROM heartbeat_ping__v0
+            WHERE
+                monitorId = {{ Int32(monitorId, 1, required=True) }}
+                {% if defined(fromDate) %} AND timestamp >= {{ Int64(fromDate) }} {% end %}
+                {% if defined(toDate) %} AND timestamp <= {{ Int64(toDate) }} {% end %}
+                {% if defined(kinds) %} AND kind IN {{ Array(kinds, 'String') }} {% end %}
+        ) AS total
+    {% end %}
 FROM heartbeat_ping__v0
 WHERE
     monitorId = {{ Int32(monitorId, 1, required=True) }}
@@ -28,7 +40,11 @@ WHERE
             AND timestamp < {{ Int64(cursor) }}
         {% end %}
     {% end %}
-ORDER BY timestamp {% if String(direction, 'next') == 'prev' %} ASC {% else %} DESC {% end %}
+ORDER BY
+    {% if String(direction, 'next') == 'prev' %} timestamp ASC, id ASC
+    {% else %} timestamp DESC, id DESC
+    {% end %}
 LIMIT {{ Int32(limit, 50, required=True) }}
+{% if defined(offset) %} OFFSET {{ Int32(offset, 0) }} {% end %}
 
 TYPE endpoint

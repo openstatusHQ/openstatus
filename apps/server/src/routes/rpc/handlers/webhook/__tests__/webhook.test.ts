@@ -344,15 +344,15 @@ describe("WebhookService", () => {
       key,
     );
     expect(page1.deliveries.map((d) => d.id)).toEqual([secondId]);
-    expect(page1.nextCursor).toBe(secondId);
+    expect(page1.totalSize).toBe(2);
     const page2 = await rpc(
       ListWebhookDeliveriesResponseSchema,
       "ListWebhookDeliveries",
-      { endpointId: endpoint.id, limit: 1, cursor: page1.nextCursor ?? "" },
+      { endpointId: endpoint.id, limit: 1, offset: 1 },
       key,
     );
     expect(page2.deliveries.map((d) => d.id)).toEqual([firstId]);
-    expect(page2.nextCursor).toBeUndefined();
+    expect(page2.totalSize).toBe(2);
 
     // only a settled delivery replays
     const pending = await rpcError(
@@ -551,13 +551,14 @@ describe("EventService", () => {
     );
     expect(page1.events.map((e) => e.id)).toEqual([newer]);
     expect(page1.events[0]?.type).toBe("webhook.test");
-    expect(page1.nextCursor).toBe(newer);
+    // other suites send test events to this workspace too
+    expect(page1.totalSize).toBeGreaterThanOrEqual(2);
 
     const page2 = await call(
       ListEventsResponseSchema,
       EVENT,
       "ListEvents",
-      { type: "webhook.test", limit: 1, cursor: page1.nextCursor ?? "" },
+      { type: "webhook.test", limit: 1, offset: 1 },
       key,
     );
     expect(page2.events.map((e) => e.id)).toEqual([older]);
@@ -570,7 +571,7 @@ describe("EventService", () => {
       key,
     );
     expect(none.events).toEqual([]);
-    expect(none.nextCursor).toBeUndefined();
+    expect(none.totalSize).toBe(0);
 
     const got = await call(
       GetEventResponseSchema,

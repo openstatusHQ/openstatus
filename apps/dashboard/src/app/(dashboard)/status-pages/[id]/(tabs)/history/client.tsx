@@ -260,7 +260,10 @@ export function Client() {
           </Text>
         ) : null}
         {!isLimited ? (
-          <NoteDismissible cookieKey="note_reports_global_status_pages">
+          <NoteDismissible
+            cookieKey="note_reports_global_status_pages"
+            until={new Date("2027-03-01")}
+          >
             <Info />
             Need one report across all your status pages? Let us know.
             <FormDialogSupportContact

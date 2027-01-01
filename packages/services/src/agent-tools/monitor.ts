@@ -349,6 +349,7 @@ const ListResponseLogsInputShape = z.object({
     .describe(
       `Items per page (default ${LIST_RESPONSE_LOGS_LIMIT_DEFAULT}, max ${LIST_RESPONSE_LOGS_LIMIT_MAX}).`,
     ),
+  // oxlint-disable-next-line openstatus/agent-tools-page-pagination -- shipped: checks are read from Tinybird by timestamp, which has no page number
   cursor: z
     .number()
     .int()
@@ -383,7 +384,9 @@ const ResponseLogListItemSchema = z.object({
 const ListResponseLogsOutput = z.object({
   logs: z.array(ResponseLogListItemSchema),
   limit: z.number().int(),
+  // oxlint-disable-next-line openstatus/agent-tools-page-pagination -- shipped: checks are read from Tinybird by timestamp, which has no page number
   hasMore: z.boolean(),
+  // oxlint-disable-next-line openstatus/agent-tools-page-pagination -- shipped: checks are read from Tinybird by timestamp, which has no page number
   nextCursor: z.number().int().optional(),
 });
 

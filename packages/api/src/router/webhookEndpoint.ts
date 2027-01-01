@@ -17,6 +17,7 @@ import {
   type PublicWebhookEndpoint,
   updateWebhookEndpoint,
 } from "@openstatus/services/webhook";
+import { z } from "zod";
 
 import { toServiceCtx, toTRPCError } from "../service-adapter";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
@@ -142,12 +143,20 @@ export const webhookEndpointRouter = createTRPCRouter({
       }
     }),
 
-  // `cursor` is the infinite query's page param: the previous `nextCursor`.
+  // The infinite query's page param is tRPC's `cursor`; here it is the offset.
   listDeliveries: protectedProcedure
-    .input(ListWebhookDeliveriesInput)
+    .input(
+      ListWebhookDeliveriesInput.omit({ offset: true }).extend({
+        cursor: z.number().int().min(0).optional(),
+      }),
+    )
     .query(async ({ ctx, input }) => {
       try {
-        return await listWebhookDeliveries({ ctx: toServiceCtx(ctx), input });
+        const { cursor, ...rest } = input;
+        return await listWebhookDeliveries({
+          ctx: toServiceCtx(ctx),
+          input: { ...rest, offset: cursor },
+        });
       } catch (err) {
         toTRPCError(err);
       }

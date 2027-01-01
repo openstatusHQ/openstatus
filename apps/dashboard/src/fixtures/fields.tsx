@@ -1,6 +1,6 @@
 import { Stack } from "@openstatus/ui/components/custom/stack";
 
-import { TextareaMono } from "@/components/content/form/fields";
+import { TextareaMono, ToggleSolid } from "@/components/content/form/fields";
 
 export function FieldsFixture() {
   return (
@@ -15,6 +15,15 @@ export function FieldsFixture() {
         aria-label="Empty value"
         placeholder="Bearer token..."
       />
+      <Stack direction="row" gap="1" role="group" aria-label="Days">
+        <ToggleSolid defaultPressed aria-label="Monday">
+          Mo
+        </ToggleSolid>
+        <ToggleSolid defaultPressed aria-label="Tuesday">
+          Tu
+        </ToggleSolid>
+        <ToggleSolid aria-label="Saturday">Sa</ToggleSolid>
+      </Stack>
     </Stack>
   );
 }

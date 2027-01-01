@@ -1,5 +1,10 @@
 import { db, eq, inArray } from "@openstatus/db";
-import { alertEvent, alertSource, outbox } from "@openstatus/db/src/schema";
+import {
+  alert,
+  alertEvent,
+  alertSource,
+  outbox,
+} from "@openstatus/db/src/schema";
 import { createTestWorkspace } from "@openstatus/db/src/test/factories";
 import { receiveAlertEvent } from "@openstatus/services/alert";
 import { alertEventDedupKey } from "@openstatus/services/alert/kinds";
@@ -12,6 +17,7 @@ const workspaceIds: number[] = [];
 
 afterAll(async () => {
   for (const id of workspaceIds) {
+    await db.delete(alert).where(eq(alert.workspaceId, id));
     const events = await db
       .select({ id: alertEvent.id })
       .from(alertEvent)
@@ -171,4 +177,29 @@ test("another workspace's source and requests are not found", async () => {
     await b.api.alertSource.listEvents({ sourceId: source?.id ?? 0 }),
   ).toEqual([]);
   expect(await b.api.alertSource.list()).toEqual([]);
+});
+
+test("alerts are listed for their own workspace only", async () => {
+  const a = await setup();
+  const b = await setup();
+  const source = await a.api.alertSource.create({
+    name: "Zapier",
+    kind: "webhook",
+  });
+  const sourceId = source?.id ?? 0;
+  await db.insert(alert).values({
+    workspaceId: a.workspace.id,
+    sourceId,
+    dedupKey: "db-down",
+    severity: "major",
+    title: "Database down",
+    firstSeenAt: new Date(),
+    lastSeenAt: new Date(),
+  });
+  expect(await a.api.alertSource.listAlerts()).toMatchObject([
+    { title: "Database down", status: "firing", sourceId },
+  ]);
+  expect(await a.api.alertSource.listAlerts({ sourceId })).toHaveLength(1);
+  expect(await b.api.alertSource.listAlerts()).toEqual([]);
+  expect(await b.api.alertSource.listAlerts({ sourceId })).toEqual([]);
 });

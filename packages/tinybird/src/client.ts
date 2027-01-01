@@ -1666,8 +1666,10 @@ export class OSTinybird {
         cursor: z.int().optional(),
         direction: z.enum(["next", "prev"]).optional(),
         limit: z.int().min(1).max(100),
+        // Adds `total`, the window's row count, to each row.
+        offset: z.int().min(0).optional(),
       }),
-      data: heartbeatPingShape,
+      data: heartbeatPingShape.extend({ total: z.coerce.number().optional() }),
       opts: { cache: "no-store" },
     });
   }

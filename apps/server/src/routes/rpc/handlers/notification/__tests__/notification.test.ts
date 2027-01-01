@@ -400,6 +400,34 @@ describe("NotificationService.GetNotification", () => {
   });
 });
 
+describe("NotificationService ids", () => {
+  // `Number` reads each of these as a row: 0, 1000 and 16.
+  test.each([" ", "1e3", "0x10"])("rejects the id %j", async (id) => {
+    for (const method of ["GetNotification", "DeleteNotification"]) {
+      const res = await connectRequest(
+        method,
+        { id },
+        { "x-openstatus-key": "1" },
+      );
+      expect((await res.json()).code).toBe("invalid_argument");
+    }
+  });
+
+  test("rejects a monitor id that is not decimal", async () => {
+    const res = await connectRequest(
+      "CreateNotification",
+      {
+        name: `${TEST_PREFIX}-loose-monitor-id`,
+        provider: "NOTIFICATION_PROVIDER_EMAIL",
+        data: { email: { email: "test@example.com" } },
+        monitorIds: ["1e3"],
+      },
+      { "x-openstatus-key": "1" },
+    );
+    expect((await res.json()).code).toBe("invalid_argument");
+  });
+});
+
 describe("NotificationService.ListNotifications", () => {
   test("returns notifications for authenticated workspace", async () => {
     const res = await connectRequest(

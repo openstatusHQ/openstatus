@@ -49,10 +49,11 @@ export function createStatuspageClient(
   async function requestAllPages<T>(
     path: string,
     itemSchema: z.ZodType<T>,
+    firstPage = 1,
     perPage = 100,
   ): Promise<T[]> {
     const all: T[] = [];
-    let page = 1;
+    let page = firstPage;
     while (true) {
       const separator = path.includes("?") ? "&" : "?";
       const items = await request(
@@ -82,6 +83,7 @@ export function createStatuspageClient(
       requestAllPages(
         `/pages/${pageId}/subscribers`,
         StatuspageSubscriberSchema,
+        0, // unlike the other endpoints, subscribers start at page 0
       ),
   };
 }

@@ -1,27 +1,34 @@
 "use client";
 
-import { Close } from "@openstatus/icons";
-import { Icon } from "@openstatus/ui/components/custom/icon";
-import { Stack } from "@openstatus/ui/components/custom/stack";
 import { Text } from "@openstatus/ui/components/custom/text";
 import { Button } from "@openstatus/ui/components/ui/button";
-import { Label } from "@openstatus/ui/components/ui/label";
 import {
   Select,
   SelectContent,
-  SelectItem,
-  SelectTrigger,
   SelectValue,
 } from "@openstatus/ui/components/ui/select";
 import { useId } from "react";
 
 import { StatusDot } from "@/components/common/status/dot";
 import {
+  PanelActions,
+  PanelChecklist,
+  PanelForm,
+  PanelHint,
+  PanelIssues,
+  PanelRow,
+  PanelRows,
+  PanelSection,
+} from "@/components/content/detail/panel-form";
+import {
   PropertyItem,
   PropertySection,
 } from "@/components/content/detail/properties";
+import {
+  PropertySelectItem,
+  PropertySelectTrigger,
+} from "@/components/content/detail/property-list";
 import { FlowIssue } from "@/components/content/flow/flow";
-import { OptionList } from "@/components/content/form/option-list";
 import {
   type Position,
   type Step,
@@ -31,6 +38,7 @@ import {
 import type { ArmData, Graph } from "@/lib/escalation-path/graph";
 import {
   conditionText,
+  issueItems,
   issueText,
   triggerText,
 } from "@/lib/escalation-path/text";
@@ -38,46 +46,25 @@ import {
 import { TRIGGER, armLabel } from "./canvas";
 import { ConditionEditor } from "./condition-editor";
 import { useEscalationEditor } from "./editor";
-import { StepForm } from "./step-form";
+import { StepRows, StepSections } from "./step-form";
 import { STEP_META, StepLabel } from "./step-label";
 import { StepMenu } from "./step-menu";
-
-function PanelHeader({
-  title,
-  children,
-}: {
-  title: string;
-  children?: React.ReactNode;
-}) {
-  const { select } = useEscalationEditor();
-  return (
-    <Stack direction="row" gap="1" align="center">
-      <Text size="sm" weight="medium" truncate grow>
-        {title}
-      </Text>
-      {children}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Close"
-        onClick={() => select(null)}
-      >
-        <Icon icon={Close} tone="muted" />
-      </Button>
-    </Stack>
-  );
-}
 
 /** The selected step: its menu and its fields. */
 export function StepPanel({ step, at }: { step: Step; at: Position }) {
   const { resets } = useEscalationEditor();
   return (
-    <Stack direction="column" gap="3">
-      <PanelHeader title={STEP_META[step.type].label}>
-        <StepMenu step={step} at={at} />
-      </PanelHeader>
-      <StepForm key={`${step.id}:${resets}`} step={step} />
-    </Stack>
+    <PanelForm key={`${step.id}:${resets}`}>
+      <PanelSection
+        lead
+        label={STEP_META[step.type].label}
+        actions={<StepMenu step={step} at={at} />}
+      >
+        <PanelHint>{STEP_META[step.type].hint}.</PanelHint>
+        <StepRows step={step} />
+      </PanelSection>
+      <StepSections step={step} />
+    </PanelForm>
   );
 }
 
@@ -86,64 +73,58 @@ export function ArmPanel({ arm }: { arm: ArmData }) {
   const { updateCase, removeCase, setElse, select, byNode } =
     useEscalationEditor();
   return (
-    <Stack direction="column" gap="3">
-      <PanelHeader title={armLabel(arm)} />
-      {arm.kind === "case" ? (
-        <>
-          <ConditionEditor
-            value={arm.when}
-            onChange={(when) => updateCase(arm.branchId, arm.caseId, when)}
-          />
-          {(byNode.get(arm.caseId) ?? []).map((issue) => (
-            <Text
-              key={issue.code + issue.message}
-              size="xs"
-              tone={issue.severity === "error" ? "destructive" : "warning"}
-            >
-              {issueText(issue)}
-            </Text>
-          ))}
-          {arm.only ? null : (
-            <Stack direction="row">
+    <PanelForm>
+      <PanelSection lead label={armLabel(arm)}>
+        {arm.kind === "case" ? (
+          <>
+            <PanelHint>The steps under it run when this matches.</PanelHint>
+            <ConditionEditor
+              value={arm.when}
+              onChange={(when) => updateCase(arm.branchId, arm.caseId, when)}
+            />
+            <PanelIssues issues={issueItems(byNode.get(arm.caseId))} />
+            {arm.only ? null : (
+              <PanelActions>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    removeCase(arm.branchId, arm.caseId);
+                    select(null);
+                  }}
+                >
+                  Remove condition
+                </Button>
+              </PanelActions>
+            )}
+          </>
+        ) : (
+          <>
+            <PanelHint>
+              {arm.empty
+                ? "When nothing matches, the path carries on with the next step."
+                : "Runs when no condition matches."}
+            </PanelHint>
+            <PanelActions>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  removeCase(arm.branchId, arm.caseId);
-                  select(null);
-                }}
+                onClick={() => setElse(arm.branchId, arm.empty)}
               >
-                Remove condition
+                {arm.empty ? "Add steps for this case" : "Remove these steps"}
               </Button>
-            </Stack>
-          )}
-        </>
-      ) : (
-        <>
-          <Text tone="muted" size="sm">
-            {arm.empty
-              ? "When nothing matches, the path carries on with the next step."
-              : "Runs when no condition matches."}
-          </Text>
-          <Stack direction="row">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setElse(arm.branchId, arm.empty)}
-            >
-              {arm.empty ? "Add steps for this case" : "Remove these steps"}
-            </Button>
-          </Stack>
-        </>
-      )}
-    </Stack>
+            </PanelActions>
+          </>
+        )}
+      </PanelSection>
+    </PanelForm>
   );
 }
 
 const MODES: Record<TriggerMode, string> = {
-  none: "Not started by alerts",
-  any: "Alerts from any source",
-  sources: "Alerts from chosen sources",
+  none: "API only",
+  any: "Any source",
+  sources: "Chosen sources",
 };
 
 /** What starts the path: no alert, any alert source, or the chosen ones. */
@@ -157,71 +138,88 @@ export function TriggerPanel() {
   const deleted = sourceIds.filter((s) => !sources.some((x) => x.id === s));
 
   return (
-    <Stack direction="column" gap="4">
-      <PanelHeader title="Trigger" />
-      <Stack direction="column" gap="1.5">
-        <Label htmlFor={`${id}-mode`}>Starts on</Label>
-        <Select
-          value={mode}
-          onValueChange={(next) => {
-            if (next === "none" || next === "any") setTrigger(next, []);
-            // the engine rejects an empty list: start from every source there is
-            if (next === "sources" && sources.length > 0) {
-              setTrigger(
-                next,
-                sourceIds.length > 0 ? sourceIds : sources.map((s) => s.id),
-              );
-            }
-          }}
-        >
-          <SelectTrigger id={`${id}-mode`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">{MODES.none}</SelectItem>
-            <SelectItem value="any">{MODES.any}</SelectItem>
-            {sources.length > 0 || mode === "sources" ? (
-              <SelectItem value="sources">{MODES.sources}</SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
+    <PanelForm>
+      <PanelSection lead label="Trigger">
+        <PanelHint>What starts this path.</PanelHint>
+        <PanelRows>
+          <PanelRow label="Starts on" htmlFor={`${id}-mode`}>
+            <Select
+              value={mode}
+              onValueChange={(next) => {
+                if (next === "none" || next === "any") setTrigger(next, []);
+                // the engine rejects an empty list: start from every source there is
+                if (next === "sources" && sources.length > 0) {
+                  setTrigger(
+                    next,
+                    sourceIds.length > 0 ? sourceIds : sources.map((s) => s.id),
+                  );
+                }
+              }}
+            >
+              <PropertySelectTrigger id={`${id}-mode`}>
+                <SelectValue />
+              </PropertySelectTrigger>
+              <SelectContent>
+                <PropertySelectItem value="none">
+                  <StatusDot variant="default" />
+                  {MODES.none}
+                </PropertySelectItem>
+                <PropertySelectItem value="any">
+                  <StatusDot variant="success" />
+                  {MODES.any}
+                </PropertySelectItem>
+                {sources.length > 0 || mode === "sources" ? (
+                  <PropertySelectItem value="sources">
+                    <StatusDot variant="success" />
+                    {MODES.sources}
+                  </PropertySelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+          </PanelRow>
+        </PanelRows>
         {mode === "none" ? (
-          <Text tone="muted" size="xs">
+          <PanelHint>
             The path runs only when it is started through the API.
-          </Text>
+          </PanelHint>
         ) : null}
-      </Stack>
+      </PanelSection>
       {mode === "sources" ? (
-        <OptionList
-          noun="sources"
-          items={[
-            ...deleted.map((s) => ({ id: s, label: `Deleted source #${s}` })),
-            ...sources.map((s) => ({ id: s.id, label: s.name })),
-          ]}
-          value={sourceIds}
-          onValueChange={(next) => {
-            if (next.length > 0) setTrigger("sources", next);
-          }}
-        />
+        <PanelSection label="Sources" count={sourceIds.length}>
+          <PanelChecklist
+            noun="sources"
+            items={[
+              ...deleted.map((s) => ({ id: s, label: `Deleted source #${s}` })),
+              ...sources.map((s) => ({ id: s.id, label: s.name })),
+            ]}
+            value={sourceIds}
+            onValueChange={(next) => {
+              if (next.length > 0) setTrigger("sources", next);
+            }}
+          />
+        </PanelSection>
+      ) : null}
+      {mode === "sources" && sourceIds.length === 1 ? (
+        <PanelHint>
+          One source stays ticked. Pick "{MODES.any}" to start on all of them.
+        </PanelHint>
       ) : null}
       {trigger?.sourceKinds ? (
-        <Text tone="muted" size="xs">
+        <PanelHint>
           Only alerts of kind {trigger.sourceKinds.join(", ")}.
-        </Text>
+        </PanelHint>
       ) : null}
       {trigger?.where ? (
-        <Text tone="muted" size="xs">
-          Only when {conditionText(trigger.where)}.
-        </Text>
+        <PanelHint>Only when {conditionText(trigger.where)}.</PanelHint>
       ) : null}
       {others.length > 0 ? (
-        <Text tone="muted" size="xs">
+        <PanelHint>
           {others.length === 1
             ? "This path has 1 more trigger, set through the API. It is kept as it is."
             : `This path has ${others.length} more triggers, set through the API. They are kept as they are.`}
-        </Text>
+        </PanelHint>
       ) : null}
-    </Stack>
+    </PanelForm>
   );
 }
 
@@ -308,7 +306,7 @@ export function PathProperties({
                 {at ? (
                   <FlowIssue
                     issue={issue.severity}
-                    title={issueText(issue)}
+                    detail={issueText(issue)}
                     onClick={() => onJump(at.id)}
                   >
                     {at.label}
@@ -347,7 +345,7 @@ export function PathProperties({
         <PropertyItem label="Version" tabular inline="hide">
           {version}
         </PropertyItem>
-        <PropertyItem label="Timezone" muted={!draft.timezone}>
+        <PropertyItem label="Timezone" muted={!draft.timezone} inline="hide">
           {draft.timezone ?? "Not set"}
         </PropertyItem>
       </PropertySection>

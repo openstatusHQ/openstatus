@@ -57,7 +57,7 @@ function mockStatuspageFetch() {
     else if (urlStr.includes("/incidents"))
       data = isFirstPage ? MOCK_INCIDENTS : [];
     else if (urlStr.includes("/subscribers"))
-      data = isFirstPage ? MOCK_SUBSCRIBERS : [];
+      data = pageParam === "0" ? MOCK_SUBSCRIBERS : [];
 
     return Promise.resolve(
       new Response(JSON.stringify(data), {

@@ -519,7 +519,7 @@ export const toolRenderers: ToolRendererRegistry = {
   list_events: {
     renderResult: ({ output }) => <ResultTable {...listEventsTable(output)} />,
     summary: (o) =>
-      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+      `${itemsCountSummary(o.items)}${hasMorePages(o) ? " (more available)" : ""}`,
   },
   get_event: {
     renderResult: ({ output }) => <DetailsTable {...getEventDetails(output)} />,
@@ -536,7 +536,7 @@ export const toolRenderers: ToolRendererRegistry = {
       <ResultTable {...listWebhookDeliveriesTable(output)} />
     ),
     summary: (o) =>
-      `${itemsCountSummary(o.items)}${o.nextCursor === null ? "" : " (more available)"}`,
+      `${itemsCountSummary(o.items)}${hasMorePages(o) ? " (more available)" : ""}`,
   },
   create_webhook_endpoint: {
     renderDraft: (input) => createWebhookEndpointChanges(input),
@@ -595,6 +595,17 @@ export const toolRenderers: ToolRendererRegistry = {
       o.error ? o.error : `read ${o.url}${o.truncated ? " (truncated)" : ""}`,
   },
 };
+
+/** Saved chats hold results from before these tools paged by number. */
+function hasMorePages(output: {
+  pagination?: { page: number; totalPages: number };
+  nextCursor?: number | null;
+}): boolean {
+  if (output.pagination) {
+    return output.pagination.page < output.pagination.totalPages;
+  }
+  return output.nextCursor != null;
+}
 
 function itemsCountSummary(items: unknown[] | undefined): string | undefined {
   if (!items) return undefined;

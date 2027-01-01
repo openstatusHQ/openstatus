@@ -14,6 +14,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { searchFieldClassName } from "@/components/common/list/search";
 import { StatusDot, type StatusVariant } from "@/components/common/status/dot";
+import { confirmLeave } from "@/hooks/use-unsaved-guard";
 import { cn } from "@/lib/utils";
 
 type NavPeekState = {
@@ -277,6 +278,8 @@ export function NavPeekItem({
     <CommandPrimitive.Item
       data-slot="nav-peek-item"
       onSelect={(value) => {
+        // not a link, so the unsaved-changes guard cannot see the click
+        if (!confirmLeave()) return;
         close();
         setOpenMobile(false);
         router.push(href);
@@ -319,6 +322,7 @@ export function NavPeekCreate({
       value={CREATE_VALUE}
       forceMount
       onSelect={(value) => {
+        if (!onPaywall && !confirmLeave()) return;
         close();
         if (onPaywall) {
           // the sidebar sheet stays open on mobile: the dialog renders inside it

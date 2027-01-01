@@ -322,11 +322,18 @@ function parseHeaders(raw: string | null): Record<string, string> {
   }
 }
 
-/** Newest first; headers were redacted at capture time. */
+/**
+ * Newest first; headers were redacted at capture time. `totalSize` counts the
+ * whole window and is set only when the caller pages with `offset`.
+ */
 export async function listHeartbeatPings(args: {
   ctx: ServiceContext;
   input: ListHeartbeatPingsInput;
-}): Promise<{ data: HeartbeatPingLog[]; nextCursor: number | null }> {
+}): Promise<{
+  data: HeartbeatPingLog[];
+  nextCursor: number | null;
+  totalSize?: number;
+}> {
   const { ctx } = args;
   requireScope(ctx, "monitors:read");
   const input = ListHeartbeatPingsInput.parse(args.input);
@@ -351,18 +358,37 @@ export async function listHeartbeatPings(args: {
     (input.toTimestamp !== undefined && input.toTimestamp < cutoff) ||
     (input.cursor !== undefined && input.cursor <= cutoff)
   ) {
-    return { data: [], nextCursor: null };
+    return {
+      data: [],
+      nextCursor: null,
+      totalSize: input.offset !== undefined ? 0 : undefined,
+    };
   }
 
   const tb = ctx.tb ?? defaultTb;
-  const result = await tb.heartbeatList({
+  const window = {
     monitorId: String(existing.id),
     fromDate: Math.max(input.fromTimestamp ?? cutoff, cutoff),
     toDate: input.toTimestamp,
     kinds: input.kinds?.length ? input.kinds : undefined,
+  };
+  const result = await tb.heartbeatList({
+    ...window,
     cursor: input.cursor,
+    offset: input.offset,
     limit: input.limit,
   });
+
+  let totalSize: number | undefined;
+  if (input.offset !== undefined) {
+    totalSize = result.data[0]?.total;
+    // The count rides on the rows, so a page past the end carries none.
+    if (totalSize === undefined && input.offset > 0) {
+      const first = await tb.heartbeatList({ ...window, offset: 0, limit: 1 });
+      totalSize = first.data[0]?.total;
+    }
+    totalSize ??= 0;
+  }
 
   const data = result.data.map((row) => ({
     id: row.id,
@@ -379,6 +405,7 @@ export async function listHeartbeatPings(args: {
   return {
     data,
     nextCursor: data.length === input.limit && last ? last.timestamp : null,
+    totalSize,
   };
 }
 

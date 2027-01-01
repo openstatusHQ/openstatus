@@ -145,7 +145,7 @@ curl -X POST https://api.openstatus.dev/rpc/openstatus.monitor.v1.MonitorService
       "bodyTruncated": false
     }
   ],
-  "nextCursor": "djE6MTc2NzIyNTYwMDAwMA"
+  "totalSize": 1
 }
 ```
 
@@ -154,7 +154,8 @@ curl -X POST https://api.openstatus.dev/rpc/openstatus.monitor.v1.MonitorService
 | `fromTimestamp`, `toTimestamp` | Optional window in Unix milliseconds. |
 | `kinds` | Only return `HEARTBEAT_PING_KIND_SUCCESS` or `HEARTBEAT_PING_KIND_FAIL` pings. |
 | `limit` | Page size, 1 to 100, defaults to 50. |
-| `cursor` | Pass the previous response's `nextCursor` to read the next page. It is absent on the last page. |
+| `offset` | Number of pings to skip, defaults to 0. Add `limit` to it for the next page, until it reaches `totalSize`. |
+| `totalSize` | In the response: the number of pings in the window. |
 
 `GetMonitor` also reports `nextDueAt`, the time the next ping is due, unset before the first ping and while the monitor is paused.
 

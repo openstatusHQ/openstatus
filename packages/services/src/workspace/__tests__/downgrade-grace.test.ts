@@ -19,6 +19,7 @@ import { updatePagePasswordProtection } from "../../page";
 import { deleteAccount } from "../../user";
 import {
   DOWNGRADE_GRACE_DAYS,
+  findCustomDomainClaim,
   getDowngradeGrace,
   listExpiredDowngradeGraces,
   restoreDowngradedWorkspace,
@@ -251,6 +252,34 @@ describe("startDowngradeGrace with a stale context", () => {
   });
 });
 
+describe("findCustomDomainClaim", () => {
+  test("the claim moves from the page to the grace record and back", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      const [first] = s.pages;
+      const claim = (domain: string, excludePageId?: number) =>
+        findCustomDomainClaim({ domain, excludePageId, db: tx });
+      const onPage = { pageId: first.id, graceWorkspaceId: null };
+
+      expect(await claim("PRIVATE.grace.test")).toEqual(onPage);
+      expect(await claim("private.grace.test", first.id)).toBeNull();
+      expect(await claim("grace.test")).toBeNull();
+
+      await startDowngradeGrace({ ctx: s.ctx });
+      expect(await claim("PRIVATE.grace.test")).toEqual({
+        pageId: null,
+        graceWorkspaceId: s.ws.id,
+      });
+      // held for the workspace, whichever page asks
+      expect(await claim("private.grace.test", first.id)).not.toBeNull();
+
+      await resubscribe(s.ctx);
+      await restoreDowngradedWorkspace({ ctx: s.ctx });
+      expect(await claim("private.grace.test")).toEqual(onPage);
+    });
+  });
+});
+
 describe("restoreDowngradedWorkspace", () => {
   test("undoes the downgrade once, and leaves what was already off", async () => {
     await withTestTransaction(async (tx) => {
@@ -275,7 +304,71 @@ describe("restoreDowngradedWorkspace", () => {
       expect(after.active).not.toContain(s.alreadyOff.id);
       expect(after.ws?.ssoEnabled).toBe(true);
       expect(after.grace).toBeUndefined();
+      expect(after.pages.map((p) => p.customDomain)).toEqual([
+        "private.grace.test",
+        "second.grace.test",
+      ]);
       expect(await restoreDowngradedWorkspace({ ctx: s.ctx })).toBeNull();
+    });
+  });
+
+  test("a domain another page took in the meantime stays off, the rest come back", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      await startDowngradeGrace({ ctx: s.ctx });
+      const other = await tx
+        .insert(workspace)
+        .values({ slug: "svc-grace-other", name: "Other" })
+        .returning()
+        .get();
+      await tx.insert(page).values({
+        workspaceId: other.id,
+        title: "Taker",
+        description: "",
+        slug: "svc-grace-taker",
+        customDomain: "Private.Grace.Test",
+      });
+      await resubscribe(s.ctx);
+
+      expect(await restoreDowngradedWorkspace({ ctx: s.ctx })).toMatchObject({
+        customDomains: [{ pageId: s.pages[1].id, domain: "second.grace.test" }],
+        customDomainsTaken: ["private.grace.test"],
+        customDomainsInvalid: [],
+        monitorsResumed: 2,
+      });
+      const pages = await tx
+        .select()
+        .from(page)
+        .where(eq(page.workspaceId, s.ws.id))
+        .orderBy(page.createdAt);
+      expect(pages.map((p) => p.customDomain)).toEqual([
+        "",
+        "second.grace.test",
+      ]);
+    });
+  });
+
+  test("a recorded domain a page may not hold stays off, the rest come back", async () => {
+    await withTestTransaction(async (tx) => {
+      const s = await seed(tx);
+      // what an import writes: never validated like a save in the dashboard
+      await tx
+        .update(page)
+        .set({ customDomain: "www.grace.test" })
+        .where(eq(page.id, s.pages[0].id));
+      await startDowngradeGrace({ ctx: s.ctx });
+      await resubscribe(s.ctx);
+
+      expect(await restoreDowngradedWorkspace({ ctx: s.ctx })).toMatchObject({
+        customDomains: [{ pageId: s.pages[1].id, domain: "second.grace.test" }],
+        customDomainsTaken: [],
+        customDomainsInvalid: ["www.grace.test"],
+        monitorsResumed: 2,
+        ssoRestored: true,
+      });
+      const after = await state(tx, s.ws.id);
+      expect(after.active).toEqual(s.monitorIds);
+      expect(after.grace).toBeUndefined();
     });
   });
 
@@ -334,6 +427,7 @@ describe("restoreDowngradedWorkspace", () => {
         monitorsLeftPaused: 1,
         customDomains: [],
         customDomainsSkipped: ["private.grace.test", "second.grace.test"],
+        customDomainsTaken: [],
         ssoRestored: false,
         ssoSkipped: true,
       });

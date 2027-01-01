@@ -94,7 +94,7 @@ describe("webhookEndpoint", () => {
     });
     expect(page?.data).toHaveLength(1);
     expect(page?.data[0]?.eventType).toBe("webhook.test");
-    expect(page?.nextCursor).toBeNull();
+    expect(page?.totalSize).toBe(1);
 
     const detail = await caller.webhookEndpoint.getDelivery({
       id: sent?.delivery.id ?? 0,

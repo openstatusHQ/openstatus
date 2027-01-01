@@ -7,7 +7,7 @@ import {
   listEvents,
 } from "@openstatus/services/webhook";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId as parseRpcId } from "../../parse";
 import { eventToProto } from "./converters";
@@ -28,17 +28,12 @@ export const eventServiceImpl: ServiceImpl<typeof EventService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           type: req.type as EventType,
-          cursor:
-            req.cursor !== undefined
-              ? parseId("cursor", req.cursor)
-              : undefined,
-          limit: req.limit,
+          ...pageOf(req),
         },
       });
       return {
         events: page.data.map(eventToProto),
-        nextCursor:
-          page.nextCursor !== null ? String(page.nextCursor) : undefined,
+        totalSize: page.totalSize,
       };
     } catch (err) {
       toConnectError(err);

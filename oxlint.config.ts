@@ -365,6 +365,25 @@ export default defineConfig({
       },
     },
     {
+      // A tool's schema cannot change once agents call it, so every list tool
+      // pages the same way.
+      files: ["packages/services/src/agent-tools/**/*.ts"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "openstatus/agent-tools-page-pagination": "error",
+      },
+    },
+    {
+      // One default page size and one reading of an absent limit or offset;
+      // one way to turn an id string into a number.
+      files: ["apps/server/src/routes/rpc/handlers/**/*.ts"],
+      excludeFiles: ["**/__tests__/**", "**/*.test.ts"],
+      rules: {
+        "openstatus/rpc-handlers-page-of": "error",
+        "openstatus/rpc-handlers-parse-id": "error",
+      },
+    },
+    {
       // Verbs require a group scope; "read"/"write" are what credentials hold.
       files: ["packages/services/src/**/*.ts", "apps/server/src/**/*.ts"],
       excludeFiles: [

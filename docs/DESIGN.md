@@ -98,6 +98,21 @@ to `0`; every other app uses the file as-is.
   It docks from `xl` up and is a sheet, closed on load, below that.
   A linked entity is one row with its actions behind a menu, not a card with
   a primary button.
+- **A selection is edited in the panel, on the properties' grid.** Where a
+  page has parts you select (a step on a canvas), the panel swaps the
+  properties for that part's form, built from
+  `components/content/detail/panel-form.tsx`. It looks like the properties it
+  replaces: `PanelSection` heads a group with the same small uppercase label
+  (count or actions at its right edge), and one value is a `PanelRow` inside
+  `PanelRows`, label left and a borderless property control in the value
+  column (`PropertySelectTrigger`, `PropertyInput`, `PanelAmount`). Only a list
+  takes the full width: `PanelChecklist`, a row of toggles. Under them go
+  `PanelHint`, `PanelIssues` and `PanelActions`. No bordered input, option
+  card or stacked label there; keep option labels short enough for the value
+  column. The form has no close button: a click on the page's background or
+  Escape drops the selection, and so does a second click on the part. Below
+  xl the sheet's header is the form's header: mark the first section `lead`
+  and pass `heading` and `actions` to `AppPanel`, never a second title row.
 - **Properties are defined once, rendered twice.** `PropertiesPanel` draws
   them as rows in the panel; `PropertiesInline` draws the same definition as
   one line under the title while the panel is not docked. Do not repeat them

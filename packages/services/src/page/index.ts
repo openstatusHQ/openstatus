@@ -4,10 +4,7 @@ export {
   type StatusUpdateType,
 } from "./status-update-types";
 export { deletePage } from "./delete";
-export {
-  assertCustomDomainAvailable,
-  findCustomDomainHolder,
-} from "./internal";
+export { assertCustomDomainAvailable } from "./internal";
 export {
   getPagePublicDomain,
   getPageTitleInWorkspace,

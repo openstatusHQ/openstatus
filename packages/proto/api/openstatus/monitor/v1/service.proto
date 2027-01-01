@@ -116,7 +116,7 @@ service MonitorService {
   rpc ListMonitorHeartbeatPings(ListMonitorHeartbeatPingsRequest) returns (ListMonitorHeartbeatPingsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (gnostic.openapi.v3.operation) = {
-      description: "Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results by passing next_cursor back as cursor."
+      description: "Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results with limit and offset."
     };
   }
 
@@ -608,14 +608,17 @@ message ListMonitorHeartbeatPingsRequest {
     }
   }];
 
-  // Cursor from a previous response's next_cursor.
-  optional string cursor = 5 [(buf.validate.field).string.max_len = 64];
+  reserved 5;
+  reserved "cursor";
 
   // Maximum number of pings to return (1-100, defaults to 50).
   optional int32 limit = 6 [(buf.validate.field).int32 = {
     gte: 1
     lte: 100
   }];
+
+  // Number of pings to skip for pagination (defaults to 0).
+  optional int32 offset = 7 [(buf.validate.field).int32.gte = 0];
 }
 
 // ListMonitorHeartbeatPingsResponse is the response containing heartbeat pings.
@@ -623,8 +626,11 @@ message ListMonitorHeartbeatPingsResponse {
   // Pings, newest first.
   repeated HeartbeatPing pings = 1;
 
-  // Cursor for the next page, unset on the last page.
-  optional string next_cursor = 2;
+  reserved 2;
+  reserved "next_cursor";
+
+  // Total number of pings in the window.
+  int32 total_size = 3;
 }
 
 // RegenerateHeartbeatTokenRequest is the request to replace a heartbeat monitor's ping URL.

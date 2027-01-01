@@ -90,21 +90,11 @@ export function diffTopLevel(
   return changed;
 }
 
-/**
- * Write an audit row inside the caller's transaction. Fail-closed:
- * `auditEntrySchema.parse` throws a `ZodError` on invalid input,
- * propagating and rolling back the enclosing mutation.
- *
- * `changed_fields` is auto-computed when both `before` and `after` are
- * supplied. If either is missing (e.g. creates, deletes), the column is
- * `null`. An empty array means "both supplied, nothing changed" —
- * distinct from null.
- */
-export async function emitAudit(
-  tx: DB,
+/** The row for an entry, or `null` when it records no change. */
+function toAuditRow(
   ctx: ServiceContext,
   entry: AuditEntry,
-): Promise<void> {
+): typeof auditLog.$inferInsert | null {
   const parsed = auditEntrySchema.parse(entry);
 
   const metadata = "metadata" in parsed ? parsed.metadata : undefined;
@@ -131,10 +121,10 @@ export async function emitAudit(
     changedFields.length === 0 &&
     metadata === undefined
   ) {
-    return;
+    return null;
   }
 
-  const row = {
+  return {
     workspaceId: ctx.workspace.id,
     actorType: ctx.actor.type,
     actorId: extractActorId(ctx.actor),
@@ -147,6 +137,27 @@ export async function emitAudit(
     metadata: (metadata ?? null) as Record<string, unknown> | null,
     changedFields,
   };
+}
 
-  await tx.insert(auditLog).values(row);
+/**
+ * Write an audit row inside the caller's transaction, or one per entry in a
+ * single insert when given a list. Fail-closed: `auditEntrySchema.parse`
+ * throws a `ZodError` on invalid input, propagating and rolling back the
+ * enclosing mutation.
+ *
+ * `changed_fields` is auto-computed when both `before` and `after` are
+ * supplied. If either is missing (e.g. creates, deletes), the column is
+ * `null`. An empty array means "both supplied, nothing changed" —
+ * distinct from null.
+ */
+export async function emitAudit(
+  tx: DB,
+  ctx: ServiceContext,
+  entry: AuditEntry | AuditEntry[],
+): Promise<void> {
+  const rows = [entry]
+    .flat()
+    .map((e) => toAuditRow(ctx, e))
+    .filter((row) => row !== null);
+  if (rows.length > 0) await tx.insert(auditLog).values(rows);
 }

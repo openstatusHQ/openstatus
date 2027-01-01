@@ -39,7 +39,10 @@ export function Client() {
 
   return (
     <SectionGroup>
-      <NoteDismissible cookieKey="note_status_pages_themes">
+      <NoteDismissible
+        cookieKey="note_status_pages_themes"
+        until={new Date("2027-01-01")}
+      >
         <Theme />
         Create your own custom themes for your status pages.
         <NoteButton variant="outline" asChild>

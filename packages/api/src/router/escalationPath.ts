@@ -7,6 +7,8 @@ import {
   getEscalationPath,
   getEscalationPathInputSchema,
   listEscalationPaths,
+  listEscalationRuns,
+  listEscalationRunsInputSchema,
   updateEscalationPath,
   updateEscalationPathInputSchema,
 } from "@openstatus/services/escalation";
@@ -22,6 +24,35 @@ export const escalationPathRouter = createTRPCRouter({
       toTRPCError(err);
     }
   }),
+
+  // The latest runs as a list shows them: without the definition snapshot,
+  // the payload and the engine's state, which only a run's own page needs.
+  listRuns: protectedProcedure
+    .input(listEscalationRunsInputSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        const runs = await listEscalationRuns({
+          ctx: toServiceCtx(ctx),
+          input,
+        });
+        return runs.map((run) => ({
+          id: run.id,
+          pathId: run.pathId,
+          alertId: run.alertId,
+          title: run.title,
+          severity: run.severity,
+          status: run.status,
+          lastError: run.lastError,
+          createdAt: run.createdAt,
+          acknowledgedAt: run.acknowledgedAt,
+          resolvedAt: run.resolvedAt,
+          canceledAt: run.canceledAt,
+          completedAt: run.completedAt,
+        }));
+      } catch (err) {
+        toTRPCError(err);
+      }
+    }),
 
   get: protectedProcedure
     .input(getEscalationPathInputSchema)

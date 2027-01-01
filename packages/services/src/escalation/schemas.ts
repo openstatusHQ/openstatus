@@ -25,6 +25,8 @@ export const updateEscalationPathInputSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   enabled: z.boolean().optional(),
   definition: escalationPathDefinitionSchema.optional(),
+  /** The version the definition was edited from: a newer one is a conflict. */
+  version: z.number().int().positive().optional(),
 });
 export type UpdateEscalationPathInput = z.infer<
   typeof updateEscalationPathInputSchema

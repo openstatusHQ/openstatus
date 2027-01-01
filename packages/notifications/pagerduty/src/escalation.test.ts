@@ -79,4 +79,45 @@ describe("PagerDuty sendEscalation", () => {
       }),
     ).rejects.toThrow(/404/);
   });
+
+  test("reaches every key when the first one fails", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, { status: 400, statusText: "Bad Request" }),
+    );
+    const notification = selectNotificationSchema.parse({
+      id: 1,
+      name: "PagerDuty",
+      provider: "pagerduty",
+      workspaceId: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      data: JSON.stringify({
+        pagerduty: JSON.stringify({
+          integration_keys: ["key1", "key2"].map((key) => ({
+            integration_key: key,
+            name: key,
+            id: key,
+            type: "service",
+          })),
+          account: { subdomain: "test", name: "test" },
+        }),
+      }),
+    });
+
+    await expect(
+      sendEscalation({
+        notification,
+        runId: 42,
+        nodeId: "notify-primary",
+        pathName: "Primary On-Call",
+        title: "DB latency spike",
+        message: "[critical] DB latency spike",
+        severity: "critical",
+        urgency: "high",
+        triggeredAt: "2026-03-02T09:00:00.000Z",
+      }),
+    ).rejects.toThrow(/400/);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

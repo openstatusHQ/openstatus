@@ -347,13 +347,6 @@ components:
           description: |-
             Only return events of this type (optional), e.g. status_report.created.
              See Event.type for the values.
-        cursor:
-          type:
-            - string
-            - "null"
-          title: cursor
-          maxLength: 64
-          description: Cursor from a previous response's next_cursor.
         limit:
           type:
             - integer
@@ -363,6 +356,14 @@ components:
           minimum: 1
           format: int32
           description: Maximum number of events to return (1-100, defaults to 50).
+        offset:
+          type:
+            - integer
+            - "null"
+          title: offset
+          minimum: 0
+          format: int32
+          description: Number of events to skip for pagination (defaults to 0).
       title: ListEventsRequest
       additionalProperties: false
       description: ListEventsRequest is the request to list events.
@@ -375,12 +376,11 @@ components:
             $ref: '#/components/schemas/openstatus.event.v1.Event'
           title: events
           description: Events, newest first.
-        nextCursor:
-          type:
-            - string
-            - "null"
-          title: next_cursor
-          description: Cursor for the next page, unset on the last page.
+        totalSize:
+          type: integer
+          title: total_size
+          format: int32
+          description: Total number of events matching the request.
       title: ListEventsResponse
       additionalProperties: false
       description: ListEventsResponse is the response containing events.
@@ -3005,13 +3005,6 @@ components:
           title: kinds
           maxItems: 2
           description: Only return pings of these kinds. Empty returns every kind.
-        cursor:
-          type:
-            - string
-            - "null"
-          title: cursor
-          maxLength: 64
-          description: Cursor from a previous response's next_cursor.
         limit:
           type:
             - integer
@@ -3021,6 +3014,14 @@ components:
           minimum: 1
           format: int32
           description: Maximum number of pings to return (1-100, defaults to 50).
+        offset:
+          type:
+            - integer
+            - "null"
+          title: offset
+          minimum: 0
+          format: int32
+          description: Number of pings to skip for pagination (defaults to 0).
       title: ListMonitorHeartbeatPingsRequest
       additionalProperties: false
       description: ListMonitorHeartbeatPingsRequest is the request to list the pings of a heartbeat monitor.
@@ -3033,12 +3034,11 @@ components:
             $ref: '#/components/schemas/openstatus.monitor.v1.HeartbeatPing'
           title: pings
           description: Pings, newest first.
-        nextCursor:
-          type:
-            - string
-            - "null"
-          title: next_cursor
-          description: Cursor for the next page, unset on the last page.
+        totalSize:
+          type: integer
+          title: total_size
+          format: int32
+          description: Total number of pings in the window.
       title: ListMonitorHeartbeatPingsResponse
       additionalProperties: false
       description: ListMonitorHeartbeatPingsResponse is the response containing heartbeat pings.
@@ -7250,13 +7250,6 @@ components:
           title: endpoint_id
           minLength: 1
           description: ID of the endpoint (required).
-        cursor:
-          type:
-            - string
-            - "null"
-          title: cursor
-          maxLength: 64
-          description: Cursor from a previous response's next_cursor.
         limit:
           type:
             - integer
@@ -7266,6 +7259,14 @@ components:
           minimum: 1
           format: int32
           description: Maximum number of deliveries to return (1-100, defaults to 50).
+        offset:
+          type:
+            - integer
+            - "null"
+          title: offset
+          minimum: 0
+          format: int32
+          description: Number of deliveries to skip for pagination (defaults to 0).
       title: ListWebhookDeliveriesRequest
       additionalProperties: false
       description: ListWebhookDeliveriesRequest is the request to list an endpoint's deliveries.
@@ -7278,12 +7279,11 @@ components:
             $ref: '#/components/schemas/openstatus.webhook.v1.WebhookDelivery'
           title: deliveries
           description: Deliveries, newest first.
-        nextCursor:
-          type:
-            - string
-            - "null"
-          title: next_cursor
-          description: Cursor for the next page, unset on the last page.
+        totalSize:
+          type: integer
+          title: total_size
+          format: int32
+          description: Total number of deliveries sent to the endpoint.
       title: ListWebhookDeliveriesResponse
       additionalProperties: false
       description: ListWebhookDeliveriesResponse is the response containing deliveries.
@@ -7939,7 +7939,7 @@ paths:
       tags:
         - EventService
       summary: ListEvents
-      description: Returns the workspace's events, newest first, optionally of one type. Page through results by passing next_cursor back as cursor. An unknown type fails with invalid_argument.
+      description: Returns the workspace's events, newest first, optionally of one type. Page through results with limit and offset. An unknown type fails with invalid_argument.
       operationId: EventService_ListEvents.get
       parameters:
         - name: message
@@ -7967,7 +7967,7 @@ paths:
       tags:
         - EventService
       summary: ListEvents
-      description: Returns the workspace's events, newest first, optionally of one type. Page through results by passing next_cursor back as cursor. An unknown type fails with invalid_argument.
+      description: Returns the workspace's events, newest first, optionally of one type. Page through results with limit and offset. An unknown type fails with invalid_argument.
       operationId: EventService_ListEvents
       requestBody:
         content:
@@ -9261,7 +9261,7 @@ paths:
       tags:
         - MonitorService
       summary: ListMonitorHeartbeatPings
-      description: Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results by passing next_cursor back as cursor.
+      description: Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results with limit and offset.
       operationId: MonitorService_ListMonitorHeartbeatPings.get
       parameters:
         - name: message
@@ -9289,7 +9289,7 @@ paths:
       tags:
         - MonitorService
       summary: ListMonitorHeartbeatPings
-      description: Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results by passing next_cursor back as cursor.
+      description: Returns the pings a heartbeat monitor received, newest first, with their method, headers and body. Pings older than the plan's data retention are not returned. Requires the response logs feature on the workspace plan. Page through results with limit and offset.
       operationId: MonitorService_ListMonitorHeartbeatPings
       requestBody:
         content:
@@ -11513,7 +11513,7 @@ paths:
       tags:
         - WebhookService
       summary: ListWebhookDeliveries
-      description: Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor.
+      description: Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results with limit and offset.
       operationId: WebhookService_ListWebhookDeliveries.get
       parameters:
         - name: message
@@ -11541,7 +11541,7 @@ paths:
       tags:
         - WebhookService
       summary: ListWebhookDeliveries
-      description: Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor.
+      description: Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results with limit and offset.
       operationId: WebhookService_ListWebhookDeliveries
       requestBody:
         content:

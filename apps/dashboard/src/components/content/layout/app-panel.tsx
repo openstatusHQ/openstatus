@@ -115,7 +115,9 @@ export function AppPanelProvider({
         // a hidden element loses focus to <body>; anything else moved it on purpose
         const active = document.activeElement;
         if (active !== before && active !== document.body) return;
-        if (before.isConnected && before.checkVisibility()) return;
+        // the closed-only line eases out: still visible now, gone in a moment
+        const leaving = before.closest('[data-slot="app-panel-closed-only"]');
+        if (before.isConnected && before.checkVisibility() && !leaving) return;
         panel.focus({ preventScroll: true });
       }),
     );
@@ -173,12 +175,18 @@ export function useAppPanel() {
 export function AppPanel({
   view,
   title,
+  heading = title,
+  actions,
   footer,
   children,
 }: {
   /** Which screen this is; each view remembers whether its panel is open. */
   view: AppPanelView;
   title: string;
+  /** What the sheet's header reads, where it is more specific than `title`. */
+  heading?: string;
+  /** Actions in the sheet's header, before its toggle. The docked panel has no header: show them in the content there. */
+  actions?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -231,11 +239,12 @@ export function AppPanel({
           >
             <div className="hairline-b h-app-header flex shrink-0 items-center gap-2 pr-2 pl-4">
               <SheetTitle className="min-w-0 flex-1 truncate text-sm font-medium">
-                {title}
+                {heading}
               </SheetTitle>
               <SheetDescription className="sr-only">
                 {title} of this page
               </SheetDescription>
+              {actions}
               <AppPanelToggle
                 expanded
                 label={toggleLabel({ title })}
@@ -332,16 +341,25 @@ export function AppPanelTrigger() {
   );
 }
 
-/** Shown only while the docked panel is not: closed, or below xl. CSS-only. */
+/**
+ * Shown only while the docked panel is not: closed, or below xl. CSS-only.
+ * It collapses as a grid row, so a toggle can ease it; set
+ * `--app-panel-closed-gap` to the parent's gap for that to close with it.
+ */
 export function AppPanelClosedOnly({
   className,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="app-panel-closed-only"
-      className={cn("min-w-0", className)}
+      className={cn("grid min-w-0 grid-cols-1", className)}
       {...props}
-    />
+    >
+      <div data-slot="app-panel-closed-only-content" className="min-h-0">
+        {children}
+      </div>
+    </div>
   );
 }

@@ -2,10 +2,12 @@
 
 import { normalizeEscalationPath } from "@openstatus/escalation";
 import { Stack } from "@openstatus/ui/components/custom/stack";
-import { Button } from "@openstatus/ui/components/ui/button";
-import { useQuery } from "@tanstack/react-query";
+import { Text } from "@openstatus/ui/components/custom/text";
+import { Switch } from "@openstatus/ui/components/ui/switch";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isTRPCClientError } from "@trpc/client";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
 import {
@@ -32,12 +34,14 @@ import {
   useUpdateEscalationPath,
 } from "@/components/dropdowns/escalation-path-actions";
 import {
+  armLabel,
   EscalationCanvas,
   TRIGGER,
   useEscalationGraph,
 } from "@/components/escalation-paths/canvas";
 import {
   EscalationEditorProvider,
+  forgetKept,
   useEscalationEditor,
 } from "@/components/escalation-paths/editor";
 import {
@@ -46,6 +50,10 @@ import {
   StepPanel,
   TriggerPanel,
 } from "@/components/escalation-paths/panel";
+import { SaveBar } from "@/components/escalation-paths/save-bar";
+import { STEP_META } from "@/components/escalation-paths/step-label";
+import { StepMenu } from "@/components/escalation-paths/step-menu";
+import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { useTRPC } from "@/lib/trpc/client";
 import { errorMessage } from "@/lib/trpc/error";
 
@@ -53,14 +61,41 @@ type Path = { id: number; name: string; enabled: boolean; version: number };
 
 function Editor({ path }: { path: Path }) {
   const router = useRouter();
-  const { draft, dirty, issues, reset, saved, selected } =
-    useEscalationEditor();
+  const {
+    draft,
+    dirty,
+    issues,
+    reset,
+    restore,
+    saved,
+    baseVersion,
+    rebase,
+    restored,
+    acknowledgeRestored,
+    selected,
+    advanced,
+    setAdvanced,
+  } = useEscalationEditor();
   const { graph, step, arm, onReady, jump } = useEscalationGraph();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  useUnsavedGuard(dirty);
+  const storageKey = draftKey(path.id);
+  // said once: the page did not open on what is saved
+  useEffect(() => {
+    if (!restored) return;
+    acknowledgeRestored();
+    toast("Unsaved changes restored", {
+      // one toast, however often the effect runs before the flag clears
+      id: "escalation-path-draft-restored",
+      description: "From your last visit to this path in this tab.",
+    });
+  }, [restored, acknowledgeRestored]);
   const rename = useUpdateEscalationPath(path.id);
   const save = useUpdateEscalationPath(path.id);
   const status = useToggleEscalationPath(path);
   const onDeleted = () => router.push("/on-call/escalation-paths");
-  const blocked = issues.some((issue) => issue.severity === "error");
+  const errors = issues.filter((issue) => issue.severity === "error").length;
 
   const properties = (
     <PathProperties
@@ -106,36 +141,79 @@ function Editor({ path }: { path: Path }) {
             <DetailSectionHeader>
               <DetailSectionTitle variant="heading">
                 Steps
-                <DetailSectionCount>{draft.steps.length}</DetailSectionCount>
+                <DetailSectionCount>{graph.steps.size}</DetailSectionCount>
               </DetailSectionTitle>
               <Stack direction="row" gap="2" align="center">
-                <Button
-                  variant="ghost"
+                <Text
+                  as="label"
+                  htmlFor="escalation-advanced"
                   size="sm"
-                  disabled={!dirty || save.isPending}
-                  onClick={reset}
+                  tone="muted"
                 >
-                  Discard
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={!dirty || blocked || save.isPending}
-                  onClick={() => {
+                  Advanced
+                </Text>
+                <Switch
+                  id="escalation-advanced"
+                  checked={advanced}
+                  onCheckedChange={setAdvanced}
+                />
+              </Stack>
+            </DetailSectionHeader>
+            <EscalationCanvas graph={graph} onReady={onReady}>
+              {dirty ? (
+                <SaveBar
+                  errors={errors}
+                  saving={save.isPending}
+                  onDiscard={() => {
+                    const discarded = draft;
+                    const from = reset();
+                    toast("Changes discarded", {
+                      action: {
+                        label: "Undo",
+                        onClick: () => restore(discarded, from),
+                      },
+                    });
+                  }}
+                  onSave={() => {
                     const promise = save
-                      .mutateAsync({ id: path.id, definition: draft })
-                      .then(() => saved(draft));
+                      .mutateAsync({
+                        id: path.id,
+                        definition: draft,
+                        version: baseVersion,
+                      })
+                      .then((updated) => {
+                        // first, and not through the editor: it may be gone
+                        forgetKept(storageKey, draft);
+                        saved(draft, updated.version);
+                      });
+                    promise.catch(async (error: unknown) => {
+                      if (
+                        !isTRPCClientError(error) ||
+                        error.data?.code !== "CONFLICT"
+                      ) {
+                        return;
+                      }
+                      // someone else saved first: load theirs and keep this
+                      // draft, which the next save replaces theirs with
+                      const latest = await queryClient
+                        .fetchQuery({
+                          ...trpc.escalationPath.get.queryOptions({
+                            id: path.id,
+                          }),
+                          staleTime: 0,
+                        })
+                        .catch(() => undefined);
+                      if (latest) rebase(draft, latest.version);
+                    });
                     toast.promise(promise, {
                       loading: "Saving...",
                       success: "Saved",
                       error: (error) => errorMessage(error),
                     });
                   }}
-                >
-                  Save changes
-                </Button>
-              </Stack>
-            </DetailSectionHeader>
-            <EscalationCanvas graph={graph} onReady={onReady} />
+                />
+              ) : null}
+            </EscalationCanvas>
           </DetailSection>
         </DetailMain>
       </SectionGroup>
@@ -150,6 +228,14 @@ function Editor({ path }: { path: Path }) {
                 ? "Trigger"
                 : "Properties"
         }
+        heading={
+          step
+            ? STEP_META[step.step.type].label
+            : arm
+              ? armLabel(arm)
+              : undefined
+        }
+        actions={step ? <StepMenu step={step.step} at={step.at} /> : undefined}
       >
         {step ? (
           <StepPanel step={step.step} at={step.at} />
@@ -164,6 +250,8 @@ function Editor({ path }: { path: Path }) {
     </>
   );
 }
+
+const draftKey = (id: number) => `escalation-path-draft:${id}`;
 
 export function Client({ id }: { id: number }) {
   const trpc = useTRPC();
@@ -183,7 +271,12 @@ export function Client({ id }: { id: number }) {
 
   return (
     <EscalationEditorProvider
+      // one editor per path: a draft must never carry over to, or be kept
+      // under, another path
+      key={path.id}
+      storageKey={draftKey(path.id)}
       initial={initial}
+      version={path.version}
       channels={channels}
       sources={sources}
     >

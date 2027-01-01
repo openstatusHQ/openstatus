@@ -302,7 +302,10 @@ export default function Page() {
   return (
     <SectionGroup>
       <NoteDismissibleGroup>
-        <NoteDismissible cookieKey="note_overview_maintenance_windows">
+        <NoteDismissible
+          cookieKey="note_overview_maintenance_windows"
+          until={new Date("2027-01-01")}
+        >
           <Maintenance />
           Schedule maintenance windows to pause checks or mute alerts during
           planned work.

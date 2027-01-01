@@ -81,7 +81,14 @@ export class OSTinybird {
   get heartbeatList() {
     return (params: (typeof heartbeatPingMock.calls)[number]) => {
       heartbeatPingMock.calls.push(params);
-      return Promise.resolve({ data: heartbeatPingMock.rows });
+      const rows = heartbeatPingMock.rows;
+      // like the pipe: `offset` pages by position and adds the window's count
+      if (params.offset === undefined) return Promise.resolve({ data: rows });
+      return Promise.resolve({
+        data: rows
+          .slice(params.offset, params.offset + params.limit)
+          .map((row) => ({ ...row, total: rows.length })),
+      });
     };
   }
   get publishHeartbeatPing() {

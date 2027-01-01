@@ -12,7 +12,12 @@ import {
   withTestTransaction,
 } from "../../../test/helpers";
 import type { ServiceContext } from "../../context";
-import { ConflictError, ForbiddenError, ValidationError } from "../../errors";
+import {
+  ConcurrentUpdateError,
+  ConflictError,
+  ForbiddenError,
+  ValidationError,
+} from "../../errors";
 import {
   acknowledgeEscalationRun,
   cancelEscalationRun,
@@ -292,6 +297,17 @@ describe("escalation path CRUD & dryRun", () => {
         },
       });
       expect(updated.version).toBe(2);
+      // an edit made from the version before that one must not replace it
+      await expect(
+        updateEscalationPath({
+          ctx: c,
+          input: {
+            id: created.id,
+            version: 1,
+            definition: sampleDef(channelId),
+          },
+        }),
+      ).rejects.toBeInstanceOf(ConcurrentUpdateError);
       await expectAuditRow({
         workspaceId: ctx.workspace.id,
         action: "escalation_path.update",

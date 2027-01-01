@@ -1,7 +1,9 @@
 "use client";
 
+import type { Condition } from "@openstatus/escalation";
+import { Text } from "@openstatus/ui/components/custom/text";
 import type { EdgeProps, NodeProps, ReactFlowInstance } from "@xyflow/react";
-import { useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef } from "react";
 
 import {
   FlowAdd,
@@ -11,6 +13,7 @@ import {
   FlowInsert,
   FlowGutterEdge,
   FlowInsertEdge,
+  FlowMark,
   FlowStep,
   FlowTrigger,
 } from "@/components/content/flow/flow";
@@ -27,6 +30,7 @@ import {
   TRIGGER_ID,
   buildGraph,
 } from "@/lib/escalation-path/graph";
+import { severitiesOf, severityVariant } from "@/lib/escalation-path/marks";
 import {
   conditionText,
   stepText,
@@ -70,6 +74,34 @@ function StepNode({ id, data }: NodeProps) {
 export const armLabel = (arm: ArmData) =>
   arm.kind === "else" ? "Otherwise" : arm.first ? "If" : "Else if";
 
+/** A condition on an arm: a severity carries its square, as it does on an incident. */
+function ArmCondition({ when }: { when: Condition }) {
+  const severities = severitiesOf(when);
+  if (!severities || severities.length === 0) return conditionText(when);
+  // the arm is narrow: the squares say "severity", and past three the rest
+  // is a count. A screen reader still gets the words
+  const shown = severities.length > 3 ? severities.slice(0, 2) : severities;
+  const more = severities.length - shown.length;
+  return (
+    <>
+      <Text srOnly>severity is </Text>
+      {shown.map((severity, i) => (
+        <Fragment key={severity}>
+          {i > 0 ? " " : null}
+          <FlowMark variant={severityVariant(severity)} />
+          {severity}
+        </Fragment>
+      ))}
+      {more > 0 ? (
+        <>
+          {` +${more}`}
+          <Text srOnly>: {severities.slice(shown.length).join(", ")}</Text>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function ArmNode({ id, data }: NodeProps) {
   // safe because buildGraph gives every "arm" node this data
   const arm = data as ArmData;
@@ -84,11 +116,11 @@ function ArmNode({ id, data }: NodeProps) {
         aria-pressed={selected === id}
         onClick={() => select(selected === id ? null : id)}
       >
-        {arm.kind === "case"
-          ? conditionText(arm.when)
-          : arm.empty
-            ? "carry on"
-            : null}
+        {arm.kind === "case" ? (
+          <ArmCondition when={arm.when} />
+        ) : arm.empty ? (
+          "carry on"
+        ) : null}
       </FlowArm>
     </>
   );
@@ -217,7 +249,12 @@ export function useEscalationGraph() {
 export function EscalationCanvas({
   graph,
   onReady,
-}: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady">) {
+  children,
+}: Pick<ReturnType<typeof useEscalationGraph>, "graph" | "onReady"> & {
+  /** Floats over the canvas: the save bar. */
+  children?: React.ReactNode;
+}) {
+  const { select } = useEscalationEditor();
   const head = graph.nodes.find((n) => n.id === TRIGGER_ID);
   return (
     <FlowCanvas
@@ -227,6 +264,9 @@ export function EscalationCanvas({
       edgeTypes={edgeTypes}
       head={(head?.position.x ?? 0) + STEP_WIDTH / 2}
       onReady={onReady}
-    />
+      onPaneClick={() => select(null)}
+    >
+      {children}
+    </FlowCanvas>
   );
 }

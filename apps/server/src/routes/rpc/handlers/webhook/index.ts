@@ -15,7 +15,7 @@ import {
   updateWebhookEndpoint,
 } from "@openstatus/services/webhook";
 
-import { toConnectError, toServiceCtx } from "../../adapter";
+import { pageOf, toConnectError, toServiceCtx } from "../../adapter";
 import { getRpcContext } from "../../interceptors";
 import { parseId as parseRpcId } from "../../parse";
 import { eventToProto } from "../event/converters";
@@ -168,19 +168,14 @@ export const webhookServiceImpl: ServiceImpl<typeof WebhookService> = {
         ctx: toServiceCtx(getRpcContext(ctx)),
         input: {
           endpointId: parseId("endpoint_id", req.endpointId),
-          cursor:
-            req.cursor !== undefined
-              ? parseId("cursor", req.cursor)
-              : undefined,
-          limit: req.limit,
+          ...pageOf(req),
         },
       });
       return {
         deliveries: page.data.map((row) =>
           webhookDeliveryToProto(row, row.eventType),
         ),
-        nextCursor:
-          page.nextCursor !== null ? String(page.nextCursor) : undefined,
+        totalSize: page.totalSize,
       };
     } catch (err) {
       toWebhookError(err, { endpointId: req.endpointId });

@@ -18,6 +18,7 @@ import { MessageProseFixture } from "./message-prose";
 import { MonthTableFixture } from "./month-table";
 import { NoteFixture } from "./note";
 import { OptionListFixture } from "./option-list";
+import { PanelFormFixture } from "./panel-form";
 import { PrimitivesFixture } from "./primitives";
 import { PropertiesFixture } from "./properties";
 import { SectionFixture } from "./section";
@@ -48,6 +49,7 @@ export const fixtures: Record<string, ComponentType> = {
   "month-table": MonthTableFixture,
   note: NoteFixture,
   "option-list": OptionListFixture,
+  "panel-form": PanelFormFixture,
   primitives: PrimitivesFixture,
   properties: PropertiesFixture,
   section: SectionFixture,

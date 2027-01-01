@@ -56,6 +56,7 @@ import { DataTable } from "@/components/ui/data-table/data-table";
 import { DataTableEmpty } from "@/components/ui/data-table/data-table-empty";
 import {
   DELIVERIES_PAGE_SIZE,
+  nextDeliveriesOffset,
   endpointStatus,
   summarizeEventTypes,
 } from "@/data/webhooks.client";
@@ -93,7 +94,7 @@ export function Client({ id }: { id: number }) {
   const deliveries = useInfiniteQuery({
     ...trpc.webhookEndpoint.listDeliveries.infiniteQueryOptions(
       { endpointId: id, limit: DELIVERIES_PAGE_SIZE },
-      { getNextPageParam: (page) => page?.nextCursor ?? undefined },
+      { getNextPageParam: nextDeliveriesOffset },
     ),
     // the workflow settles deliveries while the page is open
     refetchInterval: (query) =>
@@ -121,7 +122,12 @@ export function Client({ id }: { id: number }) {
   if (!endpoint) return null;
 
   const status = endpointStatus(endpoint);
-  const rows = deliveries.data?.pages.flatMap((page) => page?.data ?? []) ?? [];
+  // A delivery that lands between two requests shifts every offset by one, so
+  // the next page starts with a row the previous one ended on.
+  const seen = new Set<number>();
+  const rows = (
+    deliveries.data?.pages.flatMap((page) => page?.data ?? []) ?? []
+  ).filter((row) => !seen.has(row.id) && seen.add(row.id));
 
   const properties = (
     <>

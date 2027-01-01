@@ -94,15 +94,15 @@ export type UpdateWebhookEndpointInput = z.input<
   typeof UpdateWebhookEndpointInput
 >;
 
-/** `cursor` is the last id of the previous page; pages run newest first. */
-const cursorPage = {
-  cursor: id.optional(),
+/** Pages run newest first, like every other list. */
+const offsetPage = {
   limit: z.number().int().min(1).max(100).default(50),
+  offset: z.number().int().min(0).default(0),
 };
 
 export const ListWebhookDeliveriesInput = z.object({
   endpointId: id,
-  ...cursorPage,
+  ...offsetPage,
 });
 export type ListWebhookDeliveriesInput = z.input<
   typeof ListWebhookDeliveriesInput
@@ -113,7 +113,7 @@ export type WebhookDeliveryIdInput = z.infer<typeof WebhookDeliveryIdInput>;
 
 export const ListEventsInput = z.object({
   type: webhookEventTypeSchema.optional(),
-  ...cursorPage,
+  ...offsetPage,
 });
 export type ListEventsInput = z.input<typeof ListEventsInput>;
 

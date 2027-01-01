@@ -5,9 +5,12 @@
  * `pnpm check:lint-rules`. A new rule adds its pair there.
  */
 
+import agentToolsPagePagination from "./rules/agent-tools-page-pagination.js";
 import noDbBarrelInClient from "./rules/no-db-barrel-in-client.js";
 import noQuerySeed from "./rules/no-query-seed.js";
 import noTextLinkAsChild from "./rules/no-text-link-as-child.js";
+import rpcHandlersPageOf from "./rules/rpc-handlers-page-of.js";
+import rpcHandlersParseId from "./rules/rpc-handlers-parse-id.js";
 import servicesAuditOnTx from "./rules/services-audit-on-tx.js";
 import servicesMutationGuards from "./rules/services-mutation-guards.js";
 import servicesNoLegacyScope from "./rules/services-no-legacy-scope.js";
@@ -39,5 +42,8 @@ export default {
     "trpc-input-is-named-schema": trpcInputIsNamedSchema,
     "trpc-procedure-verbs": trpcProcedureVerbs,
     "trpc-mutation-is-tracked": trpcMutationIsTracked,
+    "agent-tools-page-pagination": agentToolsPagePagination,
+    "rpc-handlers-page-of": rpcHandlersPageOf,
+    "rpc-handlers-parse-id": rpcHandlersParseId,
   },
 };

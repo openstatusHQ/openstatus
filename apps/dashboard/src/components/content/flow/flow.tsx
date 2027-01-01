@@ -1,7 +1,8 @@
 "use client";
 
-import "@xyflow/react/dist/style.css";
 import { Add, Alert, Error as ErrorIcon, Warning } from "@openstatus/icons";
+
+import "@xyflow/react/dist/style.css";
 import { cn } from "@openstatus/ui/lib/utils";
 import {
   Background,
@@ -19,6 +20,8 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import * as React from "react";
+
+import { StatusDot } from "@/components/common/status/dot";
 
 import { type Point, gutterRoute, insertRoute } from "./route";
 
@@ -73,9 +76,27 @@ function useRemainingHeight(ref: React.RefObject<HTMLElement | null>) {
   return height;
 }
 
+// room around the graph, and where its top sits when the canvas opens
+const PAD = 24;
+
+function useSize(ref: React.RefObject<HTMLElement | null>) {
+  const [size, setSize] = React.useState<{ w: number; h: number }>();
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
 /**
  * A read-only graph the page lays out itself: nothing is dragged, connected
- * or selected, and the wheel scrolls the page. Opens on `head` at full size.
+ * or selected. The wheel scrolls the page, or the graph once it is larger
+ * than the canvas. Opens on `head` at full size.
  */
 export function FlowCanvas({
   nodes,
@@ -84,9 +105,11 @@ export function FlowCanvas({
   edgeTypes,
   head,
   onReady,
+  onPaneClick,
   className,
+  children,
   ...props
-}: Omit<React.ComponentProps<"div">, "children"> & {
+}: React.ComponentProps<"div"> & {
   nodes: Node[];
   edges: Edge[];
   nodeTypes: NodeTypes;
@@ -94,22 +117,58 @@ export function FlowCanvas({
   /** The x of the node the canvas centres on when it opens. */
   head: number;
   onReady?: (flow: ReactFlowInstance) => void;
+  /** A click on the background, not a drag: where a selection is dropped. */
+  onPaneClick?: () => void;
 }) {
   const frame = React.useRef<HTMLDivElement>(null);
   const flow = React.useRef<ReactFlowInstance | null>(null);
+  const down = React.useRef<{ x: number; y: number } | null>(null);
   const height = useRemainingHeight(frame);
+  const size = useSize(frame);
+  const xs = nodes.flatMap((n) => [
+    n.position.x,
+    n.position.x + (n.width ?? 0),
+  ]);
+  const bottom = Math.max(
+    0,
+    ...nodes.map((n) => n.position.y + (n.height ?? 0)),
+  );
+  const left = Math.min(0, ...xs) - PAD;
+  const right = Math.max(0, ...xs) + PAD;
+  const w = size?.w ?? 0;
+  const h = size?.h ?? 0;
+  // a graph that fits leaves the wheel to the page
+  const overflows = size ? bottom + PAD * 2 > h || right - left > w : false;
 
   return (
     <div
       ref={frame}
       data-slot="flow-canvas"
       className={cn(
-        "relative h-(--flow-canvas-height) min-h-80 overflow-hidden rounded-lg border",
+        "@container relative h-(--flow-canvas-height) min-h-80 overflow-hidden rounded-lg border",
         className,
       )}
       // a node reached with Tab can sit outside the view: pan to it, and undo
       // the scroll the browser applied to a frame that must not scroll
       style={height ? { height } : undefined}
+      // at the graph's top or bottom the wheel goes on to the page: stopped
+      // here, the canvas never sees it and so cannot swallow it
+      onPointerDownCapture={(event) => {
+        down.current = { x: event.clientX, y: event.clientY };
+      }}
+      onWheelCapture={(event) => {
+        const view = flow.current?.getViewport();
+        if (!view || !overflows || event.ctrlKey) return;
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+        const top = PAD * view.zoom;
+        const end = h - Math.max(bottom + PAD, h - PAD) * view.zoom;
+        if (
+          (event.deltaY < 0 && view.y >= top - 1) ||
+          (event.deltaY > 0 && view.y <= end + 1)
+        ) {
+          event.stopPropagation();
+        }
+      }}
       onFocusCapture={(event) => {
         const target = event.target as HTMLElement;
         if (!target.matches(":focus-visible")) return;
@@ -161,10 +220,21 @@ export function FlowCanvas({
           flow.current = instance;
           instance.setViewport({
             x: (frame.current?.clientWidth ?? 0) / 2 - head,
-            y: 24,
+            y: PAD,
             zoom: 1,
           });
           onReady?.(instance);
+        }}
+        // the end of a drag on the background is not a click on it
+        onPaneClick={(event) => {
+          const from = down.current;
+          if (
+            from &&
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4
+          ) {
+            return;
+          }
+          onPaneClick?.();
         }}
         minZoom={0.25}
         maxZoom={1.25}
@@ -174,13 +244,58 @@ export function FlowCanvas({
         edgesFocusable={false}
         elementsSelectable={false}
         zoomOnScroll={false}
+        panOnScroll={overflows}
         preventScrolling={false}
+        // panning stops at the graph's edges, and where it opens is inside them
+        translateExtent={[
+          [Math.min(left, head - w / 2), -PAD],
+          [Math.max(right, head + w / 2), Math.max(bottom + PAD, h - PAD)],
+        ]}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={16} size={1} />
         <Controls showInteractive={false} />
       </ReactFlow>
+      {children}
     </div>
+  );
+}
+
+/**
+ * A bar floating over a `FlowCanvas`, as its child: what a draft needs
+ * (discard, save) without moving the page when it appears. Bottom right,
+ * across from the zoom controls and clear of the steps down the middle.
+ */
+export function FlowBar({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="flow-bar"
+      role="group"
+      className={cn(
+        "bg-background animate-in fade-in slide-in-from-bottom-1 absolute right-4 bottom-4 flex items-center gap-1 rounded-lg border p-1 shadow-sm duration-200 ease-out motion-reduce:animate-none",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The sentence in a `FlowBar`. A narrow canvas keeps it for screen readers only. */
+export function FlowBarText({
+  tone = "muted",
+  className,
+  ...props
+}: React.ComponentProps<"p"> & { tone?: "muted" | "destructive" }) {
+  return (
+    <p
+      data-slot="flow-bar-text"
+      data-tone={tone}
+      className={cn(
+        "text-muted-foreground data-[tone=destructive]:text-destructive px-2 text-sm whitespace-nowrap @max-sm:sr-only",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -283,6 +398,23 @@ export function FlowValue({
   );
 }
 
+/** A small square inline in a label, before the word it colours: a severity, an urgency. */
+export function FlowMark({
+  variant,
+}: {
+  variant: React.ComponentProps<typeof StatusDot>["variant"];
+}) {
+  return (
+    <StatusDot
+      data-slot="flow-mark"
+      variant={variant}
+      shape="square"
+      size="sm"
+      className="mr-1 ml-0.5 align-middle"
+    />
+  );
+}
+
 /** A few small glyphs inline in a label: where a step sends, not what each target is called. */
 export function FlowGlyphs({
   glyphs,
@@ -296,7 +428,10 @@ export function FlowGlyphs({
       aria-hidden
       data-slot="flow-glyphs"
       className={cn(
-        "text-foreground mx-0.5 inline-flex items-center gap-1 align-middle",
+        // muted like the step's own icon: a logo must not outweigh the label.
+        // `align-middle` centres on the lowercase letters, a pixel below the
+        // centre of the capital and the digit the glyphs sit between
+        "relative -top-px mx-0.5 inline-flex items-center gap-1 align-middle",
         className,
       )}
       {...props}
@@ -358,7 +493,9 @@ export function FlowArm({
       )}
       {...props}
     >
-      <span className="text-foreground font-medium">{label}</span>
+      <span className="text-foreground shrink-0 font-medium whitespace-nowrap">
+        {label}
+      </span>
       {children ? <span className="truncate">{children}</span> : null}
       {issue ? (
         <Mark
@@ -435,8 +572,9 @@ export function FlowInsert({
       data-slot="flow-insert"
       className={cn(
         pressable,
-        // the hit area stops short of the next control, 26px away at the closest
-        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75",
+        // the hit area stops short of the next control, 26px away at the
+        // closest. A finger gets 44px across and the 32px between two steps.
+        "bg-background text-muted-foreground hover:bg-muted hover:text-foreground relative flex size-5 items-center justify-center rounded-full border before:absolute before:-inset-0.75 pointer-coarse:before:-inset-x-3 pointer-coarse:before:-inset-y-1.5",
         className,
       )}
       {...props}
@@ -566,32 +704,43 @@ export function FlowGutterEdge({
   );
 }
 
-/** A problem as a property value: its mark and the step it is about, which it leads to. */
+/** A problem as a property value: its mark, the step it is about, which it leads to, and what is wrong. */
 export function FlowIssue({
   issue,
+  detail,
   className,
   children,
   ...props
-}: React.ComponentProps<"button"> & { issue: "error" | "warning" }) {
+}: React.ComponentProps<"button"> & {
+  issue: "error" | "warning";
+  detail?: string;
+}) {
   const Mark = issue === "error" ? ErrorIcon : Warning;
   return (
     <button
       type="button"
       data-slot="flow-issue"
       className={cn(
-        "hover:text-foreground focus-visible:ring-ring/50 relative flex min-w-0 items-center gap-1.5 rounded-sm text-left transition-colors duration-150 ease-out outline-none before:absolute before:-inset-x-1 before:-inset-y-2 focus-visible:ring-3",
+        "hover:text-foreground focus-visible:ring-ring/50 relative flex min-w-0 flex-col gap-0.5 rounded-sm text-left transition-colors duration-150 ease-out outline-none before:absolute before:-inset-x-1 before:-inset-y-2 focus-visible:ring-3",
         className,
       )}
       {...props}
     >
-      <Mark
-        aria-hidden
-        className={cn(
-          "size-3.5 shrink-0",
-          issue === "error" ? "text-destructive" : "text-warning",
-        )}
-      />
-      <span className="truncate">{children}</span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Mark
+          aria-hidden
+          className={cn(
+            "size-3.5 shrink-0",
+            issue === "error" ? "text-destructive" : "text-warning",
+          )}
+        />
+        <span className="truncate">{children}</span>
+      </span>
+      {detail ? (
+        <span className="text-muted-foreground font-sans text-xs text-pretty">
+          {detail}
+        </span>
+      ) : null}
     </button>
   );
 }

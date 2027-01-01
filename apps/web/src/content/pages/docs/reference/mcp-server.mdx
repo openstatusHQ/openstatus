@@ -184,10 +184,10 @@ Events are thin (a type plus resource ids), and no tool returns an endpoint's si
 | Tool                      | Scope | Purpose |
 |---------------------------|------|---------|
 | `list_event_types`        | any | The webhook event catalog: each type, what emits it, and whether an endpoint can subscribe to it (`webhook.test` cannot). |
-| `list_events`             | `incidents:read` | Events recorded in the workspace, newest first, kept 90 days. Optional `type` filter; paginated with `cursor` and `limit` ≤ 100. |
+| `list_events`             | `incidents:read` | Events recorded in the workspace, newest first, kept 90 days. Optional `type` filter; paginated via `page` and `perPage` ≤ 100, with a `pagination` object in the response. |
 | `get_event`               | `incidents:read` | One event by `eventId`: its `type`, `data` (resource ids) and `createdAt`. Read the resource with `get_status_report`, `get_maintenance`, `get_incident` or `get_monitor`; find a status page, component, notification channel or private location by id in `list_status_pages`, `list_page_components`, `list_notifications` or `list_private_locations`. |
 | `list_webhook_endpoints`  | `notifications:read` | The workspace's endpoints, oldest first: URL host, description, subscribed `eventTypes`, `status` and why it is disabled (`manual`, `failing`, `gone`). |
-| `list_webhook_deliveries` | `notifications:read` | What was sent to one endpoint, newest first: event id and type, trigger (`event`, `replay`, `test`), status, attempts, last HTTP status and last error. Paginated with `cursor` and `limit` ≤ 100. |
+| `list_webhook_deliveries` | `notifications:read` | What was sent to one endpoint, newest first: event id and type, trigger (`event`, `replay`, `test`), status, attempts, last HTTP status and last error. Paginated via `page` and `perPage` ≤ 100, with a `pagination` object in the response. |
 | `create_webhook_endpoint` | `notifications:write` | Register an `https` `url` with optional `description` and at least one `eventTypes` value. The signing secret is revealed in the dashboard only. |
 | `update_webhook_endpoint` | `notifications:write` | Change `url`, `description`, `eventTypes` or `status` (`disabled` / `active`) of `endpointId`. Re-enabling does not resend what failed meanwhile. |
 | `delete_webhook_endpoint` | `notifications:write` | Delete an endpoint with its delivery history. Irreversible; disable it instead to pause it. |

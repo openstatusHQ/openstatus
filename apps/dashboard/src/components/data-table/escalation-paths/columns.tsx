@@ -13,7 +13,12 @@ import { DataTableRowActions } from "./data-table-row-actions";
 
 export type EscalationPathRow = NonNullable<
   RouterOutputs["escalationPath"]["list"]
->[number];
+>[number] & {
+  /** What starts it: "Any source", a source's name, "Not started by alerts". */
+  startsOn: string;
+  /** Its first steps in a few words. */
+  summary: string;
+};
 
 export const columns: ColumnDef<EscalationPathRow>[] = [
   {
@@ -42,10 +47,21 @@ export const columns: ColumnDef<EscalationPathRow>[] = [
       ),
   },
   {
+    id: "startsOn",
+    header: "Starts on",
+    cell: ({ row }) => <TableCellText value={row.original.startsOn} clamp />,
+  },
+  {
     id: "steps",
     header: "Steps",
+    // the widest column: the summary is what tells two paths apart
+    meta: { cellClassName: "max-w-[480px] truncate" },
     cell: ({ row }) => (
-      <TableCellText value={String(row.original.definition.steps.length)} />
+      <TableCellText
+        value={row.original.summary}
+        title={row.original.summary}
+        tone="muted"
+      />
     ),
   },
   {

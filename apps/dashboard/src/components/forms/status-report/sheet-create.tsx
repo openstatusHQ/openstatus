@@ -64,8 +64,9 @@ export function FormSheetStatusReportCreate({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: pages } = useQuery(trpc.page.list.queryOptions());
+  // The command palette keeps this sheet mounted on every page.
   const { data: statusReports } = useQuery(
-    trpc.statusReport.list.queryOptions({}),
+    trpc.statusReport.list.queryOptions({}, { enabled: open }),
   );
 
   const pageId =

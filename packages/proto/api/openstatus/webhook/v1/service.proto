@@ -60,7 +60,7 @@ service WebhookService {
   rpc ListWebhookDeliveries(ListWebhookDeliveriesRequest) returns (ListWebhookDeliveriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (gnostic.openapi.v3.operation) = {
-      description: "Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results by passing next_cursor back as cursor."
+      description: "Returns the deliveries sent to an endpoint, newest first. Deliveries are kept for 90 days. Page through results with limit and offset."
     };
   }
 
@@ -225,14 +225,17 @@ message ListWebhookDeliveriesRequest {
   // ID of the endpoint (required).
   string endpoint_id = 1 [(buf.validate.field).string.min_len = 1];
 
-  // Cursor from a previous response's next_cursor.
-  optional string cursor = 2 [(buf.validate.field).string.max_len = 64];
+  reserved 2;
+  reserved "cursor";
 
   // Maximum number of deliveries to return (1-100, defaults to 50).
   optional int32 limit = 3 [(buf.validate.field).int32 = {
     gte: 1
     lte: 100
   }];
+
+  // Number of deliveries to skip for pagination (defaults to 0).
+  optional int32 offset = 4 [(buf.validate.field).int32.gte = 0];
 }
 
 // ListWebhookDeliveriesResponse is the response containing deliveries.
@@ -240,8 +243,11 @@ message ListWebhookDeliveriesResponse {
   // Deliveries, newest first.
   repeated WebhookDelivery deliveries = 1;
 
-  // Cursor for the next page, unset on the last page.
-  optional string next_cursor = 2;
+  reserved 2;
+  reserved "next_cursor";
+
+  // Total number of deliveries sent to the endpoint.
+  int32 total_size = 3;
 }
 
 // GetWebhookDeliveryRequest is the request to get a delivery by ID.

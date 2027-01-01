@@ -115,13 +115,15 @@ export function collectMentions(blocks: unknown[] | undefined): {
 
 // Only what remark would otherwise interpret; `#`, `>`, `-` matter at line start.
 const INLINE_SPECIALS = /[\\`*_~[\]]/g;
-const LINE_START_SPECIALS =
-  /^(\s*)(#{1,6}|>|[-+]|-{3,}|={3,}|\d+[.)])(?=\s|$)/gm;
+const LINE_START_SPECIALS = /^(\s*)(#{1,6}|>|[-+]|-{3,}|={3,})(?=\s|$)/gm;
+// `\1.` is not an escape and shows its backslash; `1\.` is.
+const LINE_START_NUMBER = /^(\s*\d+)([.)])(?=\s|$)/gm;
 
 function escapeText(text: string): string {
   return text
     .replace(INLINE_SPECIALS, "\\$&")
-    .replace(LINE_START_SPECIALS, "$1\\$2");
+    .replace(LINE_START_SPECIALS, "$1\\$2")
+    .replace(LINE_START_NUMBER, "$1\\$2");
 }
 
 function longestBacktickRun(text: string): number {

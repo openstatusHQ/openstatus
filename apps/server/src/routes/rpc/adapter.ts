@@ -32,6 +32,20 @@ export function toServiceCtx(rpcCtx: RpcContext): ServiceContext {
 }
 
 /**
+ * The page a `List*` request asks for. Every list handler reads `limit` and
+ * `offset` through this, so one default and one meaning of "absent" hold
+ * across the API. Nothing is clamped here: `check:rpc` holds each request to
+ * `limit` 1-100 and `offset` >= 0, and the validation interceptor rejects a
+ * request outside them before the handler runs.
+ */
+export function pageOf(
+  req: { limit?: number; offset?: number },
+  defaultLimit = 50,
+): { limit: number; offset: number } {
+  return { limit: req.limit ?? defaultLimit, offset: req.offset ?? 0 };
+}
+
+/**
  * Map any error thrown by a service call to a `ConnectError`. Preserves the
  * existing Connect error surface — granular reasons carried by the caller's
  * per-handler error helpers (in `errors.ts`) still bypass this mapper since
