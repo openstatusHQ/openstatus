@@ -47,6 +47,6 @@ describe("selectPublicMonitorSchema", () => {
     expect(parsed).not.toHaveProperty("url");
     expect(parsed).not.toHaveProperty("assertions");
     expect(JSON.stringify(parsed)).not.toContain("secret-url-token");
-    expect(JSON.stringify(parsed)).notToContain("secret-expected-value");
+    expect(JSON.stringify(parsed)).not.toContain("secret-expected-value");
   });
 });
