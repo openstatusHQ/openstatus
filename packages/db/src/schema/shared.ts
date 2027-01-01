@@ -23,6 +23,10 @@ import { workspacePlanSchema } from "./workspaces";
 
 // Base schema without transform so it can be extended
 const selectPublicMonitorBaseSchema = selectMonitorSchema.omit({
+  // a URL can name an internal host or carry a token, and assertions can
+  // hold expected response values — neither is public-page data
+  url: true,
+  assertions: true,
   body: true,
   headers: true,
   method: true,

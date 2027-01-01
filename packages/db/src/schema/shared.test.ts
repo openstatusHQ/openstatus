@@ -11,7 +11,7 @@ describe("selectPublicMonitorSchema", () => {
       status: "active",
       active: true,
       regions: "",
-      url: "",
+      url: "https://internal.example.com/health?token=secret-url-token",
       name: "nightly backup",
       externalName: null,
       description: "",
@@ -21,7 +21,8 @@ describe("selectPublicMonitorSchema", () => {
       workspaceId: 1,
       timeout: 45000,
       degradedAfter: null,
-      assertions: null,
+      assertions:
+        '[{"type":"textBody","compare":"contains","target":"secret-expected-value"}]',
       otelEndpoint: null,
       otelHeaders: null,
       public: true,
@@ -41,5 +42,11 @@ describe("selectPublicMonitorSchema", () => {
 
     expect(parsed).not.toHaveProperty("heartbeatToken");
     expect(JSON.stringify(parsed)).not.toContain("secret-ping-token");
+    // the monitor URL can name an internal host or carry a token, and
+    // assertions can hold expected response values
+    expect(parsed).not.toHaveProperty("url");
+    expect(parsed).not.toHaveProperty("assertions");
+    expect(JSON.stringify(parsed)).not.toContain("secret-url-token");
+    expect(JSON.stringify(parsed)).notToContain("secret-expected-value");
   });
 });
