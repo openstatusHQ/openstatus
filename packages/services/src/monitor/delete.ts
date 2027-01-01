@@ -14,6 +14,7 @@ import { type ServiceContext, withTransaction } from "../context";
 import { NotFoundError } from "../errors";
 import { resolveOpenMonitorIncidents } from "../monitor-incident/internal";
 import { monitorSubjectKey } from "../notification/kinds";
+import { unsubscribeOrphanedComponentSubscribers } from "../page-subscriber/internal";
 import { emitEvents } from "../webhook/emit";
 import { monitorAuditSnapshot } from "./internal";
 import { DeleteMonitorInput, DeleteMonitorsInput } from "./schemas";
@@ -60,9 +61,31 @@ export async function deleteMonitor(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(eq(notificationsToMonitors.monitorId, existing.id));
+    const componentsToDelete = await tx
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(
+        and(
+          eq(pageComponent.monitorId, existing.id),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .all();
+    if (componentsToDelete.length > 0) {
+      await unsubscribeOrphanedComponentSubscribers({
+        tx,
+        ctx,
+        componentIds: componentsToDelete.map((c) => c.id),
+      });
+    }
     const components = await tx
       .delete(pageComponent)
-      .where(eq(pageComponent.monitorId, existing.id))
+      .where(
+        and(
+          eq(pageComponent.monitorId, existing.id),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
       .returning({ id: pageComponent.id });
     // Also tear down `privateLocationToMonitors` — this join table was
     // previously left behind on soft-delete, leaving orphaned
@@ -145,6 +168,23 @@ export async function deleteMonitors(args: {
     await tx
       .delete(notificationsToMonitors)
       .where(inArray(notificationsToMonitors.monitorId, ids));
+    const componentsToDelete = await tx
+      .select({ id: pageComponent.id })
+      .from(pageComponent)
+      .where(
+        and(
+          inArray(pageComponent.monitorId, ids),
+          eq(pageComponent.workspaceId, ctx.workspace.id),
+        ),
+      )
+      .all();
+    if (componentsToDelete.length > 0) {
+      await unsubscribeOrphanedComponentSubscribers({
+        tx,
+        ctx,
+        componentIds: componentsToDelete.map((c) => c.id),
+      });
+    }
     const components = await tx
       .delete(pageComponent)
       .where(
