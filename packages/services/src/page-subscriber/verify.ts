@@ -58,6 +58,10 @@ export async function verifySelfSignupSubscriber(args: {
   if (!resolved) return null;
   const { row, pageData, components } = resolved;
 
+  if (row.unsubscribedAt) {
+    throw new ValidationError("Subscription is no longer active");
+  }
+
   // Already accepted — surface the row without writing.
   if (row.acceptedAt) {
     return {
@@ -75,10 +79,6 @@ export async function verifySelfSignupSubscriber(args: {
       workspaceId: pageData.workspace.id,
       newlyVerified: false,
     };
-  }
-
-  if (row.unsubscribedAt) {
-    throw new ValidationError("Subscription is no longer active");
   }
 
   if (row.expiresAt && row.expiresAt < new Date()) {

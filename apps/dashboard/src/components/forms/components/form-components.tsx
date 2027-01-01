@@ -927,8 +927,10 @@ function ComponentRow({
               />
               <AlertDialogDescription>
                 Once saved, this will unlink the component from attached status
-                reports and maintenances, and unsubscribe subscribers if every
-                component they follow is removed in this save.
+                reports and maintenances, and unsubscribe subscribers who only
+                follow specific components if every component they follow is
+                removed in this save. Subscribers to the entire page remain
+                subscribed.
               </AlertDialogDescription>
               <ComponentAttachments
                 statusReports={component.statusReports ?? []}
@@ -1220,8 +1222,9 @@ function ComponentGroupRow({
                 <AlertDialogDescription>
                   Once saved, this will delete all components in the group,
                   unlink them from attached status reports and maintenances, and
-                  unsubscribe subscribers if every component they follow is
-                  removed in this save.
+                  unsubscribe subscribers who only follow specific components if
+                  every component they follow is removed in this save.
+                  Subscribers to the entire page remain subscribed.
                 </AlertDialogDescription>
                 <ComponentAttachments
                   statusReports={Array.from(
