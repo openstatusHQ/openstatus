@@ -20,6 +20,7 @@ async function enqueueAll(
       const res = await fetch("https://events.pagerduty.com/v2/enqueue", {
         method: "POST",
         body: JSON.stringify(event),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
         throw new Error(failure(res));
@@ -148,6 +149,7 @@ export const sendTest = async ({
     const _res = await fetch("https://events.pagerduty.com/v2/enqueue", {
       method: "POST",
       body: JSON.stringify(event),
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
     console.log(err);

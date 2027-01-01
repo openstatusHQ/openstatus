@@ -23,6 +23,7 @@ async function sendSms(to: string, message: string, label: string) {
           `${env.TWILLIO_ACCOUNT_ID}:${env.TWILLIO_AUTH_TOKEN}`,
         )}`,
       },
+      signal: AbortSignal.timeout(10_000),
     },
   );
   if (!res.ok) {
