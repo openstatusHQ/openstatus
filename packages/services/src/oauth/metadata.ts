@@ -11,6 +11,25 @@ export const MCP_RESOURCE_PATH = "/mcp";
 export const PROTECTED_RESOURCE_METADATA_PATH =
   "/.well-known/oauth-protected-resource/mcp";
 
+/**
+ * The one issuer resolution every surface shares: the authorization server
+ * (metadata, authorize) and the consent decision (dashboard) must name the
+ * exact same issuer, or the RFC 9207 `iss` on the redirect would not match
+ * the metadata document. `OAUTH_ISSUER` overrides; the defaults are the
+ * production API origin and the local server. An empty string counts as
+ * unset, because env validation is skipped in some deployments.
+ */
+export function resolveOAuthIssuer(
+  source: Record<string, string | undefined> = process.env,
+): string {
+  const issuer =
+    source.OAUTH_ISSUER ||
+    (source.NODE_ENV === "production"
+      ? "https://api.openstatus.dev"
+      : "http://localhost:3000");
+  return issuer.replace(/\/+$/, "");
+}
+
 export function mcpResource(issuer: string): string {
   return `${issuer}${MCP_RESOURCE_PATH}`;
 }
@@ -36,6 +55,8 @@ export function authorizationServerMetadata(issuer: string) {
     ],
     scopes_supported: [...apiKeySettableScopes],
     client_id_metadata_document_supported: true,
+    // RFC 9207: success and error authorization responses carry `iss`.
+    authorization_response_iss_parameter_supported: true,
   };
 }
 

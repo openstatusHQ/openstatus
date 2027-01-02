@@ -55,6 +55,7 @@ import { revokeGrantRows } from "../internal";
 
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const REDIRECT = "http://localhost:8765/callback";
+const ISSUER = "https://api.example.test";
 const MINUTE = 60_000;
 
 let team: Workspace;
@@ -115,7 +116,10 @@ async function consent(
     input: { id: sessionId, approved: true, userId, workspaceId, scope },
     db: tx,
     now,
+    issuer: ISSUER,
   });
+  // RFC 9207: the success redirect names the issuing server.
+  expect(new URL(redirectUrl).searchParams.get("iss")).toBe(ISSUER);
   return codeFrom(redirectUrl);
 }
 
@@ -393,10 +397,13 @@ describe("decideSession", () => {
       const { redirectUrl } = await decideSession({
         input: { id, approved: false, userId: ownerId },
         db: tx,
+        issuer: ISSUER,
       });
       const url = new URL(redirectUrl);
       expect(url.origin + url.pathname).toBe(REDIRECT);
       expect(url.searchParams.get("error")).toBe("access_denied");
+      // RFC 9207: the error redirect names the issuing server too.
+      expect(url.searchParams.get("iss")).toBe(ISSUER);
       expect(url.searchParams.get("state")).toBe("state-123");
       expect(url.searchParams.get("code")).toBeNull();
     });

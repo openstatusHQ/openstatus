@@ -192,6 +192,7 @@ describe("well-known metadata", () => {
       code_challenge_methods_supported: ["S256"],
       token_endpoint_auth_methods_supported: ["none"],
       scopes_supported: [...apiKeySettableScopes],
+      authorization_response_iss_parameter_supported: true,
     });
   });
 
@@ -314,6 +315,8 @@ describe("GET /oauth/authorize", () => {
     expect(`${url.origin}${url.pathname}`).toBe(REDIRECT);
     expect(url.searchParams.get("error")).toBe("invalid_request");
     expect(url.searchParams.get("state")).toBe("s-1");
+    // RFC 9207: the error redirect names the issuing server.
+    expect(url.searchParams.get("iss")).toBe(config.issuer);
   });
 
   test("a resource parameter must name the MCP endpoint", async () => {
