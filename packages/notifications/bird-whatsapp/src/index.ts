@@ -4,6 +4,7 @@ import {
   type NotificationContext,
   monitorTarget,
 } from "@openstatus/notification-base";
+import { incrWithTtl, redis } from "@openstatus/upstash";
 
 import { env } from "./env";
 
@@ -116,13 +117,47 @@ export const sendDegraded = async ({
   );
 };
 
-export const sendTest = async ({ phoneNumber }: { phoneNumber: string }) => {
+export const TEST_WHATSAPP_LIMIT = 10;
+const TEST_WHATSAPP_WINDOW_SECONDS = 60 * 60;
+
+/** A workspace sent more test messages than {@link TEST_WHATSAPP_LIMIT} this hour. */
+export class TestWhatsAppRateLimitError extends Error {
+  constructor() {
+    super(
+      `Test WhatsApp messages are limited to ${TEST_WHATSAPP_LIMIT} per hour. Try again later.`,
+    );
+    this.name = "TestWhatsAppRateLimitError";
+  }
+}
+
+function redisConfigured() {
+  return !!(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL);
+}
+
+/**
+ * Sends a sample message to any number the caller types, from our own Bird
+ * channel, so it is capped per workspace. Without a Redis URL (self-hosting,
+ * where the Bird account is the host's own) there is no cap.
+ */
+export async function sendTest(
+  { phoneNumber, workspaceId }: { phoneNumber: string; workspaceId: number },
+  client: Pick<typeof redis, "eval"> | null = redisConfigured() ? redis : null,
+) {
+  if (client) {
+    const [count] = await incrWithTtl(
+      client,
+      [`ratelimit:test-whatsapp:ws:${workspaceId}`],
+      TEST_WHATSAPP_WINDOW_SECONDS,
+    );
+    if (count > TEST_WHATSAPP_LIMIT) throw new TestWhatsAppRateLimitError();
+  }
+
   try {
     await sendMessage(phoneNumber, "https://openstat.us", TEMPLATES.test);
   } catch (err) {
     console.log(err);
   }
-};
+}
 
 export const sendEscalation = async (
   ctx: EscalationNotificationContext,

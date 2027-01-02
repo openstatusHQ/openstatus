@@ -10,6 +10,7 @@
   "dependencies": {
     "@openstatus/db": "workspace:*",
     "@openstatus/notification-base": "workspace:*",
+    "@openstatus/upstash": "workspace:*",
     "@t3-oss/env-core": "catalog:",
     "zod": "catalog:"
   },

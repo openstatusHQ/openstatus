@@ -15,7 +15,10 @@ import {
   whatsappDataSchema,
 } from "@openstatus/db/src/schema";
 import { SchemaError } from "@openstatus/error";
-import { sendTest as sendWhatsAppTest } from "@openstatus/notification-bird-whatsapp";
+import {
+  TestWhatsAppRateLimitError,
+  sendTest as sendWhatsAppTest,
+} from "@openstatus/notification-bird-whatsapp";
 import { sendTestDiscordMessage as sendDiscordTest } from "@openstatus/notification-discord";
 import {
   TestEmailRateLimitError,
@@ -36,6 +39,7 @@ import { sendTest as sendWebhookTest } from "@openstatus/notification-webhook";
 import { NotFoundError } from "@openstatus/services";
 import {
   NotificationDataInputSchema,
+  assertProviderAllowed,
   createNotification,
   deleteNotification,
   listNotifications,
@@ -151,6 +155,13 @@ export const notificationRouter = createTRPCRouter({
       }),
     )
     .mutation(async (opts) => {
+      // A test sends from platform credentials, so the plan gate applies here
+      // as it does on create.
+      try {
+        assertProviderAllowed(opts.ctx.workspace, opts.input.provider);
+      } catch (err) {
+        toTRPCError(err);
+      }
       if (opts.input.provider === "email") {
         const _data = emailDataSchema.safeParse(opts.input.data);
         if (!_data.success) {
@@ -198,7 +209,20 @@ export const notificationRouter = createTRPCRouter({
             message: SchemaError.fromZod(_data.error, opts.input).message,
           });
         }
-        await sendWhatsAppTest({ phoneNumber: _data.data.whatsapp });
+        try {
+          await sendWhatsAppTest({
+            phoneNumber: _data.data.whatsapp,
+            workspaceId: opts.ctx.workspace.id,
+          });
+        } catch (err) {
+          if (err instanceof TestWhatsAppRateLimitError) {
+            throw new TRPCError({
+              code: "TOO_MANY_REQUESTS",
+              message: err.message,
+            });
+          }
+          throw err;
+        }
 
         return;
       }
