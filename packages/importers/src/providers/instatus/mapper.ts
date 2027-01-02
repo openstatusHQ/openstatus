@@ -130,10 +130,16 @@ export function mapIncidentToStatusReport(
     date: new Date(u.started),
   }));
 
-  const lastUpdate = updates[updates.length - 1];
-  const reportStatus = lastUpdate
-    ? mapIncidentStatus(lastUpdate.status)
-    : "investigating";
+  // No updates → synthesize one so the report still has a timeline entry.
+  if (mappedUpdates.length === 0) {
+    mappedUpdates.push({
+      status: mapIncidentStatus(incident.status),
+      message: incident.name,
+      date: new Date(incident.resolved ?? incident.started),
+    });
+  }
+
+  const reportStatus = mappedUpdates[mappedUpdates.length - 1].status;
 
   const sourceComponentIds: string[] = (incident.components ?? []).map(
     (c) => c.id,
@@ -169,7 +175,7 @@ export function mapMaintenanceToMaintenance(
   const to =
     duration > 0
       ? new Date(from.getTime() + duration * 60_000)
-      : new Date(from);
+      : new Date(m.end ?? m.start);
 
   return {
     title: m.name,

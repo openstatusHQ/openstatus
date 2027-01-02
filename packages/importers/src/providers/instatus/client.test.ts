@@ -72,6 +72,19 @@ describe("InstatusClient", () => {
     expect(components).toHaveLength(5);
   });
 
+  test("getComponents accepts components without an order", async () => {
+    const component = { ...MOCK_COMPONENTS[0], order: null };
+    mockFetchPaginated([component]);
+    expect(await client.getComponents("in_page_001")).toEqual([component]);
+  });
+
+  test("getMaintenances keeps the end date", async () => {
+    const end = "2024-06-20T03:00:00.000Z";
+    mockFetchPaginated([{ ...MOCK_MAINTENANCES[0], duration: null, end }]);
+    const [maintenance] = await client.getMaintenances("in_page_001");
+    expect(maintenance).toMatchObject({ duration: null, end });
+  });
+
   test("getIncidents returns parsed incidents with updates", async () => {
     mockFetchPaginated(MOCK_INCIDENTS);
     const incidents = await client.getIncidents("in_page_001");

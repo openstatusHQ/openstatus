@@ -150,6 +150,19 @@ describe("mapIncidentToStatusReport", () => {
     expect(result.updates).toHaveLength(2);
     expect(result.sourceComponentIds).toEqual(["in_comp_003"]);
   });
+
+  it("keeps the status and date of a resolved incident without updates", () => {
+    const incident = { ...MOCK_INCIDENTS[0], updates: [] };
+    const result = mapIncidentToStatusReport(incident, 1, 10);
+    expect(result.report.status).toBe("resolved");
+    expect(result.updates).toEqual([
+      {
+        status: "resolved",
+        message: incident.name,
+        date: new Date(incident.resolved ?? ""),
+      },
+    ]);
+  });
 });
 
 describe("mapMaintenanceToMaintenance", () => {
@@ -168,6 +181,19 @@ describe("mapMaintenanceToMaintenance", () => {
     const result = mapMaintenanceToMaintenance(m, 1, 10);
     expect(result.from).toEqual(result.to);
     expect(result.from).not.toBe(result.to);
+  });
+
+  it("uses the end date when duration is null", () => {
+    const end = "2024-06-20T03:00:00.000Z";
+    const m = { ...MOCK_MAINTENANCES[0], duration: null, end };
+    const result = mapMaintenanceToMaintenance(m, 1, 10);
+    expect(result.to).toEqual(new Date(end));
+  });
+
+  it("prefers duration over the end date", () => {
+    const m = { ...MOCK_MAINTENANCES[0], end: "2024-06-21T00:00:00.000Z" };
+    const result = mapMaintenanceToMaintenance(m, 1, 10);
+    expect(result.to).toEqual(new Date("2024-06-20T06:00:00.000Z"));
   });
 
   it("maps maintenance with multiple updates", () => {

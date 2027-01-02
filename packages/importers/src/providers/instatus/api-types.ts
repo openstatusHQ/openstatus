@@ -29,7 +29,7 @@ export const InstatusComponentSchema = z.object({
     "PARTIALOUTAGE",
     "MAJOROUTAGE",
   ]),
-  order: z.number(),
+  order: z.number().nullable(),
   group: z.string().nullable().optional(),
   showUptime: z.boolean().optional(),
   grouped: z.boolean().optional(),
@@ -97,6 +97,8 @@ export const InstatusMaintenanceSchema = z.object({
   status: lenientEnum(["NOTSTARTEDYET", "INPROGRESS", "COMPLETED"]),
   start: z.string(),
   duration: z.number().nullable(),
+  // Set instead of `duration` when the maintenance was created with an end date.
+  end: z.string().nullable().optional(),
   updates: z.array(InstatusMaintenanceUpdateSchema).optional(),
   components: z.array(InstatusIncidentComponentRefSchema).optional(),
 });
