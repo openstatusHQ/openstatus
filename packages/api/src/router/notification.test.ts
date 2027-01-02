@@ -115,3 +115,23 @@ test("notification.updateNotifier rejects notification from another workspace", 
   });
   expect(associations.length).toBe(1);
 });
+
+test("notification.sendTest refuses a provider the plan does not include", async () => {
+  const ctx = createInnerTRPCContext({
+    req: undefined,
+    session: { user: { id: "1" } },
+    // Both set, so the limits below are not replaced by the seeded workspace.
+    // @ts-expect-error - minimal user for test
+    user: { id: 1 },
+    // @ts-expect-error - minimal workspace for test
+    workspace: { id: 1, limits: { whatsapp: false } },
+  });
+  const caller = edgeRouter.createCaller(ctx);
+
+  await expect(
+    caller.notification.sendTest({
+      provider: "whatsapp",
+      data: { whatsapp: "+33623456789" },
+    }),
+  ).rejects.toBeInstanceOf(TRPCError);
+});

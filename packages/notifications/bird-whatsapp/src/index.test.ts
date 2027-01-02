@@ -10,7 +10,14 @@ import {
   type MockInstance,
 } from "vitest";
 
-import { sendAlert, sendDegraded, sendRecovery, sendTest } from "./index";
+import {
+  TEST_WHATSAPP_LIMIT,
+  TestWhatsAppRateLimitError,
+  sendAlert,
+  sendDegraded,
+  sendRecovery,
+  sendTest,
+} from "./index";
 
 const BIRD_URL_PATTERN =
   /https:\/\/api\.bird\.com\/workspaces\/.*\/channels\/.*\/batch\/messages/;
@@ -150,8 +157,30 @@ describe("WhatsApp Notifications (Bird)", () => {
     );
   });
 
+  test("sendTest caps sends per workspace per hour", async () => {
+    const counts = new Map<string, number>();
+    const client = {
+      eval: vi.fn(async (_script: string, keys: string[]) =>
+        keys.map((key) => {
+          const count = (counts.get(key) ?? 0) + 1;
+          counts.set(key, count);
+          return count;
+        }),
+      ),
+    };
+    const send = (workspaceId: number) =>
+      sendTest({ phoneNumber: "+33623456789", workspaceId }, client);
+
+    for (let i = 0; i < TEST_WHATSAPP_LIMIT; i++) await send(1);
+    await expect(send(1)).rejects.toBeInstanceOf(TestWhatsAppRateLimitError);
+    // another workspace has its own budget
+    await send(2);
+
+    expect(fetchMock).toHaveBeenCalledTimes(TEST_WHATSAPP_LIMIT + 1);
+  });
+
   test("sendTest calls Bird API with test template and openstat.us URL", async () => {
-    await sendTest({ phoneNumber: "+33623456789" });
+    await sendTest({ phoneNumber: "+33623456789", workspaceId: 1 }, null);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = parseRequestBody(fetchMock);

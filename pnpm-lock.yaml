@@ -2310,6 +2310,9 @@ importers:
       '@openstatus/notification-base':
         specifier: workspace:*
         version: link:../base
+      '@openstatus/upstash':
+        specifier: workspace:*
+        version: link:../../upstash
       '@t3-oss/env-core':
         specifier: 'catalog:'
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)

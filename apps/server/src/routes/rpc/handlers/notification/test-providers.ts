@@ -1,4 +1,7 @@
-import { sendTest as sendWhatsAppTest } from "@openstatus/notification-bird-whatsapp";
+import {
+  TestWhatsAppRateLimitError,
+  sendTest as sendWhatsAppTest,
+} from "@openstatus/notification-bird-whatsapp";
 import { sendTestDiscordMessage } from "@openstatus/notification-discord";
 import {
   TestEmailRateLimitError,
@@ -57,7 +60,10 @@ export async function sendTestNotification(
             "Expected whatsapp data for WhatsApp provider",
           );
         }
-        await sendWhatsAppTest({ phoneNumber: data.data.value.phoneNumber });
+        await sendWhatsAppTest({
+          phoneNumber: data.data.value.phoneNumber,
+          workspaceId,
+        });
         return { success: true };
       }
 
@@ -189,7 +195,10 @@ export async function sendTestNotification(
         throw providerNotSupportedError("Unknown");
     }
   } catch (error) {
-    if (error instanceof TestEmailRateLimitError) {
+    if (
+      error instanceof TestEmailRateLimitError ||
+      error instanceof TestWhatsAppRateLimitError
+    ) {
       throw testNotificationRateLimitedError(error.message);
     }
     if (error instanceof Error && "code" in error) {
