@@ -159,11 +159,13 @@ describe("WhatsApp Notifications (Bird)", () => {
 
   test("sendTest caps sends per workspace per hour", async () => {
     const counts = new Map<string, number>();
+    const ttls = new Map<string, unknown>();
     const client = {
-      eval: vi.fn(async (_script: string, keys: string[]) =>
+      eval: vi.fn(async (_script: string, keys: string[], args: unknown[]) =>
         keys.map((key) => {
           const count = (counts.get(key) ?? 0) + 1;
           counts.set(key, count);
+          if (count === 1) ttls.set(key, args[0]);
           return count;
         }),
       ),
@@ -175,6 +177,7 @@ describe("WhatsApp Notifications (Bird)", () => {
     await expect(send(1)).rejects.toBeInstanceOf(TestWhatsAppRateLimitError);
     // another workspace has its own budget
     await send(2);
+    expect(ttls.get("ratelimit:test-whatsapp:ws:1")).toBe(3600);
 
     expect(fetchMock).toHaveBeenCalledTimes(TEST_WHATSAPP_LIMIT + 1);
   });

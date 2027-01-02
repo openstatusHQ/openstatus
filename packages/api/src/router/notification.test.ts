@@ -133,5 +133,8 @@ test("notification.sendTest refuses a provider the plan does not include", async
       provider: "whatsapp",
       data: { whatsapp: "+33623456789" },
     }),
-  ).rejects.toBeInstanceOf(TRPCError);
+  ).rejects.toMatchObject({
+    code: "TOO_MANY_REQUESTS",
+    message: "whatsapp limit reached (0)",
+  });
 });
