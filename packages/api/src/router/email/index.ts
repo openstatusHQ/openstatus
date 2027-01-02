@@ -3,11 +3,10 @@ import { NotFoundError } from "@openstatus/services";
 import { getInvitation } from "@openstatus/services/invitation";
 import { z } from "zod";
 
-import { env } from "../../env";
 import { toServiceCtx, toTRPCError } from "../../service-adapter";
 import { createTRPCRouter, protectedProcedure } from "../../trpc";
 
-const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+const emailClient = new EmailClient();
 
 export const emailRouter = createTRPCRouter({
   sendTeamInvitation: protectedProcedure

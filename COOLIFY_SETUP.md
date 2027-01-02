@@ -33,7 +33,7 @@ Create each service individually using the configurations below.
 3. **Required variables**:
    - `DATABASE_URL=http://libsql:8080`
    - `AUTH_SECRET=your-32-char-secret`
-   - `RESEND_API_KEY=your-resend-key`
+   - `RESEND_API_KEY=your-resend-key` (or `EMAIL_PROVIDER=mailkite` with `MAILKITE_API_KEY=your-mailkite-key`)
    - `NEXT_PUBLIC_URL=http://your-domain:3002`
 
 ## Service Configurations
@@ -154,7 +154,11 @@ NEXTAUTH_SECRET=your-secret-key-here
 NEXTAUTH_URL=http://localhost:3002
 
 # External Services
+# Resend (default) or MailKite:
 RESEND_API_KEY=your-resend-api-key
+# EMAIL_PROVIDER=mailkite
+# MAILKITE_API_KEY=your-mailkite-api-key
+# EMAIL_FROM="openstatus <notifications@your-domain.com>"
 UPSTASH_REDIS_REST_URL=your-upstash-url
 UPSTASH_REDIS_REST_TOKEN=your-upstash-token
 

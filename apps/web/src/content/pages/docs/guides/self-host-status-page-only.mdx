@@ -96,7 +96,7 @@ If you need automated monitoring, follow the [full self-hosting guide](/docs/gui
       openssl rand -base64 32
       ```
     - `CRON_SECRET` — required by the dashboard and the status page, and used by the background worker to protect its cron routes. Generate a separate value with the same command.
-    - `RESEND_API_KEY` — required for magic link login emails and subscriber notification emails. Get a key from [resend.com](https://resend.com).
+    - `RESEND_API_KEY` — required for magic link login emails and subscriber notification emails unless you use MailKite. Get a key from [resend.com](https://resend.com). To use [MailKite](https://mailkite.dev) instead, set `EMAIL_PROVIDER=mailkite` and `MAILKITE_API_KEY`, and optionally set `EMAIL_FROM` to a sender on your verified domain.
 
     Optionally, you can configure GitHub or Google OAuth providers by filling in the `AUTH_GITHUB_*` or `AUTH_GOOGLE_*` variables in the same file.
 
@@ -183,9 +183,9 @@ docker compose -f docker-compose-lightweight.yaml logs dashboard status-page
 ```
 Set the missing variable, then run `docker compose -f docker-compose-lightweight.yaml up -d` again. A plain `restart` does not reload `.env.docker`.
 
-**Magic link emails not arriving:** Verify that `RESEND_API_KEY` is set correctly in `.env.docker`.
+**Magic link emails not arriving:** Verify that `RESEND_API_KEY` (or `EMAIL_PROVIDER=mailkite` and `MAILKITE_API_KEY`) is set correctly in `.env.docker`.
 
-**Subscribers are not notified:** The `workflows` service sends the notifications the dashboard queues. Check that it is healthy and that `RESEND_API_KEY` is set:
+**Subscribers are not notified:** The `workflows` service sends the notifications the dashboard queues. Check that it is healthy and that your email provider key is set:
 ```bash
 docker compose -f docker-compose-lightweight.yaml logs workflows
 ```

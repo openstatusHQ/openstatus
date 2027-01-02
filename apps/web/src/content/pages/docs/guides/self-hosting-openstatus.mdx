@@ -26,13 +26,13 @@ openstatus provides a Docker Compose setup that makes self-hosting straightforwa
 
 ## External services and hosted differences
 
-The full stack runs without openstatus Cloud, but core features still depend on services you run or connect. Compose starts LibSQL and Tinybird for you; you supply a Resend account, at least one private-location probe, and a cron scheduler. The remaining rows are optional unless you need that feature.
+The full stack runs without openstatus Cloud, but core features still depend on services you run or connect. Compose starts LibSQL and Tinybird for you; you supply an email provider (Resend or MailKite), at least one private-location probe, and a cron scheduler. The remaining rows are optional unless you need that feature.
 
 | Dependency | Role | Full self-hosted stack | Hosted service |
 |---|---|---|---|
 | **LibSQL** (Turso) | Workspaces, monitors, status pages, API keys | `libsql` container, or point `DATABASE_URL` at Turso | Managed |
 | **Tinybird** | Check results, uptime, charts and logs | `tinybird-local` container, or point `TINYBIRD_URL` at Tinybird Cloud | Managed |
-| **Resend** | Magic-link email and email alert channels | Your account and `RESEND_API_KEY` | openstatus account |
+| **Resend or MailKite** | Magic-link email and email alert channels | Your account and `RESEND_API_KEY` (Resend, default) or `MAILKITE_API_KEY` with `EMAIL_PROVIDER=mailkite` | openstatus account |
 | **Private-location probe** | All monitoring checks | `ghcr.io/openstatushq/private-location`, run outside Compose | Managed public probes |
 | **Cron scheduler** | Private-location health job | System cron or Helm CronJob | Managed |
 | **Upstash Redis** | Caching and rate limits | Optional, not bundled | Managed |
@@ -57,12 +57,12 @@ Probes reach private addresses, since that is what they are for. The `checker` s
 
 ### Email notifications
 
-Both deployments send email through Resend, and an email notification channel delivers alert, degraded and recovery messages. Hosted openstatus supplies its own Resend account; a self-hosted instance reads `RESEND_API_KEY` from `.env.docker`.
+Both deployments send email through Resend by default, and an email notification channel delivers alert, degraded and recovery messages. Hosted openstatus supplies its own Resend account; a self-hosted instance reads `RESEND_API_KEY` from `.env.docker`. To use [MailKite](https://mailkite.dev) instead, set `EMAIL_PROVIDER=mailkite` and `MAILKITE_API_KEY` (with a verified sending domain) and leave `RESEND_API_KEY` unset.
 
 Magic-link sign-in uses the same provider. If sending fails on a self-hosted install (`SELF_HOST=true`), the dashboard logs the sign-in link instead of returning an error, so you can still get in.
 
 <Aside type="caution">
-The sender address is compiled into the email templates (`notifications@mail.openstatus.dev` for sign-in and `notifications@notifications.openstatus.dev` for monitor alerts), not read from the environment. A Resend account can only send for domains it has verified, so a stock self-hosted key cannot change the sender. Check that your Resend account can send for those addresses before you rely on email alerts; use Slack or webhook channels otherwise.
+Sender addresses default to the openstatus.dev addresses compiled into the templates (`notifications@mail.openstatus.dev` for sign-in and `notifications@notifications.openstatus.dev` for monitor alerts). Your email provider can only send for domains it has verified, so set `EMAIL_FROM` to a sender on your verified domain (for example `openstatus <notifications@your-domain.com>`) before you rely on email alerts. Status-page subscriber mail keeps the page title as its display name and uses the address from `EMAIL_FROM`.
 </Aside>
 
 ### Slack alerts
@@ -131,7 +131,7 @@ This guide is divided into three parts: launching the services, setting up analy
     ```bash
     cp .env.docker.example .env.docker
     ```
-    Open `.env.docker` in a text editor. Four values are marked `[REQUIRED]` and must be set: `AUTH_SECRET`, `RESEND_API_KEY` (magic-link login won't work without it), `SELF_HOST`, and `NEXT_PUBLIC_URL`. For a complete setup, review the file for other variables like OAuth providers or email services.
+    Open `.env.docker` in a text editor. Set `AUTH_SECRET`, an email provider key (`RESEND_API_KEY`, or `EMAIL_PROVIDER=mailkite` with `MAILKITE_API_KEY`), `SELF_HOST`, and `NEXT_PUBLIC_URL`. Magic-link login won't work without an email provider. For a complete setup, review the file for other variables like OAuth providers or email services.
 
     Two values matter for the rest of this guide — set them now:
     ```env

@@ -3,8 +3,12 @@ import { render } from "react-email";
 import { Resend } from "resend";
 
 import { env } from "./env";
+import { createEmailTransport } from "./provider";
 
-export const resend = new Resend(env.RESEND_API_KEY);
+const configuredTransport = createEmailTransport();
+
+export const mailer = configuredTransport.client;
+export const emailProvider = configuredTransport.provider;
 
 export interface Emails {
   react: React.JSX.Element;
@@ -21,7 +25,7 @@ export type EmailHtml = {
   from: string;
   reply_to?: string;
 };
-// Indirection so tests can enable delivery against a stubbed Resend client.
+// Indirection so tests can enable delivery against a stubbed email client.
 export const delivery = {
   enabled: () => env.NODE_ENV === "production",
 };
@@ -35,13 +39,19 @@ export interface SendOptions {
   throwOnError?: boolean;
 }
 
-/** Returns the Resend email id, or undefined when nothing was sent. */
+/** Returns the provider email id, or undefined when nothing was sent. */
 export const sendEmail = async (
   { reply_to, ...email }: Emails,
   opts: SendOptions = {},
 ) => {
   if (!delivery.enabled()) return;
-  const { data, error } = await resend.emails.send(
+  if (opts.scheduledAt && emailProvider === "mailkite") {
+    const message = "Scheduled email is not supported by MailKite";
+    if (opts.throwOnError) throw new Error(message);
+    console.error(message);
+    return;
+  }
+  const { data, error } = await mailer.emails.send(
     {
       ...email,
       ...(reply_to ? { replyTo: reply_to } : {}),
@@ -64,7 +74,11 @@ export const sendEmail = async (
 /** True when the email is cancelled, so the caller may forget its id. */
 export const cancelScheduledEmail = async (id: string) => {
   if (!delivery.enabled()) return false;
-  const { error } = await resend.emails.cancel(id);
+  if (emailProvider !== "resend" || !(mailer instanceof Resend)) {
+    console.error("Cancelling scheduled email is not supported by MailKite");
+    return false;
+  }
+  const { error } = await mailer.emails.cancel(id);
   if (error) console.error(`Error cancelling scheduled email ${id}:`, error);
   return !error;
 };
@@ -74,7 +88,7 @@ export const sendBatchEmailHtml = async (
   opts: Pick<SendOptions, "idempotencyKey"> = {},
 ) => {
   if (!delivery.enabled() || emails.length === 0) return;
-  const { error } = await resend.batch.send(
+  const { error } = await mailer.batch.send(
     emails.map(({ reply_to, ...email }) => ({
       ...email,
       ...(reply_to ? { replyTo: reply_to } : {}),
@@ -90,21 +104,24 @@ export const sendBatchEmailHtml = async (
 export const sendEmailHtml = async (emails: EmailHtml[]) => {
   if (!delivery.enabled()) return;
 
-  await fetch("https://api.resend.com/emails/batch", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-    },
-    body: JSON.stringify(emails),
-  });
+  const { error } = await mailer.batch.send(
+    emails.map(({ reply_to, ...email }) => ({
+      ...email,
+      ...(reply_to ? { replyTo: reply_to } : {}),
+    })),
+  );
+  if (error && error.name !== "invalid_idempotent_request") {
+    console.error(`Error sending batch of ${emails.length} emails:`, error);
+  }
 };
 
 export const sendWithRender = async (email: Emails) => {
   if (!delivery.enabled()) return;
-  const html = await render(email.react);
-  await resend.emails.send({
-    ...email,
+  const { react, reply_to, ...rest } = email;
+  const html = await render(react);
+  await mailer.emails.send({
+    ...rest,
+    ...(reply_to ? { replyTo: reply_to } : {}),
     html,
   });
 };

@@ -42,4 +42,16 @@ describe("statusPageFrom", () => {
       '"openstatus" <notifications@subscribers.openstatus.dev>',
     );
   });
+
+  test("uses the address from a configured sender", () => {
+    expect(
+      statusPageFrom("Acme", "openstatus <notifications@example.com>"),
+    ).toBe('"Acme" <notifications@example.com>');
+    expect(statusPageFrom("Acme", "notifications@example.com")).toBe(
+      '"Acme" <notifications@example.com>',
+    );
+    expect(statusPageFrom("Acme", " ")).toBe(
+      '"Acme" <notifications@subscribers.openstatus.dev>',
+    );
+  });
 });

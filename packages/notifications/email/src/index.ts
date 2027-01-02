@@ -9,6 +9,18 @@ import { incrWithTtl, redis } from "@openstatus/upstash";
 
 import { env } from "../env";
 
+function createEmailClient() {
+  return new EmailClient({
+    provider: env.EMAIL_PROVIDER,
+    apiKey:
+      env.EMAIL_PROVIDER === "mailkite"
+        ? env.MAILKITE_API_KEY
+        : env.EMAIL_PROVIDER === "resend"
+          ? env.RESEND_API_KEY
+          : undefined,
+  });
+}
+
 // A heartbeat is pinged from wherever the job runs, so it has no region to show.
 function regionFields({
   monitor,
@@ -36,7 +48,7 @@ export const sendAlert = async ({
   regions,
   incident,
 }: NotificationContext) => {
-  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const emailClient = createEmailClient();
 
   const config = emailDataSchema.safeParse(JSON.parse(notification.data));
 
@@ -70,7 +82,7 @@ export const sendRecovery = async ({
   latency,
   incident,
 }: NotificationContext) => {
-  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const emailClient = createEmailClient();
 
   const config = emailDataSchema.safeParse(JSON.parse(notification.data));
 
@@ -102,7 +114,7 @@ export const sendDegraded = async ({
   latency,
   incident,
 }: NotificationContext) => {
-  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const emailClient = createEmailClient();
 
   const config = emailDataSchema.safeParse(JSON.parse(notification.data));
 
@@ -143,9 +155,9 @@ function redisConfigured() {
 }
 
 /**
- * Sends a sample alert to any address the caller types, from our own Resend
+ * Sends a sample alert to any address the caller types, from our own sending
  * domain, so it is capped per workspace. Without a Redis URL (self-hosting,
- * where the Resend key is the host's own) there is no cap.
+ * where the email provider key is the host's own) there is no cap.
  */
 export async function sendTest(
   { email, workspaceId }: { email: string; workspaceId: number },
@@ -160,7 +172,7 @@ export async function sendTest(
     if (count > TEST_EMAIL_LIMIT) throw new TestEmailRateLimitError();
   }
 
-  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const emailClient = createEmailClient();
   await emailClient.sendMonitorAlert({
     type: "recovery",
     name: "openstatus test",
@@ -175,7 +187,7 @@ export async function sendTest(
 export const sendEscalation = async (
   ctx: EscalationNotificationContext,
 ): Promise<void> => {
-  const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+  const emailClient = createEmailClient();
   const config = emailDataSchema.parse(JSON.parse(ctx.notification.data));
   const { notification: _notification, ...props } = ctx;
 

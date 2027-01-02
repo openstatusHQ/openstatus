@@ -7,14 +7,12 @@ let emailClient: EmailClient | null = null;
 
 function getEmailClient(): EmailClient {
   if (!emailClient) {
-    if (!process.env.RESEND_API_KEY) {
+    if (!process.env.RESEND_API_KEY && !process.env.MAILKITE_API_KEY) {
       throw new Error(
-        "RESEND_API_KEY environment variable is required for email notifications",
+        "RESEND_API_KEY or MAILKITE_API_KEY environment variable is required for email notifications",
       );
     }
-    emailClient = new EmailClient({
-      apiKey: process.env.RESEND_API_KEY,
-    });
+    emailClient = new EmailClient();
   }
   return emailClient;
 }

@@ -34,8 +34,16 @@ SELF_HOST=true
 ```
 
 ### **Email Service (Required for Login)**
+Configure Resend (default) or MailKite:
 ```bash
 RESEND_API_KEY=re_your_resend_api_key_here
+```
+Or use [MailKite](https://mailkite.dev):
+```bash
+EMAIL_PROVIDER=mailkite
+MAILKITE_API_KEY=mk_your_mailkite_api_key_here
+# Optional: sender on your verified domain
+EMAIL_FROM="openstatus <notifications@your-domain.com>"
 ```
 
 ## 🔧 Optional Environment Variables
@@ -141,7 +149,7 @@ WORKSPACES_HIDE_URL=false
 ### **Variable Categories in Coolify UI**
 - **Database**: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`
 - **Authentication**: `AUTH_SECRET`, `NEXT_PUBLIC_URL`, `SELF_HOST`
-- **Email**: `RESEND_API_KEY`
+- **Email**: `RESEND_API_KEY`, `EMAIL_PROVIDER`, `MAILKITE_API_KEY`, `EMAIL_FROM`
 - **Analytics**: `TINY_BIRD_API_KEY`, `TINYBIRD_URL`
 - **OAuth**: `AUTH_GITHUB_*`, `AUTH_GOOGLE_*`
 - **Queue**: `UPSTASH_*`
@@ -165,7 +173,7 @@ WORKSPACES_HIDE_URL=false
 - **DATABASE_URL**: Must be `http://libsql:8080` (internal container communication)
 - **AUTH_SECRET**: Must be at least 32 characters
 - **NEXT_PUBLIC_URL**: Must include protocol (http:// or https://)
-- **RESEND_API_KEY**: Required for email login functionality
+- **RESEND_API_KEY** / **MAILKITE_API_KEY**: Configure one email provider for email login functionality (Resend is the default; set `EMAIL_PROVIDER=mailkite` for MailKite)
 
 ### **Getting Help**
 - **Coolify Documentation**: Check Coolify's environment variables guide
@@ -182,6 +190,9 @@ DATABASE_AUTH_TOKEN=
 AUTH_SECRET=your-32-char-secret
 NEXT_PUBLIC_URL=https://your-domain.com
 RESEND_API_KEY=your-resend-key
+# Or instead of RESEND_API_KEY:
+# EMAIL_PROVIDER=mailkite
+# MAILKITE_API_KEY=your-mailkite-key
 ```
 
 ### **Testing Your Setup**

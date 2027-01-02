@@ -6,7 +6,7 @@
 # DATABASE_AUTH_TOKEN= (leave empty for local libsql)
 # AUTH_SECRET=your-32-character-secret
 # NEXT_PUBLIC_URL=https://your-domain.com
-# RESEND_API_KEY=your-resend-api-key
+# RESEND_API_KEY=your-resend-api-key (or EMAIL_PROVIDER=mailkite + MAILKITE_API_KEY)
 #
 # 📚 Full Guide: See COOLIFY_ENVIRONMENT_GUIDE.md
 #
@@ -31,8 +31,11 @@ x-common-variables: &common-env # Database Configuration
   AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
   AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
 
-  # Email Service
+  # Email Service (Resend by default, or MailKite)
   RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+  MAILKITE_API_KEY: ${MAILKITE_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
 
   # Analytics (Optional)
   TINY_BIRD_API_KEY: ${TINY_BIRD_API_KEY:-}

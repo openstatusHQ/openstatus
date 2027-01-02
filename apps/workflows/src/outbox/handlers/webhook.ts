@@ -28,11 +28,9 @@ import {
 } from "@openstatus/webhook";
 import * as Sentry from "@sentry/node";
 
-import { env } from "../../env";
-
 const logger = getLogger(["workflow", "outbox", "webhook"]);
 
-export const emailClient = new EmailClient({ apiKey: env().RESEND_API_KEY });
+export const emailClient = new EmailClient();
 
 /** What one POST came back with; `body` is cut at `RESPONSE_BODY_MAX_CHARS`. */
 export type PostResult = { status: number; body: string | null };
