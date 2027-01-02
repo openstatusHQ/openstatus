@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 // ErrPrivateTarget means a probe would have connected to a non-public address.
@@ -87,6 +88,20 @@ func guardAddr(addr netip.Addr) error {
 		return ErrPrivateTarget
 	}
 	return nil
+}
+
+// NewExportClient returns the client for customer-supplied export endpoints,
+// so the guard covers them as it covers probe targets.
+func NewExportClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			Proxy:             guardProxy,
+			DialContext:       (&net.Dialer{Timeout: timeout, Control: guardControl}).DialContext,
+			ForceAttemptHTTP2: true,
+			DisableKeepAlives: true,
+		},
+	}
 }
 
 // guardProxy skips the proxy while the guard is on: through one, the dialer

@@ -3,6 +3,7 @@ package otel
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -18,6 +19,9 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
+// The exporter's own default, which a custom HTTP client replaces.
+const exportTimeout = 10 * time.Second
+
 func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (meter metric.Meter, shutdown func(context.Context) error, err error) {
 	res, err := newResource()
 	if err != nil {
@@ -27,6 +31,7 @@ func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (m
 	exporter, err := otlpmetrichttp.New(ctx,
 		otlpmetrichttp.WithEndpointURL(url),
 		otlpmetrichttp.WithHeaders(headers),
+		otlpmetrichttp.WithHTTPClient(checker.NewExportClient(exportTimeout)),
 	)
 	if err != nil {
 		return nil, nil, err
