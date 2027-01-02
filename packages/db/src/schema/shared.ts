@@ -23,6 +23,9 @@ import { workspacePlanSchema } from "./workspaces";
 
 // Base schema without transform so it can be extended
 const selectPublicMonitorBaseSchema = selectMonitorSchema.omit({
+  // can name an internal host, carry a token or hold expected response values
+  url: true,
+  assertions: true,
   body: true,
   headers: true,
   method: true,
