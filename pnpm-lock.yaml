@@ -5154,7 +5154,7 @@ packages:
       jsep: ^0.4.0||^1.0.0
 
   '@jsr/std__yaml@1.3.0':
-    resolution: {integrity: sha512-TuFbXlSy3nRuQuR8co2t7yzhv53ObdYZZidn8M958Glj6vBp5b7nxg7wTN8VTyCwC3vpbr6Mfdx9auNe/BMAVA==, tarball: https://npm.jsr.io/~/11/@jsr/std__yaml/1.3.0.tgz}
+    resolution: {integrity: sha512-OnVZZYF1MmkE9kGxZS9Muj4OvfzHQ6sLGAHBx9yurnSEkZsd1TndygXYwtB0Or3FqgczSpInrCWcw3T7cI5TIw==}
 
   '@kobalte/core@0.13.14':
     resolution: {integrity: sha512-SBVB1lnvYbYt2x3t7fG0lo5fGLEbHQ6PII3NDPva8vD5e2v53On84ZVQiuIk0XI/55R4GQhden7Yem+R/XR8uQ==}
