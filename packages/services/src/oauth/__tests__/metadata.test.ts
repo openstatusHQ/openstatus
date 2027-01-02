@@ -5,6 +5,7 @@ import {
   authorizationServerMetadata,
   mcpResource,
   protectedResourceMetadata,
+  resolveOAuthIssuer,
   resourceMetadataUrl,
 } from "../metadata";
 
@@ -31,6 +32,21 @@ describe("oauth metadata", () => {
     expect(doc.token_endpoint_auth_methods_supported).toEqual(["none"]);
     expect(doc.scopes_supported).toEqual([...apiKeySettableScopes]);
     expect(doc.scopes_supported).toHaveLength(12);
+    // RFC 9207: redirects carry `iss`, and the document says so.
+    expect(doc.authorization_response_iss_parameter_supported).toBe(true);
+  });
+
+  test("issuer resolution is shared and exact", () => {
+    expect(
+      resolveOAuthIssuer({ OAUTH_ISSUER: "https://api.example.test/" }),
+    ).toBe("https://api.example.test");
+    expect(
+      resolveOAuthIssuer({ OAUTH_ISSUER: "", NODE_ENV: "production" }),
+    ).toBe("https://api.openstatus.dev");
+    expect(resolveOAuthIssuer({})).toBe("http://localhost:3000");
+    // The resolved issuer is the metadata issuer, byte for byte.
+    const issuer = resolveOAuthIssuer({ OAUTH_ISSUER: ISSUER });
+    expect(authorizationServerMetadata(issuer).issuer).toBe(issuer);
   });
 
   test("protected resource document names the MCP resource and the issuer", () => {

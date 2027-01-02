@@ -65,12 +65,14 @@ function require(body: Body, name: string): string {
  * anything else as a transport failure. Authorize-time errors with a valid
  * redirect target go back to the client via the redirect.
  */
-function handleOAuthError(err: Error, c: Context): Response {
+function handleOAuthError(err: Error, c: Context, issuer: string): Response {
   if (err instanceof OAuthError) {
     if (err.redirectUri) {
       const url = new URL(err.redirectUri);
       url.searchParams.set("error", err.oauthCode);
       url.searchParams.set("error_description", err.message);
+      // RFC 9207: error authorization responses carry `iss` too.
+      url.searchParams.set("iss", issuer);
       if (err.state !== undefined) url.searchParams.set("state", err.state);
       return c.redirect(url.toString(), 302);
     }
@@ -144,7 +146,7 @@ export function createOAuthRoutes(config: OAuthConfig) {
   });
   app.use("/.well-known/*", oauthCors);
   app.use("/oauth/*", oauthCors);
-  app.onError(handleOAuthError);
+  app.onError((err, c) => handleOAuthError(err, c, config.issuer));
 
   // RFC 8414
   app.get("/.well-known/oauth-authorization-server", (c) =>

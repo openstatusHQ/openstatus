@@ -15,17 +15,25 @@ import { getMembership } from "../member/membership";
 import { CODE_TTL_MS } from "./constants";
 import { randomBase64Url, sha256Hex } from "./crypto";
 import { runTx } from "./internal";
+import { resolveOAuthIssuer } from "./metadata";
 import { DecideSessionInput, normalizeScopes } from "./schemas";
 import { loadPendingSession } from "./session";
 
-/** `state` is opaque and echoed whenever the client sent one, even empty. */
+/**
+ * `state` is opaque and echoed whenever the client sent one, even empty.
+ * `iss` (RFC 9207) names this authorization server on success and error
+ * alike, so a client sharing one callback across servers can tell which
+ * server answered; it must equal the metadata document's `issuer`.
+ */
 function buildRedirect(
   redirectUri: string,
   params: Record<string, string>,
   state: string | null,
+  issuer: string,
 ): string {
   const url = new URL(redirectUri);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  url.searchParams.set("iss", issuer);
   if (state !== null) url.searchParams.set("state", state);
   return url.toString();
 }
@@ -40,9 +48,12 @@ export async function decideSession(args: {
   input: DecideSessionInput;
   db?: DB;
   now?: Date;
+  /** Issuer for the RFC 9207 `iss` redirect parameter; defaults to the shared resolution. */
+  issuer?: string;
 }): Promise<{ redirectUrl: string }> {
   const input = DecideSessionInput.parse(args.input);
   const now = args.now ?? new Date();
+  const issuer = args.issuer ?? resolveOAuthIssuer();
 
   return runTx(args.db, async (tx) => {
     const session = await loadPendingSession(tx, input.id, now);
@@ -66,6 +77,7 @@ export async function decideSession(args: {
           session.redirectUri,
           { error: "access_denied" },
           session.state,
+          issuer,
         ),
       };
     }
@@ -95,7 +107,12 @@ export async function decideSession(args: {
     });
 
     return {
-      redirectUrl: buildRedirect(session.redirectUri, { code }, session.state),
+      redirectUrl: buildRedirect(
+        session.redirectUri,
+        { code },
+        session.state,
+        issuer,
+      ),
     };
   });
 }

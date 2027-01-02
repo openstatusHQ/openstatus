@@ -24,6 +24,7 @@ export {
 export {
   authorizationServerMetadata,
   mcpResource,
+  resolveOAuthIssuer,
   protectedResourceMetadata,
   resourceMetadataUrl,
 } from "./metadata";

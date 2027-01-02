@@ -6,6 +6,7 @@ import {
   getSession,
   isUrlClientId,
   listGrants,
+  resolveOAuthIssuer,
   revokeGrant,
 } from "@openstatus/services/oauth";
 import { z } from "zod";
@@ -59,6 +60,9 @@ export const oauthRouter = createTRPCRouter({
           workspaceId: input.workspaceId,
           scope: input.scope,
         },
+        // Same shared resolution as the authorization server, so the
+        // redirect's RFC 9207 `iss` matches the metadata `issuer` exactly.
+        issuer: resolveOAuthIssuer(),
       });
     } catch (err) {
       toTRPCError(err);

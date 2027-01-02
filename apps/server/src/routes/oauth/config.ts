@@ -1,4 +1,7 @@
-import type { ClientMetadataFetcher } from "@openstatus/services/oauth";
+import {
+  type ClientMetadataFetcher,
+  resolveOAuthIssuer,
+} from "@openstatus/services/oauth";
 
 import { env } from "@/env";
 
@@ -15,13 +18,15 @@ const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
 // `skipValidation` in env.ts means zod never runs: defaults do not apply and
 // an empty string passes through, so fall back on falsy, not just nullish.
+// The issuer resolves through the shared helper so the metadata document,
+// authorize errors and the consent redirect's RFC 9207 `iss` all agree.
 export function oauthConfigFromEnv(): OAuthConfig {
   const production = env.NODE_ENV === "production";
   return {
-    issuer: trimSlash(
-      env.OAUTH_ISSUER ||
-        (production ? "https://api.openstatus.dev" : "http://localhost:3000"),
-    ),
+    issuer: resolveOAuthIssuer({
+      OAUTH_ISSUER: env.OAUTH_ISSUER,
+      NODE_ENV: env.NODE_ENV,
+    }),
     dashboardUrl: trimSlash(
       env.DASHBOARD_URL ||
         (production ? "https://app.openstatus.dev" : "http://localhost:3001"),
