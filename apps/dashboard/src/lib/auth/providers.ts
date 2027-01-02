@@ -76,15 +76,12 @@ export const ResendProvider = Resend({
     }
 
     try {
-      // `@openstatus/emails` refuses to load without RESEND_API_KEY, so the
-      // key is set here; in development the client prints instead of sending.
-      const emailClient = new EmailClient({
-        apiKey: process.env.RESEND_API_KEY ?? "",
-      });
+      // In development the client prints the link instead of sending.
+      const emailClient = new EmailClient();
       await emailClient.sendDashboardMagicLink({ link: params.url, to: email });
     } catch (cause) {
-      // Self-hosted installs may run with a dummy Resend key: fall back to the
-      // dashboard log, only now, so a working install never logs live tokens.
+      // Self-hosted installs may run with a dummy provider key: fall back to
+      // the dashboard log, only now, so a working install never logs live tokens.
       if (process.env.SELF_HOST === "true") {
         console.warn("magic link email not sent, use the printed link", cause);
         console.log(`>>> Magic Link: ${params.url}`);

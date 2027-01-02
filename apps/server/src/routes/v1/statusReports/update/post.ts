@@ -7,7 +7,6 @@ import {
 } from "@openstatus/db/src/schema";
 import { EmailClient } from "@openstatus/emails/src/client";
 
-import { env } from "@/env";
 import { OpenStatusApiError, openApiErrorResponses } from "@/libs/errors";
 import { notEmpty } from "@/utils/not-empty";
 
@@ -15,7 +14,7 @@ import { StatusReportUpdateSchema } from "../../statusReportUpdates/schema";
 import type { statusReportsApi } from "../index";
 import { ParamsSchema, StatusReportSchema } from "../schema";
 
-const emailClient = new EmailClient({ apiKey: env.RESEND_API_KEY });
+const emailClient = new EmailClient();
 
 const postRouteUpdate = createRoute({
   method: "post",

@@ -2,10 +2,8 @@ import { getLogger } from "@logtape/logtape";
 import { EmailClient } from "@openstatus/emails";
 import { listSignupEmailsBySlack } from "@openstatus/services/user";
 
-import { env } from "../env";
-
 const logger = getLogger(["workflow", "emails"]);
-const email = new EmailClient({ apiKey: env().RESEND_API_KEY });
+const email = new EmailClient();
 
 export async function sendFollowUpEmails() {
   const date1 = new Date();

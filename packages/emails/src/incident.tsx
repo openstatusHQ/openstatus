@@ -4,9 +4,11 @@ import IncidentCommanderEmail, {
   type IncidentCommanderProps,
   incidentCommanderSubject,
 } from "../emails/incident-commander";
+import { env } from "./env";
 import { sendEmail } from "./send";
 
-const SYSTEM_FROM = "openstatus <notifications@notifications.openstatus.dev>";
+const SYSTEM_FROM =
+  env.EMAIL_FROM ?? "openstatus <notifications@notifications.openstatus.dev>";
 const SUPPORT_EMAIL = "ping@openstatus.dev";
 
 export async function sendIncidentCommander(

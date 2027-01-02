@@ -18,7 +18,22 @@ export const env = createEnv({
       z.url().optional(),
     ),
     TINYBIRD_NOOP: z.stringbool().catch(false),
-    RESEND_API_KEY: z.string(),
+    RESEND_API_KEY: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().optional(),
+    ),
+    MAILKITE_API_KEY: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().optional(),
+    ),
+    EMAIL_PROVIDER: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.enum(["resend", "mailkite"]).optional(),
+    ),
+    EMAIL_FROM: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().optional(),
+    ),
     CRON_SECRET: z.string(),
     UNKEY_TOKEN: isSelfHost ? z.string().optional() : z.string(),
     UNKEY_API_ID: isSelfHost ? z.string().optional() : z.string(),
@@ -44,6 +59,9 @@ export const env = createEnv({
     GCP_CHECKER_URL: process.env.GCP_CHECKER_URL,
     TINYBIRD_NOOP: process.env.TINYBIRD_NOOP,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
+    MAILKITE_API_KEY: process.env.MAILKITE_API_KEY,
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    EMAIL_FROM: process.env.EMAIL_FROM,
     CRON_SECRET: process.env.CRON_SECRET,
     UNKEY_TOKEN: process.env.UNKEY_TOKEN,
     UNKEY_API_ID: process.env.UNKEY_API_ID,

@@ -191,8 +191,11 @@ AUTH_SECRET=your-secret-here
 DATABASE_URL=http://libsql:8080
 DATABASE_AUTH_TOKEN=basic:token
 
-# Email
+# Email: Resend (default) or MailKite
 RESEND_API_KEY=test
+# EMAIL_PROVIDER=mailkite
+# MAILKITE_API_KEY=your-mailkite-api-key
+# EMAIL_FROM="openstatus <notifications@your-domain.com>"
 ```
 
 ### Optional Services

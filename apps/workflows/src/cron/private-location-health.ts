@@ -10,12 +10,11 @@ import {
 import { systemContext } from "@openstatus/services/workspace";
 import type { Context } from "hono";
 
-import { env } from "../env";
 import { reportBackgroundError, runSentryCron } from "../lib/sentry";
 
 const logger = getLogger(["workflow", "private-location-health"]);
 
-export const emailClient = new EmailClient({ apiKey: env().RESEND_API_KEY });
+export const emailClient = new EmailClient();
 
 // Agents fetch their monitors every 10 min, so one missed fetch must not alert.
 // The dashboard mirrors it as PRIVATE_LOCATION_STALE_MS.

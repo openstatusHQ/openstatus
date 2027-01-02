@@ -43,7 +43,7 @@ import {
   sendPlanTrimmed,
   sendTrialEnding,
 } from "./billing";
-import { cancelScheduledEmail, delivery, resend, sendEmail } from "./send";
+import { cancelScheduledEmail, delivery, mailer, sendEmail } from "./send";
 
 const loss = {
   monitorsDeactivated: 11,
@@ -485,10 +485,10 @@ describe("send plumbing", () => {
 
   beforeEach(() => {
     enabled = vi.spyOn(delivery, "enabled").mockImplementation(() => true);
-    send = vi.spyOn(resend.emails, "send").mockImplementation(() => result(ok));
-    batch = vi.spyOn(resend.batch, "send").mockImplementation(() => result(ok));
+    send = vi.spyOn(mailer.emails, "send").mockImplementation(() => result(ok));
+    batch = vi.spyOn(mailer.batch, "send").mockImplementation(() => result(ok));
     cancel = vi
-      .spyOn(resend.emails, "cancel")
+      .spyOn(mailer.emails, "cancel")
       .mockImplementation(() => result(ok));
   });
 
@@ -539,7 +539,7 @@ describe("send plumbing", () => {
     for (const name of ["invalid_idempotent_request", "application_error"]) {
       send.mockRestore();
       send = vi
-        .spyOn(resend.emails, "send")
+        .spyOn(mailer.emails, "send")
         .mockImplementation(() => result({ data: null, error: { name } }));
       expect(await sendEmail(email, { idempotencyKey: "k" })).toBeUndefined();
       expect(send).toHaveBeenCalledTimes(1);
@@ -552,7 +552,7 @@ describe("send plumbing", () => {
 
     cancel.mockRestore();
     cancel = vi
-      .spyOn(resend.emails, "cancel")
+      .spyOn(mailer.emails, "cancel")
       .mockImplementation(() =>
         result({ data: null, error: { name: "application_error" } }),
       );
@@ -603,7 +603,7 @@ describe("send plumbing", () => {
   test("a batch error is swallowed, not thrown", async () => {
     batch.mockRestore();
     batch = vi
-      .spyOn(resend.batch, "send")
+      .spyOn(mailer.batch, "send")
       .mockImplementation(() =>
         result({ data: null, error: { name: "application_error" } }),
       );

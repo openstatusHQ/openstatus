@@ -3,7 +3,12 @@
 import { statusLabel } from "@openstatus/utils";
 import { type Duration, Effect, Schedule } from "effect";
 import { render } from "react-email";
-import { Resend } from "resend";
+import type {
+  CreateBatchOptions,
+  CreateBatchRequestOptions,
+  CreateEmailOptions,
+  CreateEmailRequestOptions,
+} from "resend";
 
 import DashboardMagicLinkEmail from "../emails/dashboard-magic-link";
 import type { DashboardMagicLinkProps } from "../emails/dashboard-magic-link";
@@ -34,6 +39,12 @@ import WebhookEndpointDisabledEmail, {
 } from "../emails/webhook-endpoint-disabled";
 import type { WebhookEndpointDisabledProps } from "../emails/webhook-endpoint-disabled";
 import { env } from "./env";
+import {
+  type EmailProvider,
+  type EmailTransport,
+  createEmailTransport,
+} from "./provider";
+import type { EmailBatchResult, EmailSendResult } from "./provider-types";
 import { statusPageFrom } from "./sender";
 
 export function pageUpdateSubject(req: {
@@ -46,24 +57,48 @@ export function pageUpdateSubject(req: {
   return req.reportTitle;
 }
 
-const SYSTEM_FROM = "openstatus <notifications@notifications.openstatus.dev>";
-const ACCOUNT_FROM = "openstatus <notifications@mail.openstatus.dev>";
+const SYSTEM_FROM =
+  env.EMAIL_FROM ?? "openstatus <notifications@notifications.openstatus.dev>";
+const ACCOUNT_FROM =
+  env.EMAIL_FROM ?? "openstatus <notifications@mail.openstatus.dev>";
 const SUPPORT_EMAIL = "ping@openstatus.dev";
 
-// Deterministic Resend rejections: retrying the identical request can never
-// succeed (e.g. 409 invalid_idempotent_request when a key is reused with a
-// different body), it only burns the backoff and re-logs the error.
-const NON_RETRYABLE_RESEND_ERRORS = new Set<string>([
+function pageFrom(pageTitle: string) {
+  return statusPageFrom(pageTitle, env.EMAIL_FROM);
+}
+
+// Deterministic rejections: retrying the identical request can never succeed
+// (e.g. 409 invalid_idempotent_request when a key is reused with a different
+// body), it only burns the backoff and re-logs the error.
+const NON_RETRYABLE_EMAIL_ERRORS = new Set<string>([
   "invalid_idempotent_request",
   "invalid_idempotency_key",
   "validation_error",
+  "invalid_api_key",
+  "invalid_access",
+  "missing_api_key",
+  "restricted_api_key",
 ]);
 
-function isRetryableSendError(error: { name: string }): boolean {
-  return !NON_RETRYABLE_RESEND_ERRORS.has(error.name);
+function isRetryableSendError(error: {
+  name: string;
+  statusCode?: number | null;
+}): boolean {
+  if (NON_RETRYABLE_EMAIL_ERRORS.has(error.name)) return false;
+  if (
+    error.statusCode !== undefined &&
+    error.statusCode !== null &&
+    error.statusCode >= 400 &&
+    error.statusCode < 500 &&
+    error.statusCode !== 408 &&
+    error.statusCode !== 429
+  ) {
+    return false;
+  }
+  return true;
 }
 
-/** Outcome of `sendPageUpdateBatch`; `code` is Resend's error name or a local code (`too_many_recipients`, `request_failed`). */
+/** Outcome of `sendPageUpdateBatch`; `code` is the provider error name or a local code (`too_many_recipients`, `request_failed`). */
 export type PageUpdateBatchResult =
   | { ok: true }
   | { ok: false; code: string; retryable: boolean };
@@ -78,14 +113,40 @@ function chunk<T>(array: T[], size: number): T[][] {
 }
 
 export class EmailClient {
-  public readonly client: Resend;
+  public readonly client: EmailTransport;
+  public readonly provider: EmailProvider;
   // Base delay for the per-batch send retry. Overridable so tests can run the
   // retry path without the real ~1s exponential sleep.
   private readonly retryBackoff: Duration.Input;
 
-  constructor(opts: { apiKey: string; retryBackoff?: Duration.Input }) {
-    this.client = new Resend(opts.apiKey);
+  constructor(
+    opts: {
+      apiKey?: string;
+      provider?: EmailProvider;
+      retryBackoff?: Duration.Input;
+    } = {},
+  ) {
+    const resolved = createEmailTransport({
+      apiKey: opts.apiKey,
+      provider: opts.provider,
+    });
+    this.client = resolved.client;
+    this.provider = resolved.provider;
     this.retryBackoff = opts.retryBackoff ?? "1000 millis";
+  }
+
+  private async sendEmail(
+    payload: CreateEmailOptions,
+    requestOptions?: CreateEmailRequestOptions,
+  ): Promise<EmailSendResult> {
+    return this.client.emails.send(payload, requestOptions);
+  }
+
+  private async sendBatch(
+    payloads: CreateBatchOptions,
+    requestOptions?: CreateBatchRequestOptions,
+  ): Promise<EmailBatchResult> {
+    return this.client.batch.send(payloads, requestOptions);
   }
 
   public async sendFollowUp(req: { to: string }) {
@@ -96,7 +157,7 @@ export class EmailClient {
 
     try {
       const html = await render(<FollowUpEmail />);
-      const result = await this.client.emails.send({
+      const result = await this.sendEmail({
         from: "Thibault Le Ouay Ducasse <welcome@openstatus.dev>",
         replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's it going with openstatus?",
@@ -122,7 +183,7 @@ export class EmailClient {
     }
 
     const html = await render(<FollowUpEmail />);
-    const result = await this.client.batch.send(
+    const result = await this.sendBatch(
       req.to.map((subscriber) => ({
         from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's it going with openstatus?",
@@ -154,7 +215,7 @@ export class EmailClient {
 
     try {
       const html = await render(<SlackFeedbackEmail />);
-      const result = await this.client.emails.send({
+      const result = await this.sendEmail({
         from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         replyTo: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's the Slack app working for you?",
@@ -180,7 +241,7 @@ export class EmailClient {
     }
 
     const html = await render(<SlackFeedbackEmail />);
-    const result = await this.client.batch.send(
+    const result = await this.sendBatch(
       req.to.map((subscriber) => ({
         from: "Thibault Le Ouay Ducasse <thibault@openstatus.dev>",
         subject: "How's the Slack app working for you?",
@@ -239,12 +300,12 @@ export class EmailClient {
         : undefined;
       const sendEmail = Effect.tryPromise({
         try: () =>
-          this.client.batch.send(
+          this.sendBatch(
             recipients.map((subscriber) => {
               const unsubscribeUrl = `${statusPageBaseUrl}/unsubscribe/${subscriber.token}`;
               const manageUrl = `${statusPageBaseUrl}/manage/${subscriber.token}`;
               return {
-                from: statusPageFrom(req.pageTitle),
+                from: pageFrom(req.pageTitle),
                 subject: pageUpdateSubject(req),
                 to: subscriber.email,
                 react: (
@@ -323,9 +384,9 @@ export class EmailClient {
     const { subscribers, idempotencyKey, signal, ...props } = req;
 
     try {
-      const result = await this.client.batch.send(
+      const result = await this.sendBatch(
         subscribers.map((subscriber) => ({
-          from: statusPageFrom(req.pageTitle),
+          from: pageFrom(req.pageTitle),
           subject: pageUpdateSubject(req),
           to: subscriber.email,
           react: (
@@ -363,7 +424,7 @@ export class EmailClient {
 
     try {
       const html = await render(<TeamInvitationEmail {...req} />);
-      const result = await this.client.emails.send({
+      const result = await this.sendEmail({
         from: ACCOUNT_FROM,
         replyTo: SUPPORT_EMAIL,
         subject: req.workspaceName
@@ -393,7 +454,7 @@ export class EmailClient {
     try {
       const { to: _to, ...props } = req;
       const html = await render(<MonitorAlertEmail {...props} />);
-      const result = await this.client.emails.send({
+      const result = await this.sendEmail({
         from: SYSTEM_FROM,
         replyTo: SUPPORT_EMAIL,
         subject: monitorAlertSubject(props),
@@ -423,8 +484,8 @@ export class EmailClient {
 
     try {
       const html = await render(<PageSubscriptionEmail {...req} />);
-      const result = await this.client.emails.send({
-        from: statusPageFrom(req.page),
+      const result = await this.sendEmail({
+        from: pageFrom(req.page),
         subject: `Confirm your subscription to ${req.page}`,
         to: req.to,
         html,
@@ -452,8 +513,8 @@ export class EmailClient {
 
     try {
       const html = await render(<StatusPageMagicLinkEmail {...req} />);
-      const result = await this.client.emails.send({
-        from: statusPageFrom(req.page),
+      const result = await this.sendEmail({
+        from: pageFrom(req.page),
         subject: `Authenticate to ${req.page}`,
         to: req.to,
         html,
@@ -481,7 +542,7 @@ export class EmailClient {
     }
 
     const html = await render(<DashboardMagicLinkEmail link={req.link} />);
-    const result = await this.client.emails.send({
+    const result = await this.sendEmail({
       from: ACCOUNT_FROM,
       subject: "Sign in to openstatus",
       to: req.to,
@@ -525,7 +586,7 @@ export class EmailClient {
         />,
       );
       for (const recipients of chunk(req.to, 100)) {
-        const result = await this.client.batch.send(
+        const result = await this.sendBatch(
           recipients.map((to) => ({
             from: SYSTEM_FROM,
             replyTo: SUPPORT_EMAIL,
@@ -581,7 +642,7 @@ export class EmailClient {
       />,
     );
     for (const recipients of chunk(req.to, 100)) {
-      const result = await this.client.batch.send(
+      const result = await this.sendBatch(
         recipients.map((to) => ({
           from: SYSTEM_FROM,
           replyTo: SUPPORT_EMAIL,
@@ -608,7 +669,7 @@ export class EmailClient {
 
     const html = await render(<EscalationAlertEmail {...props} />);
 
-    const result = await this.client.emails.send({
+    const result = await this.sendEmail({
       from: SYSTEM_FROM,
       replyTo: SUPPORT_EMAIL,
       subject,

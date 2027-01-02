@@ -17,6 +17,11 @@ const envSchema = z.object({
   DATABASE_URL: z.string().prefault("http://localhost:8080"),
   DATABASE_AUTH_TOKEN: z.string().prefault(""),
   RESEND_API_KEY: z.string().prefault(""),
+  MAILKITE_API_KEY: z.string().prefault(""),
+  EMAIL_PROVIDER: z
+    .union([z.enum(["resend", "mailkite"]), z.literal("")])
+    .prefault(""),
+  EMAIL_FROM: z.string().prefault(""),
   TINY_BIRD_API_KEY: z.string().prefault(""),
   TINYBIRD_URL: z.string().prefault("https://api.tinybird.co"),
   TINYBIRD_NOOP: z.stringbool().catch(false),
