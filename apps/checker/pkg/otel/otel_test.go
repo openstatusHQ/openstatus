@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -69,6 +70,24 @@ func TestExportRefusesPrivateTarget(t *testing.T) {
 
 	export()
 	assert.Equal(t, int32(1), hits.Load(), "guard on: nothing reaches a loopback server")
+}
+
+func TestExportTimeLimitCoversRetries(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+
+	previous := exportTimeout
+	exportTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { exportTimeout = previous })
+
+	start := time.Now()
+	withMeter(context.Background(), server.URL, nil, func(meter metric.Meter) {
+		require.NoError(t, recordGauge(context.Background(), meter, "test.gauge", "test", 1, metric.WithAttributes()))
+	})
+
+	assert.Less(t, time.Since(start), 3*time.Second, "a collector that keeps refusing must not be retried past the limit")
 }
 
 // --- recordGauge tests ---
