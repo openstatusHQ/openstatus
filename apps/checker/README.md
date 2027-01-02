@@ -62,5 +62,12 @@ Set `ALLOW_PRIVATE_TARGETS=true` to probe your own network. That lets a probe
 reach anything the checker itself can reach, so leave it off where people you
 do not fully trust can create monitors.
 
-While the guard is on, HTTP probes ignore `HTTP_PROXY` and `HTTPS_PROXY` and
-connect directly: the address check cannot see past a proxy.
+While the guard is on, HTTP probes and the OTLP metric export ignore
+`HTTP_PROXY` and `HTTPS_PROXY` and connect directly: the address check cannot see
+past a proxy.
+
+The guard also covers the OTLP metric export, so a collector on a private address
+is refused unless `ALLOW_PRIVATE_TARGETS=true`. The export has a fixed 10 second
+limit and verifies TLS against the system trust store: the
+`OTEL_EXPORTER_OTLP_*` timeout, certificate and client key variables do not apply
+to it.

@@ -3,6 +3,7 @@ package otel
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -18,6 +19,10 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 )
 
+// The exporter's own default, which it drops when given a custom HTTP client.
+// A variable so tests can shorten it.
+var exportTimeout = 10 * time.Second
+
 func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (meter metric.Meter, shutdown func(context.Context) error, err error) {
 	res, err := newResource()
 	if err != nil {
@@ -27,6 +32,7 @@ func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (m
 	exporter, err := otlpmetrichttp.New(ctx,
 		otlpmetrichttp.WithEndpointURL(url),
 		otlpmetrichttp.WithHeaders(headers),
+		otlpmetrichttp.WithHTTPClient(checker.NewExportClient(exportTimeout)),
 	)
 	if err != nil {
 		return nil, nil, err
@@ -43,7 +49,10 @@ func setupOTelSDK(ctx context.Context, url string, headers map[string]string) (m
 		collectErr := reader.Collect(ctx, &rm)
 		var exportErr error
 		if collectErr == nil && len(rm.ScopeMetrics) > 0 {
-			exportErr = exporter.Export(ctx, &rm)
+			// Bounds the whole export, retries included.
+			exportCtx, cancel := context.WithTimeout(ctx, exportTimeout)
+			defer cancel()
+			exportErr = exporter.Export(exportCtx, &rm)
 		}
 		return errors.Join(collectErr, exportErr, meterProvider.Shutdown(ctx), exporter.Shutdown(ctx))
 	}

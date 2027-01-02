@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/openstatushq/openstatus/apps/checker/checker"
 	"github.com/openstatushq/openstatus/apps/checker/request"
@@ -43,6 +45,49 @@ func newOTLPTestServer(t *testing.T) *httptest.Server {
 	}))
 	t.Cleanup(server.Close)
 	return server
+}
+
+// With the guard on, the exporter must not connect to a non-public address.
+func TestExportRefusesPrivateTarget(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	export := func() {
+		withMeter(context.Background(), server.URL, nil, func(meter metric.Meter) {
+			require.NoError(t, recordGauge(context.Background(), meter, "test.gauge", "test", 1, metric.WithAttributes()))
+		})
+	}
+
+	export()
+	require.Equal(t, int32(1), hits.Load(), "guard off: the export arrives")
+
+	checker.BlockPrivateTargets(true)
+	t.Cleanup(func() { checker.BlockPrivateTargets(false) })
+
+	export()
+	assert.Equal(t, int32(1), hits.Load(), "guard on: nothing reaches a loopback server")
+}
+
+func TestExportTimeLimitCoversRetries(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+
+	previous := exportTimeout
+	exportTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { exportTimeout = previous })
+
+	start := time.Now()
+	withMeter(context.Background(), server.URL, nil, func(meter metric.Meter) {
+		require.NoError(t, recordGauge(context.Background(), meter, "test.gauge", "test", 1, metric.WithAttributes()))
+	})
+
+	assert.Less(t, time.Since(start), 3*time.Second, "a collector that keeps refusing must not be retried past the limit")
 }
 
 // --- recordGauge tests ---
