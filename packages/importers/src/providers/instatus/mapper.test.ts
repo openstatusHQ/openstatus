@@ -190,6 +190,12 @@ describe("mapMaintenanceToMaintenance", () => {
     expect(result.to).toEqual(new Date(end));
   });
 
+  it("prefers duration over the end date", () => {
+    const m = { ...MOCK_MAINTENANCES[0], end: "2024-06-21T00:00:00.000Z" };
+    const result = mapMaintenanceToMaintenance(m, 1, 10);
+    expect(result.to).toEqual(new Date("2024-06-20T06:00:00.000Z"));
+  });
+
   it("maps maintenance with multiple updates", () => {
     const result = mapMaintenanceToMaintenance(MOCK_MAINTENANCES[1], 1, 10);
     expect(result.message).toContain("Starting CDN cache purge");
